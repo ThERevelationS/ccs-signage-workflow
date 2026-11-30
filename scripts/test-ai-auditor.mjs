@@ -77,31 +77,45 @@ ok(actionAlreadyApplied([{ at: iso(now - 3600e3), action: 'demote', office_id: '
 
 console.log('queue order — audit lane:');
 ok(queueLaneRank('judge-x.json') < queueLaneRank('audit-x.json') && queueLaneRank('audit-x.json') < queueLaneRank('adjudicate-x.json'), 'judge units run before audit units, adjudication last');
-ok(boostClassFor('demote') === 'demote' && boostClassFor('wrong_jurisdiction') === 'jurisdiction' && boostClassFor('wrong_county_or_type') === 'jurisdiction' && boostClassFor('contact_mismatch') === 'contact' && boostClassFor('duplicate_office') === 'contact', 'finding types map to demote → jurisdiction → contact classes');
-ok(BOOST_CLASS.demote < BOOST_CLASS.jurisdiction && BOOST_CLASS.jurisdiction < BOOST_CLASS.contact, 'class order is strictly demote < jurisdiction < contact');
+ok(boostClassFor('demote') === 'demote' && boostClassFor('needs_recheck') === 'recheck' && boostClassFor('exists_unproven') === 'exists_unproven' && boostClassFor('provider_resolution') === 'provider_resolution' && boostClassFor('judge_unclear') === 'judge_unclear' && boostClassFor('wrong_jurisdiction') === 'jurisdiction' && boostClassFor('wrong_county_or_type') === 'jurisdiction' && boostClassFor('contact_mismatch') === 'contact' && boostClassFor('duplicate_office') === 'contact', 'finding types map to verification → jurisdiction → contact classes');
+ok(BOOST_CLASS.demote < BOOST_CLASS.recheck && BOOST_CLASS.recheck < BOOST_CLASS.exists_unproven && BOOST_CLASS.exists_unproven < BOOST_CLASS.provider_resolution && BOOST_CLASS.provider_resolution < BOOST_CLASS.judge_unclear && BOOST_CLASS.judge_unclear < BOOST_CLASS.jurisdiction && BOOST_CLASS.jurisdiction < BOOST_CLASS.contact, 'class order is verification-producing first, jurisdiction second, contact hygiene last');
 const locMap = new Map([
   ['L1', { id: 'L1', offices: [{ id: 'oA' }] }],
   ['L2', { id: 'L2', offices: [{ id: 'oB' }] }],
   ['L3', { id: 'L3', offices: [{ id: 'oC' }] }],
   ['L4', { id: 'L4', duplicate_of: 'x', offices: [] }],
+  ['L5', { id: 'L5', offices: [{ id: 'oE' }] }],
+  ['L6', { id: 'L6', offices: [{ id: 'oF' }] }],
+  ['L7', { id: 'L7', offices: [{ id: 'oG' }] }],
+  ['L8', { id: 'L8', offices: [{ id: 'oH' }] }],
 ]);
 const boosts = [
   { bid: 'b1', cls: 'contact', locality_id: 'L1', finding: { type: 'contact_mismatch' } },
-  { bid: 'b2', cls: 'demote', locality_id: 'L2', finding: { type: 'wrong_jurisdiction' } },
+  { bid: 'b2', cls: 'demote', locality_id: 'L2', finding: { type: 'demote' } },
   { bid: 'b3', cls: 'jurisdiction', locality_id: 'L3', finding: { type: 'wrong_county_or_type' } },
   { bid: 'b4', cls: 'contact', locality_id: 'L4', finding: { type: 'duplicate_office' } },
   { bid: 'b5', cls: 'contact', locality_id: 'L2', finding: { type: 'contact_mismatch' } },
+  // Pre-rebalance rows filed verification-producing types in coarse buckets;
+  // effective classification must still put them ahead of jurisdiction/contact.
+  { bid: 'b6', cls: 'contact', locality_id: 'L5', finding: { type: 'exists_unproven' } },
+  { bid: 'b7', cls: 'contact', locality_id: 'L6', finding: { type: 'provider_resolution' } },
+  { bid: 'b8', cls: 'recheck', locality_id: 'L7', finding: { type: 'needs_recheck' } },
+  { bid: 'b9', cls: 'recheck', locality_id: 'L8', finding: { type: 'judge_unclear' } },
 ];
 const bt = boostTargets(boosts, locMap, () => 3);
-ok(bt.length === 3, 'one boost target per live locality (tombstone dropped, same-loc merged)');
+ok(bt.length === 7, 'one boost target per live locality (tombstone dropped, same-loc merged)');
 ok(bt[0].locality_id === 'L2' && bt[0].boostCls === 'demote', 'demoted verified offices lead the lane');
-ok(bt[1].locality_id === 'L3' && bt[1].boostCls === 'jurisdiction', 'jurisdiction/county findings second');
-ok(bt[2].locality_id === 'L1' && bt[2].boostCls === 'contact', 'contact/duplicate findings last');
+ok(bt[1].locality_id === 'L7' && bt[1].boostCls === 'recheck', 'needs_recheck re-proofs are second');
+ok(bt[2].locality_id === 'L5' && bt[2].boostCls === 'exists_unproven', 'legacy exists_unproven rows jump ahead despite their stale contact bucket');
+ok(bt[3].locality_id === 'L6' && bt[3].boostCls === 'provider_resolution', 'provider-resolution boosts follow missing-proof boosts');
+ok(bt[4].locality_id === 'L8' && bt[4].boostCls === 'judge_unclear', 'judge-unclear boosts finish the verification-producing group');
+ok(bt[5].locality_id === 'L3' && bt[5].boostCls === 'jurisdiction', 'jurisdiction/county findings come after verification-producing boosts');
+ok(bt[6].locality_id === 'L1' && bt[6].boostCls === 'contact', 'contact/duplicate hygiene findings are last');
 ok(bt[0].tier === 3 && bt[0].boost === 'b2', 'boost target keeps its untried tier + bid (one-boost-per-finding via markBoostDone)');
 // The lane itself: boosts splice ahead of EVERY tier/gap target.
 const open = [{ locality_id: 'T1', tier: 1 }, { locality_id: 'T2', tier: 2 }];
 const merged = spliceBoosts(bt, open);
-ok(merged.slice(0, 3).every((t) => t.boost) && merged[3].locality_id === 'T1', 'audit lane beats every tier/gap target');
+ok(merged.slice(0, 7).every((t) => t.boost) && merged[7].locality_id === 'T1', 'audit lane beats every tier/gap target');
 ok(spliceBoosts([], open) === open, 'empty boost list leaves the open list untouched');
 
 console.log('cull order — memory pressure:');

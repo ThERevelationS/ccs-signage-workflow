@@ -60,7 +60,7 @@ ok(decideAction(meta2, { office_id: 'o1', type: 'wrong_jurisdiction', field: 'x'
 ok(decideAction(meta2, { office_id: 'o2', type: 'junk_name', suggested: 'Whatever The Model Said' }, { set, cleanerOutput: 'Zoning Office' }) === 'name_cleaned', 'junk_name routes through the cleaner (name_cleaned)');
 ok(decideAction(meta2, { office_id: 'o3', type: 'junk_name' }, { set, cleanerOutput: 'Police Department' }) === 'discarded_cleaner_noop', 'junk_name discarded when the cleaner returns the same name');
 // non_permit_body: rule agreement decides
-ok(decideAction(meta2, { office_id: 'o3', type: 'non_permit_body' }, { set }) === 'logged_rule_agrees', 'non_permit_body on a police office logs (rule agrees)');
+ok(decideAction(meta2, { office_id: 'o3', type: 'non_permit_body' }, { set }) === 'retire_non_permit', 'non_permit_body on a police office retires when the tightened rule agrees');
 ok(decideAction(meta2, { office_id: 'o1', type: 'non_permit_body' }, { set }) === 'review_rule_disagrees', 'non_permit_body on a zoning office → review (rule disagrees)');
 // boost types never auto-write
 ok(decideAction(meta2, { office_id: 'o1', type: 'contact_mismatch' }, { set }) === 'sent_to_researchers', 'contact_mismatch → researcher boost');
@@ -95,23 +95,25 @@ ok(qr.q3, 'clearUnit removes queue + out files');
 
 console.log('audit boost lane ordering:');
 const { boostTargets, boostClassFor } = await import('./lib/research-boost.mjs');
-ok(boostClassFor('demote') === 'demote' && boostClassFor('wrong_jurisdiction') === 'jurisdiction' && boostClassFor('wrong_county_or_type') === 'jurisdiction' && boostClassFor('contact_mismatch') === 'contact' && boostClassFor('duplicate_office') === 'contact', 'boost classes map to demote → jurisdiction → contact');
+ok(boostClassFor('demote') === 'demote' && boostClassFor('needs_recheck') === 'recheck' && boostClassFor('exists_unproven') === 'exists_unproven' && boostClassFor('provider_resolution') === 'provider_resolution' && boostClassFor('judge_unclear') === 'judge_unclear' && boostClassFor('wrong_jurisdiction') === 'jurisdiction' && boostClassFor('wrong_county_or_type') === 'jurisdiction' && boostClassFor('contact_mismatch') === 'contact' && boostClassFor('duplicate_office') === 'contact', 'boost classes map verification work before jurisdiction before contact');
 const locMap = new Map([
-  ['L1', { id: 'L1', offices: [{ id: 'oA' }] }], ['L2', { id: 'L2', offices: [{ id: 'oB' }] }], ['L3', { id: 'L3', offices: [{ id: 'oC' }] }], ['L4', { id: 'L4', duplicate_of: 'x', offices: [] }],
+  ['L1', { id: 'L1', offices: [{ id: 'oA' }] }], ['L2', { id: 'L2', offices: [{ id: 'oB' }] }], ['L3', { id: 'L3', offices: [{ id: 'oC' }] }], ['L4', { id: 'L4', duplicate_of: 'x', offices: [] }], ['L5', { id: 'L5', offices: [{ id: 'oE' }] }],
 ]);
 const boosts = [
   { bid: 'b1', cls: 'contact', locality_id: 'L1', finding: { type: 'contact_mismatch' } },
-  { bid: 'b2', cls: 'demote', locality_id: 'L2', finding: { type: 'wrong_jurisdiction' } },
+  { bid: 'b2', cls: 'demote', locality_id: 'L2', finding: { type: 'demote' } },
   { bid: 'b3', cls: 'jurisdiction', locality_id: 'L3', finding: { type: 'wrong_county_or_type' } },
   { bid: 'b4', cls: 'contact', locality_id: 'L4', finding: { type: 'duplicate_office' } }, // tombstoned — dropped
   { bid: 'b5', cls: 'contact', locality_id: 'L2', finding: { type: 'contact_mismatch' } }, // same loc, lower class than b2
+  { bid: 'b6', cls: 'contact', locality_id: 'L5', finding: { type: 'exists_unproven' } }, // legacy coarse bucket — effective class still leads
 ];
 const bt = boostTargets(boosts, locMap, () => 2);
-ok(bt.length === 3, 'one boost target per live locality (tombstone dropped, dup merged)');
+ok(bt.length === 4, 'one boost target per live locality (tombstone dropped, dup merged)');
 ok(bt[0].locality_id === 'L2' && bt[0].boostCls === 'demote', 'demoted verified office leads the lane');
-ok(bt[1].locality_id === 'L3' && bt[1].boostCls === 'jurisdiction', 'wrong-jurisdiction comes before contact');
-ok(bt[2].locality_id === 'L1' && bt[2].boostCls === 'contact', 'contact findings come last in the lane');
-ok(bt[0].tier === 2 && bt[0].finding?.type === 'wrong_jurisdiction', 'boost target carries its tier + finding');
+ok(bt[1].locality_id === 'L5' && bt[1].boostCls === 'exists_unproven', 'legacy exists_unproven boost outranks jurisdiction despite stale contact bucket');
+ok(bt[2].locality_id === 'L3' && bt[2].boostCls === 'jurisdiction', 'wrong-jurisdiction comes before contact hygiene');
+ok(bt[3].locality_id === 'L1' && bt[3].boostCls === 'contact', 'contact findings come last in the lane');
+ok(bt[0].tier === 2 && bt[0].finding?.type === 'demote', 'boost target carries its tier + finding');
 
 console.log('AI session scaling (cull/grow/target):');
 const { cullPlan, growSession, resolveTarget } = await import('./lib/ai-sessions.mjs');

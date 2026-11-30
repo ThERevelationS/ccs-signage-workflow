@@ -11,14 +11,27 @@ const readJsonl = (f) => { try { return readFileSync(f, 'utf8').split('\n').filt
 const append = (f, o) => { try { writeFileSync(openSync(f, 'a'), JSON.stringify(o) + '\n', { flag: 'a' }); } catch {} };
 
 // Lane classes in priority order — the audit tab's ordering contract:
-// demoted verified offices → wrong_jurisdiction/county → contact/duplicate,
-// then needs_recheck re-proofs ahead of the normal gap tiers.
-export const BOOST_CLASS = { demote: 0, jurisdiction: 1, contact: 2, recheck: 3 };
+// verification-producing fixes first (demote/reproof/missing-proof/provider),
+// jurisdiction corrections next, contact/duplicate hygiene last. The boost
+// lane as a whole still runs ahead of normal tier/gap work.
+export const BOOST_CLASS = { demote: 0, recheck: 1, exists_unproven: 2, provider_resolution: 3, judge_unclear: 4, jurisdiction: 5, contact: 6 };
 export function boostClassFor(type) {
   if (type === 'demote') return 'demote';
+  if (type === 'needs_recheck' || type === 'recheck') return 'recheck';
+  if (type === 'exists_unproven') return 'exists_unproven';
+  if (type === 'provider_resolution') return 'provider_resolution';
+  if (type === 'judge_unclear') return 'judge_unclear';
   if (type === 'wrong_jurisdiction' || type === 'wrong_county_or_type') return 'jurisdiction';
-  if (type === 'needs_recheck' || type === 'recheck' || type === 'judge_unclear') return 'recheck';
   return 'contact'; // contact_mismatch, duplicate_office, anything else routed
+}
+
+// Boost rows written before the rebalance carry the old coarse `cls` bucket
+// (exists_unproven/provider_resolution were filed as contact, judge_unclear as
+// recheck). Always derive the effective class from the finding type so the
+// existing 9k-row backlog is reordered without a migration.
+export function effectiveBoostClass(b) {
+  const type = b?.finding?.type || b?.type;
+  return type ? boostClassFor(type) : (b?.cls || 'contact');
 }
 
 export function addBoost(rec) {
@@ -63,10 +76,10 @@ export function boostTargets(boosts, locById, nextTierFor) {
     const loc = locById.get(b.locality_id);
     if (!loc || loc.duplicate_of) continue;
     const prev = byLoc.get(b.locality_id);
-    if (!prev || BOOST_CLASS[b.cls] < BOOST_CLASS[prev.cls]) byLoc.set(b.locality_id, { b, loc });
+    if (!prev || BOOST_CLASS[effectiveBoostClass(b)] < BOOST_CLASS[effectiveBoostClass(prev)]) byLoc.set(b.locality_id, { b, loc });
   }
-  return [...byLoc.values()].sort((a, z) => BOOST_CLASS[a.b.cls] - BOOST_CLASS[z.b.cls]).map(({ b, loc }) => ({
-    boost: b.bid, boostCls: b.cls, locality_id: loc.id, loc,
+  return [...byLoc.values()].sort((a, z) => BOOST_CLASS[effectiveBoostClass(a.b)] - BOOST_CLASS[effectiveBoostClass(z.b)]).map(({ b, loc }) => ({
+    boost: b.bid, boostCls: effectiveBoostClass(b), storedBoostCls: b.cls, locality_id: loc.id, loc,
     offices: (loc.offices || []).filter((o) => o.authority_verification_status !== 'staff_verified').map((o) => o.id || o.name),
     reasons: [b.finding?.type || 'audit_finding'], missing_roles: b.finding?.roles || [],
     finding: b.finding || null,
