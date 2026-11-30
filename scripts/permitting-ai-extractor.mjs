@@ -15,6 +15,7 @@ import { enqueue } from './lib/outbox.mjs';
 import { getMirror, mirrorApply } from './lib/entity-mirror.mjs';
 import { waitWhilePaused, heartbeat } from './lib/server-control.mjs';
 import { resolveTarget } from './lib/ai-sessions.mjs';
+import { appendResearchOutcome } from './lib/research-outcomes.mjs';
 
 const WORKER = 'ai-extractor';
 const ONCE = process.argv.includes('--once');
@@ -98,6 +99,13 @@ async function processOutputs(profById) {
         emit({ stage: 'ai_extract_accepted', address: `${meta.jurisdiction}, ${meta.state}`, ok: true, detail: `${accepted.length} role evidence accepted (swe-2.1) → draft + verify-first` });
       }
     }
+    if (meta.outcome_id) appendResearchOutcome({
+      outcome_id: meta.outcome_id, locality_id: meta.locality_id, jurisdiction: meta.jurisdiction, state: meta.state,
+      tier: meta.tier || 'ai', boost: Boolean(meta.boost_id), boost_id: meta.boost_id || null, boost_cls: meta.boost_cls || null,
+      finding_type: meta.finding_type || null, roles: [...new Set(answers.map((a) => a?.role).filter(Boolean))], phase: 'extract',
+      result: accepted.length ? 'extract_hit' : 'extract_miss', added: accepted.length, evidence_found: accepted.length > 0,
+      proof_targeted: Boolean(meta.proof_expectation), extract_queued: true, pending_extract: false,
+    });
     stats.last_unit = id; stats.last_result = { answered: answers.length, accepted: accepted.length };
     clearUnit(id);
   }

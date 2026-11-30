@@ -6,6 +6,7 @@
 //   Wikidata → county fallback) → sitemap + keyword links + directory pages +
 //   PDF evidence → role extraction → normalizeOfficeResearch (caller's job)
 import { paceHost } from './host-pace.mjs';
+import { scoreProofTarget } from './proof-target.mjs';
 
 export const UA = { 'User-Agent': 'ccs-signage-office-research/1.0 (municipal permitting contact research)' };
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -136,9 +137,11 @@ export async function sitemapUrls(host) {
   }
   return out;
 }
-export function pdfEvidence(links) {
+export function pdfEvidence(links, { proofTarget = null } = {}) {
   // A "Sign-Permit-Application.pdf" link is itself strong issuing-office
-  // evidence — the PDF URL is an official source.
+  // evidence — the PDF URL is an official source. `links` may be URL strings
+  // (legacy callers) or {url,text} anchor pairs; anchor text matters when the
+  // proof target is "zoning resolution" but the file is minutes-2026-01.pdf.
   const out = [];
   const PDF_ROLE = [
     { role: 'sign_permit', re: /sign/i },
@@ -149,14 +152,22 @@ export function pdfEvidence(links) {
     { role: 'right_of_way', re: /right.?of.?way|row|street.?open|excavat/i },
     { role: 'historic_review', re: /historic|landmark|appropriateness/i },
   ];
-  for (const u of links) {
-    if (!/\.pdf(\?|$)/i.test(u)) continue;
+  for (const item of links) {
+    const u = typeof item === 'string' ? item : item?.url;
+    const anchor = typeof item === 'string' ? '' : item?.text || '';
+    if (!u || !/\.pdf(\?|$)/i.test(u)) continue;
     const fname = decodeURIComponent(u.split('/').pop() || '').replace(/[-_+.]/g, ' ');
-    if (!/permit|application|form|inspection/i.test(fname)) continue;
+    const targetScore = scoreProofTarget(proofTarget, `${fname} ${anchor} ${u}`);
+    if (!/permit|application|form|inspection/i.test(fname) && !targetScore) continue;
+    let role = null;
     for (const r of PDF_ROLE) {
-      if (r.re.test(fname)) { out.push({ role: r.role, url: u, name: fname }); break; }
+      if (r.re.test(fname) || (anchor && r.re.test(anchor))) { role = r.role; break; }
     }
+    // Targeted PDFs with no inferable role still join crawl.pdf so pdfPages
+    // reads their text; callers must not auto-create evidence from role:null.
+    out.push({ role, url: u, name: fname, targeted: targetScore > 0, target_score: targetScore });
   }
+  if (proofTarget) out.sort((a, b) => (b.target_score || 0) - (a.target_score || 0));
   return out;
 }
 
@@ -268,14 +279,14 @@ export function extract(pages, wanted = null) {
 // `deep` = metro/high-demand mode: wider generic fallback + breadth-first
 // second-level harvest — department links on metros hide behind /government
 // index pages, one link-layer deeper than village sites.
-export async function crawlSite(site, { maxPages = 9, pageSleep = 300, roleKey = null, deep = false } = {}) {
+export async function crawlSite(site, { maxPages = 9, pageSleep = 300, roleKey = null, deep = false, proofTarget = null } = {}) {
   const home = await fetchText(site);
   if (!home) return null;
   const host = new URL(home.url).host;
   const linkPairs = pageLinkPairs(home.html, home.url);
   const allLinks = linkPairs.map((l) => l.url);
   const internal = (u) => sameSite(u, host);
-  const pdf = pdfEvidence(allLinks);
+  const pdf = pdfEvidence(linkPairs, { proofTarget });
   const sm = await sitemapUrls(`https://${host}`).catch(() => []);
   // Keyword match against URL *and* anchor text — "Zoning" → /page?id=12.
   const kwHit = (l) => PAGE_KEY.test(l.url) || (l.text && PAGE_KEY.test(l.text)) || (l.text && DIR_KEY.test(l.text));
@@ -283,7 +294,14 @@ export async function crawlSite(site, { maxPages = 9, pageSleep = 300, roleKey =
   const kw = linkPairs.filter((l) => kwHit(l) && internal(l.url)).map((l) => l.url);
   const dirs = linkPairs.filter((l) => (DIR_KEY.test(l.url) || (l.text && DIR_KEY.test(l.text))) && internal(l.url)).map((l) => l.url);
   const deepLinks = deep ? linkPairs.filter((l) => !kwHit(l) && deepHit(l) && internal(l.url) && !GENERIC_SKIP.test(l.url)).map((l) => l.url) : [];
-  let urls = [...new Set([...sm, ...kw, ...dirs, ...deepLinks])].filter((u) => !/\.pdf(\?|$)/i.test(u));
+  const targetHit = (l) => scoreProofTarget(proofTarget, `${l.url} ${l.text || ''}`) > 0;
+  const targetedLinks = proofTarget ? linkPairs.filter((l) => targetHit(l) && internal(l.url) && !GENERIC_SKIP.test(l.url)).map((l) => l.url) : [];
+  let urls = [...new Set([...sm, ...kw, ...dirs, ...deepLinks, ...targetedLinks])].filter((u) => !/\.pdf(\?|$)/i.test(u));
+  if (proofTarget) {
+    const order = new Map(urls.map((u, i) => [u, i]));
+    const linkByUrl = new Map(linkPairs.map((l) => [l.url, l]));
+    urls.sort((a, b) => scoreProofTarget(proofTarget, `${b} ${linkByUrl.get(b)?.text || ''}`) - scoreProofTarget(proofTarget, `${a} ${linkByUrl.get(a)?.text || ''}`) || order.get(a) - order.get(b));
+  }
   if (!urls.length) {
     // Zero keyword hits — crawl shallow generic nav instead of giving up at
     // 1 page. Small-village sites name pages like /government or /community.
@@ -314,10 +332,10 @@ export async function crawlSite(site, { maxPages = 9, pageSleep = 300, roleKey =
         for (const l of pageLinkPairs(p.html, p.url)) {
           if (!internal(l.url)) continue;
           if (/\.pdf(\?|$)/i.test(l.url)) {
-            for (const pe of pdfEvidence([l.url])) if (!pdf.some((x) => x.url === pe.url)) pdf.push(pe);
+            for (const pe of pdfEvidence([l], { proofTarget })) if (!pdf.some((x) => x.url === pe.url)) pdf.push(pe);
             continue;
           }
-          if (seen.has(l.url.toLowerCase()) || !(kwHit(l) || DIR_KEY.test(l.url))) continue;
+          if (seen.has(l.url.toLowerCase()) || !(kwHit(l) || DIR_KEY.test(l.url) || targetHit(l))) continue;
           seen.add(l.url.toLowerCase());
           urls.push(l.url);
         }
@@ -325,7 +343,7 @@ export async function crawlSite(site, { maxPages = 9, pageSleep = 300, roleKey =
     }
     await sleep(pageSleep);
   }
-  if (deep) await crawlTier2Extras(home, host, internal, seen, pages, pdf, maxPages, pageSleep);
+  if (deep) await crawlTier2Extras(home, host, internal, seen, pages, pdf, maxPages, pageSleep, proofTarget);
   // MP-3.2 — HTML application-form links (PDFs land separately via `pdf`).
   const forms = linkPairs
     .filter((l) => internal(l.url) && !/\.pdf(\?|$)/i.test(l.url) && (FORM_LINK_RE.test(l.url) || (l.text && FORM_LINK_RE.test(l.text))))
@@ -338,16 +356,20 @@ export async function crawlSite(site, { maxPages = 9, pageSleep = 300, roleKey =
 // text behind search) and the municipality's official code host when the
 // homepage links one (amlegal/municode/ecode360 & friends).
 const CODE_HOST = /codelibrary\.amlegal|library\.municode|ecode360|codepublishing|sterlingcodifiers|generalcode|qcode\.us|americanlegal|conwaygreene|municipalcode|library\.qcode|rwbaird|elaws\.us|legalstrain|govcode/i;
-async function crawlTier2Extras(home, host, internal, seen, pages, pdf, maxPages, pageSleep) {
+async function crawlTier2Extras(home, host, internal, seen, pages, pdf, maxPages, pageSleep, proofTarget = null) {
   const origin = `https://${host}`;
-  for (const q of ['zoning', 'permit', 'sign']) {
+  const queries = proofTarget?.searchQueries?.length ? [...new Set([...proofTarget.searchQueries.slice(0, 3), 'zoning', 'permit'])].slice(0, 5) : ['zoning', 'permit', 'sign'];
+  for (const q of queries) {
     const sp = await fetchText(`${origin}/?s=${encodeURIComponent(q)}`, 10000).catch(() => null);
     if (!sp) continue;
     pages.push({ url: sp.url, title: `site search: ${q}`, text: stripHtml(sp.html), mailto: mailtoLinks(sp.html), tel: telLinks(sp.html) });
     for (const l of pageLinkPairs(sp.html, sp.url)) {
-      if (!internal(l.url) || seen.has(l.url.toLowerCase()) || !PAGE_KEY.test(l.url)) continue;
+      if (!internal(l.url) || seen.has(l.url.toLowerCase())) continue;
+      const targeted = scoreProofTarget(proofTarget, `${l.url} ${l.text || ''}`) > 0;
+      if (!PAGE_KEY.test(l.url) && !PAGE_KEY.test(l.text || '') && !targeted) continue;
       if (pages.length >= maxPages + 8) break;
       seen.add(l.url.toLowerCase());
+      if (/\.pdf(\?|$)/i.test(l.url)) { for (const pe of pdfEvidence([l], { proofTarget })) if (!pdf.some((x) => x.url === pe.url)) pdf.push(pe); continue; }
       const rp = await fetchText(l.url, 10000).catch(() => null);
       if (rp) pages.push({ url: rp.url, title: clean(sBetween(rp.html, /<title[^>]*>([\s\S]*?)<\/title>/i)), text: stripHtml(rp.html), mailto: mailtoLinks(rp.html), tel: telLinks(rp.html) });
       await sleep(pageSleep);
@@ -373,7 +395,7 @@ async function crawlTier2Extras(home, host, internal, seen, pages, pdf, maxPages
     cSeen.add(u.toLowerCase());
     const rp = await fetchText(u, 10000).catch(() => null);
     if (rp) {
-      if (/\.pdf(\?|$)/i.test(rp.url)) { for (const pe of pdfEvidence([rp.url])) if (!pdf.some((x) => x.url === pe.url)) pdf.push(pe); }
+      if (/\.pdf(\?|$)/i.test(rp.url)) { for (const pe of pdfEvidence([rp.url], { proofTarget })) if (!pdf.some((x) => x.url === pe.url)) pdf.push(pe); }
       else pages.push({ url: rp.url, title: `code: ${clean(sBetween(rp.html, /<title[^>]*>([\s\S]*?)<\/title>/i))}`, text: stripHtml(rp.html), mailto: [], tel: [] });
     }
     await sleep(pageSleep);

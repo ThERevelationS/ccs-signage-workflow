@@ -499,10 +499,12 @@ function feedExtractUnit(t, pages, profile, state, outcome = null) {
     if (!offices.length) offices.push({ office_id: null, name: `${t.loc.name} offices`, roles_missing: t.missing_roles || [] });
     const sent = readJSON(`${SENT_DIR}/${t.locality_id}.json`, null);
     const hashes = official.map(pageHash).sort((a, b) => a - b);
-    const pending = existsSync(`.audit-work/extract-queue/loc-${t.locality_id}.json`);
-    if (pending || (sent && JSON.stringify(sent.hashes) === JSON.stringify(hashes))) return false;
-    const trim = official.slice(0, 12).map((p) => ({ url: p.url, text: keywordWindows(p.text, 12000 / Math.min(official.length, 12) | 0 || 12000), full_text: String(p.text || '').slice(0, 60000) }));
     const proofExpectation = String(t.finding?.missing_proof || '').trim();
+    const pending = existsSync(`.audit-work/extract-queue/loc-${t.locality_id}.json`);
+    // A proof-targeted boost is a different question even over the same pages —
+    // do not let an earlier generic extraction suppress it.
+    if (pending || (sent && JSON.stringify(sent.hashes) === JSON.stringify(hashes) && String(sent.proof_expectation || '') === proofExpectation)) return false;
+    const trim = official.slice(0, 12).map((p) => ({ url: p.url, text: keywordWindows(p.text, 12000 / Math.min(official.length, 12) | 0 || 12000), full_text: String(p.text || '').slice(0, 60000) }));
     const proofLine = proofExpectation ? ` PROOF EXPECTATION: ${proofExpectation} Search first for evidence satisfying that exact expectation; do not substitute a weaker or unrelated fact.` : '';
     const unit = {
       id: `loc-${t.locality_id}`,
@@ -512,7 +514,7 @@ function feedExtractUnit(t, pages, profile, state, outcome = null) {
     };
     enqueueUnit(unit);
     mkdirSync(SENT_DIR, { recursive: true });
-    writeFileSync(`${SENT_DIR}/${t.locality_id}.json`, JSON.stringify({ at: Date.now(), hashes }));
+    writeFileSync(`${SENT_DIR}/${t.locality_id}.json`, JSON.stringify({ at: Date.now(), hashes, proof_expectation: proofExpectation || null }));
     emit({ stage: 'ai_extract_feed', address: `${t.loc.name}, ${t.loc.state}`, ok: true, detail: `T${t.tier} still missing → extract unit (${offices.length} office(s), ${trim.length} page(s))` });
     return true;
   } catch { return false; }
