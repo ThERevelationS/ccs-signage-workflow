@@ -90,10 +90,11 @@ T('unclear not promotable', !promotable({ verdict: 'unclear', same_jurisdiction:
 
 // ── judgeUnit shape
 {
-  const u = judgeUnit('off x', { locality_id: 'L1', jurisdiction: { name: 'Testville' }, office_name: 'ROW auth' }, [{ role: 'right_of_way', entry_office_name: 'Road Dept', quote: 'q', url: 'u' }]);
+  const u = judgeUnit('off x', { locality_id: 'L1', jurisdiction: { name: 'Testville' }, office_name: 'ROW auth' }, [{ role: 'right_of_way', entry_office_name: 'Road Dept', quote: 'q', url: 'u', at: '2026-11-30T12:00:00Z', evidence_at: '2026-11-30T11:59:00Z' }]);
   T('unit id prefix', u.id.startsWith('judge-'));
   T('unit id sanitized', u.id === 'judge-v2-off_x');
   T('meta roles carry hash', Boolean(u.meta.roles[0].cand_hash));
+  T('meta roles carry latency stamps', u.meta.roles[0].at === '2026-11-30T12:00:00Z' && u.meta.roles[0].evidence_at === '2026-11-30T11:59:00Z');
   T('prompt carries jurisdiction+office+quote', u.prompt.includes('Testville') && u.prompt.includes('ROW auth') && u.prompt.includes('"q"'));
   T('schema results', Array.isArray(u.schema.results));
 }

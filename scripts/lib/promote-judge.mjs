@@ -259,7 +259,7 @@ export function judgeUnit(officeId, meta, roles) {
       office_id: officeId,
       kind: 'judge',
       prompt_version: JUDGE_PROMPT_VERSION,
-      roles: roles.map((r) => ({ role: r.role, entry_office_name: r.entry_office_name, url: r.url, quote: r.quote, cand_hash: r.cand_hash || candHash({ office_id: officeId, role: r.role, quote: r.quote }) })),
+      roles: roles.map((r) => ({ role: r.role, entry_office_name: r.entry_office_name, url: r.url, quote: r.quote, cand_hash: r.cand_hash || candHash({ office_id: officeId, role: r.role, quote: r.quote }), at: r.at || null, evidence_at: r.evidence_at || null })),
     },
     prompt: [
       `You are the permit-authority evidence judge (${JUDGE_PROMPT_VERSION}). Judge ONLY what each quote itself proves; never infer authority from a page title, a department name, or what an office plausibly does.`,
