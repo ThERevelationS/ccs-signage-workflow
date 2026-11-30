@@ -12,6 +12,7 @@ import {
   AlertTriangle, Pencil, ListChecks, FileText, ChevronDown, ChevronUp, Minus, Plus, X,
 } from "lucide-react";
 import SiteStreetView from "@/components/shared/SiteStreetView";
+import InteractiveStreetView from "./InteractiveStreetView";
 import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/components/auth/EmailGate";
 import { staffEntities } from "@/components/staff/staffEntities";
@@ -95,7 +96,7 @@ const SiteImages = ({ address }) => {
   const [site,setSite] = useState("");
   useEffect(() => { const t = setTimeout(() => setSite(address.trim()), 700); return () => clearTimeout(t); }, [address]);
   if (site.length < 8) return null;
-  return <div className="grid gap-2 sm:grid-cols-2"><div><strong className="text-xs">Satellite Map</strong><iframe title="Job Site Satellite Map" className="h-32 w-full rounded border" src={`https://maps.google.com/maps?q=${encodeURIComponent(site)}&t=k&z=18&output=embed`} /></div><div><strong className="text-xs">Street View</strong><SiteStreetView address={site} className="[&_img]:h-32 [&_img]:object-cover" /></div></div>;
+  return <div className="grid gap-2 sm:grid-cols-2"><div><strong className="text-xs">Satellite Map</strong><iframe title="Job Site Satellite Map" className="h-32 w-full rounded border" src={`https://maps.google.com/maps?q=${encodeURIComponent(site)}&t=k&z=18&output=embed`} /></div><div><strong className="text-xs">Street View</strong><InteractiveStreetView address={site} className="h-32" fallback={<SiteStreetView address={site} className="[&_img]:h-32 [&_img]:object-cover" />} /></div></div>;
 };
 
 const normalizeAddress = (raw) => {
@@ -1045,12 +1046,13 @@ export default function PermitSetupWizard({
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent aria-describedby={undefined} className="border-slate-400 bg-slate-50 [&_input:not([type=checkbox])]:border-slate-500 [&_input:not([type=checkbox])]:bg-white [&_textarea]:border-slate-500 [&_[role=combobox]]:border-slate-500 [&_:focus-visible]:outline [&_:focus-visible]:outline-2 [&_:focus-visible]:outline-sky-800 [&_button]:capitalize [&_label]:capitalize [&_h4]:capitalize max-w-2xl max-h-[88vh] overflow-y-auto">
+      <DialogContent hideClose aria-describedby={undefined} className="border-slate-400 bg-slate-50 [&_input:not([type=checkbox])]:border-slate-500 [&_input:not([type=checkbox])]:bg-white [&_textarea]:border-slate-500 [&_[role=combobox]]:border-slate-500 [&_:focus-visible]:outline [&_:focus-visible]:outline-2 [&_:focus-visible]:outline-sky-800 [&_button]:capitalize [&_label]:capitalize [&_h4]:capitalize max-w-2xl max-h-[88vh] overflow-y-auto">
         <DialogHeader className="rounded border-l-4 border-sky-800 bg-[#dce8ed] px-3 py-2">
           <DialogTitle className="flex items-center gap-2 text-base">
             <MapPin className="w-4 h-4 text-purple-600" />
             {isEdit ? "Edit Permit Setup" : "New Permit Setup"}
             <span className="text-xs font-normal text-gray-500 truncate">{wo.client_name}</span>
+ <button type="button" onClick={onClose} aria-label="Close" className="ml-auto -mr-1 shrink-0 rounded p-1 text-slate-500 hover:bg-slate-300/60 hover:text-slate-800"><X className="w-4 h-4" /></button>
           </DialogTitle>
         </DialogHeader>
 
