@@ -296,6 +296,7 @@ export function buildResolutionPatch(live, targetOfficeId, verdict, { by = 'need
     confidence: Number(verdict.confidence),
     evidence: quotesEvidence(verdict),
     covering_office: verdict.covering_office_name || verdict.covering_office_id || null,
+    ...(verdict.cascade_tier ? { cascade_tier: verdict.cascade_tier } : {}),
   };
   const offices = [];
   let changed = null;
@@ -328,7 +329,7 @@ export function buildResolutionPatch(live, targetOfficeId, verdict, { by = 'need
 }
 
 function quotesEvidence(verdict) {
-  return (verdict.evidence_quotes || []).slice(0, 5).map((quote) => ({ quote: String(quote).slice(0, 1000), source_url: verdict.covering_source_url || null, adjudication: true }));
+  return (verdict.evidence_quotes || []).slice(0, 5).map((quote) => ({ quote: String(quote).slice(0, 1000), source_url: verdict.covering_source_url || null, adjudication: true, ...(verdict.cascade_tier ? { cascade_tier: verdict.cascade_tier } : {}) }));
 }
 
 /** Validate the patch against the pre-write live record before enqueue. */

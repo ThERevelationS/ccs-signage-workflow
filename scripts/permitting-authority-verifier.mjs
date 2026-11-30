@@ -393,8 +393,24 @@ const comparableText = (s) => decodeEntities(s).replace(/[\u2018\u2019]/g, "'").
   .replace(/[\u2013\u2014]/g, '-').replace(/\s+/g, ' ').toLowerCase().trim();
 const pageText = (html) => comparableText(String(html || '').replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, ' ').replace(/<[^>]+>/g, ' '));
 
+// Verify-first is a priority lane, not a FIFO floodgate: when fresh county
+// research is present it must outrank other fresh rows because one verified
+// county provider can cascade into many townships. JavaScript's stable sort
+// preserves the existing scan order inside each bucket.
+export function prioritizeVerifyFirstLocalities(localities, first) {
+  const key = (l) => `${String(l?.name || '').toLowerCase().trim()}|${String(l?.state || '').toUpperCase().trim()}`;
+  const county = (l) => String(l?.jurisdiction_type || l?.type || '').toLowerCase() === 'county';
+  return [...(localities || [])].sort((a, b) => {
+    const af = first.has(key(a)), bf = first.has(key(b));
+    if (af !== bf) return Number(bf) - Number(af);
+    if (af && bf) return Number(county(b)) - Number(county(a));
+    return 0;
+  });
+}
+
 async function pass(onlyNames = null) {
-  const [idx, localities] = await Promise.all([loadProfiles(), loadLocalities()]);
+  const [idx, localityRows] = await Promise.all([loadProfiles(), loadLocalities()]);
+  let localities = localityRows;
   const countyIndex = buildCountyIndex(idx.rows);
   const countyOfficeIndex = buildCountyOfficeIndex(localities);
   // promote_hold: strict-pass offices are CANDIDATES for the AI judge, not
@@ -421,7 +437,7 @@ async function pass(onlyNames = null) {
     }
     if (lines.length > 400 || fresh.length !== lines.length) writeFileSync('.audit-work/verify-first.jsonl', fresh.slice(-300).join('\n') + (fresh.length ? '\n' : ''));
   } catch {}
-  if (first.size) localities.sort((a, b) => Number(first.has(`${String(b.name || '').toLowerCase().trim()}|${String(b.state || '').toUpperCase().trim()}`)) - Number(first.has(`${String(a.name || '').toLowerCase().trim()}|${String(a.state || '').toUpperCase().trim()}`)));
+  if (first.size) localities = prioritizeVerifyFirstLocalities(localities, first);
   emit({ stage: 'auth_verify_pass', detail: `${localities.length} localities · ${idx.rows.length} profiles${first.size ? ` · ${first.size} verify-first` : ''}` });
   let promoted = 0, gapped = 0, wrote = 0, scanned = 0, cascadeRoles = 0, cascadeOffices = 0;
   const passStart = Date.now();
@@ -494,6 +510,7 @@ async function pass(onlyNames = null) {
           cascadeList.push({
             office: cand.name, office_id: cand.id || null, roles: [...verdict.roles_resolved],
             covering_office: verdict.covering_office_name, source_url: verdict.covering_source_url || null,
+            cascade_tier: verdict.cascade_tier || 'verbatim_jurisdiction',
             evidence: verdict.evidence_quotes || [], archived: Boolean(patch.archived),
           });
           cascadeOffices += 1; cascadeRoles += verdict.roles_resolved.length; changed = true;
@@ -700,7 +717,7 @@ async function pass(onlyNames = null) {
         }
         for (const c of cascadeList) {
           try { appendFileSync(CASCADE_LOG, JSON.stringify({ at: Date.now(), locality_id: loc.id, jurisdiction: `${loc.name}, ${loc.state}`, ...c }) + '\n'); } catch {}
-          emit({ stage: 'auth_verify_cascade', jurisdiction: `${loc.name}, ${loc.state}`, detail: `${c.office} → covered elsewhere (${c.covering_office}: ${c.roles.join('+')})` });
+          emit({ stage: 'auth_verify_cascade', jurisdiction: `${loc.name}, ${loc.state}`, detail: `${c.office} → covered elsewhere (${c.covering_office}: ${c.roles.join('+')}; ${c.cascade_tier})` });
         }
         for (const k of okList) {
           try { appendFileSync(PROMOTIONS_LOG, JSON.stringify({ at: Date.now(), locality_id: loc.id, jurisdiction: `${loc.name}, ${loc.state}`, office: k.office, roles: k.roles }) + '\n'); } catch {}
