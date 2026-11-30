@@ -662,6 +662,21 @@ async function main() {
   setInterval(() => { try { saveStats(); } catch {} }, 1500).unref();
   mkdirSync(STATE_DIR, { recursive: true });
   mkdirSync(ADJUDICATION_CONFIRM_DIR, { recursive: true });
+  // Judge feeding/collection must remain live even while the outer loop is
+  // slowly applying adjudication outputs. Scoping this timer to drainQueue left
+  // a multi-minute dead zone after every drain, exactly when fresh verifier
+  // candidates were arriving. Dedupe inside both functions makes overlap safe.
+  const judgeLaneTimer = setInterval(() => {
+    try {
+      const c = readControl();
+      if (c.ai_audit === false || c.ai_audit_paused) return;
+      refreshAuditSessionTarget();
+      const n = feedJudgeUnits();
+      if (n) emit({ stage: 'ai_judge_fed', ok: true, detail: `${n} office(s) queued for ${JUDGE_PROMPT_VERSION} promotion judgment` });
+      processJudgeOutputs();
+    } catch {}
+  }, 10000);
+  judgeLaneTimer.unref?.();
   do {
     await waitWhilePaused(WORKER, { item: 'audit coverage' });
     const ctrl = readControl();
@@ -761,14 +776,7 @@ async function main() {
       heartbeat(WORKER, 'idle', 'coverage complete — waiting for record changes');
       saveStats(); await sleep(60000); if (ONCE) return; continue;
     }
-    const judgeFeedTimer = setInterval(() => {
-      try { refreshAuditSessionTarget(); } catch {}
-      try { const n = feedJudgeUnits(); if (n) emit({ stage: 'ai_judge_fed', ok: true, detail: `${n} office(s) queued mid-drain for ${JUDGE_PROMPT_VERSION} promotion judgment` }); } catch {}
-      try { processJudgeOutputs(); } catch {}
-    }, 10000);
-    judgeFeedTimer.unref?.();
     const res = await drainQueue({ maxBatches: 4, sleepMs: 4000 });
-    clearInterval(judgeFeedTimer);
     stats.sent += res.produced || 0;
     // process outputs — judge verdicts first (they unblock promotions). The
     // judge lane is also drained by the mid-batch timer; this second pass is
