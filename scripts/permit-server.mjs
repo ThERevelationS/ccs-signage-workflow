@@ -767,10 +767,13 @@ export function cullOrder(records) {
   return records.slice().sort((a, b) => b.startedAt - a.startedAt);
 }
 // Idle cull selection: live researchers whose heartbeat has said 'idle'
-// continuously for idleMs, newest-spawned first. hbByName(name) → heartbeat
-// record or null. Only the worker's own 'no work' signal counts — 'paused'/
-// 'stopped'/'memory guard' idle states must never trigger a work cull.
-export function idleCullList(records, hbByName, now, idleMs = IDLE_CULL_MS) {
+// continuously for idleMs, newest-spawned first — but ONLY when the same
+// workAvailable probe used by the spawn gate says zero work is claimable.
+// Heartbeats are a worker-local signal, not a second work probe: a stale or
+// unlucky 'no work' heartbeat must never cull the fleet while the audit-boost
+// lane (or any other lane) still has work. Unknown availability fails open.
+export function idleCullList(records, hbByName, now, idleMs = IDLE_CULL_MS, workAvail = 0) {
+  if (workAvail !== 0) return [];
   return cullOrder(records).filter((r) => {
     const hb = hbByName(r.spec.name);
     return hb?.state === 'idle' && hb.item === 'no work' && hb.at && now - new Date(hb.at).getTime() >= idleMs;
@@ -972,8 +975,11 @@ async function guardTick() {
   }
   if (cpuBlocked.size && (cpu == null || cpu < CPU_SPAWN_MAX)) { cpuBlocked.clear(); act('CPU recovered — culled researchers can start again'); }
   // ── idle cull: researchers waiting on empty work >2min are shed ──────
-  // newest first. The work gate keeps them out until fresh work appears.
-  for (const r of idleCullList(liveRes(), (n) => readJSON(path.join(HEARTBEAT_DIR, `${n}.json`), null), now)) {
+  // newest first. Use the exact same workAvailable reading as the spawn gate
+  // (including the audit-boost lane); a worker-local 'no work' heartbeat is
+  // never a separate availability probe. Unknown availability fails open.
+  const waForIdleCull = workAvailable(now);
+  for (const r of idleCullList(liveRes(), (n) => readJSON(path.join(HEARTBEAT_DIR, `${n}.json`), null), now, IDLE_CULL_MS, waForIdleCull)) {
     workBlocked.add(r.spec.name);
     resWanted.delete(r.spec.name);
     stopWorker(r.spec.name);
@@ -981,15 +987,14 @@ async function guardTick() {
     act(`idle cull ${r.spec.name} — no claimable work for ${Math.round((hb?.at ? now - new Date(hb.at).getTime() : 0) / 60000)}min`);
   }
   if (workBlocked.size) {
-    const wa = workAvailable(now);
-    if (wa == null || wa > liveRes().length) workBlocked.clear(); // work came back (or went unknown — fail open)
+    if (waForIdleCull == null || waForIdleCull > liveRes().length) workBlocked.clear(); // work came back (or went unknown — fail open)
   }
   // ── recover: 15s of clean margins releases the pause and re-admits ────
   const recovered = guard.pressureAt > 0 && deficit <= 0 && !emergency && now - guard.pressureAt >= RECOVER_HOLD_MS;
   if (guard.paused && recovered) {
     guard.paused = false;
     guard.since = null;
-    act(`memory recovered — free ${GB(free)}GB — resuming background work`);
+    act(`memory recovered — available ${GB(free)}GB — resuming background work`);
   }
   if (recovered && memBlocked.size) { memBlocked.clear(); act('memory margins held — culled researchers can start again'); }
   guard.level = guard.paused ? 2 : 0;

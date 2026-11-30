@@ -221,6 +221,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const tf = path.join(tmp, 'targets.json');
   writeFileSync(tf, JSON.stringify({ at: now, gap: 3, queue: 12, fulfill: 40 }));
   assert.equal(workAvailable(now, tf), 19);     // 3+12+min(40,4)
+  writeFileSync(tf, JSON.stringify({ at: now, gap: 3, queue: 12, fulfill: 40, audit_boost: 8850 }));
+  assert.equal(workAvailable(now, tf), 8869);   // audit boosts are claimable work too
   writeFileSync(tf, JSON.stringify({ at: now, gap: 0, queue: 0, fulfill: 2 }));
   assert.equal(workAvailable(now, tf), 2);      // fulfill alone still counts (small)
   writeFileSync(tf, JSON.stringify({ at: now - 61e3, gap: 50, queue: 50 }));
@@ -237,6 +239,10 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const victims = idleCullList([rec(1, 100), rec(2, 200), rec(3, 300), rec(4, 400), rec(5, 500)], (n) => hbs[n], now);
   assert.deepEqual(victims.map((r) => r.spec.name), ['local-res-4', 'local-res-1']); // newest first; 90s idle + paused-worker skipped
   assert.equal(idleCullList([rec(2, 200)], (n) => hbs[n], now).length, 0); // busy workers never culled
+  const allIdle = [rec(1, 100), rec(4, 400)];
+  assert.equal(idleCullList(allIdle, (n) => hbs[n], now, 2 * 60 * 1000, 8850).length, 0); // boost backlog means work exists — heartbeat is not a second probe
+  assert.equal(idleCullList(allIdle, (n) => hbs[n], now, 2 * 60 * 1000, null).length, 0);  // unknown availability fails open
+  assert.equal(idleCullList(allIdle, (n) => hbs[n], now, 2 * 60 * 1000, 0).length, 2);     // confirmed zero still culls
 }
 
 // ── researcher cap + slot rotation pointer ───────────────────────────────

@@ -637,6 +637,7 @@ async function main() {
     const cooldowns = readCooldowns();
     const claimed = claimedIds();
     const locs = getMirror('localities')?.rows || [];
+    const targetLocById = new Map(locs.map((l) => [l.id, l]));
     const NO_SITE_COOLDOWN = 12 * 60 * 60 * 1000;
     // Queue candidates the same order the fleet drains them — gap targets
     // first, then queue rows by demand, then office fulfillment.
@@ -655,7 +656,7 @@ async function main() {
     const fulfillOpen = fulfillCandidates(locs, cooldowns).filter((t) => !claimed.has(`ff-${t.office.id}`)).length;
     const byTier = {};
     for (const t of [...gapScan.targets, ...gapScan.cooling]) byTier[t.tier] = (byTier[t.tier] || 0) + 1;
-    publishTargets({ gap: gapOpen, queue: queueOpen, fulfill: fulfillOpen, cooling: gapScan.cooling.length, exhausted: gapScan.exhausted.length, audit_boost: pendingBoosts().filter((b) => !claimed.has(`gap-${b.locality_id}`)).length, next_release: gapScan.nextRelease ? new Date(gapScan.nextRelease).toISOString() : null, tiers: byTier });
+    publishTargets({ gap: gapOpen, queue: queueOpen, fulfill: fulfillOpen, cooling: gapScan.cooling.length, exhausted: gapScan.exhausted.length, audit_boost: boostTargets(pendingBoosts().filter((b) => !claimed.has(`gap-${b.locality_id}`)), targetLocById, () => 2).length, next_release: gapScan.nextRelease ? new Date(gapScan.nextRelease).toISOString() : null, tiers: byTier });
     // Verification gap targeting comes FIRST — unblocking needs_verification
     // offices outranks widening the discovery queue.
     await gapPass(profiles, profById, cooldowns, claimed).catch((e) => emit({ stage: 'gap_target_error', detail: String(e?.message || e).slice(0, 140) }));
