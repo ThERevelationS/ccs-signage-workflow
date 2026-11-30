@@ -95,6 +95,11 @@ export function queueDepth() {
 // `devin.exe acp` launches get "agent is shutting down" on session/new).
 // One fresh session every few seconds; the loser's units just re-queue.
 let lastSpawnAt = 0;
+// Selection-time reservation too: runBatch awaits its auth probe before it can
+// reach ensure(), so lastSpawnAt alone still let a cold drain claim every pool
+// slot in one microtask wave. The reservation spaces those claims; ensure()
+// remains the authoritative actual-spawn gate.
+let spawnReservedUntil = 0;
 const SPAWN_GAP_MS = 8000;
 
 class AcpWorker {
@@ -104,6 +109,7 @@ class AcpWorker {
     if (this.child && !this.child.killed) return true;
     if (Date.now() - lastSpawnAt < SPAWN_GAP_MS) { this.spawnPacedUntil = lastSpawnAt + SPAWN_GAP_MS; return false; }
     lastSpawnAt = Date.now();
+    spawnReservedUntil = Math.max(spawnReservedUntil, lastSpawnAt + SPAWN_GAP_MS);
     // The acp server treats WINDSURF_EXT_HOST_PID as the parent process it
     // must outlive — an inherited stale pid (an ext host that since exited)
     // makes it cancel every prompt and shut down ~2s in. Point it at the
@@ -226,12 +232,13 @@ function recoverClaims() {
 }
 recoverClaims();
 
-export async function probeAuth() {
+function probeAuthState() {
   if (authState !== 'unknown') return authState;
   authState = readCreds() ? 'ok' : 'needed';
   if (authState === 'needed') emit({ stage: 'devin_auth_needed', ok: false, detail: 'credentials.toml missing windsurf key — run devin.exe auth login (browser)' });
   return authState;
 }
+export async function probeAuth() { return probeAuthState(); }
 
 const BATCH_PROMPT = (units) => [
   'You are a batch extraction worker. UNITS is a JSON array; each unit has {id, prompt, schema}.',
@@ -292,7 +299,21 @@ export function adjudicationClaimAllowed(target = sessionTarget) {
 // the same model response, and multiple judge offices still share one SWE
 // round-trip when the lane has depth.
 export async function runBatch(w) {
-  const auth = await probeAuth();
+  if (!w) { w = workers.find((x) => !x.busy); if (!w) return { lane: 'busy', spawned: false }; }
+  // Mark synchronously, before any async work. Without this the drain loop
+  // could select the same worker again and interleave concurrent prompts on
+  // one ACP session.
+  if (w.busy) return { lane: 'busy', spawned: false };
+  w.busy = true;
+  try { return await runBatchClaimed(w); }
+  finally { w.busy = false; w.currentUnits = null; w.claimedLane = null; }
+}
+
+async function runBatchClaimed(w) {
+  // Deliberately synchronous: lane choice, file claims, busyLaneSessions() and
+  // the adjudication reservation must all be visible before the first await,
+  // or the parallel drain loop can over-claim the slow lane in one wave.
+  const auth = probeAuthState();
   if (auth !== 'ok') return { lane: 'auth', spawned: false };
   if (!w) { w = workers.find((x) => !x.busy); if (!w) return { lane: 'busy', spawned: false }; }
   const widx = workers.indexOf(w);
@@ -393,16 +414,19 @@ export async function drainQueue({ maxBatches = 8, sleepMs = 3000 } = {}) {
     // on a cold pool every worker was selected at once, seven workers claimed
     // batches, six immediately failed "no session", and the transient empty
     // queue then stalled the drain behind the first long batch.
-    const ready = (x) => !x.busy && ((x.child && !x.child.killed) || (!(x.spawnPacedUntil > now) && now - lastSpawnAt >= SPAWN_GAP_MS));
+    const hasSession = (x) => x.child && !x.child.killed;
+    const spawnGate = Math.max(lastSpawnAt + SPAWN_GAP_MS, spawnReservedUntil);
+    const ready = (x) => !x.busy && (hasSession(x) || (!(x.spawnPacedUntil > now) && now >= spawnGate));
     const w = workers.find(ready);
     if (!w) { // all free workers are spawn-paced — wait out the gap
       const waits = workers.filter((x) => !x.busy && !x.child)
-        .map((x) => Math.max(x.spawnPacedUntil || 0, lastSpawnAt + SPAWN_GAP_MS) - now)
+        .map((x) => Math.max(x.spawnPacedUntil || 0, spawnGate) - now)
         .filter((ms) => ms > 0);
       const wait = waits.length ? Math.min(...waits) : NaN;
       if (Number.isFinite(wait)) { await sleep(Math.min(wait + 200, SPAWN_GAP_MS + 200)); return launch(); }
       return false;
     }
+    if (!hasSession(w)) spawnReservedUntil = Math.max(spawnReservedUntil, now + SPAWN_GAP_MS);
     const p = runBatch(w).then(async (r) => {
       running.delete(p);
       if (r.lane === 'devin') { batches += 1; produced += r.produced || 0; }

@@ -97,6 +97,17 @@ const auditSettings = () => {
   const c = readControl().ai_audit_settings || {};
   return { demote_cap_hr: c.demote_cap_hr ?? 50, breaker_pct: c.breaker_pct ?? 5, sessions: c.sessions ?? 3, sessions_mode: c.sessions_mode || 'auto' };
 };
+// The guard grows the auto target one tick at a time. Applying it only at the
+// outer loop meant a freshly restarted auditor could spend the whole first
+// multi-batch drain at its boot-time target (often the env default of one).
+// Refresh inside the drain too; devin-llm's worker array is live, so newly
+// added slots join the batch wave after the normal spawn pacing gap.
+function refreshAuditSessionTarget() {
+  const aset = readControl().ai_audit_settings || {};
+  const target = resolveTarget({ mode: aset.sessions_mode || 'auto', manual: aset.sessions ?? 3, auto: readJSON('.audit-work/ai-session-targets.json', {}).audit ?? 3 });
+  setSessionTarget(target);
+  return target;
+}
 
 const stats = { sent: 0, answered: 0, failed: 0, audited: 0, findings: 0, demoted: 0, renamed: 0, retired: 0, boosted: 0, logged: 0, discarded: 0, already_applied: 0, current: null, breaker_tripped: false, demote_tokens: [], verified_flagged: 0, verified_audited: 0 };
 
@@ -617,8 +628,7 @@ async function main() {
     if (ctrl.ai_audit === false || ctrl.ai_audit_paused) { heartbeat(WORKER, 'idle', ctrl.ai_audit === false ? 'ai_audit off' : 'paused'); saveStats(); await sleep(30000); if (ONCE) return; continue; }
     // Session count: manual pins 1–8 from the audit settings; auto follows
     // the guard's target file (researchers cut first under pressure).
-    const aset = ctrl.ai_audit_settings || {};
-    setSessionTarget(resolveTarget({ mode: aset.sessions_mode || 'auto', manual: aset.sessions ?? 3, auto: readJSON('.audit-work/ai-session-targets.json', {}).audit ?? 3 }));
+    refreshAuditSessionTarget();
     // "Resume auto-demotion" — the controller drops this marker file; consume
     // it AND the persisted breaker state so a later re-trip isn't pre-cleared.
     if (stats.breaker_tripped && existsSync(BREAKER_CLEAR)) {
@@ -712,6 +722,7 @@ async function main() {
       saveStats(); await sleep(60000); if (ONCE) return; continue;
     }
     const judgeFeedTimer = setInterval(() => {
+      try { refreshAuditSessionTarget(); } catch {}
       try { const n = feedJudgeUnits(); if (n) emit({ stage: 'ai_judge_fed', ok: true, detail: `${n} office(s) queued mid-drain for ${JUDGE_PROMPT_VERSION} promotion judgment` }); } catch {}
     }, 10000);
     judgeFeedTimer.unref?.();

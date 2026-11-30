@@ -171,7 +171,22 @@ const r = spawnSync(process.execPath, ['--input-type=module', '-e', `
   out.judgeProduced = res3.produced;
   out.judgeLaneOnly = res3.produced === 2 && existsSync('.audit-work/test-mockacp-out/judge-j1.json') && existsSync('.audit-work/test-mockacp-out/judge-j2.json') && !existsSync('.audit-work/test-mockacp-out/adjudicate-a1.json');
   out.adjudicateRemains = existsSync('.audit-work/test-mockacp-queue/adjudicate-a1.json');
-  for (const id of ['m1','m2','m3','m4','judge-j1','judge-j2','adjudicate-a1']) llm.clearUnit(id);
+  // ACP sessions are serial: a second runBatch on the same worker must be
+  // rejected synchronously even while the first call is still in its auth/claim
+  // prelude. Without this the drain loop can interleave prompts on one session.
+  llm.clearUnit('adjudicate-a1');
+  llm.enqueueUnit({ id: 'm5', prompt: 'p5', schema: {} });
+  let releaseSlow;
+  const slowGate = new Promise((resolve) => { releaseSlow = resolve; });
+  const slow = { busy: false, sessionId: 'mock-slow', reply: '', async prompt() { await slowGate; return { ok: true, reply: JSON.stringify({ results: [{ id: 'm5', output: { ok: true } }] }), stopReason: 'end_turn' }; } };
+  const slowRun = llm.runBatch(slow);
+  await new Promise((resolve) => setTimeout(resolve, 25));
+  out.marksBusySynchronously = slow.busy === true;
+  const overlap = await llm.runBatch(slow);
+  out.overlapRejected = overlap.lane === 'busy' && overlap.spawned === false;
+  releaseSlow();
+  await slowRun;
+  for (const id of ['m1','m2','m3','m4','m5','judge-j1','judge-j2','adjudicate-a1']) llm.clearUnit(id);
   rmSync('.audit-work/test-mockacp-queue', { recursive: true, force: true });
   rmSync('.audit-work/test-mockacp-out', { recursive: true, force: true });
   console.log('MOCKRES:' + JSON.stringify(out));
@@ -182,6 +197,7 @@ ok(mr.produced === 3 && mr.outFiles && mr.queueEmpty, 'all 3 mocked answers land
 ok(mr.metaRides === true, 'unit meta rides inside the out-file for the consumer');
 ok(mr.failProduced === 0 && mr.unclaimed === true, 'a cancelled prompt unclaims the unit back to the queue (never lost)');
 ok(mr.judgeProduced === 2 && mr.judgeLaneOnly === true && mr.adjudicateRemains === true, 'judge units batch together lane-isolated while adjudication stays queued');
+ok(mr.marksBusySynchronously === true && mr.overlapRejected === true, 'runBatch serialises one ACP session before the first await');
 if (!line) console.log('   (mock subprocess output:', (r.stdout || '').slice(-300), (r.stderr || '').slice(-300), ')');
 else if (!(mr.judgeProduced === 2 && mr.judgeLaneOnly === true && mr.adjudicateRemains === true)) console.log('   (mock lane detail:', JSON.stringify(mr), ')');
 
