@@ -86,7 +86,10 @@ const OFFICE_STATE = '.audit-work/verify-office-state.json';
 const ADJUDICATION_STATE = '.audit-work/adjudication-state.json';
 const ADJUDICATION_RESULTS = '.audit-work/adjudication-results.jsonl';
 const ADJUDICATION_CONFIRM_DIR = '.audit-work/adjudication-confirmations';
-const ADJUDICATION_CONFIRM_MS = 5 * 60 * 1000;
+// 20 minutes, not 5: the write travels the shared outbox/write-flusher,
+// whose drain latency under fleet load routinely exceeded the old 5-minute
+// window — writes landed but were never counted resolved (424 timed out).
+const ADJUDICATION_CONFIRM_MS = 20 * 60 * 1000;
 const evFd = openSync('.live-events.jsonl', 'a');
 const emit = (e) => { try { writeFileSync(evFd, JSON.stringify({ t: Date.now(), worker: WORKER, ...e }) + '\n', { flag: 'a' }); } catch {} };
 const appendLine = (f, o) => { try { writeFileSync(openSync(f, 'a'), JSON.stringify({ at: new Date().toISOString(), ...o }) + '\n', { flag: 'a' }); } catch {} };
@@ -474,6 +477,77 @@ function finalizeResolutionConfirmation(rec, outcome) {
 // Read-backs are polled in small batches from the main loop. The write stays
 // uncounted until the live entity proves it landed, but the auditor no longer
 // blocks judge feeding/draining inside a 5-minute serial wait for each office.
+// ── Adjudication timeout reconciliation ──────────────────────────────────
+// The 424-unit backlog lesson: a resolution write that timed out its 5-minute
+// read-back window stayed 'rejected'/unconfirmed forever even after the
+// outbox drained and the write landed — the unit never re-fed (cohort-gated,
+// attempts-consuming) and nothing re-checked the live record. Each pass
+// sweeps a bounded batch: fresh live read — landed writes confirm outright
+// (the common case); unlanded writes re-enqueue once more with the verdict
+// recovered from the results log, capped so a genuinely unwritable unit does
+// not loop. The sweep never LOOSENS anything: confirmation still requires the
+// live read-back to prove the exact resolution state.
+const ADJ_RECONCILE_BATCH = 12;
+const ADJ_RECONCILE_MAX_REQUEUE = 2;
+function adjudicationResultsIndex() {
+  const idx = new Map();
+  try {
+    for (const line of readFileSync(ADJUDICATION_RESULTS, 'utf8').split('\n').filter(Boolean)) {
+      let row = null;
+      try { row = JSON.parse(line); } catch { continue; }
+      if (!row?.locality_id || !row?.office_id || !row?.verdict) continue;
+      idx.set(`${row.locality_id}:${row.office_id}`, row); // latest wins
+    }
+  } catch {}
+  return idx;
+}
+async function reconcileAdjudicationTimeouts() {
+  const state = adjudicationState();
+  const pending = Object.entries(state.offices || {}).filter(([, u]) =>
+    u && u.action === 'rejected' && u.confirmed !== true
+    && (u.errors || []).some((e) => /read-back timeout/.test(String(e)))
+    && (u.reconciles || 0) < ADJ_RECONCILE_MAX_REQUEUE + 1);
+  if (!pending.length) return 0;
+  const batch = pending.slice(0, ADJ_RECONCILE_BATCH);
+  const idx = adjudicationResultsIndex();
+  let swept = 0;
+  for (const [key, u] of batch) {
+    const base = idx.get(key);
+    if (!base?.verdict) { markReconciled(state, key); continue; }
+    const rec = {
+      key,
+      meta: { locality_id: base.locality_id, office_id: base.office_id, jurisdiction: base.jurisdiction, state: base.state, office_name: base.office_name, missing_roles: base.missing_roles || [] },
+      verdict: base.verdict,
+      before_office: null,
+    };
+    const live = await readById('PermitLocality', base.locality_id).catch(() => null);
+    if (live && resolutionConfirmed(live, base.office_id, base.verdict.roles_resolved || [])) {
+      finalizeResolutionConfirmation(rec, { ok: true });
+      swept++;
+      emit({ stage: 'ai_adjudicate_reconciled', address: `${base.jurisdiction}, ${base.state}`, ok: true, detail: `${base.office_name} — write had landed; confirmed after read-back timeout` });
+      continue;
+    }
+    // Not landed — requeue the write itself once the unit is still in a
+    // writable shape. writeResolutionWithReadback re-runs every guard
+    // (verdict validation, patch validation) against the live record, so a
+    // drifted office fails safe instead of writing a stale resolution.
+    const verdict = { ...(base.verdict || {}), roles_resolved: base.verdict.roles_resolved || [] };
+    const rewrote = await writeResolutionWithReadback(rec.meta, verdict).then((r) => r.ok).catch(() => false);
+    markReconciled(state, key);
+    swept++;
+    emit({ stage: 'ai_adjudicate_reconciled', address: `${base.jurisdiction}, ${base.state}`, ok: rewrote, detail: `${base.office_name} — ${rewrote ? 'write re-queued after read-back timeout' : 'requeue failed guards; left rejected'}` });
+  }
+  return swept;
+}
+function markReconciled(state, key) {
+  try {
+    const cur = adjudicationState();
+    if (!cur.offices?.[key]) return;
+    cur.offices[key] = { ...cur.offices[key], reconciles: (cur.offices[key].reconciles || 0) + 1 };
+    saveAdjudicationState(cur);
+  } catch {}
+}
+
 async function processPendingConfirmations(limit = 8) {
   let files = [];
   try { files = readdirSync(ADJUDICATION_CONFIRM_DIR).filter((f) => f.endsWith('.json')).slice(0, limit); } catch { return 0; }
@@ -704,6 +778,7 @@ async function main() {
     // work. Otherwise a continuous audit wave can postpone guarded resolution
     // writes for many minutes even though the answers are already on disk.
     await processPendingConfirmations().catch(() => 0);
+    await reconcileAdjudicationTimeouts().catch(() => 0);
     try {
       for (const f of readdirSync('.audit-work/audit-out').filter((x) => x.startsWith('adjudicate-') && x.endsWith('.json'))) {
         await processAdjudicationOutput(f.slice(0, -5));
