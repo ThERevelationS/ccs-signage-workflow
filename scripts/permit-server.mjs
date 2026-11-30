@@ -41,15 +41,18 @@ const RES_SPAWN_MS = 10000;            // ≤1 researcher spawn per 10s
 const RES_SETTLE_MS = 10000;           // previous spawn must be alive ≥10s
 const RES_ROTATE_MS = 10 * 60 * 1000;  // fairness — cycle slices through runtime
 const RECOVER_HOLD_MS = 15000;         // clean-margin hold before unpause/re-admit
-const SCALE_UP_MARGIN = 1 * 1024 ** 3; // spawn needs free − rss ≥ reserve + 1GB
-const SCALE_UP_COMMIT = 4 * 1024 ** 3; // …and commit headroom − rss ≥ 4GB
+const SCALE_UP_MARGIN = 1 * 1024 ** 3; // hysteresis: spawn needs available − rss ≥ reserve + 1GB
+const SCALE_UP_COMMIT = COMMIT_CULL_BYTES + 1 * 1024 ** 3; // 1GB hysteresis above the 3GB commit cull line
 const CPU_SPAWN_MAX = 85;              // no new researcher while 30s avg CPU exceeds this
 const CPU_CULL_MAX = 95;               // over this → cull one researcher per 10s
 const CPU_CULL_MS = 10000;
 const IDLE_CULL_MS = 2 * 60 * 1000;    // researchers idle on empty work >2min get culled
-const RESERVE_DEFAULT_GB = 4;          // spawn admission keeps this much free
+const RESERVE_DEFAULT_GB = 2;          // dedicated fleet server — keep 2GB available unless the dashboard says otherwise
 const FLEET_BUDGET_DEFAULT_GB = 12;    // total fleet RSS cap
 const MEM_HISTORY_MS = 30 * 60 * 1000; // sparkline window, sampled per tick
+const MEM_PROBE_STALE_MS = 10000;      // typeperf samples every 2s; five missing samples = stale
+const MEM_FALLBACK_AFTER_MS = 5000;    // missed stream samples before the cached WMI fallback fires
+const MEM_FALLBACK_CACHE_MS = 15000;   // WMI fallback probes are expensive — at most one per 15s
 const RSS_CAP = 1.5 * 1024 ** 3;       // restart a worker over 1.5GB
 const DRAIN_MS = 60000;                // stop: grace for the flusher's batch
 const HEALTHY_MS = 5 * 60 * 1000;      // alive this long → restart backoff resets
@@ -113,17 +116,21 @@ export function activeSetFor(control, catalog = CATALOG, researcherAllowed = nul
   if (researcherAllowed != null) return out.filter((n) => !/^local-res-\d+$/.test(n) || researcherAllowed.includes(n));
   return out;
 }
-// Emergency pause: free under 1.5GB, or commit headroom under 1.5GB (the
-// overnight "low virtual memory" crash was commit exhaustion, not free RAM).
-export function isEmergency(freeBytes, commitHeadroomBytes) {
-  return freeBytes < LOW_ALL || (commitHeadroomBytes != null && commitHeadroomBytes < COMMIT_PAUSE_BYTES);
+// Emergency pause: AVAILABLE memory under 1.5GB, or commit headroom under
+// 1.5GB (the overnight "low virtual memory" crash was commit exhaustion, not
+// physical RAM). Available is Windows' free+zero+standby measure — the memory
+// the OS can actually hand out — not just the much smaller free+zero list.
+export function isEmergency(availableBytes, commitHeadroomBytes) {
+  return availableBytes < LOW_ALL || (commitHeadroomBytes != null && commitHeadroomBytes < COMMIT_PAUSE_BYTES);
 }
+const memoryInputBytes = ({ availableBytes, freeBytes }) => (Number.isFinite(availableBytes) ? availableBytes : freeBytes);
 // Pressure = how many bytes of margin we're short, across the three
-// automatic blockers: free under the reserve, commit headroom under 3GB,
-// or the fleet over its budget. Positive → cull this tick.
-export function pressureDeficit({ freeBytes, reserveBytes, commitHeadroomBytes, fleetRssBytes, budgetBytes }) {
+// automatic blockers: available memory under the reserve, commit headroom
+// under 3GB, or the fleet over its budget. Positive → cull this tick.
+// `freeBytes` remains accepted for the pre-availability-probe callers/tests.
+export function pressureDeficit({ availableBytes, freeBytes, reserveBytes, commitHeadroomBytes, fleetRssBytes, budgetBytes }) {
   return Math.max(
-    reserveBytes - freeBytes,
+    reserveBytes - memoryInputBytes({ availableBytes, freeBytes }),
     commitHeadroomBytes == null ? -Infinity : COMMIT_CULL_BYTES - commitHeadroomBytes,
     fleetRssBytes - budgetBytes,
   );
@@ -414,55 +421,181 @@ let shuttingDown = false;
 // resWanted = the slice membership the controller aims for. It fills toward
 // the user's cap instantly, but actual spawns are gated 1/10s by
 // maySpawnResearcher; pressure culls remove members the same tick.
-let guard = { level: 0, paused: false, pressureAt: 0, since: null, avgRss: 0, fleetRss: 0, lastSpawn: null, resNext: 0, lastRotate: 0 };
+let guard = { level: 0, paused: false, pressureAt: 0, since: null, avgRss: 0, fleetRss: 0, lastSpawn: null, resNext: 0, lastRotate: 0, memProbeDegraded: false, commitDegraded: false };
 const resWanted = new Set();
 const guardActions = [];
+const controllerStartedAt = Date.now();
 
-// ── Windows commit sensing — one long-lived probe, never per-tick ────────
-// os.freemem ≈ Available MBytes (verified on this box). But the overnight
-// crash was commit exhaustion ("low virtual memory") — the counter probe
-// emits `availMB committedBytes commitLimit` every 2s; headroom = limit −
-// committed. Stale >10s or dead → headroom reports null (and the probe
-// restarts); a null headroom blocks scale-up but never triggers a cull.
-const memProbe = { proc: null, avail: null, committed: null, limit: null, cpu: null, at: 0 };
+// ── Windows memory sensing — one long-lived counter stream, never per-tick ─
+// `\Memory\Available Bytes` is the Windows/Task Manager availability number:
+// free + zero + STANDBY pages. `os.freemem()` is only the fallback when the
+// counter probes fail; the guard also records Free&Zero separately so the
+// dashboard can show why available memory is much larger than truly-free RAM.
+// typeperf streams those PDH counters every 2s. If the stream stalls, a WMI
+// one-shot probe fills the gap, throttled to one attempt per 15s. Commit
+// charge/limit come from the same sample — commit is the pagefile-backed
+// memory contract whose exhaustion caused the overnight "low virtual memory"
+// crash, so it remains a guard input whenever it can be measured.
+const MEM_COUNTERS = [
+  String.raw`\Memory\Available Bytes`,
+  String.raw`\Memory\Committed Bytes`,
+  String.raw`\Memory\Commit Limit`,
+  String.raw`\Processor(_Total)\% Processor Time`,
+  String.raw`\Memory\Free & Zero Page List Bytes`,
+];
+const memProbe = {
+  proc: null, fallbackProc: null, restartTimer: null,
+  avail: null, committed: null, limit: null, cpu: null, freeZero: null,
+  at: 0, source: null, probeStartedAt: 0, lastFallbackAttempt: 0, lastError: null,
+};
 const cpuSamples = []; // {t, pct} — rolling 30s window for the CPU gates
 export function cpuAvg30(now = Date.now(), samples = cpuSamples) {
   const w = samples.filter((s) => now - s.t <= 30000);
   return w.length ? w.reduce((a, s) => a + s.pct, 0) / w.length : null;
 }
-function commitHeadroomBytes() {
-  if (!memProbe.at || Date.now() - memProbe.at > 10000 || !Number.isFinite(memProbe.limit)) return null;
-  return memProbe.limit - memProbe.committed;
+
+function normalizeMemSample(values) {
+  const [availableBytes, committedBytes, commitLimitBytes, cpuPct, freeZeroBytes] = values;
+  if (![availableBytes, committedBytes, commitLimitBytes].every(Number.isFinite)) return null;
+  if (availableBytes < 0 || committedBytes < 0 || commitLimitBytes < 0) return null;
+  return {
+    availableBytes, committedBytes, commitLimitBytes,
+    cpuPct: Number.isFinite(cpuPct) && cpuPct >= 0 ? cpuPct : null,
+    freeZeroBytes: Number.isFinite(freeZeroBytes) && freeZeroBytes >= 0 ? freeZeroBytes : null,
+  };
+}
+// typeperf CSV row: timestamp + the five MEM_COUNTERS, in spawn order.
+export function parseTypeperfMemoryLine(line) {
+  if (!line || line.includes('PDH-CSV')) return null;
+  const cols = [...line.matchAll(/"((?:[^"]|"")*)"/g)].map((m) => m[1].replace(/""/g, '"'));
+  if (cols.length < 5) return null;
+  const vals = cols.slice(1).map((s) => (s.trim() === '' ? NaN : Number(s)));
+  return normalizeMemSample(vals);
+}
+// WMI fallback row: availableBytes committedBytes commitLimit cpuPct freeZeroBytes.
+export function parseWmiMemoryLine(line) {
+  const vals = String(line || '').trim().split(/\s+/).filter(Boolean).map(Number);
+  return normalizeMemSample(vals);
+}
+function recordMemSample(sample, source) {
+  if (!sample) return;
+  memProbe.avail = sample.availableBytes;
+  memProbe.committed = sample.committedBytes;
+  memProbe.limit = sample.commitLimitBytes;
+  memProbe.freeZero = sample.freeZeroBytes;
+  memProbe.cpu = sample.cpuPct;
+  memProbe.source = source;
+  if (source === 'typeperf') memProbe.lastError = null;
+  memProbe.at = Date.now();
+  if (sample.cpuPct != null) {
+    cpuSamples.push({ t: memProbe.at, pct: sample.cpuPct });
+    while (cpuSamples.length && memProbe.at - cpuSamples[0].t > 30000) cpuSamples.shift();
+  }
+}
+function typeperfExe() {
+  const root = process.env.SystemRoot || process.env.windir;
+  return root ? path.join(root, 'System32', 'typeperf.exe') : 'typeperf.exe';
 }
 function startMemProbe() {
-  if (memProbe.proc || shuttingDown) return;
+  if (memProbe.proc || shuttingDown || process.platform !== 'win32') return;
+  memProbe.probeStartedAt ||= Date.now(); // first attempt — fallback throttling must survive stream restarts
   let proc;
   try {
-    proc = spawn('powershell', ['-NoProfile', '-Command',
-      'while($true){ $m = Get-CimInstance Win32_PerfFormattedData_PerfOS_Memory; $c = Get-CimInstance Win32_PerfFormattedData_PerfOS_Processor -Filter "Name=\'_Total\'"; "$($m.AvailableMBytes) $($m.CommittedBytes) $($m.CommitLimit) $($c.PercentProcessorTime)"; Start-Sleep -Seconds 2 }'],
-      { windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] });
-  } catch { setTimeout(startMemProbe, 5000).unref(); return; }
+    proc = spawn(typeperfExe(), [...MEM_COUNTERS, '-si', '2'], { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
+  } catch (e) {
+    memProbe.lastError = String(e?.message || e);
+    if (!memProbe.restartTimer) memProbe.restartTimer = setTimeout(() => { memProbe.restartTimer = null; startMemProbe(); }, 5000);
+    memProbe.restartTimer.unref();
+    return;
+  }
   memProbe.proc = proc;
-  let buf = '';
+  let buf = '', err = '';
   proc.stdout.on('data', (d) => {
     buf += d;
     let i;
     while ((i = buf.indexOf('\n')) >= 0) {
-      const parts = buf.slice(0, i).trim().split(/\s+/).map(Number);
+      const line = buf.slice(0, i).trim();
       buf = buf.slice(i + 1);
-      if (parts.length >= 3 && parts.every(Number.isFinite)) {
-        memProbe.avail = parts[0]; memProbe.committed = parts[1]; memProbe.limit = parts[2]; memProbe.at = Date.now();
-        if (parts.length >= 4) {
-          memProbe.cpu = parts[3];
-          cpuSamples.push({ t: memProbe.at, pct: parts[3] });
-          while (cpuSamples.length && memProbe.at - cpuSamples[0].t > 30000) cpuSamples.shift();
-        }
-      }
+      const sample = parseTypeperfMemoryLine(line);
+      if (sample) recordMemSample(sample, 'typeperf');
     }
   });
-  const dead = () => { if (memProbe.proc === proc) memProbe.proc = null; setTimeout(startMemProbe, 5000).unref(); };
+  proc.stderr.on('data', (d) => { err = (err + d).slice(-1000); memProbe.lastError = err.trim() || memProbe.lastError; });
+  const dead = (code, sig) => {
+    if (memProbe.proc === proc) memProbe.proc = null;
+    memProbe.lastError = (err.trim() || `typeperf exited code=${code} signal=${sig}`).slice(0, 500);
+    if (!shuttingDown && !memProbe.restartTimer) {
+      memProbe.restartTimer = setTimeout(() => { memProbe.restartTimer = null; startMemProbe(); }, 5000);
+      memProbe.restartTimer.unref();
+    }
+  };
   proc.on('exit', dead);
-  proc.on('error', dead);
+  proc.on('error', (e) => { err = String(e?.message || e); dead(null, null); });
+}
+function startFallbackMemProbe(now = Date.now()) {
+  if (memProbe.fallbackProc || shuttingDown || process.platform !== 'win32') return;
+  memProbe.lastFallbackAttempt = now;
+  const command = [
+    'try {',
+    '$m = Get-CimInstance Win32_PerfFormattedData_PerfOS_Memory -ErrorAction Stop;',
+    '$c = Get-CimInstance Win32_PerfFormattedData_PerfOS_Processor | Where-Object { $_.Name -eq "_Total" };',
+    '$cpu = if ($c) { $c.PercentProcessorTime } else { -1 };',
+    '"$($m.AvailableBytes) $($m.CommittedBytes) $($m.CommitLimit) $($cpu) $($m.FreeAndZeroPageListBytes)"',
+    '} catch {}',
+  ].join(' ');
+  let proc;
+  try { proc = spawn('powershell.exe', ['-NoProfile', '-Command', command], { windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] }); }
+  catch (e) { memProbe.lastError = String(e?.message || e); return; }
+  memProbe.fallbackProc = proc;
+  let out = '';
+  proc.stdout.on('data', (d) => { out += d; });
+  const done = () => {
+    if (memProbe.fallbackProc === proc) memProbe.fallbackProc = null;
+    const line = out.split(/\r?\n/).reverse().find((l) => l.trim());
+    const sample = parseWmiMemoryLine(line);
+    if (sample) recordMemSample(sample, 'wmi-fallback');
+  };
+  proc.on('exit', done);
+  proc.on('error', done);
+}
+function maintainMemProbe(now = Date.now()) {
+  if (process.platform !== 'win32' || shuttingDown) return;
+  const age = memProbe.at ? now - memProbe.at : null;
+  const probeDue = memProbe.probeStartedAt && now - memProbe.probeStartedAt >= MEM_FALLBACK_AFTER_MS;
+  const streamStalled = age != null ? age > MEM_FALLBACK_AFTER_MS : Boolean(probeDue);
+  if (streamStalled && now - (memProbe.lastFallbackAttempt || 0) >= MEM_FALLBACK_CACHE_MS) startFallbackMemProbe(now);
+}
+// Current memory snapshot. Counter data is authoritative only while fresh;
+// unavailable/stale counter data degrades to os.freemem (which is itself the
+// OS-available physical memory number on Windows) and a null commit reading.
+// Exported with injectable inputs so Linux/Windows behavior is testable offline.
+export function memorySnapshot({ now = Date.now(), probe = memProbe, platform = process.platform, osFreeBytes = os.freemem() } = {}) {
+  const probeAgeMs = probe.at ? Math.max(0, now - probe.at) : null;
+  const probeFresh = probeAgeMs != null && probeAgeMs <= MEM_PROBE_STALE_MS;
+  const counterAvailable = probeFresh && Number.isFinite(probe.avail) ? probe.avail : null;
+  const commitHeadroomBytes = probeFresh && Number.isFinite(probe.limit) && Number.isFinite(probe.committed)
+    ? Math.max(0, probe.limit - probe.committed)
+    : null;
+  return {
+    availableBytes: counterAvailable ?? osFreeBytes,
+    osFreeBytes,
+    counterAvailableBytes: counterAvailable,
+    freeZeroBytes: probeFresh && Number.isFinite(probe.freeZero) ? probe.freeZero : null,
+    committedBytes: probeFresh && Number.isFinite(probe.committed) ? probe.committed : null,
+    commitLimitBytes: probeFresh && Number.isFinite(probe.limit) ? probe.limit : null,
+    commitHeadroomBytes,
+    cpuPct: probeFresh && Number.isFinite(probe.cpu) ? probe.cpu : null,
+    probeAgeMs,
+    probeFresh,
+    probeSource: probeFresh ? probe.source : null,
+    availableSource: counterAvailable != null ? probe.source || 'perf-counter' : (platform === 'win32' ? 'os-freemem-fallback' : 'os.freemem'),
+  };
+}
+function commitHeadroomBytes(now = Date.now()) {
+  return memorySnapshot({ now }).commitHeadroomBytes;
+}
+function availableMemoryBytes(now = Date.now()) {
+  return memorySnapshot({ now }).availableBytes;
 }
 
 let vpCache = { at: 0, data: undefined };
@@ -494,18 +627,20 @@ function reconcile() {
       // Recurring one-shots (profile-relink every 6h) re-arm after the interval.
       if (spec.once && r?.finished && spec.every_ms && Date.now() - (r.finishedAt || 0) >= spec.every_ms) r.finished = false;
       if (crashLoops[spec.name] || alive || r?.restartTimer || (spec.once && r?.finished)) continue;
-      // Researcher slices: the up-scale gate decides — margins (reserve +
-      // 1GB cushion, commit headroom −4GB, fleet under budget), at most one
-      // spawn per 10s, previous spawn settled. Pacing blocks are invisible;
-      // margin blocks surface as "blocked-by-memory" on the dashboard.
+      // Researcher slices: the up-scale gate decides — margins (available
+      // memory leaves reserve + 1GB cushion, commit headroom leaves its 4GB
+      // scale-up line, fleet under budget), at most one spawn per 10s,
+      // previous spawn settled. Pacing blocks are invisible; margin blocks
+      // surface as "blocked-by-memory" on the dashboard.
       if (isSlice(spec.name)) {
         const last = guard.lastSpawn && procs.get(guard.lastSpawn.name);
         const lastSpawnAliveMs = isAlive(last) ? Date.now() - last.startedAt : null;
-        const margins = { freeBytes: os.freemem(), reserveBytes: reserveBytesOf(control), commitHeadroomBytes: commitHeadroomBytes(), fleetRssBytes: guard.fleetRss, budgetBytes: fleetBudgetBytesOf(control), avgRssBytes: guard.avgRss };
-        // Up-scale gates in order of cost: memory margins (fails closed on
-        // missing commit data), CPU 30s average, claimable work, then the
-        // one-spawn-per-10s pacing with settle time. The first failing gate
-        // is the dashboard's hold reason.
+        const mem = memorySnapshot();
+        const margins = { availableBytes: mem.availableBytes, reserveBytes: reserveBytesOf(control), commitHeadroomBytes: mem.commitHeadroomBytes, fleetRssBytes: guard.fleetRss, budgetBytes: fleetBudgetBytesOf(control), avgRssBytes: guard.avgRss };
+        // Up-scale gates in order of cost: memory margins (commit degrades to
+        // available-memory-only only while its probe is genuinely unreadable),
+        // CPU 30s average, claimable work, then the one-spawn-per-10s pacing
+        // with settle time. The first failing gate is the dashboard's hold reason.
         const cpu = cpuAvg30();
         const wa = workAvailable();
         const hold = spawnHoldReason({ ...margins, cpuPct: cpu, workAvail: wa, liveCount: liveRes().length, now: Date.now(), lastSpawnAt: guard.lastSpawn?.at ?? null, lastSpawnAliveMs });
@@ -528,7 +663,7 @@ function reconcile() {
       }
       // Other researcher-flagged workers (expansion, dormant) keep the
       // plain reserve admission; non-researchers stagger ≤2 per pass.
-      if (spec.researcher && !admitResearcher(os.freemem(), guard.avgRss, reserveBytesOf(control))) continue;
+      if (spec.researcher && !admitResearcher(availableMemoryBytes(), guard.avgRss, reserveBytesOf(control))) continue;
       if (spawned >= 2) continue;
       spawnWorker(spec); spawned++;
     } else if (r?.proc && !r.stoppedByUs) { emit({ stage: 'worker_stop', detail: `${spec.name} not in active set` }); stopWorker(spec.name); }
@@ -547,14 +682,14 @@ export function fleetBudgetBytesOf(control) {
 }
 const avgRssOr = (b) => (Number.isFinite(b) && b > 0 ? b : RES_DEFAULT_RSS);
 // Spawn admission — a researcher may spawn only when, after its projected
-// RSS lands, free memory still holds the reserve. Stricter than the count
+// RSS lands, AVAILABLE memory still holds the reserve. Stricter than the count
 // cap: the user's manual max can never push past memory.
-export function admitResearcher(freeBytes, avgRssBytes, reserveBytes) {
-  return freeBytes - avgRssOr(avgRssBytes) >= reserveBytes;
+export function admitResearcher(availableBytes, avgRssBytes, reserveBytes) {
+  return availableBytes - avgRssOr(avgRssBytes) >= reserveBytes;
 }
-// Display estimate — how many researchers memory could host right now.
-export function memoryAllowance(freeBytes, avgRssBytes, reserveBytes, total = RES_MAX) {
-  return Math.max(0, Math.min(total, Math.floor((freeBytes - reserveBytes) / avgRssOr(avgRssBytes))));
+// Display estimate — how many researchers available memory could host right now.
+export function memoryAllowance(availableBytes, avgRssBytes, reserveBytes, total = RES_MAX) {
+  return Math.max(0, Math.min(total, Math.floor((availableBytes - reserveBytes) / avgRssOr(avgRssBytes))));
 }
 // The cap on membership: auto mode is UNCAPPED — memory, CPU and available
 // work decide how many run, bounded only by the RES_MAX safety ceiling.
@@ -590,13 +725,16 @@ export function workProbe(now = Date.now(), file = TARGETS_FILE) {
   return j;
 }
 // Scale-up margins: another researcher only starts when all three limits
-// still hold after its projected RSS lands — reserve plus a 1GB cushion,
-// commit headroom minus 4GB, fleet under budget. A missing commit reading
-// fails closed (no spawn) — pressure data we can't see can't be trusted.
-export function spawnMarginsOk({ freeBytes, reserveBytes, commitHeadroomBytes, fleetRssBytes, budgetBytes, avgRssBytes }) {
+// still hold after its projected RSS lands — available memory leaves reserve
+// plus a 1GB cushion, commit headroom leaves the 4GB scale-up line, and the
+// fleet stays under budget. Commit remains a guard whenever it can be read,
+// but a genuinely unreadable probe degrades to the available-memory + fleet
+// checks instead of freezing the fleet; the guard logs that degraded mode.
+export function spawnMarginsOk({ availableBytes, freeBytes, reserveBytes, commitHeadroomBytes, fleetRssBytes, budgetBytes, avgRssBytes }) {
   const a = avgRssOr(avgRssBytes);
-  return freeBytes - a >= reserveBytes + SCALE_UP_MARGIN
-    && commitHeadroomBytes != null && commitHeadroomBytes - a >= SCALE_UP_COMMIT
+  const avail = memoryInputBytes({ availableBytes, freeBytes });
+  return avail - a >= reserveBytes + SCALE_UP_MARGIN
+    && (commitHeadroomBytes == null || commitHeadroomBytes - a >= SCALE_UP_COMMIT)
     && fleetRssBytes + a <= budgetBytes;
 }
 // Full up-scale gate: margins + at most one spawn per 10s + the previous
@@ -607,8 +745,8 @@ export function spawnPacingOk({ now, lastSpawnAt, lastSpawnAliveMs }) {
   if (lastSpawnAliveMs != null && lastSpawnAliveMs < RES_SETTLE_MS) return false;
   return true;
 }
-export function maySpawnResearcher({ freeBytes, reserveBytes, commitHeadroomBytes, fleetRssBytes, budgetBytes, avgRssBytes, now, lastSpawnAt, lastSpawnAliveMs }) {
-  if (!spawnMarginsOk({ freeBytes, reserveBytes, commitHeadroomBytes, fleetRssBytes, budgetBytes, avgRssBytes })) return false;
+export function maySpawnResearcher({ now, lastSpawnAt, lastSpawnAliveMs, ...margins }) {
+  if (!spawnMarginsOk(margins)) return false;
   return spawnPacingOk({ now, lastSpawnAt, lastSpawnAliveMs });
 }
 // The full uncapped up-scale gate as one pure decision: memory margins →
@@ -616,8 +754,8 @@ export function maySpawnResearcher({ freeBytes, reserveBytes, commitHeadroomByte
 // (the dashboard's hold reason) or null when a spawn may proceed. A null
 // workAvail (stale/missing probe data) fails open so the fleet can always
 // bootstrap its first researcher.
-export function spawnHoldReason({ freeBytes, reserveBytes, commitHeadroomBytes, fleetRssBytes, budgetBytes, avgRssBytes, cpuPct, workAvail, liveCount, now, lastSpawnAt, lastSpawnAliveMs }) {
-  if (!spawnMarginsOk({ freeBytes, reserveBytes, commitHeadroomBytes, fleetRssBytes, budgetBytes, avgRssBytes })) return 'memory';
+export function spawnHoldReason({ cpuPct, workAvail, liveCount, now, lastSpawnAt, lastSpawnAliveMs, ...margins }) {
+  if (!spawnMarginsOk(margins)) return 'memory';
   if (cpuPct != null && cpuPct > CPU_SPAWN_MAX) return 'cpu';
   if (workAvail != null && liveCount >= workAvail) return 'work';
   if (!spawnPacingOk({ now, lastSpawnAt, lastSpawnAliveMs })) return 'pace';
@@ -702,9 +840,9 @@ function syncResMembership() {
 const allBlocked = () => new Set([...memBlocked, ...cpuBlocked, ...workBlocked]);
 
 // Plain description of which margins are breached, for the action log.
-function pressureReasons(freeBytes, reserveBytes, commitHeadroomBytes, fleetRssBytes, budgetBytes) {
+function pressureReasons(availableBytes, reserveBytes, commitHeadroomBytes, fleetRssBytes, budgetBytes) {
   const parts = [];
-  if (freeBytes < reserveBytes) parts.push(`free ${GB(freeBytes)}GB < ${GB(reserveBytes)}GB reserve`);
+  if (availableBytes < reserveBytes) parts.push(`available ${GB(availableBytes)}GB < ${GB(reserveBytes)}GB reserve`);
   if (commitHeadroomBytes != null && commitHeadroomBytes < COMMIT_CULL_BYTES) parts.push(`Windows memory headroom ${GB(commitHeadroomBytes)}GB < ${GB(COMMIT_CULL_BYTES)}GB`);
   if (fleetRssBytes > budgetBytes) parts.push(`server using ${GB(fleetRssBytes)}GB > ${GB(budgetBytes)}GB limit`);
   return parts.join(' + ');
@@ -714,13 +852,36 @@ function pressureReasons(freeBytes, reserveBytes, commitHeadroomBytes, fleetRssB
 // non-researchers on emergency → recover after 15s clean → RSS cap → logs.
 async function guardTick() {
   ensureKeepAwake(); // respawn the sleep-prevention helper if it died
-  const free = os.freemem();
-  const rss = rssByPid();
   const now = Date.now();
-  const headroom = commitHeadroomBytes();
+  maintainMemProbe(now);
+  const mem = memorySnapshot({ now });
+  const free = mem.availableBytes;
+  const rss = rssByPid();
+  const headroom = mem.commitHeadroomBytes;
   const reserve = reserveBytesOf(control);
   const budget = fleetBudgetBytesOf(control);
   const act = (msg) => { guardActions.push({ at: new Date().toISOString(), detail: msg }); guardActions.splice(0, Math.max(0, guardActions.length - 50)); emit({ stage: 'guard', detail: msg }); };
+  // Probe degradation is visible in the same action feed as culls/spawns.
+  // Commit data still degrades open only after it is genuinely stale/missing;
+  // the available-memory reserve and fleet budget continue to bound admission.
+  if (process.platform === 'win32') {
+    const counterDegraded = mem.availableSource !== 'typeperf';
+    if (counterDegraded && !guard.memProbeDegraded) {
+      act(`Windows memory counter stream degraded — using ${mem.availableSource === 'wmi-fallback' ? 'the WMI fallback probe (15s cache)' : 'os.freemem until counters recover'}`);
+      guard.memProbeDegraded = true;
+    } else if (!counterDegraded && guard.memProbeDegraded) {
+      act('Windows memory counter stream recovered — standby-inclusive availability restored');
+      guard.memProbeDegraded = false;
+    }
+    const commitMissing = headroom == null && (mem.probeAgeMs == null ? now - controllerStartedAt > MEM_PROBE_STALE_MS : mem.probeAgeMs > MEM_PROBE_STALE_MS);
+    if (commitMissing && !guard.commitDegraded) {
+      act('Windows commit measurement unavailable — researcher admission is using available memory + the fleet budget until the probe recovers');
+      guard.commitDegraded = true;
+    } else if (!commitMissing && guard.commitDegraded) {
+      act('Windows commit measurement recovered — commit headroom gates are active again');
+      guard.commitDegraded = false;
+    }
+  }
   // Measured average researcher RSS feeds admission + the cull count.
   const resRsses = liveRes().map((r) => rss.get(r.proc.pid)).filter(Boolean);
   if (resRsses.length) guard.avgRss = resRsses.reduce((a, b) => a + b, 0) / resRsses.length;
@@ -730,7 +891,7 @@ async function guardTick() {
   for (const [pid, b] of rss) if (pid < 0) { devinRss += b; devinCount++; }
   fleetRss += devinRss; // ACP children are fleet memory too
   guard.fleetRss = fleetRss; guard.devinRss = devinRss; guard.devinCount = devinCount;
-  memHistory.push({ t: now, free, fleet: fleetRss, headroom });
+  memHistory.push({ t: now, free, freeZero: mem.freeZeroBytes, fleet: fleetRss, headroom });
   while (memHistory.length && now - memHistory[0].t > MEM_HISTORY_MS) memHistory.shift();
   // ── scale down, immediately ────────────────────────────────────────────
   // Any breached margin → cull ceil(deficit/avgRss) researchers the same
@@ -738,13 +899,13 @@ async function guardTick() {
   // keeps them out until margins hold 15s clean — no instant re-spawn into
   // the same pressure.
   const emergency = isEmergency(free, headroom);
-  const deficit = pressureDeficit({ freeBytes: free, reserveBytes: reserve, commitHeadroomBytes: headroom, fleetRssBytes: fleetRss, budgetBytes: budget });
+  const deficit = pressureDeficit({ availableBytes: free, reserveBytes: reserve, commitHeadroomBytes: headroom, fleetRssBytes: fleetRss, budgetBytes: budget });
   if (deficit > 0 || emergency) {
     guard.pressureAt = now;
     if (emergency && !guard.paused) {
       guard.paused = true;
       guard.since = new Date().toISOString();
-      act(`memory emergency — free ${GB(free)}GB${headroom != null ? `, Windows headroom ${GB(headroom)}GB` : ''} — pausing background work`);
+      act(`memory emergency — available ${GB(free)}GB${headroom != null ? `, Windows headroom ${GB(headroom)}GB` : ''} — pausing background work`);
     }
     let n = downScaleCount(Math.max(deficit, 0), guard.avgRss);
     const why = pressureReasons(free, reserve, headroom, fleetRss, budget) || 'low memory';
@@ -917,19 +1078,19 @@ function statusJSON() {
     } else vp.verified_source = 'mirror';
   }
   const res = resCfg(control);
-  const headroom = commitHeadroomBytes();
+  const mem = memorySnapshot({ now });
+  const headroom = mem.commitHeadroomBytes;
   // Why the next researcher isn't starting — the dashboard shows this when
   // the live count sits below the cap.
   let holdReason = null;
   const resCap = researcherCap(control);
   if (resCfg(control).killall) holdReason = 'all researchers were stopped — pick a mode or count to start again';
   else if (control.state === 'running' && control.verification && liveRes().length < resCap) {
-    const a = avgRssOr(guard.avgRss), free = os.freemem(), reserve = reserveBytesOf(control), budget = fleetBudgetBytesOf(control);
+    const a = avgRssOr(guard.avgRss), free = mem.availableBytes, reserve = reserveBytesOf(control), budget = fleetBudgetBytesOf(control);
     const cpu = cpuAvg30(), wa = workAvailable();
     if (guard.paused) holdReason = 'memory is critically low — background work is paused until it recovers';
-    else if (free - a < reserve + SCALE_UP_MARGIN) holdReason = `free memory is ${GB(free)} GB — a new researcher needs ${GB(reserve + SCALE_UP_MARGIN)} GB + ${GB(a)} GB`;
-    else if (headroom == null) holdReason = `Windows memory headroom is being measured — a new researcher needs ${GB(SCALE_UP_COMMIT)} GB + ${GB(a)} GB`;
-    else if (headroom - a < SCALE_UP_COMMIT) holdReason = `Windows memory headroom is ${GB(headroom)} GB — a new researcher needs ${GB(SCALE_UP_COMMIT)} GB + ${GB(a)} GB`;
+    else if (free - a < reserve + SCALE_UP_MARGIN) holdReason = `available memory is ${GB(free)} GB — a new researcher needs ${GB(reserve + SCALE_UP_MARGIN)} GB + ${GB(a)} GB`;
+    else if (headroom != null && headroom - a < SCALE_UP_COMMIT) holdReason = `Windows memory headroom is ${GB(headroom)} GB — a new researcher needs ${GB(SCALE_UP_COMMIT)} GB + ${GB(a)} GB`;
     else if (guard.fleetRss + a > budget) holdReason = `the server is already using ${GB(guard.fleetRss)} GB of its ${GB(budget)} GB memory limit`;
     else if (cpu != null && cpu > CPU_SPAWN_MAX) holdReason = `the processor is busy — CPU has averaged ${Math.round(cpu)}% for 30 seconds (limit ${CPU_SPAWN_MAX}%)`;
     else if (wa != null && liveRes().length >= wa) {
@@ -941,7 +1102,31 @@ function statusJSON() {
     else if (resCap >= RES_MAX && liveRes().length >= RES_MAX) holdReason = `at the safety ceiling of ${RES_MAX}`;
     else holdReason = 'ramping up — researchers start one at a time, every 10 seconds';
   }
-  return { state: control.state, verification: Boolean(control.verification), expansion: Boolean(control.expansion), expansion_locked: Boolean(control.expansion_locked), keep_awake: Boolean(control.state !== 'stopped' && keepAwakePid()), promote_hold: control.promote_hold !== false, guard: { level: guard.level, since: guard.since, paused: control.guard_paused || [], actions: guardActions.slice(-10), researchers: { allowed: resWanted.size, requested: res.mode === 'manual' ? res.max : null, memory_allows: memoryAllowance(os.freemem(), guard.avgRss, reserveBytesOf(control)), mode: res.mode, max: res.max, disabled: res.disabled, mem_blocked: [...memBlocked], total: RES_MAX, ceiling: RES_MAX, killall: Boolean(res.killall), work_available: workAvailable(), work_detail: (() => { const p = workProbe(); return p ? { cooling: Number(p.cooling) || 0, exhausted: Number(p.exhausted) || 0, next_release: p.next_release || null, tiers: p.tiers || {} } : null; })(), cpu_pct: cpuAvg30() != null ? Math.round(cpuAvg30()) : null, next_slice: guard.resNext, hold_reason: holdReason, avg_rss_mb: guard.avgRss ? Math.round(guard.avgRss / 1048576) : null } }, limits: { reserve_gb: Number(control.limits?.reserve_gb) || RESERVE_DEFAULT_GB, fleet_budget_gb: Number(control.limits?.fleet_budget_gb) || FLEET_BUDGET_DEFAULT_GB }, memory: { free_gb: GB(os.freemem()), total_gb: GB(os.totalmem()), fleet_rss_gb: GB(guard.fleetRss || 0), cpu_pct: memProbe.cpu != null ? Math.round(memProbe.cpu) : null, commit_used_gb: Number.isFinite(memProbe.committed) ? GB(memProbe.committed) : null, commit_limit_gb: Number.isFinite(memProbe.limit) ? GB(memProbe.limit) : null, commit_headroom_gb: headroom != null ? GB(headroom) : null, history: memHistory.map((h) => ({ t: h.t, free_gb: GB(h.free), fleet_gb: GB(h.fleet), headroom_gb: h.headroom != null ? GB(h.headroom) : null })) }, updated_at: control.updated_at || null, workers, verification_progress: vp ? { at: vp.at, jurisdictions: vp.jurisdictions, offices: vp.offices, gap_reasons: vp.gap_reasons, missing_roles: vp.missing_roles, promotions: vp.promotions, eta: vp.eta, held_relinks: (vp.held_relinks || []).length, needs_review_total: vp.needs_review_total || 0, verified_source: vp.verified_source || 'mirror' } : null, ai: {
+  return { state: control.state, verification: Boolean(control.verification), expansion: Boolean(control.expansion), expansion_locked: Boolean(control.expansion_locked), keep_awake: Boolean(control.state !== 'stopped' && keepAwakePid()), promote_hold: control.promote_hold !== false, guard: { level: guard.level, since: guard.since, paused: control.guard_paused || [], actions: guardActions.slice(-10), researchers: { allowed: resWanted.size, requested: res.mode === 'manual' ? res.max : null, memory_allows: memoryAllowance(mem.availableBytes, guard.avgRss, reserveBytesOf(control)), mode: res.mode, max: res.max, disabled: res.disabled, mem_blocked: [...memBlocked], total: RES_MAX, ceiling: RES_MAX, killall: Boolean(res.killall), work_available: workAvailable(), work_detail: (() => { const p = workProbe(); return p ? { cooling: Number(p.cooling) || 0, exhausted: Number(p.exhausted) || 0, next_release: p.next_release || null, tiers: p.tiers || {} } : null; })(), cpu_pct: cpuAvg30() != null ? Math.round(cpuAvg30()) : null, next_slice: guard.resNext, hold_reason: holdReason, avg_rss_mb: guard.avgRss ? Math.round(guard.avgRss / 1048576) : null } }, limits: { reserve_gb: Number(control.limits?.reserve_gb) || RESERVE_DEFAULT_GB, fleet_budget_gb: Number(control.limits?.fleet_budget_gb) || FLEET_BUDGET_DEFAULT_GB }, memory: {
+      // `free_gb` is the legacy dashboard key; it now means Windows-AVAILABLE
+      // memory (free+zero+standby). `free_zero_gb` is the much smaller truly-free list.
+      free_gb: GB(mem.availableBytes),
+      available_gb: GB(mem.availableBytes),
+      free_zero_gb: mem.freeZeroBytes != null ? GB(mem.freeZeroBytes) : null,
+      os_free_gb: GB(mem.osFreeBytes),
+      total_gb: GB(os.totalmem()),
+      fleet_rss_gb: GB(guard.fleetRss || 0),
+      cpu_pct: mem.cpuPct != null ? Math.round(mem.cpuPct) : null,
+      commit_used_gb: mem.committedBytes != null ? GB(mem.committedBytes) : null,
+      commit_limit_gb: mem.commitLimitBytes != null ? GB(mem.commitLimitBytes) : null,
+      commit_headroom_gb: headroom != null ? GB(headroom) : null,
+      probe: {
+        source: mem.probeSource,
+        available_source: mem.availableSource,
+        age_ms: mem.probeAgeMs,
+        fresh: mem.probeFresh,
+        typeperf_running: Boolean(memProbe.proc),
+        fallback_running: Boolean(memProbe.fallbackProc),
+        commit_degraded: Boolean(guard.commitDegraded),
+        last_error: memProbe.lastError,
+      },
+      history: memHistory.map((h) => ({ t: h.t, free_gb: GB(h.free), available_gb: GB(h.free), free_zero_gb: h.freeZero != null ? GB(h.freeZero) : null, fleet_gb: GB(h.fleet), headroom_gb: h.headroom != null ? GB(h.headroom) : null })),
+    }, updated_at: control.updated_at || null, workers, verification_progress: vp ? { at: vp.at, jurisdictions: vp.jurisdictions, offices: vp.offices, gap_reasons: vp.gap_reasons, missing_roles: vp.missing_roles, promotions: vp.promotions, eta: vp.eta, held_relinks: (vp.held_relinks || []).length, needs_review_total: vp.needs_review_total || 0, verified_source: vp.verified_source || 'mirror' } : null, ai: {
     extract: { on: control.ai_extract !== false, ...readJSON(`${AUDIT}/ai-extract-stats.json`, {}) },
     audit: {
       on: control.ai_audit !== false, paused: Boolean(control.ai_audit_paused), settings: control.ai_audit_settings || { demote_cap_hr: 50, breaker_pct: 5, sessions: 1 },

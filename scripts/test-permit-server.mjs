@@ -10,7 +10,7 @@ const tmp = mkdtempSync(path.join(tmpdir(), 'permit-server-test-'));
 process.env.PERMIT_AUDIT_DIR = tmp; // must land before the lib imports
 
 const { readControl, waitWhilePaused, heartbeat, heartbeatFile, DEFAULT_CONTROL, HEARTBEAT_DIR, _resetCacheForTests } = await import('./lib/server-control.mjs');
-const { activeSetFor, guardPausedNames, isEmergency, pressureDeficit, downScaleCount, spawnMarginsOk, maySpawnResearcher, spawnHoldReason, workAvailable, idleCullList, cpuAvg30, researcherCap, nextSliceIndex, memoryAllowance, admitResearcher, cullOrder, reserveBytesOf, fleetBudgetBytesOf, nextBackoff, lockStale, rotateIfBig, isCrashLoop, applyAuditReversal } = await import('./permit-server.mjs');
+const { activeSetFor, guardPausedNames, isEmergency, pressureDeficit, downScaleCount, spawnMarginsOk, maySpawnResearcher, spawnHoldReason, workAvailable, idleCullList, cpuAvg30, researcherCap, nextSliceIndex, memoryAllowance, admitResearcher, cullOrder, reserveBytesOf, fleetBudgetBytesOf, nextBackoff, lockStale, rotateIfBig, isCrashLoop, applyAuditReversal, parseTypeperfMemoryLine, parseWmiMemoryLine, memorySnapshot } = await import('./permit-server.mjs');
 
 const ctl = path.join(tmp, 'server-control.json');
 const writeCtl = (o) => { writeFileSync(ctl, JSON.stringify({ ...DEFAULT_CONTROL, ...o, updated_at: new Date().toISOString() })); _resetCacheForTests(); };
@@ -89,7 +89,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // ── emergency + pause set ────────────────────────────────────────────────
 {
   const GB = 1024 ** 3;
-  // emergency: free <1.5GB OR commit headroom <1.5GB — either one trips it
+  // emergency: available <1.5GB OR commit headroom <1.5GB — either one trips it
   assert.equal(isEmergency(9 * GB, null), false);
   assert.equal(isEmergency(1.2 * GB, null), true);
   assert.equal(isEmergency(9 * GB, 1.4 * GB), true);   // commit exhaustion
@@ -102,17 +102,54 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   assert.ok(l2.includes('mirror-sync') && l2.includes('authority-verifier'));
 }
 
+// ── Windows memory probes: standby-inclusive availability + commit telemetry ─
+{
+  const GB = 1024 ** 3;
+  const csv = '"11/30/2026 05:24:23.149","7516192768.000000","48708292608.000000","59165478912.000000","49.687169","345382912.000000"';
+  const parsed = parseTypeperfMemoryLine(csv);
+  assert.equal(Math.round(parsed.availableBytes), 7516192768);
+  assert.equal(Math.round(parsed.committedBytes), 48708292608);
+  assert.equal(Math.round(parsed.commitLimitBytes), 59165478912);
+  assert.equal(parsed.cpuPct, 49.687169);
+  assert.equal(Math.round(parsed.freeZeroBytes), 345382912);
+  assert.equal(parseTypeperfMemoryLine('"(PDH-CSV 4.0)","\\\\BRETT\\Memory\\Available Bytes"'), null);
+  assert.equal(parseTypeperfMemoryLine('Exiting, please wait...'), null);
+  assert.equal(parseTypeperfMemoryLine('"11/30/2026 05:24:23.149","","1","2"'), null);
+  const wmi = parseWmiMemoryLine(`${8 * GB} ${20 * GB} ${30 * GB} 25 ${0.5 * GB}`);
+  assert.equal(wmi.availableBytes, 8 * GB);
+  assert.equal(wmi.commitLimitBytes - wmi.committedBytes, 10 * GB);
+  assert.equal(wmi.cpuPct, 25);
+  assert.equal(wmi.freeZeroBytes, 0.5 * GB);
+  assert.equal(parseWmiMemoryLine('not-a-probe'), null);
+  const probe = { at: 100000, avail: 9 * GB, committed: 20 * GB, limit: 31 * GB, cpu: 33, freeZero: 1 * GB, source: 'typeperf' };
+  const snap = memorySnapshot({ now: 102000, probe, platform: 'win32', osFreeBytes: 7 * GB });
+  assert.equal(snap.availableBytes, 9 * GB);              // counter wins while fresh
+  assert.equal(snap.availableSource, 'typeperf');
+  assert.equal(snap.commitHeadroomBytes, 11 * GB);
+  assert.equal(snap.freeZeroBytes, 1 * GB);
+  const stale = memorySnapshot({ now: 111001, probe, platform: 'win32', osFreeBytes: 7 * GB });
+  assert.equal(stale.probeFresh, false);
+  assert.equal(stale.availableBytes, 7 * GB);             // counter failure → os fallback
+  assert.equal(stale.availableSource, 'os-freemem-fallback');
+  assert.equal(stale.commitHeadroomBytes, null);          // commit degrades open in spawnMarginsOk
+  const linux = memorySnapshot({ now: 102000, probe: { at: 0 }, platform: 'linux', osFreeBytes: 5 * GB });
+  assert.equal(linux.availableBytes, 5 * GB);
+  assert.equal(linux.availableSource, 'os.freemem');
+  assert.equal(linux.commitHeadroomBytes, null);
+}
+
 // ── scale-down: pressure deficit + cull count ────────────────────────────
 {
   const GB = 1024 ** 3, MB = 1024 ** 2;
-  const base = { freeBytes: 8 * GB, reserveBytes: 4 * GB, commitHeadroomBytes: 10 * GB, fleetRssBytes: 4 * GB, budgetBytes: 12 * GB };
+  const base = { availableBytes: 8 * GB, reserveBytes: 4 * GB, commitHeadroomBytes: 10 * GB, fleetRssBytes: 4 * GB, budgetBytes: 12 * GB };
   assert.ok(pressureDeficit(base) < 0);                                          // all margins clean
-  assert.equal(pressureDeficit({ ...base, freeBytes: 3 * GB }), 1 * GB);         // free under reserve
+  assert.equal(pressureDeficit({ ...base, availableBytes: 3 * GB }), 1 * GB);      // available under reserve
+  assert.equal(pressureDeficit({ freeBytes: 3 * GB, reserveBytes: 4 * GB, commitHeadroomBytes: 10 * GB, fleetRssBytes: 4 * GB, budgetBytes: 12 * GB }), 1 * GB); // legacy input still accepted
   assert.equal(pressureDeficit({ ...base, commitHeadroomBytes: 2 * GB }), 1 * GB); // headroom <3GB
   assert.equal(pressureDeficit({ ...base, commitHeadroomBytes: null }), -4 * GB); // missing headroom ignored for cull → max(−4, −∞, −8)
   assert.equal(pressureDeficit({ ...base, fleetRssBytes: 13 * GB }), 1 * GB);    // over budget
   // the worst margin wins
-  assert.equal(pressureDeficit({ ...base, freeBytes: 3.5 * GB, fleetRssBytes: 14 * GB }), 2 * GB);
+  assert.equal(pressureDeficit({ ...base, availableBytes: 3.5 * GB, fleetRssBytes: 14 * GB }), 2 * GB);
   // cull count: ceil(deficit / avgRss), 0 at/under zero deficit
   assert.equal(downScaleCount(1.1 * GB, 500 * MB), 3);   // 2.2 → 3
   assert.equal(downScaleCount(1 * GB, 512 * MB), 2);     // exact fit → no over-cull
@@ -120,23 +157,25 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   assert.equal(downScaleCount(0, 500 * MB), 0);
   assert.equal(downScaleCount(-2 * GB, 500 * MB), 0);
   assert.equal(downScaleCount(1 * GB, NaN), 3);          // unmeasured → 500MB default: 1024/500 → 3
-  // emergency → deficit is reserve − free ≥ ~2.5GB → ~5+ culls per tick,
+  // emergency → deficit is reserve − available ≥ ~2.5GB → ~5+ culls per tick,
   // draining fast without waiting
-  assert.ok(downScaleCount(pressureDeficit({ ...base, freeBytes: 1.2 * GB }), 500 * MB) >= 5);
+  assert.ok(downScaleCount(pressureDeficit({ ...base, availableBytes: 1.2 * GB }), 500 * MB) >= 5);
 }
 
 // ── scale-up gate: margins + pacing + settle ─────────────────────────────
 {
   const GB = 1024 ** 3, MB = 1024 ** 2;
-  const margins = { freeBytes: 8 * GB, reserveBytes: 4 * GB, commitHeadroomBytes: 10 * GB, fleetRssBytes: 4 * GB, budgetBytes: 12 * GB, avgRssBytes: 500 * MB };
-  // spawnMarginsOk: free − rss ≥ reserve + 1GB cushion
+  const margins = { availableBytes: 8 * GB, reserveBytes: 4 * GB, commitHeadroomBytes: 10 * GB, fleetRssBytes: 4 * GB, budgetBytes: 12 * GB, avgRssBytes: 500 * MB };
+  // spawnMarginsOk: available − rss ≥ reserve + 1GB cushion
   assert.equal(spawnMarginsOk(margins), true);                            // 8−0.5 ≥ 5
-  assert.equal(spawnMarginsOk({ ...margins, freeBytes: 5.4 * GB }), false); // 5.4−0.5 < 5
-  assert.equal(spawnMarginsOk({ ...margins, freeBytes: 5.5 * GB }), true);  // 5.5−0.5 = 5
-  // commit headroom − rss ≥ 4GB; a missing reading fails closed
+  assert.equal(spawnMarginsOk({ ...margins, availableBytes: 5.4 * GB }), false); // 5.4−0.5 < 5
+  assert.equal(spawnMarginsOk({ ...margins, availableBytes: 5.5 * GB }), true);  // 5.5−0.5 = 5
+  // commit headroom − rss ≥ 4GB when measured; an unreadable probe degrades
+  // to the available-memory + fleet-budget checks instead of freezing spawns
   assert.equal(spawnMarginsOk({ ...margins, commitHeadroomBytes: 4.4 * GB }), false); // 4.4−0.5 < 4
   assert.equal(spawnMarginsOk({ ...margins, commitHeadroomBytes: 4.5 * GB }), true);
-  assert.equal(spawnMarginsOk({ ...margins, commitHeadroomBytes: null }), false);
+  assert.equal(spawnMarginsOk({ ...margins, commitHeadroomBytes: null }), true);
+  assert.equal(spawnMarginsOk({ ...margins, availableBytes: 4 * GB, commitHeadroomBytes: null }), false); // degradation never drops the reserve
   // fleet + rss ≤ budget
   assert.equal(spawnMarginsOk({ ...margins, fleetRssBytes: 11.6 * GB }), false); // 11.6+0.5 > 12
   assert.equal(spawnMarginsOk({ ...margins, fleetRssBytes: 11.5 * GB }), true);
@@ -150,18 +189,18 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   assert.equal(maySpawnResearcher({ ...ok, lastSpawnAliveMs: 11000 }), true);
   // no flapping: between reserve and reserve+1GB nothing culls AND nothing
   // spawns — the oscillating band is a dead zone both ways
-  const band = { ...margins, freeBytes: 4.4 * GB };
-  assert.ok(pressureDeficit({ freeBytes: band.freeBytes, reserveBytes: 4 * GB, commitHeadroomBytes: 10 * GB, fleetRssBytes: 4 * GB, budgetBytes: 12 * GB }) <= 0);
+  const band = { ...margins, availableBytes: 4.4 * GB };
+  assert.ok(pressureDeficit({ availableBytes: band.availableBytes, reserveBytes: 4 * GB, commitHeadroomBytes: 10 * GB, fleetRssBytes: 4 * GB, budgetBytes: 12 * GB }) <= 0);
   assert.equal(spawnMarginsOk(band), false);
 }
 
 // ── uncapped up-scale gate: every gate can hold, in order ────────────────
 {
   const GB = 1024 ** 3, MB = 1024 ** 2;
-  const ok = { freeBytes: 8 * GB, reserveBytes: 4 * GB, commitHeadroomBytes: 10 * GB, fleetRssBytes: 4 * GB, budgetBytes: 12 * GB, avgRssBytes: 500 * MB, cpuPct: 30, workAvail: 40, liveCount: 10, now: 100000, lastSpawnAt: null, lastSpawnAliveMs: null };
+  const ok = { availableBytes: 8 * GB, reserveBytes: 4 * GB, commitHeadroomBytes: 10 * GB, fleetRssBytes: 4 * GB, budgetBytes: 12 * GB, avgRssBytes: 500 * MB, cpuPct: 30, workAvail: 40, liveCount: 10, now: 100000, lastSpawnAt: null, lastSpawnAliveMs: null };
   assert.equal(spawnHoldReason(ok), null);                                  // all gates pass
-  assert.equal(spawnHoldReason({ ...ok, freeBytes: 5 * GB }), 'memory');    // 5−0.5 < 5
-  assert.equal(spawnHoldReason({ ...ok, commitHeadroomBytes: null }), 'memory'); // missing probe fails closed
+  assert.equal(spawnHoldReason({ ...ok, availableBytes: 5 * GB }), 'memory');    // 5−0.5 < 5
+  assert.equal(spawnHoldReason({ ...ok, commitHeadroomBytes: null }), null);      // missing probe degrades to available-memory checks
   assert.equal(spawnHoldReason({ ...ok, fleetRssBytes: 12 * GB }), 'memory');
   assert.equal(spawnHoldReason({ ...ok, cpuPct: 86 }), 'cpu');              // >85 blocks
   assert.equal(spawnHoldReason({ ...ok, cpuPct: 85 }), null);               // 85 is the limit, not over it
@@ -172,7 +211,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   assert.equal(spawnHoldReason({ ...ok, lastSpawnAt: 95000 }), 'pace');     // 5s since last spawn
   assert.equal(spawnHoldReason({ ...ok, lastSpawnAliveMs: 4000 }), 'pace'); // previous spawn not settled
   // memory wins over the later gates when several fail at once
-  assert.equal(spawnHoldReason({ ...ok, freeBytes: 1 * GB, cpuPct: 99, workAvail: 0 }), 'memory');
+  assert.equal(spawnHoldReason({ ...ok, availableBytes: 1 * GB, cpuPct: 99, workAvail: 0 }), 'memory');
   assert.equal(spawnHoldReason({ ...ok, cpuPct: 99, workAvail: 0 }), 'cpu');
 }
 
@@ -221,7 +260,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   assert.equal(memoryAllowance(9 * GB, NaN, 4 * GB), 10);         // unmeasured → 500MB default
   assert.equal(reserveBytesOf({ limits: { reserve_gb: 6 } }), 6 * GB);
   assert.equal(reserveBytesOf({ limits: { reserve_gb: 99 } }), 10 * GB); // clamped
-  assert.equal(reserveBytesOf({}), 4 * GB);
+  assert.equal(reserveBytesOf({}), 2 * GB); // dedicated-server default; saved dashboard values still override it
   assert.equal(fleetBudgetBytesOf({}), 12 * GB);
   // plain reserve admission (expansion researchers)
   assert.equal(admitResearcher(5 * GB, 400 * MB, 4 * GB), true);

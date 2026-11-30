@@ -608,8 +608,8 @@ const roleLabel=r=>ROLE_LABEL[r]||String(r||'').replace(/_/g,' ').replace(/(^| )
 const resWord=(a,b)=>'Researcher '+(Number(b)+1);
 function plainAction(d){
  const s=String(d||'');
- let m=s.match(/(?:pressure|emergency|fleet budget) cull local-res-([0-9]+) — free ([[0-9].]+)GB/);
- if(m)return 'Stopped Researcher '+(Number(m[1])+1)+' to free memory (free dropped to '+m[2]+' GB)';
+ let m=s.match(/(?:pressure|emergency|fleet budget) cull local-res-([0-9]+) — (?:free|available) ([[0-9].]+)GB/);
+ if(m)return 'Stopped Researcher '+(Number(m[1])+1)+' to free memory (available memory dropped to '+m[2]+' GB)';
  m=s.match(/cull local-res-([0-9]+) — Windows memory headroom ([0-9.]+)GB/);
  if(m)return 'Stopped Researcher '+(Number(m[1])+1)+' — Windows was nearly out of memory space (down to '+m[2]+' GB)';
  m=s.match(/cull local-res-([0-9]+) — server using ([0-9.]+)GB/);
@@ -619,11 +619,11 @@ function plainAction(d){
  m=s.match(/idle cull local-res-([0-9]+)/);if(m)return 'Stopped Researcher '+(Number(m[1])+1)+' — no research work was waiting';
  m=s.match(/spawn blocked local-res-([0-9]+) — CPU/);if(m)return 'Waiting to start Researcher '+(Number(m[1])+1)+' — processor busy';
  m=s.match(/spawn blocked local-res-([0-9]+) — only ([0-9]+) piece/);if(m)return 'Waiting to start Researcher '+(Number(m[1])+1)+' — only '+m[2]+' pieces of work left';
- m=s.match(/spawn blocked local-res-([0-9]+)/);if(m)return 'Waiting to start Researcher '+(Number(m[1])+1)+' — not enough free memory yet';
+ m=s.match(/spawn blocked local-res-([0-9]+)/);if(m)return 'Waiting to start Researcher '+(Number(m[1])+1)+' — not enough available memory yet';
  m=s.match(/rotation — local-res-([0-9]+) rests, local-res-([0-9]+)/);
  if(m)return 'Researcher '+(Number(m[1])+1)+' finished its turn — Researcher '+(Number(m[2])+1)+' takes over';
- m=s.match(/memory emergency — free ([0-9.]+)GB/);if(m)return 'Memory emergency ('+m[1]+' GB free) — pausing background work';
- m=s.match(/memory recovered — free ([0-9.]+)GB/);if(m)return 'Memory recovered ('+m[1]+' GB free) — resuming';
+ m=s.match(/memory emergency — (?:free|available) ([0-9.]+)GB/);if(m)return 'Memory emergency ('+m[1]+' GB available) — pausing background work';
+ m=s.match(/memory recovered — (?:free|available) ([0-9.]+)GB/);if(m)return 'Memory recovered ('+m[1]+' GB available) — resuming';
  if(/margins held/.test(s))return 'Memory is steady again — researchers can restart';
  if(/kill-all/.test(s))return 'All researchers stopped by you';
  m=s.match(/guard level ([0-9]) — free ([[0-9].]+)GB/);if(m)return 'Memory low ('+m[2]+' GB free) — pausing background work';
@@ -1010,11 +1010,11 @@ function renderMemory(){
  setH('tab-memory',
  '<div class="card"><h2>Memory — last 30 minutes</h2>'
  +'<canvas id="memchart" class="chart" width="1100" height="240"></canvas>'
- +'<div class="legend"><span><i style="background:var(--green)"></i>Free memory (GB)</span><span><i style="background:var(--amber)"></i>Used by this server (GB)</span><span><i style="background:var(--purple)"></i>Windows memory headroom (GB)</span></div>'
- +'<div class="dim small" style="margin-top:8px">'+gb(mem.free_gb)+' free of '+gb(mem.total_gb)+' total · the server is using '+gb(mem.fleet_rss_gb)+(mem.commit_headroom_gb!=null?' · Windows can still hand out '+gb(mem.commit_headroom_gb):'')+(mem.cpu_pct!=null?' · CPU '+mem.cpu_pct+'%':'')+'</div>'
+ +'<div class="legend"><span><i style="background:var(--green)"></i>Available memory (GB)</span><span><i style="background:var(--amber)"></i>Used by this server (GB)</span><span><i style="background:var(--purple)"></i>Windows memory headroom (GB)</span></div>'
+ +'<div class="dim small" style="margin-top:8px">'+gb(mem.available_gb!=null?mem.available_gb:mem.free_gb)+' available of '+gb(mem.total_gb)+' total'+(mem.free_zero_gb!=null?' · '+gb(mem.free_zero_gb)+' truly free':'')+' · the server is using '+gb(mem.fleet_rss_gb)+(mem.commit_headroom_gb!=null?' · Windows can still hand out '+gb(mem.commit_headroom_gb):'')+(mem.cpu_pct!=null?' · CPU '+mem.cpu_pct+'%':'')+'</div>'
  +(R.hold_reason?'<div class="dim small" style="margin-top:4px">Holding researchers at '+resAlive().length+': '+esc(R.hold_reason)+'</div>':'')+'</div>'
  +'<div class="card"><h2>Limits</h2>'
- +'<div class="setrow"><div><label for="inReserve">Keep free for other programs (GB)</label><input id="inReserve" type="number" min="2" max="10" step="0.5" value="'+(lim.reserve_gb!=null?lim.reserve_gb:4)+'"></div>'
+ +'<div class="setrow"><div><label for="inReserve">Keep available for other programs (GB)</label><input id="inReserve" type="number" min="2" max="10" step="0.5" value="'+(lim.reserve_gb!=null?lim.reserve_gb:2)+'"></div>'
  +'<div class="ex">The server always keeps at least this much memory free for you and other apps. It slows itself down first.</div></div>'
  +'<div class="setrow"><div><label for="inBudget">Server memory limit (GB)</label><input id="inBudget" type="number" min="1" max="28" step="1" value="'+(lim.fleet_budget_gb!=null?lim.fleet_budget_gb:12)+'"></div>'
  +'<div class="ex">The most this whole server is allowed to use. If it goes over, researchers are stopped until it fits.</div></div>'
@@ -1113,8 +1113,8 @@ function renderAdvanced(){
  setH('tab-advanced',
  '<div class="card"><h2>All workers</h2><table><tr><th>Worker</th><th>Group</th><th>Status</th><th>PID</th><th>Memory</th><th>Uptime</th><th>Restarts</th><th>Last event</th><th></th></tr>'+rows+'</table></div>'
  +'<div class="card"><h2>Memory guard (technical)</h2><div class="dim small">'
- +'Level '+(g.level!=null?g.level:'—')+' — researchers are stopped whenever free memory nears the reserve; below <b class="num" style="color:var(--txt)">1.5 GB</b> free all background workers pause except the Saver.'
- +' Currently: '+gb(mem.free_gb)+' free · server using '+gb(mem.fleet_rss_gb)+' · keep-free reserve '+(srv&&srv.limits?srv.limits.reserve_gb:'—')+' GB · server limit '+(srv&&srv.limits?srv.limits.fleet_budget_gb:'—')+' GB.'
+ +'Level '+(g.level!=null?g.level:'—')+' — researchers are stopped whenever available memory nears the reserve; below <b class="num" style="color:var(--txt)">1.5 GB</b> available all background workers pause except the Saver.'
+ +' Currently: '+gb(mem.available_gb!=null?mem.available_gb:mem.free_gb)+' available'+(mem.free_zero_gb!=null?' · '+gb(mem.free_zero_gb)+' truly free':'')+' · server using '+gb(mem.fleet_rss_gb)+' · keep-available reserve '+(srv&&srv.limits?srv.limits.reserve_gb:'—')+' GB · server limit '+(srv&&srv.limits?srv.limits.fleet_budget_gb:'—')+' GB.'
  +((g.paused||[]).length?'<br>Paused by the guard: '+esc(g.paused.join(', ')):'')+'</div></div>');
 }
 // — shared click wiring (data-cmd buttons + memory save) —
