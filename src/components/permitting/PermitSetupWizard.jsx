@@ -11,6 +11,7 @@ import {
   ArrowLeft, ArrowRight, CheckCircle2, Loader2, MapPin, Search, Sparkles,
   AlertTriangle, Pencil, ListChecks, FileText, ChevronDown, ChevronUp, Minus, Plus, X,
 } from "lucide-react";
+import SiteStreetView from "@/components/shared/SiteStreetView";
 import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/components/auth/EmailGate";
 import { staffEntities } from "@/components/staff/staffEntities";
@@ -67,8 +68,8 @@ const matchCandidateLocality = (candidate, localities) => {
   });
 };
 
-const STEPS = ["Site", "Offices", "AI plan", "Review"];
-const STEP_ICONS = { Site: MapPin, Offices: ListChecks, "AI plan": Sparkles, Review: CheckCircle2 };
+const STEPS = ["Site", "Offices", "AI Plan", "Review"];
+const STEP_ICONS = { Site: MapPin, Offices: ListChecks, "AI Plan": Sparkles, Review: CheckCircle2 };
 
 const defaultPlanForm = (wo, address) => ({
   address: address || "", customer: wo?.client_name || "",
@@ -79,20 +80,23 @@ const defaultPlanForm = (wo, address) => ({
   zoningContext: "", exemptionStatus: "",
 });
 
-const OfficeSelectionRow = ({ office, on, onToggle }) => (
-  <label className={`px-3 py-1.5 flex items-center gap-2 text-xs cursor-pointer ${on ? "" : "opacity-40"}`}>
-    <input type="checkbox" checked={on} className="accent-purple-600" onChange={onToggle} />
-    <span className="font-medium text-gray-800">{office.name}</span>
-    <span className="text-[10px] text-gray-500 truncate">
-      {(office.roles.length ? office.roles.map(role => ROLE_LABELS[role] || role) : [office.label]).filter(Boolean).join(" · ")}
-    </span>
-    <span className={`ml-auto shrink-0 rounded-full border px-1.5 py-0.5 text-[9px] font-semibold ${
-      office.verified ? "border-emerald-200 bg-emerald-50 text-emerald-700" : "border-amber-200 bg-amber-50 text-amber-800"
-    }`}>
-      {office.verified ? "verified" : "unverified"}
-    </span>
-  </label>
-);
+const OfficeSelectionRow = ({ office, on, onToggle }) => {
+  const [open, setOpen] = useState(false);
+  const rec = office.contact || {};
+  return <div className="px-3 py-2 text-xs">
+    <div className="flex flex-wrap items-center gap-2"><label className="flex min-w-0 flex-1 items-center gap-2 font-medium capitalize"><input type="checkbox" checked={on} onChange={onToggle} />{office.name}</label>
+      <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} aria-label={`Office Contact Information: ${office.name}`} className="rounded border border-slate-400 bg-white px-2 py-1 text-xs">Office Contact Information</button></div>
+    <p className="pl-5 text-slate-600">{office.reason || office.roles.map(role => ROLE_LABELS[role] || role).join(" / ") || office.label}</p>
+    {open && <div className="mt-2 grid gap-1 rounded bg-slate-100 p-2 break-words">{[rec.contact_name, rec.contact_phone, rec.contact_email, rec.contact_address, rec.contact_website].filter(Boolean).map((v,i) => <span key={i}>{String(v)}</span>)}{![rec.contact_name,rec.contact_phone,rec.contact_email,rec.contact_address,rec.contact_website].some(Boolean) && "No Contact Information On File"}</div>}
+  </div>;
+};
+
+const SiteImages = ({ address }) => {
+  const [site,setSite] = useState("");
+  useEffect(() => { const t = setTimeout(() => setSite(address.trim()), 700); return () => clearTimeout(t); }, [address]);
+  if (site.length < 8) return null;
+  return <div className="grid gap-2 sm:grid-cols-2"><div><strong className="text-xs">Satellite Map</strong><iframe title="Job Site Satellite Map" className="h-32 w-full rounded border" src={`https://maps.google.com/maps?q=${encodeURIComponent(site)}&t=k&z=18&output=embed`} /></div><div><strong className="text-xs">Street View</strong><SiteStreetView address={site} className="[&_img]:h-32 [&_img]:object-cover" /></div></div>;
+};
 
 const normalizeAddress = (raw) => {
   let a = String(raw || "").replace(/\s+/g, " ").trim();
@@ -184,7 +188,7 @@ const RulesOnFilePanel = ({ jurisdiction, limits }) => {
     <div className="space-y-1 rounded-lg border border-gray-200 bg-gray-50/60 px-2.5 py-1.5">
       <div className="flex items-center gap-2">
         <span className="text-[10px] font-semibold text-gray-600">
-          Rules on file for {jurisdiction} — from research, not verified
+          Rules On File For {jurisdiction} — Research Summary
         </span>
         {limits.texts.length > 0 && (
           <button type="button" onClick={() => setShowText(v => !v)}
@@ -486,7 +490,7 @@ export default function PermitSetupWizard({
       .catch(() => {});
   }, [isOpen, locality?.id]);
 
-  // Fetch the linked JurisdictionProfile once per jurisdiction when the AI plan
+  // Fetch the linked JurisdictionProfile once per jurisdiction when the AI Plan
   // step opens — feeds the rules-on-file panel, unit flags, and the plan call.
   // planProfile itself can't be a dep: setPlanProfile would re-fire the effect
   // and the cleanup would drop the in-flight fetch. The ref guards instead, and
@@ -494,7 +498,7 @@ export default function PermitSetupWizard({
   const planProfileReq = useRef("");
   useEffect(() => {
     const pid = locality?.jurisdiction_profile_id || "";
-    if (!isOpen || step !== 2 || !pid || planProfileReq.current === pid) return;
+    if (!isOpen || (step !== 1 && step !== 2) || !pid || planProfileReq.current === pid) return;
     planProfileReq.current = pid;
     let alive = true;
     let done = false;
@@ -533,20 +537,26 @@ export default function PermitSetupWizard({
     return () => clearTimeout(t);
   }, [address, resolving, sessionToken]);
 
+  const [estimateScope,setEstimateScope] = useState("");
+  const manualOffice = useRef(new Set());
   const officePreview = useMemo(() => {
     if (!locality) return [];
     const offices = Array.isArray(locality.offices) && locality.offices.length ? locality.offices : null;
     if (offices) return offices.map((o, i) => {
       const roles = officeRoles(o);
       const verified = o.authority_verification_status === "staff_verified";
+      const scope = estimateScope.toLowerCase();
+      const ruleFlag = planForm.signs.flatMap(entry => (entry.units || []).flatMap(unit => unitRuleFlags(unit, entry.type, planLimits)))[0];
+      const why = ruleFlag && roles.some(role => ["planning", "zoning"].includes(role)) ? ruleFlag : roles.includes("sign_permit") && (planForm.signs.length || scope) ? "Sign Product In Estimate" : roles.includes("zoning") && (planForm.signs.length || scope) ? "Review Site Zoning" : roles.some(r => r.includes("electrical")) && (planForm.electricalWork || planForm.illuminated || /illuminated|electrical installation/.test(scope)) ? "Electrical Sign Work" : roles.includes("building") && (planForm.freestanding || /foundation|monument|pole sign/.test(scope)) ? "Structural Sign Work" : roles.includes("historic_review") && /historic district/.test(scope) ? "Historic District In Estimate" : roles.includes("right_of_way") && /right.of.way/.test(scope) ? "Right Of Way In Estimate" : "";
       return {
+        contact: o, reason: why,
         key: o.id || `office-${i}`,
         officeId: o.id || "",
         name: o.name || "Office",
         roles,
         label: o.office_type || "",
         verified,
-        speculative: !verified && (!roles.length || roles.every(role => SPECULATIVE_ROLES.has(role))),
+        speculative: !why,
         electrical: roles.some(r => /electrical/i.test(r)) || /electrical/i.test(o.office_type || o.name || ""),
       };
     });
@@ -556,7 +566,7 @@ export default function PermitSetupWizard({
       verified: false, speculative: true,
       electrical: /electrical/i.test(cat),
     }));
-  }, [locality]);
+  }, [locality, estimateScope, planForm, planLimits]);
 
   const officePreviewRef = useRef(officePreview);
   officePreviewRef.current = officePreview;
@@ -567,6 +577,7 @@ export default function PermitSetupWizard({
       return;
     }
     if (isEdit && String(localityId) === String(appliedLocalityId)) return;
+    manualOffice.current.clear();
     setDeselectedOffices(new Set(officePreviewRef.current.filter(o => o.speculative).map(o => o.key)));
     setConfirmRemoveLines(false);
   }, [localityId, isEdit, appliedLocalityId]);
@@ -589,6 +600,10 @@ export default function PermitSetupWizard({
     editPrefillLocalityRef.current = String(locality.id);
   }, [isOpen, isEdit, localityId, locality, appliedLocalityId, existingLines, officePreview]);
 
+  useEffect(() => {
+    if (isEdit) return;
+    setDeselectedOffices(prev => new Set(officePreview.filter(o => manualOffice.current.has(o.key) ? prev.has(o.key) : o.speculative).map(o => o.key)));
+  }, [officePreview, isEdit]);
   const visibleOffices = officePreview.filter(o => !o.electrical || !excludeElectrical);
   const chosenOffices = visibleOffices.filter(o => !deselectedOffices.has(o.key));
 
@@ -757,6 +772,22 @@ export default function PermitSetupWizard({
   const estimateIds = estimateIdsOf(wo);
   const installDate = wo.project_install_date || wo.due_date || "";
 
+  const officesOpened = step >= 1;
+  useEffect(() => {
+    if (!isOpen || !officesOpened || !estimateIdsKey) return;
+    let active = true;
+    Promise.all(estimateIdsOf(wo).map(id => staffEntities.AllInOneEstimate.get(id))).then(rows => {
+      if (!active) return;
+      const lines = rows.flatMap(e => e?.line_items || []).filter(l => l.include_in_customer !== false);
+      setEstimateScope(lines.map(l => stripHtml(l.client_product_name || l.builder_name || l.project_name || "")).filter(Boolean).join(", "));
+      const cached = rows.map(e => { try { return JSON.parse(localStorage.getItem(`permit-sign-scan:v3:${e.id}:${e.updated_date || ""}`)); } catch { return null; } });
+      if (cached.length && cached.every(c => Array.isArray(c?.signs))) {
+        const signs = mergeScannedSigns(cached.flatMap(c => c.signs));
+        setPlanForm(prev => prev.signs.length ? prev : {...prev,signs,...legacyInputsFromSigns(signs)});
+      }
+    }).catch(() => { if (active) setPlanError("Estimate Could Not Be Loaded. Select Offices Manually."); });
+    return () => { active = false; };
+  }, [isOpen, officesOpened, estimateIdsKey]);
   const scanEstimateSigns = async (rescan = false) => {
     if (!estimateIds.length || scanning) return;
     setScanning(true); setScanInfo(null); setPlanError("");
@@ -959,7 +990,7 @@ export default function PermitSetupWizard({
   const localityChanged = isEdit && localityId && localityId !== appliedLocalityId;
 
   const finish = async () => {
-    if (!locality || creating) return;
+    if (!locality || creating || (!isEdit && officePreview.length && !chosenOffices.length)) return;
     setCreating(true);
     try {
       if (pickedCandidate?.name && normalizePlaceName(locality.name) === normalizePlaceName(pickedCandidate.name)) {
@@ -1009,16 +1040,16 @@ export default function PermitSetupWizard({
   };
 
   const canNext = step === 0 ? address.trim().length > 3
-    : step === 1 ? Boolean(locality)
+    : step === 1 ? Boolean(locality && (!officePreview.length || chosenOffices.length || isEdit))
     : true;
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent aria-describedby={undefined} className="border-slate-400 bg-slate-50 [&_input:not([type=checkbox])]:border-slate-500 [&_input:not([type=checkbox])]:bg-white [&_textarea]:border-slate-500 [&_[role=combobox]]:border-slate-500 [&_:focus-visible]:outline [&_:focus-visible]:outline-2 [&_:focus-visible]:outline-sky-800 max-w-2xl max-h-[88vh] overflow-y-auto">
+      <DialogContent aria-describedby={undefined} className="border-slate-400 bg-slate-50 [&_input:not([type=checkbox])]:border-slate-500 [&_input:not([type=checkbox])]:bg-white [&_textarea]:border-slate-500 [&_[role=combobox]]:border-slate-500 [&_:focus-visible]:outline [&_:focus-visible]:outline-2 [&_:focus-visible]:outline-sky-800 [&_button]:capitalize [&_label]:capitalize [&_h4]:capitalize max-w-2xl max-h-[88vh] overflow-y-auto">
         <DialogHeader className="rounded border-l-4 border-sky-800 bg-[#dce8ed] px-3 py-2">
           <DialogTitle className="flex items-center gap-2 text-base">
             <MapPin className="w-4 h-4 text-purple-600" />
-            {isEdit ? "Edit permit setup" : "New permit setup"}
+            {isEdit ? "Edit Permit Setup" : "New Permit Setup"}
             <span className="text-xs font-normal text-gray-500 truncate">{wo.client_name}</span>
           </DialogTitle>
         </DialogHeader>
@@ -1046,7 +1077,7 @@ export default function PermitSetupWizard({
         {step === 0 && (
           <div className="space-y-3">
             <div className="relative">
-              <Label className="text-sm">Job site address</Label>
+              <Label className="text-sm">Job Site Address</Label>
               <Input value={address} onChange={e => { typedRef.current = true; setAddress(e.target.value); }}
                 onBlur={() => setTimeout(() => setSuggestions([]), 150)}
                 placeholder="123 Main St, Cincinnati, OH" className="h-9 text-sm mt-1"
@@ -1081,6 +1112,7 @@ export default function PermitSetupWizard({
                 ))}
               </div>
             )}
+            <SiteImages address={address} />
             {resolveError && (
               <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 flex items-start gap-2">
                 <AlertTriangle className="w-3.5 h-3.5 mt-0.5 flex-shrink-0" /> {resolveError}
@@ -1091,7 +1123,7 @@ export default function PermitSetupWizard({
               <Button size="sm" onClick={() => runResolve()} disabled={!canNext || resolving}
                 className="bg-purple-600 hover:bg-purple-700 gap-1.5">
                 {resolving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Search className="w-3.5 h-3.5" />}
-                {resolving ? "Resolving jurisdiction…" : "Find jurisdiction"}
+                {resolving ? "Resolving jurisdiction…" : "Find Jurisdiction"}
               </Button>
             </div>
           </div>
@@ -1100,15 +1132,8 @@ export default function PermitSetupWizard({
         {/* ── Step 1: Offices ── */}
         {step === 1 && (
           <div className="space-y-3">
-            {resolution && candidates.length === 0 && (
-              <div className={`rounded-lg border px-3 py-2 text-xs ${applyReady ? "border-emerald-200 bg-emerald-50 text-emerald-800" : "border-amber-200 bg-amber-50 text-amber-800"}`}>
-                {applyReady
-                  ? <>Resolved: <strong>{resolution?.suggested_locality?.name || locality?.name}</strong> — {verifiedCount} verified office{verifiedCount === 1 ? "" : "s"} on file.</>
-                  : locality
-                    ? <>Resolved to <strong>{locality.name}</strong>, but its offices aren't verified yet — the setup will auto-apply when verification finishes.</>
-                    : <>Nothing matched automatically — pick the office below.</>}
-              </div>
-            )}
+            <p className="rounded border border-slate-300 bg-slate-100 p-2 text-xs">{locality && <strong>{locality.name}: </strong>}Confirm With The Local Authorities That These Are All The Offices Required For This Project.</p>
+            {locality && <div className="rounded border bg-white p-3 space-y-2"><strong className="text-sm">Estimate Products And Local Rules</strong><p className="text-xs">{estimateScope || "No Estimate Products Loaded"}</p><RulesOnFilePanel jurisdiction={locality.name} limits={planLimits} /><Button size="sm" variant="outline" disabled={scanning || !estimateIds.length} onClick={() => scanEstimateSigns(false)}>{scanning ? "Scanning Estimate..." : "Scan Estimate With AI (Uses Base44 Credits)"}</Button><p role="status" className="text-xs">{planError || scanInfo?.text}</p></div>}
 
             {/* Boundary conflict — official maps disagree; never auto-pick */}
             {candidates.length > 0 && (
@@ -1158,7 +1183,7 @@ export default function PermitSetupWizard({
                     </p>
                     <p className="truncate text-[11px] text-gray-500">
                       {localityTypeLabel(locality) ? `${localityTypeLabel(locality)} · ` : ""}
-                      {localityCounty(locality) || "county unknown"}, {locality.state || "state unknown"} · {(locality.offices || []).length} offices · {(locality.offices || []).filter(office => office.authority_verification_status === "staff_verified").length} verified
+                      {localityCounty(locality) || "county unknown"}, {locality.state || "state unknown"} · {(locality.offices || []).length} offices
                     </p>
                   </div>
                   <Button type="button" size="sm" variant="outline" className="h-7 shrink-0 text-xs"
@@ -1195,7 +1220,7 @@ export default function PermitSetupWizard({
                             </span>
                             <span className="block truncate text-[11px] text-gray-500">
                               {localityTypeLabel(item) ? `${localityTypeLabel(item)} · ` : ""}
-                              {localityCounty(item) || "county unknown"}, {item.state || "state unknown"} · {(item.offices || []).length} offices · {(item.offices || []).filter(office => office.authority_verification_status === "staff_verified").length} verified
+                              {localityCounty(item) || "county unknown"}, {item.state || "state unknown"} · {(item.offices || []).length} offices
                             </span>
                           </span>
                         </CommandItem>
@@ -1213,19 +1238,20 @@ export default function PermitSetupWizard({
             {locality && officePreview.length > 0 && (
               <div className="rounded-lg border border-gray-200 divide-y">
                 <div className="px-3 py-1.5 text-[10px] font-bold uppercase tracking-wide text-gray-500 flex items-center justify-between">
-                  <span>Permit lines — {chosenOffices.length} of {visibleOffices.length} selected</span>
+                  <span>Permit Lines — {chosenOffices.length} of {visibleOffices.length} selected</span>
                   {officePreview.some(o => o.electrical) && (
                     <label className="flex items-center gap-1 normal-case font-medium text-gray-600 cursor-pointer">
                       <input type="checkbox" checked={excludeElectrical} onChange={e => setExcludeElectrical(e.target.checked)} className="accent-purple-600" />
-                      Exclude electrical
+                      Exclude Electrical
                     </label>
                   )}
                 </div>
+                {visibleOffices.some(o => !o.speculative) && <p className="bg-slate-100 px-3 py-1 text-xs font-semibold">Suggested For This Estimate</p>}
                 {visibleOffices.filter(o => !o.speculative).map(o => {
                   const on = !deselectedOffices.has(o.key);
                   return (
                     <OfficeSelectionRow key={o.key} office={o} on={on} onToggle={() => setDeselectedOffices(prev => {
-                      const next = new Set(prev);
+                      manualOffice.current.add(o.key); const next = new Set(prev);
                       if (on) next.add(o.key); else next.delete(o.key);
                       return next;
                     })} />
@@ -1234,13 +1260,13 @@ export default function PermitSetupWizard({
                 {visibleOffices.some(o => o.speculative) && (
                   <>
                     <div className="bg-amber-50 px-3 py-1.5 text-[10px] font-semibold text-amber-900">
-                      Possibly needed — tick only if this job requires it
+                      Available Offices — Select Only If Needed
                     </div>
                     {visibleOffices.filter(o => o.speculative).map(o => {
                       const on = !deselectedOffices.has(o.key);
                       return (
                         <OfficeSelectionRow key={o.key} office={o} on={on} onToggle={() => setDeselectedOffices(prev => {
-                          const next = new Set(prev);
+                          manualOffice.current.add(o.key); const next = new Set(prev);
                           if (on) next.add(o.key); else next.delete(o.key);
                           return next;
                         })} />
@@ -1262,7 +1288,7 @@ export default function PermitSetupWizard({
           </div>
         )}
 
-        {/* ── Step 2: AI plan ── */}
+        {/* ── Step 2: AI Plan ── */}
         {step === 2 && (
           <div className="space-y-3">
             {locality && (planProfile.loading
@@ -1561,23 +1587,16 @@ export default function PermitSetupWizard({
                 </div>
                 <div className="px-3 py-2 flex justify-between">
                   <span className="text-gray-500">Permit lines</span>
-                  <span className="font-medium text-gray-800">{visibleOffices.length || 1}</span>
+                  <span className="font-medium text-gray-800">{chosenOffices.length || 1}</span>
                 </div>
                 <div className="px-3 py-2 flex justify-between">
-                  <span className="text-gray-500">AI plan</span>
+                  <span className="text-gray-500">AI Plan</span>
                   <span className="font-medium text-gray-800">{plan ? `${planSteps.length || 0} steps${planSaved ? " · saved" : ""}` : "Skipped"}</span>
                 </div>
               </div>
             )}
 
-            {!applyReady && locality && (
-              <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 flex items-start gap-2">
-                <AlertTriangle className="w-3.5 h-3.5 mt-0.5 flex-shrink-0" />
-                {isEdit && !localityChanged
-                  ? <>Offices for {locality.name} aren't fully verified — line changes apply now, and added lines carry a review note.</>
-                  : <>Offices for {locality.name} aren't verified — the setup applies automatically when verification finishes.</>}
-              </div>
-            )}
+            {locality && <p className="text-xs text-slate-600">Confirm The Selected Offices With Local Authorities Before Filing.</p>}
 
             <div className="flex justify-between items-center">
               <Button variant="ghost" size="sm" onClick={() => goTo(isEdit ? 1 : 2)} className="gap-1"><ArrowLeft className="w-3.5 h-3.5" /> Back</Button>
@@ -1585,7 +1604,7 @@ export default function PermitSetupWizard({
                 {isEdit ? (
                   <>
                     <Button variant="outline" size="sm" onClick={() => goTo(0)} className="gap-1"><Pencil className="w-3 h-3" /> Change offices</Button>
-                    <Button variant="outline" size="sm" onClick={() => goTo(2)} className="gap-1"><Sparkles className="w-3 h-3" /> Edit AI plan</Button>
+                    <Button variant="outline" size="sm" onClick={() => goTo(2)} className="gap-1"><Sparkles className="w-3 h-3" /> Edit AI Plan</Button>
                     {localityChanged && (
                       <Button size="sm" onClick={finish} disabled={creating}
                         className="gap-1.5 bg-emerald-600 hover:bg-emerald-700">
@@ -1606,7 +1625,7 @@ export default function PermitSetupWizard({
                   <Button size="sm" onClick={finish} disabled={!locality || creating}
                     className={`gap-1.5 ${applyReady ? "bg-emerald-600 hover:bg-emerald-700" : "bg-amber-500 hover:bg-amber-600"}`}>
                     {creating ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <CheckCircle2 className="w-3.5 h-3.5" />}
-                    {done ? "Created!" : applyReady ? `Create ${visibleOffices.length || 1} permit line${(visibleOffices.length || 1) === 1 ? "" : "s"}` : "Queue setup"}
+                    {done ? "Created!" : applyReady ? `Create ${chosenOffices.length || 1} permit line${(chosenOffices.length || 1) === 1 ? "" : "s"}` : "Queue setup"}
                   </Button>
                 )}
               </div>
