@@ -1,6 +1,10 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { Check, Loader2, Sparkles } from "lucide-react";
 
+const stageIconClass = (i, active) => {
+  if (doneStage(done)) return "";
+};
+
 // "Scanning order" overlay — shows staff exactly what the estimate scan is
 // doing, in order, so a slow AI call never looks like a frozen dialog.
 export default function PermitScanOverlay({ open, stages = [], active = 0, title = "Scanning The Estimate" }) {
@@ -33,27 +37,47 @@ export default function PermitScanOverlay({ open, stages = [], active = 0, title
                 <p className="text-[11px] text-white/80">Please wait — this usually takes a few seconds</p>
               </div>
             </div>
-        <div className="p-3">
-          <div className="mb-3 h-1.5 overflow-hidden rounded-full bg-purple-100">
-            <motion.div className="h-full rounded-full bg-gradient-to-r from-purple-500 to-fuchsia-500"
-              animate={{ width: `${pct}%` }} transition={{ duration: 0.4 }} />
-          </div>
-          <ol className="space-y-1.5">
-            {stages.map((label, i) => {
-              const done = i < active;
-              const running = i === active;
-              return (
-                <li key={label} className={`flex items-center gap-2 rounded-lg px-2 py-1.5 text-xs ${
-                  active === i ? "bg-purple-50 font-semibold text-purple-900" : "text-gray-500"}`}>
-                  <span className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full ${
-                    active > i ? "bg-emerald-500 text-white" : active === i ? "bg-purple-600 text-white" : "bg-gray-200 text-gray-400"}`}>
-                    {active > i ? <Check className="h-2.5 w-2.5" /> : active === i ? <Loader2 className="h-2.5 w-2.5 animate-spin" /> : <span className="text-[8px] font-bold">{i + 1}</span>}
-                  </span>
-                  {label}
-                </span>
+            <div className="p-3">
+              <div className="mb-3 h-1.5 overflow-hidden rounded-full bg-purple-100">
+                <motion.div
+                  className="h-full rounded-full bg-gradient-to-r from-purple-500 to-fuchsia-500"
+                  animate={{ width: `${pct}%` }}
+                  transition={{ duration: 0.4 }}
+                />
               </div>
-            </motion.div>
+              <ol className="space-y-1.5">
+                {stages.map((label, i) => {
+                  const done = i < active;
+                  const running = i === active;
+                  return (
+                    <li
+                      key={label}
+                      className={running
+                        ? "flex items-center gap-2 rounded-lg bg-purple-50 px-2 py-1.5 text-xs font-semibold text-purple-900"
+                        : "flex items-center gap-2 rounded-lg px-2 py-1.5 text-xs text-gray-500"}
+                    >
+                      {done ? (
+                        <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-emerald-500 text-white">
+                          <Check className="h-2.5 w-2.5" />
+                        </span>
+                      ) : running ? (
+                        <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-purple-600 text-white">
+                          <Loader2 className="h-2.5 w-2.5 animate-spin" />
+                        </span>
+                      ) : (
+                        <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-gray-200 text-[8px] font-bold text-gray-500">
+                          {i + 1}
+                        </span>
+                      )}
+                      <span className="min-w-0 truncate">{label}</span>
+                    </li>
+                  );
+                })}
+              </ol>
+            </div>
           </motion.div>
-        </AnimatePresence>
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 }
