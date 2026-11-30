@@ -572,14 +572,15 @@ export function researcherCap(control, total = RES_MAX) {
 // ── work-availability gate ───────────────────────────────────────────────
 // Each researcher publishes how much work is claimable right now to
 // .audit-work/research-targets.json (gap targets + queue rows + a small
-// fulfill allowance — fulfill is real work but shouldn't drive unbounded
-// scaling). No fleet runs more researchers than there is work for. Stale or
-// missing data fails OPEN so the fleet can always bootstrap a probe.
+// fulfill allowance + the audit-boost lane — thousands of boosts are real
+// claimable work; leaving them out idled the fleet against a full backlog).
+// No fleet runs more researchers than there is work for. Stale or missing
+// data fails OPEN so the fleet can always bootstrap a probe.
 const TARGETS_FILE = path.join(AUDIT, 'research-targets.json');
 export function workAvailable(now = Date.now(), file = TARGETS_FILE) {
   const j = readJSON(file, null);
   if (!j || !Number.isFinite(j.at) || now - j.at > 60000) return null;
-  return Math.max(0, (Number(j.gap) || 0) + (Number(j.queue) || 0) + Math.min(Number(j.fulfill) || 0, 4));
+  return Math.max(0, (Number(j.gap) || 0) + (Number(j.queue) || 0) + Math.min(Number(j.fulfill) || 0, 4) + (Number(j.audit_boost) || 0));
 }
 // The whole probe — cooling-down counts, exhausted jurisdictions, next
 // release and the per-tier breakdown the dashboard's Verification tab shows.
