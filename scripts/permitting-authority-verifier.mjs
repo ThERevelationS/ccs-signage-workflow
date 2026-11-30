@@ -735,7 +735,7 @@ async function pass(onlyNames = null) {
         // full verifier pass otherwise re-enqueues the same offices[] once per
         // pass while the flusher backlog hides the first write.
         if (!deepEqual(merged, offices)) {
-          enqueue({ entity: 'PermitLocality', op: 'update', id: loc.id, data: { offices: merged, ...cascadeData }, mirror: 'localities', note: `${loc.name}, ${loc.state} — authority promote`, priority: 1 });
+          enqueue({ entity: 'PermitLocality', op: 'update', id: loc.id, data: { offices: merged, ...cascadeData }, mirror: 'localities', note: `${loc.name}, ${loc.state} — authority promote`, priority: okList.length ? 2 : 1 });
           wrote += 1;
           mirrorApply('localities', { ...loc, offices: merged, ...cascadeData });
         }

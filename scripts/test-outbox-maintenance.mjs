@@ -112,16 +112,30 @@ const write = (f, s) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs
     assert.equal(batch.filter((r) => r.priority).length, 16);
     assert.equal(batch.filter((r) => !r.priority).length, 4);
 
-    // Compaction merges repeated update targets into one write.
+    // Hot promotions (priority:2) jump the ordinary priority maintenance lane
+    // without removing the 20% non-priority fairness reserve.
     fs.writeFileSync(OUTBOX, [
-      JSON.stringify({ entity: 'PermitLocality', op: 'update', id: 'same', data: { a: 1 } }),
-      JSON.stringify({ entity: 'PermitLocality', op: 'update', id: 'same', data: { b: 2 } }),
+      ...Array.from({ length: 12 }, (_, i) => JSON.stringify({ entity: 'PermitLocality', op: 'update', id: `maintenance${i}`, priority: 1, data: { x: i } })),
+      JSON.stringify({ entity: 'PermitLocality', op: 'update', id: 'hot-promotion', priority: 2, data: { x: 99 } }),
+      ...Array.from({ length: 3 }, (_, i) => JSON.stringify({ entity: 'JurisdictionProfile', op: 'update', id: `ordinary${i}`, data: { x: i } })),
+    ].join('\n') + '\n');
+    const hotBatch = takeBatch(10);
+    assert.equal(hotBatch[0].id, 'hot-promotion');
+    assert.equal(hotBatch.filter((r) => !r.priority).length, 2);
+
+    // Compaction merges repeated update targets into one write and preserves
+    // the hottest priority lane when a promotion merges into maintenance.
+    fs.writeFileSync(OUTBOX, [
+      JSON.stringify({ entity: 'PermitLocality', op: 'update', id: 'same', data: { a: 1 }, priority: 1 }),
+      JSON.stringify({ entity: 'PermitLocality', op: 'update', id: 'same', data: { b: 2 }, priority: 2 }),
       JSON.stringify({ entity: 'PermitLocality', op: 'update', id: 'other', data: { c: 3 } }),
     ].join('\n') + '\n');
     const c = compactOutbox();
     assert.equal(c.before, 3);
     assert.equal(c.after, 2);
     assert.equal(c.dropped, 1);
+    const compacted = fs.readFileSync(OUTBOX, 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+    assert.equal(compacted.find((r) => r.id === 'same')?.priority, 2);
   } finally { process.chdir(old); }
 }
 

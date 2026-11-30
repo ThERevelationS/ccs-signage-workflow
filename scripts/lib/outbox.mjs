@@ -171,12 +171,17 @@ export function takeBatch(limit) {
     // not forever. While the verification sweep runs, almost every locality
     // write is priority — uncapped priority starved month-old non-priority
     // research/queue writes at the tail. Reserve 20% of each mixed batch for
-    // ordinary FIFO records; unused slots flow back to priority.
-    const pri = [], fifo = [], corrupt = [];
+    // ordinary FIFO records; unused slots flow back to priority. priority:2
+    // is the hot promotion lane inside that share, so a fresh verified office
+    // is not trapped behind hundreds of cascade/gap maintenance writes.
+    const hot = [], normalPri = [], fifo = [], corrupt = [];
     for (const l of lines) {
       let rec; try { rec = JSON.parse(l); } catch { corrupt.push(l); continue; }
-      (rec.priority ? pri : fifo).push(l);
+      if ((rec.priority || 0) >= 2) hot.push(l);
+      else if (rec.priority) normalPri.push(l);
+      else fifo.push(l);
     }
+    const pri = hot.concat(normalPri);
     const priCap = fifo.length ? Math.ceil(limit * 0.8) : limit;
     let priTake = Math.min(pri.length, priCap);
     let fifoTake = Math.min(fifo.length, limit - priTake);
@@ -244,7 +249,7 @@ export function compactOutbox() {
         prev.update = mergeSet(prev.update, rec.update);
         prev.at = rec.at ?? prev.at;
         prev.note = rec.note || prev.note;
-        prev.priority = prev.priority || rec.priority; // a priority write merging into plain FIFO keeps its lane
+        prev.priority = Math.max(prev.priority || 0, rec.priority || 0); // a hot write merging into ordinary/priority traffic keeps its hottest lane
         prev.mirror = rec.mirror || prev.mirror; // compaction must not strip write-through metadata
         if (rec.archive_restore) prev.archive_restore = true;
       } else slots.set(k, rec); // latest create wins
