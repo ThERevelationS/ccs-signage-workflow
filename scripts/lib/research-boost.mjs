@@ -70,7 +70,10 @@ export function boostTargets(boosts, locById, nextTierFor) {
     offices: (loc.offices || []).filter((o) => o.authority_verification_status !== 'staff_verified').map((o) => o.id || o.name),
     reasons: [b.finding?.type || 'audit_finding'], missing_roles: b.finding?.roles || [],
     finding: b.finding || null,
-    tier: typeof nextTierFor === 'function' ? nextTierFor(loc.id) || 1 : 1,
+    // Boosts re-research even tier-exhausted localities — that is their entire
+    // purpose (a targeted proof expectation justifies another look). T2 is the
+    // deep crawl; T1 would be a shallow repeat and null means never worked.
+    tier: typeof nextTierFor === 'function' ? nextTierFor(loc.id) || 2 : 2,
   }));
 }
 

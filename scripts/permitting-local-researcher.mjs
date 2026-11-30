@@ -564,7 +564,7 @@ async function gapPass(profiles, profById, cooldowns, claimed, budget = 8) {
       // next untried one, or if a fresh cooldown landed (relaxed passes
       // skip the cooldown check by design).
       const freshCd = readCooldown(key);
-      if (nextTierFor(freshCd, t.attempts > 0) !== t.tier) continue;
+      if (!t.boost && nextTierFor(freshCd, t.attempts > 0) !== t.tier) continue;
       if (!t.boost && !relaxed && freshCd?.at && Date.now() - new Date(freshCd.at).getTime() < TIER_CD) continue;
       const profile = profById.get(loc.jurisdiction_profile_id);
       if (!profile || profile.verification_status === 'historical') {
