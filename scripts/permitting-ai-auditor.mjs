@@ -18,7 +18,7 @@ import { cleanOfficeName, isNonPermitOfficeName } from './lib/office-name-clean.
 import { addBoost, addBoostOnce } from './lib/research-boost.mjs';
 import { resolveTarget } from './lib/ai-sessions.mjs';
 import { strictRoleEvidence, isOfficialSource } from './permitting-authority-verifier.mjs';
-import { pendingCandidates, verdictMap, appendVerdict, judgeUnit, judgeUnitId, JUDGE_PROMPT_VERSION } from './lib/promote-judge.mjs';
+import { pendingCandidates, verdictMap, appendVerdict, judgeUnit, judgeUnitId, JUDGE_PROMPT_VERSION, vkey } from './lib/promote-judge.mjs';
 import { enqueue } from './lib/outbox.mjs';
 import { getMirror, mirrorApply } from './lib/entity-mirror.mjs';
 import { waitWhilePaused, heartbeat } from './lib/server-control.mjs';
@@ -606,9 +606,14 @@ function feedJudgeUnits() {
     g.roles.push(c); byOffice.set(c.office_id, g);
   }
   let judgeFed = 0;
+  let queueNames = [];
+  try { queueNames = readdirSync('.audit-work/audit-queue'); } catch {}
   for (const [officeId, g] of byOffice) {
     const qid = judgeUnitId(officeId);
-    if (existsSync(`.audit-work/audit-queue/${qid}.json`) || existsSync(`.audit-work/audit-out/${qid}.json`)) continue;
+    // Claimed units are renamed to .json.claim-N while a session works them.
+    // Count those as queued too — otherwise the 10s mid-drain feeder enqueues
+    // duplicate judge work and two sessions burn the same office in parallel.
+    if (existsSync(`.audit-work/audit-queue/${qid}.json`) || existsSync(`.audit-work/audit-out/${qid}.json`) || queueNames.some((f) => f.startsWith(`${qid}.json.claim-`))) continue;
     enqueueUnit(judgeUnit(officeId, g.meta, g.roles));
     judgeFed++;
   }
@@ -620,6 +625,7 @@ function feedJudgeUnits() {
 // Process this lane independently (the mid-drain timer calls it too) instead
 // of holding verdicts hostage until the whole drain returns.
 function processJudgeOutputs() {
+  const seenVerdicts = verdictMap();
   for (const f of readdirSync('.audit-work/audit-out').filter((x) => x.startsWith('judge-') && x.endsWith('.json'))) {
     const id = f.slice(0, -5);
     const out = outputFor(id);
@@ -633,8 +639,12 @@ function processJudgeOutputs() {
     const written = [];
     for (const v of results) {
       const found = (meta?.roles || []).find((r) => r.role === v?.role) || {};
+      const officeId = meta?.office_id || id.replace(/^judge-/, '');
+      const key = vkey(officeId, v?.role, found?.cand_hash);
+      if (seenVerdicts.has(key)) continue; // duplicate claimed-unit output from the pre-fix feeder
       const entry = { ...found, jurisdiction: meta?.jurisdiction, office_name: meta?.office_name };
-      written.push(appendVerdict(meta?.office_id || id.replace(/^judge-/, ''), meta?.locality_id || null, meta?.office_name || null, v?.role, v, entry, meta?.retro === true));
+      written.push(appendVerdict(officeId, meta?.locality_id || null, meta?.office_name || null, v?.role, v, entry, meta?.retro === true));
+      seenVerdicts.set(key, true);
     }
     stats.judged = (stats.judged || 0) + results.length;
     const c2v = written.map((v) => v.candidate_to_verdict_ms).filter((x) => x != null).sort((a, b) => a - b);
