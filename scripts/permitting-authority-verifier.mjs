@@ -37,6 +37,8 @@ import { readCooldowns, tierExhausted, tiersDone } from './lib/research-claims.m
 import { cleanOfficeName, isGenericOfficeName, isNonPermitOfficeName, isPlaceholderOffice } from './lib/office-name-clean.mjs';
 import { appendCandidates, verdictMap, pendingCandidates, candHash, vkey, resolveJudged } from './lib/promote-judge.mjs';
 import { addBoostOnce } from './lib/research-boost.mjs';
+import { buildResolutionPatch, validateResolutionPatch } from './lib/needs-review-adjudication.mjs';
+import { buildCountyOfficeIndex, countyProvidersFor, countyCoverageForOffice, coverageVerdicts } from './lib/county-cascade.mjs';
 
 const APP = '68dfcc5e57bbbc35387da97c';
 const FN = `https://base44.app/api/apps/${APP}/functions`;
@@ -98,6 +100,7 @@ const emit = (e) => { try { writeFileSync(evFd, JSON.stringify({ t: Date.now(), 
 const LEDGER_FILE = '.audit-work/verification-ledger.json';
 const OFFICE_STATE_FILE = '.audit-work/verify-office-state.json';
 const PROMOTIONS_LOG = '.audit-work/verify-promotions.jsonl';
+const CASCADE_LOG = '.audit-work/county-cascade.jsonl';
 const REVIEW_ATTEMPTS = 20; // strikes before an office is held — and even then
 // only once its locality's research tiers are exhausted (research-claims.mjs).
 // ...spread out — an attempt counts only once per ATTEMPT_SPACING so
@@ -393,6 +396,7 @@ const pageText = (html) => comparableText(String(html || '').replace(/<script[\s
 async function pass(onlyNames = null) {
   const [idx, localities] = await Promise.all([loadProfiles(), loadLocalities()]);
   const countyIndex = buildCountyIndex(idx.rows);
+  const countyOfficeIndex = buildCountyOfficeIndex(localities);
   // promote_hold: strict-pass offices are CANDIDATES for the AI judge, not
   // promotions. Verdicts accumulate in judge-verdicts.jsonl; when the hold
   // lifts, promotion requires a 'yes' verdict per role on top of strict +
@@ -419,7 +423,7 @@ async function pass(onlyNames = null) {
   } catch {}
   if (first.size) localities.sort((a, b) => Number(first.has(`${String(b.name || '').toLowerCase().trim()}|${String(b.state || '').toUpperCase().trim()}`)) - Number(first.has(`${String(a.name || '').toLowerCase().trim()}|${String(a.state || '').toUpperCase().trim()}`)));
   emit({ stage: 'auth_verify_pass', detail: `${localities.length} localities · ${idx.rows.length} profiles${first.size ? ` · ${first.size} verify-first` : ''}` });
-  let promoted = 0, gapped = 0, wrote = 0, scanned = 0;
+  let promoted = 0, gapped = 0, wrote = 0, scanned = 0, cascadeRoles = 0, cascadeOffices = 0;
   const passStart = Date.now();
   // Office-state ledger: per-office failure state persists across passes so
   // attempt counts and the held-review list survive restarts.
@@ -432,7 +436,7 @@ async function pass(onlyNames = null) {
     st[k] = {
       locality_id: loc.id, jurisdiction: `${loc.name}, ${loc.state}`, office_id: o.id || null, office_name: o.name,
       status: outcome.status, reasons: outcome.reasons || [], missing_roles: outcome.missing || [],
-      attempts: outcome.status === 'staff_verified' ? 0 : (earns ? (prev.attempts || 0) + 1 : (prev.attempts || 0)),
+      attempts: ['staff_verified', 'covered_elsewhere'].includes(outcome.status) ? 0 : (earns ? (prev.attempts || 0) + 1 : (prev.attempts || 0)),
       last_attempt_at: earns ? Date.now() : (prev.last_attempt_at || 0),
       last_at: new Date().toISOString(),
     };
@@ -466,7 +470,38 @@ async function pass(onlyNames = null) {
     const countyProfile = countyProfileFor(loc, countyIndex);
     let changed = false;
     const okList = [];
-    const next = offices.map((o) => ({ ...o }));
+    // County-provider cascade, before ordinary positive verification. This is
+    // deliberately narrower than adjudication: the county office must already
+    // be staff_verified for the exact role AND its evidence must name this
+    // jurisdiction verbatim. A successful cascade uses the adjudication patch
+    // shape (not_applicable_roles metadata + archive snapshot when empty).
+    let workingLive = { ...loc, offices: offices.map((o) => ({ ...o })) };
+    const cascadeList = [];
+    const countyProviders = countyProvidersFor(loc, countyOfficeIndex);
+    if (countyProfile && countyProviders.length) {
+      for (const cand of [...workingLive.offices]) {
+        if ((cand?.authority_verification_status !== 'needs_verification' && cand?.authority_verification_status !== 'needs_recheck') || !Array.isArray(cand?.authority_roles) || !cand.authority_roles.length) continue;
+        const coverage = countyCoverageForOffice({ loc, office: cand, providers: countyProviders, countyProfile });
+        for (const verdict of coverageVerdicts(coverage)) {
+          const targetId = cand.id || cand.name;
+          const patch = buildResolutionPatch(workingLive, targetId, verdict, { by: 'authority-verifier-county-cascade' });
+          const valid = patch?.data ? validateResolutionPatch(workingLive, targetId, verdict, patch) : { ok: false, errors: [patch?.error || 'no patch'] };
+          if (!valid.ok) {
+            emit({ stage: 'auth_verify_cascade_reject', jurisdiction: `${loc.name}, ${loc.state}`, detail: `${cand.name}: ${valid.errors.slice(0, 2).join('; ')}`.slice(0, 180) });
+            continue;
+          }
+          workingLive = { ...workingLive, ...patch.data };
+          cascadeList.push({
+            office: cand.name, office_id: cand.id || null, roles: [...verdict.roles_resolved],
+            covering_office: verdict.covering_office_name, source_url: verdict.covering_source_url || null,
+            evidence: verdict.evidence_quotes || [], archived: Boolean(patch.archived),
+          });
+          cascadeOffices += 1; cascadeRoles += verdict.roles_resolved.length; changed = true;
+          recordOffice(loc, cand, { status: 'covered_elsewhere', reasons: ['covered_elsewhere'], missing: [] });
+        }
+      }
+    }
+    const next = workingLive.offices;
     for (const o of next) {
       if ((o?.authority_verification_status !== 'needs_verification' && o?.authority_verification_status !== 'needs_recheck') || !Array.isArray(o?.authority_roles) || !o.authority_roles.length) continue;
       scanned += 1;
@@ -645,15 +680,27 @@ async function pass(onlyNames = null) {
         // hammering staffEntityWrite live. mirrorApply keeps local state true
         // immediately so later passes/verifier sees the promotion now.
         const delta = new Map(next.filter((o) => o?.id).map((o) => [o.id, o]));
-        const merged = offices.map((o) => (o?.id && delta.has(o.id) ? { ...o, ...delta.get(o.id) } : o));
+        // Cascades may remove/archive an office, which the old id-merge shape
+        // cannot represent. In that case next is already the complete desired
+        // active-office array; ordinary verification-only passes keep the
+        // historical merge path.
+        const merged = cascadeList.length ? next : offices.map((o) => (o?.id && delta.has(o.id) ? { ...o, ...delta.get(o.id) } : o));
+        const cascadeData = cascadeList.length ? {
+          archived_offices: workingLive.archived_offices || [],
+          office_change_log: workingLive.office_change_log || [],
+        } : {};
         // `changed` is heuristic (several gap branches rebuild arrays even when
         // their contents are identical). The write boundary must be exact: a
         // full verifier pass otherwise re-enqueues the same offices[] once per
         // pass while the flusher backlog hides the first write.
         if (!deepEqual(merged, offices)) {
-          enqueue({ entity: 'PermitLocality', op: 'update', id: loc.id, data: { offices: merged }, mirror: 'localities', note: `${loc.name}, ${loc.state} — authority promote`, priority: 1 });
+          enqueue({ entity: 'PermitLocality', op: 'update', id: loc.id, data: { offices: merged, ...cascadeData }, mirror: 'localities', note: `${loc.name}, ${loc.state} — authority promote`, priority: 1 });
           wrote += 1;
-          mirrorApply('localities', { ...loc, offices: merged });
+          mirrorApply('localities', { ...loc, offices: merged, ...cascadeData });
+        }
+        for (const c of cascadeList) {
+          try { appendFileSync(CASCADE_LOG, JSON.stringify({ at: Date.now(), locality_id: loc.id, jurisdiction: `${loc.name}, ${loc.state}`, ...c }) + '\n'); } catch {}
+          emit({ stage: 'auth_verify_cascade', jurisdiction: `${loc.name}, ${loc.state}`, detail: `${c.office} → covered elsewhere (${c.covering_office}: ${c.roles.join('+')})` });
         }
         for (const k of okList) {
           try { appendFileSync(PROMOTIONS_LOG, JSON.stringify({ at: Date.now(), locality_id: loc.id, jurisdiction: `${loc.name}, ${loc.state}`, office: k.office, roles: k.roles }) + '\n'); } catch {}
@@ -691,7 +738,7 @@ async function pass(onlyNames = null) {
     }
   }
   writeVerificationLedger(localities, officeState, passStart);
-  emit({ stage: 'auth_verify_done', detail: `scanned ${scanned} offices · promoted ${promoted} · gapped ${gapped} · wrote ${wrote}` });
+  emit({ stage: 'auth_verify_done', detail: `scanned ${scanned} offices · promoted ${promoted} · cascaded ${cascadeOffices} offices/${cascadeRoles} roles · gapped ${gapped} · wrote ${wrote}` });
 }
 
 // Ledger tallies cover the WHOLE mirror — the fleet's position, not just
