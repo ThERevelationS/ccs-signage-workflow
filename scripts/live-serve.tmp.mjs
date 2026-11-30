@@ -685,13 +685,13 @@ function needsYou(){
    const loc=String(h.name||'?').replace(/ *[(][^)]*[)]/g,'')+(h.state?', '+h.state:'');
    const bits=[h.candidates>1?num(h.candidates)+' possible profiles match — a person needs to pick the right one':'No matching profile found — a person needs to check'];
    if(note)bits.push(note);
-   out.push({loc,reason:bits.join(' · ')});
+   out.push({loc,reason:bits.join(' · '),kind:'person'});
   }
   for(const r of (ledger.needs_review||[])){
    const key='rev:'+String(r.jurisdiction||'')+'|'+String(r.office||'');
    if(seen.has(key))continue;seen.add(key);
    const rs=[...new Set((r.reasons||[]).map(x=>GAP_LABEL[x]||x))].slice(0,3).join('; ')||'verification stuck after several tries';
-   out.push({loc:String(r.jurisdiction||'?'),office:r.office,reason:rs,tiers:r.tiers_tried});
+   out.push({loc:String(r.jurisdiction||'?'),office:r.office,reason:rs,tiers:r.tiers_tried,kind:'adjudicating'});
   }
  }
  return out;
@@ -750,12 +750,12 @@ function renderOverview(){
  +(R.hold_reason?'<div class="dim small" style="margin-top:3px">Holding at '+res+': '+esc(R.hold_reason)+'</div>':'')+'</div>'
  +'<div class="tiles">'
  +'<div class="tile"><div class="t">Verified in the last hour</div><div class="v ok">'+num((vp()&&vp().promotions&&vp().promotions.last_hour)||0)+'</div><div class="s">'+num((vp()&&vp().promotions&&vp().promotions.last_24h)||0)+' in the last 24 hours</div></div>'
- +'<div class="tile"><div class="t">Left to verify</div><div class="v">'+num(o.needs_verification||0)+'</div><div class="s">'+num(o.needs_review||0)+' need a person</div></div>'
+ +'<div class="tile"><div class="t">Left to verify</div><div class="v">'+num(o.needs_verification||0)+'</div><div class="s">'+num(o.needs_review||0)+' stuck — auto-adjudication in progress</div></div>'
  +'<div class="tile"><div class="t">Verified — needs re-check</div><div class="v">'+num(o.needs_recheck||0)+'</div><div class="s">verified earlier, now being re-proven</div></div>'
  +'<div class="tile"><div class="t">Estimated finish</div><div class="v" style="font-size:16px;line-height:1.35">'+esc(etaText())+'</div><div class="s">at the current pace</div></div>'
  +'<div class="tile"><div class="t">Memory</div><div class="v" style="font-size:16px;line-height:1.35">'+gb(mem.free_gb)+' free</div><div class="s">of '+gb(mem.total_gb)+' total · the server uses '+gb(mem.fleet_rss_gb)+'</div></div></div>'
- +'<div class="card"><h2>Needs you <span class="dim" style="font-weight:400">('+ny.length+')</span></h2>'
- +(ny.length?'<table>'+(nyShowAll?ny:ny.slice(0,8)).map(x=>'<tr><td style="width:260px"><b>'+esc(x.loc)+'</b>'+(x.office?'<div class="dim small">'+esc(x.office)+'</div>':'')+'</td><td class="dim">'+esc(x.reason)+'</td></tr>').join('')+'</table>'+(ny.length>8?'<div class="dim small" style="margin-top:6px"><a href="#/overview" data-cmd="ny-more">'+(nyShowAll?'Show fewer':'+'+(ny.length-8)+' more — show all')+'</a></div>':''):'<div class="empty">Nothing needs you right now.</div>')
+ +'<div class="card"><h2>Needs attention <span class="dim" style="font-weight:400">('+ny.length+')</span></h2>'
+ +(ny.length?'<table>'+(nyShowAll?ny:ny.slice(0,8)).map(x=>'<tr><td style="width:260px"><b>'+esc(x.loc)+'</b>'+(x.office?'<div class="dim small">'+esc(x.office)+'</div>':'')+'</td><td class="dim">'+(x.kind==='adjudicating'?'<span class="dim small">auto-adjudication in progress — needs a person only if that fails</span><br>':'')+esc(x.reason)+'</td></tr>').join('')+'</table>'+(ny.length>8?'<div class="dim small" style="margin-top:6px"><a href="#/overview" data-cmd="ny-more">'+(nyShowAll?'Show fewer':'+'+(ny.length-8)+' more — show all')+'</a></div>':''):'<div class="empty">Nothing needs you right now.</div>')
  +'</div>');
 }
 // — Researchers tab —
