@@ -1,6 +1,8 @@
 import http from 'node:http';
 import { readFileSync, writeFileSync, existsSync, statSync, openSync, readSync, closeSync } from 'node:fs';
 import { countJsonlLines, scanJsonRows } from './lib/bounded-files.mjs';
+import { pendingBoosts, effectiveBoostClass } from './lib/research-boost.mjs';
+import { summarizeOutcomes } from './lib/research-outcomes.mjs';
 const rd=f=>{try{return readFileSync(f,'utf8');}catch{return null;}};
 // Tail-read for unbounded jsonl feeds — at fleet scale .live-events.jsonl
 // grows ~100MB/day; parsing it whole per status call kills the dashboard.
@@ -26,6 +28,42 @@ const officeFiles=()=>{
   totals.offices=offs.length;
   _ofCache={at:now,data:{offices:offs.slice(0,24),totals}};
   return _ofCache.data;
+};
+// Research→verification funnel. All inputs are local append-only ledgers; the
+// 10s cache keeps the dashboard cheap even though boost journals have ~10k rows.
+let _funnelCache={at:0,data:null};
+const parseJsonl=(text)=>String(text||'').trim().split('\n').filter(Boolean).map((l)=>{try{return JSON.parse(l);}catch{return null;}}).filter(Boolean);
+const rowMs=(r)=>{const v=r?.at;return typeof v==='number'?v:Date.parse(v)||0;};
+const researchFunnel=()=>{
+  const now=Date.now();
+  if(_funnelCache.data&&now-_funnelCache.at<10000)return _funnelCache.data;
+  const hour=now-3600e3,day=now-24*3600e3,freshVerify=now-20*60e3;
+  const outcomes=parseJsonl(tailRead('.audit-work/research-outcomes.jsonl',1024*1024));
+  const sum=(since,pred)=>summarizeOutcomes(outcomes.filter(pred),since);
+  const targeted=(r)=>!!r?.proof_targeted;
+  const countSince=(rows,since)=>rows.filter((r)=>rowMs(r)>=since).length;
+  const doneRows=parseJsonl(tailRead('.audit-work/research-boost-done.jsonl',512*1024));
+  const promoRows=parseJsonl(tailRead('.audit-work/verify-promotions.jsonl',512*1024));
+  const cascadeRows=parseJsonl(tailRead('.audit-work/county-cascade.jsonl',256*1024));
+  const verifyRows=parseJsonl(tailRead('.audit-work/verify-first.jsonl',256*1024));
+  const verifyFresh=verifyRows.filter((r)=>rowMs(r)>=freshVerify);
+  const verifyKeys=new Set(verifyFresh.map((r)=>`${String(r.name||'').toLowerCase().trim()}|${String(r.state||'').toUpperCase().trim()}`));
+  const pending=pendingBoosts();
+  const byClass={};
+  for(const b of pending){const c=effectiveBoostClass(b);byClass[c]=(byClass[c]||0)+1;}
+  const out={
+    at:new Date(now).toISOString(),
+    passes_hour:{boost:sum(hour,(r)=>!!r?.boost).boost.passes,generic:sum(hour,(r)=>!r?.boost).generic.passes},
+    boost:{h1:sum(hour,(r)=>!!r?.boost).boost,h24:sum(day,(r)=>!!r?.boost).boost},
+    generic:{h1:sum(hour,(r)=>!r?.boost).generic,h24:sum(day,(r)=>!r?.boost).generic},
+    proof_targeted:{h1:sum(hour,targeted).all,h24:sum(day,targeted).all},
+    verify_first:{depth:verifyKeys.size,rows:verifyFresh.length},
+    boosts:{pending:pending.length,pending_by_class:byClass,consumed_h1:countSince(doneRows,hour),consumed_h24:countSince(doneRows,day)},
+    promotions:{h1:countSince(promoRows,hour),h24:countSince(promoRows,day)},
+    county_cascades:{h1:countSince(cascadeRows,hour),h24:countSince(cascadeRows,day)},
+  };
+  _funnelCache={at:now,data:out};
+  return out;
 };
 // Mirror summaries — scan row objects one at a time and cache by file
 // generation. The dashboard used to parse 30MB+ mirror JSON into memory on
@@ -593,7 +631,7 @@ function plainAction(d){
  return s.replace(/local-res-([0-9]+)/g,resWord);
 }
 // — state —
-let srv=null,srvAt=0,ledger=null,ledgerAt=0,promos=null,promosAt=0,legacy=null,legacyAt=0,feedFilter='all';
+let srv=null,srvAt=0,ledger=null,ledgerAt=0,promos=null,promosAt=0,funnel=null,funnelAt=0,legacy=null,legacyAt=0,feedFilter='all';
 let pendingMax=null;
 const TABS=['overview','researchers','verification','audit','memory','activity','advanced'];
 let tab=(location.hash||'').replace('#/','')||'overview';if(!TABS.includes(tab))tab='overview';
@@ -606,6 +644,7 @@ async function pollSrv(){try{const r=await fetch('/api/server/status',{cache:'no
 async function pollLegacy(){try{const r=await fetch('/status.json',{cache:'no-store'});if(r.ok){legacy=await r.json();legacyAt=Date.now();}}catch(e){}}
 async function pollLedger(){if(Date.now()-ledgerAt<15000)return;try{const r=await fetch('/api/verification-ledger',{cache:'no-store'});if(r.ok){ledger=await r.json();ledgerAt=Date.now();}}catch(e){}}
 async function pollPromos(){if(Date.now()-promosAt<15000)return;try{const r=await fetch('/api/promotions',{cache:'no-store'});if(r.ok){promos=await r.json();promosAt=Date.now();}}catch(e){}}
+async function pollFunnel(){if(Date.now()-funnelAt<15000)return;try{const r=await fetch('/api/research-funnel',{cache:'no-store'});if(r.ok){funnel=await r.json();funnelAt=Date.now();}}catch(e){}}
 // — shared derivations —
 const workers=()=>srv&&srv.workers||[];
 const resList=()=>workers().filter(w=>/^local-res-[0-9]+$/.test(w.name));
@@ -901,7 +940,10 @@ function renderAudit(){
 }
 function cap(s){s=String(s||'');return s.charAt(0).toUpperCase()+s.slice(1);}
 // — Verification tab —
+const hitPct=x=>x&&x.completed?Math.round(1000*(x.hits||0)/x.completed)/10+'%':'—';
+const hitSub=x=>x&&x.completed?num(x.hits||0)+' of '+num(x.completed)+' passes produced evidence':'no completed passes yet';
 function renderVerification(){
+
  const v=vp(),o=v&&v.offices||{},j=v&&v.jurisdictions||{};
  const tot=Math.max(1,(j.all_verified||0)+(j.some_verified||0)+(j.none_verified||0)+(j.no_offices||0));
  const seg=(n,c)=>'<i style="width:'+Math.round(1000*n/tot)/10+'%;background:'+c+'"></i>';
@@ -915,6 +957,21 @@ function renderVerification(){
  const np=(ledger&&ledger.not_permitting)||[];
  const wd=((srv&&srv.guard&&srv.guard.researchers)||{}).work_detail||{};
  const tierN=t=>num((wd.tiers||{})[t]||0);
+ const f=funnel||{};
+ const fb=(f.boost&&f.boost.h1)||{},fg=(f.generic&&f.generic.h1)||{},ft=(f.proof_targeted&&f.proof_targeted.h1)||{};
+ const passH=(f.passes_hour||{});
+ const classes=(f.boosts&&f.boosts.pending_by_class)||{};
+ const classOrder=[['demote','demote'],['recheck','re-check'],['exists_unproven','exists-unproven'],['provider_resolution','provider'],['judge_unclear','judge-unclear'],['jurisdiction','jurisdiction'],['contact','contact/duplicate']];
+ const classLine=classOrder.map(([k,l])=>l+' <b class=\"num\" style=\"color:var(--txt)\">'+num(classes[k]||0)+'</b>').join(' · ');
+ const funnelCard='<div class=\"card\"><h2>Research → verification funnel</h2><div class=\"dim small\" style=\"margin-bottom:8px\">Trailing-hour conversion from research passes into evidence and verification. Extraction-pending passes are counted only after their answer lands.</div>'
+  +'<div class=\"tiles\" style=\"margin:0 0 8px\">'
+  +'<div class=\"tile\"><div class=\"t\">Research passes / hr</div><div class=\"v\">'+num((passH.boost||0)+(passH.generic||0))+'</div><div class=\"s\">boost '+num(passH.boost||0)+' · normal '+num(passH.generic||0)+'</div></div>'
+  +'<div class=\"tile\"><div class=\"t\">Boost evidence rate</div><div class=\"v ok\">'+hitPct(fb)+'</div><div class=\"s\">'+hitSub(fb)+'</div></div>'
+  +'<div class=\"tile\"><div class=\"t\">Normal-pass evidence rate</div><div class=\"v\">'+hitPct(fg)+'</div><div class=\"s\">'+hitSub(fg)+'</div></div>'
+  +'<div class=\"tile\"><div class=\"t\">Proof-targeted passes</div><div class=\"v\">'+num(ft.passes||0)+'</div><div class=\"s\">'+hitPct(ft)+' evidence rate this hour</div></div>'
+  +'<div class=\"tile\"><div class=\"t\">Verify-first queue</div><div class=\"v\">'+num((f.verify_first&&f.verify_first.depth)||0)+'</div><div class=\"s\">fresh jurisdictions waiting for the checker</div></div>'
+  +'<div class=\"tile\"><div class=\"t\">Promotions / hr</div><div class=\"v ok\">'+num((f.promotions&&f.promotions.h1)||0)+'</div><div class=\"s\">'+num((f.county_cascades&&f.county_cascades.h1)||0)+' covered-elsewhere resolutions</div></div>'
+  +'</div><div class=\"dim small\"><b>Boost backlog:</b> '+num((f.boosts&&f.boosts.pending)||0)+' pending · consumed '+num((f.boosts&&f.boosts.consumed_h1)||0)+'/hr<br>'+classLine+'</div></div>';
  const auditLink='<div class="dim small" style="margin-bottom:10px">SWE-2.1 also audits every record for errors — see the <a href="#/audit">AI Audit tab</a>.</div>';
  // Group needs-a-person rows under their jurisdiction — one header per place,
  // office rows beneath, reasons already deduped by needsYou().
@@ -924,6 +981,7 @@ function renderVerification(){
  '<div class="card"><h2>Jurisdictions</h2>'
  +'<div class="bar" style="height:18px">'+seg(j.all_verified||0,'var(--green)')+seg(j.some_verified||0,'#86efac')+seg(j.none_verified||0,'var(--amber)')+seg(j.no_offices||0,'#3b4a6b')+'</div>'
  +'<div class="legend" style="margin-top:8px">'+legend.map(l=>'<span><i style="background:'+l[2]+'"></i>'+l[0]+' <b class="num" style="color:var(--txt)">'+num(l[1]||0)+'</b></span>').join('')+'</div></div>'
+ +funnelCard
  +'<div class="card"><h2>Research depth</h2><div class="dim small" style="margin-bottom:8px">Researchers work each jurisdiction in deeper passes until it verifies: a standard crawl, then a deep crawl, then county &amp; regional sites, then alternate official sites.</div>'
  +'<table><tr><td>Pass 1 — standard crawl</td><td class="num" style="width:90px">'+tierN(1)+'</td><td class="dim small" rowspan="4" style="vertical-align:middle">'+num(wd.exhausted||0)+' ran every pass and need a person'+(wd.next_release?'<br>Next cooldown lifts '+esc(new Date(wd.next_release).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})):'')+'</td></tr>'
  +'<tr><td>Pass 2 — deep crawl</td><td class="num">'+tierN(2)+'</td></tr>'
@@ -1109,7 +1167,7 @@ function render(force){
  else if(tab==='activity')renderActivity();
  else if(tab==='advanced')renderAdvanced();
 }
-async function cycle(){await pollSrv();await pollLedger();if(tab==='verification'||tab==='overview')await pollPromos();if(tab==='audit')await pollAudit();render();}
+async function cycle(){await pollSrv();await pollLedger();if(tab==='verification'||tab==='overview')await pollPromos();if(tab==='verification')await pollFunnel();if(tab==='audit')await pollAudit();render();}
 async function legacyCycle(){await pollLegacy();if(tab==='activity'&&!held())renderActivity();}
 document.addEventListener('keydown',e=>{if((e.key==='ArrowRight'||e.key==='ArrowLeft')&&document.activeElement===document.body){const i=TABS.indexOf(tab);showTab((i+(e.key==='ArrowRight'?1:-1)+TABS.length)%TABS.length);}});
 TABS.forEach(x=>$('tab-'+x).hidden=x!==tab);
@@ -1154,6 +1212,9 @@ http.createServer((req,res)=>{
       const t=tailRead('.audit-work/ai-audit-findings.jsonl',512*1024)||'';
       const items=t.trim().split('\n').filter(Boolean).slice(-400).map(l=>{try{return JSON.parse(l);}catch{return null;}}).filter(Boolean);
       res.writeHead(200,{'content-type':'application/json','cache-control':'no-store'});res.end(JSON.stringify({items}));return;
+    }
+    if(req.url==='/api/research-funnel'){
+      res.writeHead(200,{'content-type':'application/json','cache-control':'no-store'});res.end(JSON.stringify(researchFunnel()));return;
     }
     if(req.url==='/api/promotions'){
       // Tail of the verifier's promotions log — the "recently verified" list.
