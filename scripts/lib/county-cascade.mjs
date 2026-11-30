@@ -40,9 +40,41 @@ export function jurisdictionNamedVerbatim(text, jurisdictionName) {
   return false;
 }
 
-/** Coverage must both act like permitting/enforcement and name this jurisdiction. */
+/**
+ * Coverage must both act like permitting/enforcement and name this jurisdiction
+ * IN COVERAGE POSITION. A provider name ("Lima/Allen County Building
+ * Department") or street address ("...CO Road G, Bryan") can mention a city
+ * verbatim without saying that city is covered; those mentions are leads, not
+ * coverage evidence.
+ */
 export function explicitCoverageEvidence(text, jurisdictionName) {
-  return COVERAGE_ACTION.test(String(text || '')) && jurisdictionNamedVerbatim(text, jurisdictionName);
+  const raw = String(text || '');
+  if (!COVERAGE_ACTION.test(raw) || !jurisdictionNamedVerbatim(raw, jurisdictionName)) return false;
+  const needle = normText(jurisdictionName);
+  const hay = ` ${normText(raw)} `;
+  const paddedNeedle = ` ${needle} `;
+  let at = hay.indexOf(paddedNeedle);
+  while (at >= 0) {
+    const before = hay.slice(0, at).trim().split(' ').filter(Boolean);
+    const after = hay.slice(at + paddedNeedle.length).trim().split(' ').filter(Boolean);
+    const prior = before.at(-1) || '';
+    const next = after[0] || '';
+    const prefixed = /^(north|south|east|west|upper|lower|new)$/.test(prior);
+    const kindExtended = ['county', 'township', 'city', 'village', 'borough'].includes(next) && !needle.endsWith(` ${next}`);
+    if (!prefixed && !kindExtended) {
+      const pre = before.slice(-6).join(' ');
+      const post = after.slice(0, 5).join(' ');
+      // "permits in/for/within X", "X is served/covered by...", or the
+      // jurisdiction immediately attaching to the duty noun ("X building
+      // permits") count. Bare mentions inside names/addresses do not.
+      const prepCoverage = /(?:^| )(in|within|for|throughout|inside|serving|serves|served|covers|covered|covering|including|under)( [a-z0-9]+){0,4}$/.test(pre);
+      const postCoverage = /^(is|are)( served| covered| administered| permitted| inspected| enforced)/.test(post)
+        || /^(building|electrical|zoning|sign|road|street|right of way|permits?|inspections?)/.test(post);
+      if (prepCoverage || postCoverage) return true;
+    }
+    at = hay.indexOf(paddedNeedle, at + 1);
+  }
+  return false;
 }
 
 /** Index verified provider offices on county-type PermitLocality rows. */

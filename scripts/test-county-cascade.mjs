@@ -52,6 +52,9 @@ assert.equal(explicitCoverageEvidence('The county issues building permits for Be
 assert.equal(jurisdictionNamedVerbatim('Permits for North Alpha Township are issued by the county.', 'Alpha Township'), false, 'prefixed similar jurisdiction names do not count as verbatim coverage');
 assert.equal(jurisdictionNamedVerbatim('Carroll County issues the permit.', 'Carroll'), false, 'county references do not count as coverage of a same-named municipality');
 assert.equal(jurisdictionNamedVerbatim('The county issues permits in Alpha Township.', 'Alpha Township'), true, 'exact bounded jurisdiction mention is accepted');
+assert.equal(explicitCoverageEvidence('The county issues permits in Alpha Township.', 'Alpha Township'), true, 'jurisdiction named as the covered place is accepted');
+assert.equal(explicitCoverageEvidence('The Lima/Allen County Building Department is responsible for enforcing the building code and issuing permits.', 'Lima'), false, 'a jurisdiction inside the provider name is not coverage evidence');
+assert.equal(explicitCoverageEvidence('Contact the County Planning Commission, 12953 CO Road G, Bryan, to verify permit requirements.', 'Bryan'), false, 'a jurisdiction inside an address is not coverage evidence');
 const unverifiedIndex = buildCountyOfficeIndex([{ ...countyLoc, offices: [{ ...countyLoc.offices[0], authority_verification_status: 'needs_verification' }] }]);
 assert.equal(countyCoverageForOffice({ loc, office: loc.offices[0], providers: countyProvidersFor(loc, unverifiedIndex), countyProfile }).length, 0, 'unverified county provider blocks the cascade');
 const noRoleOffice = { ...loc.offices[0], authority_roles: ['planning'] };
