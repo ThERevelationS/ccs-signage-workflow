@@ -212,3 +212,30 @@ not competing.
 - **WS-3 post-deploy verification + fixes (2026-11-26 ~07:30 UTC).** (1) CRON CONFIRMED LIVE: the eval-state row was stamped at exactly 07:30 UTC (a */10 boundary) with no browser eval running — the workflow fires and the capability path works. (2) BUGFIX: `setting_value` is object-typed, not string — the stamp write failed validation ("Input should be a valid dictionary") until fixed; row now writes correctly. (3) BUGFIX: `cachedScan` no longer caches the empty fallback of a FAILED scan — a saturation wave previously poisoned every detector for 5min (likely cause of observed candidates:0 evals during a 429 wave). (4) Isolate rollout of entry.ts changes is mixed for tens of minutes — expect old-stamp warnings to fade. (5) Overnight 429 waves observed even with the local fleet ledger quiet — spending source unidentified (platform crons are suspects); watch in WS-7 re-measurement.
 
 - **WS-6 — code half DONE; restart decision is Brett's (2026-11-26).** The read-ledger now paces ENTITY COST, not just invokes: `reportCallCost(entityCalls)` in `scripts/lib/read-ledger.mjs` appends the real `entity_calls` weight after each call settles, and all 14 fleet workers report it — a 10-read scan now spends 10 tokens instead of 1, so the fleet self-throttles on heavy scans within the same 30/day/80/night-per-minute budgets. Local-only change (fleet scripts don't deploy). Current fleet state: skeleton crew (~7 of ~34 rostered workers, no supervisor) and quiet. RESTART DECISION — documented rather than acted on: restarting the full fleet trades shared entity budget + workstation load for permitting-research throughput; with business-hours budget 30/min and cost-weighting the fleet can no longer starve browsers the way it could, but during the rate-limit recovery the safest course is leaving it as-is until the publish lands and WS-7 re-measurement confirms headroom. To restart later: `node scripts/permitting-fleet-supervisor.mjs` (lean profile default) — the supervisor respawns/stall-checks the roster itself.
+
+## WS-7 — Re-measurement results (2026-11-30, post-publish)
+
+Brett published the frontend batch; live bundle confirmed carrying the leader keys (`attention-bell|`, `sync-conflicts`). Same harness, same pages as the 2026-11-25 baseline:
+
+**429s across all 8 page mounts: 20 → 0.** Zero rate-limit responses anywhere in the census.
+
+| Page | invokes before → after | key marker |
+|---|---|---|
+| MyWorkflow | 21 → 13 | timeClockActionV2 8→2 |
+| Permitting | 17 → 20 | (unchanged class, 0×429) |
+| SOP | 11 → 14 | 3×429 → 0 |
+| Customer360 | 10 → 12 | ~same |
+| EstimatorQueues | 25 → 13 | **staffEntityWrite 13 → 0** — mount write burst gone |
+| FleetOverview | 22 → 18 | **fleetDataRead 9 → 1** — batch coalescer working |
+| TimeClock | 23 → 16 | 429s 2 → 0 |
+| OrderForm | 14 → 15 | ~same |
+
+Server-side evidence:
+- `attention_feed` read-budget warnings: **~215/day → 2 total in 4+ days** (Nov 26–30 log window). The 4,632-row invoice scan is gone entirely; the WO scan (2,860 rows) is genuine legacy data shape, not a bug.
+- Auth probe (12 sequential staffDataRead): **~1.83 → ~0.42 entity_calls/call**, 9 of 12 warm calls at ZERO.
+- Notification eval cron healthy — GlobalSettings stamps land exactly on */10 boundaries through the weekend.
+- staffDataRead entity_calls during census mounts: mostly 0-3 per call (auth snapshot absorbing).
+
+Remaining known spenders (accepted/documented): the WO overdue-scan row count (data shape), overnight platform-cron waves (small, unidentified but low impact), TimeClock first-chunk cold start (~20s+ in headless, not a regression).
+
+**MASTERPLAN COMPLETE.** WS-8 (read-identity rework) remains the structural endgame but is no longer urgent — the service-token bucket is no longer the binding constraint at current staffing.
