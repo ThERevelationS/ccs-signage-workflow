@@ -33,7 +33,7 @@ import { ohioCertifiedDept, kyElectricalRoster } from './lib/rosters/certified-d
 import { paceCall } from './lib/read-ledger.mjs';
 import { waitWhilePaused, heartbeat } from './lib/server-control.mjs';
 import { buildIdentityIndex, withUnionResearch } from './lib/profile-identity.mjs';
-import { readCooldowns, tierExhausted, tiersDone } from './lib/research-claims.mjs';
+import { readCooldowns, tierExhausted, tiersDone, RESEARCH_GEN } from './lib/research-claims.mjs';
 import { cleanOfficeName, isGenericOfficeName, isNonPermitOfficeName, isPlaceholderOffice } from './lib/office-name-clean.mjs';
 import { appendCandidates, verdictMap, pendingCandidates, candHash, vkey, resolveJudged } from './lib/promote-judge.mjs';
 import { addBoostOnce } from './lib/research-boost.mjs';
@@ -153,22 +153,9 @@ export function isOfficialSource(url, profile) {
   return [...nameTokens(profile?.name), ...nameTokens(profile?.county_name)].some((t) => compact.includes(t));
 }
 // Per-role evidence verdict for one research entry (already applicability-positive).
-// A "responsibility quote" must actually talk about permitting work — v1-era
-// extraction stamped footers, nav menus, privacy policies and welcome text as
-// quotes (>=20 chars, no NOT_FOUND words → passed). Requiring topic language
-// rejects boilerplate while keeping real referral/permitting statements.
-const QUOTE_TOPIC = /permit|inspection|licen[cs]e|application|ordinance|enforce|planning|zoning|building|sign\b|electric|right.?of.?way|road depart|roadway|encroach|historic|landmark|plat|subdivis|variance|appeal|code official|certificate|fee schedule|land use/i;
-// Nav-labels ("Ordinances Planning & Zoning") carry topic words but state no
-// responsibility. Require an action/verb — or a "Title: Person" pattern, or
-// enough length to be real prose — before a quote can evidence a role.
-const QUOTE_ACTION = /\b(is|are|was|were|has|have|do|does|shall|must|will|may|can)\b|administ|issu|review|enforc|responsib|approv|inspect|contact|call\b|visit|submit|obtain|requir|process|handl|oversee|maintain|regulat|licens|adopt|provid|manag|coordinat|located/i;
-// "Zoning Zoning Inspector" — an office TITLE, not a responsibility quote. It
-// sneaks past topic+action checks ("Inspector" contains "inspect"). A real
-// quote has content beyond the title vocabulary; stripping every role/agent/
-// glue word from a title-only quote leaves ~nothing.
-const TITLE_WORDS = /permit|inspection|inspector|licen[cs]e|application|ordinance|enforce|planning|planner|zoning|building|sign|electric|right|way|road|encroach|historic|landmark|plat|subdivis|variance|appeal|code|official|certificate|fee|schedule|land|use|department|commission|authority|office|officer|director|administrator|administration|clerk|city|county|township|village|municipal|of|the|for|and|dept|local|individual|or|board|review|agent|contact|staff|safety|public|service|works|division|section|unit|area|state|general|engineer|trustee|surveyor|sanitarian|supervisor|superintendent|manager|assistant|chief|marshal|warden|regional|district|joint|association|council/gi;
-const titleOnly = (q) => clean(q).replace(TITLE_WORDS, ' ').replace(/[^a-z0-9]/gi, '').length < 10;
-const quoteEvidences = (q) => QUOTE_TOPIC.test(q) && !titleOnly(q) && (q.length >= 60 || QUOTE_ACTION.test(q) || /:\s*[A-Z][a-z]+\s+[A-Z]/.test(q));
+// The quote-shape vocabulary lives in scripts/lib/evidence-shape.mjs — shared
+// with the extraction pipeline so researchers aim at exactly what passes here.
+import { quoteEvidences, RESP_VERB } from './lib/evidence-shape.mjs';
 // Role↔office coherence: extraction stamps one page's office (zoning contact,
 // license bureau) onto every role. An entry may claim electrical for a zoning
 // inspector — incoherent unless the office name fits the role's department
@@ -306,7 +293,6 @@ export function researchForOffice(profile, officeName, loc, officeRoles = [], of
 // inspect/enforce verb, ≥40 chars — nav and title-only quotes never qualify)
 // and the source is official. sign_permit is NOT rescued by a /zoning or
 // /building path; electrical is not rescued by /building-inspections.
-const RESP_VERB = /permits?|issu|review|administ|inspect|enforc/i;
 const urlPath = (u) => { try { return new URL(u).pathname; } catch { return String(u || ''); } };
 export function strictRoleEvidence(role, entry, officeName, locName, profile) {
   const gaps = roleEvidence(role, entry, profile);
@@ -318,8 +304,30 @@ export function strictRoleEvidence(role, entry, officeName, locName, profile) {
   }
   if (!kwOk) gaps.push(`${role}:role_keyword_missing`);
   const cname = cleanOfficeName(officeName).clean;
-  if (!cname || isGenericOfficeName(cname) || isNonPermitOfficeName(officeName) || isPlaceholderOffice(officeName, locName)) {
+  if (isNonPermitOfficeName(officeName)) {
+    // Wrong-body junk (nav glue that names a real non-permit body) can never
+    // absorb permitting evidence — no rename path exists for it.
     gaps.push(`${role}:office_name_junk`);
+  } else if (!cname || isGenericOfficeName(cname) || isPlaceholderOffice(officeName, locName)) {
+    // Stub/placeholder records ("Sign permit issuer", "X County Zoning
+    // office") are the designed rename path: the record means "whoever
+    // administers this role here", and promotion renames it to the evidenced
+    // provider. Requiring the stub's own template words inside the evidence
+    // is impossible by construction, so instead the ENTRY must name a real
+    // provider — a junk/empty/generic provider leaves nothing to rename to
+    // and the office stays unverifiable no matter how strong the quote is.
+    // Every other gate (official source, quote shape, role keyword, county
+    // scope, judge yes, live re-fetch) applies unchanged.
+    const rawProvider = clean(entry?.office_name || entry?.label);
+    const provider = cleanOfficeName(rawProvider).clean;
+    const providerSolid = provider && !isGenericOfficeName(provider) && !isPlaceholderOffice(provider, locName) && !isNonPermitOfficeName(rawProvider);
+    if (!providerSolid) gaps.push(`${role}:office_name_junk`);
+    // No token-binding check here — unlike the named-office path there is no
+    // fixed record identity to bind against (the rename IS the design), the
+    // extraction window inherently pairs provider and quote, and real prose
+    // rarely repeats the provider's full name inside the responsibility
+    // sentence. The binding that matters is adjudicated by the judge and the
+    // verbatim live re-fetch — both unchanged.
   } else {
     const toks = nameTokens(cname);
     if (toks.length) {
@@ -802,12 +810,18 @@ async function pass(onlyNames = null) {
       const cur = byLoc.get(b.locality_id) || { roles: new Set(), offices: new Set(), jurisdiction: b.jurisdiction, state: b.state, cand_hash: b.cand_hash || null };
       cur.roles.add(b.role); cur.offices.add(b.office_name); byLoc.set(b.locality_id, cur);
     }
+    let loopCapped = 0;
     for (const [locality_id, b] of byLoc) {
-      addBoostOnce({
+      const r = addBoostOnce({
         locality_id, jurisdiction: b.jurisdiction, state: b.state, type,
         finding: { type, roles: [...b.roles], offices: [...b.offices], cand_hash: b.cand_hash, reason: `AI judge: ${label} for ${[...b.roles].join(', ')}` },
       });
+      if (r.loop_capped) loopCapped++;
     }
+    // Loop-capped localities have proven the crawl-judge loop does not
+    // converge for them — they stay visible in ledger tallies for the
+    // adjudication path instead of re-crawling forever.
+    if (loopCapped) emit({ stage: 'auth_verify_step', detail: `${loopCapped} ${type} boost(s) suppressed — loop cap reached (non-converging re-research)` });
   }
   writeVerificationLedger(localities, officeState, passStart);
   emit({ stage: 'auth_verify_done', detail: `pass ${Math.round((Date.now() - passStart) / 6000) / 10}m · scanned ${scanned} offices · promoted ${promoted} · cascaded ${cascadeOffices} offices/${cascadeRoles} roles · gapped ${gapped} · wrote ${wrote}` });
@@ -840,8 +854,8 @@ function writeVerificationLedger(localities, officeState, passStart) {
     // with untried tiers stay workable needs_verification. Cooldown entries
     // record which tiers ran; any attempts count as T1 done.
     const cds = readCooldowns();
-    const exh = (locId, attempts) => tierExhausted(cds[`gap-${locId}`], (attempts || 0) > 0);
-    const tried = (locId, attempts) => [...tiersDone(cds[`gap-${locId}`], (attempts || 0) > 0)].sort();
+    const exh = (locId, attempts) => tierExhausted(cds[`gap-${locId}`], (attempts || 0) > 0, RESEARCH_GEN);
+    const tried = (locId, attempts) => [...tiersDone(cds[`gap-${locId}`], (attempts || 0) > 0, RESEARCH_GEN)].sort();
     // Localities declared as having no permitting authority (paper records
     // tombstoned onto the county/state jurisdiction that actually permits).
     const notPermitting = localities

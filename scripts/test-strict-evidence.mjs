@@ -140,5 +140,48 @@ ok(researchForOffice(prof, 'Nope', { name: 'X' }, ['right_of_way']).length === 0
   ok(union.some((r) => /lake county/i.test(r.office_name || '')), 'L3 union includes county entries');
 }
 
+// ── placeholder/stub offices: the designed rename path ───────────────────
+// Role-template stubs ("X County Zoning office", "Sign permit issuer") can
+// never carry their own template words in evidence. When the entry names a
+// solid role-coherent provider, strict must NOT fail on office_name_junk —
+// promotion renames the record to that provider. Everything else still gates.
+{
+  const countyProf = { name: 'Christian County', state: 'KY', type: 'county', website_url: 'https://christiancountyky.gov' };
+  const entry = {
+    office_name: 'Christian County Planning Commission', applicability: 'potentially_applicable',
+    official_source_url: 'https://christiancountyky.gov/planning',
+    responsibility_quote: 'The Christian County Planning Commission administers zoning permits for unincorporated areas of the county',
+  };
+  const gaps = strictRoleEvidence('zoning', entry, 'Christian County Zoning office', 'Christian County', countyProf);
+  ok(!gaps.some((g) => g.includes('office_name_junk')), `stub county office not junk-blocked when provider solid (${gaps.join(',')})`);
+  ok(gaps.length === 0, `stub county office passes on solid scoped evidence (${gaps.join(',')})`);
+}
+{
+  // junk provider stays blocked — nothing to rename to
+  const entry = {
+    office_name: 'Zoning', applicability: 'potentially_applicable',
+    official_source_url: 'https://christiancountyky.gov/planning',
+    responsibility_quote: 'Zoning permits are issued for unincorporated areas of the county and applications are reviewed weekly',
+  };
+  const gaps = strictRoleEvidence('zoning', entry, 'Christian County Zoning office', 'Christian County', { name: 'Christian County', state: 'KY', type: 'county', website_url: 'https://christiancountyky.gov' });
+  ok(gaps.some((g) => g.includes('office_name_junk')), 'stub with generic/junk provider still fails office_name_junk');
+}
+{
+  // real prose rarely repeats the provider's full name — the placeholder path
+  // does not token-bind (the judge adjudicates the binding instead)
+  const entry = {
+    office_name: 'Hopkinsville-Christian County Planning Commission', applicability: 'potentially_applicable',
+    official_source_url: 'https://christiancountyky.gov/planning',
+    responsibility_quote: 'Zoning permits are issued for unincorporated areas and applications are reviewed by staff weekly',
+  };
+  const gaps = strictRoleEvidence('zoning', entry, 'Christian County Zoning office', 'Christian County', { name: 'Christian County', state: 'KY', type: 'county', website_url: 'https://christiancountyky.gov' });
+  ok(!gaps.some((g) => g.includes('office_name_absent_from_evidence')), `placeholder path does not token-bind against prose style (${gaps.join(',')})`);
+}
+{
+  // nav-glue wrong-body names are NOT placeholders — they still hard-fail
+  const gaps = strictRoleEvidence('sign_permit', ent('Dover Township Zoning Inspector', 'Dover Township Zoning Inspector handles sign permits'), 'Tributes Dover Human Relations Commission', 'Testville', PROF);
+  ok(gaps.length > 0, 'wrong-body junk name still hard-fails (no rename path)');
+}
+
 console.log(`\n${fail ? 'FAIL' : 'PASS'} strict-evidence — ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

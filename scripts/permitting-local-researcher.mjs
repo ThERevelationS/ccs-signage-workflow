@@ -21,7 +21,7 @@ import { pdfPages } from './lib/pdf-extract.mjs';
 import { rosterContact } from './lib/office-research.mjs';
 import { regionalProvidersFor } from '../base44/shared/regionalProviders.mjs';
 import { waitWhilePaused, heartbeat } from './lib/server-control.mjs';
-import { claim, releaseClaim, claimedIds, readCooldowns, readCooldown, writeCooldown, migrateSliceClaims, publishTargets, tiersDone, nextTierFor, tierExhausted, TIER_CD, GAP_TIERS } from './lib/research-claims.mjs';
+import { claim, releaseClaim, claimedIds, readCooldowns, readCooldown, writeCooldown, migrateSliceClaims, publishTargets, tiersDone, nextTierFor, tierExhausted, TIER_CD, GAP_TIERS, RESEARCH_GEN } from './lib/research-claims.mjs';
 import { pendingBoosts, markBoostDone, boostTargets, spliceBoosts } from './lib/research-boost.mjs';
 import { enqueueUnit } from './lib/devin-llm.mjs';
 import { keywordWindows } from './lib/ai-extract-guard.mjs';
@@ -120,7 +120,8 @@ async function research(row, profile, profiles, opts = {}) {
   // MP-3.1 — PDF text joins extraction: permit PDFs carry office names, fees,
   // and form titles that filename matching alone can't see.
   const pdfPgs = await pdfPages(crawl.pdf);
-  const roles = extract([...crawl.pages, ...pdfPgs], opts.wanted || null);
+  const isCountyRow = /county/i.test(String(row.jurisdiction_type || ''));
+  const roles = extract([...crawl.pages, ...pdfPgs], opts.wanted || null, { countyScope: isCountyRow });
   // PDF evidence: a sign-permit PDF on the official site ⇒ that role applies,
   // office = site owner when no name extracted.
   for (const p of crawl.pdf) {
@@ -141,7 +142,7 @@ async function research(row, profile, profiles, opts = {}) {
       const ccrawl = await crawlSite(csite, { proofTarget: opts.proofTarget || null });
       if (ccrawl) {
         crawledPages.push(...(ccrawl.pages || []));
-        roles.push(...extract(ccrawl.pages, opts.wanted || null));
+        roles.push(...extract(ccrawl.pages, opts.wanted || null, { countyScope: true }));
         for (const p of ccrawl.pdf) {
           if (!p.role || roles.find((r) => r.role === p.role)) continue;
           roles.push({ role: p.role, office_name: `${row.parent_county_name} offices`, official_source_url: p.url, applicability: 'potentially_applicable', responsibility_quote: `Official site hosts "${p.name}" — the issuing office publishes this form.`, service_area: 'county-administered', delegation_quote: null, contact_info: {}, research_fields: {} });
@@ -325,10 +326,15 @@ const TIER_LABEL = { 1: 'Crawling', 2: 'Deep crawl of', 3: 'County & regional se
 // lane still leads all normal work. Keep those two priority dimensions separate.
 export function prioritizeCountyLane(open) {
   const boosts = (open || []).filter((t) => t.boost);
+  // County boosts lead the lane itself — a verified county office cascades
+  // to every township it covers, the highest-value research outcome there is.
+  // Class ordering inside each half is preserved (stable sort upstream).
+  const countyBoosts = boosts.filter((t) => t.county_provider);
+  const otherBoosts = boosts.filter((t) => !t.county_provider);
   const normal = (open || []).filter((t) => !t.boost);
   const county = normal.filter((t) => t.county_provider);
   const rest = normal.filter((t) => !t.county_provider);
-  return [...boosts, ...county, ...rest];
+  return [...countyBoosts, ...otherBoosts, ...county, ...rest];
 }
 export const GAP_CD = { new: TIER_CD, none: TIER_CD }; // legacy name — uniform 2h between tiers
 
@@ -366,7 +372,7 @@ export function gapTargetScan(state, locs, cooldowns, now = Date.now()) {
     const loc = locById.get(locId);
     if (!loc || loc.duplicate_of) continue;
     const cd = cooldowns[`gap-${locId}`];
-    const tier = nextTierFor(cd, t.attempts > 0);
+    const tier = nextTierFor(cd, t.attempts > 0, RESEARCH_GEN);
     if (tier == null) { exhausted.push(locId); continue; }
     const release = cd?.at ? new Date(cd.at).getTime() + TIER_CD : 0;
     const target = { locality_id: locId, loc, gap_offices: t.count, missing_roles: [...t.roles], reasons: [...t.reasons], tier, attempts: t.attempts, last_try: cd?.at || null };
@@ -437,7 +443,7 @@ async function countyRegionalResearch(row, profile, profiles, wanted, t, proofTa
     const crawl = await crawlSite(s.url, { maxPages: s.kind === 'county' ? 15 : 8, deep: s.kind === 'county', proofTarget }).catch(() => null);
     if (!crawl) continue;
     t3Pages.push(...(crawl.pages || []));
-    const got = extract([...crawl.pages, ...await pdfPages(crawl.pdf)], wanted);
+    const got = extract([...crawl.pages, ...await pdfPages(crawl.pdf)], wanted, { countyScope: true });
     for (const p of crawl.pdf) {
       if (!p.role || got.find((r) => r.role === p.role)) continue;
       got.push({ role: p.role, office_name: `${row.parent_county_name || 'county'} offices`, official_source_url: p.url, applicability: 'potentially_applicable', responsibility_quote: `Official site hosts "${p.name}" — the issuing office publishes this form.`, service_area: 'county-administered', delegation_quote: null, contact_info: {}, research_fields: {} });
@@ -475,7 +481,7 @@ async function altSiteResearch(row, profile, profiles, wanted, proofTarget = nul
   for (const [h, u] of [...candidates].slice(0, 3)) {
     const crawl = await crawlSite(u, { maxPages: 8, proofTarget }).catch(() => null);
     if (!crawl) continue;
-    const got = extract([...crawl.pages, ...await pdfPages(crawl.pdf)], wanted);
+    const got = extract([...crawl.pages, ...await pdfPages(crawl.pdf)], wanted, { countyScope: /county/i.test(String(row.jurisdiction_type || '')) });
     for (const p of crawl.pdf) {
       if (!p.role || got.find((r) => r.role === p.role)) continue;
       got.push({ role: p.role, office_name: `${row.jurisdiction_name} offices`, official_source_url: p.url, applicability: 'potentially_applicable', responsibility_quote: `Official site hosts "${p.name}" — the issuing office publishes this form.`, service_area: null, delegation_quote: null, contact_info: {}, research_fields: {} });
@@ -567,7 +573,7 @@ async function gapPass(profiles, profById, cooldowns, claimed, budget = 8) {
   const locById = new Map(locs.map((l) => [l.id, l]));
   const boosts = boostTargets(
     pendingBoosts().filter((b) => !claimed.has(`gap-${b.locality_id}`)),
-    locById, (id) => nextTierFor(readCooldown(`gap-${id}`), false));
+    locById, (id) => nextTierFor(readCooldown(`gap-${id}`), false, RESEARCH_GEN));
   if (boosts.length) open = spliceBoosts(boosts, open);
   // County providers lead the normal lane, never the explicit audit boosts.
   open = prioritizeCountyLane(open);
@@ -588,14 +594,14 @@ async function gapPass(profiles, profById, cooldowns, claimed, budget = 8) {
       // next untried one, or if a fresh cooldown landed (relaxed passes
       // skip the cooldown check by design).
       const freshCd = readCooldown(key);
-      if (!t.boost && nextTierFor(freshCd, t.attempts > 0) !== t.tier) continue;
+      if (!t.boost && nextTierFor(freshCd, t.attempts > 0, RESEARCH_GEN) !== t.tier) continue;
       if (!t.boost && !t.county_provider && !relaxed && freshCd?.at && Date.now() - new Date(freshCd.at).getTime() < TIER_CD) continue;
       const profile = profById.get(loc.jurisdiction_profile_id);
       if (!profile || profile.verification_status === 'historical') {
         // Profile gap belongs to relink/sweep — mark the tier done so the
         // locality can still exhaust instead of re-claiming forever.
-        const prev = tiersDone(readCooldown(key), t.attempts > 0);
-        writeCooldown(key, { result: 'none', tier: t.tier, tiers: [...prev, t.tier], result_detail: 'no_profile' });
+        const prev = tiersDone(readCooldown(key), t.attempts > 0, RESEARCH_GEN);
+        writeCooldown(key, { result: 'none', tier: t.tier, tiers: [...prev, t.tier], result_detail: 'no_profile', gen: RESEARCH_GEN });
         continue;
       }
       emit({ stage: 'gap_target', address: label, detail: `T${t.tier} — ${t.gap_offices} office(s) failing (${[...new Set(t.reasons)].join(', ')}) — missing ${t.missing_roles.join(', ') || 'research'}` });
@@ -610,9 +616,9 @@ async function gapPass(profiles, profById, cooldowns, claimed, budget = 8) {
         ...outcome, result, added, evidence_found: added > 0, proof_targeted: Boolean(t.proof_targeted),
         extract_queued: extractQueued, pending_extract: extractQueued,
       });
-      const prev = tiersDone(readCooldown(key), t.attempts > 0);
+      const prev = tiersDone(readCooldown(key), t.attempts > 0, RESEARCH_GEN);
       const tiers = [...new Set([...prev, t.tier])];
-      writeCooldown(key, { result: added > 0 ? 'new' : 'none', tier: t.tier, tiers, result_detail: result, exhausted: tiers.length >= GAP_TIERS });
+      writeCooldown(key, { result: added > 0 ? 'new' : 'none', tier: t.tier, tiers, result_detail: result, exhausted: tiers.length >= GAP_TIERS, gen: RESEARCH_GEN });
       // The checker re-judges after every tier — new evidence promotes fast,
       // and the attempt stays spaced by the verifier's own clock either way.
       try { appendFileSync(VERIFY_FIRST, JSON.stringify({ name: loc.name, state: loc.state, at: Date.now(), tier: t.tier, result }) + '\n'); } catch {}

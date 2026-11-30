@@ -7,6 +7,8 @@
 //   PDF evidence → role extraction → normalizeOfficeResearch (caller's job)
 import { paceHost } from './host-pace.mjs';
 import { scoreProofTarget } from './proof-target.mjs';
+import { quoteShapeScore } from './evidence-shape.mjs';
+import { cleanOfficeName } from './office-name-clean.mjs';
 
 export const UA = { 'User-Agent': 'ccs-signage-office-research/1.0 (municipal permitting contact research)' };
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -186,13 +188,65 @@ export const DEPT_LISTING_RE = /\b(Building|Zoning|Planning|Electrical|Public Wo
 export const PHONE_RE = /\(?\d{3}\)?[\s.\-]\d{3}[\s.\-]\d{4}/g;
 export const EMAIL_RE = /[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/gi;
 
+// ── Quote construction + candidate quality ───────────────────────────────
+// The verifier only accepts responsibility-shaped quotes, so extraction must
+// hunt exactly that shape — a first-hit nav label can no longer lock out the
+// real sentence two pages deeper. The quote-shape vocabulary is shared with
+// the strict gate via evidence-shape.mjs.
+//
+// A short punctuation-free line carrying department vocabulary is a heading —
+// the office name binding for the prose underneath it. Prepending it (when the
+// match block doesn't already carry it) recovers the provider antecedent that
+// 2-line windows lose ("They are responsible for all planning and zoning…").
+// Lines are consecutive in normalized page text, so the join stays verbatim.
+const HEADINGISH = (s) => {
+  const t = String(s || '').trim();
+  return t.length >= 8 && t.length < 90 && !/[.!?]$/.test(t)
+    && /department|office|inspector|permit|zoning|building|works|clerk|administrator|commission|engineer|division|bureau|official|board|authority/i.test(t);
+};
+function buildQuote(lines, i) {
+  const cur = lines[i] || '';
+  let quote = [cur, lines[i + 1] || ''].join(' ').trim();
+  const prev = String(lines[i - 1] || '').trim();
+  if (prev && HEADINGISH(prev) && !quote.toLowerCase().includes(prev.toLowerCase().slice(0, 30))) {
+    quote = `${prev} ${quote}`;
+  } else if (prev && /^(they|it|the office|the department|he|she)\b/i.test(cur) && prev.length < 160) {
+    // Pronoun-led answer lines — the antecedent is the line above.
+    quote = `${prev} ${quote}`;
+  }
+  return quote.slice(0, 300);
+}
+
+// County-scope coverage sentences — the verifier's county_not_unincorporated
+// gate reads service_area/delegation_quote for exactly this language. County
+// sites DO state it ("outside municipal corporations", "unincorporated areas"),
+// but plain keyword windows rarely capture it. Hunt it explicitly.
+export const SCOPE_SENTENCE_RE = /[^\n.]{10,240}(?:unincorporated|township|outside[^\n.]{0,30}(?:city|village|incorporat|municipal)|rural|county.?wide|entire county|all areas)[^\n.]{0,160}\.?/gi;
+export function scopeSentence(text) {
+  for (const m of String(text || '').matchAll(SCOPE_SENTENCE_RE)) {
+    const s = m[0].trim();
+    if (s.length >= 40) return s.slice(0, 300);
+  }
+  return null;
+}
+
 // Extract role evidence from pages [{url,text}]. `wanted` limits scoring to
 // those roles (gap research); null = all roles.
-export function extract(pages, wanted = null) {
+// opts.countyScope — hunt county coverage sentences and attach them to each
+// entry's service_area (county-locality research only; the strict gate for
+// county profiles requires scope language and extraction never captured it).
+export function extract(pages, wanted = null, opts = {}) {
   const found = {};
   const contacts = {};
   const harvest = {}; // per-url: fee/review/submission/staff from WS-3 regexes
   const rules = wanted ? ROLE_RULES.filter((r) => wanted.has(r.role)) : ROLE_RULES;
+  const scopeByUrl = new Map();
+  if (opts.countyScope) {
+    for (const p of pages) {
+      const s = scopeSentence(p.text);
+      if (s) scopeByUrl.set(p.url, s);
+    }
+  }
   for (const p of pages) {
     const h = harvest[p.url] = {};
     const lines = p.text.split('\n');
@@ -215,33 +269,43 @@ export function extract(pages, wanted = null) {
     if (!h.phone && (p.tel || [])[0]) h.phone = p.tel[0];
     if (!h.email && (p.mailto || [])[0]) h.email = p.mailto[0];
     for (let i = 0; i < lines.length; i++) {
-      const block = [lines[i], lines[i + 1] || ''].join(' ');
+      const rawBlock = [lines[i], lines[i + 1] || ''].join(' ');
       for (const rule of rules) {
-        if (found[rule.role] && found[rule.role].score >= 3) continue;
-        const hit = rule.match.test(block) ? 2 : 0;
+        const hit = rule.match.test(rawBlock) ? 2 : 0;
         OFFICE_NAME_RE.lastIndex = 0; DEPT_LISTING_RE.lastIndex = 0;
-        const offices = [...block.matchAll(OFFICE_NAME_RE)].map((m) => m[0].trim())
-          .concat([...block.matchAll(DEPT_LISTING_RE)].map((m) => m[0].trim()))
+        const offices = [...rawBlock.matchAll(OFFICE_NAME_RE)].map((m) => m[0].trim())
+          .concat([...rawBlock.matchAll(DEPT_LISTING_RE)].map((m) => m[0].trim()))
+          // Extraction-time name hygiene: collapse doubled words and strip
+          // nav glue before it can poison the record ("Engineer Engineer",
+          // "Building Dept FAQ Building Department").
+          .map((o) => cleanOfficeName(o).clean || o)
           .filter((o) => o.length > 8 && o.length < 120);
         const office = offices.find((o) => rule.office.test(o)) || offices[0] || null;
         const score = hit + (office ? (rule.office.test(office) ? 2 : 1) : 0);
         if (!score) continue;
-        if (!found[rule.role] || score > found[rule.role].score) {
-          const ph = block.match(PHONE_RE)?.[0]; const em = block.match(EMAIL_RE)?.[0];
-          // MP-5.3 field confidence: PDF/dept-path pages = high; the page's
-          // bottom 15% is footer/nav territory = low.
-          const isPdf = /\.pdf(\?|$)/i.test(p.url);
-          const deptPath = /department|zoning|building|permit|planning|division|inspection/i.test(new URL(p.url, 'http://x').pathname);
-          const footerZone = i > lines.length * 0.85;
-          const field_confidence = isPdf || deptPath ? 'high' : footerZone ? 'low' : 'medium';
-          found[rule.role] = {
-            role: rule.role, score,
-            office_name: office, official_source_url: p.url,
-            applicability: 'potentially_applicable',
-            responsibility_quote: block.slice(0, 300), service_area: null, delegation_quote: null,
-            contact_info: { phone: ph || null, email: em || null }, research_fields: { field_confidence },
-          };
-        }
+        const quote = buildQuote(lines, i);
+        const qshape = quoteShapeScore(quote);
+        // Junk quotes (nav labels, doubled titles) demote their own candidate:
+        // an on-topic sentence with a real responsibility shape outranks a
+        // keyword-dense nav hit even when the nav hit scores higher raw.
+        const eff = score - (qshape <= -2 ? 2 : 0);
+        const prev = found[rule.role];
+        const better = !prev || eff > prev.eff || (eff === prev.eff && qshape > prev.qshape);
+        if (!better) continue;
+        const ph = rawBlock.match(PHONE_RE)?.[0]; const em = rawBlock.match(EMAIL_RE)?.[0];
+        // MP-5.3 field confidence: PDF/dept-path pages = high; the page's
+        // bottom 15% is footer/nav territory = low.
+        const isPdf = /\.pdf(\?|$)/i.test(p.url);
+        const deptPath = /department|zoning|building|permit|planning|division|inspection/i.test(new URL(p.url, 'http://x').pathname);
+        const footerZone = i > lines.length * 0.85;
+        const field_confidence = isPdf || deptPath ? 'high' : footerZone ? 'low' : 'medium';
+        found[rule.role] = {
+          role: rule.role, score, eff, qshape,
+          office_name: office, official_source_url: p.url,
+          applicability: 'potentially_applicable',
+          responsibility_quote: quote, service_area: null, delegation_quote: null,
+          contact_info: { phone: ph || null, email: em || null }, research_fields: { field_confidence },
+        };
       }
       const ph = lines[i].match(PHONE_RE)?.[0]; const em = lines[i].match(EMAIL_RE)?.[0];
       if ((ph || em) && /department|office|inspector|permit|zoning|building|works|clerk|administrator/i.test(lines[i])) {
@@ -250,7 +314,26 @@ export function extract(pages, wanted = null) {
       }
     }
   }
-  const roles = Object.values(found).map(({ score, ...r }) => {
+  // County scope capture: attach verbatim coverage sentences to each entry.
+  // Preference order: (1) same page as the evidence, (2) another crawled
+  // page whose scope sentence mentions the role/dept vocabulary. Never invent
+  // scope — unattached entries simply stay subject to the strict gate.
+  if (opts.countyScope && scopeByUrl.size) {
+    const ROLE_SCOPE_WORD = {
+      sign_permit: /sign|permit|building|zoning/i, zoning: /zoning|planning/i, building: /building/i,
+      electrical_permit: /electr|building/i, electrical_inspection: /electr|building|inspect/i,
+      right_of_way: /road|street|engineer|right.?of.?way|works/i, historic_review: /historic|landmark/i,
+    };
+    const roleKeyed = [...scopeByUrl.entries()];
+    for (const r of Object.values(found)) {
+      const samePage = scopeByUrl.get(r.official_source_url);
+      if (samePage) { r.service_area = samePage; continue; }
+      const re = ROLE_SCOPE_WORD[r.role];
+      const cross = re && roleKeyed.find(([, s]) => re.test(s));
+      if (cross) r.service_area = cross[1];
+    }
+  }
+  const roles = Object.values(found).map(({ score, eff, qshape, ...r }) => {
     const h = harvest[r.official_source_url] || {};
     return {
       ...r,

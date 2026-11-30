@@ -156,20 +156,34 @@ export function publishTargets(counts) {
 // tiers; all four tried with no better evidence = exhausted → needs_review.
 export const TIER_CD = 2 * 3600e3; // 2h between tier attempts
 export const GAP_TIERS = 4;
+// Research generation — bump when the extraction/verification pipeline
+// improves enough that re-walking the tier ladder is worth it. Cooldown rows
+// written before the bump carry no (or an older) `gen`; a generation-aware
+// reader treats their tiers as untried, so exhausted localities re-enter
+// research instead of sitting in needs_review forever. Without this, a
+// pipeline improvement could never reach the localities that need it most —
+// they are exhausted precisely because the old pipeline failed them.
+//   gen 2 (2026-11-30): evidence-shape extraction rewrite — responsibility-
+//     sentence quote hunting, heading antecedents, county scope capture,
+//     extraction-time name hygiene; placeholder-office verification path.
+export const RESEARCH_GEN = 2;
 // Which tiers a locality already completed, from its cooldown entry plus the
 // pre-tier legacy signal (any attempts or a migrated entry means T1 ran).
-export function tiersDone(cd, hasAttempts = false) {
+// `gen` — when given, rows stamped with an older generation (or none, the
+// pre-gen legacy) count as untried.
+export function tiersDone(cd, hasAttempts = false, gen = null) {
+  if (gen != null && (cd?.gen || 1) < gen) return new Set();
   if (cd?.tiers?.length) return new Set(cd.tiers);
   if (cd || hasAttempts) return new Set([1]);
   return new Set();
 }
-export function nextTierFor(cd, hasAttempts = false) {
-  const done = tiersDone(cd, hasAttempts);
+export function nextTierFor(cd, hasAttempts = false, gen = null) {
+  const done = tiersDone(cd, hasAttempts, gen);
   for (let t = 1; t <= GAP_TIERS; t++) if (!done.has(t)) return t;
   return null; // exhausted
 }
-export function tierExhausted(cd, hasAttempts = false) {
-  return nextTierFor(cd, hasAttempts) == null;
+export function tierExhausted(cd, hasAttempts = false, gen = null) {
+  return nextTierFor(cd, hasAttempts, gen) == null;
 }
 export function readCooldown(key) {
   return readJSON(cooldownPath(key));

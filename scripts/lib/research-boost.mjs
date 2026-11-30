@@ -3,6 +3,7 @@
 // the 2h tier cooldown does not apply, claim locks and host pacing still do.
 // A boost clears once a researcher has worked it — one boost per finding.
 import { readFileSync, writeFileSync, openSync, existsSync } from 'node:fs';
+import { RESEARCH_GEN } from './research-claims.mjs';
 
 export const BOOST_FILE = '.audit-work/research-boost.jsonl';
 export const DONE_FILE = '.audit-work/research-boost-done.jsonl';
@@ -36,8 +37,36 @@ export function effectiveBoostClass(b) {
 
 export function addBoost(rec) {
   const bid = `b${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
-  append(BOOST_FILE, { bid, cls: boostClassFor(rec.finding?.type || rec.type || 'contact'), at: new Date().toISOString(), ...rec });
+  append(BOOST_FILE, { bid, cls: boostClassFor(rec.finding?.type || rec.type || 'contact'), at: new Date().toISOString(), gen: RESEARCH_GEN, ...rec });
   return bid;
+}
+
+// ── Loop memory ──────────────────────────────────────────────────────────
+// A boost clears when worked, so nothing stopped the same locality+type from
+// re-boosting the very next verifier pass — forever. Measured in production:
+// one locality re-researched 138 times for needs_recheck with zero status
+// change, and 1,309 locality+type keys looped 3+ times — the fleet spent
+// ~100% of research budget re-crawling evidence that cannot exist (wrong
+// provider, genuinely absent) while unworked targets starved. Repetition is
+// counted PER RESEARCH GENERATION: a pipeline upgrade reopens capped loops
+// because what was unfindable under old extraction may now be found.
+// Verification-producing classes get a few rounds (evidence genuinely varies
+// across tiers); hygiene classes get one — a duplicate/contact/jurisdiction
+// finding is a data action, not something a deeper crawl can fix.
+export const BOOST_LOOP_CAP = { verification: 3, hygiene: 1 };
+const HYGIENE_TYPES = new Set(['contact_mismatch', 'duplicate_office', 'wrong_jurisdiction', 'wrong_county_or_type']);
+export function boostLoopCap(type) {
+  return HYGIENE_TYPES.has(type) ? BOOST_LOOP_CAP.hygiene : BOOST_LOOP_CAP.verification;
+}
+export function boostRepetitionCount(localityId, type, gen = RESEARCH_GEN) {
+  let n = 0;
+  for (const b of readJsonl(BOOST_FILE)) {
+    if ((b.finding?.type || b.type) !== type) continue;
+    if (String(b.locality_id) !== String(localityId)) continue;
+    if ((b.gen || 1) !== gen) continue;
+    n++;
+  }
+  return n;
 }
 
 // Judge verdicts are re-evaluated every verifier pass. The boost they create
@@ -55,6 +84,13 @@ export function addBoostOnce(rec) {
   for (const b of pendingBoosts()) {
     if (boostFingerprint(b) === fp) return { bid: b.bid, already: true };
   }
+  // Loop memory: the same locality+type may only re-boost a bounded number of
+  // times per research generation. Beyond the cap the loop has proven it does
+  // not converge — the office stays visible in its honest state (needs_recheck
+  // / ledger tallies) for the adjudication path instead of burning the fleet.
+  const type = rec.finding?.type || rec.type || 'contact';
+  const reps = boostRepetitionCount(rec.locality_id, type);
+  if (reps >= boostLoopCap(type)) return { bid: null, already: false, loop_capped: true, repetitions: reps };
   return { bid: addBoost(rec), already: false };
 }
 
@@ -81,6 +117,12 @@ export function boostTargets(boosts, locById, nextTierFor) {
   return [...byLoc.values()].sort((a, z) => BOOST_CLASS[effectiveBoostClass(a.b)] - BOOST_CLASS[effectiveBoostClass(z.b)]).map(({ b, loc }) => ({
     boost: b.bid, boostCls: effectiveBoostClass(b), storedBoostCls: b.cls, locality_id: loc.id, loc,
     offices: (loc.offices || []).filter((o) => o.authority_verification_status !== 'staff_verified').map((o) => o.id || o.name),
+    // Counties inside the boost lane cascade-verify just like normal-lane
+    // counties — surface them ahead of municipal boosts (class order kept
+    // within each half). gap_offices feeds the event line instead of
+    // rendering 'undefined office(s)'.
+    county_provider: /county/i.test(String(loc?.name || '')),
+    gap_offices: (loc.offices || []).filter((o) => o.authority_verification_status !== 'staff_verified').length,
     reasons: [b.finding?.type || 'audit_finding'], missing_roles: b.finding?.roles || [],
     finding: b.finding || null,
     // Boosts re-research even tier-exhausted localities — that is their entire
