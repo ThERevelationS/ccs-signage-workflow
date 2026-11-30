@@ -11,6 +11,22 @@ export const MIRROR_DIR = '.audit-work/mirrors';
 export const mirrorPath = (n) => `${MIRROR_DIR}/${n}.json`;
 const journalPath = (n) => `${mirrorPath(n)}.journal.jsonl`;
 
+// Base44 entity timestamps are ISO strings WITHOUT a zone designator
+// ("2026-11-30T10:31:42.676000"). JavaScript treats that shape as local
+// time; on this EST host every remote row then appears five hours newer than
+// a just-written local pending row, so snapshot folding clears the pending
+// protection and rolls unflushed writes back. Entity timestamps are UTC —
+// append Z when the string has no explicit offset before comparing them.
+export function entityTimeMs(value) {
+  if (value == null || value === '') return 0;
+  if (value instanceof Date) return value.getTime() || 0;
+  if (typeof value === 'number') return Number.isFinite(value) ? value : 0;
+  const s = String(value).trim();
+  if (!s) return 0;
+  const zoned = /(?:z|[+-]\d{2}:?\d{2})$/i.test(s) ? s : `${s}Z`;
+  return Date.parse(zoned) || 0;
+}
+
 // Slim companion mirrors — profiles carry ~85MB workers never read
 // (document bodies/summaries, discovery_scan_state internals, activity_log).
 // <name>.slim.json is written alongside every putMirror of the base name and
@@ -233,7 +249,7 @@ export function putMirrorSnapshot(name, rows) {
     const p = readPending(name);
     const cur = getMirror(name);
     const localById = new Map((cur?.rows || []).map((r) => [r.id, r]));
-    const remoteAt = (r) => Date.parse(r?.updated_date || 0) || 0;
+    const remoteAt = (r) => entityTimeMs(r?.updated_date);
     const seen = new Set();
     const out = [];
     for (const r of rows) {

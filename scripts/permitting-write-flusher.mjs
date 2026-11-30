@@ -251,5 +251,8 @@ while (true) {
   const invokeMs = Date.now() - batchStarted;
   emit({ stage: 'outbox_pass', detail: `flushed batch of ${batch.length} · depth ${outboxDepth()} · mode ${bulkAvailable ? 'bulk' : 'per-record'} · invoke ${Math.round(invokeMs / 100) / 10}s · rate cap ${rate}/min`, ok: true });
   if (ONCE) break;
-  await sleep(spacingFor(rate));
+  // spacingFor() is the target period between batch STARTS. Sleeping the
+  // full period after a 20–30s bulk invoke used to cut the real drain rate
+  // by a third exactly when the backlog needed the configured cap.
+  await sleep(Math.max(1000, spacingFor(rate) - invokeMs));
 }

@@ -6,7 +6,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { getMirror, putMirror, mirrorApply, mirrorRemove, slimRow } from './lib/entity-mirror.mjs';
+import { getMirror, putMirror, putMirrorSnapshot, mirrorApply, mirrorRemove, slimRow, entityTimeMs } from './lib/entity-mirror.mjs';
 
 const wd = fs.mkdtempSync(path.join(os.tmpdir(), 'mirrorslim-'));
 process.chdir(wd);
@@ -86,6 +86,23 @@ ok(fs.existsSync('.audit-work/mirrors/localities.json') && !fs.existsSync('.audi
 // ── 6. slimRow unit ────────────────────────────────────────────────────────
 const sr = slimRow({ id: 'x', discovery_scan_state: {}, documents: 'not-array' });
 ok(!('discovery_scan_state' in sr) && sr.documents === 'not-array', 'slimRow handles non-array documents');
+
+// ── 7. timezone-less entity updated_date is UTC, never local time ─────────
+// Regression: on an EST host Date.parse(naiveIso) is +5h, so a stale remote
+// snapshot looked newer than a just-written local row and putMirrorSnapshot
+// rolled unflushed writes back. That rollback was the verifier rewrite loop.
+{
+  const naive = new Date(Date.now() - 60000).toISOString().replace('Z', '');
+  ok(entityTimeMs(naive) === Date.parse(`${naive}Z`), 'timezone-less entity timestamp parses as UTC');
+  putMirror('localities', [{ id: 'tz1', offices: [], updated_date: naive }]);
+  mirrorApply('localities', { id: 'tz1', offices: [{ id: 'o1', auto_verification_gaps: ['zoning:test'] }] });
+  putMirrorSnapshot('localities', [{ id: 'tz1', offices: [], updated_date: naive }]);
+  const tzRow = getMirror('localities').rows.find((r) => r.id === 'tz1');
+  ok(tzRow?.offices?.[0]?.auto_verification_gaps?.[0] === 'zoning:test', 'stale timezone-less remote snapshot cannot roll back an unflushed local write');
+  const landed = new Date(Date.now() + 60000).toISOString().replace('Z', '');
+  putMirrorSnapshot('localities', [{ id: 'tz1', offices: [{ id: 'o1', auto_verification_gaps: ['zoning:test'], remote_landed: true }], updated_date: landed }]);
+  ok(getMirror('localities').rows.find((r) => r.id === 'tz1')?.offices?.[0]?.remote_landed === true, 'newer remote snapshot still replaces the pending row normally');
+}
 
 process.chdir(path.parse(wd).root);
 fs.rmSync(wd, { recursive: true, force: true });

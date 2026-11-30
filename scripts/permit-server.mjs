@@ -69,7 +69,10 @@ function catalog() {
     { name: 'write-flusher', group: 'core', script: 'scripts/permitting-write-flusher.mjs', args: ['--rate', '35', '--max-rate', '120'], events: ['flusher', 'write-flusher'] },
     { name: 'mirror-sync', group: 'core', script: 'scripts/permitting-mirror-sync.mjs', events: ['mirror-sync'] },
     { name: 'seed-scan', group: 'verification', script: 'scripts/permitting-office-seed-scan.mjs', events: ['sweep-seed', 'seed-scan'] },
-    { name: 'authority-verifier', group: 'verification', script: 'scripts/permitting-authority-verifier.mjs', args: ['--delay-ms', '600'], events: ['authverif0', 'authority-verifier'] },
+    // Tiny event→trigger bridge: research completion wakes seed/verify in
+    // seconds instead of waiting for their ten-minute fallback sleeps.
+    { name: 'pipe-trigger', group: 'verification', script: 'scripts/permitting-pipeline-trigger.mjs', events: ['pipe-trigger'] },
+    { name: 'authority-verifier', group: 'verification', script: 'scripts/permitting-authority-verifier.mjs', args: ['--delay-ms', '600'], env: { PERMIT_VERIFY_CONCURRENCY: '8' }, events: ['authverif0', 'authority-verifier'] },
     { name: 'queue-hygiene', group: 'verification', script: 'scripts/permitting-queue-hygiene.mjs', events: ['queuehyg', 'queue-hygiene'] },
     // One-shot profile relink — re-arms every 6h so newly-historical links
     // get re-pointed without a human (§1E). --apply is safe: it re-validates
@@ -80,7 +83,7 @@ function catalog() {
     // session, yields when the extract queue is deep). Both idle (not die)
     // when their flag is off, so the dashboard can show why.
     { name: 'ai-extractor', group: 'verification', script: 'scripts/permitting-ai-extractor.mjs', env: { DEVIN_LLM_QUEUE: 'extract', DEVIN_LLM_SESSIONS: '2', DEVIN_LLM_BATCH: '5' }, events: ['ai-extractor'], flag: 'ai_extract' },
-    { name: 'ai-auditor', group: 'verification', script: 'scripts/permitting-ai-auditor.mjs', env: { DEVIN_LLM_QUEUE: 'audit', DEVIN_LLM_SESSIONS: '1', DEVIN_LLM_BATCH: '5' }, events: ['ai-auditor'], flag: 'ai_audit' },
+    { name: 'ai-auditor', group: 'verification', script: 'scripts/permitting-ai-auditor.mjs', env: { DEVIN_LLM_QUEUE: 'audit', DEVIN_LLM_SESSIONS: '1', DEVIN_LLM_BATCH: '8' }, events: ['ai-auditor'], flag: 'ai_audit' },
     // Strict relabel + retro judge — dormant until the needs_recheck flag is flipped on.
     { name: 'recheck-relabel', group: 'verification', script: 'scripts/permitting-recheck-relabel.mjs', events: ['recheck-relabel'], flag: 'needs_recheck' },
     { name: 'judge-retro', group: 'verification', script: 'scripts/permitting-judge-retro.mjs', events: ['judge-retro'], flag: 'needs_recheck' },

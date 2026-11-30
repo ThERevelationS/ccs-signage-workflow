@@ -21,12 +21,12 @@
 // Usage: node scripts/permitting-authority-verifier.mjs [--once]
 //        [--slice i --slices n] [--delay-ms 900]
 // Emits auth_verify_* stages to .live-events.jsonl.
-import { openSync, writeFileSync, readFileSync, appendFileSync } from 'node:fs';
+import { openSync, writeFileSync, readFileSync, appendFileSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
 import { normalizePermitJurisdictionName } from '../src/components/permitting/jurisdictionPermitBridge.js';
 import { mirrorRead, mirrorApply } from './lib/entity-mirror.mjs';
-import { idleWait } from './lib/event-tail.mjs';
+import { drainTriggers } from './lib/event-tail.mjs';
 import { enqueue, deepEqual, outboxDepth } from './lib/outbox.mjs';
 import { permitCreds } from './lib/permit-creds.mjs';
 import { ohioCertifiedDept, kyElectricalRoster } from './lib/rosters/certified-depts.mjs';
@@ -62,6 +62,10 @@ const writeBacklogDelay = (ms) => {
   return d >= 2500 ? ms * 3 : d >= 1000 ? ms * 2 : ms;
 };
 const PASS_SLEEP = 10 * 60 * 1000;
+// Verification is overwhelmingly network-bound (adversarial evidence
+// re-fetches) plus outbox-depth waits. Locality-level concurrency overlaps
+// those waits while all mutation remains in this single Node process.
+const VERIFY_CONCURRENCY = Math.max(1, Math.min(16, Number(args.includes('--concurrency') ? args[args.indexOf('--concurrency') + 1] : process.env.PERMIT_VERIFY_CONCURRENCY || 8) || 8));
 const DRY = args.includes('--dry-run');
 const EVENTS = '.live-events.jsonl';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -429,11 +433,20 @@ async function pass(onlyNames = null) {
   // promotion lag from a full scan position to seconds. Stale entries (>20m)
   // are dead weight; feed file self-trims.
   const first = new Set();
+  const firstAt = new Map();
   try {
     const lines = readFileSync('.audit-work/verify-first.jsonl', 'utf8').trim().split('\n');
     const fresh = [];
     for (const l of lines) {
-      try { const e = JSON.parse(l); if (Date.now() - (e.at || 0) < 20 * 60e3) { first.add(`${String(e.name || '').toLowerCase().trim()}|${String(e.state || '').toUpperCase().trim()}`); fresh.push(l); } } catch {}
+      try {
+        const e = JSON.parse(l);
+        if (Date.now() - (e.at || 0) < 20 * 60e3) {
+          const k = `${String(e.name || '').toLowerCase().trim()}|${String(e.state || '').toUpperCase().trim()}`;
+          first.add(k);
+          firstAt.set(k, Math.max(firstAt.get(k) || 0, e.at || 0));
+          fresh.push(l);
+        }
+      } catch {}
     }
     if (lines.length > 400 || fresh.length !== lines.length) writeFileSync('.audit-work/verify-first.jsonl', fresh.slice(-300).join('\n') + (fresh.length ? '\n' : ''));
   } catch {}
@@ -458,28 +471,25 @@ async function pass(onlyNames = null) {
     };
   };
   const hash = (s) => [...String(s)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) | 0, 0);
-  let lastLedgerWrite = Date.now(), scannedLocs = 0;
-  for (const loc of localities) {
-    // Mid-pass checkpoint every 90s: a pass runs ~30min and restarts/culls
-    // used to leave the ledger stale (the unlock gate needs it fresh) and
-    // drop a pass's attempt bookkeeping.
-    if (Date.now() - lastLedgerWrite > 90e3) {
-      writeVerificationLedger(localities, officeState, passStart);
-      heartbeat('authority-verifier', 'busy', `verify pass ${scannedLocs}/${localities.length}`);
-      lastLedgerWrite = Date.now();
-    }
+  let scannedLocs = 0, completedLocs = 0, failedLocs = 0;
+  const localityLatency = [];
+  // The pass body is one async unit per locality. Node stays single-threaded
+  // for mirror/object mutation, but the 15s evidence re-fetches and adaptive
+  // outbox sleeps overlap instead of serializing nine thousand offices.
+  const processLocality = async (loc) => {
+    const locStart = Date.now();
     scannedLocs++;
     // Tombstoned rows (duplicate_of set) are dead — relink/researchers skip
     // them already; scanning their offices wastes pass time and counts dead
     // offices in the ledger.
-    if (loc?.duplicate_of) continue;
-    if (only && !only.has(`${String(loc.name || '').toLowerCase().trim()}|${String(loc.state || '').toUpperCase().trim()}`)) continue;
-    if (SLICES > 1 && Math.abs(hash(loc.id)) % SLICES !== SLICE) continue;
+    if (loc?.duplicate_of) return;
+    if (only && !only.has(`${String(loc.name || '').toLowerCase().trim()}|${String(loc.state || '').toUpperCase().trim()}`)) return;
+    if (SLICES > 1 && Math.abs(hash(loc.id)) % SLICES !== SLICE) return;
     const offices = Array.isArray(loc.offices) ? loc.offices : [];
     const candidates = offices.filter((o) => (o?.authority_verification_status === 'needs_verification' || o?.authority_verification_status === 'needs_recheck') && Array.isArray(o?.authority_roles) && o.authority_roles.length);
-    if (!candidates.length) continue;
+    if (!candidates.length) return;
     const profile = profileFor(loc, idx);
-    if (!profile) { for (const o of candidates) recordOffice(loc, o, { status: 'needs_verification', reasons: ['no_profile'], missing: o.authority_roles }); continue; } // no repository identity — the sweep/research pipeline owns that gap
+    if (!profile) { for (const o of candidates) recordOffice(loc, o, { status: 'needs_verification', reasons: ['no_profile'], missing: o.authority_roles }); return; } // no repository identity — the sweep/research pipeline owns that gap
     // Research union: the linked profile's roles PLUS every identity-equal
     // profile's (historical dupes carry research too), deduped role+url+quote.
     const researchProfile = withUnionResearch(idx.identity, profile);
@@ -613,7 +623,10 @@ async function pass(onlyNames = null) {
         const cleanQ = new Map(fresh.map((r) => [r.role, r.quote]));
         const hashOf = (r) => candHash({ office_id: o.id, role: r, quote: cleanQ.get(r) });
         const toQueue = fresh.filter((r) => !pendingCands.has(vkey(o.id, r.role, candHash({ office_id: o.id, role: r.role, quote: r.quote }))));
-        if (toQueue.length) appendCandidates(loc, o, toQueue);
+        if (toQueue.length) {
+          const vfAt = firstAt.get(`${String(loc.name || '').toLowerCase().trim()}|${String(loc.state || '').toUpperCase().trim()}`);
+          appendCandidates(loc, o, toQueue, vfAt ? { evidence_at: new Date(vfAt).toISOString() } : {});
+        }
         const dj = resolveJudged(o.id, proven, hashOf, judgeVerdicts);
         // Verdict-driven research boosts are not promotions: create them even
         // while promote_hold is on so no/unclear evidence starts improving
@@ -668,7 +681,18 @@ async function pass(onlyNames = null) {
         promoted += 1; changed = true;
         recordOffice(loc, o, { status: 'staff_verified' });
         // emit only after the write confirms — phantom oks lied last pass
-        okList.push({ office: o.name, roles: proven, trimmed: trimmed.length });
+        const timing = proven.map((r) => {
+          const h = candHash({ office_id: o.id, role: r, quote: clean(passingEntries[r]?.responsibility_quote) });
+          const key = vkey(o.id, r, h);
+          const v = judgeVerdicts.get(key) || {};
+          const c = pendingCands.get(key) || {};
+          const msBetween = (a, b) => (Date.parse(a || '') && Date.parse(b || '')) ? Math.max(0, Date.parse(b) - Date.parse(a)) : null;
+          return {
+            role: r, cand_hash: h, cand_at: c.at || v.cand_at || null, verdict_at: v.at || null, evidence_at: c.evidence_at || v.evidence_at || null,
+            candidate_to_verdict_ms: msBetween(c.at || v.cand_at, v.at), verdict_to_promotion_ms: msBetween(v.at, new Date().toISOString()), evidence_to_verdict_ms: msBetween(c.evidence_at || v.evidence_at, v.at),
+          };
+        });
+        okList.push({ office: o.name, roles: proven, trimmed: trimmed.length, timing });
       } else {
         const before = JSON.stringify(o.auto_verification_gaps || []);
         o.auto_verification_gaps = trimmed;
@@ -720,7 +744,10 @@ async function pass(onlyNames = null) {
           emit({ stage: 'auth_verify_cascade', jurisdiction: `${loc.name}, ${loc.state}`, detail: `${c.office} → covered elsewhere (${c.covering_office}: ${c.roles.join('+')}; ${c.cascade_tier})` });
         }
         for (const k of okList) {
-          try { appendFileSync(PROMOTIONS_LOG, JSON.stringify({ at: Date.now(), locality_id: loc.id, jurisdiction: `${loc.name}, ${loc.state}`, office: k.office, roles: k.roles }) + '\n'); } catch {}
+          try { appendFileSync(PROMOTIONS_LOG, JSON.stringify({ at: Date.now(), locality_id: loc.id, jurisdiction: `${loc.name}, ${loc.state}`, office: k.office, roles: k.roles, timing: k.timing || [] }) + '\n'); } catch {}
+          const c2v = (k.timing || []).map((x) => x.candidate_to_verdict_ms).filter((x) => x != null);
+          const v2p = (k.timing || []).map((x) => x.verdict_to_promotion_ms).filter((x) => x != null);
+          if (c2v.length || v2p.length) emit({ stage: 'auth_verify_promotion_latency', jurisdiction: `${loc.name}, ${loc.state}`, detail: `${k.office} · cand→verdict median ${Math.round(c2v.sort((a, b) => a - b)[Math.floor((c2v.length - 1) / 2)] / 6000) / 10 || 0}m · verdict→promote median ${Math.round((v2p.sort((a, b) => a - b)[Math.floor((v2p.length - 1) / 2)] || 0) / 1000)}s` });
           emit({ stage: 'auth_verify_ok', jurisdiction: `${loc.name}, ${loc.state}`, address: `${loc.name}, ${loc.state}`, detail: `${k.office} → ${k.roles.join('+')}${k.trimmed ? ` (trimmed ${k.trimmed})` : ''}` });
         }
       } catch (e) {
@@ -728,7 +755,35 @@ async function pass(onlyNames = null) {
       }
       await sleep(writeBacklogDelay(DELAY));
     }
-  }
+    localityLatency.push({ locality_id: loc.id, ms: Date.now() - locStart });
+  };
+
+  // Mid-pass checkpoint every 90s. With concurrent localities the pass no
+  // longer owns one serial loop, so checkpointing lives on a timer.
+  const ledgerTimer = setInterval(() => {
+    writeVerificationLedger(localities, officeState, passStart);
+    heartbeat('authority-verifier', 'busy', `verify pass ${completedLocs}/${localities.length} x${VERIFY_CONCURRENCY}`);
+  }, 90e3);
+  ledgerTimer.unref?.();
+  let cursor = 0, active = 0;
+  await new Promise((resolvePool) => {
+    const launch = () => {
+      while (active < VERIFY_CONCURRENCY && cursor < localities.length) {
+        const loc = localities[cursor++];
+        active++;
+        processLocality(loc).catch((e) => {
+          failedLocs++;
+          emit({ stage: 'auth_verify_error', jurisdiction: `${loc?.name || '?'}, ${loc?.state || ''}`, detail: String(e?.message || e).slice(0, 140) });
+        }).finally(() => { active--; completedLocs++; launch(); });
+      }
+      if (cursor >= localities.length && active === 0) resolvePool();
+    };
+    launch();
+  });
+  clearInterval(ledgerTimer);
+  const sortedMs = localityLatency.map((x) => x.ms).sort((a, b) => a - b);
+  const pct = (q) => sortedMs.length ? sortedMs[Math.min(sortedMs.length - 1, Math.floor((sortedMs.length - 1) * q))] : 0;
+  emit({ stage: 'auth_verify_latency', detail: `concurrency ${VERIFY_CONCURRENCY} - locality p50 ${Math.round(pct(0.5) / 100) / 10}s p90 ${Math.round(pct(0.9) / 100) / 10}s max ${Math.round((sortedMs[sortedMs.length - 1] || 0) / 100) / 10}s - ${completedLocs} done${failedLocs ? ` - ${failedLocs} failed` : ''}` });
   // Pending "apply when verified" requests — the picker's background path.
   // Once a locality is apply-ready (some office staff_verified for sign_permit
   // AND some for zoning), its queued work orders get their permit lines here —
@@ -755,7 +810,7 @@ async function pass(onlyNames = null) {
     }
   }
   writeVerificationLedger(localities, officeState, passStart);
-  emit({ stage: 'auth_verify_done', detail: `scanned ${scanned} offices · promoted ${promoted} · cascaded ${cascadeOffices} offices/${cascadeRoles} roles · gapped ${gapped} · wrote ${wrote}` });
+  emit({ stage: 'auth_verify_done', detail: `pass ${Math.round((Date.now() - passStart) / 6000) / 10}m · scanned ${scanned} offices · promoted ${promoted} · cascaded ${cascadeOffices} offices/${cascadeRoles} roles · gapped ${gapped} · wrote ${wrote}` });
 }
 
 // Ledger tallies cover the WHOLE mirror — the fleet's position, not just
@@ -974,18 +1029,50 @@ async function consumePendingApplies(localities) {
   }
 }
 
+function verifyFirstStamp() {
+  try { const st = statSync('.audit-work/verify-first.jsonl'); return `${st.size}:${Math.round(st.mtimeMs)}`; } catch { return 'missing'; }
+}
+function freshVerifyFirstHints() {
+  const out = [];
+  try {
+    for (const line of readFileSync('.audit-work/verify-first.jsonl', 'utf8').trim().split('\n')) {
+      try { const e = JSON.parse(line); if (e?.name && Date.now() - (e.at || 0) < 20 * 60e3) out.push({ name: e.name, state: e.state }); } catch {}
+    }
+  } catch {}
+  return out;
+}
+// Trigger-aware idle that also watches verify-first.jsonl directly. Research
+// and extraction append that file before the seed pipeline has necessarily
+// emitted seed_office_backfilled; treating the append itself as a verify hint
+// is what makes fresh evidence preempt the long full-scan fallback.
+async function idleVerifyWait(ms, initialStamp, runHinted) {
+  const end = Date.now() + ms;
+  let seen = initialStamp;
+  while (Date.now() < end) {
+    await sleep(Math.min(10000, end - Date.now()));
+    const triggerHints = drainTriggers('verify');
+    const stamp = verifyFirstStamp();
+    const feedHints = stamp !== seen ? freshVerifyFirstHints() : [];
+    const hints = [...triggerHints, ...feedHints];
+    seen = stamp;
+    if (!hints.length) continue;
+    try { await runHinted(hints); } catch (e) { emit({ stage: 'trigger_pass_error', ok: false, detail: String(e?.message || e).slice(0, 140) }); }
+  }
+}
+
 async function main() {
-  console.log(`[auth-verifier] slice ${SLICE}/${SLICES} ${ONCE ? 'once' : 'loop'} — evidence-based staff_verified promotion`);
+  console.log(`[auth-verifier] slice ${SLICE}/${SLICES} ${ONCE ? 'once' : 'loop'} — evidence-based staff_verified promotion (x${VERIFY_CONCURRENCY})`);
   await freshToken();
   do {
     await waitWhilePaused('authority-verifier', { item: 'verify pass' });
+    const passStamp = verifyFirstStamp();
     try { await pass(); } catch (e) { emit({ stage: 'auth_verify_error', detail: String(e?.message || e).slice(0, 200) }); console.error('[auth-verifier] pass error:', e?.message || e); }
     // Trigger-aware idle: backfilled offices wake a targeted scan within
     // ~20s; the full pass still runs on the 10-min schedule as backstop.
-    if (!ONCE) { heartbeat('authority-verifier', 'idle', 'between passes'); await idleWait(PASS_SLEEP, 'verify', async (hints) => {
+    if (!ONCE) { heartbeat('authority-verifier', 'idle', 'between passes'); await idleVerifyWait(PASS_SLEEP, passStamp, async (hints) => {
       emit({ stage: 'auth_verify_trigger', detail: `${hints.length} hint(s) — targeted verify now` });
       await pass(hints);
-    }, { emit }); }
+    }); }
   } while (!ONCE);
 }
 // isMain guard — the researcher and ai-auditor import isOfficialSource /

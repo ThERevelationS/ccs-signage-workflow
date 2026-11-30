@@ -54,6 +54,7 @@ export function appendCandidates(locality, office, roles, opts = {}) {
       verified_at: office.verified_at || null,
     };
     row.cand_hash = candHash(row);
+    if (opts.evidence_at) row.evidence_at = opts.evidence_at;
     if (opts.retro) row.retro = true;
     rows.push(row);
   }
@@ -290,12 +291,19 @@ export function appendVerdict(officeId, localityId, officeName, role, v, entry, 
   const modelVerdict = ['yes', 'no', 'unclear'].includes(v?.verdict) ? v.verdict : 'unclear';
   const entryWithRole = { ...(entry || {}), role, office_name: (entry || {})?.office_name || officeName };
   const guarded = applyJudgeGuards({ ...(v || {}), verdict: modelVerdict }, entryWithRole, entry?.jurisdiction || {});
+  const at = new Date().toISOString();
+  const candMs = Date.parse(entry?.at || '') || 0;
+  const evidenceMs = Date.parse(entry?.evidence_at || '') || 0;
   const row = {
-    at: new Date().toISOString(), office_id: officeId, locality_id: localityId, office_name: officeName,
+    at, office_id: officeId, locality_id: localityId, office_name: officeName,
     role, verdict: guarded.verdict || 'unclear', provider: guarded.provider || null,
     same_jurisdiction: Boolean(guarded.same_jurisdiction), reason: guarded.reason || null,
     entry_office_name: entry?.entry_office_name || null, url: entry?.url || null,
     cand_hash: entry?.cand_hash || null, retro,
+    cand_at: entry?.at || null,
+    candidate_to_verdict_ms: candMs ? Math.max(0, Date.parse(at) - candMs) : null,
+    evidence_at: entry?.evidence_at || null,
+    evidence_to_verdict_ms: evidenceMs ? Math.max(0, Date.parse(at) - evidenceMs) : null,
     prompt_version: JUDGE_PROMPT_VERSION,
     model_verdict: modelVerdict,
     guard: guarded.guard || null,

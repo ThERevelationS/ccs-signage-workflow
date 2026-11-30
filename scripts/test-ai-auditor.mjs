@@ -7,7 +7,7 @@ import { spawnSync } from 'node:child_process';
 import { decideAction, isStrictEraVerified, actionAlreadyApplied, overlayPendingLocality, STRICT_VERIFY_ERA_AT } from './permitting-ai-auditor.mjs';
 import { boostTargets, boostClassFor, spliceBoosts, BOOST_CLASS } from './lib/research-boost.mjs';
 import { cullPlan } from './lib/ai-sessions.mjs';
-import { queueLaneRank } from './lib/devin-llm.mjs';
+import { queueLaneRank, adjudicationSessionCap, adjudicationReservedSessions } from './lib/devin-llm.mjs';
 
 let pass = 0, fail = 0;
 const ok = (cond, name) => { if (cond) { pass++; console.log(`  ok  ${name}`); } else { fail++; console.log(`  FAIL ${name}`); } };
@@ -77,6 +77,8 @@ ok(actionAlreadyApplied([{ at: iso(now - 3600e3), action: 'demote', office_id: '
 
 console.log('queue order — audit lane:');
 ok(queueLaneRank('judge-x.json') < queueLaneRank('audit-x.json') && queueLaneRank('audit-x.json') < queueLaneRank('adjudicate-x.json'), 'judge units run before audit units, adjudication last');
+ok(adjudicationReservedSessions(8) === 2 && adjudicationSessionCap(8) === 6, 'an eight-session pool reserves two sessions from the adjudication flood');
+ok(adjudicationReservedSessions(2) === 1 && adjudicationSessionCap(2) === 1 && adjudicationSessionCap(1) === 1, 'small pools reserve one session while a one-session pool can still drain adjudication');
 ok(boostClassFor('demote') === 'demote' && boostClassFor('needs_recheck') === 'recheck' && boostClassFor('exists_unproven') === 'exists_unproven' && boostClassFor('provider_resolution') === 'provider_resolution' && boostClassFor('judge_unclear') === 'judge_unclear' && boostClassFor('wrong_jurisdiction') === 'jurisdiction' && boostClassFor('wrong_county_or_type') === 'jurisdiction' && boostClassFor('contact_mismatch') === 'contact' && boostClassFor('duplicate_office') === 'contact', 'finding types map to verification → jurisdiction → contact classes');
 ok(BOOST_CLASS.demote < BOOST_CLASS.recheck && BOOST_CLASS.recheck < BOOST_CLASS.exists_unproven && BOOST_CLASS.exists_unproven < BOOST_CLASS.provider_resolution && BOOST_CLASS.provider_resolution < BOOST_CLASS.judge_unclear && BOOST_CLASS.judge_unclear < BOOST_CLASS.jurisdiction && BOOST_CLASS.jurisdiction < BOOST_CLASS.contact, 'class order is verification-producing first, jurisdiction second, contact hygiene last');
 const locMap = new Map([
@@ -155,7 +157,21 @@ const r = spawnSync(process.execPath, ['--input-type=module', '-e', `
   const res2 = await llm.runBatch({ busy: false, sessionId: 'mock2', reply: '', async prompt() { return { ok: false, error: 'cancelled' }; } });
   out.failProduced = res2.produced;
   out.unclaimed = llm.queueDepth() === 1 && existsSync('.audit-work/test-mockacp-queue/m4.json');
-  for (const id of ['m1','m2','m3','m4']) llm.clearUnit(id);
+  llm.clearUnit('m4');
+  // Lane isolation: judges batch together and never share a model response
+  // with the effectively-infinite adjudication backlog.
+  llm.enqueueUnit({ id: 'judge-j1', prompt: 'j1', schema: {}, meta: { jurisdiction: 'J1' } });
+  llm.enqueueUnit({ id: 'judge-j2', prompt: 'j2', schema: {}, meta: { jurisdiction: 'J2' } });
+  llm.enqueueUnit({ id: 'adjudicate-a1', prompt: 'a1', schema: {}, meta: { jurisdiction: 'A1' } });
+  const res3 = await llm.runBatch({ busy: false, sessionId: 'mock3', reply: '', async prompt() { return { ok: true, reply: JSON.stringify({ results: [
+    { id: 'judge-j1', output: { results: [] } },
+    { id: 'judge-j2', output: { results: [] } },
+    { id: 'adjudicate-a1', output: { verdict: 'invalid' } },
+  ] }), stopReason: 'end_turn' }; } });
+  out.judgeProduced = res3.produced;
+  out.judgeLaneOnly = res3.produced === 2 && existsSync('.audit-work/test-mockacp-out/judge-j1.json') && existsSync('.audit-work/test-mockacp-out/judge-j2.json') && !existsSync('.audit-work/test-mockacp-out/adjudicate-a1.json');
+  out.adjudicateRemains = existsSync('.audit-work/test-mockacp-queue/adjudicate-a1.json');
+  for (const id of ['m1','m2','m3','m4','judge-j1','judge-j2','adjudicate-a1']) llm.clearUnit(id);
   rmSync('.audit-work/test-mockacp-queue', { recursive: true, force: true });
   rmSync('.audit-work/test-mockacp-out', { recursive: true, force: true });
   console.log('MOCKRES:' + JSON.stringify(out));
@@ -165,7 +181,9 @@ const mr = line ? JSON.parse(line.slice(8)) : {};
 ok(mr.produced === 3 && mr.outFiles && mr.queueEmpty, 'all 3 mocked answers land as out-files and leave the queue');
 ok(mr.metaRides === true, 'unit meta rides inside the out-file for the consumer');
 ok(mr.failProduced === 0 && mr.unclaimed === true, 'a cancelled prompt unclaims the unit back to the queue (never lost)');
+ok(mr.judgeProduced === 2 && mr.judgeLaneOnly === true && mr.adjudicateRemains === true, 'judge units batch together lane-isolated while adjudication stays queued');
 if (!line) console.log('   (mock subprocess output:', (r.stdout || '').slice(-300), (r.stderr || '').slice(-300), ')');
+else if (!(mr.judgeProduced === 2 && mr.judgeLaneOnly === true && mr.adjudicateRemains === true)) console.log('   (mock lane detail:', JSON.stringify(mr), ')');
 
 console.log(`\n${fail ? 'FAIL' : 'PASS'} ai-auditor — ${pass} checks, ${fail} failures`);
 process.exit(fail ? 1 : 0);

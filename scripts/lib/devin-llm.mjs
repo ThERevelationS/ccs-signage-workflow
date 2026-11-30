@@ -262,10 +262,35 @@ function extractJson(text) {
 
 // Lane priority ordering, exported for ordering tests.
 export const queueLaneRank = (f) => f.startsWith('judge-') ? 0 : f.startsWith('audit-') ? 1 : f.startsWith('adjudicate-') ? 2 : 3;
+export const queueLaneName = (f) => ({ 0: 'judge', 1: 'audit', 2: 'adjudicate' })[queueLaneRank(f)] || 'other';
+
+// Judge/audit capacity is a hard reservation, not merely a sort order. The
+// adjudication backlog is effectively infinite; without headroom every SWE
+// session can be inside a multi-minute adjudication batch when a promotion
+// candidate arrives. Keep one lane free on small pools and two on pools of
+// 4+. A one-session pool may still adjudicate (otherwise that lane never
+// drains), but larger pools never let adjudication occupy every session.
+export function adjudicationReservedSessions(target = sessionTarget) {
+  const n = Math.max(0, Math.floor(Number(target) || 0));
+  return n >= 4 ? 2 : n >= 2 ? 1 : 0;
+}
+export function adjudicationSessionCap(target = sessionTarget) {
+  const n = Math.max(0, Math.floor(Number(target) || 0));
+  return n <= 1 ? n : Math.max(1, n - adjudicationReservedSessions(n));
+}
+export function busyLaneSessions(lane) {
+  return workers.filter((x) => x.busy && x.claimedLane === lane).length;
+}
+export function adjudicationClaimAllowed(target = sessionTarget) {
+  return busyLaneSessions('adjudicate') < adjudicationSessionCap(target);
+}
 
 // ── the batch call — one prompt on a persistent session ───────────────────
 // Units are claimed by renaming queue files first, so two parallel sessions
-// can never read the same unit (per-session claim files).
+// can never read the same unit (per-session claim files). Batches are
+// lane-isolated: judge units never wait behind lower-priority unit text in
+// the same model response, and multiple judge offices still share one SWE
+// round-trip when the lane has depth.
 export async function runBatch(w) {
   const auth = await probeAuth();
   if (auth !== 'ok') return { lane: 'auth', spawned: false };
@@ -278,20 +303,31 @@ export async function runBatch(w) {
   // record audits second, needs-review adjudication last. Within a lane the
   // lexical order is stable FIFO enough for these hash-keyed unit names.
   qfiles.sort((a, z) => queueLaneRank(a) - queueLaneRank(z) || a.localeCompare(z));
+  const laneRanks = [...new Set(qfiles.map(queueLaneRank))].sort((a, z) => a - z);
+  let laneRank = null;
+  for (const r of laneRanks) {
+    if (r === 2 && !adjudicationClaimAllowed()) continue;
+    laneRank = r;
+    break;
+  }
+  if (laneRank == null) { w.spawnPacedUntil = Date.now() + 1000; return { lane: 'adjudicate-capped', capped: true, spawned: false }; }
+  const lane = queueLaneName(laneRank === 2 ? 'adjudicate-x' : laneRank === 1 ? 'audit-x' : laneRank === 0 ? 'judge-x' : 'other-x');
   for (const f of qfiles) {
     if (claimed.length >= BATCH) break;
+    if (queueLaneRank(f) !== laneRank) continue; // never dilute a fast lane with slower work
     try { renameSync(join(QUEUE, f), join(QUEUE, `${f}.claim-${widx}`)); claimed.push(f); } catch {}
   }
   if (!claimed.length) return { lane: 'empty', spawned: false };
   const unclaim = () => { for (const f of claimed) { try { renameSync(join(QUEUE, `${f}.claim-${widx}`), join(QUEUE, f)); } catch {} } };
   w.busy = true;
+  w.claimedLane = lane;
   try {
     const units = [];
     for (const f of claimed) { try { const u = JSON.parse(readFileSync(join(QUEUE, `${f}.claim-${widx}`), 'utf8')); units.push(u); unitOwner.set(String(u.id), widx); } catch {} }
     if (!units.length) { unclaim(); return { lane: 'empty', spawned: false }; }
     w.currentUnits = units.map((u) => u.meta?.jurisdiction || u.id);
     w.since = Date.now(); w.reply = '';
-    emit({ stage: 'devin_batch_start', detail: `${units.length} units → acp session ${widx}` });
+    emit({ stage: 'devin_batch_start', detail: `${units.length} ${lane} units → acp session ${widx}` });
     // A session-level failure (auth handshake, retryable server_stopping,
     // transport death) must not kill the worker — the claimed units go back
     // to the queue and a respawned session retries them next batch.
@@ -308,6 +344,7 @@ export async function runBatch(w) {
         // The queue file is consumed at claim time, so the unit's meta rides
         // inside the out file — consumers read it back via outputFor().meta.
         const unit = units.find((u) => String(u.id) === uid);
+        if (!unit) continue; // lane-isolated batches must never materialize outputs for unclaimed work
         const file = unit?.meta ? { __meta: unit.meta, output: res.output } : res.output;
         try { writeFileSync(join(OUT, `${uid}.json`), JSON.stringify(file)); produced += 1; seenIds.add(uid); } catch {}
         archiveUnit(w.sessionId, { unit: uid, kind: 'output', output: res.output });
@@ -325,8 +362,8 @@ export async function runBatch(w) {
       else { try { renameSync(join(QUEUE, `${f}.claim-${widx}`), join(QUEUE, f)); } catch {} }
     }
     emit({ stage: 'devin_batch_done', ok: r.ok && produced > 0, detail: `s${widx} ${r.error ? `err:${String(r.error).slice(0, 70)}` : r.stopReason || 'done'} — ${produced}/${units.length} outputs` });
-    return { lane: 'devin', spawned: true, ok: r.ok, produced, error: r.error, session: widx };
-  } finally { w.busy = false; w.currentUnits = null; }
+    return { lane: 'devin', claimedLane: lane, spawned: true, ok: r.ok, produced, error: r.error, session: widx };
+  } finally { w.busy = false; w.currentUnits = null; w.claimedLane = null; }
 }
 
 export function acpInfo() {
@@ -366,9 +403,13 @@ export async function drainQueue({ maxBatches = 8, sleepMs = 3000 } = {}) {
       if (Number.isFinite(wait)) { await sleep(Math.min(wait + 200, SPAWN_GAP_MS + 200)); return launch(); }
       return false;
     }
-    const p = runBatch(w).then((r) => {
+    const p = runBatch(w).then(async (r) => {
       running.delete(p);
       if (r.lane === 'devin') { batches += 1; produced += r.produced || 0; }
+      // A capped reserved lane must not spin the drain loop while real
+      // adjudication batches are still in flight. Yield once; the next loop
+      // either sees a completed claim or leaves the reserved sessions idle.
+      if (r.lane === 'adjudicate-capped') await sleep(Math.min(1000, sleepMs));
       return r;
     }).catch((e) => { running.delete(p); return { lane: 'devin', ok: false, error: String(e?.message || e) }; });
     running.add(p);

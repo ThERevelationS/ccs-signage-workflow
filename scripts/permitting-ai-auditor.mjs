@@ -85,6 +85,8 @@ const NEEDS_LEDGER = '.audit-work/verification-ledger.json';
 const OFFICE_STATE = '.audit-work/verify-office-state.json';
 const ADJUDICATION_STATE = '.audit-work/adjudication-state.json';
 const ADJUDICATION_RESULTS = '.audit-work/adjudication-results.jsonl';
+const ADJUDICATION_CONFIRM_DIR = '.audit-work/adjudication-confirmations';
+const ADJUDICATION_CONFIRM_MS = 5 * 60 * 1000;
 const evFd = openSync('.live-events.jsonl', 'a');
 const emit = (e) => { try { writeFileSync(evFd, JSON.stringify({ t: Date.now(), worker: WORKER, ...e }) + '\n', { flag: 'a' }); } catch {} };
 const appendLine = (f, o) => { try { writeFileSync(openSync(f, 'a'), JSON.stringify({ at: new Date().toISOString(), ...o }) + '\n', { flag: 'a' }); } catch {} };
@@ -425,6 +427,64 @@ function resolutionConfirmed(live, officeId, roles) {
   return Boolean(archived && roles.every((r) => archived.not_applicable_roles?.[r]?.verdict));
 }
 
+const confirmPathFor = (key) => `${ADJUDICATION_CONFIRM_DIR}/${String(key).replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 140)}.json`;
+function queueResolutionConfirmation(meta, verdict, patch) {
+  const key = `${meta.locality_id}:${meta.office_id}`;
+  const rec = { key, queued_at: Date.now(), meta, verdict, before_office: patch.target || null };
+  try { mkdirSync(ADJUDICATION_CONFIRM_DIR, { recursive: true }); writeFileSync(confirmPathFor(key), JSON.stringify(rec)); return true; } catch { return false; }
+}
+function finalizeResolutionConfirmation(rec, outcome) {
+  const key = rec.key || `${rec.meta?.locality_id}:${rec.meta?.office_id}`;
+  const state = adjudicationState();
+  state.offices = state.offices || {};
+  const prior = state.offices[key] || {};
+  if (outcome.ok) {
+    const n = (stats.adjudication_writes || 0) + 1;
+    appendLine(REVERT_LOG, {
+      entry_id: `adjudicate-${Date.now()}-${n}`, action: 'adjudicate_resolution', locality_id: rec.meta.locality_id,
+      office_id: rec.meta.office_id, office_name: rec.meta.office_name, before_office: rec.before_office,
+      verdict: rec.verdict.verdict, roles_resolved: rec.verdict.roles_resolved || [], reason: rec.verdict.reason,
+    });
+    stats.adjudication_writes = n;
+  }
+  state.offices[key] = {
+    ...prior,
+    at: new Date().toISOString(), verdict: rec.verdict.verdict,
+    action: outcome.ok ? 'write_confirmed' : 'rejected',
+    confirmed: outcome.ok === true,
+    write_pending: false,
+    errors: outcome.ok ? [] : [outcome.error || 'write read-back timeout — not counted resolved'],
+  };
+  saveAdjudicationState(state);
+  appendLine(ADJUDICATION_RESULTS, { locality_id: rec.meta.locality_id, jurisdiction: rec.meta.jurisdiction, state: rec.meta.state, office_id: rec.meta.office_id, office_name: rec.meta.office_name, missing_roles: rec.meta.missing_roles, verdict: rec.verdict, result: { verdict: rec.verdict.verdict, action: outcome.ok ? 'write_confirmed' : 'rejected', errors: outcome.ok ? [] : [outcome.error], confirmed_async: true } });
+  emit({ stage: 'ai_adjudicate_done', address: `${rec.meta.jurisdiction}, ${rec.meta.state}`, ok: outcome.ok, detail: `${rec.meta.office_name} → ${rec.verdict.verdict}/${outcome.ok ? 'write_confirmed' : 'rejected'}${outcome.error ? ` — ${outcome.error}` : ''}` });
+  try { unlinkSync(confirmPathFor(key)); } catch {}
+}
+// Read-backs are polled in small batches from the main loop. The write stays
+// uncounted until the live entity proves it landed, but the auditor no longer
+// blocks judge feeding/draining inside a 5-minute serial wait for each office.
+async function processPendingConfirmations(limit = 8) {
+  let files = [];
+  try { files = readdirSync(ADJUDICATION_CONFIRM_DIR).filter((f) => f.endsWith('.json')).slice(0, limit); } catch { return 0; }
+  let done = 0;
+  await Promise.all(files.map(async (f) => {
+    let rec = null;
+    try { rec = JSON.parse(readFileSync(`${ADJUDICATION_CONFIRM_DIR}/${f}`, 'utf8')); } catch {}
+    if (!rec?.meta?.locality_id || !rec?.meta?.office_id) { try { unlinkSync(`${ADJUDICATION_CONFIRM_DIR}/${f}`); } catch {} return; }
+    const back = await readById('PermitLocality', rec.meta.locality_id).catch(() => null);
+    if (resolutionConfirmed(back, rec.meta.office_id, rec.verdict.roles_resolved || [])) {
+      finalizeResolutionConfirmation(rec, { ok: true });
+      done++;
+      return;
+    }
+    if (Date.now() - (rec.queued_at || 0) > ADJUDICATION_CONFIRM_MS) {
+      finalizeResolutionConfirmation(rec, { ok: false, error: 'write read-back timeout — not counted resolved' });
+      done++;
+    }
+  }));
+  return done;
+}
+
 async function writeResolutionWithReadback(meta, verdict) {
   const live = await readLocalityForWrite(meta.locality_id);
   if (!live?.offices) return { ok: false, errors: ['live point read failed'] };
@@ -437,25 +497,12 @@ async function writeResolutionWithReadback(meta, verdict) {
   enqueue({ entity: 'PermitLocality', op: 'update', id: meta.locality_id, data: patch.data, priority: 1, note: `needs-review adjudication — ${meta.office_name}` });
   noteLocalityWrite(meta.locality_id, patch.data);
   mirrorApply('localities', { id: meta.locality_id, ...patch.data });
-  // The outbox is asynchronous. Do not count the office resolved until the
-  // live entity read-back shows either role removal + NA metadata or the
-  // archived snapshot. Priority writes are fast under an empty queue, but the
-  // fleet can legitimately be draining a thousand-record research backlog;
-  // five minutes is the conservative confirmation window.
-  for (let i = 0; i < 60; i++) {
-    await sleep(5000);
-    const back = await readById('PermitLocality', meta.locality_id).catch(() => null);
-    if (resolutionConfirmed(back, meta.office_id, verdict.roles_resolved || [])) {
-      const n = (stats.adjudication_writes || 0) + 1;
-      appendLine(REVERT_LOG, {
-        entry_id: `adjudicate-${Date.now()}-${n}`, action: 'adjudicate_resolution', locality_id: meta.locality_id,
-        office_id: meta.office_id, office_name: meta.office_name, before_office: patch.target,
-        verdict: verdict.verdict, roles_resolved: verdict.roles_resolved || [], reason: verdict.reason,
-      });
-      return { ok: true, patch, confirmed: true };
-    }
-  }
-  return { ok: false, errors: ['write read-back timeout — not counted resolved'], stage: 'readback', patch };
+  // The outbox is asynchronous. Queue the live read-back and return control;
+  // processPendingConfirmations() keeps polling it and only then marks the
+  // office confirmed/rejected. This preserves strict read-back semantics
+  // without freezing the only judge-feeding loop for minutes per resolution.
+  if (!queueResolutionConfirmation(meta, verdict, patch)) return { ok: false, errors: ['pending confirmation write failed'], stage: 'readback_queue', patch };
+  return { ok: true, pending: true, patch };
 }
 
 async function processAdjudicationOutput(id) {
@@ -488,7 +535,7 @@ async function processAdjudicationOutput(id) {
   } else if (verdict.verdict === 'not_applicable' || verdict.verdict === 'covered_elsewhere') {
     const wr = await writeResolutionWithReadback(meta, verdict);
     if (wr.ok) {
-      result = { verdict: verdict.verdict, action: 'write_confirmed', errors: [], archived: wr.patch.archived === true };
+      result = { verdict: verdict.verdict, action: wr.pending ? 'write_queued' : 'write_confirmed', errors: [], archived: wr.patch.archived === true };
       const citedKeys = new Set(verdict.structural_fact_keys || []);
       const coverageShift = (meta.facts || []).some((f) => citedKeys.has(f.key) && (f.key === 'ky_dhbc_electrical' || (f.key === 'ohio_bbs_certification' && f.certified === false)));
       if (verdict.verdict === 'not_applicable' && coverageShift) {
@@ -517,7 +564,7 @@ async function processAdjudicationOutput(id) {
     at, hash: meta.hash, verdict: result.verdict, action: result.action,
     attempts: (priorEntry?.attempts || 0) + 1,
     roles_resolved: verdict.roles_resolved || [], office_name: meta.office_name,
-    errors: result.errors || [], confirmed: result.action === 'write_confirmed' || result.action === 'boosted' || result.action === 'boost_already_pending',
+    errors: result.errors || [], confirmed: result.action === 'write_confirmed' || result.action === 'boosted' || result.action === 'boost_already_pending', write_pending: result.action === 'write_queued',
   };
   saveAdjudicationState(state);
   appendLine(ADJUDICATION_RESULTS, { locality_id: meta.locality_id, jurisdiction: meta.jurisdiction, state: meta.state, office_id: meta.office_id, office_name: meta.office_name, missing_roles: meta.missing_roles, verdict, result });
@@ -528,12 +575,42 @@ async function processAdjudicationOutput(id) {
   return result;
 }
 
+// Strict-pass candidates become judge units (one office per unit, all
+// candidate roles). This feeder is safe to call repeatedly: queue/out files
+// and the verdict keyspace dedupe repeats. It must also run while a long
+// drain is in flight — reserved sessions cannot help a candidate that is
+// still only a row in promote-candidates.jsonl.
+function feedJudgeUnits() {
+  const cands = pendingCandidates();
+  const verdicts = verdictMap();
+  const byOffice = new Map();
+  const candRows = [...cands.entries()].sort((a, b) => {
+    const ra = a[1].retro === true ? 1 : 0, rb = b[1].retro === true ? 1 : 0;
+    return rb - ra || String(b[1].at || '').localeCompare(String(a[1].at || ''));
+  });
+  for (const [k, c] of candRows) {
+    if (verdicts.has(k)) continue;
+    const g = byOffice.get(c.office_id) || { meta: { locality_id: c.locality_id, jurisdiction: c.jurisdiction, office_name: c.office_name, retro: false }, roles: [] };
+    if (c.retro === true) g.meta.retro = true;
+    g.roles.push(c); byOffice.set(c.office_id, g);
+  }
+  let judgeFed = 0;
+  for (const [officeId, g] of byOffice) {
+    const qid = judgeUnitId(officeId);
+    if (existsSync(`.audit-work/audit-queue/${qid}.json`) || existsSync(`.audit-work/audit-out/${qid}.json`)) continue;
+    enqueueUnit(judgeUnit(officeId, g.meta, g.roles));
+    judgeFed++;
+  }
+  return judgeFed;
+}
+
 async function main() {
   emit({ stage: 'ai_audit_boot', ok: true, start: true, detail: 'ai-auditor live — SWE-2.1 record audit over local mirrors' });
   // Live panel: drainQueue blocks for a whole batch, so session state would
   // only ever snapshot as idle — refresh heartbeats on a timer instead.
   setInterval(() => { try { saveStats(); } catch {} }, 1500).unref();
   mkdirSync(STATE_DIR, { recursive: true });
+  mkdirSync(ADJUDICATION_CONFIRM_DIR, { recursive: true });
   do {
     await waitWhilePaused(WORKER, { item: 'audit coverage' });
     const ctrl = readControl();
@@ -561,6 +638,7 @@ async function main() {
     // Consume finished adjudication answers before feeding/draining more
     // work. Otherwise a continuous audit wave can postpone guarded resolution
     // writes for many minutes even though the answers are already on disk.
+    await processPendingConfirmations().catch(() => 0);
     try {
       for (const f of readdirSync('.audit-work/audit-out').filter((x) => x.startsWith('adjudicate-') && x.endsWith('.json'))) {
         await processAdjudicationOutput(f.slice(0, -5));
@@ -589,26 +667,7 @@ async function main() {
         main.legacyJudgePurged = true;
         if (purged) emit({ stage: 'ai_judge_v1_invalidated', ok: true, detail: `${purged} stale judge unit/output file(s) removed — evidence will be re-judged under ${JUDGE_PROMPT_VERSION}` });
       }
-      const cands = pendingCandidates();
-      const verdicts = verdictMap();
-      const byOffice = new Map();
-      const candRows = [...cands.entries()].sort((a, b) => {
-        const ra = a[1].retro === true ? 1 : 0, rb = b[1].retro === true ? 1 : 0;
-        return rb - ra || String(b[1].at || '').localeCompare(String(a[1].at || ''));
-      });
-      for (const [k, c] of candRows) {
-        if (verdicts.has(k)) continue;
-        const g = byOffice.get(c.office_id) || { meta: { locality_id: c.locality_id, jurisdiction: c.jurisdiction, office_name: c.office_name, retro: false }, roles: [] };
-        if (c.retro === true) g.meta.retro = true;
-        g.roles.push(c); byOffice.set(c.office_id, g);
-      }
-      let judgeFed = 0;
-      for (const [officeId, g] of byOffice) {
-        const qid = judgeUnitId(officeId);
-        if (existsSync(`.audit-work/audit-queue/${qid}.json`) || existsSync(`.audit-work/audit-out/${qid}.json`)) continue;
-        enqueueUnit(judgeUnit(officeId, g.meta, g.roles));
-        judgeFed++;
-      }
+      const judgeFed = feedJudgeUnits();
       if (judgeFed) emit({ stage: 'ai_judge_fed', ok: true, detail: `${judgeFed} office(s) queued for ${JUDGE_PROMPT_VERSION} promotion judgment` });
     }
     let total = 0, done = 0;
@@ -652,7 +711,12 @@ async function main() {
       heartbeat(WORKER, 'idle', 'coverage complete — waiting for record changes');
       saveStats(); await sleep(60000); if (ONCE) return; continue;
     }
+    const judgeFeedTimer = setInterval(() => {
+      try { const n = feedJudgeUnits(); if (n) emit({ stage: 'ai_judge_fed', ok: true, detail: `${n} office(s) queued mid-drain for ${JUDGE_PROMPT_VERSION} promotion judgment` }); } catch {}
+    }, 10000);
+    judgeFeedTimer.unref?.();
     const res = await drainQueue({ maxBatches: 4, sleepMs: 4000 });
+    clearInterval(judgeFeedTimer);
     stats.sent += res.produced || 0;
     // process outputs — judge verdicts first (they unblock promotions)
     try {
@@ -673,6 +737,9 @@ async function main() {
           written.push(appendVerdict(meta?.office_id || id.replace(/^judge-/, ''), meta?.locality_id || null, meta?.office_name || null, v?.role, v, entry, meta?.retro === true));
         }
         stats.judged = (stats.judged || 0) + results.length;
+        const c2v = written.map((v) => v.candidate_to_verdict_ms).filter((x) => x != null).sort((a, b) => a - b);
+        const e2v = written.map((v) => v.evidence_to_verdict_ms).filter((x) => x != null).sort((a, b) => a - b);
+        if (c2v.length || e2v.length) emit({ stage: 'ai_judge_latency', address: meta?.jurisdiction ? `${meta.jurisdiction.name}, ${meta.jurisdiction.state}` : id, ok: true, detail: `cand→verdict median ${c2v.length ? Math.round(c2v[Math.floor((c2v.length - 1) / 2)] / 6000) / 10 : 'n/a'}m · evidence→verdict median ${e2v.length ? Math.round(e2v[Math.floor((e2v.length - 1) / 2)] / 6000) / 10 : 'n/a'}m · ${written.length} role(s)` });
         emit({ stage: 'ai_judge_answered', address: meta?.jurisdiction ? `${meta.jurisdiction.name}, ${meta.jurisdiction.state}` : id, ok: results.length > 0, detail: written.map((v) => `${v.role}:${v.verdict}${v.guard ? `/${v.guard}` : ''}`).join(' ') || 'no verdicts' });
         clearUnit(id);
       }
