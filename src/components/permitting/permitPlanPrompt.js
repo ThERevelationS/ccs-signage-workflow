@@ -205,7 +205,10 @@ Rules:
    c. The size of the sheet or panel material the sign face is cut from (for example "ACM - Aluminum Composite 6mm, 4'x8'", "Aluminum .063 - 8' x 4'"), only when a and b give nothing.
    Never use sizes of hardware or stock rolls: studs, posts, post caps, sleeves, stakes, polycarbonate or vinyl rolls (for example "Polycarbonate 0.177" x 52" - Roll"). A third number such as the 6" in 4' x 8' x 6" is depth; leave it out.
    Convert to inches (width first, then height). Put the exact text the size came from in "size_source", and set "size_basis" to "proof" for a proof size or dimensions drawn on the proof, "stated" for a or b, "material" for c, or "none" when no size applies. Never guess a size.
-6. illuminated = true only if the text says illuminated, lit, LED, neon, backlit, or EMC/digital. electrical = true when new wiring, power, or an LED retrofit is involved.
+6. Decide the power needs of every sign explicitly.
+   illuminated = true only if the text says illuminated, lit, LED, neon, backlit, or EMC/digital.
+   electrical = true when the sign needs new wiring, power, a transformer, or an LED retrofit. Any sign whose text mentions electrical work, an electrician, a disconnect, or a circuit is electrical.
+   When a sign is non-illuminated and its text shows no wiring, power, or electrical work (vinyl graphics, non-lit panels, plaques, banners, dimensional letters with no lighting), electrical MUST be false. Never leave it true by default.
 7. "source_line" is the line item name the sign came from. "notes" holds anything permit-relevant in the text (double-sided, landlord, historic, percent of window covered); otherwise empty.`;
 }
 

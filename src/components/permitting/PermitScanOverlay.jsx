@@ -1,10 +1,6 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { Check, Loader2, Sparkles } from "lucide-react";
 
-const stageIconClass = (i, active) => {
-  if (doneStage(done)) return "";
-};
-
 // "Scanning order" overlay — shows staff exactly what the estimate scan is
 // doing, in order, so a slow AI call never looks like a frozen dialog.
 export default function PermitScanOverlay({ open, stages = [], active = 0, title = "Scanning The Estimate" }) {
