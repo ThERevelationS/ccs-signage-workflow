@@ -615,6 +615,36 @@ function feedJudgeUnits() {
   return judgeFed;
 }
 
+// Judge outputs are latency-critical: a batching drain may still have several
+// multi-minute adjudication prompts in flight after the judge lane answered.
+// Process this lane independently (the mid-drain timer calls it too) instead
+// of holding verdicts hostage until the whole drain returns.
+function processJudgeOutputs() {
+  for (const f of readdirSync('.audit-work/audit-out').filter((x) => x.startsWith('judge-') && x.endsWith('.json'))) {
+    const id = f.slice(0, -5);
+    const out = outputFor(id);
+    const meta = out?.meta;
+    if (meta?.prompt_version !== JUDGE_PROMPT_VERSION) {
+      emit({ stage: 'ai_judge_stale_output', ok: false, detail: `${id} ignored — prompt ${meta?.prompt_version || 'v1/unknown'} is not ${JUDGE_PROMPT_VERSION}` });
+      clearUnit(id);
+      continue;
+    }
+    const results = Array.isArray(out?.output?.results) ? out.output.results : [];
+    const written = [];
+    for (const v of results) {
+      const found = (meta?.roles || []).find((r) => r.role === v?.role) || {};
+      const entry = { ...found, jurisdiction: meta?.jurisdiction, office_name: meta?.office_name };
+      written.push(appendVerdict(meta?.office_id || id.replace(/^judge-/, ''), meta?.locality_id || null, meta?.office_name || null, v?.role, v, entry, meta?.retro === true));
+    }
+    stats.judged = (stats.judged || 0) + results.length;
+    const c2v = written.map((v) => v.candidate_to_verdict_ms).filter((x) => x != null).sort((a, b) => a - b);
+    const e2v = written.map((v) => v.evidence_to_verdict_ms).filter((x) => x != null).sort((a, b) => a - b);
+    if (c2v.length || e2v.length) emit({ stage: 'ai_judge_latency', address: meta?.jurisdiction ? `${meta.jurisdiction.name}, ${meta.jurisdiction.state}` : id, ok: true, detail: `cand→verdict median ${c2v.length ? Math.round(c2v[Math.floor((c2v.length - 1) / 2)] / 6000) / 10 : 'n/a'}m · evidence→verdict median ${e2v.length ? Math.round(e2v[Math.floor((e2v.length - 1) / 2)] / 6000) / 10 : 'n/a'}m · ${written.length} role(s)` });
+    emit({ stage: 'ai_judge_answered', address: meta?.jurisdiction ? `${meta.jurisdiction.name}, ${meta.jurisdiction.state}` : id, ok: results.length > 0, detail: written.map((v) => `${v.role}:${v.verdict}${v.guard ? `/${v.guard}` : ''}`).join(' ') || 'no verdicts' });
+    clearUnit(id);
+  }
+}
+
 async function main() {
   emit({ stage: 'ai_audit_boot', ok: true, start: true, detail: 'ai-auditor live — SWE-2.1 record audit over local mirrors' });
   // Live panel: drainQueue blocks for a whole batch, so session state would
@@ -724,36 +754,17 @@ async function main() {
     const judgeFeedTimer = setInterval(() => {
       try { refreshAuditSessionTarget(); } catch {}
       try { const n = feedJudgeUnits(); if (n) emit({ stage: 'ai_judge_fed', ok: true, detail: `${n} office(s) queued mid-drain for ${JUDGE_PROMPT_VERSION} promotion judgment` }); } catch {}
+      try { processJudgeOutputs(); } catch {}
     }, 10000);
     judgeFeedTimer.unref?.();
     const res = await drainQueue({ maxBatches: 4, sleepMs: 4000 });
     clearInterval(judgeFeedTimer);
     stats.sent += res.produced || 0;
-    // process outputs — judge verdicts first (they unblock promotions)
+    // process outputs — judge verdicts first (they unblock promotions). The
+    // judge lane is also drained by the mid-batch timer; this second pass is
+    // merely the catch-up for anything that landed after the final tick.
     try {
-      for (const f of readdirSync('.audit-work/audit-out').filter((x) => x.startsWith('judge-') && x.endsWith('.json'))) {
-        const id = f.slice(0, -5);
-        const out = outputFor(id);
-        const meta = out?.meta;
-        if (meta?.prompt_version !== JUDGE_PROMPT_VERSION) {
-          emit({ stage: 'ai_judge_stale_output', ok: false, detail: `${id} ignored — prompt ${meta?.prompt_version || 'v1/unknown'} is not ${JUDGE_PROMPT_VERSION}` });
-          clearUnit(id);
-          continue;
-        }
-        const results = Array.isArray(out?.output?.results) ? out.output.results : [];
-        const written = [];
-        for (const v of results) {
-          const found = (meta?.roles || []).find((r) => r.role === v?.role) || {};
-          const entry = { ...found, jurisdiction: meta?.jurisdiction, office_name: meta?.office_name };
-          written.push(appendVerdict(meta?.office_id || id.replace(/^judge-/, ''), meta?.locality_id || null, meta?.office_name || null, v?.role, v, entry, meta?.retro === true));
-        }
-        stats.judged = (stats.judged || 0) + results.length;
-        const c2v = written.map((v) => v.candidate_to_verdict_ms).filter((x) => x != null).sort((a, b) => a - b);
-        const e2v = written.map((v) => v.evidence_to_verdict_ms).filter((x) => x != null).sort((a, b) => a - b);
-        if (c2v.length || e2v.length) emit({ stage: 'ai_judge_latency', address: meta?.jurisdiction ? `${meta.jurisdiction.name}, ${meta.jurisdiction.state}` : id, ok: true, detail: `cand→verdict median ${c2v.length ? Math.round(c2v[Math.floor((c2v.length - 1) / 2)] / 6000) / 10 : 'n/a'}m · evidence→verdict median ${e2v.length ? Math.round(e2v[Math.floor((e2v.length - 1) / 2)] / 6000) / 10 : 'n/a'}m · ${written.length} role(s)` });
-        emit({ stage: 'ai_judge_answered', address: meta?.jurisdiction ? `${meta.jurisdiction.name}, ${meta.jurisdiction.state}` : id, ok: results.length > 0, detail: written.map((v) => `${v.role}:${v.verdict}${v.guard ? `/${v.guard}` : ''}`).join(' ') || 'no verdicts' });
-        clearUnit(id);
-      }
+      processJudgeOutputs();
       for (const f of readdirSync('.audit-work/audit-out').filter((x) => x.startsWith('audit-') && x.endsWith('.json'))) {
         const id = f.slice(0, -5);
         stats.answered++;
