@@ -26,6 +26,8 @@ import { pendingBoosts, markBoostDone, boostTargets, spliceBoosts } from './lib/
 import { enqueueUnit } from './lib/devin-llm.mjs';
 import { keywordWindows } from './lib/ai-extract-guard.mjs';
 import { isOfficialSource } from './permitting-authority-verifier.mjs';
+import { proofTargetFor } from './lib/proof-target.mjs';
+import { newOutcomeId, appendResearchOutcome } from './lib/research-outcomes.mjs';
 
 const args = process.argv.slice(2);
 const arg = (n, d) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : d; };
@@ -82,7 +84,7 @@ async function research(row, profile, profiles, opts = {}) {
     // phone/address. Crawl it before declaring no_site; whatever lands goes
     // on the profile even without an official site.
     if (roster && profile) {
-      const rcrawl = await crawlSite(roster, { maxPages: 4 }).catch(() => null);
+      const rcrawl = await crawlSite(roster, { maxPages: 4, proofTarget: opts.proofTarget || null }).catch(() => null);
       const contact = rcrawl ? rosterContact(rcrawl.pages, row.jurisdiction_name) : null;
       if (contact) {
         const research = { ...(profile.office_research || {}), roster_contact: contact, roles: profile.office_research?.roles || [] };
@@ -110,7 +112,7 @@ async function research(row, profile, profiles, opts = {}) {
   // city sites hide behind /government indexes a link-layer deeper than the
   // 9-page default reaches.
   const deep = opts.deep ?? (Number(row.demand_weight || 0) >= 10 || /city/i.test(String(row.jurisdiction_type || '')));
-  const crawl = await crawlSite(site, { maxPages: opts.maxPages || (deep ? 15 : 9), deep });
+  const crawl = await crawlSite(site, { maxPages: opts.maxPages || (deep ? 15 : 9), deep, proofTarget: opts.proofTarget || null });
   if (!crawl) { emit({ stage: 'office_res_review', address: label, ok: false, detail: `site unreachable: ${site}` }); return { result: 'no_site', added: 0 }; }
   const crawledPages = [...(crawl.pages || [])];
   emit({ stage: 'office_res_step', address: label, step: true, detail: `crawled ${crawl.crawled} page(s) · ${crawl.pdf.length} permit PDF(s)` });
@@ -122,7 +124,7 @@ async function research(row, profile, profiles, opts = {}) {
   // PDF evidence: a sign-permit PDF on the official site ⇒ that role applies,
   // office = site owner when no name extracted.
   for (const p of crawl.pdf) {
-    if (roles.find((r) => r.role === p.role)) continue;
+    if (!p.role || roles.find((r) => r.role === p.role)) continue;
     roles.push({ role: p.role, office_name: countyFallback ? `${row.parent_county_name} offices` : `${row.jurisdiction_name} offices`, official_source_url: p.url, applicability: 'potentially_applicable', responsibility_quote: `Official site hosts "${p.name}" — the issuing office publishes this form.`, service_area: countyFallback ? 'county-administered' : null, delegation_quote: null, contact_info: {}, research_fields: {} });
   }
   if (countyFallback) for (const r of roles) { r.service_area = r.service_area || `${row.parent_county_name} — county-administered for ${row.jurisdiction_name}`; }
@@ -136,12 +138,12 @@ async function research(row, profile, profiles, opts = {}) {
     const cprof = (profiles || []).find((p) => /county/i.test(String(p.type || '')) && String(p.name || '').toLowerCase().includes(cname.toLowerCase()) && String(p.state || '').toUpperCase() === String(row.state || '').toUpperCase());
     const csite = cprof?.website_url || cprof?._manual_website_url || cprof?.permitting_url;
     if (csite && csite !== site) {
-      const ccrawl = await crawlSite(csite);
+      const ccrawl = await crawlSite(csite, { proofTarget: opts.proofTarget || null });
       if (ccrawl) {
         crawledPages.push(...(ccrawl.pages || []));
         roles.push(...extract(ccrawl.pages, opts.wanted || null));
         for (const p of ccrawl.pdf) {
-          if (roles.find((r) => r.role === p.role)) continue;
+          if (!p.role || roles.find((r) => r.role === p.role)) continue;
           roles.push({ role: p.role, office_name: `${row.parent_county_name} offices`, official_source_url: p.url, applicability: 'potentially_applicable', responsibility_quote: `Official site hosts "${p.name}" — the issuing office publishes this form.`, service_area: 'county-administered', delegation_quote: null, contact_info: {}, research_fields: {} });
         }
         for (const r of roles) r.service_area = r.service_area || `${row.parent_county_name} — county-administered for ${row.jurisdiction_name}`;
@@ -364,7 +366,11 @@ export function gapTargetScan(state, locs, cooldowns, now = Date.now()) {
       if (nextRelease == null || release < nextRelease) nextRelease = release;
     } else targets.push(target);
   }
-  targets.sort((a, b) => b.gap_offices - a.gap_offices || a.tier - b.tier);
+  for (const t of targets) t.county_provider = /county/i.test(t.loc?.name || '');
+  // County providers first — a single verified county building/electrical
+  // office can cascade-resolve dozens of township offices downstream, so
+  // county verification is worth more than any other research target.
+  targets.sort((a, b) => (b.county_provider - a.county_provider) || b.gap_offices - a.gap_offices || a.tier - b.tier);
   cooling.sort((a, b) => String(a.last_try || '').localeCompare(String(b.last_try || '')) || a.tier - b.tier);
   return { targets, cooling, nextRelease, exhausted };
 }
@@ -402,7 +408,7 @@ function scopeSentence(text) {
 // T3 — county official site + state/regional providers (regionalProvidersFor),
 // extraction aimed at the missing roles; county_scope targets also hunt the
 // coverage sentence on the county's own pages.
-async function countyRegionalResearch(row, profile, profiles, wanted, t) {
+async function countyRegionalResearch(row, profile, profiles, wanted, t, proofTarget = null) {
   const label = `${row.jurisdiction_name}, ${row.state}`;
   if (!profile?.id) return { result: 'no_site', added: 0 };
   const county = String(row.parent_county_name || '').replace(/\s+county$/i, '');
@@ -418,12 +424,12 @@ async function countyRegionalResearch(row, profile, profiles, wanted, t) {
   const roles = [];
   const t3Pages = [];
   for (const s of sites.slice(0, 4)) {
-    const crawl = await crawlSite(s.url, { maxPages: s.kind === 'county' ? 15 : 8, deep: s.kind === 'county' }).catch(() => null);
+    const crawl = await crawlSite(s.url, { maxPages: s.kind === 'county' ? 15 : 8, deep: s.kind === 'county', proofTarget }).catch(() => null);
     if (!crawl) continue;
     t3Pages.push(...(crawl.pages || []));
     const got = extract([...crawl.pages, ...await pdfPages(crawl.pdf)], wanted);
     for (const p of crawl.pdf) {
-      if (got.find((r) => r.role === p.role)) continue;
+      if (!p.role || got.find((r) => r.role === p.role)) continue;
       got.push({ role: p.role, office_name: `${row.parent_county_name || 'county'} offices`, official_source_url: p.url, applicability: 'potentially_applicable', responsibility_quote: `Official site hosts "${p.name}" — the issuing office publishes this form.`, service_area: 'county-administered', delegation_quote: null, contact_info: {}, research_fields: {} });
     }
     const scope = scopeNeed && scopeSentence(crawl.pages.map((p) => p.text).join('\n'));
@@ -440,7 +446,7 @@ async function countyRegionalResearch(row, profile, profiles, wanted, t) {
 // T4 — alternate official domains: source URLs already on identity-equal
 // profiles, the Wikidata official website, .gov/.us domain variants not yet
 // crawled. The known site's host is skipped — T1/T2 covered it.
-async function altSiteResearch(row, profile, profiles, wanted) {
+async function altSiteResearch(row, profile, profiles, wanted, proofTarget = null) {
   const label = `${row.jurisdiction_name}, ${row.state}`;
   if (!profile?.id) return { result: 'no_site', added: 0 };
   const host = (u) => { try { return new URL(u).host.toLowerCase().replace(/^www\./, ''); } catch { return null; } };
@@ -457,11 +463,11 @@ async function altSiteResearch(row, profile, profiles, wanted) {
   for (const g of domainGuesses(row.jurisdiction_name, row.state, row.jurisdiction_type, row.parent_county_name)) add(g);
   const roles = [];
   for (const [h, u] of [...candidates].slice(0, 3)) {
-    const crawl = await crawlSite(u, { maxPages: 8 }).catch(() => null);
+    const crawl = await crawlSite(u, { maxPages: 8, proofTarget }).catch(() => null);
     if (!crawl) continue;
     const got = extract([...crawl.pages, ...await pdfPages(crawl.pdf)], wanted);
     for (const p of crawl.pdf) {
-      if (got.find((r) => r.role === p.role)) continue;
+      if (!p.role || got.find((r) => r.role === p.role)) continue;
       got.push({ role: p.role, office_name: `${row.jurisdiction_name} offices`, official_source_url: p.url, applicability: 'potentially_applicable', responsibility_quote: `Official site hosts "${p.name}" — the issuing office publishes this form.`, service_area: null, delegation_quote: null, contact_info: {}, research_fields: {} });
     }
     roles.push(...got);
@@ -476,10 +482,10 @@ async function altSiteResearch(row, profile, profiles, wanted) {
 // fetched official-domain pages to the ai-extractor queue: the model hunts
 // verbatim proof sentences the regex pass missed. One pending unit per
 // locality; unchanged page sets aren't re-sent.
-const AI_FEED_REASONS = new Set(['no_quote', 'no_role_match', 'no_research']);
+const AI_FEED_REASONS = new Set(['no_quote', 'no_role_match', 'no_research', 'exists_unproven', 'provider_resolution', 'judge_unclear', 'needs_recheck']);
 const SENT_DIR = '.audit-work/extract-sent';
 const pageHash = (p) => { const s = `${p.url}|${(p.text || '').length}`; let h = 0; for (let i = 0; i < s.length; i++) h = ((h * 31) + s.charCodeAt(i)) | 0; return h; };
-function feedExtractUnit(t, pages, profile, state) {
+function feedExtractUnit(t, pages, profile, state, outcome = null) {
   try {
     if (!pages?.length || t.tier > 3) return false;
     if (!(t.reasons || []).some((r) => AI_FEED_REASONS.has(r))) return false;
@@ -496,11 +502,13 @@ function feedExtractUnit(t, pages, profile, state) {
     const pending = existsSync(`.audit-work/extract-queue/loc-${t.locality_id}.json`);
     if (pending || (sent && JSON.stringify(sent.hashes) === JSON.stringify(hashes))) return false;
     const trim = official.slice(0, 12).map((p) => ({ url: p.url, text: keywordWindows(p.text, 12000 / Math.min(official.length, 12) | 0 || 12000), full_text: String(p.text || '').slice(0, 60000) }));
+    const proofExpectation = String(t.finding?.missing_proof || '').trim();
+    const proofLine = proofExpectation ? ` PROOF EXPECTATION: ${proofExpectation} Search first for evidence satisfying that exact expectation; do not substitute a weaker or unrelated fact.` : '';
     const unit = {
       id: `loc-${t.locality_id}`,
-      prompt: `Permit-office evidence hunt for ${t.loc.name}, ${t.loc.state}${t.loc.county_name ? ` (${t.loc.county_name})` : ''}. Each office below is missing permitting roles — regex extraction already failed, so hunt for VERBATIM sentences proving which office handles each role. OFFICES: ${JSON.stringify(offices)} PAGES (official sources only): ${JSON.stringify(trim.map((p) => ({ url: p.url, text: p.text })))} For EACH missing role return an object {role, office_name, phone, email, address, quote, source_url} where quote is copied VERBATIM from the page at source_url, or null if the page doesn't state it.`,
+      prompt: `Permit-office evidence hunt for ${t.loc.name}, ${t.loc.state}${t.loc.county_name ? ` (${t.loc.county_name})` : ''}. Each office below is missing permitting roles — regex extraction already failed, so hunt for VERBATIM sentences proving which office handles each role.${proofLine} OFFICES: ${JSON.stringify(offices)} PAGES (official sources only): ${JSON.stringify(trim.map((p) => ({ url: p.url, text: p.text })))} For EACH missing role return an object {role, office_name, phone, email, address, quote, source_url} where quote is copied VERBATIM from the page at source_url, or null if the page doesn't state it.`,
       schema: { answers: [{ role: 'sign_permit', office_name: 'string', phone: 'string|null', email: 'string|null', address: 'string|null', quote: 'verbatim sentence from page', source_url: 'one of the page urls' }] },
-      kind: 'ai-extract', meta: { locality_id: t.locality_id, jurisdiction: t.loc.name, state: t.loc.state, county: t.loc.county_name || null, tier: t.tier, offices, pages: trim },
+      kind: 'ai-extract', meta: { locality_id: t.locality_id, jurisdiction: t.loc.name, state: t.loc.state, county: t.loc.county_name || null, tier: t.tier, offices, pages: trim, proof_expectation: proofExpectation || null, outcome_id: outcome?.outcome_id || null, boost_id: outcome?.boost_id || null, boost_cls: outcome?.boost_cls || null, finding_type: outcome?.finding_type || null },
     };
     enqueueUnit(unit);
     mkdirSync(SENT_DIR, { recursive: true });
@@ -514,15 +522,17 @@ function feedExtractUnit(t, pages, profile, state) {
 async function tierResearch(t, profile, profiles) {
   const { loc, tier } = t;
   const wanted = new Set(t.missing_roles || []);
+  const proofTarget = proofTargetFor({ finding: t.finding || null, missing_roles: t.missing_roles || [] });
+  t.proof_targeted = Boolean(proofTarget?.proof);
   const row = {
     id: `gap-${loc.id}`, jurisdiction_name: loc.name, state: loc.state,
     jurisdiction_type: loc.jurisdiction_type,
     parent_county_name: loc.parent_county_name || profile?.parent_county?.name || profile?.county_name,
     demand_weight: 10,
   };
-  if (tier <= 2) return research(row, profile, profiles, { wanted, queueClose: false, merge: true, maxPages: tier === 2 ? 40 : 9, deep: tier === 2 });
-  if (tier === 3) return countyRegionalResearch(row, profile, profiles, wanted, t);
-  return altSiteResearch(row, profile, profiles, wanted);
+  if (tier <= 2) return research(row, profile, profiles, { wanted, queueClose: false, merge: true, maxPages: tier === 2 ? 40 : 9, deep: tier === 2, proofTarget });
+  if (tier === 3) return countyRegionalResearch(row, profile, profiles, wanted, t, proofTarget);
+  return altSiteResearch(row, profile, profiles, wanted, proofTarget);
 }
 
 async function gapPass(profiles, profById, cooldowns, claimed, budget = 8) {
@@ -547,6 +557,10 @@ async function gapPass(profiles, profById, cooldowns, claimed, budget = 8) {
     pendingBoosts().filter((b) => !claimed.has(`gap-${b.locality_id}`)),
     locById, (id) => nextTierFor(readCooldown(`gap-${id}`), false));
   if (boosts.length) open = spliceBoosts(boosts, open);
+  // County-provider targets outrank even the boost lane: each one verified
+  // can cascade-resolve dozens of downstream township offices.
+  const countyLane = open.filter((t) => t.county_provider);
+  if (countyLane.length) open = [...countyLane, ...open.filter((t) => !t.county_provider)];
   if (!open.length) return 0;
   emit({ stage: 'gap_target_pass', detail: `${scan.targets.length + scan.cooling.length} localities with verification gaps (${open.length} unclaimed${relaxed ? ', cooldown relaxed' : ''}) · ${scan.exhausted.length} exhausted` });
   let worked = 0;
@@ -565,7 +579,7 @@ async function gapPass(profiles, profById, cooldowns, claimed, budget = 8) {
       // skip the cooldown check by design).
       const freshCd = readCooldown(key);
       if (!t.boost && nextTierFor(freshCd, t.attempts > 0) !== t.tier) continue;
-      if (!t.boost && !relaxed && freshCd?.at && Date.now() - new Date(freshCd.at).getTime() < TIER_CD) continue;
+      if (!t.boost && !t.county_provider && !relaxed && freshCd?.at && Date.now() - new Date(freshCd.at).getTime() < TIER_CD) continue;
       const profile = profById.get(loc.jurisdiction_profile_id);
       if (!profile || profile.verification_status === 'historical') {
         // Profile gap belongs to relink/sweep — mark the tier done so the
@@ -575,8 +589,17 @@ async function gapPass(profiles, profById, cooldowns, claimed, budget = 8) {
         continue;
       }
       emit({ stage: 'gap_target', address: label, detail: `T${t.tier} — ${t.gap_offices} office(s) failing (${[...new Set(t.reasons)].join(', ')}) — missing ${t.missing_roles.join(', ') || 'research'}` });
+      const outcome = {
+        outcome_id: newOutcomeId(), locality_id: loc.id, jurisdiction: loc.name, state: loc.state,
+        tier: t.tier, boost: Boolean(t.boost), boost_id: t.boost || null, boost_cls: t.boostCls || null,
+        finding_type: t.finding?.type || null, roles: t.missing_roles || [], phase: 'crawl',
+      };
       const { result, added, pages } = await tierResearch(t, profile, profiles);
-      if (added === 0) feedExtractUnit(t, pages, profile, state);
+      const extractQueued = added === 0 ? feedExtractUnit(t, pages, profile, state, outcome) : false;
+      appendResearchOutcome({
+        ...outcome, result, added, evidence_found: added > 0, proof_targeted: Boolean(t.proof_targeted),
+        extract_queued: extractQueued, pending_extract: extractQueued,
+      });
       const prev = tiersDone(readCooldown(key), t.attempts > 0);
       const tiers = [...new Set([...prev, t.tier])];
       writeCooldown(key, { result: added > 0 ? 'new' : 'none', tier: t.tier, tiers, result_detail: result, exhausted: tiers.length >= GAP_TIERS });
