@@ -1,7 +1,7 @@
 // test-gap-targets — pure selection/tier/cooldown for verification gap-target
 // research. No mirrors, no network.
 import assert from 'node:assert';
-import { gapTargets, gapTargetScan, REVIEW_ATTEMPTS } from './permitting-local-researcher.mjs';
+import { gapTargets, gapTargetScan, prioritizeCountyLane, REVIEW_ATTEMPTS } from './permitting-local-researcher.mjs';
 import { nextTierFor, tierExhausted, TIER_CD, GAP_TIERS } from './lib/research-claims.mjs';
 
 // Office-state keys are `${locId}:${office.id || office.name}` — live offices
@@ -142,6 +142,17 @@ const ago = (ms) => new Date(NOW - ms).toISOString();
   const state = { offices: { [key('L1')]: off('L1', ['no_research'], ['sign_permit']), [key('L2')]: off('L2', ['no_research'], ['zoning']) } };
   const locs = [{ ...mkLoc('L1', 'Alpha'), duplicate_of: 'other' }, mkLoc('L2', 'Beta')];
   assert.equal(gapTargets(state, locs, {}, NOW).length, 1);
+}
+
+// ── county providers lead normal work, but explicit boosts stay first ─────
+{
+  const ordered = prioritizeCountyLane([
+    { locality_id: 'normal-1' },
+    { locality_id: 'county-1', county_provider: true },
+    { locality_id: 'boost-1', boost: 'b1' },
+    { locality_id: 'normal-2' },
+  ]);
+  assert.deepEqual(ordered.map((x) => x.locality_id), ['boost-1', 'county-1', 'normal-1', 'normal-2']);
 }
 
 // ── tier helpers ─────────────────────────────────────────────────────────

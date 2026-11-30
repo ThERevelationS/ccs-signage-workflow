@@ -320,6 +320,16 @@ export const REVIEW_ATTEMPTS = 20; // strikes before an office needs a person (A
 // rejection, never a research target.
 export const RESEARCHABLE_REASONS = new Set(['no_research', 'no_quote', 'no_role_match', 'unofficial_source', 'county_scope', 'other']);
 const TIER_LABEL = { 1: 'Crawling', 2: 'Deep crawl of', 3: 'County & regional search for', 4: 'Trying alternate official sites for' };
+// County-provider verification is the highest-value NORMAL target because one
+// verified county office can cascade downstream — but the explicit audit boost
+// lane still leads all normal work. Keep those two priority dimensions separate.
+export function prioritizeCountyLane(open) {
+  const boosts = (open || []).filter((t) => t.boost);
+  const normal = (open || []).filter((t) => !t.boost);
+  const county = normal.filter((t) => t.county_provider);
+  const rest = normal.filter((t) => !t.county_provider);
+  return [...boosts, ...county, ...rest];
+}
 export const GAP_CD = { new: TIER_CD, none: TIER_CD }; // legacy name — uniform 2h between tiers
 
 // Scan the office-state file into per-locality research targets. Returns
@@ -559,10 +569,8 @@ async function gapPass(profiles, profById, cooldowns, claimed, budget = 8) {
     pendingBoosts().filter((b) => !claimed.has(`gap-${b.locality_id}`)),
     locById, (id) => nextTierFor(readCooldown(`gap-${id}`), false));
   if (boosts.length) open = spliceBoosts(boosts, open);
-  // County-provider targets outrank even the boost lane: each one verified
-  // can cascade-resolve dozens of downstream township offices.
-  const countyLane = open.filter((t) => t.county_provider);
-  if (countyLane.length) open = [...countyLane, ...open.filter((t) => !t.county_provider)];
+  // County providers lead the normal lane, never the explicit audit boosts.
+  open = prioritizeCountyLane(open);
   if (!open.length) return 0;
   emit({ stage: 'gap_target_pass', detail: `${scan.targets.length + scan.cooling.length} localities with verification gaps (${open.length} unclaimed${relaxed ? ', cooldown relaxed' : ''}) · ${scan.exhausted.length} exhausted` });
   let worked = 0;
