@@ -19,9 +19,12 @@ import { permitCreds } from './lib/permit-creds.mjs';
 import { paceCall } from './lib/read-ledger.mjs';
 import { cullPlan, growSession, resolveTarget } from './lib/ai-sessions.mjs';
 import { rotateAppendFileCopyTruncate } from './lib/bounded-files.mjs';
+import { listDevinModels, findModelInFamilies, validateModelSelection } from './lib/devin-models.mjs';
+import { COVERAGE_AREAS, defaultCoverageState, validateCoverageUpdate } from './lib/coverage-areas.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const LOCK_FILE = path.join(AUDIT, 'permit-server.lock');
+const COVERAGE_FILE = path.join(AUDIT, 'coverage.json');
 const EVENTS = path.join(ROOT, '.live-events.jsonl');
 const API_PORT = Number(process.env.PERMIT_SERVER_PORT || 4175);
 const DASH_PORT = '4174';
@@ -82,8 +85,8 @@ function catalog() {
     // researcher-fed units; the auditor reviews every locality record (1
     // session, yields when the extract queue is deep). Both idle (not die)
     // when their flag is off, so the dashboard can show why.
-    { name: 'ai-extractor', group: 'verification', script: 'scripts/permitting-ai-extractor.mjs', env: { DEVIN_LLM_QUEUE: 'extract', DEVIN_LLM_SESSIONS: '2', DEVIN_LLM_BATCH: '5' }, events: ['ai-extractor'], flag: 'ai_extract' },
-    { name: 'ai-auditor', group: 'verification', script: 'scripts/permitting-ai-auditor.mjs', env: { DEVIN_LLM_QUEUE: 'audit', DEVIN_LLM_SESSIONS: '1', DEVIN_LLM_BATCH: '8' }, events: ['ai-auditor'], flag: 'ai_audit' },
+    { name: 'ai-extractor', group: 'verification', script: 'scripts/permitting-ai-extractor.mjs', env: { DEVIN_LLM_QUEUE: 'extract', DEVIN_LLM_SESSIONS: '2', DEVIN_LLM_BATCH: '5' }, events: ['ai-extractor'], flag: 'ai_extract', acp_sessions: true },
+    { name: 'ai-auditor', group: 'verification', script: 'scripts/permitting-ai-auditor.mjs', env: { DEVIN_LLM_QUEUE: 'audit', DEVIN_LLM_SESSIONS: '1', DEVIN_LLM_BATCH: '8' }, events: ['ai-auditor'], flag: 'ai_audit', acp_sessions: true },
     // Strict relabel + retro judge — dormant until the needs_recheck flag is flipped on.
     { name: 'recheck-relabel', group: 'verification', script: 'scripts/permitting-recheck-relabel.mjs', events: ['recheck-relabel'], flag: 'needs_recheck' },
     { name: 'judge-retro', group: 'verification', script: 'scripts/permitting-judge-retro.mjs', events: ['judge-retro'], flag: 'needs_recheck' },
@@ -286,6 +289,54 @@ function writeControl(patch, by = 'permit-server') {
   const next = { ...cur, ...patch, updated_at: new Date().toISOString(), by };
   try { mkdirSync(AUDIT, { recursive: true }); writeFileSync(CONTROL_FILE, JSON.stringify(next, null, 2)); } catch {}
   return next;
+}
+
+function readCoverageState() {
+  const saved = readJSON(COVERAGE_FILE, {});
+  const defaults = defaultCoverageState();
+  return {
+    areas: Object.fromEntries(COVERAGE_AREAS.map((area) => {
+      const stored = saved.areas?.[area.code] || {};
+      return [area.code, { ...defaults.areas[area.code], ...stored, enabled: typeof stored.enabled === 'boolean' ? stored.enabled : defaults.areas[area.code].enabled }];
+    })),
+  };
+}
+
+function writeCoverageState(state) {
+  mkdirSync(AUDIT, { recursive: true });
+  const tmp = `${COVERAGE_FILE}.tmp`;
+  writeFileSync(tmp, JSON.stringify(state, null, 2));
+  renameSync(tmp, COVERAGE_FILE);
+}
+
+let coverageMirrorCache = { signature: '', counts: null };
+function coverageJSON() {
+  const state = readCoverageState();
+  const mirrorPath = path.join(AUDIT, 'mirrors', 'localities.json');
+  let signature = '';
+  try { const stat = statSync(mirrorPath); signature = `${stat.size}:${stat.mtimeMs}`; } catch {}
+  if (!coverageMirrorCache.counts || coverageMirrorCache.signature !== signature) {
+    const rows = readJSON(mirrorPath, { rows: [] }).rows || [];
+    const counts = new Map();
+    for (const abbr of ['OH', 'KY']) {
+      const jurisdictions = rows.filter((row) => String(row.state || '').toUpperCase() === abbr && !row.duplicate_of);
+      const offices = jurisdictions.flatMap((row) => Array.isArray(row.offices) ? row.offices : []);
+      counts.set(`US-${abbr}`, {
+        jurisdictions: jurisdictions.length,
+        offices: offices.length,
+        verified: offices.filter((office) => office.authority_verification_status === 'staff_verified').length,
+      });
+    }
+    coverageMirrorCache = { signature, counts };
+  }
+  return {
+    areas: COVERAGE_AREAS.map((area) => ({
+      ...area,
+      enabled: state.areas[area.code].enabled,
+      status: area.code === 'US-OH' || area.code === 'US-KY' ? 'supported' : 'queued — not supported yet',
+      ...(coverageMirrorCache.counts.has(area.code) ? { counts: coverageMirrorCache.counts.get(area.code) } : {}),
+    })),
+  };
 }
 
 // ── process table ────────────────────────────────────────────────────────
@@ -1110,6 +1161,17 @@ function statusJSON() {
     else if (resCap >= RES_MAX && liveRes().length >= RES_MAX) holdReason = `at the safety ceiling of ${RES_MAX}`;
     else holdReason = 'ramping up — researchers start one at a time, every 10 seconds';
   }
+  const extractStats = readJSON(`${AUDIT}/ai-extract-stats.json`, {});
+  const auditStats = readJSON(`${AUDIT}/ai-audit-stats.json`, {});
+  const requestedModel = control.ai_model || DEFAULT_CONTROL.ai_model;
+  const modelCache = readJSON(path.join(AUDIT, 'devin-models.json'), { families: [] });
+  const currentModelDetail = findModelInFamilies(requestedModel, modelCache.families);
+  const aiModelSessions = [
+    ['ai-extractor', extractStats],
+    ['ai-auditor', auditStats],
+  ].flatMap(([worker, stats]) => (stats.acp?.detail || [])
+    .filter((session) => session.model || session.model_name)
+    .map((session) => ({ worker, session: session.i, model: session.model || null, model_name: session.model_name || null, alive: Boolean(session.alive) })));
   return { state: control.state, verification: Boolean(control.verification), expansion: Boolean(control.expansion), expansion_locked: Boolean(control.expansion_locked), keep_awake: Boolean(control.state !== 'stopped' && keepAwakePid()), promote_hold: control.promote_hold !== false, guard: { level: guard.level, since: guard.since, paused: control.guard_paused || [], actions: guardActions.slice(-10), researchers: { allowed: resWanted.size, requested: res.mode === 'manual' ? res.max : null, memory_allows: memoryAllowance(mem.availableBytes, guard.avgRss, reserveBytesOf(control)), mode: res.mode, max: res.max, disabled: res.disabled, mem_blocked: [...memBlocked], total: RES_MAX, ceiling: RES_MAX, killall: Boolean(res.killall), work_available: workAvailable(), work_detail: (() => { const p = workProbe(); return p ? { cooling: Number(p.cooling) || 0, exhausted: Number(p.exhausted) || 0, next_release: p.next_release || null, tiers: p.tiers || {} } : null; })(), cpu_pct: cpuAvg30() != null ? Math.round(cpuAvg30()) : null, next_slice: guard.resNext, hold_reason: holdReason, avg_rss_mb: guard.avgRss ? Math.round(guard.avgRss / 1048576) : null } }, limits: { reserve_gb: Number(control.limits?.reserve_gb) || RESERVE_DEFAULT_GB, fleet_budget_gb: Number(control.limits?.fleet_budget_gb) || FLEET_BUDGET_DEFAULT_GB }, memory: {
       // `free_gb` is the legacy dashboard key; it now means Windows-AVAILABLE
       // memory (free+zero+standby). `free_zero_gb` is the much smaller truly-free list.
@@ -1134,11 +1196,11 @@ function statusJSON() {
         last_error: memProbe.lastError,
       },
       history: memHistory.map((h) => ({ t: h.t, free_gb: GB(h.free), available_gb: GB(h.free), free_zero_gb: h.freeZero != null ? GB(h.freeZero) : null, fleet_gb: GB(h.fleet), headroom_gb: h.headroom != null ? GB(h.headroom) : null })),
-    }, updated_at: control.updated_at || null, workers, verification_progress: vp ? { at: vp.at, jurisdictions: vp.jurisdictions, offices: vp.offices, gap_reasons: vp.gap_reasons, missing_roles: vp.missing_roles, promotions: vp.promotions, eta: vp.eta, held_relinks: (vp.held_relinks || []).length, needs_review_total: vp.needs_review_total || 0, verified_source: vp.verified_source || 'mirror' } : null, ai: {
-    extract: { on: control.ai_extract !== false, ...readJSON(`${AUDIT}/ai-extract-stats.json`, {}) },
+    }, updated_at: control.updated_at || null, workers, ai_model: requestedModel, ai_model_name: currentModelDetail?.name || extractStats.acp?.model_name || auditStats.acp?.model_name || requestedModel, ai_model_sessions: aiModelSessions, verification_progress: vp ? { at: vp.at, jurisdictions: vp.jurisdictions, offices: vp.offices, gap_reasons: vp.gap_reasons, missing_roles: vp.missing_roles, promotions: vp.promotions, eta: vp.eta, held_relinks: (vp.held_relinks || []).length, needs_review_total: vp.needs_review_total || 0, verified_source: vp.verified_source || 'mirror' } : null, ai: {
+    extract: { on: control.ai_extract !== false, ...extractStats },
     audit: {
       on: control.ai_audit !== false, paused: Boolean(control.ai_audit_paused), settings: control.ai_audit_settings || { demote_cap_hr: 50, breaker_pct: 5, sessions: 1 },
-      ...readJSON(`${AUDIT}/ai-audit-stats.json`, {}),
+      ...auditStats,
       // coverage: audit-state files over the non-duplicate locality count
       coverage: (() => { try { const done = readdirSync(`${AUDIT}/audit-state`).length; const total = (readJSON(`${AUDIT}/mirrors/localities.json`, { rows: [] }).rows || []).filter((l) => !l.duplicate_of && !/paper — no permitting authority/.test(l.name)).length; return { done, total }; } catch { return { done: 0, total: 0 }; } })(),
       reverts: (() => { try { return readFileSync(`${AUDIT}/ai-audit-reverts.jsonl`, 'utf8').split('\n').filter(Boolean).slice(-50).map((l) => JSON.parse(l)); } catch { return []; } })(),
@@ -1170,13 +1232,59 @@ async function stopAll() {
 
 // ── HTTP API (localhost only) ────────────────────────────────────────────
 const json = (res, code, obj) => { const b = JSON.stringify(obj); res.writeHead(code, { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(b) }); res.end(b); };
+async function modelsJSON(force = false) {
+  control = { ...DEFAULT_CONTROL, ...readJSON(CONTROL_FILE, control) };
+  const catalog = await listDevinModels({ force });
+  const current = control.ai_model || DEFAULT_CONTROL.ai_model;
+  return {
+    current,
+    current_detail: findModelInFamilies(current, catalog.families),
+    fetched_at: catalog.fetched_at,
+    stale: Boolean(catalog.stale),
+    families: catalog.families,
+  };
+}
+function restartAcpWorkers() {
+  const restarting = [];
+  for (const spec of CATALOG.filter((worker) => worker.acp_sessions)) {
+    const r = procs.get(spec.name);
+    if (r?.restartTimer) { clearTimeout(r.restartTimer); r.restartTimer = null; }
+    if (isAlive(r)) stopWorker(spec.name);
+    else if (r) { r.finished = false; r.stoppedByUs = false; }
+    restarting.push(spec.name);
+  }
+  reconcile();
+  return restarting;
+}
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
   try {
     if (req.method === 'GET' && url.pathname === '/status') return json(res, 200, statusJSON());
     if (req.method === 'GET' && url.pathname === '/health') { const s = statusJSON(); return json(res, 200, { ok: !s.workers.some((w) => w.crash_looping), crash_looping: s.workers.filter((w) => w.crash_looping).map((w) => w.name), state: s.state }); }
+    if (req.method === 'GET' && url.pathname === '/models') return json(res, 200, await modelsJSON());
+    if (req.method === 'GET' && url.pathname === '/coverage') return json(res, 200, coverageJSON());
     if (req.method === 'POST') {
       const body = await new Promise((r) => { let d = ''; req.on('data', (c) => { d += c; }); req.on('end', () => { try { r(JSON.parse(d || '{}')); } catch { r({}); } }); });
+      if (url.pathname === '/models/refresh') return json(res, 200, await modelsJSON(true));
+      if (url.pathname === '/ai-model') {
+        const catalog = await listDevinModels();
+        const selection = validateModelSelection(body.model, body.confirm_paid, catalog.families);
+        if (selection.status !== 200) return json(res, selection.status, selection.body);
+        const previous = control.ai_model || DEFAULT_CONTROL.ai_model;
+        control = writeControl({ ai_model: selection.model.id }, 'api');
+        const restarting = restartAcpWorkers();
+        emit({ stage: 'ai_model_changed', detail: `${previous} → ${selection.model.id} (${selection.model.name})` });
+        return json(res, 200, { ok: true, model: selection.model.id, model_name: selection.model.name, restarting });
+      }
+      if (url.pathname === '/coverage') {
+        const check = validateCoverageUpdate(body.area, body.enabled);
+        if (!check.ok) return json(res, 400, { error: check.error });
+        const state = readCoverageState();
+        state.areas[check.area] = { ...state.areas[check.area], enabled: check.enabled };
+        writeCoverageState(state);
+        const area = coverageJSON().areas.find((item) => item.code === check.area);
+        return json(res, 200, { ok: true, ...area });
+      }
       if (url.pathname === '/start') { for (const r of procs.values()) r.finished = false; writeControl({ state: 'running' }, 'api'); reconcile(); return json(res, 200, { ok: true }); }
       if (url.pathname === '/pause') { writeControl({ state: 'paused' }, 'api'); reconcile(); return json(res, 200, { ok: true }); }
       if (url.pathname === '/resume') { writeControl({ state: 'running' }, 'api'); reconcile(); return json(res, 200, { ok: true }); }
@@ -1308,6 +1416,7 @@ async function main() {
     try { appendFileSync('.audit-work/permit-server.err.log', `${new Date().toISOString()} unhandledRejection ${e?.stack || e}\n`); } catch {}
   });
   acquireLock();
+  if (!existsSync(COVERAGE_FILE)) writeCoverageState(defaultCoverageState());
   // Fresh state if the file never existed; otherwise restore exactly.
   if (!existsSync(CONTROL_FILE)) writeControl({}, 'permit-server boot');
   control = { ...DEFAULT_CONTROL, ...readJSON(CONTROL_FILE, {}) };

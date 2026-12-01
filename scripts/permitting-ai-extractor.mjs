@@ -55,7 +55,7 @@ export function scoreAnswers(meta, answers) {
 
 // Merge accepted answers into the profile's office_research.roles — the
 // exact shape a researcher's draft write takes — then verify-first.
-function writeDraft(meta, answers, profById) {
+function writeDraft(meta, answers, profById, modelId) {
   const loc = (getMirror('localities')?.rows || []).find((l) => l.id === meta.locality_id);
   const profile = loc && profById.get(loc.jurisdiction_profile_id);
   if (!profile?.id) return false;
@@ -68,7 +68,7 @@ function writeDraft(meta, answers, profById) {
       official_source_url: a.source_url, applicability: 'potentially_applicable',
       responsibility_quote: a.quote, service_area: null, delegation_quote: null,
       contact_info: { contact_phone: a.phone || null, contact_email: a.email || null, contact_address: a.address || null },
-      research_fields: {}, extracted_by: 'swe-2.1',
+      research_fields: {}, extracted_by: modelId || 'unknown',
     });
     added++;
   }
@@ -85,6 +85,7 @@ async function processOutputs(profById) {
   for (const f of files) {
     const id = f.slice(0, -5);
     const out = outputFor(id);
+    const modelId = out?.model || 'unknown';
     let meta = out?.meta || null;
     if (!meta) { try { meta = JSON.parse(readFileSync(join(QUEUE_DIR, `${id}.json`), 'utf8')).meta; } catch {} }
     if (!meta?.pages) { clearUnit(id); continue; }
@@ -94,9 +95,9 @@ async function processOutputs(profById) {
     for (const r of rejected) bump(r.reason);
     if (accepted.length) {
       stats.accepted += accepted.length;
-      if (writeDraft(meta, accepted, profById)) {
-        try { openSync(VERIFY_FIRST, 'a'); writeFileSync(VERIFY_FIRST, JSON.stringify({ name: meta.jurisdiction, state: meta.state, at: Date.now(), tier: 'ai', result: 'swe-2.1' }) + '\n', { flag: 'a' }); } catch {}
-        emit({ stage: 'ai_extract_accepted', address: `${meta.jurisdiction}, ${meta.state}`, ok: true, detail: `${accepted.length} role evidence accepted (swe-2.1) → draft + verify-first` });
+      if (writeDraft(meta, accepted, profById, modelId)) {
+        try { openSync(VERIFY_FIRST, 'a'); writeFileSync(VERIFY_FIRST, JSON.stringify({ name: meta.jurisdiction, state: meta.state, at: Date.now(), tier: 'ai', result: modelId }) + '\n', { flag: 'a' }); } catch {}
+        emit({ stage: 'ai_extract_accepted', address: `${meta.jurisdiction}, ${meta.state}`, ok: true, detail: `${accepted.length} role evidence accepted (${modelId}) → draft + verify-first` });
       }
     }
     if (meta.outcome_id) appendResearchOutcome({

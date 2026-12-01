@@ -11,6 +11,7 @@ process.env.PERMIT_AUDIT_DIR = tmp; // must land before the lib imports
 
 const { readControl, waitWhilePaused, heartbeat, heartbeatFile, DEFAULT_CONTROL, HEARTBEAT_DIR, _resetCacheForTests } = await import('./lib/server-control.mjs');
 const { activeSetFor, guardPausedNames, isEmergency, pressureDeficit, downScaleCount, spawnMarginsOk, maySpawnResearcher, spawnHoldReason, workAvailable, idleCullList, cpuAvg30, researcherCap, nextSliceIndex, memoryAllowance, admitResearcher, cullOrder, reserveBytesOf, fleetBudgetBytesOf, nextBackoff, lockStale, rotateIfBig, isCrashLoop, applyAuditReversal, parseTypeperfMemoryLine, parseWmiMemoryLine, memorySnapshot } = await import('./permit-server.mjs');
+const { COVERAGE_AREAS, defaultCoverageState, validateCoverageUpdate } = await import('./lib/coverage-areas.mjs');
 
 const ctl = path.join(tmp, 'server-control.json');
 const writeCtl = (o) => { writeFileSync(ctl, JSON.stringify({ ...DEFAULT_CONTROL, ...o, updated_at: new Date().toISOString() })); _resetCacheForTests(); };
@@ -21,10 +22,22 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const c = readControl(ctl); // missing file → defaults
   assert.equal(c.state, 'running'); assert.equal(c.verification, true);
   assert.equal(c.expansion, false); assert.equal(c.expansion_locked, true);
+  assert.equal(c.ai_model, 'swe-2-flash-medium');
   writeCtl({ state: 'paused', verification: false });
   await sleep(20);
   const c2 = readControl(ctl); // restore: same fields a controller restart reads
   assert.equal(c2.state, 'paused'); assert.equal(c2.verification, false); assert.equal(c2.expansion_locked, true);
+}
+
+// ── model and coverage selection defaults/validation ──────────────────────
+{
+  assert.equal(COVERAGE_AREAS.length, 64);
+  const defaults = defaultCoverageState();
+  assert.deepEqual(Object.entries(defaults.areas).filter(([, value]) => value.enabled).map(([code]) => code).sort(), ['US-KY', 'US-OH']);
+  assert.equal(validateCoverageUpdate('US-OH', false).ok, true);
+  assert.equal(validateCoverageUpdate('CA-ON', true).ok, true);
+  assert.equal(validateCoverageUpdate('US-PR', true).error, 'unknown_area');
+  assert.equal(validateCoverageUpdate('US-KY', 'yes').ok, false);
 }
 
 // ── audit/adjudication reversal shape ────────────────────────────────────

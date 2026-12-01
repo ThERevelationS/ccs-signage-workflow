@@ -73,7 +73,7 @@ if (args.includes('--plan')) {
 for (const officeId of byOffice.keys()) llm.clearUnit(judgeUnitId(officeId));
 for (const [officeId, g] of byOffice) llm.enqueueUnit(judgeUnit(officeId, g.meta, g.roles));
 console.log(`enqueued ${byOffice.size} judge units (${cases.length} role-cases) on isolated '${process.env.DEVIN_LLM_QUEUE}' queue`);
-if (await llm.probeAuth() !== 'ok') throw new Error('SWE-2.1 ACP credentials unavailable');
+if (await llm.probeAuth() !== 'ok') throw new Error('Devin ACP credentials unavailable');
 llm.setSessionTarget(SESSIONS);
 const t0 = Date.now();
 let last = -1;

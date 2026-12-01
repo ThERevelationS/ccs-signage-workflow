@@ -546,6 +546,8 @@ canvas.chart{display:block;width:100%;background:#0b1120;border-radius:8px}
  <button role="tab" data-tab="researchers" aria-selected="false">Researchers</button>
  <button role="tab" data-tab="verification" aria-selected="false">Verification</button>
  <button role="tab" data-tab="audit" aria-selected="false">AI Audit</button>
+ <button role="tab" data-tab="models" aria-selected="false">AI Model</button>
+ <button role="tab" data-tab="coverage" aria-selected="false">Coverage</button>
  <button role="tab" data-tab="memory" aria-selected="false">Memory</button>
  <button role="tab" data-tab="activity" aria-selected="false">Activity</button>
  <button role="tab" data-tab="advanced" aria-selected="false">Advanced</button>
@@ -555,6 +557,8 @@ canvas.chart{display:block;width:100%;background:#0b1120;border-radius:8px}
  <section id="tab-researchers" hidden></section>
  <section id="tab-verification" hidden></section>
  <section id="tab-audit" hidden></section>
+ <section id="tab-models" hidden></section>
+ <section id="tab-coverage" hidden></section>
  <section id="tab-memory" hidden></section>
  <section id="tab-activity" hidden></section>
  <section id="tab-advanced" hidden></section>
@@ -631,9 +635,9 @@ function plainAction(d){
  return s.replace(/local-res-([0-9]+)/g,resWord);
 }
 // — state —
-let srv=null,srvAt=0,ledger=null,ledgerAt=0,promos=null,promosAt=0,funnel=null,funnelAt=0,legacy=null,legacyAt=0,feedFilter='all';
+let srv=null,srvAt=0,ledger=null,ledgerAt=0,promos=null,promosAt=0,funnel=null,funnelAt=0,legacy=null,legacyAt=0,feedFilter='all',modelCatalog=null,modelsAt=0,coverageState=null,coverageAt=0,selectedAiModel='',modelNotice='';
 let pendingMax=null;
-const TABS=['overview','researchers','verification','audit','memory','activity','advanced'];
+const TABS=['overview','researchers','verification','audit','models','coverage','memory','activity','advanced'];
 let tab=(location.hash||'').replace('#/','')||'overview';if(!TABS.includes(tab))tab='overview';
 function showTab(t){tab=t;location.hash='#/'+t;document.querySelectorAll('nav.tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===t?'true':'false'));TABS.forEach(x=>$('tab-'+x).hidden=x!==t);render();}
 document.querySelectorAll('nav.tabs button').forEach(b=>b.addEventListener('click',()=>showTab(b.dataset.tab)));
@@ -645,6 +649,9 @@ async function pollLegacy(){try{const r=await fetch('/status.json',{cache:'no-st
 async function pollLedger(){if(Date.now()-ledgerAt<15000)return;try{const r=await fetch('/api/verification-ledger',{cache:'no-store'});if(r.ok){ledger=await r.json();ledgerAt=Date.now();}}catch(e){}}
 async function pollPromos(){if(Date.now()-promosAt<15000)return;try{const r=await fetch('/api/promotions',{cache:'no-store'});if(r.ok){promos=await r.json();promosAt=Date.now();}}catch(e){}}
 async function pollFunnel(){if(Date.now()-funnelAt<15000)return;try{const r=await fetch('/api/research-funnel',{cache:'no-store'});if(r.ok){funnel=await r.json();funnelAt=Date.now();}}catch(e){}}
+async function pollModels(force=false){if(!force&&modelCatalog&&Date.now()-modelsAt<30000)return;try{const r=await fetch('/api/server/models'+(force?'/refresh':''),force?{method:'POST',headers:{'content-type':'application/json'},body:'{}'}:{cache:'no-store'});if(r.ok){modelCatalog=await r.json();modelsAt=Date.now();if(!selectedAiModel||!modelCatalog.families.some(f=>(f.models||[]).some(m=>m.id===selectedAiModel)))selectedAiModel=modelCatalog.current||'';}}catch(e){}}
+async function pollCoverage(force=false){if(!force&&coverageState&&Date.now()-coverageAt<10000)return;try{const r=await fetch('/api/server/coverage',{cache:'no-store'});if(r.ok){coverageState=await r.json();coverageAt=Date.now();}}catch(e){}}
+async function srvGet(p){const r=await fetch('/api/server/'+p,{cache:'no-store'});if(!r.ok){const j=await r.json().catch(()=>({}));throw new Error(j.error||('HTTP '+r.status));}return r.json();}
 // — shared derivations —
 const workers=()=>srv&&srv.workers||[];
 const resList=()=>workers().filter(w=>/^local-res-[0-9]+$/.test(w.name));
@@ -814,12 +821,13 @@ function renderResearchers(){
 function renderExtractCard(){
  const e=(srv&&srv.ai&&srv.ai.extract)||{};
  const w=(srv&&srv.workers||[]).find(x=>x.name==='ai-extractor')||{};
+ const modelName=esc(e.acp&&e.acp.model_name||srv&&srv.ai_model_name||srv&&srv.ai_model||'AI model');
  const on=e.on!==false;
  const rej=Object.entries(e.rejected||{}).map(([k,v])=>esc(k)+' '+num(v)).join(' · ')||'—';
  const line=!on?'Off — researchers use regex extraction only'
   :w.alive?(e.acp&&e.acp.model?'Reading with '+esc(e.acp.model):'Running'):'Not running';
- return '<div class="card" style="margin-top:14px"><h2>SWE-2.1 evidence hunts <label class="switch" style="float:right"><input type="checkbox" id="swExtract" '+(on?'checked':'')+'><i></i></label></h2>'
- +'<div class="dim small" style="margin-bottom:10px">When a crawl still can’t quote an office, SWE-2.1 reads the official pages for a verbatim proof sentence. Every answer is checked in code — quotes must be copied exactly from the page — before it becomes a draft the checker re-judges.</div>'
+ return '<div class="card" style="margin-top:14px"><h2>'+modelName+' evidence hunts <label class="switch" style="float:right"><input type="checkbox" id="swExtract" '+(on?'checked':'')+'><i></i></label></h2>'
+ +'<div class="dim small" style="margin-bottom:10px">When a crawl still can’t quote an office, '+modelName+' reads the official pages for a verbatim proof sentence. Every answer is checked in code — quotes must be copied exactly from the page — before it becomes a draft the checker re-judges.</div>'
  +'<div class="dim small" style="margin-bottom:10px">'+esc(line)+(e.acp&&e.acp.model?' · model '+esc(e.acp.model):'')+(srv&&srv.ai&&srv.ai.devin_rss_mb?' · '+srv.ai.devin_rss_mb+' MB':'' )+'</div>'
  +'<div class="tiles">'
  +'<div class="tile"><div class="t">Sent</div><div class="v">'+num(e.sent||0)+'</div><div class="s">'+num(e.queue_depth||0)+' waiting</div></div>'
@@ -850,7 +858,8 @@ function renderAudit(){
  else if(a.current)statusLine='Reading '+a.current+'…';
  else if(w.alive)statusLine='Running';
  else statusLine='Not running';
- const model=a.acp&&a.acp.model?a.acp.model:'swe-2.1';
+ const modelName=esc(a.acp&&a.acp.model_name||srv&&srv.ai_model_name||srv&&srv.ai_model||'AI model');
+ const model=a.acp&&a.acp.model?a.acp.model:(srv&&srv.ai_model_name||srv&&srv.ai_model||'');
  // rate/hr from coverage deltas between polls
  const now=Date.now();
  if(cov.done!==auditRate.done){if(auditRate.t&&cov.done>auditRate.done){auditRate.perHr=Math.round((cov.done-auditRate.done)/((now-auditRate.t)/3600e3));}auditRate.done=cov.done;auditRate.t=now;}
@@ -878,8 +887,8 @@ function renderAudit(){
  const sel=(id,cur,opts)=>'<select id="'+id+'" style="background:#141c30;color:var(--txt);border:1px solid var(--line);border-radius:6px;padding:4px 8px;font-size:12px"><option value="">all</option>'+opts.map(o=>'<option'+(o===cur?' selected':'')+' value="'+esc(o)+'">'+esc(AUDIT_TYPES[o]||AUDIT_ACTIONS[o]||o)+'</option>').join('')+'</select>';
  setH('tab-audit',
  '<div class="card"><h2>AI Audit <label class="switch" style="float:right"><input type="checkbox" id="swAudit" '+(on?'checked':'')+'><span class="swv">'+(on?'On':'Off')+'</span></label></h2>'
- +'<div class="dim small" style="margin-bottom:10px">SWE-2.1 reads every jurisdiction record looking for wrong, stale or unsupported data. Nothing changes on the model’s word alone — code re-checks every finding, and demotions only move offices to the safe side.</div>'
- +'<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><b>'+esc(statusLine)+'</b><span class="dim small">model '+esc(model)+(srv&&srv.ai&&srv.ai.devin_rss_mb?' · '+srv.ai.devin_rss_mb+' MB':'')+'</span><span style="flex:1"></span>'
+ +'<div class="dim small" style="margin-bottom:10px">'+modelName+' reads every jurisdiction record looking for wrong, stale or unsupported data. Nothing changes on the model’s word alone — code re-checks every finding, and demotions only move offices to the safe side.</div>'
+ +'<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><b>'+esc(statusLine)+'</b><span class="dim small">model '+modelName+(model?' · '+esc(model):'')+(srv&&srv.ai&&srv.ai.devin_rss_mb?' · '+srv.ai.devin_rss_mb+' MB':'')+'</span><span style="flex:1"></span>'
  +(paused?'<button data-cmd="audit-resume">Resume</button>':'<button data-cmd="audit-pause">Pause</button>')+'</div></div>'
  // pipeline
  +'<div class="card"><h2>How a record flows</h2><div class="pipe">'
@@ -887,7 +896,7 @@ function renderAudit(){
  +'<div class="arrow">→</div>'
  +stage('reading','Reading',a.current?1:0,a.current?esc(a.current.slice(0,26)):'idle')
  +'<div class="arrow">→</div>'
- +stage('review','SWE-2.1 review',a.answered||0,'of '+num(a.sent||0)+' sent · '+num(a.failed||0)+' failed')
+ +stage('review',modelName+' review',a.answered||0,'of '+num(a.sent||0)+' sent · '+num(a.failed||0)+' failed')
  +'<div class="arrow">→</div>'
  +stage('checks','Code checks',a.findings||0,'findings · '+num(a.discarded||0)+' discarded')
  +'<div class="arrow">→</div>'
@@ -911,7 +920,7 @@ function renderAudit(){
    const detail=s.busy?(s.partial?esc(String(s.partial).slice(-120)):'thinking… '+el+'s'):'idle';
    return '<tr><td class="num" style="width:60px">'+(s.session+1)+'</td><td>'+esc(unit)+'</td><td class="dim">'+esc(s.stage||'—')+(s.busy&&s.since?' <span class="dim small">'+el+'s</span>':'')+'</td><td class="dim small" style="max-width:340px">'+detail+'</td><td class="dim small" style="width:150px">'+(s.last_finding?esc(s.last_finding.jurisdiction||'')+' — '+esc(s.last_finding.finding||''):'—')+'</td></tr>';
   }).join(''):'<tr><td colspan="5" class="dim">No sessions running.</td></tr>';
-  return '<div class="card"><h2>Live</h2><div class="dim small" style="margin-bottom:8px">One row per SWE-2.1 audit session — what it’s reading right now.</div>'
+  return '<div class="card"><h2>Live</h2><div class="dim small" style="margin-bottom:8px">One row per '+modelName+' audit session — what it’s reading right now.</div>'
   +'<table><tr><th>#</th><th>Reading</th><th>Stage</th><th>Latest output</th><th>Last finding</th></tr>'+rows+'</table></div>';
  })()
  // Live event ticker
@@ -934,9 +943,69 @@ function renderAudit(){
  +'<div style="display:flex;gap:24px;flex-wrap:wrap;align-items:flex-start">'
  +'<div><label class="dim small">Demotions per hour<br><input id="auditSetCap" type="number" min="1" max="500" value="'+set.demote_cap_hr+'" style="width:90px"></label><div class="dim small" style="max-width:220px">Most verified offices the audit may send back to re-check in one hour. Stops a bad AI run from un-verifying lots of offices at once.</div></div>'
  +'<div><label class="dim small">Safety stop %<br><input id="auditSetBreaker" type="number" min="1" max="50" value="'+set.breaker_pct+'" style="width:90px"></label><div class="dim small" style="max-width:220px">If the audit flags more than this share of the verified offices it has checked, it stops sending any back and waits for you.</div></div>'
- +'<div><label class="dim small">Sessions<br><select id="auditSetSessMode" style="width:90px"><option value="auto"'+(set.sessions_mode!=='manual'?' selected':'')+'>Auto</option><option value="manual"'+(set.sessions_mode==='manual'?' selected':'')+'>Manual</option></select> <input id="auditSetSessions" type="number" min="1" max="8" value="'+set.sessions+'" style="width:70px"></label><div class="dim small" style="max-width:220px">How many SWE-2.1 conversations run at once. Auto adds or removes them based on free memory.</div></div>'
+ +'<div><label class="dim small">Sessions<br><select id="auditSetSessMode" style="width:90px"><option value="auto"'+(set.sessions_mode!=='manual'?' selected':'')+'>Auto</option><option value="manual"'+(set.sessions_mode==='manual'?' selected':'')+'>Manual</option></select> <input id="auditSetSessions" type="number" min="1" max="8" value="'+set.sessions+'" style="width:70px"></label><div class="dim small" style="max-width:220px">How many '+modelName+' conversations run at once. Auto adds or removes them based on free memory.</div></div>'
  +'</div>'
  +'<div style="margin-top:10px"><button id="btnAuditSet">Save</button> <span id="auditSetMsg" class="dim small"></span></div></div>');
+}
+function modelCost(m){
+ if(m.free)return '<span class="ok">Free</span>';
+ const p=m.pricing||{};
+ const price=n=>n==null?'—':'$'+n;
+ return price(p.input)+' in · '+price(p.cached_input)+' cached · '+price(p.output)+' out / 1M';
+}
+function modelById(id){
+ for(const family of modelCatalog&&modelCatalog.families||[]){
+  const model=(family.models||[]).find(m=>m.id===id);
+  if(model)return {...model,family_id:family.id,family_name:family.name};
+ }
+ return null;
+}
+function renderModels(){
+ const currentId=modelCatalog&&modelCatalog.current||srv&&srv.ai_model||'swe-2-flash-medium';
+ const current=modelCatalog&&modelCatalog.current_detail||modelById(currentId);
+ if(!selectedAiModel)selectedAiModel=currentId;
+ const candidate=modelById(selectedAiModel);
+ const families=modelCatalog&&modelCatalog.families||[];
+ const options=families.map(f=>'<optgroup label="'+esc(f.name)+' ('+esc(f.id)+')">'+(f.models||[]).map(m=>{
+  const cost=m.free?'Free':modelCost(m).replace(/<[^>]*>/g,'');
+  const context=m.context?(m.context+' context'):'context not listed';
+  return '<option value="'+esc(m.id)+'"'+(m.id===selectedAiModel?' selected':'')+'>'+esc(m.name)+' — '+esc(m.id)+' · '+esc(context)+' · '+esc(cost)+'</option>';
+ }).join('')+'</optgroup>').join('');
+ let action='<span class="dim small">Choose a model from the list.</span>';
+ if(candidate&&candidate.id!==currentId){
+  action=candidate.free
+   ?'<button data-cmd="apply-ai-model">Use free model</button>'
+   :'<button data-cmd="confirm-paid-model">Confirm paid model</button> <span class="warn small">This model is billed per token. Confirm before applying.</span>';
+ }
+ const currentName=current&&current.name||srv&&srv.ai_model_name||currentId;
+ const currentCost=current?modelCost(current):'Cost details unavailable';
+ setH('tab-models',
+ '<div class="card"><h2>AI model</h2><div style="font-size:18px;font-weight:700">'+esc(currentName)+'</div>'
+ +'<div class="dim small" style="margin-top:3px"><span class="num">'+esc(currentId)+'</span> · '+currentCost+'</div>'
+ +'<div class="dim small" style="margin-top:8px">Changes restart the catalog workers that create Devin ACP sessions. A paid model requires an extra confirmation.</div>'
+ +'<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:14px"><input id="modelSearch" type="search" placeholder="Search models by name or ID" style="min-width:260px;flex:1"><button data-cmd="refresh-models">Refresh list</button></div>'
+ +'<select id="modelChoice" size="12" style="width:100%;margin-top:8px;background:#141c30;color:var(--txt);border:1px solid var(--line);border-radius:6px;padding:6px">'+(options||'<option disabled>No models loaded</option>')+'</select>'
+ +'<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px">'+action+' <span style="flex:1"></span><span class="dim small">'+(modelCatalog?families.length+' families · fetched '+esc(modelCatalog.fetched_at||'unknown')+(modelCatalog.stale?' · stale cache':''):'Model list not loaded yet')+'</span></div>'
+ +(modelNotice?'<div class="dim small" style="margin-top:8px">'+esc(modelNotice)+'</div>':'')+'</div>');
+}
+function renderCoverageGroup(label,country,region,items){
+ const selected=items.filter(a=>a.enabled).length;
+ const allSelected=items.length>0&&selected===items.length;
+ const toggle=allSelected?'Clear all':'Select all';
+ return '<div class="card"><div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><h2 style="margin:0;flex:1">'+esc(label)+'</h2><span class="dim small">'+selected+' of '+items.length+' enabled</span><button data-cmd="coverage-region" data-country="'+country+'" data-region="'+esc(region)+'">'+toggle+'</button></div>'
+ +'<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px;margin-top:12px">'+items.map(a=>{
+  const counts=a.counts?'<div class="dim small">'+num(a.counts.jurisdictions)+' jurisdictions · '+num(a.counts.offices)+' offices · '+num(a.counts.verified)+' verified</div>':'<div class="dim small">queued — not supported yet</div>';
+  return '<label style="display:flex;gap:9px;align-items:flex-start;padding:8px;border:1px solid var(--line);border-radius:6px"><input type="checkbox" data-coverage-area="'+esc(a.code)+'"'+(a.enabled?' checked':'')+'><span><b>'+esc(a.name)+'</b><span class="dim small"> · '+esc(a.abbr)+'</span>'+counts+'</span></label>';
+ }).join('')+'</div></div>';
+}
+function renderCoverage(){
+ const areas=coverageState&&coverageState.areas||[];
+ const regions=['Northeast','Midwest','South','West'];
+ const us=regions.map(region=>renderCoverageGroup(region,'US',region,areas.filter(a=>a.country==='US'&&a.region===region))).join('');
+ const ca=renderCoverageGroup('Canada','CA','Canada',areas.filter(a=>a.country==='CA'));
+ setH('tab-coverage',
+ '<div class="card"><h2>Coverage areas</h2><div class="dim small">Only Kentucky and Ohio are enabled by default. Other areas can be selected and saved, but workers do not support them yet.</div></div>'
+ +us+ca);
 }
 function cap(s){s=String(s||'');return s.charAt(0).toUpperCase()+s.slice(1);}
 // — Verification tab —
@@ -972,7 +1041,7 @@ function renderVerification(){
   +'<div class=\"tile\"><div class=\"t\">Verify-first queue</div><div class=\"v\">'+num((f.verify_first&&f.verify_first.depth)||0)+'</div><div class=\"s\">fresh jurisdictions waiting for the checker</div></div>'
   +'<div class=\"tile\"><div class=\"t\">Promotions / hr</div><div class=\"v ok\">'+num((f.promotions&&f.promotions.h1)||0)+'</div><div class=\"s\">'+num((f.county_cascades&&f.county_cascades.h1)||0)+' covered-elsewhere resolutions</div></div>'
   +'</div><div class=\"dim small\"><b>Boost backlog:</b> '+num((f.boosts&&f.boosts.pending)||0)+' pending · consumed '+num((f.boosts&&f.boosts.consumed_h1)||0)+'/hr<br>'+classLine+'</div></div>';
- const auditLink='<div class="dim small" style="margin-bottom:10px">SWE-2.1 also audits every record for errors — see the <a href="#/audit">AI Audit tab</a>.</div>';
+ const auditLink='<div class="dim small" style="margin-bottom:10px">'+esc(srv&&srv.ai_model_name||srv&&srv.ai_model||'AI model')+' also audits every record for errors — see the <a href="#/audit">AI Audit tab</a>.</div>';
  // Group needs-a-person rows under their jurisdiction — one header per place,
  // office rows beneath, reasons already deduped by needsYou().
  const nyGroups=[];const gmap=new Map();
@@ -987,7 +1056,7 @@ function renderVerification(){
  +'<tr><td>Pass 2 — deep crawl</td><td class="num">'+tierN(2)+'</td></tr>'
  +'<tr><td>Pass 3 — county &amp; regional sites</td><td class="num">'+tierN(3)+'</td></tr>'
  +'<tr><td>Pass 4 — alternate official sites</td><td class="num">'+tierN(4)+'</td></tr></table>'+auditLink+'</div>'
- +(adjTotal?'<div class="card"><h2>Needs-review adjudication</h2><div class="dim small" style="margin-bottom:8px">SWE-2.1 rechecks offices that exhausted research. Positive resolutions are written only after strict evidence guards and a live read-back.</div>'
+ +(adjTotal?'<div class="card"><h2>Needs-review adjudication</h2><div class="dim small" style="margin-bottom:8px">'+esc(srv&&srv.ai_model_name||srv&&srv.ai_model||'AI model')+' rechecks offices that exhausted research. Positive resolutions are written only after strict evidence guards and a live read-back.</div>'
   +'<table><tr><td>Not applicable locally</td><td class="num" style="width:90px">'+num(adj.not_applicable||0)+'</td><td class="dim small">The role structurally does not exist as a local office.</td></tr>'
   +'<tr><td>Covered elsewhere</td><td class="num">'+num(adj.covered_elsewhere||0)+'</td><td class="dim small">A verified sibling, county, regional, or state provider covers it.</td></tr>'
   +'<tr><td>Exists but unproven</td><td class="num">'+num(adj.exists_unproven||0)+'</td><td class="dim small">Researchers were sent for the exact missing proof; no data was written.</td></tr>'
@@ -1145,7 +1214,44 @@ document.addEventListener('click',async e=>{
   else if(c==='audit-resume')await srvCmd('ai-audit',{paused:false});
   else if(c==='audit-resume-demote')await srvCmd('ai-audit/resume-demotion');
   else if(c==='audit-revert'){if(!confirm('Undo this automatic change?'))return;await srvCmd('audit/revert',{entry_id:b.dataset.entry});}
+  else if(c==='refresh-models'){modelNotice='Refreshing model list…';render(true);modelCatalog=await srvCmd('models/refresh');modelsAt=Date.now();selectedAiModel=modelCatalog.current||selectedAiModel;modelNotice='Model list refreshed.';render(true);}
+  else if(c==='apply-ai-model'||c==='confirm-paid-model'){
+   const candidate=modelById(selectedAiModel);if(!candidate)return;
+   const paid=c==='confirm-paid-model';
+   if(paid&&!confirm('Apply paid model '+candidate.name+'? '+(candidate.pricing_text||modelCost(candidate).replace(/<[^>]*>/g,''))))return;
+   const result=await srvCmd('ai-model',{model:candidate.id,confirm_paid:paid});
+   modelNotice='Using '+result.model_name+' ('+result.model+'). Restarting: '+(result.restarting||[]).join(', ');
+   modelCatalog=await srvGet('models');modelsAt=Date.now();await pollSrv();render(true);
+  }
+  else if(c==='coverage-region'){
+   const all=coverageState&&coverageState.areas||[];
+   const items=all.filter(a=>a.country===b.dataset.country&&a.region===b.dataset.region);
+   const enabled=items.some(a=>!a.enabled);
+   for(const area of items)if(area.enabled!==enabled)await srvCmd('coverage',{area:area.code,enabled});
+   await pollCoverage(true);render(true);
+  }
  }catch(err){alert(err.message);}
+});
+document.addEventListener('input',e=>{
+ if(e.target&&e.target.id==='modelSearch'){
+  holdUntil=Date.now()+10000;
+  const query=e.target.value.trim().toLowerCase();
+  const select=$('modelChoice');
+  if(select)for(const group of select.querySelectorAll('optgroup')){
+   let visible=0;
+   for(const option of group.querySelectorAll('option')){const show=!query||option.textContent.toLowerCase().includes(query);option.hidden=!show;if(show)visible++;}
+   group.hidden=visible===0;
+  }
+ }
+});
+document.addEventListener('change',async e=>{
+ if(e.target&&e.target.id==='modelChoice'){selectedAiModel=e.target.value;modelNotice='';render(true);}
+ if(e.target&&e.target.matches('input[data-coverage-area]')){
+  const input=e.target,area=input.dataset.coverageArea,enabled=input.checked;
+  holdUntil=Date.now()+10000;
+  try{await srvCmd('coverage',{area,enabled});await pollCoverage(true);render(true);}
+  catch(err){input.checked=!enabled;alert(err.message);}
+ }
 });
 // Audit settings save — lives outside the button dispatch (id, not data-cmd).
 document.addEventListener('click',async e=>{
@@ -1163,11 +1269,13 @@ function render(force){
  else if(tab==='researchers')renderResearchers();
  else if(tab==='verification')renderVerification();
  else if(tab==='audit')renderAudit();
+ else if(tab==='models')renderModels();
+ else if(tab==='coverage')renderCoverage();
  else if(tab==='memory')renderMemory();
  else if(tab==='activity')renderActivity();
  else if(tab==='advanced')renderAdvanced();
 }
-async function cycle(){await pollSrv();await pollLedger();if(tab==='verification'||tab==='overview')await pollPromos();if(tab==='verification')await pollFunnel();if(tab==='audit')await pollAudit();render();}
+async function cycle(){await pollSrv();await pollLedger();if(tab==='verification'||tab==='overview')await pollPromos();if(tab==='verification')await pollFunnel();if(tab==='audit')await pollAudit();if(tab==='models')await pollModels();if(tab==='coverage')await pollCoverage();render();}
 async function legacyCycle(){await pollLegacy();if(tab==='activity'&&!held())renderActivity();}
 document.addEventListener('keydown',e=>{if((e.key==='ArrowRight'||e.key==='ArrowLeft')&&document.activeElement===document.body){const i=TABS.indexOf(tab);showTab((i+(e.key==='ArrowRight'?1:-1)+TABS.length)%TABS.length);}});
 TABS.forEach(x=>$('tab-'+x).hidden=x!==tab);

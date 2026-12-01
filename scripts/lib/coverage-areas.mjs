@@ -1,0 +1,80 @@
+const AREA_ROWS = [
+  ['US-CT', 'CT', 'Connecticut', 'US', 'Northeast'],
+  ['US-ME', 'ME', 'Maine', 'US', 'Northeast'],
+  ['US-MA', 'MA', 'Massachusetts', 'US', 'Northeast'],
+  ['US-NH', 'NH', 'New Hampshire', 'US', 'Northeast'],
+  ['US-RI', 'RI', 'Rhode Island', 'US', 'Northeast'],
+  ['US-VT', 'VT', 'Vermont', 'US', 'Northeast'],
+  ['US-NJ', 'NJ', 'New Jersey', 'US', 'Northeast'],
+  ['US-NY', 'NY', 'New York', 'US', 'Northeast'],
+  ['US-PA', 'PA', 'Pennsylvania', 'US', 'Northeast'],
+  ['US-IL', 'IL', 'Illinois', 'US', 'Midwest'],
+  ['US-IN', 'IN', 'Indiana', 'US', 'Midwest'],
+  ['US-MI', 'MI', 'Michigan', 'US', 'Midwest'],
+  ['US-OH', 'OH', 'Ohio', 'US', 'Midwest'],
+  ['US-WI', 'WI', 'Wisconsin', 'US', 'Midwest'],
+  ['US-IA', 'IA', 'Iowa', 'US', 'Midwest'],
+  ['US-KS', 'KS', 'Kansas', 'US', 'Midwest'],
+  ['US-MN', 'MN', 'Minnesota', 'US', 'Midwest'],
+  ['US-MO', 'MO', 'Missouri', 'US', 'Midwest'],
+  ['US-NE', 'NE', 'Nebraska', 'US', 'Midwest'],
+  ['US-ND', 'ND', 'North Dakota', 'US', 'Midwest'],
+  ['US-SD', 'SD', 'South Dakota', 'US', 'Midwest'],
+  ['US-DE', 'DE', 'Delaware', 'US', 'South'],
+  ['US-DC', 'DC', 'District of Columbia', 'US', 'South'],
+  ['US-FL', 'FL', 'Florida', 'US', 'South'],
+  ['US-GA', 'GA', 'Georgia', 'US', 'South'],
+  ['US-MD', 'MD', 'Maryland', 'US', 'South'],
+  ['US-NC', 'NC', 'North Carolina', 'US', 'South'],
+  ['US-SC', 'SC', 'South Carolina', 'US', 'South'],
+  ['US-VA', 'VA', 'Virginia', 'US', 'South'],
+  ['US-WV', 'WV', 'West Virginia', 'US', 'South'],
+  ['US-AL', 'AL', 'Alabama', 'US', 'South'],
+  ['US-KY', 'KY', 'Kentucky', 'US', 'South'],
+  ['US-MS', 'MS', 'Mississippi', 'US', 'South'],
+  ['US-TN', 'TN', 'Tennessee', 'US', 'South'],
+  ['US-AR', 'AR', 'Arkansas', 'US', 'South'],
+  ['US-LA', 'LA', 'Louisiana', 'US', 'South'],
+  ['US-OK', 'OK', 'Oklahoma', 'US', 'South'],
+  ['US-TX', 'TX', 'Texas', 'US', 'South'],
+  ['US-AZ', 'AZ', 'Arizona', 'US', 'West'],
+  ['US-CO', 'CO', 'Colorado', 'US', 'West'],
+  ['US-ID', 'ID', 'Idaho', 'US', 'West'],
+  ['US-MT', 'MT', 'Montana', 'US', 'West'],
+  ['US-NV', 'NV', 'Nevada', 'US', 'West'],
+  ['US-NM', 'NM', 'New Mexico', 'US', 'West'],
+  ['US-UT', 'UT', 'Utah', 'US', 'West'],
+  ['US-WY', 'WY', 'Wyoming', 'US', 'West'],
+  ['US-AK', 'AK', 'Alaska', 'US', 'West'],
+  ['US-CA', 'CA', 'California', 'US', 'West'],
+  ['US-HI', 'HI', 'Hawaii', 'US', 'West'],
+  ['US-OR', 'OR', 'Oregon', 'US', 'West'],
+  ['US-WA', 'WA', 'Washington', 'US', 'West'],
+  ['CA-AB', 'AB', 'Alberta', 'CA', 'Canada'],
+  ['CA-BC', 'BC', 'British Columbia', 'CA', 'Canada'],
+  ['CA-MB', 'MB', 'Manitoba', 'CA', 'Canada'],
+  ['CA-NB', 'NB', 'New Brunswick', 'CA', 'Canada'],
+  ['CA-NL', 'NL', 'Newfoundland and Labrador', 'CA', 'Canada'],
+  ['CA-NS', 'NS', 'Nova Scotia', 'CA', 'Canada'],
+  ['CA-NT', 'NT', 'Northwest Territories', 'CA', 'Canada'],
+  ['CA-NU', 'NU', 'Nunavut', 'CA', 'Canada'],
+  ['CA-ON', 'ON', 'Ontario', 'CA', 'Canada'],
+  ['CA-PE', 'PE', 'Prince Edward Island', 'CA', 'Canada'],
+  ['CA-QC', 'QC', 'Quebec', 'CA', 'Canada'],
+  ['CA-SK', 'SK', 'Saskatchewan', 'CA', 'Canada'],
+  ['CA-YT', 'YT', 'Yukon', 'CA', 'Canada'],
+];
+
+export const COVERAGE_AREAS = AREA_ROWS.map(([code, abbr, name, country, region]) => ({ code, abbr, name, country, region }));
+
+export function defaultCoverageState() {
+  return {
+    areas: Object.fromEntries(COVERAGE_AREAS.map((area) => [area.code, { enabled: area.code === 'US-OH' || area.code === 'US-KY' }])),
+  };
+}
+
+export function validateCoverageUpdate(area, enabled) {
+  if (!COVERAGE_AREAS.some((item) => item.code === area)) return { ok: false, error: 'unknown_area' };
+  if (typeof enabled !== 'boolean') return { ok: false, error: 'enabled must be a boolean' };
+  return { ok: true, area, enabled };
+}

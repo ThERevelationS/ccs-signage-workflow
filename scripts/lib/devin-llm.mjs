@@ -17,6 +17,7 @@
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, unlinkSync, writeFileSync, openSync } from 'node:fs';
 import { join } from 'node:path';
+import { readControl, CONTROL_FILE } from './server-control.mjs';
 
 const DEVIN_EXE = process.env.DEVIN_EXE || 'C:/Users/BrettHeinlein/AppData/Local/Programs/Devin/resources/app/extensions/windsurf/devin/bin/devin.exe';
 const CREDS = 'C:/Users/BrettHeinlein/AppData/Roaming/devin/credentials.toml';
@@ -27,8 +28,8 @@ const DIR = '.audit-work';
 const QUEUE_NAME = process.env.DEVIN_LLM_QUEUE || 'extract';
 const QUEUE = `${DIR}/${QUEUE_NAME}-queue`;
 const OUT = `${DIR}/${QUEUE_NAME}-out`;
-const MODEL = process.env.DEVIN_LLM_MODEL || 'swe-2.1';
-const MODEL_FALLBACK = 'swe';
+const DEFAULT_MODEL = 'swe-2-flash-medium';
+const modelMismatchUntil = new Map();
 const MAX_SESSIONS = Number(process.env.DEVIN_LLM_SESSIONS || 2);
 const BATCH = Number(process.env.DEVIN_LLM_BATCH || 10);
 const SESSION_MS = 15 * 60 * 1000;
@@ -46,6 +47,11 @@ function archiveUnit(sessionId, rec) {
 const evFd = openSync('.live-events.jsonl', 'a');
 const emit = (e) => { try { writeFileSync(evFd, JSON.stringify({ t: Date.now(), worker: 'devin-llm', ...e }) + '\n', { flag: 'a' }); } catch {} };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+function requestedModel() {
+  let configured = null;
+  try { configured = JSON.parse(readFileSync(CONTROL_FILE, 'utf8')).ai_model; } catch {}
+  return String(configured || process.env.DEVIN_LLM_MODEL || readControl(CONTROL_FILE).ai_model || DEFAULT_MODEL);
+}
 
 let authState = 'unknown';
 
@@ -75,7 +81,9 @@ export function outputFor(id) {
     const raw = readFileSync(p, 'utf8').trim();
     const json = JSON.parse(raw.replace(/^```(?:json)?\s*|```\s*$/g, '').trim());
     // Wrapped files carry the consumed unit's meta alongside the output.
-    if (json && typeof json === 'object' && 'output' in json && '__meta' in json) return { id, output: json.output, meta: json.__meta };
+    if (json && typeof json === 'object' && 'output' in json && ('__meta' in json || '__model' in json)) {
+      return { id, output: json.output, meta: json.__meta, model: json.__model || null, model_name: json.__model_name || null };
+    }
     return { id, output: json };
   } catch { return { id, output: null, malformed: true }; }
 }
@@ -103,19 +111,30 @@ let spawnReservedUntil = 0;
 const SPAWN_GAP_MS = 8000;
 
 class AcpWorker {
-  constructor() { this.child = null; this.buf = ''; this.rpcId = 0; this.pending = new Map(); this.reply = ''; this.busy = false; this.model = MODEL; this.resolvedModel = null; }
+  constructor() { this.child = null; this.buf = ''; this.rpcId = 0; this.pending = new Map(); this.reply = ''; this.busy = false; this.model = null; this.resolvedModel = null; this.model_name = null; }
 
   async ensure() {
-    if (this.child && !this.child.killed) return true;
+    const requested = requestedModel();
+    if (this.child && !this.child.killed && this.model === requested) return true;
+    if (this.child && !this.child.killed) {
+      const previous = this.child;
+      this.child = null;
+      this.resolvedModel = null;
+      this.model_name = null;
+      try { previous.kill('SIGKILL'); } catch {}
+    }
+    const blockedUntil = modelMismatchUntil.get(requested) || 0;
+    if (Date.now() < blockedUntil) { this.spawnPacedUntil = blockedUntil; return false; }
     if (Date.now() - lastSpawnAt < SPAWN_GAP_MS) { this.spawnPacedUntil = lastSpawnAt + SPAWN_GAP_MS; return false; }
     lastSpawnAt = Date.now();
     spawnReservedUntil = Math.max(spawnReservedUntil, lastSpawnAt + SPAWN_GAP_MS);
+    this.model = requested;
     // The acp server treats WINDSURF_EXT_HOST_PID as the parent process it
     // must outlive — an inherited stale pid (an ext host that since exited)
     // makes it cancel every prompt and shut down ~2s in. Point it at the
     // worker's own pid: worker death still reaps the session, and a live
     // worker keeps it alive.
-    const env = { ...process.env, WINDSURF_EXT_HOST_PID: String(process.pid) };
+    const env = { ...process.env, CCS_FLEET_ACP: '1', WINDSURF_EXT_HOST_PID: String(process.pid) };
     this.child = spawn(DEVIN_EXE, ['acp', '--model', this.model], { cwd: REPO, windowsHide: true, env });
     // A write to a dead child's stdin fails ASYNC (EPIPE/EOF 'error' event),
     // not as a throw — without a handler it crashes the whole worker.
@@ -159,17 +178,28 @@ class AcpWorker {
       const sn = await this.send('session/new', { cwd: REPO, mcpServers: [] });
       this.sessionId = sn?.result?.sessionId || sn?.result?.id;
       if (!this.sessionId) throw new Error(JSON.stringify(sn?.error || 'no sessionId').slice(0, 150));
-      // Report the model the session actually resolved — swe-2.1 is preferred;
-      // an unresolvable model id falls back to 'swe' once per process.
-      this.resolvedModel = sn?.result?.model || sn?.result?.modelId || sn?.result?.currentModel
-        || sn?.result?.configOptions?.model || sn?.result?.configOptions?.modelId
+      const configOptions = Array.isArray(sn?.result?.configOptions) ? sn.result.configOptions : [];
+      const modelOption = configOptions.find((option) => option?.id === 'model');
+      const selectedModel = modelOption?.currentValue;
+      const legacyModel = sn?.result?.model || sn?.result?.modelId || sn?.result?.currentModel
+        || (typeof sn?.result?.configOptions?.model === 'string' ? sn.result.configOptions.model : null)
+        || sn?.result?.configOptions?.modelId
         || (Array.isArray(sn?.result?.models) ? sn.result.models.find((m) => m.current || m.selected)?.modelId : null)
-        || this.model;
-      emit({ stage: 'devin_session', ok: true, detail: `acp session ${this.sessionId} — model ${this.resolvedModel}${this.resolvedModel !== this.model ? ` (requested ${this.model})` : ''}` });
-      if (this.model !== MODEL_FALLBACK && this.resolvedModel && this.resolvedModel !== this.model) {
-        this.model = MODEL_FALLBACK;
-        emit({ stage: 'devin_session', ok: true, detail: `model '${this.resolvedModel}' ≠ '${MODEL}' — next session requests '${MODEL_FALLBACK}'` });
+        || requested;
+      this.resolvedModel = selectedModel || legacyModel;
+      const modelChoices = modelOption?.options || modelOption?.values || [];
+      this.model_name = modelChoices.find((option) => option?.value === this.resolvedModel || option?.id === this.resolvedModel)?.name
+        || sn?.result?.modelName || sn?.result?.model_name || null;
+      if (this.resolvedModel !== requested) {
+        modelMismatchUntil.set(requested, Date.now() + 5 * 60 * 1000);
+        emit({ stage: 'devin_model_mismatch', ok: false, detail: `requested '${requested}' but session resolved '${this.resolvedModel}'${this.model_name ? ` (${this.model_name})` : ''}; retrying after 5 minutes` });
+        const mismatched = this.child;
+        this.child = null;
+        this.sessionId = null;
+        try { mismatched?.kill('SIGKILL'); } catch {}
+        return false;
       }
+      emit({ stage: 'devin_session', ok: true, detail: `acp session ${this.sessionId} — model ${this.resolvedModel}${this.model_name ? ` (${this.model_name})` : ''}` });
       // ask mode: text-only replies — no tool detours during extraction
       await this.send('session/set_mode', { sessionId: this.sessionId, modeId: 'ask' }).catch(() => {});
       return true;
@@ -366,7 +396,7 @@ async function runBatchClaimed(w) {
         // inside the out file — consumers read it back via outputFor().meta.
         const unit = units.find((u) => String(u.id) === uid);
         if (!unit) continue; // lane-isolated batches must never materialize outputs for unclaimed work
-        const file = unit?.meta ? { __meta: unit.meta, output: res.output } : res.output;
+        const file = { __meta: unit?.meta || null, __model: w.resolvedModel, __model_name: w.model_name, output: res.output };
         try { writeFileSync(join(OUT, `${uid}.json`), JSON.stringify(file)); produced += 1; seenIds.add(uid); } catch {}
         archiveUnit(w.sessionId, { unit: uid, kind: 'output', output: res.output });
       }
@@ -390,14 +420,14 @@ async function runBatchClaimed(w) {
 export function acpInfo() {
   const w = workers.find((x) => x.resolvedModel) || workers[0];
   return {
-    queue: QUEUE_NAME, sessions: workers.length, target: sessionTarget, model: w?.resolvedModel || MODEL,
+    queue: QUEUE_NAME, sessions: workers.length, target: sessionTarget, model: w?.resolvedModel || null, model_name: w?.model_name || null,
     busy: workers.filter((x) => x.busy).length, alive: workers.filter((x) => x.child && !x.child.killed).length,
     // Per-session rows for the dashboard's live panel.
     detail: workers.map((x, i) => ({
       i, busy: x.busy, alive: Boolean(x.child && !x.child.killed),
       units: x.currentUnits || [], since: x.since || null,
       partial: x.busy ? String(x.reply || '').slice(-300) : null,
-      model: x.resolvedModel || null,
+      model: x.resolvedModel || null, model_name: x.model_name || null,
     })),
   };
 }
