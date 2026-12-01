@@ -1078,7 +1078,11 @@ export default function PermitSetupWizard({
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent hideClose aria-describedby={undefined} className="max-h-[94vh] max-w-[96vw] overflow-y-auto border-slate-300 bg-white p-5 shadow-2xl sm:max-w-[92vw] sm:p-6 lg:max-w-[1150px] 2xl:max-w-[1320px] [&_input:not([type=checkbox])]:border-slate-400 [&_input:not([type=checkbox])]:bg-white [&_textarea]:border-slate-500 [&_[role=combobox]]:border-slate-400 [&_:focus-visible]:outline [&_:focus-visible]:outline-2 [&_:focus-visible]:outline-sky-800 [&_button]:capitalize [&_label]:capitalize [&_h4]:capitalize">
+      <DialogContent hideClose aria-describedby={undefined}
+        onInteractOutside={(e) => e.preventDefault()}
+        onPointerDownOutside={(e) => e.preventDefault()}
+        onEscapeKeyDown={(e) => e.preventDefault()}
+        className="max-h-[94vh] max-w-[96vw] overflow-y-auto border-slate-300 bg-white p-5 shadow-2xl sm:max-w-[92vw] sm:p-6 lg:max-w-[1150px] 2xl:max-w-[1320px] [&_input:not([type=checkbox])]:border-slate-400 [&_input:not([type=checkbox])]:bg-white [&_textarea]:border-slate-500 [&_[role=combobox]]:border-slate-400 [&_:focus-visible]:outline [&_:focus-visible]:outline-2 [&_:focus-visible]:outline-sky-800 [&_button]:capitalize [&_label]:capitalize [&_h4]:capitalize">
         <DialogHeader className="rounded-xl border border-slate-200 bg-white px-4 py-3">
           <DialogTitle className="flex items-center gap-2.5 text-base font-bold text-slate-900">
             <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-slate-100 ring-1 ring-slate-200">
