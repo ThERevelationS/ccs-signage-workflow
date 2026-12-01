@@ -1,0 +1,293 @@
+{
+  "version": "2026-12-01",
+  "author": "Brett Heinlein's permit-server lead agent, per Brett 2026-12-01",
+  "workload": "Single-turn, text-only 'ask' prompts at high volume: permit-authority evidence judging, verbatim quote extraction, record audits. Every answer is re-checked in code, so accuracy per dollar matters most; long tool-using sessions are not used.",
+  "variant_rules": {
+    "max_output_usd_per_m": 25,
+    "drop_paid_lightning_when_non_lightning_exists": true,
+    "drop_priority_variants": true,
+    "unknown_families": "new_not_reviewed"
+  },
+  "tiers": [
+    {
+      "id": "free",
+      "label": "Free",
+      "note": "No per-token cost."
+    },
+    {
+      "id": "budget",
+      "label": "Budget",
+      "note": "Up to $1 per 1M output tokens."
+    },
+    {
+      "id": "standard",
+      "label": "Standard",
+      "note": "$1–$10 per 1M output tokens."
+    },
+    {
+      "id": "premium",
+      "label": "Premium",
+      "note": "$10–$25 per 1M output tokens. Use deliberately; confirm before applying."
+    }
+  ],
+  "families": {
+    "swe-2-flash": {
+      "keep": true,
+      "tier": "free",
+      "maker": "Cognition",
+      "summary": "Cognition's fast SWE-2 variant. The Medium/High/Max efforts are free; the paid Ultrafast variants are hidden. Current fleet default."
+    },
+    "swe-2.1": {
+      "keep": true,
+      "tier": "free",
+      "maker": "Cognition",
+      "summary": "Cognition's SWE-2.1. Low through Max efforts are free; the paid Ultrafast variants are hidden. The fleet ran SWE-2.1 Medium before 2026-12-01."
+    },
+    "gpt-6-luna": {
+      "keep": true,
+      "tier": "budget",
+      "maker": "OpenAI",
+      "summary": "Lowest-priced tier of OpenAI's GPT-6 family ($0.10–0.20 in / $0.50–1.00 out per 1M), 1M context."
+    },
+    "claude-haiku-5.5": {
+      "keep": true,
+      "tier": "budget",
+      "maker": "Anthropic",
+      "summary": "Anthropic's small, low-cost Claude tier ($0.10 in / $0.50 out per 1M), 1M context."
+    },
+    "glm-5.3-flash": {
+      "keep": true,
+      "tier": "budget",
+      "maker": "Zhipu AI (Z.ai)",
+      "summary": "Low-cost Flash tier of GLM-5.3 ($0.15 in / $0.50 out per 1M), 1M context."
+    },
+    "nemotron-3.5-super": {
+      "keep": true,
+      "tier": "budget",
+      "maker": "NVIDIA",
+      "summary": "NVIDIA Nemotron 3.5 Super ($0.20 in / $0.50 out per 1M), ~1M context."
+    },
+    "deepseek-v4.1-flash": {
+      "keep": true,
+      "tier": "budget",
+      "maker": "DeepSeek",
+      "summary": "DeepSeek V4.1 Flash ($0.22 in / $0.66 out per 1M), ~1M context; replaces V4 Flash."
+    },
+    "gemini-3.8-flash": {
+      "keep": true,
+      "tier": "standard",
+      "maker": "Google",
+      "summary": "Newest Gemini Flash ($0.75 in / $3.75 out per 1M), ~1M context; cheaper than the older 3.5/3.6 Flash it replaces."
+    },
+    "swe-2": {
+      "keep": true,
+      "tier": "standard",
+      "maker": "Cognition",
+      "summary": "Cognition's paid SWE-2 ($0.50 in / $2.50 out per 1M at Medium/High/Max); Ultrafast variants hidden."
+    },
+    "deepseek-v4-pro": {
+      "keep": true,
+      "tier": "standard",
+      "maker": "DeepSeek",
+      "summary": "DeepSeek's larger V4 Pro ($1.32 in / $3.96 out per 1M), ~1M context."
+    },
+    "glm-5.3": {
+      "keep": true,
+      "tier": "standard",
+      "maker": "Zhipu AI (Z.ai)",
+      "summary": "Full GLM-5.3 ($1.40 in / $4.40 out per 1M), ~1M context; replaces GLM-5.2."
+    },
+    "gpt-6.1-terra": {
+      "keep": true,
+      "tier": "standard",
+      "maker": "OpenAI",
+      "summary": "Mid-priced GPT-6.1 tier ($1–2 in / $5–10 out per 1M), 1M context."
+    },
+    "claude-sonnet-5.5": {
+      "keep": true,
+      "tier": "standard",
+      "maker": "Anthropic",
+      "summary": "Anthropic's mid tier Claude ($2 in / $10 out per 1M), 1M context; replaces Sonnet 4.6 and 5."
+    },
+    "kimi-k3.1-pro": {
+      "keep": true,
+      "tier": "standard",
+      "maker": "Moonshot AI",
+      "summary": "Kimi K3.1 Pro ($2 in / $10 out per 1M), ~1M context; replaces K2.6/K2.7/K3."
+    },
+    "claude-opus-5.5": {
+      "keep": true,
+      "tier": "premium",
+      "maker": "Anthropic",
+      "summary": "Anthropic's top Claude tier. Only variants at or under $25 per 1M output are listed."
+    },
+    "gpt-6.2-sol": {
+      "keep": true,
+      "tier": "premium",
+      "maker": "OpenAI",
+      "summary": "Newest GPT Sol tier ($2–4 in / $10–20 out per 1M), ~1M context; replaces GPT-6 Sol and 6.1 Sol."
+    },
+    "gemini-4-carbon": {
+      "keep": true,
+      "tier": "premium",
+      "maker": "Google",
+      "summary": "Gemini 4 Carbon ($4 in / $20 out per 1M), ~1M context."
+    },
+    "gpt-6-astra": {
+      "keep": false,
+      "reason": "Too expensive ($50–100 per 1M output). Removed per Brett."
+    },
+    "gpt-6.2-astra": {
+      "keep": false,
+      "reason": "Too expensive ($40–80 per 1M output). Removed per Brett."
+    },
+    "claude-fable-5": {
+      "keep": false,
+      "reason": "Too expensive ($50 per 1M output). Removed per Brett."
+    },
+    "claude-fable-5.1": {
+      "keep": false,
+      "reason": "Too expensive ($50 per 1M output). Removed per Brett."
+    },
+    "claude-fable-5.2": {
+      "keep": false,
+      "reason": "Too expensive ($40–80 per 1M output). Removed per Brett."
+    },
+    "gpt-5.5": {
+      "keep": false,
+      "reason": "Too expensive ($30–75 per 1M output) and superseded by GPT-6.x."
+    },
+    "gpt-5.6-sol": {
+      "keep": false,
+      "reason": "Too expensive ($30–60 per 1M output) and superseded by GPT-6.2 Sol."
+    },
+    "fusion": {
+      "keep": false,
+      "reason": "Lead+sidekick pairing built for long tool-using coding sessions; no benefit for single-turn ask prompts."
+    },
+    "adaptive": {
+      "keep": false,
+      "reason": "Router that picks the model per request, so cost per call is unpredictable for an unattended fleet."
+    },
+    "claude-opus-4.6": {
+      "keep": false,
+      "reason": "Superseded by Claude Opus 5.5."
+    },
+    "claude-opus-4.7": {
+      "keep": false,
+      "reason": "Superseded by Claude Opus 5.5."
+    },
+    "claude-opus-4.8": {
+      "keep": false,
+      "reason": "Superseded by Claude Opus 5.5."
+    },
+    "claude-opus-5": {
+      "keep": false,
+      "reason": "Superseded by Claude Opus 5.5."
+    },
+    "claude-sonnet-4.6": {
+      "keep": false,
+      "reason": "Superseded by Claude Sonnet 5.5 (which is also cheaper)."
+    },
+    "claude-sonnet-5": {
+      "keep": false,
+      "reason": "Superseded by Claude Sonnet 5.5 at the same price."
+    },
+    "gemini-3.5-flash": {
+      "keep": false,
+      "reason": "Superseded by Gemini 3.8 Flash (cheaper)."
+    },
+    "gemini-3.6-flash": {
+      "keep": false,
+      "reason": "Superseded by Gemini 3.8 Flash (cheaper)."
+    },
+    "gemini-3.7-flash": {
+      "keep": false,
+      "reason": "Superseded by Gemini 3.8 Flash at the same price."
+    },
+    "gpt-5.4": {
+      "keep": false,
+      "reason": "Superseded by GPT-6.x."
+    },
+    "gpt-5.4-mini": {
+      "keep": false,
+      "reason": "Superseded by GPT-6 Luna (cheaper)."
+    },
+    "gpt-5.6-terra": {
+      "keep": false,
+      "reason": "Superseded by GPT-6.1 Terra (cheaper)."
+    },
+    "gpt-5.6-luna": {
+      "keep": false,
+      "reason": "Superseded by GPT-6 Luna (cheaper)."
+    },
+    "gpt-6-sol": {
+      "keep": false,
+      "reason": "Superseded by GPT-6.2 Sol at the same price."
+    },
+    "gpt-6.1-sol": {
+      "keep": false,
+      "reason": "Superseded by GPT-6.2 Sol at the same price."
+    },
+    "kimi-k2.6": {
+      "keep": false,
+      "reason": "Superseded by Kimi K3.1 Pro."
+    },
+    "kimi-k2.7": {
+      "keep": false,
+      "reason": "Superseded by Kimi K3.1 Pro."
+    },
+    "kimi-k3": {
+      "keep": false,
+      "reason": "Superseded by Kimi K3.1 Pro (cheaper)."
+    },
+    "glm-5.2": {
+      "keep": false,
+      "reason": "Superseded by GLM-5.3 at the same price."
+    },
+    "deepseek-v4-flash": {
+      "keep": false,
+      "reason": "Superseded by DeepSeek V4.1 Flash."
+    },
+    "swe-1.6": {
+      "keep": false,
+      "reason": "Superseded by the free SWE-2 Flash / SWE-2.1."
+    },
+    "swe-1.7": {
+      "keep": false,
+      "reason": "Superseded by the free SWE-2 Flash / SWE-2.1."
+    },
+    "grok-4.6": {
+      "keep": false,
+      "reason": "No clear role for this workload; removed until a benchmark shows otherwise."
+    },
+    "grok-4.7": {
+      "keep": false,
+      "reason": "No clear role for this workload; removed until a benchmark shows otherwise."
+    },
+    "muse-wonder": {
+      "keep": false,
+      "reason": "No clear role for this workload; removed until a benchmark shows otherwise."
+    },
+    "gemini-4-argon": {
+      "keep": false,
+      "reason": "Overlaps Gemini 4 Carbon at the same price; removed until a benchmark shows otherwise."
+    },
+    "gemini-4-hydrogen": {
+      "keep": false,
+      "reason": "Overlaps Gemini 3.8 Flash at a higher price; removed until a benchmark shows otherwise."
+    },
+    "gemini-4-neon": {
+      "keep": false,
+      "reason": "Overlaps Gemini 3.8 Flash / 4 Carbon; removed until a benchmark shows otherwise."
+    },
+    "nemotron-3-ultra": {
+      "keep": false,
+      "reason": "Older Nemotron; Nemotron 3.5 Super is cheaper."
+    },
+    "nemotron-3.5-lightning": {
+      "keep": false,
+      "reason": "Smallest Nemotron; too weak a fit for evidence judging; removed until a benchmark shows otherwise."
+    }
+  }
+}

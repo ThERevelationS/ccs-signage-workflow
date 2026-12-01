@@ -242,3 +242,200 @@ KY only, don't add any others for now**. Scan efficiency work comes first.
 - True Windows service (runs before sign-in) needs a service account with a password; the default is a sign-in Host in your session.
 - Pilot state when expansion starts (proposed: Indiana).
 - Verification share of fleet lanes during expansion (proposed: 50%).
+
+---
+
+## Phase 7 — App v2: design, speed, settings, models, 50 improvements (Brett 2026-12-01)
+
+Brett: "Make the UI nicer looking… animations, clean glass looks, professional
+colors… scales to 2K, 4K and vertical 1080p. Improve the background running…
+all the settings on one page… make sure all the buttons actually work… improve
+the AI model selection… purge the extremely expensive and useless models…
+come up with 50 improvements and implement them."
+
+### Design direction (decided)
+- WPF on .NET 10 with the built-in **Fluent theme** (`ThemeMode`) and the
+  Windows 11 **Mica/Acrylic** system backdrop (DWM). The "glass" look comes from
+  the OS compositor, so there's no WebView and no third-party UI kit.
+- Palette: deep slate surfaces, one indigo accent, teal = healthy, amber =
+  attention, rose = error; WCAG AA contrast for all text (Brett: "hard to read").
+  Segoe UI Variable, a 4-step type scale, 8 px spacing grid, 12 px corner radius.
+- Motion: 150–250 ms ease-out for page transitions, card hover lift, number
+  tweening on counters, skeleton shimmer while loading. All motion obeys
+  Windows "Animation effects" off.
+- Scaling: Per-Monitor DPI v2 manifest (sharp on 2K/4K, correct when dragged
+  between monitors); responsive layout with breakpoints. Wide (≥1600 px):
+  nav rail + 3-column cards. Medium: 2 columns. **Portrait 1080 (≤1100 px
+  wide): 1 column, icon-only rail, sticky header.** Font size follows Windows
+  text scaling.
+
+### AI model list policy (decided)
+Workload: the fleet sends single-turn, text-only "ask" prompts (evidence
+judging, quote extraction, record audits) at high volume. Every answer is
+re-checked in code, so accuracy per dollar is what matters.
+- **Removed:**
+  - Everything Brett named as too expensive: all Astra (GPT-6 Astra, GPT-6.2
+    Astra; $40–100/1M output) and all Fable (Claude Fable 5, 5.1, 5.2;
+    $40–80/1M output).
+  - Any other variant above $25/1M output (GPT-5.5, GPT-5.6 Sol, top-effort
+    Opus 5/5.5 variants, …).
+  - **Fusion** (477 lead+sidekick combinations built for long tool-using
+    coding sessions; pointless for single-turn ask prompts).
+  - **Adaptive** (a router, so cost per call is unpredictable).
+  - Paid "Ultrafast/lightning" variants where a free or cheaper normal
+    variant exists.
+  - **Superseded versions** where a newer version of the same family exists
+    at the same or lower price: Opus 4.6/4.7/4.8/5, Sonnet 4.6/5, Gemini
+    3.5/3.6/3.7 Flash, GPT-5.4/5.4 Mini/5.6 Terra/5.6 Luna/6 Sol/6.1 Sol,
+    Kimi K2.6/K2.7/K3, GLM-5.2, DeepSeek V4 Flash, SWE-1.6/1.7.
+  - Families with no clear role here (Grok 4.6/4.7, Muse Wonder, Gemini 4
+    Argon/Hydrogen/Neon, Nemotron 3 Ultra, Nemotron 3.5 Lightning) are
+    removed until a benchmark shows they earn a place.
+- **Kept (curated) by tier:**
+  - Free: SWE-2 Flash, SWE-2.1.
+  - Budget (≤ $1/1M output): GPT-6 Luna, Claude Haiku 5.5, GLM-5.3 Flash,
+    Nemotron 3.5 Super, DeepSeek V4.1 Flash.
+  - Standard ($1–10): Gemini 3.8 Flash, SWE-2, DeepSeek V4 Pro, GLM-5.3,
+    GPT-6.1 Terra, Claude Sonnet 5.5, Kimi K3.1 Pro.
+  - Premium ($10–25, shown with a cost warning): Claude Opus 5.5 (≤ $25
+    variants), GPT-6.2 Sol, Gemini 4 Carbon.
+- The curation lives in one authored file, `scripts/lib/model-catalog.json`
+  (keep/remove plus reason per family), and is applied on top of the live
+  `devin models` list. A new family Devin adds shows up under **"New — not
+  reviewed"**, never silently in the main list.
+- **Selector UX:** one **Model** dropdown (family, grouped by tier) and an
+  **Effort** control under it (only the efforts that family really has),
+  then an explanation card.
+- **Explanations are facts plus measurements, not marketing:** maker and
+  tier within its family, price per 1M (input / cached / output), context
+  size, efforts, image support, and **measured results on Brett's permit
+  workload**: accuracy on the 40-case judge holdout + fixture
+  (`scripts/judge-regression.mjs`, isolated queue, no verdicts written),
+  median seconds per unit, and estimated cost per 1,000 judgments. A model
+  that hasn't been benchmarked says so.
+- Benchmark budget: free models run without asking. Paid budget models run
+  only with Brett's OK, at a hard cap per run.
+
+### The 50 items
+
+**A. Look and feel (1–10)**
+1. Fluent theme with a Mica backdrop, dark professional palette, AA contrast.
+2. Nav rail with icons and labels (Overview, Workers, AI, Coverage, Activity,
+   Settings), collapsible.
+3. Responsive breakpoints: 3/2/1-column card grids; portrait-1080 layout.
+4. Per-Monitor DPI v2 plus text-scaling support; crisp vector icons
+   (Segoe Fluent Icons).
+5. Animated page transitions and card hover lift; respects reduced motion.
+6. Live number tweening on counters (verified offices, memory, workers).
+7. Skeleton loaders instead of blank panels; no layout jump when data
+   arrives.
+8. Status color system used everywhere (one legend: healthy, attention,
+   error, paused).
+9. Header health strip: state, guard level, memory, AI model, verification
+   rate, always visible.
+10. Toast notifications inside the app (not only tray balloons), stacking,
+    auto-dismiss, click to jump.
+
+**B. Overview and insight (11–18)**
+11. Verification progress hero: verified / total offices, ring chart, ETA,
+    rate per hour trend.
+12. 24 h charts: promotions per hour, memory, fleet RSS, CPU (lightweight
+    custom drawing).
+13. Per-state cards (OH, KY): jurisdictions, offices, verified %, gap
+    reasons top 3.
+14. Gap-reason breakdown with drill-down to the affected jurisdictions list.
+15. "What changed today" digest: promotions, demotions, new needs-review,
+    errors.
+16. Outbox depth and flush-rate gauge with backlog ETA.
+17. AI sessions panel: live sessions, model, units/hour, failures, est.
+    spend today.
+18. One-click "Copy status report" (plain-text summary for email/Teams).
+
+**C. Workers (19–24)**
+19. Worker grid with sort/filter/search, grouped by role, sticky header.
+20. Row detail drawer: last 50 events for that worker, restarts, RSS
+    sparkline, current item.
+21. Per-worker actions that work and confirm visibly: start, stop, restart
+    (with a progress state, then the result).
+22. Crash-loop banner with "clear and retry" and a link to the error log
+    excerpt.
+23. Researcher scaling control (auto/manual, max), shown with the guard's
+    current cap.
+24. Bulk actions: pause all researchers, restart AI workers.
+
+**D. Background running: faster, safer (25–32)**
+25. **Kernel-enforced memory cap:** the Host runs the controller in a
+    Windows Job Object with a memory limit (fleet budget + headroom), so
+    Windows stops runaway memory before the PC does.
+26. Instant low-memory signal (`CreateMemoryResourceNotification`) wakes the
+    guard immediately instead of waiting for the next tick.
+27. Guard tick 3 s → 1 s, with a trend predictor (rate of decline); throttle
+    before the threshold, not after.
+28. Workers run at Below-Normal priority with Windows **EcoQoS** (efficiency
+    mode) and low I/O priority, so the desktop stays responsive under full
+    load.
+29. CPU headroom rule: the fleet never uses the last 2 logical cores
+    (affinity mask), so the UI and other apps always have CPU.
+30. Graceful degradation ladder shown in the app: normal → throttled →
+    researchers paused → emergency. Each step is visible and logged.
+31. "Foreground mode": when Brett is actively using the PC (input in the
+    last N minutes) the fleet budget drops automatically; it rises again
+    when the PC is idle.
+32. Host health watchdog: if the controller API stops answering for 30 s
+    while its process is alive, the Host restarts it (hung, not just dead).
+
+**E. Settings: one page (33–37)**
+33. A single Settings page, sectioned and searchable: General · Performance &
+    safety · Workers · AI · Verification & audit · Coverage · Notifications ·
+    Advanced.
+34. Every existing knob consolidated there: limits (reserve, fleet budget),
+    researchers, verification/expansion/promote-hold, AI model + sessions,
+    audit settings, extract settings, coverage, repo/node path, start at
+    sign-in, keep-awake, theme, notification rules.
+35. Plain-language label plus one-line help per setting, sensible units,
+    validated ranges, "changed from default" marker, reset per section.
+36. Apply/Cancel with a diff preview ("you are changing 3 settings"),
+    immediate feedback, and rollback if the controller rejects a value.
+37. Settings export/import (JSON) and a change history list (who/when/what).
+
+**F. AI models (38–42)**
+38. Curated model catalog and policy (above), applied to the live list.
+39. Model dropdown + Effort control + explanation card with measured
+    results.
+40. Model benchmark runner inside the app (free models one click; paid ones
+    ask for approval, with a cost cap).
+41. Spend tracker: estimated tokens and cost per day per worker; daily
+    budget with an auto-switch to the free model when exceeded.
+42. Per-worker model override (e.g. judge on a stronger model, audit on a
+    free one), defaulting to the global model.
+
+**G. Reliability and quality (43–47)**
+43. **Button audit test:** UI Automation clicks every button and menu item
+    against a mock controller and asserts the expected API call and visible
+    response. Lives in `desktop/test`.
+44. Every action shows pending → success/failure state; no silent buttons;
+    disabled buttons explain why (tooltip).
+45. API client resilience: timeouts, retry with backoff for reads, never
+    retry non-idempotent writes, offline banner with auto-reconnect.
+46. Crash reporting: unhandled UI exceptions are logged to
+    `%LOCALAPPDATA%\CCS Permit Server\logs`, and the app shows a recover
+    dialog instead of vanishing.
+47. Memory budget for the app itself (target well under the browser tab it
+    replaces), measured in the button-audit run.
+
+**H. Convenience (48–50)**
+48. Command palette (Ctrl+K): jump to any page, worker, setting or action.
+49. Keyboard shortcuts plus a tray quick menu with live mini-status.
+50. Auto-update from the repo build: the app detects a newer
+    `desktop/dist` installer after `git pull` + build and offers a one-click
+    upgrade.
+
+### Waves
+- **W1 (foundation):** finish the Host-lifetime + memory fixes in flight,
+  then 1–4, 8, 33–36, 43–45 (theme, layout, settings page, button audit).
+- **W2 (background safety):** 25–32.
+- **W3 (models):** 38–42 (catalog file authored by the lead; benchmark free
+  models first).
+- **W4 (insight + polish):** 5–7, 9–24, 37, 46–50.
+Each wave: build, button audit, screenshots at 2560×1440, 3840×2160 @150%,
+and 1080×1920 portrait, memory numbers, commit.
