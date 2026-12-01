@@ -7,9 +7,12 @@
     <Nullable>enable</Nullable>
     <AssemblyName>CCS Permit Server</AssemblyName>
     <ApplicationIcon>..\Assets\CcsPermitServer.ico</ApplicationIcon>
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
+    <ServerGarbageCollector>false</ServerGarbageCollector>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\Core\CcsPermitServer.Core.csproj" />
     <Content Include="..\Assets\CcsPermitServer.ico" Link="CcsPermitServer.ico" CopyToOutputDirectory="PreserveNewest" />
+    <RuntimeHostConfigurationOption Include="System.GC.ConserveMemory" Value="7" />
   </ItemGroup>
 </Project>

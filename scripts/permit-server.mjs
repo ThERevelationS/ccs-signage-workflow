@@ -23,6 +23,9 @@ import { listDevinModels, findModelInFamilies, validateModelSelection } from './
 import { COVERAGE_AREAS, defaultCoverageState, validateCoverageUpdate } from './lib/coverage-areas.mjs';
 import { readEventTail } from './lib/event-tail.mjs';
 
+process.stdout.on('error', () => {});
+process.stderr.on('error', () => {});
+
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const LOCK_FILE = path.join(AUDIT, 'permit-server.lock');
 const COVERAGE_FILE = path.join(AUDIT, 'coverage.json');

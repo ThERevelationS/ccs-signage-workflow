@@ -27,7 +27,6 @@ internal sealed class HostContext : ApplicationContext
     private readonly CancellationTokenSource _pipeStop = new();
     private readonly Queue<DateTime> _restartTimes = new();
     private readonly HashSet<string> _crashLoops = new(StringComparer.OrdinalIgnoreCase);
-    private readonly object _logLock = new();
     private Process? _controller;
     private DateTime? _restartAt;
     private DateTime? _healthySince;
@@ -320,19 +319,15 @@ internal sealed class HostContext : ApplicationContext
             Directory.CreateDirectory(audit);
             var psi = new ProcessStartInfo
             {
-                FileName = _settings.NodePath,
+                FileName = "cmd.exe",
+                Arguments = $"/d /s /c \"\"{_settings.NodePath}\" \"scripts/permit-server.mjs\" >> \".audit-work\\permit-server.out.log\" 2>> \".audit-work\\permit-server.err.log\"\"",
                 WorkingDirectory = repo,
                 UseShellExecute = false,
                 CreateNoWindow = true,
                 WindowStyle = ProcessWindowStyle.Hidden,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
             };
-            psi.ArgumentList.Add("scripts/permit-server.mjs");
             psi.Environment["PERMIT_AUTO_LOGIN"] = "1";
             var process = new Process { StartInfo = psi, EnableRaisingEvents = true };
-            process.OutputDataReceived += (_, e) => AppendLog(Path.Combine(audit, "permit-server.out.log"), e.Data);
-            process.ErrorDataReceived += (_, e) => AppendLog(Path.Combine(audit, "permit-server.err.log"), e.Data);
             process.Exited += (_, _) =>
             {
                 if (_disposed) return;
@@ -346,8 +341,6 @@ internal sealed class HostContext : ApplicationContext
                 Notify("Permit server not started", "Windows did not start the Node controller.");
                 return;
             }
-            process.BeginOutputReadLine();
-            process.BeginErrorReadLine();
             _controller = process;
         }
         catch (Exception ex)
@@ -357,16 +350,6 @@ internal sealed class HostContext : ApplicationContext
             Notify("Permit server not started", ex.Message);
         }
         await Task.CompletedTask;
-    }
-
-    private void AppendLog(string path, string? line)
-    {
-        if (line is null) return;
-        try
-        {
-            lock (_logLock) File.AppendAllText(path, line + Environment.NewLine, Encoding.UTF8);
-        }
-        catch { }
     }
 
     private void OpenApp()

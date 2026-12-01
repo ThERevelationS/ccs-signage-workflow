@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
@@ -23,6 +24,7 @@ public partial class MainWindow : Window
     private readonly ApiClient _api;
     private readonly DispatcherTimer _pollTimer;
     private readonly List<ModelRow> _allModels = [];
+    private readonly ObservableCollection<WorkerRow> _workerRows = [];
     private ControllerStatus? _status;
     private ModelCatalog? _models;
     private CoverageResponse? _coverage;
@@ -32,6 +34,8 @@ public partial class MainWindow : Window
     private bool _online;
     private bool _refreshing;
     private bool _screenshotDone;
+    private DateTime _lastCoverageRefresh;
+    private DateTime _lastEventsRefresh;
 
     public MainWindow()
     {
@@ -44,18 +48,19 @@ public partial class MainWindow : Window
         BuildActivity();
         _pollTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
         _pollTimer.Tick += async (_, _) => await RefreshAsync();
+        StateChanged += (_, _) => UpdatePolling();
+        IsVisibleChanged += (_, _) => UpdatePolling();
         Loaded += async (_, _) =>
         {
+            UpdatePolling();
             await RefreshAsync();
             if (App.ScreenshotMode) await CaptureScreenshotsAsync();
         };
         Closed += (_, _) => { _pollTimer.Stop(); _api.Dispose(); };
-        _pollTimer.Start();
     }
 
     private void BuildOverview()
     {
-        OverviewPanel.Children.Clear();
         var controls = Card();
         var actions = new WrapPanel();
         AddAction(actions, "Start", async () => await RunActionAsync(_api.StartAsync));
@@ -84,6 +89,8 @@ public partial class MainWindow : Window
         memory.Children.Add(CommitText);
         memory.Children.Add(Heading("Available memory · last 30 minutes"));
         Sparkline = new Canvas { Height = 85, Margin = new Thickness(0, 2, 0, 4) };
+        SparklineLine = new Shapes.Polyline { Stroke = AccentBrush(), StrokeThickness = 2 };
+        Sparkline.Children.Add(SparklineLine);
         memory.Children.Add(Sparkline);
         OverviewPanel.Children.Add(memory);
 
@@ -101,10 +108,10 @@ public partial class MainWindow : Window
     private TextBlock? CommitText { get; set; }
     private TextBlock? ProgressText { get; set; }
     private Canvas? Sparkline { get; set; }
+    private Shapes.Polyline? SparklineLine { get; set; }
 
     private void BuildWorkers()
     {
-        WorkersPanel.Children.Clear();
         var card = Card();
         card.Children.Add(Heading("Fleet workers"));
         var actions = new StackPanel { Orientation = Orientation.Horizontal };
@@ -122,6 +129,7 @@ public partial class MainWindow : Window
         AddColumn(WorkersGrid, "RSS MB", nameof(WorkerRow.RssMb), 80);
         AddColumn(WorkersGrid, "Restarts", nameof(WorkerRow.Restarts), 80);
         AddColumn(WorkersGrid, "Last event", nameof(WorkerRow.LastEvent), 430);
+        WorkersGrid.ItemsSource = _workerRows;
         WorkersGrid.SelectionChanged += (_, _) =>
         {
             var row = WorkersGrid.SelectedItem as WorkerRow;
@@ -272,11 +280,22 @@ public partial class MainWindow : Window
     private void VerificationChecked(object sender, RoutedEventArgs e) => _ = SetVerificationAsync(true);
     private void VerificationUnchecked(object sender, RoutedEventArgs e) => _ = SetVerificationAsync(false);
 
-    private async Task RefreshVisibleTabAsync()
+    private async Task RefreshVisibleTabAsync(bool force = false)
     {
-        if (MainTabs.SelectedIndex == 2) await RefreshModelsAsync();
-        else if (MainTabs.SelectedIndex == 3) await RefreshCoverageAsync();
-        else if (MainTabs.SelectedIndex == 4) await RefreshEventsAsync();
+        if (MainTabs.SelectedIndex == 2)
+        {
+            if (_models is null || force) await RefreshModelsAsync();
+        }
+        else if (MainTabs.SelectedIndex == 3)
+        {
+            if (_coverage is null || force || DateTime.UtcNow - _lastCoverageRefresh >= TimeSpan.FromSeconds(30))
+                await RefreshCoverageAsync();
+        }
+        else if (MainTabs.SelectedIndex == 4)
+        {
+            if (_events is null || force || DateTime.UtcNow - _lastEventsRefresh >= TimeSpan.FromSeconds(10))
+                await RefreshEventsAsync();
+        }
     }
 
     private async Task RefreshModelsAsync(bool force = false)
@@ -325,6 +344,7 @@ public partial class MainWindow : Window
         try
         {
             await _api.SelectModelAsync(_selectedModel.Id, confirmPaid: paid);
+            _models = null;
             await RefreshAsync();
         }
         catch (Exception ex) { MessageBox.Show(ex.Message, "Could not change model", MessageBoxButton.OK, MessageBoxImage.Error); }
@@ -333,7 +353,12 @@ public partial class MainWindow : Window
     private async Task RefreshCoverageAsync()
     {
         if (!_online) return;
-        try { _coverage = await _api.GetCoverageAsync(); RenderCoverage(); }
+        try
+        {
+            _coverage = await _api.GetCoverageAsync();
+            _lastCoverageRefresh = DateTime.UtcNow;
+            RenderCoverage();
+        }
         catch (Exception ex) { FooterText.Text = $"Coverage unavailable: {ex.Message}"; }
     }
 
@@ -406,6 +431,7 @@ public partial class MainWindow : Window
         try
         {
             _events = await _api.GetEventsAsync(200);
+            _lastEventsRefresh = DateTime.UtcNow;
             ActivityGrid.ItemsSource = (_events.Events ?? []).Reverse().Select(e => new EventRow(
                 e.T is long time ? DateTimeOffset.FromUnixTimeMilliseconds(time).ToLocalTime().ToString("g") : "",
                 e.Worker ?? "", e.Stage ?? "", e.Ok?.ToString() ?? "", e.Detail ?? e.Address ?? "")).ToArray();
@@ -434,31 +460,45 @@ public partial class MainWindow : Window
 
     private void DrawSparkline(MemoryHistory[] history)
     {
-        Sparkline!.Children.Clear();
-        Sparkline.UpdateLayout();
+        SparklineLine!.Points.Clear();
         var points = history.Where(h => h.T > DateTimeOffset.UtcNow.AddMinutes(-30).ToUnixTimeMilliseconds() && h.AvailableGb.HasValue).ToArray();
         if (points.Length < 2) return;
-        var width = Math.Max(10, Sparkline.ActualWidth);
+        var width = Math.Max(10, Sparkline!.ActualWidth);
         var height = Math.Max(10, Sparkline.ActualHeight);
         var values = points.Select(p => p.AvailableGb!.Value).ToArray();
         var min = Math.Min(0, values.Min());
         var max = Math.Max(1, values.Max());
-        var line = new Shapes.Polyline { Stroke = AccentBrush(), StrokeThickness = 2 };
         for (var i = 0; i < points.Length; i++)
         {
             var x = (width - 4) * i / (points.Length - 1) + 2;
             var y = height - 4 - (height - 8) * (values[i] - min) / Math.Max(1, max - min);
-            line.Points.Add(new Point(x, y));
+            SparklineLine!.Points.Add(new Point(x, y));
         }
-        Sparkline.Children.Add(line);
     }
 
     private void RenderWorkers()
     {
         if (_status is null) return;
-        WorkersGrid.ItemsSource = (_status.Workers ?? []).Select(w => new WorkerRow(
-            w.Name, w.Group ?? "", w.Status ?? "", w.Pid?.ToString() ?? "—", w.RssMb?.ToString("0") ?? "—",
-            w.Restarts?.ToString() ?? "0", w.LastEvent?.Detail ?? w.CrashError ?? "", w)).ToArray();
+        var workers = _status.Workers ?? [];
+        var incoming = workers.Select(worker => worker.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var existing = _workerRows.ToDictionary(row => row.Name, StringComparer.OrdinalIgnoreCase);
+        foreach (var worker in workers)
+        {
+            if (existing.TryGetValue(worker.Name, out var row))
+            {
+                row.Apply(worker);
+                if (ReferenceEquals(WorkersGrid.SelectedItem, row)) _selectedWorker = worker;
+            }
+            else _workerRows.Add(new WorkerRow(worker));
+        }
+        for (var i = _workerRows.Count - 1; i >= 0; i--)
+        {
+            if (!incoming.Contains(_workerRows[i].Name))
+            {
+                if (ReferenceEquals(WorkersGrid.SelectedItem, _workerRows[i])) _selectedWorker = null;
+                _workerRows.RemoveAt(i);
+            }
+        }
     }
 
     private async Task WorkerActionAsync(string action)
@@ -515,7 +555,21 @@ public partial class MainWindow : Window
     private async void OnSelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (e.Source != MainTabs || !_online) return;
-        await RefreshVisibleTabAsync();
+        await RefreshVisibleTabAsync(force: true);
+    }
+
+    private void UpdatePolling()
+    {
+        if (!IsVisible || WindowState == WindowState.Minimized)
+        {
+            _pollTimer.Stop();
+            return;
+        }
+        if (!_pollTimer.IsEnabled)
+        {
+            _pollTimer.Start();
+            _ = RefreshAsync();
+        }
     }
 
     private async Task CaptureScreenshotsAsync()
@@ -527,7 +581,7 @@ public partial class MainWindow : Window
         for (var i = 0; i < MainTabs.Items.Count; i++)
         {
             MainTabs.SelectedIndex = i;
-            await RefreshVisibleTabAsync();
+            await RefreshVisibleTabAsync(force: true);
             await Dispatcher.InvokeAsync(() => UpdateLayout(), DispatcherPriority.Render);
             await Task.Delay(250);
             SaveScreenshot(Path.Combine(App.ScreenshotDirectory, names[i] + ".png"));
@@ -621,7 +675,37 @@ public partial class MainWindow : Window
         public bool Free { get; } = model.Free;
     }
 
-    private sealed record WorkerRow(string Name, string Group, string Status, string Pid, string RssMb, string Restarts, string LastEvent, WorkerStatus Source);
+    private sealed class WorkerRow : INotifyPropertyChanged
+    {
+        public event PropertyChangedEventHandler? PropertyChanged;
+        public string Name { get; }
+        public string Group { get; private set; } = "";
+        public string Status { get; private set; } = "";
+        public string Pid { get; private set; } = "—";
+        public string RssMb { get; private set; } = "—";
+        public string Restarts { get; private set; } = "0";
+        public string LastEvent { get; private set; } = "";
+        public WorkerStatus Source { get; private set; }
+
+        public WorkerRow(WorkerStatus source)
+        {
+            Name = source.Name;
+            Source = source;
+            Apply(source);
+        }
+
+        public void Apply(WorkerStatus source)
+        {
+            Source = source;
+            Group = source.Group ?? "";
+            Status = source.Status ?? "";
+            Pid = source.Pid?.ToString() ?? "—";
+            RssMb = source.RssMb?.ToString("0") ?? "—";
+            Restarts = source.Restarts?.ToString() ?? "0";
+            LastEvent = source.LastEvent?.Detail ?? source.CrashError ?? "";
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(string.Empty));
+        }
+    }
     private sealed record EventRow(string Time, string Worker, string Stage, string Ok, string Detail);
 
     private sealed class CardBorder : Border
