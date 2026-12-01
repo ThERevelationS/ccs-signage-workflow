@@ -6,6 +6,7 @@ import { inventoryNumberInput, groupInventoryBySupplier } from "@/components/mas
 import { FoundationDimensionInput } from "./foundationFtInEntry";
 import { foundationDimensionFieldMeta } from "./foundationGeometryInputs";
 import { suggestFeasibleFoundationDims } from "./poleCalculator";
+import { FieldLabelText } from "@/components/estimator/experience/FieldLabel";
 
 const amt = (v) => (hasFoundationCostSnapshot(v) ? money(v) : "Not saved");
 const num2 = (v) => (Number.isFinite(v) ? v.toFixed(2) : "Not saved");
@@ -20,14 +21,18 @@ const Field = ({ label, field, ...props }) => (
 // O-093 — dimension fields share the panels' ft/in widget + one metadata
 // source (plain-language label/help/placeholder/unit/signed). Malformed
 // drafts stay verbatim + hinted, never silently coerced.
-const DimField = ({ field, value, onCommit }) => (
-  <FoundationDimensionInput
-    {...foundationDimensionFieldMeta("foundation", field)}
-    data-field={field}
-    value={value ?? ""}
-    onCommit={onCommit}
-  />
-);
+const DimField = ({ field, value, onCommit }) => {
+  const meta = foundationDimensionFieldMeta("foundation", field);
+  return (
+    <FoundationDimensionInput
+      {...meta}
+      label={<FieldLabelText id={`foundation.${field}`} value={value}>{meta.label}</FieldLabelText>}
+      data-field={field}
+      value={value ?? ""}
+      onCommit={onCommit}
+    />
+  );
+};
 
 // O-093 dimensional diagram — a labeled plan + depth section beside the
 // inputs: spread footing shows L×W rectangle, pillar shows Ø circle; the
@@ -208,14 +213,14 @@ export default function FoundationItemCard({ item, index, catalog, onChange, onR
       </div>
 
       <Field
-        label="Description"
+        label={<FieldLabelText id="foundation.description" value={item.description}>Description</FieldLabelText>}
         value={item.description || ""}
         onChange={(e) => set({ description: e.target.value })}
       />
 
       {/* Dimensions */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-3">
-        <Field label="Quantity" type="number" value={item.quantity ?? 1} onChange={numSet("quantity")} />
+        <Field label={<FieldLabelText id="foundation.quantity" value={item.quantity ?? 1} defaultValue={1}>Quantity</FieldLabelText>} type="number" value={item.quantity ?? 1} onChange={numSet("quantity")} />
         {isPillar ? (
           <DimField field="diameter" value={item.diameter} onCommit={(v) => set({ diameter: v })} />
         ) : (
@@ -230,7 +235,7 @@ export default function FoundationItemCard({ item, index, catalog, onChange, onR
           <DimensionDiagram item={item} />
         </div>
         <Field
-          label="Rotation (°)"
+          label={<FieldLabelText id="foundation.rotation_degrees" value={item.rotation_degrees ?? 0} defaultValue={0}>Rotation (°)</FieldLabelText>}
           type="number"
           value={item.rotation_degrees ?? 0}
           onChange={numSet("rotation_degrees")}
@@ -240,14 +245,14 @@ export default function FoundationItemCard({ item, index, catalog, onChange, onR
       {/* Concrete + excavation */}
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 mt-3">
         <Picker
-          label="Concrete"
+          label={<FieldLabelText id="foundation.selected_concrete_id" value={item.selected_concrete_id}>Concrete</FieldLabelText>}
           value={item.selected_concrete_id}
           onChange={(v) => set({ selected_concrete_id: v })}
           options={catalog.concrete}
           placeholder="Use project rate"
         />
         <label className="text-xs text-gray-500">
-          Excavation method
+          <FieldLabelText id="foundation.excavation_method" value={item.excavation_method}>Excavation method</FieldLabelText>
           <select
             value={item.excavation_method || ""}
             onChange={(e) => set({ excavation_method: e.target.value })}
@@ -259,14 +264,14 @@ export default function FoundationItemCard({ item, index, catalog, onChange, onR
           </select>
         </label>
         <Picker
-          label="Forming material"
+          label={<FieldLabelText id="foundation.selected_forming_id" value={item.selected_forming_id}>Forming material</FieldLabelText>}
           value={item.selected_forming_id}
           onChange={(v) => set({ selected_forming_id: v })}
           options={catalog.forming || []}
           placeholder="None"
         />
         <Field
-          label={overrideLabel}
+          label={<FieldLabelText id="foundation.custom_concrete_cost_per_cy" value={item.custom_concrete_cost_per_cy}>{overrideLabel}</FieldLabelText>}
           type="number"
           step="any"
           min="0"
@@ -289,11 +294,11 @@ export default function FoundationItemCard({ item, index, catalog, onChange, onR
 
       {/* Options */}
       <div className="flex flex-wrap gap-4 mt-3 pt-3 border-t border-gray-100">
-        <Check label="Rebar" checked={item.include_rebar} onChange={(v) => set({ include_rebar: v })} />
-        <Check label="Forming" checked={item.include_forming} onChange={(v) => set({ include_forming: v })} />
-        <Check label="Finishing" checked={item.include_finishing} onChange={(v) => set({ include_finishing: v })} />
+        <Check label={<FieldLabelText id="foundation.include_rebar" value={item.include_rebar}>Rebar</FieldLabelText>} checked={item.include_rebar} onChange={(v) => set({ include_rebar: v })} />
+        <Check label={<FieldLabelText id="foundation.include_forming" value={item.include_forming}>Forming</FieldLabelText>} checked={item.include_forming} onChange={(v) => set({ include_forming: v })} />
+        <Check label={<FieldLabelText id="foundation.include_finishing" value={item.include_finishing}>Finishing</FieldLabelText>} checked={item.include_finishing} onChange={(v) => set({ include_finishing: v })} />
         <Check
-          label="This is a new sign location"
+          label={<FieldLabelText id="foundation.is_new_sign_location" value={item.is_new_sign_location}>This is a new sign location</FieldLabelText>}
           checked={item.is_new_sign_location}
           onChange={(v) => set({ is_new_sign_location: v })}
         />
