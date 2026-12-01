@@ -260,6 +260,24 @@ export default function MyAccountPreferences() {
 
       <Card
         icon={ListFilter}
+        title="Estimator"
+        hint="How the estimator opens for you. Guided keeps the surface simple with field help; Pro shows every control."
+      >
+        <Row label="Estimator mode" hint="Default for my role gives admins Pro and everyone else Guided">
+          <select
+            className={selCls}
+            value={prefs?.estimator?.mode || ""}
+            onChange={(e) => patchPrefs({ estimator: { mode: e.target.value } })}
+          >
+            <option value="">Default for my role</option>
+            <option value="guided">Guided</option>
+            <option value="pro">Pro</option>
+          </select>
+        </Row>
+      </Card>
+
+      <Card
+        icon={ListFilter}
         title="Queue Defaults"
         hint="How the Product Queues page opens for you. A shared or bookmarked queue link always wins over these defaults."
       >
