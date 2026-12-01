@@ -11,6 +11,8 @@ import PaintingEstimator from "@/pages/PaintingEstimator";
 import CustomItemsEstimator from "@/pages/CustomItemsEstimator";
 import ReattachPartsModal from "@/components/estimator/builder/ReattachPartsModal";
 import { getDetachedBuilderParts, reattachBuilderParts } from "@/components/estimator/builder/partSync";
+import { BuilderBridgeProvider } from "@/components/estimator/experience/builderBridge";
+import BuilderFrame from "@/components/estimator/experience/BuilderFrame";
 
 const EDITORS = {
   foundation: FoundationEstimator,
@@ -105,7 +107,8 @@ export default function InlineProductEditor({ line, estimateId, expectedEstimate
   }
 
   return (
-    <>
+    <BuilderBridgeProvider>
+      <BuilderFrame line={line} onClose={onClose} />
       {reviewHandled && (
         <Editor
           key={`${line.module_key}:${line.project_id}:${editorVersion}`}
@@ -123,6 +126,6 @@ export default function InlineProductEditor({ line, estimateId, expectedEstimate
         onKeepDetached={keepDetached}
         onReattach={reattachSelected}
       />
-    </>
+    </BuilderBridgeProvider>
   );
 }
