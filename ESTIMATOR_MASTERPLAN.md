@@ -817,11 +817,11 @@ Goal: make the estimator easy for anyone (Guided mode) while keeping full contro
 - [~] `X0-04` **[PARTIAL]** (2026-12-01, `x0-probes.json`) (a) browser InvokeLLM gpt_6_2_sol → 200 "OK" — and it carries NO Authorization header (works anonymously: credit-exposure flagged to Brett). (b) agents: list conversations 200 [], create conversation 401 "User must be authenticated" → EmailGate cannot drive Base44 Agents (X5-08 needs a real auth path or stays NO-GO). (e) PermitLocality.offices[] has `fee_schedule_text`/`fee_schedule_url`/`fee_structured` ({flat, per_sqft, base, per, notes}) + `authority_roles` enum → fee-toggle default = any fee field present. (f) invoicingAction.computeTotals taxes ONLY `taxable:true` lines and `tax_rate` is a FRACTION (taxBase*taxRate) → permit lines need taxable:true + tax_rate = tax_percent/100. (g) FileBridge delivers `file_url` via command_status for normal roots; restricted roots return bytes_b64 → blob URL only (must re-host via UploadFile for file_urls). (c) deferred to X2-07 (needs the gateway); (d) needs Brett to read the Base44 usage page. Probes a–g (browser InvokeLLM under EmailGate, agents under EmailGate, web-grounded price sources, credits/call, PermitLocality fee indicator, invoice tax on taxable lines, FileBridge URL for file_urls).
 
 **X1 — UX cleanup + Guided/Pro shell**
-- [ ] `X1-01` **[OPEN]** Guided/Pro mode (per-user, server prefs; Brett = Pro) + ProOnly/GuidedOnly/FieldHelp.
+- [x] `X1-01` **[DONE]** (2026-12-01, checkpoint `6b0ebf91c5946c773aa270f1`: prefs `estimator.{mode,tourDismissed}` subtree, `estimatorModeModel.resolveEstimatorMode` (admin/is_full_admin→pro), `useEstimatorMode`, ProOnly/GuidedOnly/EstimatorModeToggle in EstimatorBrandBar, My Account select, FieldHelp scaffold; tests test-estimator-mode + test-user-prefs PASS; NOT yet published) Guided/Pro mode (per-user, server prefs; Brett = Pro) + ProOnly/GuidedOnly/FieldHelp.
 - [ ] `X1-02` **[OPEN]** Field help registry (plain labels, what-is-this, typical value, safe-default flag) for all 10 builders' first tab.
 - [ ] `X1-03` **[OPEN]** Shared BuilderFrame (header, status, live total, Done, ⋯ menu, standard issues banner) for all builders when embedded.
-- [ ] `X1-04` **[OPEN]** EstimateDetail decomposition + header ⋯ More actions + Step 3 reorder + History drawer.
-- [ ] `X1-05` **[OPEN]** Deterministic readiness checklist (`estimateReadiness.js` + test).
+- [~] `X1-04` **[PARTIAL]** (2026-12-01, checkpoint `6b0ec28f7426052da8ecd44f`: header ⋯ More actions (link/duplicate/merge/copy products/copy BOM/watch | cancel/trash), dead Refresh button now reloads via extracted `loadEstimate()` with dirty-confirm, subtitle = #/customer/last saved, context strip (opportunity/WO/revision-open/watch/copy errors), History sheet (revision/delivery/activity), Step 3 = Readiness → Summary+Convert → Quote → Acceptance → Pricing details (Pro open) → Import/export (collapsed). REMAINING subunit: `useEstimateWorkspace` hook extraction)  EstimateDetail decomposition + header ⋯ More actions + Step 3 reorder + History drawer.
+- [x] `X1-05` **[DONE]** (2026-12-01, same checkpoint: pure `estimateReadiness.js` 14 checks, `ReadinessChecklist` first in Step 3 (Guided expanded/Pro collapsed), rail badge; test-estimate-readiness PASS; display-only; NOT yet published) Deterministic readiness checklist (`estimateReadiness.js` + test).
 - [ ] `X1-06` **[OPEN]** New estimate flow (Guided essentials, More details, customer-driven defaults).
 - [ ] `X1-07` **[OPEN]** Products step (status chips, 3-path empty state, "What are you selling?" grid, recents).
 - [ ] `X1-08` **[OPEN]** Nav simplification + Settings hub + SalesHome → "My work" from one projected server read.
@@ -875,6 +875,8 @@ Goal: make the estimator easy for anyone (Guided mode) while keeping full contro
 - [ ] `X7-05` **[OPEN]** Master Inventory "Requests (n)" review tab.
 - [ ] `X7-06` **[OPEN]** Notifications.
 - [ ] `X7-07` **[OPEN]** Tests + live ZZ round trip.
+
+**WS-X parking:** `test-estimate-relax.mjs` still fails its last guard — EstimateDetail calls `inventoryAction reserve_for_estimate` on approval (#104, pre-existing) while the relax suite forbids estimate surfaces from touching inventory. Conflicting earlier decisions; resolve under X4-05 (inventory) with Brett.
 
 ### WS-X design spec (binding, from the approved plan 2026-12-01)
 
