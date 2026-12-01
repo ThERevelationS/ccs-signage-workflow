@@ -1,0 +1,64 @@
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
+
+// Builder ⇄ frame bridge (X1-03). InlineProductEditor renders
+// BuilderBridgeProvider + BuilderFrame around the embedded builder; a migrated
+// builder calls useBuilderBridge(spec) once and the frame renders its
+// save/status/menu actions in the shared sticky header.
+//
+// Function fields live in a ref and only primitives are published into
+// provider state — otherwise a new spec object each render would loop
+// setState → render → setState (the update-depth bug class this app has hit).
+
+export const BuilderBridgeContext = createContext(null);
+
+export function BuilderBridgeProvider({ children }) {
+  const [actions, setActions] = useState(null);
+  const register = useRef({
+    set: (a) => setActions(a),
+    clear: () => setActions(null),
+  }).current;
+  const value = useMemo(() => ({ actions, register }), [actions, register]);
+  return (
+    <BuilderBridgeContext.Provider value={value}>
+      {children}
+    </BuilderBridgeContext.Provider>
+  );
+}
+
+// spec = { save: async () => boolean, saving, saveError, total, totalLabel?,
+//          issueCount?, lastSavedAt?, menu?: [{ id, label, onSelect, proOnly?, danger? }] }
+// Returns { bridged } — true only inside an estimate embed (provider present).
+// Standalone builder pages get bridged:false and render exactly as before.
+export function useBuilderBridge(spec) {
+  const ctx = useContext(BuilderBridgeContext);
+  const fns = useRef({ save: null, menu: [] });
+  fns.current.save = spec?.save || null;
+  fns.current.menu = spec?.menu || [];
+
+  const menuKey = (spec?.menu || []).map((m) => `${m.id}|${m.label}|${m.proOnly ? 1 : 0}|${m.danger ? 1 : 0}`).join(";");
+
+  useEffect(() => {
+    if (!ctx) return undefined;
+    const menu = (spec?.menu || []).map((m) => ({
+      id: m.id,
+      label: m.label,
+      proOnly: !!m.proOnly,
+      danger: !!m.danger,
+      onSelect: () => fns.current.menu.find((x) => x.id === m.id)?.onSelect?.(),
+    }));
+    ctx.register.set({
+      save: () => fns.current.save?.(),
+      saving: !!spec?.saving,
+      saveError: spec?.saveError || "",
+      total: spec?.total ?? null,
+      totalLabel: spec?.totalLabel || "Builder cost",
+      issueCount: spec?.issueCount || 0,
+      lastSavedAt: spec?.lastSavedAt || "",
+      menu,
+    });
+    return () => ctx.register.clear();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ctx, spec?.saving, spec?.saveError, spec?.total, spec?.totalLabel, spec?.issueCount, spec?.lastSavedAt, menuKey]);
+
+  return { bridged: !!ctx };
+}
