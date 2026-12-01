@@ -24,6 +24,8 @@ import ReadinessChecklist from "@/components/estimator/ReadinessChecklist";
 import EstimateMoreMenu from "@/components/estimator/workspace/EstimateMoreMenu";
 import EstimateHistoryDrawer from "@/components/estimator/workspace/EstimateHistoryDrawer";
 import { useEstimatorMode } from "@/components/estimator/experience/useEstimatorMode";
+import { registerPaletteActions } from "@/components/estimator/experience/paletteActions";
+import { callActiveBridgeSave } from "@/components/estimator/experience/builderBridge";
 import { formatInUserTz } from "@/components/estimator/userDateDisplay";
 import { acceptedInternalEstimateCost } from "@/components/estimator/customerPricing";
 import { refreshSectionSnapshots } from "@/components/estimator/useSectionSync";
@@ -1196,6 +1198,48 @@ export default function EstimateDetail() {
     }
   };
 
+  // X1-09 — Pro power tools: palette actions + keyboard shortcuts. Handlers are
+  // looked up through a ref so the registrations don't churn every render.
+  const powerFnsRef = useRef({});
+  powerFnsRef.current = {
+    handleSave, setStep, repriceAllProducts, readOnly, saving, activeProduct,
+    openAddGrid: () => { setStep(2); setGridOpen(true); },
+    openHistory: () => setHistoryOpen(true),
+  };
+
+  useEffect(() => registerPaletteActions(`estimate:${estimate?.id || "detail"}`, [
+    { id: "save", label: "Save estimate", hint: "Ctrl+S", run: () => powerFnsRef.current.handleSave?.() },
+    { id: "go-details", label: "Go to Details", hint: "Step 1", run: () => powerFnsRef.current.setStep?.(1) },
+    { id: "go-products", label: "Go to Products", hint: "Step 2", run: () => powerFnsRef.current.setStep?.(2) },
+    { id: "go-pricing", label: "Go to Pricing", hint: "Step 3", run: () => powerFnsRef.current.setStep?.(3) },
+    { id: "reprice", label: "Reprice products", hint: "Held pricing → current", run: () => { if (!powerFnsRef.current.readOnly) powerFnsRef.current.repriceAllProducts?.(); } },
+    { id: "add-product", label: "Add product", hint: "Products step", run: () => powerFnsRef.current.openAddGrid?.() },
+    { id: "history", label: "Estimate history", hint: "Revision drawer", run: () => powerFnsRef.current.openHistory?.() },
+  ]), [estimate?.id]);
+
+  useEffect(() => {
+    const onKey = (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
+        e.preventDefault();
+        const f = powerFnsRef.current;
+        // While a product builder is open, Ctrl+S saves the builder section
+        // through the bridge rather than the estimate record.
+        if (f.activeProduct) { callActiveBridgeSave(); return; }
+        if (f.readOnly || f.saving) return;
+        f.handleSave?.();
+        return;
+      }
+      if (e.altKey && !e.ctrlKey && !e.metaKey && /^[123]$/.test(e.key)) {
+        const t = e.target;
+        if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
+        e.preventDefault();
+        powerFnsRef.current.setStep?.(Number(e.key));
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
   const handleRetryPipelineSync = async () => {
     if (!estimate?.pipeline_sync_pending || saving) return;
     setSaving(true);
@@ -1888,6 +1932,9 @@ export default function EstimateDetail() {
             );
           })}
         </div>
+        {isPro && (
+          <div className="hidden md:block text-[9px] text-gray-400 whitespace-nowrap flex-shrink-0">Ctrl+K · Ctrl+S · Alt+1-3</div>
+        )}
       </div>
     </div>
   );
