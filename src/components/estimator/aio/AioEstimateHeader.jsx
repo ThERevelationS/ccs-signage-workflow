@@ -1,4 +1,4 @@
-import { Layers, Link2, Save, RefreshCw, Copy, GitMerge, PencilLine } from "lucide-react";
+import { Layers, Link2, Save, RefreshCw, Copy, GitMerge, PencilLine, History } from "lucide-react";
 
 export default function AioEstimateHeader({
   status = "draft",
@@ -14,6 +14,9 @@ export default function AioEstimateHeader({
   onDuplicate,
   duplicating = false,
   onMerge,
+  menu = null,
+  onHistory = null,
+  onRefresh = null,
 }) {
   return (
     <div className="bg-white border border-gray-200 rounded-md m-3 px-4 py-3 flex items-center justify-between">
@@ -41,9 +44,12 @@ export default function AioEstimateHeader({
             ${Number(quoteTotal || 0).toFixed(2)}
           </div>
         </div>
-        <button type="button" aria-label="Refresh" title="Refresh" className="w-9 h-9 border border-gray-200 rounded flex items-center justify-center text-gray-500 hover:bg-gray-50">
-          <RefreshCw className="w-4 h-4" aria-hidden="true" />
-        </button>
+        {onRefresh && (
+          <button type="button" onClick={onRefresh} aria-label="Refresh" title="Refresh" className="w-9 h-9 border border-gray-200 rounded flex items-center justify-center text-gray-500 hover:bg-gray-50">
+            <RefreshCw className="w-4 h-4" aria-hidden="true" />
+          </button>
+        )}
+        {!menu && (
         <button
           type="button"
           onClick={() => navigator.clipboard?.writeText(window.location.href)}
@@ -53,7 +59,15 @@ export default function AioEstimateHeader({
         >
           <Link2 className="w-4 h-4" aria-hidden="true" />
         </button>
-        {onMerge && !readOnly && (
+        )}
+        {onHistory && (
+          <button type="button" onClick={onHistory} title="Estimate history" aria-label="Estimate history"
+            className="w-9 h-9 border border-gray-200 rounded flex items-center justify-center text-gray-500 hover:bg-gray-50">
+            <History className="w-4 h-4" aria-hidden="true" />
+          </button>
+        )}
+        {menu}
+        {!menu && onMerge && !readOnly && (
           <button
             type="button"
             onClick={onMerge}
@@ -64,7 +78,7 @@ export default function AioEstimateHeader({
             <GitMerge className="w-4 h-4" aria-hidden="true" />
           </button>
         )}
-        {onDuplicate && (
+        {!menu && onDuplicate && (
           <button type="button"
             onClick={onDuplicate}
             disabled={duplicating}
