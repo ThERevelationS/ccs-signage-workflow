@@ -224,8 +224,8 @@ export default function PermitSpreadsheetRow({
       </div>
 
       {blockers.length > 0 && <ul aria-label="Permit blockers" className="mb-2 border-l-4 border-red-500 bg-red-50 px-3 py-2 text-xs text-red-900">{blockers.map(message => <li key={message}>{message}</li>)}</ul>}
-      <p className="mb-2 text-xs text-slate-600">Owner: {lineItem.assigned_to || "Unassigned"} · Last contacted: {lineItem.office_contacted_date || "Not recorded"} · Next follow-up: {lineItem.next_followup_date || "Not scheduled"}</p>
       <PermitChecklist today={today} line={lineItem} canEdit={isRegistered} onOpen={onOpenStep} />
+      <p className="mb-2 mt-2 text-xs text-slate-600">Owner: {lineItem.assigned_to || "Unassigned"} · Last contacted: {lineItem.office_contacted_date || "Not recorded"} · Next follow-up: {lineItem.next_followup_date || "Not scheduled"}</p>
       <PermitContactDetails lineItem={lineItem} isRegistered={isRegistered} onUpdateField={onUpdateField} />
       <details className="mt-2 rounded border px-3 py-2"><summary className="cursor-pointer text-xs font-semibold text-slate-700">Permit actions &amp; office settings</summary>
         <div className="space-y-2 pt-2">

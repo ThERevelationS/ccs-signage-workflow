@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { Check, ChevronRight } from "lucide-react";
+import { Check, Circle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { getPermitLineRecommendation, isStepComplete } from "./permitQueue";
@@ -8,39 +8,81 @@ const dateTypes = new Set(["submitted_date", "followup_date", "permit_received_d
 const stepName = step => step.name || "Permit step";
 const valueOf = step => step.type === "checkbox" ? !!step.checked : step.value || "";
 
+// The button label belongs to the step it sits under — no hunting for the action.
+const actionLabel = step => step.type === "submitted_date" ? "Record submission"
+  : step.type === "permit_received_date" ? "Record received date"
+    : step.type === "followup_date" ? "Set follow-up date"
+      : step.type === "checkbox" ? "Check off this step"
+        : "Enter value";
+
+const shortActionLabel = step => step.type === "checkbox" ? "Check off" : dateTypes.has(step.type) ? "Add date" : "Enter";
+
+const stepHint = step => step.type === "submitted_date" ? "Records the filing date and starts the submission workflow."
+  : step.type === "permit_received_date" ? "Records when the office issued the permit. This does not close the permit."
+    : step.type === "followup_date" ? `Sets a reminder ${step.followup_interval_days || 14} days after the date you enter. It does not record office contact.`
+      : step.type === "checkbox" ? "Marks this step complete."
+        : "Enter the value for this step.";
+
+const readableDate = value => {
+  const text = String(value || "").trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return text;
+  const parsed = new Date(`${text}T00:00:00`);
+  return Number.isNaN(parsed.getTime())
+    ? text
+    : parsed.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+};
+
+const recordedValue = step => step.type === "checkbox"
+  ? step.checked_date ? readableDate(step.checked_date) : "Done"
+  : readableDate(step.value);
+
 export function PermitChecklist({ line, today, canEdit, onOpen }) {
   const steps = line.steps || [];
-  const open = steps.filter(step => !isStepComplete(step, steps));
-  const done = steps.filter(step => isStepComplete(step, steps));
   const recommendation = getPermitLineRecommendation(line, today);
   const current = recommendation.step;
-  const upcoming = open.filter(step => step !== current);
-  const row = (step, complete) => (
-    <li key={step.id}>
-      <button type="button" disabled={!canEdit} onClick={() => onOpen(line, step)}
-        className="flex min-h-9 w-full items-center gap-2 border-b border-slate-100 px-2 text-left text-sm hover:bg-slate-50 disabled:opacity-80">
-        {complete ? <Check className="h-4 w-4 shrink-0 text-emerald-700" /> : <span aria-hidden className="mx-1 h-2 w-2 shrink-0 rounded-full border border-slate-400" />}
-        <span className="min-w-0 flex-1 break-words">{stepName(step)}</span>
-        {complete && typeof step.value === "string" && <span className="max-w-[42%] truncate text-xs text-slate-600">{step.value}</span>}
-        {canEdit && <ChevronRight className="h-4 w-4 shrink-0 text-slate-400" />}
-      </button>
-    </li>
-  );
-  return <section aria-label="Permit checklist" className="space-y-2">
-    <div className="flex items-baseline justify-between gap-2"><h4 className="font-semibold text-slate-900">Permit checklist</h4>
-      <span className="text-xs text-slate-600">{done.length} of {steps.length} done</span></div>
-    {current && <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border-l-4 border-purple-600 bg-purple-50 px-3 py-2">
-      <div><p className="text-xs font-bold uppercase tracking-wide text-purple-800">Do now</p><p className="break-words font-semibold">{stepName(current)}</p></div>
-      <Button type="button" size="sm" disabled={!canEdit} onClick={() => onOpen(line, current)}>
-        {current.type === "submitted_date" ? "Record submission" : current.type === "checkbox" ? "Check off step" : "Update step"}
-      </Button>
-    </div>}
-    {!current && <div className="rounded-md border-l-4 border-slate-300 bg-slate-50 px-3 py-2">
-      <p className="text-xs font-bold uppercase tracking-wide text-slate-600">{recommendation.key === "waiting" ? "Waiting" : recommendation.key === "completed" ? "Complete" : "Next action"}</p>
+  const doneCount = steps.filter(step => isStepComplete(step, steps)).length;
+  const openStep = step => { if (canEdit) onOpen(line, step); };
+
+  return <section aria-label="Permit workflow" className="space-y-2">
+    <div className="flex items-baseline justify-between gap-2">
+      <h4 className="font-semibold text-slate-900">Permit workflow</h4>
+      <span className="text-xs text-slate-600">{doneCount} of {steps.length} done</span>
+    </div>
+
+    {!current && <div className="rounded-md border-l-4 border-slate-400 bg-slate-100 px-3 py-2">
+      <p className="text-[11px] font-bold uppercase tracking-wide text-slate-600">{recommendation.key === "waiting" ? "Waiting" : recommendation.key === "completed" ? "Complete" : "Next action"}</p>
       <p className="text-sm text-slate-900">{recommendation.nextAction}</p>
     </div>}
-    {!!upcoming.length && <div><h5 className="border-b px-2 py-1 text-xs font-bold uppercase tracking-wide text-slate-600">{current ? "Up next" : "Other checklist steps"}</h5><ul>{upcoming.map(step => row(step, false))}</ul></div>}
-    {!!done.length && <details className="rounded border bg-white"><summary className="cursor-pointer px-2 py-2 text-xs font-semibold text-emerald-800">Done ({done.length})</summary><ul>{done.map(step => row(step, true))}</ul></details>}
+
+    <ol className="space-y-1.5">
+      {steps.map((step, index) => {
+        const complete = isStepComplete(step, steps);
+        if (complete) {
+          return <li key={step.id} className="flex items-start gap-2 rounded border border-emerald-200 bg-emerald-50/70 px-2.5 py-1.5">
+            <Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" />
+            <span className="min-w-0 flex-1">
+              <span className="block break-words text-sm text-slate-800">{stepName(step)}</span>
+              <span className="block break-words text-xs text-emerald-900">Recorded: {recordedValue(step)}</span>
+            </span>
+          </li>;
+        }
+        if (current?.id === step.id) {
+          return <li key={step.id} className="rounded-md border border-purple-300 border-l-4 border-l-purple-600 bg-purple-50 px-3 py-2">
+            <p className="text-[11px] font-bold uppercase tracking-wide text-purple-800">Do now · step {index + 1} of {steps.length}</p>
+            <p className="mt-0.5 break-words text-sm font-semibold text-slate-900">{stepName(step)}</p>
+            <p className="mt-0.5 text-xs text-slate-700">{stepHint(step)}</p>
+            <Button type="button" size="sm" className="mt-2 w-full" disabled={!canEdit} onClick={() => openStep(step)}>
+              {actionLabel(step)}
+            </Button>
+          </li>;
+        }
+        return <li key={step.id} className="flex flex-wrap items-center gap-2 rounded border border-slate-200 bg-white px-2.5 py-1.5">
+          <Circle className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+          <span className="min-w-0 flex-1 break-words text-sm text-slate-800">{stepName(step)}</span>
+          {canEdit && <Button type="button" variant="outline" size="sm" onClick={() => openStep(step)}>{shortActionLabel(step)}</Button>}
+        </li>;
+      })}
+    </ol>
   </section>;
 }
 
@@ -56,6 +98,9 @@ export function PermitHandoff({ initial, today, onSave, onClose, canEdit }) {
   const filing = step.type === "submitted_date" && !line.submitted_date && !!value;
   const recommendation = result && getPermitLineRecommendation(result, today);
   const next = recommendation?.step;
+  const canContinue = !!next && next.id !== step.id;
+  const savedStep = result ? (result.steps || []).find(s => s.id === step.id) : null;
+
   async function save(e) {
     e.preventDefault();
     if (!canEdit || inFlight.current || value === valueOf(step)) return;
@@ -70,6 +115,14 @@ export function PermitHandoff({ initial, today, onSave, onClose, canEdit }) {
       inFlight.current = false; setBusy(false);
     }
   }
+
+  const goToStep = target => {
+    setRecord({ line: result, step: target });
+    setValue(target.type === "checkbox" ? !target.checked : valueOf(target));
+    setResult(null);
+    setError("");
+  };
+
   return <Dialog open onOpenChange={open => { if (!open && !inFlight.current) onClose(); }}>
     <DialogContent hideClose={busy} className="bg-slate-50 border-slate-400 [&_input:not([type=checkbox])]:border-slate-500 [&_input:not([type=checkbox])]:bg-white [&_textarea]:border-slate-500 [&_[role=combobox]]:border-slate-500 [&_:focus-visible]:outline [&_:focus-visible]:outline-2 [&_:focus-visible]:outline-sky-800 max-h-[90dvh] w-[calc(100vw_-_2rem)] max-w-md overflow-y-auto">
       <DialogHeader className="rounded border-l-4 border-sky-800 bg-[#dce8ed] px-3 py-2">
@@ -77,24 +130,27 @@ export function PermitHandoff({ initial, today, onSave, onClose, canEdit }) {
         <DialogDescription>{line.row_name || line.office_type || "Permit"} · {line.locality_name || "Office not set"}</DialogDescription>
       </DialogHeader>
       {result ? <>
+        {savedStep && <p className="rounded border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900">
+          {stepName(step)}: <strong>{recordedValue(savedStep)}</strong>
+        </p>}
         <p role="status" className="rounded border-l-4 border-emerald-600 bg-emerald-50 p-3 text-sm">
           {recommendation.nextAction}
         </p>
         {step.type === "followup_date" && <p className="text-sm">Next follow-up reminder: <strong>{result.next_followup_date || "Not scheduled"}</strong></p>}
-        <DialogFooter><Button variant="outline" onClick={onClose}>Back to permits</Button>
-          {next && <Button className="h-auto whitespace-normal" onClick={() => { setRecord({ line: result, step: next }); setValue(next.type === "checkbox" ? !next.checked : valueOf(next)); setResult(null); }}>Continue to {stepName(next)}</Button>}
+        <DialogFooter className="flex-col gap-2 sm:flex-col">
+          {canContinue && <Button className="h-auto w-full whitespace-normal" disabled={busy} onClick={() => goToStep(next)}>Continue to {stepName(next)}</Button>}
+          <Button variant="outline" className="w-full" onClick={onClose}>Back to permits</Button>
         </DialogFooter>
       </> : <form onSubmit={save} className="space-y-4">
         {checkbox ? <label className="flex items-center gap-2"><input type="checkbox" checked={value} disabled={busy || !canEdit} onChange={e => setValue(e.target.checked)} />Mark this step complete</label> :
           <label className="block text-sm font-semibold">{step.type === "followup_date" ? "Follow-up step date" : dateTypes.has(step.type) ? "Date" : stepName(step)}
             <input type={dateTypes.has(step.type) ? "date" : "text"} className="mt-1 block min-h-10 w-full rounded border px-3" value={value} disabled={busy || !canEdit} onChange={e => setValue(e.target.value)} />
           </label>}
-        {step.type === "followup_date" && <p className="text-sm text-slate-700">This step sets a reminder {step.followup_interval_days || 14} days after the date you enter. It does not record office contact.</p>}
-        {step.type === "submitted_date" && !line.submitted_date && <p className="text-sm text-slate-700">Confirm only if the application was sent. Saving records the filing date and starts the submission workflow.</p>}
-        {step.type === "permit_received_date" && <p className="text-sm text-slate-700">Recording receipt does not close the permit.</p>}
+        <p className="text-sm text-slate-700">{stepHint(step)}</p>
         {error && <p role="alert" className="rounded bg-red-50 p-2 text-sm text-red-800">{error}</p>}
-        <DialogFooter><Button type="button" variant="outline" disabled={busy} onClick={onClose}>Cancel</Button>
-          <Button type="submit" disabled={busy || !canEdit || value === valueOf(step) || !!error}>{busy ? "Saving..." : filing ? "Confirm submission" : "Save update"}</Button>
+        <DialogFooter className="flex-col gap-2 sm:flex-col">
+          <Button type="submit" className="w-full" disabled={busy || !canEdit || value === valueOf(step) || !!error}>{busy ? "Saving..." : filing ? "Confirm submission" : "Save update"}</Button>
+          <Button type="button" variant="outline" className="w-full" disabled={busy} onClick={onClose}>Cancel</Button>
         </DialogFooter>
       </form>}
     </DialogContent>

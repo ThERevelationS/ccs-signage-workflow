@@ -730,10 +730,15 @@ export function getPermitGroupQueueState(group, today) {
     const nextStep = firstIncompleteStep(lineWithoutFutureFollowup);
     const hasApproval = !!asDateKey(lineWithoutFutureFollowup?.approval_date);
     const hasSubmission = !!asDateKey(lineWithoutFutureFollowup?.submitted_date);
+    // The filing step is only offered before the application is on record. Any
+    // other open step (follow-up, receipt, ...) stays actionable afterwards, so
+    // recording a submission continues the workflow instead of dead-ending.
+    const stepIsActionable = nextStep && nextStep.type !== "submitted_date";
+    const offerStep = (!hasApproval && !hasSubmission && correctionStatus !== "resubmitted") || stepIsActionable;
     return {
       key: "needs_action",
       nextLineId: lineWithoutFutureFollowup.id,
-      nextStepId: !hasApproval && !hasSubmission && correctionStatus !== "resubmitted" ? nextStep?.id : undefined,
+      nextStepId: offerStep ? nextStep?.id : undefined,
       nextAction: correctionStatus === "resubmitted"
         ? `Schedule or complete the next follow-up for the resubmitted ${lineLabel(lineWithoutFutureFollowup)} permit.`
         : hasApproval
