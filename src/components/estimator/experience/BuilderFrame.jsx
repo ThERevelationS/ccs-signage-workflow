@@ -65,7 +65,7 @@ export default function BuilderFrame({ line, onClose }) {
             )}
             {actions.total != null && (
               <span className="shrink-0 text-right leading-tight">
-                <span className="block text-[9px] uppercase tracking-wide text-slate-400">{actions.totalLabel || "Builder cost"}</span>
+                <span className="block text-[9px] uppercase tracking-wide text-slate-500">{actions.totalLabel || "Builder cost"}</span>
                 <span className="block text-[13px] font-bold text-slate-900 tabular-nums">{money(actions.total)}</span>
               </span>
             )}
