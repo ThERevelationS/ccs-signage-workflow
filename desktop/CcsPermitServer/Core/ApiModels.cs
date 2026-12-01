@@ -4,7 +4,11 @@ namespace CcsPermitServer.Core;
 
 public sealed record ApiError(string? Error);
 public sealed record ApiResult(bool Ok, string? Model = null, string? ModelName = null, string[]? Restarting = null);
-public sealed record HealthResponse(bool Ok, string[]? CrashLooping, string? State);
+public sealed record HealthResponse(
+    bool Ok,
+    string[]? CrashLooping,
+    string? State,
+    [property: JsonPropertyName("event_loop_lag_ms")] EventLoopLag? EventLoopLagMs = null);
 
 public sealed record ControllerStatus(
     string? State,
@@ -17,9 +21,12 @@ public sealed record ControllerStatus(
     VerificationProgress? VerificationProgress,
     WorkerStatus[]? Workers,
     AiModelSession[]? AiModelSessions,
-    string? UpdatedAt);
+    string? UpdatedAt,
+    [property: JsonPropertyName("event_loop_lag_ms")] EventLoopLag? EventLoopLagMs = null,
+    [property: JsonPropertyName("aggregates_age_ms")] double? AggregatesAgeMs = null);
 
 public sealed record GuardStatus(int? Level);
+public sealed record EventLoopLag(double? P99, double? Max);
 public sealed record AiModelMismatch(long? T, string? Detail);
 public sealed record AiModelSession(string? Worker, int? Session, string? Model, string? ModelName, bool Alive);
 

@@ -32,9 +32,12 @@ internal sealed class HostContext : ApplicationContext
     private DateTime? _healthySince;
     private DateTime? _stoppedSince;
     private long? _lastMismatch;
+    private DateTime? _apiUnresponsiveSince;
+    private DateTime? _watchdogKilledAt;
     private int _restartIndex;
     private int _polling;
     private bool _online;
+    private bool _watchdogTriggered;
     private bool _awake;
     private bool _restartPaused;
     private bool _hasBeenOnline;
@@ -138,6 +141,9 @@ internal sealed class HostContext : ApplicationContext
                 var health = await _api.GetHealthAsync();
                 _online = true;
                 _hasBeenOnline = true;
+                _apiUnresponsiveSince = null;
+                _watchdogTriggered = false;
+                _watchdogKilledAt = null;
                 _healthySince ??= DateTime.UtcNow;
                 if (DateTime.UtcNow - _healthySince > TimeSpan.FromMinutes(5))
                 {
@@ -147,19 +153,40 @@ internal sealed class HostContext : ApplicationContext
                 }
                 ObserveHealth(status, health);
             }
-            catch
+            catch (Exception ex)
             {
                 var wasOnline = _online;
                 _online = false;
                 _healthySince = null;
                 UpdateKeepAwake(ReadControlState());
+                if (IsLockProcessAlive()) _apiUnresponsiveSince ??= DateTime.UtcNow;
+                else if (_restartAt is null) _apiUnresponsiveSince = null;
+                using (var controller = GetLockedController())
+                {
+                    if (controller is not null && _apiUnresponsiveSince is DateTime unresponsiveSince &&
+                        DateTime.UtcNow - unresponsiveSince >= TimeSpan.FromSeconds(45) && !_watchdogTriggered)
+                    {
+                        try
+                        {
+                            controller.Kill(entireProcessTree: false);
+                            _watchdogTriggered = true;
+                            _watchdogKilledAt = DateTime.UtcNow;
+                            LogHost($"Watchdog terminated unresponsive controller pid {controller.Id} after {(DateTime.UtcNow - unresponsiveSince).TotalSeconds:0}s: {ex.Message}");
+                            Notify("Permit server not responding", "The controller API failed for 45 seconds. Restarting the controller; workers are left for controller recovery.");
+                        }
+                        catch (Exception killError) { LogHost($"Watchdog could not terminate controller pid {controller.Id}: {killError.Message}"); }
+                    }
+                }
                 if (_restartAt is DateTime restartAt && DateTime.UtcNow >= restartAt)
                 {
                     _restartAt = null;
                     await StartControllerAsync(supervisedRestart: true);
                 }
-                else if (_restartAt is null && !_restartPaused && !IsLockProcessAlive())
+                else if (_restartAt is null && !_restartPaused && !IsLockProcessAlive() &&
+                         !(_watchdogKilledAt is DateTime killedAt && DateTime.UtcNow - killedAt < TimeSpan.FromSeconds(3)))
                 {
+                    _apiUnresponsiveSince = null;
+                    _watchdogKilledAt = null;
                     if (wasOnline || _hasBeenOnline) ScheduleRestart();
                     else await StartControllerAsync(supervisedRestart: false);
                 }
@@ -268,18 +295,46 @@ internal sealed class HostContext : ApplicationContext
         catch { return null; }
     }
 
-    private bool IsLockProcessAlive()
+    private Process? GetLockedController()
     {
         try
         {
             var path = Path.Combine(_settings.RepoPath, ".audit-work", "permit-server.lock");
             using var doc = JsonDocument.Parse(File.ReadAllText(path));
-            if (!doc.RootElement.TryGetProperty("pid", out var value)) return false;
+            if (!doc.RootElement.TryGetProperty("pid", out var value)) return null;
             var pid = value.GetInt32();
-            using var process = Process.GetProcessById(pid);
-            return !process.HasExited;
+            if (!doc.RootElement.TryGetProperty("at", out var at) || !DateTime.TryParse(at.GetString(), out var lockedAt)) return null;
+            var process = Process.GetProcessById(pid);
+            if (process.HasExited || !process.ProcessName.Equals("node", StringComparison.OrdinalIgnoreCase))
+            {
+                process.Dispose();
+                return null;
+            }
+            if (Math.Abs((process.StartTime.ToUniversalTime() - lockedAt.ToUniversalTime()).TotalSeconds) > 60)
+            {
+                process.Dispose();
+                return null;
+            }
+            return process;
         }
-        catch { return false; }
+        catch { return null; }
+    }
+
+    private bool IsLockProcessAlive()
+    {
+        using var process = GetLockedController();
+        return process is not null;
+    }
+
+    private void LogHost(string message)
+    {
+        try
+        {
+            var directory = Path.Combine(Settings.DirectoryPath, "logs");
+            Directory.CreateDirectory(directory);
+            File.AppendAllText(Path.Combine(directory, "host.log"), $"{DateTime.UtcNow:O} {message}{Environment.NewLine}");
+        }
+        catch { }
     }
 
     private async Task StartControllerAsync(bool supervisedRestart, bool force = false)

@@ -70,7 +70,7 @@
             <Border HorizontalAlignment="Center" VerticalAlignment="Center" Width="500" Padding="28"
                     Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" CornerRadius="10">
                 <StackPanel>
-                    <TextBlock Text="Permit server is offline" FontSize="24" FontWeight="Bold" Margin="0,0,0,8"/>
+                    <TextBlock x:Name="OfflineTitle" Text="Permit server is offline" FontSize="24" FontWeight="Bold" Margin="0,0,0,8"/>
                     <TextBlock x:Name="OfflineDetail" Text="The controller at 127.0.0.1:4175 did not respond." Foreground="{StaticResource DimBrush}" Margin="0,0,0,14"/>
                     <Button x:Name="StartServerButton" Content="Start server" HorizontalAlignment="Left" Click="StartServer_Click"/>
                 </StackPanel>

@@ -300,7 +300,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   assert.equal(memoryAllowance(9 * GB, NaN, 4 * GB), 10);         // unmeasured → 500MB default
   assert.equal(reserveBytesOf({ limits: { reserve_gb: 6 } }), 6 * GB);
   assert.equal(reserveBytesOf({ limits: { reserve_gb: 99 } }), 10 * GB); // clamped
-  assert.equal(reserveBytesOf({}), 2 * GB); // dedicated-server default; saved dashboard values still override it
+  assert.equal(reserveBytesOf({}), 5 * GB); // saved dashboard values still override the default
   assert.equal(fleetBudgetBytesOf({}), 12 * GB);
   // plain reserve admission (expansion researchers)
   assert.equal(admitResearcher(5 * GB, 400 * MB, 4 * GB), true);
@@ -343,7 +343,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   assert.deepEqual(c.researchers.disabled, ['local-res-3']);
   assert.deepEqual(c.stopped_workers, ['seed-scan']);
   assert.equal(c.limits.reserve_gb, 6); assert.equal(c.limits.fleet_budget_gb, 8);
-  writeCtl({ researchers: { mode: 'auto', max: 16, disabled: [] }, stopped_workers: [], limits: { reserve_gb: 4, fleet_budget_gb: 12 } }); // restore
+  writeCtl({ researchers: { mode: 'auto', max: 16, disabled: [] }, stopped_workers: [], limits: { reserve_gb: 5, fleet_budget_gb: 12 } }); // restore
 }
 
 // ── restart backoff ──────────────────────────────────────────────────────

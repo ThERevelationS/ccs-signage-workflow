@@ -12,6 +12,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readFileSync, writeFileSync, appendFileSync, existsSync, mkdirSync, statSync, renameSync, unlinkSync, openSync, readSync, closeSync, readdirSync } from 'node:fs';
+import { Worker } from 'node:worker_threads';
+import { monitorEventLoopDelay } from 'node:perf_hooks';
 import { AUDIT, CONTROL_FILE, HEARTBEAT_DIR, DEFAULT_CONTROL } from './lib/server-control.mjs';
 import { enqueue } from './lib/outbox.mjs';
 import { mirrorApply } from './lib/entity-mirror.mjs';
@@ -56,7 +58,7 @@ const CPU_SPAWN_MAX = 85;              // no new researcher while 30s avg CPU ex
 const CPU_CULL_MAX = 95;               // over this → cull one researcher per 10s
 const CPU_CULL_MS = 10000;
 const IDLE_CULL_MS = 2 * 60 * 1000;    // researchers idle on empty work >2min get culled
-const RESERVE_DEFAULT_GB = 2;          // dedicated fleet server — keep 2GB available unless the dashboard says otherwise
+const RESERVE_DEFAULT_GB = 5;
 const FLEET_BUDGET_DEFAULT_GB = 12;    // total fleet RSS cap
 const MEM_HISTORY_MS = 30 * 60 * 1000; // sparkline window, sampled per tick
 const MEM_PROBE_STALE_MS = 10000;      // typeperf samples every 2s; five missing samples = stale
@@ -69,6 +71,29 @@ const CRASH_LOOP_WINDOW_MS = 5 * 60 * 1000;
 const CRASH_LOOP_THRESHOLD = 3;        // 3 unexpected exits inside 5min quarantines the worker
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const GB = (b) => Math.round(b / 1024 ** 3 * 10) / 10;
+let metricsWorker = null;
+let backgroundMetrics = {
+  at: 0,
+  coverageCounts: {},
+  auditCoverage: { done: 0, total: 0 },
+  verificationProgress: null,
+  liveVerifiedCount: null,
+  extractStats: {},
+  auditStats: {},
+  modelCache: { families: [] },
+  targets: null,
+  heartbeats: {},
+  sessionHeartbeats: [],
+  rssByPid: new Map(),
+  tailEvents: new Map(),
+  aiAuditReverts: [],
+  pendingResearchBoost: 0,
+  modelMismatch: null,
+};
+const eventLoopHistogram = monitorEventLoopDelay({ resolution: 20 });
+let eventLoopLag = { p99: 0, max: 0 };
+let eventLoopLagLoggedAt = 0;
+function eventLoopLagJSON() { return { ...eventLoopLag }; }
 
 // ── worker catalog (the start-permitting-fleet.ps1 set) ─────────────────
 // Event aliases map catalog names to the `worker` field those scripts emit
@@ -318,46 +343,22 @@ function writeCoverageState(state) {
 let coverageMirrorCache = { signature: '', counts: null };
 function coverageJSON() {
   const state = readCoverageState();
-  const mirrorPath = path.join(AUDIT, 'mirrors', 'localities.json');
-  let signature = '';
-  try { const stat = statSync(mirrorPath); signature = `${stat.size}:${stat.mtimeMs}`; } catch {}
-  if (!coverageMirrorCache.counts || coverageMirrorCache.signature !== signature) {
-    const rows = readJSON(mirrorPath, { rows: [] }).rows || [];
-    const counts = new Map();
-    for (const abbr of ['OH', 'KY']) {
-      const jurisdictions = rows.filter((row) => String(row.state || '').toUpperCase() === abbr && !row.duplicate_of);
-      const offices = jurisdictions.flatMap((row) => Array.isArray(row.offices) ? row.offices : []);
-      counts.set(`US-${abbr}`, {
-        jurisdictions: jurisdictions.length,
-        offices: offices.length,
-        verified: offices.filter((office) => office.authority_verification_status === 'staff_verified').length,
-      });
-    }
-    coverageMirrorCache = { signature, counts };
-  }
+  const counts = backgroundMetrics.coverageCounts || {};
   return {
+    aggregates_age_ms: backgroundMetrics.at ? Math.max(0, Date.now() - backgroundMetrics.at) : null,
     areas: COVERAGE_AREAS.map((area) => ({
       ...area,
       enabled: state.areas[area.code].enabled,
       status: area.code === 'US-OH' || area.code === 'US-KY'
         ? 'supported'
         : state.areas[area.code].enabled ? 'queued — not supported yet' : 'not supported yet',
-      ...(coverageMirrorCache.counts.has(area.code) ? { counts: coverageMirrorCache.counts.get(area.code) } : {}),
+      ...(counts[area.code] ? { counts: counts[area.code] } : {}),
     })),
   };
 }
 
-let modelMismatchCache = { at: 0, value: null };
 function latestModelMismatch() {
-  if (Date.now() - modelMismatchCache.at < 3000) return modelMismatchCache.value;
-  const latest = readEventTail(EVENTS, 200, 128 * 1024).events
-    .filter((event) => event.stage === 'devin_model_mismatch')
-    .at(-1);
-  modelMismatchCache = {
-    at: Date.now(),
-    value: latest ? { t: latest.t, detail: String(latest.detail || '').slice(0, 300) } : null,
-  };
-  return modelMismatchCache.value;
+  return backgroundMetrics.modelMismatch;
 }
 
 // ── process table ────────────────────────────────────────────────────────
@@ -675,9 +676,9 @@ function availableMemoryBytes(now = Date.now()) {
 
 let vpCache = { at: 0, data: undefined };
 function verificationProgress() {
-  if (vpCache.data !== undefined && Date.now() - vpCache.at < 30000) return vpCache.data;
-  vpCache = { at: Date.now(), data: readJSON(path.join(AUDIT, 'verification-ledger.json'), null) };
-  return vpCache.data;
+  if (backgroundMetrics.at) return backgroundMetrics.verificationProgress;
+  if (vpCache.data !== undefined) return vpCache.data;
+  return null;
 }
 function reconcile() {
   control = { ...DEFAULT_CONTROL, ...readJSON(CONTROL_FILE, control) };
@@ -788,14 +789,14 @@ export function researcherCap(control, total = RES_MAX) {
 // data fails OPEN so the fleet can always bootstrap a probe.
 const TARGETS_FILE = path.join(AUDIT, 'research-targets.json');
 export function workAvailable(now = Date.now(), file = TARGETS_FILE) {
-  const j = readJSON(file, null);
+  const j = file === TARGETS_FILE && backgroundMetrics.targets !== undefined ? backgroundMetrics.targets : readJSON(file, null);
   if (!j || !Number.isFinite(j.at) || now - j.at > 60000) return null;
   return Math.max(0, (Number(j.gap) || 0) + (Number(j.queue) || 0) + Math.min(Number(j.fulfill) || 0, 4) + (Number(j.audit_boost) || 0));
 }
 // The whole probe — cooling-down counts, exhausted jurisdictions, next
 // release and the per-tier breakdown the dashboard's Verification tab shows.
 export function workProbe(now = Date.now(), file = TARGETS_FILE) {
-  const j = readJSON(file, null);
+  const j = file === TARGETS_FILE && backgroundMetrics.targets !== undefined ? backgroundMetrics.targets : readJSON(file, null);
   if (!j || !Number.isFinite(j.at) || now - j.at > 60000) return null;
   return j;
 }
@@ -934,7 +935,7 @@ async function guardTick() {
   maintainMemProbe(now);
   const mem = memorySnapshot({ now });
   const free = mem.availableBytes;
-  const rss = rssByPid();
+  const rss = backgroundMetrics.rssByPid;
   const headroom = mem.commitHeadroomBytes;
   const reserve = reserveBytesOf(control);
   const budget = fleetBudgetBytesOf(control);
@@ -1115,12 +1116,12 @@ function tailEvents() {
   return byAlias;
 }
 function statusJSON() {
-  const evs = tailEvents();
-  const rss = rssByPid();
+  const evs = backgroundMetrics.tailEvents;
+  const rss = backgroundMetrics.rssByPid;
   const now = Date.now();
   const workers = CATALOG.map((spec) => {
     const r = procs.get(spec.name);
-    const hb = readJSON(path.join(HEARTBEAT_DIR, `${spec.name}.json`), null);
+    const hb = backgroundMetrics.heartbeats[spec.name] || null;
     let lastEvent = null;
     for (const a of spec.events || []) if (evs.has(a)) { const e = evs.get(a); if (!lastEvent || String(e.t) > String(lastEvent.t)) lastEvent = { t: e.t, stage: e.stage, detail: String(e.detail || '').slice(0, 160) }; }
     const alive = Boolean(r?.proc && !r.proc.killed && r.proc.exitCode === null);
@@ -1151,7 +1152,7 @@ function statusJSON() {
   // live-verified-count.json from RAW remote rows every cycle — prefer it
   // while it's fresh (<35min); the mirror-derived ledger is the fallback.
   if (vp?.offices) {
-    const lv = readJSON(`${AUDIT}/live-verified-count.json`, null);
+    const lv = backgroundMetrics.liveVerifiedCount;
     if (lv?.staff_verified != null && Date.now() - Date.parse(lv.at || 0) < 35 * 60e3) {
       vp.offices = { ...vp.offices, staff_verified: lv.staff_verified };
       vp.verified_source = 'live';
@@ -1182,10 +1183,10 @@ function statusJSON() {
     else if (resCap >= RES_MAX && liveRes().length >= RES_MAX) holdReason = `at the safety ceiling of ${RES_MAX}`;
     else holdReason = 'ramping up — researchers start one at a time, every 10 seconds';
   }
-  const extractStats = readJSON(`${AUDIT}/ai-extract-stats.json`, {});
-  const auditStats = readJSON(`${AUDIT}/ai-audit-stats.json`, {});
+  const extractStats = backgroundMetrics.extractStats || {};
+  const auditStats = backgroundMetrics.auditStats || {};
   const requestedModel = control.ai_model || DEFAULT_CONTROL.ai_model;
-  const modelCache = readJSON(path.join(AUDIT, 'devin-models.json'), { families: [] });
+  const modelCache = backgroundMetrics.modelCache || { families: [] };
   const currentModelDetail = findModelInFamilies(requestedModel, modelCache.families);
   const aiModelSessions = [
     ['ai-extractor', extractStats],
@@ -1223,15 +1224,15 @@ function statusJSON() {
       on: control.ai_audit !== false, paused: Boolean(control.ai_audit_paused), settings: control.ai_audit_settings || { demote_cap_hr: 50, breaker_pct: 5, sessions: 1 },
       ...auditStats,
       // coverage: audit-state files over the non-duplicate locality count
-      coverage: (() => { try { const done = readdirSync(`${AUDIT}/audit-state`).length; const total = (readJSON(`${AUDIT}/mirrors/localities.json`, { rows: [] }).rows || []).filter((l) => !l.duplicate_of && !/paper — no permitting authority/.test(l.name)).length; return { done, total }; } catch { return { done: 0, total: 0 }; } })(),
-      reverts: (() => { try { return readFileSync(`${AUDIT}/ai-audit-reverts.jsonl`, 'utf8').split('\n').filter(Boolean).slice(-50).map((l) => JSON.parse(l)); } catch { return []; } })(),
+      coverage: backgroundMetrics.auditCoverage || { done: 0, total: 0 },
+      reverts: backgroundMetrics.aiAuditReverts || [],
     },
     devin_rss_mb: Math.round((guard.devinRss || 0) / 1048576), devin_children: guard.devinCount || 0, targets: guard.aiTargets || null,
     // Per-session live rows for the audit tab's live panel — the auditor
     // writes one heartbeat per ACP session.
-    audit_sessions: (() => { try { return readdirSync(HEARTBEAT_DIR).filter((f) => /^ai-auditor-s\d+\.json$/.test(f)).map((f) => readJSON(path.join(HEARTBEAT_DIR, f), null)).filter(Boolean); } catch { return []; } })(),
-    extract_sessions: (() => { try { return readdirSync(HEARTBEAT_DIR).filter((f) => /^ai-extractor-s\d+\.json$/.test(f)).map((f) => readJSON(path.join(HEARTBEAT_DIR, f), null)).filter(Boolean); } catch { return []; } })(),
-    boost_waiting: (() => { try { const done = new Set(readFileSync(`${AUDIT}/research-boost-done.jsonl`, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l).bid)); return readFileSync(`${AUDIT}/research-boost.jsonl`, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)).filter((b) => b.bid && !done.has(b.bid)).length; } catch { return 0; } })(),
+    audit_sessions: backgroundMetrics.sessionHeartbeats.filter((heartbeat) => heartbeat.session_type === 'audit'),
+    extract_sessions: backgroundMetrics.sessionHeartbeats.filter((heartbeat) => heartbeat.session_type === 'extract'),
+    boost_waiting: backgroundMetrics.pendingResearchBoost || 0,
   } };
 }
 
@@ -1279,15 +1280,62 @@ function restartAcpWorkers() {
   reconcile();
   return restarting;
 }
+function startControllerMetrics() {
+  metricsWorker = new Worker(new URL('./lib/controller-metrics-worker.mjs', import.meta.url), {
+    workerData: { auditDir: AUDIT, eventsFile: EVENTS, heartbeatDir: HEARTBEAT_DIR, workerNames: CATALOG.map((worker) => worker.name) },
+  });
+  metricsWorker.on('message', (metrics) => {
+    backgroundMetrics = {
+      ...metrics,
+      rssByPid: new Map(metrics.rssByPid || []),
+      tailEvents: new Map(metrics.tailEvents || []),
+    };
+    if (metrics.error) console.warn(`[metrics-worker] ${metrics.error}`);
+  });
+  metricsWorker.on('error', (error) => console.warn(`[metrics-worker] ${error.message}`));
+  metricsWorker.unref();
+}
+
+function startEventLoopMonitor() {
+  eventLoopHistogram.enable();
+  setInterval(() => {
+    eventLoopLag = {
+      p99: Number((eventLoopHistogram.percentile(99) / 1e6).toFixed(1)),
+      max: Number((eventLoopHistogram.max / 1e6).toFixed(1)),
+    };
+    if (eventLoopLag.max > 1000 && Date.now() - eventLoopLagLoggedAt > 10000) {
+      eventLoopLagLoggedAt = Date.now();
+      console.warn(`[event-loop] lag exceeded 1s: ${JSON.stringify(eventLoopLag)}`);
+    }
+    eventLoopHistogram.reset();
+  }, 5000).unref();
+}
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
   try {
-    if (req.method === 'GET' && url.pathname === '/status') return json(res, 200, statusJSON());
-    if (req.method === 'GET' && url.pathname === '/health') { const s = statusJSON(); return json(res, 200, { ok: !s.workers.some((w) => w.crash_looping), crash_looping: s.workers.filter((w) => w.crash_looping).map((w) => w.name), state: s.state }); }
+    if (req.method === 'GET' && url.pathname === '/status') {
+      const status = statusJSON();
+      status.event_loop_lag_ms = eventLoopLagJSON();
+      status.aggregates_age_ms = backgroundMetrics.at ? Math.max(0, Date.now() - backgroundMetrics.at) : null;
+      return json(res, 200, status);
+    }
+    if (req.method === 'GET' && url.pathname === '/health') return json(res, 200, {
+      ok: Object.keys(crashLoops).length === 0,
+      crash_looping: Object.keys(crashLoops),
+      state: control.state,
+      event_loop_lag_ms: eventLoopLagJSON(),
+    });
     if (req.method === 'GET' && url.pathname === '/events') {
       const parsed = Number(url.searchParams.get('limit') || 200);
       const limit = Number.isFinite(parsed) ? Math.max(1, Math.min(500, Math.floor(parsed))) : 200;
       return json(res, 200, readEventTail(EVENTS, limit));
+    }
+    if (req.method === 'POST' && url.pathname === '/debug/block-loop') {
+      if (process.env.PERMIT_DEBUG_BLOCK_LOOP !== '1') return json(res, 404, { error: 'not_found' });
+      const ms = Math.max(1000, Math.min(60000, Math.floor(Number(url.searchParams.get('ms')) || 60000)));
+      emit({ stage: 'debug', detail: `blocking controller event loop for ${ms}ms` });
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+      return json(res, 200, { ok: true, blocked_ms: ms });
     }
     if (req.method === 'GET' && url.pathname === '/models') return json(res, 200, await modelsJSON(false, url.searchParams.get('view') === 'all' ? 'all' : 'curated'));
     if (req.method === 'GET' && url.pathname === '/coverage') return json(res, 200, coverageJSON());
@@ -1444,6 +1492,9 @@ async function main() {
     try { appendFileSync('.audit-work/permit-server.err.log', `${new Date().toISOString()} unhandledRejection ${e?.stack || e}\n`); } catch {}
   });
   acquireLock();
+  mkdirSync(HEARTBEAT_DIR, { recursive: true });
+  startControllerMetrics();
+  startEventLoopMonitor();
   if (!existsSync(COVERAGE_FILE)) writeCoverageState(defaultCoverageState());
   // Fresh state if the file never existed; otherwise restore exactly.
   if (!existsSync(CONTROL_FILE)) writeControl({}, 'permit-server boot');
@@ -1456,7 +1507,7 @@ async function main() {
   setInterval(() => guardTick().catch(() => {}), GUARD_MS).unref();
   reconcile();
   guardTick().catch(() => {}); // heals a stale guard_paused list at boot, before workers read it
-  const bye = () => { shuttingDown = true; try { memProbe.proc?.kill(); } catch {} writeControl({ state: 'stopped' }, 'permit-server exit'); releaseLock(); process.exit(0); };
+  const bye = () => { shuttingDown = true; try { memProbe.proc?.kill(); } catch {} try { metricsWorker?.terminate(); } catch {} eventLoopHistogram.disable(); writeControl({ state: 'stopped' }, 'permit-server exit'); releaseLock(); process.exit(0); };
   process.on('SIGINT', bye); process.on('SIGTERM', bye); process.on('exit', releaseLock);
 }
 

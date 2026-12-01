@@ -29,6 +29,7 @@ public partial class MainWindow : Window
     private ApiClient _api = null!;
     private readonly DispatcherTimer _pollTimer;
     private readonly DispatcherTimer _toastTimer;
+    private readonly DispatcherTimer _offlineTimer;
     private readonly List<ModelFamilyOption> _modelOptions = [];
     private readonly ObservableCollection<WorkerRow> _workerRows = [];
     private readonly List<CardBorder> _overviewCards = [];
@@ -52,6 +53,8 @@ public partial class MainWindow : Window
     private bool _online;
     private bool _refreshing;
     private bool _screenshotDone;
+    private bool _hasSeenController;
+    private DateTime? _controllerUnresponsiveSince;
     private DateTime _lastCoverageRefresh;
     private DateTime _lastEventsRefresh;
 
@@ -76,6 +79,8 @@ public partial class MainWindow : Window
         _pollTimer.Tick += async (_, _) => await RefreshAsync();
         _toastTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(4) };
         _toastTimer.Tick += (_, _) => { ToastBanner.Visibility = Visibility.Collapsed; _toastTimer.Stop(); };
+        _offlineTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+        _offlineTimer.Tick += (_, _) => UpdateOfflineCountdown();
         StateChanged += (_, _) => UpdatePolling();
         IsVisibleChanged += (_, _) => UpdatePolling();
         SizeChanged += (_, _) => UpdateResponsiveLayout();
@@ -85,7 +90,7 @@ public partial class MainWindow : Window
             await RefreshAsync();
             if (App.ScreenshotMode) await CaptureScreenshotsAsync();
         };
-        Closed += (_, _) => { _pollTimer.Stop(); _toastTimer.Stop(); _api.Dispose(); };
+        Closed += (_, _) => { _pollTimer.Stop(); _toastTimer.Stop(); _offlineTimer.Stop(); _api.Dispose(); };
     }
 
     private void BuildOverview()
@@ -772,21 +777,51 @@ public partial class MainWindow : Window
         {
             _status = await _api.GetStatusAsync();
             _online = true;
+            _hasSeenController = true;
+            _controllerUnresponsiveSince = null;
+            _offlineTimer.Stop();
             OfflineOverlay.Visibility = Visibility.Collapsed;
             RenderStatus();
             await RefreshVisibleTabAsync();
         }
         catch (Exception ex)
         {
+            if (_hasSeenController)
+            {
+                _controllerUnresponsiveSince ??= DateTime.UtcNow;
+                if (!_offlineTimer.IsEnabled) _offlineTimer.Start();
+            }
             _online = false;
             StateText.Text = "Offline";
             StateChip.Background = DangerBrush();
             ModelSummary.Text = "";
             OfflineOverlay.Visibility = Visibility.Visible;
-            OfflineDetail.Text = $"{_settings.ApiBaseUrl} — {ex.Message}";
+            if (_hasSeenController && _controllerUnresponsiveSince is DateTime since)
+            {
+                var remaining = Math.Max(0, 45 - (int)(DateTime.UtcNow - since).TotalSeconds);
+                OfflineTitle.Text = "Server not responding — restarting automatically";
+                OfflineDetail.Text = remaining > 0
+                    ? $"The Host watchdog will restart the controller in about {remaining}s. {_settings.ApiBaseUrl} — {ex.Message}"
+                    : $"The Host watchdog is restarting the controller. Workers are left running for recovery. {_settings.ApiBaseUrl} — {ex.Message}";
+            }
+            else
+            {
+                OfflineTitle.Text = "Permit server is offline";
+                OfflineDetail.Text = $"{_settings.ApiBaseUrl} — {ex.Message}";
+            }
             FooterText.Text = "Controller unreachable";
         }
         finally { _refreshing = false; }
+    }
+
+    private void UpdateOfflineCountdown()
+    {
+        if (_online || !_hasSeenController || _controllerUnresponsiveSince is not DateTime since) return;
+        var remaining = Math.Max(0, 45 - (int)(DateTime.UtcNow - since).TotalSeconds);
+        OfflineTitle.Text = "Server not responding — restarting automatically";
+        OfflineDetail.Text = remaining > 0
+            ? $"The Host watchdog will restart the controller in about {remaining}s."
+            : "The Host watchdog is restarting the controller. Workers are left running for controller recovery.";
     }
 
     private void RenderStatus()
@@ -804,7 +839,8 @@ public partial class MainWindow : Window
         var free = _status.Memory?.AvailableGb;
         var guard = _status.Guard?.Level ?? 0;
         var promotionsPerHour = (_status.VerificationProgress?.Promotions?.Last24h ?? 0) / 24.0;
-        MetricsSummary.Text = $"Guard L{guard}  ·  {free:0.0} GB free  ·  {promotionsPerHour:0.0}/h";
+        var lag = _status.EventLoopLagMs?.P99;
+        MetricsSummary.Text = $"Guard L{guard}  ·  {free:0.0} GB free  ·  {promotionsPerHour:0.0}/h  ·  lag {lag:0}ms";
         FooterText.Text = $"API {_settings.ApiBaseUrl}  ·  guard level {_status.Guard?.Level ?? 0}";
         if (VerificationToggle is not null && VerificationToggle.IsChecked != _status.Verification)
         {
