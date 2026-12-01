@@ -22,6 +22,8 @@ import { preflightBuilderSourceMutation, updateBuilderSourceProject } from "@/co
 import { newBuilderItemId, seedBuilderItemIds } from "@/components/estimator/builder/itemIdentity";
 import { ensureIdempotentEntityCreate, newCreationRequestKey } from "@/components/estimator/idempotentEntityCreate";
 import ModuleActionBar from "@/components/estimator/moduleShared/ModuleActionBar";
+import { useBuilderBridge } from "@/components/estimator/experience/builderBridge";
+import { useEstimatorMode } from "@/components/estimator/experience/useEstimatorMode";
 import ModuleTemplateDialog from "@/components/estimator/moduleShared/ModuleTemplateDialog";
 import { saveModuleProjectCopy } from "@/components/estimator/moduleShared/moduleProjectActions";
 import { staffEntities } from "@/components/staff/staffEntities";
@@ -302,11 +304,11 @@ function CNCEstimator({ embedded = false, embeddedProjectId = null, embeddedEsti
       setSaveError(catalogBlocked
         ? "Save paused: a CNC Settings value is missing or unusable — update it in CNC Settings, then save."
         : "Save paused: fix the flagged pricing values before saving — unavailable pricing is never written as $0.");
-      return;
+      return false;
     }
     if (!embedded && (!project.project_name || !(estimateContext?.client_name || project.client_name))) {
       alert('Please fill in project name and client name');
-      return;
+      return false;
     }
 
     setIsSaving(true);
@@ -404,9 +406,13 @@ function CNCEstimator({ embedded = false, embeddedProjectId = null, embeddedEsti
       if (!embedded) navigate('/Estimator');
     } catch (error) {
       console.error('Error saving project:', error);
+      setSaveError('Error saving project. Please try again.');
       alert('Error saving project. Please try again.');
+      setIsSaving(false);
+      return false;
     }
     setIsSaving(false);
+    return true;
   };
 
   // #78 — clone the current save payload into a brand-new CNC project.
@@ -1294,6 +1300,25 @@ function CNCEstimator({ embedded = false, embeddedProjectId = null, embeddedEsti
     ? totalMachine + totalLabor
     : null;
 
+  // Embedded builder frame (X1-03): publishes save/status/menu actions to the
+  // shared BuilderFrame header rendered by InlineProductEditor. Standalone
+  // renders get bridged:false and every control below stays as before.
+  const { bridged } = useBuilderBridge({
+    save: saveProject,
+    saving: isSaving,
+    saveError,
+    total: totalCost,
+    totalLabel: "Builder cost",
+    issueCount: allIssues.length,
+    lastSavedAt: project?.updated_date || "",
+    menu: [
+      { id: "templates", label: "Templates…", onSelect: () => setTemplateMode("load") },
+      { id: "save_template", label: "Save as template", onSelect: () => setTemplateMode("save") },
+      { id: "download_html", label: "Download Estimate (HTML)", proOnly: true, onSelect: () => downloadEstimate() },
+    ],
+  });
+  const { isPro } = useEstimatorMode();
+
   if (isLoading) return <div className="p-8">Loading...</div>;
   if (loadError) return (
     <div className="p-6 md:p-8 bg-slate-50 min-h-screen">
@@ -1311,7 +1336,7 @@ function CNCEstimator({ embedded = false, embeddedProjectId = null, embeddedEsti
       <div className="max-w-5xl mx-auto">
         <div className="flex items-center gap-4 mb-8">
           {embedded ? (
-            <Button variant="outline" size="icon" onClick={onClose} title="Back to products"><ArrowLeft className="w-4 h-4" /></Button>
+            !bridged && <Button variant="outline" size="icon" onClick={onClose} title="Back to products"><ArrowLeft className="w-4 h-4" /></Button>
           ) : (
             <Link to={estimateId ? `/EstimateDetail?id=${estimateId}` : "/Estimator"}><Button variant="outline" size="icon"><ArrowLeft className="w-4 h-4" /></Button></Link>
           )}
@@ -1513,6 +1538,9 @@ function CNCEstimator({ embedded = false, embeddedProjectId = null, embeddedEsti
             </Tabs>
           </div>
           <div className="space-y-6">
+            {/* Embedded: the frame total replaces this card in Guided mode;
+                Pro keeps the full cost summary. */}
+            {(!bridged || isPro) && (
             <Card className="bg-white border-0 shadow-sm sticky top-8">
               <CardHeader><CardTitle>Cost Summary</CardTitle></CardHeader>
               <CardContent className="space-y-4">
@@ -1536,9 +1564,15 @@ function CNCEstimator({ embedded = false, embeddedProjectId = null, embeddedEsti
                 </div>
               </CardContent>
             </Card>
+            )}
             {project?.updated_date && (<div className="mt-1 text-[10px] text-gray-400">Last saved {new Date(project.updated_date).toLocaleString()}</div>)}
             {saveError && <div role="alert" className="px-3 py-2 text-[12px] text-red-700 bg-red-50 border border-red-200 rounded">{saveError}</div>}
+            {/* Embedded + bridged: back/save/templates/download all live in the
+                shared BuilderFrame header — the buttons below stay hidden. */}
+            {!bridged && (
             <Button onClick={saveProject} disabled={isSaving || (!embedded && (!project.project_name || !(estimateContext?.client_name || project.client_name)))} className="w-full bg-green-600 hover:bg-green-700">{isSaving ? 'Saving...' : <><Save className="w-4 h-4 mr-2" />Save Estimate</>}</Button>
+            )}
+            {!bridged && (
             <div className="flex flex-wrap gap-2">
               <ModuleActionBar
                 onTemplates={() => setTemplateMode("load")}
@@ -1548,7 +1582,10 @@ function CNCEstimator({ embedded = false, embeddedProjectId = null, embeddedEsti
                 saving={isSaving}
               />
             </div>
+            )}
+            {!bridged && (
             <Button onClick={downloadEstimate} variant="outline" className="w-full">Download Estimate (HTML)</Button>
+            )}
             {!embedded && <Button onClick={printEstimate} variant="outline" className="w-full">Print Estimate</Button>}
           </div>
         </div>
