@@ -1,6 +1,6 @@
 import { useWorkspacePreferences } from "@/components/layout/WorkspacePreferencesProvider";
 import { getSessionUser } from "@/components/auth/EmailGate";
-import { resolveEstimatorMode } from "./estimatorMode";
+import { resolveEstimatorMode } from "./estimatorModeModel";
 
 export { resolveEstimatorMode };
 
