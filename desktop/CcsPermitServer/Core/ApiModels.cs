@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.Json.Serialization;
 
 namespace CcsPermitServer.Core;
@@ -48,7 +49,7 @@ public sealed record WorkerStatus(
     WorkerEvent? LastEvent);
 
 public sealed record Heartbeat(int? Pid, string? State, string? Item, string? At);
-public sealed record WorkerEvent(long? T, string? Stage, string? Detail);
+public sealed record WorkerEvent(JsonElement? T, string? Stage, string? Detail);
 
 public sealed record MemoryStatus(
     double? AvailableGb,

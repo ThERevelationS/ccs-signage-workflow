@@ -164,7 +164,7 @@ if (parentPort) {
         const done = new Set(readTail(doneFile, 4 * 1024 * 1024).split('\n').filter(Boolean).flatMap((line) => { try { return [JSON.parse(line).bid]; } catch { return []; } }));
         metrics.pendingResearchBoost = readTail(boostFile, 8 * 1024 * 1024).split('\n').filter(Boolean).flatMap((line) => { try { return [JSON.parse(line)]; } catch { return []; } }).filter((item) => item.bid && !done.has(item.bid)).length;
       }
-      metrics.rssByPid = await readRss();
+      metrics.rssByPid = workerData.sampleRss === false ? [] : await readRss();
       metrics.at = Date.now();
       state.metrics = metrics;
       parentPort.postMessage(metrics);
@@ -176,5 +176,5 @@ if (parentPort) {
   }
 
   void refresh();
-  setInterval(refresh, 2000).unref();
+  setInterval(refresh, 2000);
 }
