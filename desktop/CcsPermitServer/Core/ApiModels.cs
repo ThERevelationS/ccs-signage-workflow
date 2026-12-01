@@ -16,7 +16,8 @@ public sealed record ControllerStatus(
     MemoryStatus? Memory,
     VerificationProgress? VerificationProgress,
     WorkerStatus[]? Workers,
-    AiModelSession[]? AiModelSessions);
+    AiModelSession[]? AiModelSessions,
+    string? UpdatedAt);
 
 public sealed record GuardStatus(int? Level);
 public sealed record AiModelMismatch(long? T, string? Detail);

@@ -168,7 +168,7 @@ internal sealed class HostContext : ApplicationContext
             if (status is not null)
             {
                 UpdateKeepAwake(status.State);
-                UpdateStoppedTimer(status.State);
+                UpdateStoppedTimer(status.State, status.UpdatedAt);
                 UpdateTray(status);
             }
             else
@@ -210,11 +210,16 @@ internal sealed class HostContext : ApplicationContext
         Notify("Permit server memory guard", $"Memory guard entered level {level}.");
     }
 
-    private void UpdateStoppedTimer(string? state)
+    private void UpdateStoppedTimer(string? state, string? updatedAt)
     {
         if (state == "stopped")
         {
-            _stoppedSince ??= DateTime.UtcNow;
+            if (_stoppedSince is null)
+            {
+                _stoppedSince = DateTime.TryParse(updatedAt, out var changedAt)
+                    ? changedAt.ToUniversalTime()
+                    : DateTime.UtcNow;
+            }
             if (DateTime.UtcNow - _stoppedSince >= TimeSpan.FromHours(1))
             {
                 Notify("Permit server stopped", "The controller has been stopped for more than one hour.");
