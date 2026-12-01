@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import FieldLabel from "@/components/estimator/experience/FieldLabel";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { Save, Plus, Trash2, ArrowLeft, Zap, ListChecks, Calculator, Settings as SettingsIcon, AlertTriangle } from "lucide-react";
@@ -1606,7 +1607,7 @@ Best regards`;
 
                       <div className="grid md:grid-cols-2 gap-3">
                         <div className="md:col-span-2">
-                          <Label>Description</Label>
+                          <FieldLabel id="laser.description">Description</FieldLabel>
                           <Input
                         data-item-desc={index}
                         value={item.description}
@@ -1617,7 +1618,7 @@ Best regards`;
                         </div>
 
                         <div>
-                          <Label>Item Type</Label>
+                          <FieldLabel id="laser.item_type" value={item.item_type} defaultValue="panel">Item Type</FieldLabel>
                           <Select value={item.item_type} onValueChange={(value) => updateItem(index, 'item_type', value)}>
                             <SelectTrigger className="mt-1" aria-invalid={itemFieldFlag("item_type", index)} aria-describedby={itemFieldDesc("item_type", index)}>
                               <SelectValue />
@@ -1632,7 +1633,7 @@ Best regards`;
                         </div>
 
                         <div>
-                          <Label>Material Type</Label>
+                          <FieldLabel id="laser.material_type" value={item.material_type}>Material Type</FieldLabel>
                           <Select value={item.material_type} onValueChange={(value) => updateItem(index, 'material_type', value)}>
                             <SelectTrigger className="mt-1" aria-invalid={itemFieldFlag("material_type", index)} aria-describedby={itemFieldDesc("material_type", index)}>
                               <SelectValue />
@@ -1646,7 +1647,7 @@ Best regards`;
                         </div>
 
                         <div>
-                          <Label>Material Thickness</Label>
+                          <FieldLabel id="laser.material_thickness" value={item.material_thickness}>Material Thickness</FieldLabel>
                           <Select value={item.material_thickness} onValueChange={(value) => updateItem(index, 'material_thickness', value)}>
                             <SelectTrigger className="mt-1" aria-invalid={itemFieldFlag("material_thickness", index)} aria-describedby={itemFieldDesc("material_thickness", index)}>
                               <SelectValue />
@@ -1660,7 +1661,7 @@ Best regards`;
                         </div>
 
                         <div>
-                          <Label>Quantity</Label>
+                          <FieldLabel id="laser.quantity" value={item.quantity ?? 1} defaultValue={1}>Quantity</FieldLabel>
                           <Input
                         type="number"
                         min="1"
@@ -1675,7 +1676,7 @@ Best regards`;
                         {(item.item_type === 'panel' || item.item_type === 'engrave_and_cut' || item.item_type === 'engraving') &&
                     <>
                             <div>
-                              <Label>Length (inches)</Label>
+                              <FieldLabel id="laser.length" value={item.length}>Length (inches)</FieldLabel>
                               <Input
                           type="number"
                           step="0.125"
@@ -1687,7 +1688,7 @@ Best regards`;
 
                             </div>
                             <div>
-                              <Label>Width (inches)</Label>
+                              <FieldLabel id="laser.width" value={item.width}>Width (inches)</FieldLabel>
                               <Input
                           type="number"
                           step="0.125"
@@ -1704,7 +1705,7 @@ Best regards`;
                         {item.item_type === 'lettering' &&
                     <>
                             <div>
-                              <Label>Letter Height (inches)</Label>
+                              <FieldLabel id="laser.letter_height" value={item.letter_height}>Letter Height (inches)</FieldLabel>
                               <Input
                           type="number"
                           step="0.125"
@@ -1716,7 +1717,7 @@ Best regards`;
 
                             </div>
                             <div>
-                              <Label>Number of Letters</Label>
+                              <FieldLabel id="laser.num_letters" value={item.num_letters}>Number of Letters</FieldLabel>
                               <Input
                           type="number"
                           min="1"
@@ -1743,7 +1744,7 @@ Best regards`;
                         {/* Engraving Section - Only for engraving and engrave_and_cut types */}
                         {(item.item_type === 'engraving' || item.item_type === 'engrave_and_cut') &&
                     <div className="md:col-span-2 border-t pt-4">
-                            <Label>Engraving Area (sq inches)</Label>
+                            <FieldLabel id="laser.engrave_area_sqin" value={item.engrave_area_sqin}>Engraving Area (sq inches)</FieldLabel>
                             <Input
                         type="number"
                         step="0.1"
@@ -1805,7 +1806,7 @@ Best regards`;
                   <CardHeader className="pb-3"><CardTitle className="text-lg font-semibold text-slate-900">Advanced Settings</CardTitle></CardHeader>
                   <CardContent className="space-y-3">
                     <div>
-                      <Label>Fixed Setup Time (hours)</Label>
+                      <FieldLabel id="laser.fixed_setup_hours" value={project.fixed_setup_hours ?? 0.5} defaultValue={0.5}>Fixed Setup Time (hours)</FieldLabel>
                       <Input
                         type="number"
                         step="0.1"
@@ -1818,7 +1819,7 @@ Best regards`;
                       <p className="text-xs text-slate-500 mt-1">One-time setup labor cost applied to the entire project</p>
                     </div>
                     <div>
-                      <Label>Fixed Material Setup Cost ($)</Label>
+                      <FieldLabel id="laser.fixed_material_setup_cost" value={project.fixed_material_setup_cost ?? 0} defaultValue={0}>Fixed Material Setup Cost ($)</FieldLabel>
                       <Input
                         type="number"
                         step="1"
