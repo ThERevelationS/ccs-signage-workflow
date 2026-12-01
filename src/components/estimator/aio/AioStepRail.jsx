@@ -20,6 +20,7 @@ export default function AioStepRail({
   readOnly = false,
   onEdit = null,
   editStarting = false,
+  readiness = null,
 }) {
   const money = (n) => `$${Number(n || 0).toFixed(2)}`;
   const s = summary || {};
@@ -40,6 +41,14 @@ export default function AioStepRail({
         </div>
         {SECTIONS.map((section) => {
           const active = section.n === activeStep;
+          // Readiness badge on the Finalize row: blockers outrank warnings.
+          const badge = section.n === 3 && readiness
+            ? readiness.blocker > 0
+              ? { text: `${readiness.blocker} to fix`, cls: "bg-red-100 text-red-700 border-red-300" }
+              : readiness.warning > 0
+                ? { text: `${readiness.warning} check${readiness.warning === 1 ? "" : "s"}`, cls: "bg-amber-100 text-amber-700 border-amber-300" }
+                : null
+            : null;
           return (
             <button type="button"
               key={section.key}
@@ -55,6 +64,11 @@ export default function AioStepRail({
                 <p className={`text-[13px] font-bold ${active ? "text-slate-950" : "text-slate-800"}`}>
                   {section.label}
                 </p>
+                {badge && (
+                  <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded-sm border ${badge.cls}`}>
+                    {badge.text}
+                  </span>
+                )}
                 {done[section.n] && <span className="text-lime-700 text-xs" title="Section complete">✔</span>}
               </div>
               <p className="text-[10px] leading-4 text-slate-500 mt-0.5">{section.description}</p>
