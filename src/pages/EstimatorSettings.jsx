@@ -11,6 +11,39 @@ import PricingRegistriesPanel from "@/components/estimator/settings/PricingAdmin
 import { useWorkspacePreferences } from "@/components/layout/WorkspacePreferencesProvider";
 import { isValidTimeZone, resolveUserTimeZone } from "@/components/estimator/userDateDisplay";
 
+// X1-08 — grouped hub grid mirroring the Settings tab of the estimator nav.
+const SETTINGS_GROUPS = [
+  {
+    label: "Pricing & quotes",
+    links: [
+      { label: "Quote Defaults", to: "/QuoteSettings" },
+      { label: "Pricing Admin", to: "/PricingAdmin" },
+    ],
+  },
+  {
+    label: "Product modules",
+    links: [
+      { label: "Foundation Catalog", to: "/FoundationCatalog" },
+      { label: "Foundation Settings", to: "/FoundationSettings" },
+      { label: "Painting Settings", to: "/PaintingSettings" },
+      { label: "CNC Settings", to: "/CNCSettings" },
+      { label: "Laser Settings", to: "/LaserSettings" },
+      { label: "Metal Settings", to: "/MetalSettings" },
+      { label: "Maintenance Settings", to: "/MaintenanceSettings" },
+      { label: "Installation Settings", to: "/InstallationSettings" },
+      { label: "Vinyl Settings", to: "/VinylSettings" },
+      { label: "Vinyl Inventory", to: "/VinylInventory" },
+    ],
+  },
+  {
+    label: "Account & admin",
+    links: [
+      { label: "Admin Settings", to: "/AdminSettings" },
+      { label: "My Info", to: "/UserSettings" },
+    ],
+  },
+];
+
 const LINKS = [
   { label: "Master Inventory", desc: "Unified inventory for substrates, vinyl, equipment, labor, lighting, hardware, supplies, metals and concrete", to: "/MasterInventory" },
   { label: "Foundation / Masonry Catalog", desc: "Concrete, brick, poles and fill materials", to: "/FoundationCatalog" },
@@ -60,6 +93,25 @@ export default function EstimatorSettings() {
         <div className="bg-white px-4 py-3 flex items-center gap-2">
           <Settings className="w-4 h-4 text-red-500" />
           <h1 className="text-xs font-bold tracking-wide text-gray-600">ESTIMATOR SETTINGS</h1>
+        </div>
+
+        <div className="bg-white px-4 py-3 space-y-3">
+          {SETTINGS_GROUPS.map((g) => (
+            <div key={g.label}>
+              <div className="text-[10px] font-bold tracking-wider uppercase text-gray-400 mb-1.5">{g.label}</div>
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+                {g.links.map((l) => (
+                  <Link
+                    key={l.to}
+                    to={l.to}
+                    className="rounded border border-gray-200 px-2.5 py-2 text-[11px] font-semibold text-gray-700 hover:bg-red-50/50 hover:border-red-200"
+                  >
+                    {l.label}
+                  </Link>
+                ))}
+              </div>
+            </div>
+          ))}
         </div>
 
         <div className="bg-white divide-y divide-gray-100">
