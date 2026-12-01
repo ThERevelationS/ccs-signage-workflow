@@ -1,7 +1,7 @@
 import { Label } from "@/components/ui/label";
 import { useEstimatorMode } from "./useEstimatorMode";
 import { getFieldHelp } from "./fieldHelp";
-import FieldHelp from "./FieldHelp";
+import FieldHelp from "./FieldHelpTip";
 
 // X1-02 — Guided-mode label swap. `FieldLabelText` renders the plain-language
 // label + ⓘ popover + a "default" badge inside any label-style slot; Pro mode
