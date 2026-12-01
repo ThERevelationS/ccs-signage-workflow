@@ -538,6 +538,14 @@ function FoundationEstimator({ embedded = false, embeddedProjectId, embeddedEsti
     commit: (updater) => commit(updater),
   });
 
+  // Embedded back: identical to the toolbar's Back — confirm on
+  // unsaved/unacknowledged state before closing.
+  const handleEmbeddedBack = () => {
+    if (saving) return;
+    if ((dirty || recoveryRequired) && !window.confirm("You have unsaved changes or an unacknowledged Builder sync. Leave without saving?")) return;
+    onClose?.();
+  };
+
   // Embedded builder frame (X1-03): publishes save/status/menu actions to the
   // shared BuilderFrame header. Standalone renders get bridged:false. The
   // save/done fns go through refs because handleSave/handleSaveAndExit are
@@ -545,6 +553,7 @@ function FoundationEstimator({ embedded = false, embeddedProjectId, embeddedEsti
   const { bridged } = useBuilderBridge({
     save: async () => { const o = await saveRef.current?.(); return o?.status === "saved"; },
     done: async () => { const o = await doneRef.current?.(); return o?.status === "saved"; },
+    back: handleEmbeddedBack,
     saving,
     saveError,
     total: !calc || calc.totals.grand_total === null || calc.totals.total_signage_cabinet_cost === null || calc.totals.total_landscape_cost === null
@@ -1619,11 +1628,7 @@ function FoundationEstimator({ embedded = false, embeddedProjectId, embeddedEsti
           onShareLink={!embedded && estimateId ? handleShareLink : undefined}
           onHelp={() => setShowHelp((v) => !v)}
           onBack={embedded
-            ? () => {
-                if (saving) return;
-                if ((dirty || recoveryRequired) && !window.confirm("You have unsaved changes or an unacknowledged Builder sync. Leave without saving?")) return;
-                onClose?.();
-              }
+            ? handleEmbeddedBack
             : () => {
                 if (saving) return;
                 if ((dirty || recoveryRequired) && !window.confirm("You have unsaved changes or an unacknowledged Builder sync. Leave without saving?")) return;
