@@ -175,6 +175,8 @@ export default function EstimateDetail() {
     ? { lineIds: [...editorLineIdsRef.current] }
     : undefined;
   const [clipboardOpen, setClipboardOpen] = useState(false);
+  const [gridOpen, setGridOpen] = useState(false);
+  const [gridFocus, setGridFocus] = useState(undefined);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [confirmRefreshOpen, setConfirmRefreshOpen] = useState(false);
   // null = follow the experience mode (Pro expanded, Guided collapsed)
@@ -2072,6 +2074,41 @@ export default function EstimateDetail() {
                   setActiveProduct(next);
                 }}
               />
+            ) : lines.length === 0 && !readOnly ? (
+              <>
+                {/* X5-01: Describe the job (AI) slot */}
+                <div className="mx-auto max-w-md rounded-md border border-slate-200 bg-white px-6 py-10 text-center shadow-sm">
+                  <div className="text-[16px] font-bold text-slate-900">What are you selling?</div>
+                  <div className="mt-5 flex flex-col sm:flex-row items-center justify-center gap-3">
+                    <button
+                      type="button"
+                      onClick={() => { setGridFocus(undefined); setGridOpen(true); }}
+                      className="h-[40px] px-5 inline-flex items-center gap-2 rounded-sm border border-lime-400 bg-lime-200 text-[13px] font-bold text-gray-900 hover:bg-lime-300"
+                    >
+                      Pick a product type
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => { setGridFocus("quick"); setGridOpen(true); }}
+                      className="h-[40px] px-5 inline-flex items-center gap-2 rounded-sm border border-gray-300 bg-white text-[13px] font-semibold text-gray-700 hover:bg-gray-50"
+                    >
+                      Use a Quick Product
+                    </button>
+                  </div>
+                  <p className="mt-4 text-[11px] text-slate-400">Tip: the estimate builds itself from the products you add.</p>
+                </div>
+                <AddProductGrid
+                  counts={counts}
+                  onAdd={addSection}
+                  onAddCustom={addCustomSection}
+                  onAddQuickProduct={addQuickProduct}
+                  onAddKit={addKit}
+                  open={gridOpen}
+                  onOpenChange={setGridOpen}
+                  hideTrigger
+                  initialFocus={gridFocus}
+                />
+              </>
             ) : (
               <>
                 {!readOnly && <div className="flex justify-end">
