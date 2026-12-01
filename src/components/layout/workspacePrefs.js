@@ -106,6 +106,7 @@ export function defaultPrefs() {
     estimator: {
       mode: "",                // "" = role default (admin→pro, else guided); guided | pro
       tourDismissed: false,    // Guided first-run tour dismissed
+      recentProducts: [],      // last-added picks for the Add Product dialog: [{kind:"module"|"quick",key,label}], newest first, max 6
     },
   };
 }
@@ -240,6 +241,10 @@ export function migratePrefs(raw) {
   if (!isObj(merged.estimator)) merged.estimator = base.estimator;
   if (!["", "guided", "pro"].includes(merged.estimator.mode)) merged.estimator.mode = "";
   merged.estimator.tourDismissed = merged.estimator.tourDismissed === true;
+  merged.estimator.recentProducts = (Array.isArray(merged.estimator.recentProducts) ? merged.estimator.recentProducts : [])
+    .filter((p) => isObj(p) && (p.kind === "module" || p.kind === "quick") && typeof p.key === "string" && p.key.trim())
+    .map((p) => ({ kind: p.kind, key: String(p.key).slice(0, 120), label: String(p.label || "").slice(0, 60) }))
+    .slice(0, 6);
   return merged;
 }
 
