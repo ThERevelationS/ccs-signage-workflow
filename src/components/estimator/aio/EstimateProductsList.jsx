@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { estimateLineSelectionKey } from "@/components/estimator/estimateCreationService";
-import { Search } from "lucide-react";
+import { LayoutGrid, Search, Table2 } from "lucide-react";
 import ProductRow from "./ProductRow";
+import DenseProductRow from "./DenseProductRow";
+import { useEstimatorMode, useEstimatorProductsView } from "@/components/estimator/experience/useEstimatorMode";
 import { ESTIMATOR_MODULES, getModuleLabel } from "@/components/estimator/moduleRegistry";
 import { acceptedCustomerUnitPrice } from "@/components/estimator/customerPricing";
 import { money } from "@/components/estimator/aioPricing";
@@ -14,6 +16,9 @@ const ROW_PAGE = 50;
 const EMPTY_LINES = [];
 
 export default function EstimateProductsList({ lines = EMPTY_LINES, rawTotal = 0, onChange, onRemove, onEdit, onUpdatePrice, onProductRefresh, onClone, onSaveNotes, onCreateQuickProduct, onPersistSettings, onSplit, readOnly = false }) {
+  const { isPro } = useEstimatorMode();
+  const { productsView, setProductsView, loaded: productsViewLoaded } = useEstimatorProductsView();
+  const denseView = isPro && productsView === "dense";
   const [query, setQuery] = useState("");
   const [splitMode, setSplitMode] = useState(false);
   const [splitIds, setSplitIds] = useState(() => new Set());
@@ -131,8 +136,41 @@ export default function EstimateProductsList({ lines = EMPTY_LINES, rawTotal = 0
         <span className="text-[11px] font-bold tracking-wider text-red-600">
           ESTIMATE PRODUCTS ({lines.length})
         </span>
-        <span className="text-[10px] px-2 py-0.5 rounded bg-green-50 text-green-700 border border-green-100">
-          ⇄ Live-synced with source estimators
+        <span className="flex items-center gap-2">
+          {isPro && (
+            <span
+              className="inline-flex items-stretch rounded-sm border border-gray-300 overflow-hidden bg-white"
+              role="group"
+              aria-label="Products list view"
+              title="Products list view"
+            >
+              <button
+                type="button"
+                aria-pressed={!denseView}
+                aria-label="Show products as cards"
+                title="Card view"
+                disabled={!productsViewLoaded}
+                onClick={() => setProductsView("cards")}
+                className={`w-[26px] h-[24px] inline-flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-500 focus-visible:ring-inset disabled:opacity-50 ${!denseView ? "bg-lime-200 text-gray-900" : "bg-white text-gray-500 hover:bg-gray-100"}`}
+              >
+                <LayoutGrid className="w-3.5 h-3.5" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                aria-pressed={denseView}
+                aria-label="Show products as a dense table"
+                title="Dense table view"
+                disabled={!productsViewLoaded}
+                onClick={() => setProductsView("dense")}
+                className={`w-[26px] h-[24px] inline-flex items-center justify-center border-l border-gray-300 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-500 focus-visible:ring-inset disabled:opacity-50 ${denseView ? "bg-lime-200 text-gray-900" : "bg-white text-gray-500 hover:bg-gray-100"}`}
+              >
+                <Table2 className="w-3.5 h-3.5" aria-hidden="true" />
+              </button>
+            </span>
+          )}
+          <span className="text-[10px] px-2 py-0.5 rounded bg-green-50 text-green-700 border border-green-100">
+            ⇄ Live-synced with source estimators
+          </span>
         </span>
       </div>
 
@@ -187,6 +225,63 @@ export default function EstimateProductsList({ lines = EMPTY_LINES, rawTotal = 0
           {lines.length === 0
             ? "No products yet — add one above to start pricing this estimate."
             : "No products match this search or filter."}
+        </div>
+      ) : denseView ? (
+        <div className="p-2 bg-gray-50">
+          <div className="overflow-x-auto bg-white border border-gray-200 rounded-sm">
+            <table className="min-w-[1080px] w-full border-collapse text-[11px]" aria-label="Dense products table">
+              <caption className="sr-only">Products in this estimate</caption>
+              <thead>
+                <tr className="bg-gray-100 text-left">
+                  <th scope="col" className="w-[58px] px-1.5 py-1 border-b border-gray-200"><span className="sr-only">Select and expand</span></th>
+                  <th scope="col" className="min-w-[280px] px-2 py-1 border-b border-gray-200 text-[9px] font-extrabold tracking-wider text-gray-500">PRODUCT</th>
+                  <th scope="col" className="w-[170px] px-2 py-1 border-b border-gray-200 text-[9px] font-extrabold tracking-wider text-gray-500">STATUS</th>
+                  <th scope="col" className="w-[64px] px-2 py-1 border-b border-gray-200 text-right text-[9px] font-extrabold tracking-wider text-gray-500">QTY</th>
+                  <th scope="col" className="w-[105px] px-2 py-1 border-b border-gray-200 text-right text-[9px] font-extrabold tracking-wider text-gray-500">UNIT SELL</th>
+                  <th scope="col" className="w-[110px] px-2 py-1 border-b border-gray-200 text-right text-[9px] font-extrabold tracking-wider text-gray-500">LINE TOTAL</th>
+                  <th scope="col" className="min-w-[210px] px-2 py-1 border-b border-gray-200 text-right text-[9px] font-extrabold tracking-wider text-gray-500">ACTIONS</th>
+                </tr>
+              </thead>
+              {visible.slice(0, rowWindow).map(({ line, index }) => {
+                const lineId = estimateLineSelectionKey(line, index);
+                return (
+                  <tbody key={lineId} data-line-id={lineId}>
+                    <DenseProductRow
+                      rowRef={(el) => { if (el) rowRefs.current[lineId] = el; else delete rowRefs.current[lineId]; }}
+                      line={line}
+                      index={index}
+                      percentOfTotal={rawTotal > 0 ? ((acceptedCustomerUnitPrice(line) * Math.max(0, Number(line.customer_quantity ?? 1) || 0)) / rawTotal) * 100 : null}
+                      onChange={onChange}
+                      onRemove={onRemove}
+                      onEdit={onEdit}
+                      onUpdatePrice={onUpdatePrice}
+                      onProductRefresh={onProductRefresh}
+                      onClone={onClone}
+                      onSaveNotes={onSaveNotes}
+                      onCreateQuickProduct={onCreateQuickProduct}
+                      onPersistSettings={onPersistSettings}
+                      productionProductTypes={productionProductTypes}
+                      readOnly={readOnly}
+                      allLines={lines}
+                      splitMode={splitMode && !readOnly}
+                      splitChecked={splitIds.has(lineId)}
+                      splitDisabled={splitting}
+                      onToggleSplit={() => toggleSplitId(lineId)}
+                    />
+                  </tbody>
+                );
+              })}
+            </table>
+          </div>
+          {visible.length > rowWindow && (
+            <button
+              type="button"
+              onClick={() => setRowWindow((n) => n + ROW_PAGE)}
+              className="mt-2 w-full h-[30px] rounded border border-gray-300 bg-white text-[11px] font-bold text-gray-600 hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-500"
+            >
+              Show {Math.min(ROW_PAGE, visible.length - rowWindow)} more products ({visible.length - rowWindow} remaining)
+            </button>
+          )}
         </div>
       ) : (
         <div className="p-2 space-y-2 bg-gray-50">
