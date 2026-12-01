@@ -23,7 +23,7 @@
       }
     ]
   },
-  "description": "Deduped operational automations: missing-document warnings for PermitLineItems whose locality has verified requirements. Respects existing WorkOrder/PermitLineItem semantics \u2014 recommends, never rewrites active permit processes.",
+  "description": "Deduped operational automations: missing-document warnings for PermitLineItems whose locality has verified requirements. Respects existing WorkOrder/PermitLineItem semantics \u2014 recommends, never rewrites active permit processes. (reactivated 2026-12-01)",
   "name": "Permitting Operational Alerts",
   "trigger": {
     "condition": null,
