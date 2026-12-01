@@ -12,7 +12,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const outMode = resolve(here, '.tmp-estimator-mode.mjs');
 const outHelp = resolve(here, '.tmp-field-help.mjs');
 buildSync({
-  entryPoints: [resolve(here, '../src/components/estimator/experience/estimatorMode.js')],
+  entryPoints: [resolve(here, '../src/components/estimator/experience/estimatorModeModel.js')],
   bundle: true, format: 'esm', outfile: outMode, logLevel: 'silent',
 });
 buildSync({
