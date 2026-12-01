@@ -5,12 +5,12 @@ server/fleet, its dashboard, the coverage page, and the permitting data model
 and functions needed to cover new states and provinces.
 
 Brett's decisions (2026-12-01):
-- **App:** the permit-server dashboard becomes its own desktop app (no browser tab).
+- **App:** a real installed native Windows app (no browser, no WebView) for the permit server.
 - **Coverage page:** a checkbox for every US state + DC and every Canadian
-  province/territory (13). A checked area gets **full coverage**: the same
-  county / city / village / township breakdown with offices that OH and KY
-  have today. This deliberately overrides the old "no new jurisdictions
-  until the current ones are verified" lock.
+  province/territory (13). A checked area gets **full coverage** (county /
+  city / village / township breakdown with offices). **Default: OH + KY only;
+  no others for now.** Scan efficiency comes first, starting with the AI
+  model switch to SWE-2 Flash Medium.
 - **Where data lives:** selections and work live locally in the permit
   server; results upload to the Base44 app through the outbox, exactly as
   today.
@@ -53,67 +53,97 @@ for verification.
 - [x] Dashboard (4174) was quarantined as `crash_looping` from Nov 30 OOM
   exits, and the quarantine survived the restart. Cleared via `/worker
   {name:dashboard, action:start}`; `/health` ok and 4174 returns 200.
-- [ ] 0.1 Crash-loop quarantine from a memory-pressure episode shouldn't
-  persist across a controller restart. Auto-clear on boot once margins are
-  clean, and keep code-error crash loops quarantined.
-- [ ] 0.2 The Windows memory probe flaps (typeperf stream
-  degraded↔recovered every ~3 min in guard actions). Find the cause; the
-  fallback works, but the noise hides real alerts.
-- [ ] 0.3 A fleet that stays `stopped` more than 1 h while the controller
-  is alive raises a tray/app alert. It sat stopped for ~14 h unnoticed.
+- Leftovers moved to Phase 1 (1.3 alert, 1.7 quarantine, 1.8 probe).
 
-## Phase 1 — Dashboard as a desktop app
+## Phase 1 — Native desktop app (real install, no browser, no WebView)
 
-Today `tools/permit-server-launcher/` (`Launcher.cs`, built with the
-built-in .NET Framework `csc.exe`) starts the controller and keeps a tray
-icon, but **Open dashboard** launches the default browser.
+Brett's call (2026-12-01): a real installed Windows app, not a browser tab
+and not a WebView. Measured context: the browser tab costs ~0.15–0.4 GB.
+The real memory pressure was elsewhere (see 1.0), so the app is about
+reliability and a cleaner tool, not raw scan speed.
 
-Design (decided): **Edge app-mode window, driven by the existing launcher.**
-Edge (`msedge.exe`) and the WebView2 runtime (158.x) are both installed.
-App mode needs no SDK download and gives a chromeless window with its own
-taskbar entry. Embedding WebView2 inside the C# exe needs the WebView2 SDK
-DLLs from NuGet, so it's the upgrade path, not the first build.
+- [x] 1.0 Memory cleanup (2026-12-01): every fleet AI session (`devin acp`)
+  loaded Brett's user MCP servers (~400–600 MB per session; 8 sessions ≈
+  3.5 GB). `tools/mcp-fleet-guard.cmd` now wraps the 5 stdio servers in
+  `%APPDATA%\Devin\mcp_config.json` (backup in
+  `D:\devin-tmp\mcp_config.backup-*.json`). With `CCS_FLEET_ACP=1` they exit
+  immediately; everywhere else they run normally. Measured: 1 child
+  process per fleet session vs 19. The fleet side (setting the env) ships in 1.9.
+- [x] 1.1 Stack: **.NET 10 (LTS, supported to 2028-11) WPF**, self-contained
+  single-file publish (win-x64), so the installed app needs no runtime. Solution at
+  `desktop/CcsPermitServer/`. Installed 2026-12-01: .NET SDK 10.0.404 (released
+  2026-11-10; .NET 8 went out of support 2026-11-10) and Inno Setup 6.7.3
+  (free for commercial use; WiX v6+ carries a maintenance-fee EULA for companies).
+- [ ] 1.2 `CCS Permit Server.exe` (UI): main window plus tray icon (WinForms
+  NotifyIcon via `UseWindowsForms`, no third-party packages). Talks to the
+  controller API `127.0.0.1:4175` with HttpClient, polling every 3 s with
+  incremental updates. Screens:
+  Overview (state, Start/Pause/Resume/Stop, verification switch, memory
+  and commit gauges with a 30-min sparkline, verification progress),
+  Workers (live grid: status, pid, RSS, restarts, last event, start/stop),
+  AI model (1.5), Coverage (Phase 2), Activity (event tail and errors).
+- [ ] 1.3 `CCS Permit Server Host.exe` (headless supervisor, starts at
+  sign-in): keeps `node scripts/permit-server.mjs` alive (restart with
+  backoff, graceful stop via `/stop`), raises tray toasts (crash loop,
+  memory emergency, fleet stopped > 1 h, AI model mismatch). Runs in Brett's
+  user session because the fleet needs his Devin credentials and profile. A
+  true Windows service (runs before sign-in) would need a service account
+  with a password; with an Azure AD sign-in that's an open decision, not a
+  default.
+- [ ] 1.4 Installer: Inno Setup `CCS-Permit-Server-Setup.exe` → `C:\Program Files\CCS Permit Server\`,
+  Start Menu and Desktop shortcuts, sign-in auto-start for the Host,
+  Add/Remove Programs entry, repo path setting (default
+  `D:\DevinProjects\ccs-signage-workflow-clean`). It replaces the old
+  `tools/permit-server-launcher` tray exe and the `\CCS Permit Server`
+  scheduled task; the installer removes both.
+- [ ] 1.5 AI model selector screen: the full list from `devin models` (56
+  families, every variant) with current cost per 1M tokens (input / cached /
+  output, or Free), context size, search, grouped by family. Paid models
+  need an explicit confirmation. Data comes from controller `GET /models`
+  (built in 1.9).
+- [ ] 1.6 Parity, then retire the 4174 web dashboard (stop the `dashboard`
+  worker; saves its process + the browser tab).
+- [ ] 1.7 Crash-loop quarantine from memory-pressure episodes clears on
+  boot once margins are clean; code-error loops stay quarantined.
+- [ ] 1.8 Memory probe flapping (typeperf degraded↔recovered every ~3 min)
+  gets root-caused; the noise hides real alerts.
+- [ ] 1.9 Controller + fleet groundwork (in progress 2026-12-01):
+  `scripts/lib/devin-models.mjs` (parse + cache `devin models`), `GET
+  /models`, `POST /ai-model` (exact ids only; paid needs `confirm_paid`),
+  `ai_model` in server-control (default `swe-2-flash-medium`), sessions
+  verify the resolved model from ACP `configOptions` and refuse mismatches,
+  and the fleet acp env sets `CCS_FLEET_ACP=1`. The interim dashboard gets
+  the model card + coverage tab until the native app replaces it.
+- Verify: installer install/uninstall on this PC, cold boot → Host starts →
+  controller up, kill the controller → Host restarts it, window/tray
+  screenshots, memory of the UI process.
 
-- [ ] 1.1 Launcher opens `msedge --app=http://localhost:4174
-  --user-data-dir=%LOCALAPPDATA%\CCS Permit Server\window
-  --window-size=1400,900`, a dedicated profile (no tabs, toolbar, or
-  extensions). The window remembers its size and position.
-- [ ] 1.2 Single instance: launching again, or clicking tray **Open**,
-  focuses the existing window instead of opening a second one. Closing the
-  window leaves the tray and server running.
-- [ ] 1.3 App identity: embedded `.ico` for the exe and tray; the
-  dashboard serves a web app manifest, favicon and `<title>`, so the window
-  and taskbar show "CCS Permit Server" and the icon.
-- [ ] 1.4 Shortcuts: Start Menu and Desktop shortcuts point at the exe.
-  The existing `\CCS Permit Server` scheduled task (sign-in, background)
-  stays.
-- [ ] 1.5 Toasts from the tray: crash loop, memory emergency, fleet stopped
-  more than 1 h (0.3), area stage complete (Phase 4).
-- [ ] 1.6 Offline state: if the controller is down, the window shows a
-  "Start server" button instead of a browser error page.
-- Verify: rebuild via `tools/permit-server-launcher/build.ps1`, launch
-  cold and warm, screenshot the window, test single instance, close to tray.
+### AI model (2026-12-01)
+- Brett: switch the fleet from SWE-2.1 to **SWE-2 Flash Medium**
+  (`swe-2-flash-medium`, free) as the first efficiency step.
+- Probed: `swe-2.1` resolved to `swe-2-1-medium` (free, what the fleet ran).
+  **An unknown or misspelled model id silently resolves to `swe-2-high`
+  (paid)**, and the old code's fallback was `swe` (also paid SWE-2). The
+  selector only accepts exact ids, and every session checks the model it
+  actually got.
 
 ## Phase 2 — Coverage page (local, in the app)
 
-- [ ] 2.1 `.audit-work/coverage.json`, with the controller as sole writer
-  (same rule as `server-control.json`): `{ areas: { "US-OH": { enabled,
-  priority, stage, stage_at, counts } } }`. Area list: 50 states + DC + 13
-  provinces/territories (AB BC MB NB NL NS NT NU ON PE QC SK YT). The 13
-  codes don't collide with US codes, but every row also stores `country`.
-  US-OH and US-KY start enabled at stage `verifying`.
-- [ ] 2.2 Controller API: `GET /coverage`; `POST /coverage {area, enabled}`,
-  `{area, priority}`, and bulk select per region.
-- [ ] 2.3 Dashboard "Coverage" tab: US grouped by Census region and Canada
-  by province, with a checkbox, a stage chip (`queued → enumerating →
-  identity → offices → researching → verifying → monitoring`), counts
-  (jurisdictions · offices · verified %), ETA, region select-all, and a
-  priority order.
-- [ ] 2.4 Checking an area queues it. Phase 4's scheduler decides when it
-  actually starts. Unchecking pauses its work; uploaded data stays in
-  Base44 (retire, never delete).
-- Verify: toggle areas, restart the controller, and check that state
-  persists; screenshot the tab.
+Brett (2026-12-01): checkboxes for every state and province, **default OH +
+KY only, don't add any others for now**. Scan efficiency work comes first.
+
+- [ ] 2.1 `scripts/lib/coverage-areas.mjs`: 50 states + DC (Census region)
+  and 13 provinces/territories; no US territories.
+  `.audit-work/coverage.json` is controller-owned; default enabled = US-OH,
+  US-KY.
+- [ ] 2.2 `GET /coverage`, `POST /coverage {area, enabled}`. OH/KY show live
+  counts (jurisdictions, offices, verified). Any other area can be checked
+  and saved, but shows `queued — not supported yet` and changes nothing in
+  the fleet until Phase 3 lands.
+- [ ] 2.3 Coverage screen in the native app (interim tab in the 4174
+  dashboard first): grouped by region, region select-all, stage chips
+  (`queued → enumerating → identity → offices → researching → verifying →
+  monitoring`).
 
 ## Phase 3 — Generalize the fleet beyond OH/KY (prerequisite for any new area)
 
@@ -201,14 +231,14 @@ DLLs from NuGet, so it's the upgrade path, not the first build.
 
 ## Order of work
 
-1. Phase 1 (app) and Phase 2 (coverage page shell) in parallel. Both are
-   local-only and don't change the data model.
-2. Phase 3 generalization, verified with no behavior change for OH/KY.
-3. Phase 4 pilot (one state), then widen in Brett's priority order.
-4. Phase 5 runs throughout; Phase 0 leftovers and Phase 6 slot in between.
+1. Phase 1.0/1.9 (memory cleanup, model switch + selector, coverage API): in progress.
+2. Phase 1 native app + Host + MSI; Phase 2 coverage screen inside it.
+3. Phase 5 efficiency work (faster scans) before any new area is enabled.
+4. Phase 3 generalization, then Phase 4 pilot when Brett enables an area.
+5. Phase 6 carry-over slots in between.
 
 ## Open decisions for Brett
 
-- Pilot state (proposed: Indiana).
-- Include US territories (PR, GU, VI, AS, MP)? Default: no; DC yes.
+- True Windows service (runs before sign-in) needs a service account with a password; the default is a sign-in Host in your session.
+- Pilot state when expansion starts (proposed: Indiana).
 - Verification share of fleet lanes during expansion (proposed: 50%).
