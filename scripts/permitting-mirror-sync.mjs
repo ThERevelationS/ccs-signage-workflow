@@ -9,7 +9,7 @@
 import { appendFileSync, writeFileSync } from 'node:fs';
 import { putMirrorSnapshot } from './lib/entity-mirror.mjs';
 import { permitCreds } from './lib/permit-creds.mjs';
-import { paceCall } from './lib/read-ledger.mjs';
+import { paceCall, reportCallCost } from './lib/read-ledger.mjs';
 import { waitWhilePaused, heartbeat } from './lib/server-control.mjs';
 
 const APP = '68dfcc5e57bbbc35387da97c';
@@ -52,7 +52,9 @@ async function call(fn, body) {
     const r = await fetch(`${FN}/${fn}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ session_token: token, ...body }), signal: AbortSignal.timeout(30000) }).catch(() => null);
     if (r?.status === 401) { await login(); continue; }
     if (r && (r.status === 429 || r.status >= 500)) { await sleep(5000 + i * 5000); continue; }
-    return r ? await r.json().catch(() => null) : null;
+    const j = r ? await r.json().catch(() => null) : null;
+    reportCallCost(j?.entity_calls);
+    return j;
   }
   return null;
 }

@@ -16,7 +16,7 @@ import { readFileSync, writeFileSync, existsSync, openSync } from 'node:fs';
 import { jurisdictionToPermitLocality, normalizePermitJurisdictionName } from '../src/components/permitting/jurisdictionPermitBridge.js';
 import { normalizeAddressState } from '../src/shared/permittingAddressState.js';
 import { permitCreds } from './lib/permit-creds.mjs';
-import { paceCall } from './lib/read-ledger.mjs';
+import { paceCall, reportCallCost } from './lib/read-ledger.mjs';
 
 const APP = '68dfcc5e57bbbc35387da97c';
 const FN = `https://base44.app/api/apps/${APP}/functions`;
@@ -55,6 +55,7 @@ async function call(fn, body, retried = false, serverRetry = 0) {
   const r = await fetch(`${FN}/${fn}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ session_token: token, ...body }) });
   if ((r.status === 401 || r.status === 403) && !retried) { await freshToken(); return call(fn, body, true); }
   const j = await r.json().catch(() => ({}));
+  reportCallCost(j?.entity_calls);
   if (r.status === 429 || j?.error === 'traffic volume') { await sleep(4000); return call(fn, body, retried, serverRetry); }
   // Worker-level exceptions ("user worker threw an exception") and other 5xx are
   // transient capacity, not bad payloads — back off and retry like 429, bounded.

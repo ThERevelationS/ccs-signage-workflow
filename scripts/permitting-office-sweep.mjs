@@ -21,7 +21,7 @@ import { normalizeAddressState } from '../src/shared/permittingAddressState.js';
 import { mirrorRead, mirrorApply } from './lib/entity-mirror.mjs';
 import { enqueue } from './lib/outbox.mjs';
 import { permitCreds } from './lib/permit-creds.mjs';
-import { paceCall } from './lib/read-ledger.mjs';
+import { paceCall, reportCallCost } from './lib/read-ledger.mjs';
 import { waitWhilePaused } from './lib/server-control.mjs';
 
 const APP = '68dfcc5e57bbbc35387da97c';
@@ -76,6 +76,7 @@ async function call(fn, body, retried = false, serverRetry = 0) {
   const r = await fetch(`${FN}/${fn}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ session_token: token, ...body }) });
   if ((r.status === 401 || r.status === 403) && !retried) { await freshToken(); return call(fn, body, true); }
   const j = await r.json().catch(() => ({}));
+  reportCallCost(j?.entity_calls);
   if (r.status === 429 || j?.error === 'traffic volume') { await sleep(4000); return call(fn, body, retried, serverRetry); }
   if ((r.status >= 500 || j?.error === 'user-exception') && serverRetry < 6) {
     await sleep(3000 * (serverRetry + 1));

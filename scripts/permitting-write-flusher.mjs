@@ -17,7 +17,7 @@ import { openSync, writeFileSync, readFileSync, existsSync, appendFileSync, mkdi
 import { rotateAppendFileCopyTruncate } from './lib/bounded-files.mjs';
 import { enqueue, takeBatch, outboxDepth, journal, requeueTail, compactOutbox, sanitizeLocalityWriteData, flusherRateForDepth, rotateJournalIfBig, OUTBOX, OUTBOX_DONE, OUTBOX_ERR } from './lib/outbox.mjs';
 import { permitCreds } from './lib/permit-creds.mjs';
-import { paceCall } from './lib/read-ledger.mjs';
+import { paceCall, reportCallCost } from './lib/read-ledger.mjs';
 import { waitWhilePaused, heartbeat } from './lib/server-control.mjs';
 
 const args = process.argv.slice(2);
@@ -52,6 +52,7 @@ async function call(fn, body, retried = false, netRetry = 0) {
   catch (e) { if (netRetry < 5) { await sleep(3000 * (netRetry + 1)); return call(fn, body, retried, netRetry + 1); } return { error: String(e?.message || e) }; }
   if ((r.status === 401 || r.status === 403) && !retried) { await login(); return call(fn, body, true, netRetry); }
   const j = await r.json().catch(() => ({}));
+  reportCallCost(j?.entity_calls);
   if (r.status === 429 || j?.error === 'traffic volume') { await sleep(6000); return call(fn, body, retried, netRetry); }
   if (r.status === 404) return { error: 'function_not_found', status: 404 };
   if (!r.ok) return { error: `HTTP ${r.status}: ${JSON.stringify(j).slice(0, 160)}` };

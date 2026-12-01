@@ -7,7 +7,7 @@
 // Usage: node scripts/permitting-research-runner.mjs [--interval-s 120]
 import { openSync, writeFileSync } from 'node:fs';
 import { permitCreds } from './lib/permit-creds.mjs';
-import { paceCall } from './lib/read-ledger.mjs';
+import { paceCall, reportCallCost } from './lib/read-ledger.mjs';
 
 const APP = '68dfcc5e57bbbc35387da97c';
 const FN = `https://base44.app/api/apps/${APP}/functions`;
@@ -38,6 +38,7 @@ while (true) {
     await paceCall('permittingResearchBacklogDispatch');
     const r = await fetch(`${FN}/permittingResearchBacklogDispatch`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ session_token: token, manual: true }), signal: AbortSignal.timeout(600000) });
     const j = await r.json().catch(() => ({}));
+  reportCallCost(j?.entity_calls);
     const body = j?.data || j;
     if (r.status === 401 || r.status === 403) { await freshToken(); continue; }
     if (r.status === 429 || r.status >= 500 || body?.error === 'user-exception') {

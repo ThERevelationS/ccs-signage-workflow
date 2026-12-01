@@ -39,3 +39,19 @@ export async function paceCall(label = '') {
     await sleep(Math.min(8000, Math.max(400, WINDOW - (now - oldest) + 100)));
   }
 }
+
+// Entity-cost weighting (WS-6, 2026-11-26): paceCall reserves ONE token per
+// invoke, but an invoke's true cost in the shared pool is its entity reads —
+// a point read is 1, a full-table scan can be 10+. Gateways report the real
+// number in the `entity_calls` response field; workers pass it here after the
+// call settles. Extra cost is appended as additional ledger timestamps, so
+// heavy scans automatically throttle the whole fleet within the same window
+// accounting — no format change, no migration.
+export function reportCallCost(entityCalls) {
+  const extra = Math.max(0, Math.min(40, Math.floor(Number(entityCalls) || 0) - 1));
+  if (!extra) return;
+  try {
+    const now = Date.now();
+    appendFileSync(LEDGER, Array.from({ length: extra }, (_, i) => String(now + i)).join('\n') + '\n');
+  } catch {}
+}

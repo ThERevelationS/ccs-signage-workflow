@@ -30,7 +30,7 @@ import { getMirror, mirrorAgeMs } from './lib/entity-mirror.mjs';
 import { enqueue } from './lib/outbox.mjs';
 import { mirrorApply } from './lib/entity-mirror.mjs';
 import { permitCreds } from './lib/permit-creds.mjs';
-import { paceCall } from './lib/read-ledger.mjs';
+import { paceCall, reportCallCost } from './lib/read-ledger.mjs';
 
 const APPLY = process.argv.includes('--apply');
 const VERIFY = process.argv.includes('--verify');
@@ -191,6 +191,7 @@ async function call(fn, body, retried = false) {
   if (!r) return { error: 'network' };
   if ((r.status === 401 || r.status === 403) && !retried) { await login(); return call(fn, body, true); }
   const j = await r.json().catch(() => ({}));
+  reportCallCost(j?.entity_calls);
   if (r.status === 429 || j?.error === 'traffic volume') { await sleep(6000); return call(fn, body, retried); }
   if (!r.ok) return { error: `HTTP ${r.status}: ${JSON.stringify(j).slice(0, 160)}` };
   return j;

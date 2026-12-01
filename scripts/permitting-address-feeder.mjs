@@ -93,7 +93,9 @@ async function call(fn, body) {
     const r = await fetch(`${FN}/${fn}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ session_token: token, ...body }) }).catch(() => null);
     if (r?.status === 401) { await login(); continue; }
     if (r && (r.status === 429 || r.status >= 500)) { await sleep(5000 + i * 5000); continue; }
-    return r ? r.json().catch(() => ({})) : {};
+    const j = r ? await r.json().catch(() => ({})) : {};
+    reportCallCost(j?.entity_calls);
+    return j;
   }
   return null; // exhausted — callers treat null as failure, never as empty data
 }
@@ -109,7 +111,7 @@ async function readAll(entity, query) {
 }
 import { mirrorRead } from './lib/entity-mirror.mjs';
 import { permitCreds } from './lib/permit-creds.mjs';
-import { paceCall } from './lib/read-ledger.mjs';
+import { paceCall, reportCallCost } from './lib/read-ledger.mjs';
 
 // City pool: every OH/KY jurisdiction the sweep has profiled so far —
 // municipalities first (densest business coverage), counties/townships after.

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { permitCreds } from './lib/permit-creds.mjs';
-import { paceCall } from './lib/read-ledger.mjs';
+import { paceCall, reportCallCost } from './lib/read-ledger.mjs';
 // 500-address validation harness for the permitting picker pipeline.
 // Replicates resolvePermittingAddress's fallback path exactly:
 //   Census onelineaddress geocode -> county/place/township/state boundary
@@ -241,6 +241,7 @@ async function pollScanSteps(tokenRef, getToken, onStep, stop) {
         signal: AbortSignal.timeout(8000),
       });
       const j = await r.json().catch(() => ({}));
+  reportCallCost(j?.entity_calls);
       for (const ev of j?.run?.events || []) {
         const k = `${ev.at}|${ev.kind}|${ev.detail || ""}`;
         if (seen.has(k)) continue;

@@ -22,7 +22,7 @@
 import { readFileSync, appendFileSync, existsSync, writeFileSync } from "node:fs";
 import { permitCreds } from './lib/permit-creds.mjs';
 import { mirrorApply } from './lib/entity-mirror.mjs';
-import { paceCall } from './lib/read-ledger.mjs';
+import { paceCall, reportCallCost } from './lib/read-ledger.mjs';
 
 const APP_ID = "68dfcc5e57bbbc35387da97c";
 const FN = (n) => `https://base44.app/api/apps/${APP_ID}/functions/${n}`;
@@ -125,6 +125,7 @@ const call = async (fn, body, authRetried = false, busyRetry = 0) => {
   if ((r.status === 401 || r.status === 403) && !authRetried) { await login(); return call(fn, body, true, busyRetry); }
   if (r.status === 429 && busyRetry < 8) { await new Promise((s) => setTimeout(s, 5000 * (busyRetry + 1))); return call(fn, body, authRetried, busyRetry + 1); }
   const j = await r.json().catch(() => ({}));
+  reportCallCost(j?.entity_calls);
   return { status: r.status, body: j?.data || j };
 };
 

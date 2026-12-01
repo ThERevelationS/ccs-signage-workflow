@@ -14,7 +14,7 @@
 import { readFileSync, writeFileSync, appendFileSync, existsSync } from 'node:fs';
 import { mirrorRead, mirrorApply } from './lib/entity-mirror.mjs';
 import { permitCreds } from './lib/permit-creds.mjs';
-import { paceCall } from './lib/read-ledger.mjs';
+import { paceCall, reportCallCost } from './lib/read-ledger.mjs';
 
 const APP = '68dfcc5e57bbbc35387da97c';
 const FN = `https://base44.app/api/apps/${APP}/functions`;
@@ -54,7 +54,10 @@ async function call(fn, body, { timeout = 30000 } = {}) {
     const r = await fetch(`${FN}/${fn}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ session_token: token, ...body }), signal: AbortSignal.timeout(timeout) }).catch(() => null);
     if (r?.status === 401) { await login(); continue; }
     if (r && (r.status === 429 || r.status >= 500)) { await sleep(5000 + i * 5000); continue; }
-    return r ? { status: r.status, ...(await r.json().catch(() => ({}))) } : {};
+    if (!r) return {};
+    const j = await r.json().catch(() => ({}));
+    reportCallCost(j?.entity_calls);
+    return { status: r.status, ...j };
   }
   return null; // exhausted — callers must treat null as failure, never as empty data
 }
