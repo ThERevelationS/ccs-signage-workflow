@@ -609,6 +609,7 @@ export default function EstimateDetail() {
         // through the bridge rather than the estimate record.
         if (f.activeProduct) { callActiveBridgeSave(); return; }
         if (f.readOnly || f.saving) return;
+        if (f.pristine) { f.notify?.("No changes to save"); return; }
         f.handleSave?.();
         return;
       }
@@ -1240,8 +1241,16 @@ export default function EstimateDetail() {
   // early returns (plain ref write, not a hook — safe to sit here).
   powerFnsRef.current = {
     handleSave, setStep, repriceAllProducts, readOnly, saving, activeProduct,
+    // estimate !== persistedEstimate is this file's dirty check (#224); Ctrl+S
+    // on a clean estimate must not write, so the shortcut reads pristine here.
+    pristine: estimate === persistedEstimate,
     openAddGrid: () => { setStep(2); setGridOpen(true); },
     openHistory: () => setHistoryOpen(true),
+    notify: (msg) => {
+      setCelebration(msg);
+      const t = setTimeout(() => setCelebration(""), 2000);
+      return () => clearTimeout(t);
+    },
   };
 
   const handleRetryPipelineSync = async () => {
@@ -1906,7 +1915,7 @@ export default function EstimateDetail() {
     <div className={`${compact ? "pt-1" : "sticky top-0 z-20 -mx-1 px-1 py-1.5 bg-gray-50/95 backdrop-blur-sm"}`}>
       <div className="bg-white border border-gray-300 rounded-sm shadow-sm flex items-center justify-between gap-3 px-2.5 py-2">
         <div className="min-w-0">
-          <div className="text-[10px] font-bold tracking-wider uppercase text-gray-400">Estimate Workspace</div>
+          <div className="text-[10px] font-bold tracking-wider uppercase text-slate-500">Estimate Workspace</div>
           <div className="flex items-center gap-2 min-w-0">
             <span className="text-[14px] font-bold text-gray-900 truncate">{WORKSPACE_TITLES[step]}</span>
             {step === 2 && (
@@ -1937,7 +1946,7 @@ export default function EstimateDetail() {
           })}
         </div>
         {isPro && (
-          <div className="hidden md:block text-[9px] text-gray-400 whitespace-nowrap flex-shrink-0">Ctrl+K · Ctrl+S · Alt+1-3</div>
+          <div className="hidden md:block text-[9px] text-slate-500 whitespace-nowrap flex-shrink-0">Ctrl+K · Ctrl+S · Alt+1-3</div>
         )}
       </div>
     </div>
@@ -2128,7 +2137,7 @@ export default function EstimateDetail() {
             ) : lines.length === 0 && !readOnly ? (
               <>
                 {/* X5-01: Describe the job (AI) slot */}
-                <div className="mx-auto max-w-md rounded-md border border-slate-200 bg-white px-6 py-10 text-center shadow-sm">
+                <div data-tour="add-product" className="mx-auto max-w-md rounded-md border border-slate-200 bg-white px-6 py-10 text-center shadow-sm">
                   <div className="text-[16px] font-bold text-slate-900">What are you selling?</div>
                   <div className="mt-5 flex flex-col sm:flex-row items-center justify-center gap-3">
                     <button
@@ -2209,7 +2218,7 @@ export default function EstimateDetail() {
 
           {step === 3 && (
             <>
-              <ReadinessChecklist readiness={readiness} onFix={handleReadinessFix} />
+              <div data-tour="before-you-send"><ReadinessChecklist readiness={readiness} onFix={handleReadinessFix} /></div>
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
                 <PricingSummary estimate={estimate} pricing={pricing} onChange={patch} readOnly={readOnly} />
                 <ConvertToWorkOrder
