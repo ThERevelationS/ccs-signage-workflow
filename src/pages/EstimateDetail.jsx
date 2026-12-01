@@ -523,6 +523,26 @@ export default function EstimateDetail() {
     return undefined;
   }, [persistedEstimate?.status]);
 
+  // Deterministic pre-send checklist (X1-05). Advisory only — readiness items
+  // navigate to the step that fixes them; nothing is blocked from sending.
+  // This hook must stay above the early returns below (React #310); the
+  // quote-expiry math mirrors the block after them and is null-safe.
+  const readiness = useMemo(() => {
+    const validDays = estimate?.quote_valid_days ?? estimate?.valid_days;
+    const expiresOn =
+      estimate?.status === "sent" && estimate?.quote_issue_date && Number(validDays) > 0
+        ? quoteExpirationDate(estimate.quote_issue_date, validDays)
+        : "";
+    const daysLeft = expiresOn
+      ? Math.round((new Date(`${expiresOn}T00:00:00`) - new Date(`${localDateStamp()}T00:00:00`)) / 86400000)
+      : null;
+    return estimateReadiness(estimate, {
+      pricing: estimate ? computePricing(estimate) : null,
+      pendingRecovery: getPendingEstimatePriceAcceptance(estimate),
+      quoteDaysLeft: daysLeft,
+    });
+  }, [estimate]);
+
   if (loading) return <div className="p-10 max-w-3xl mx-auto"><ListSkeleton rows={6} /><span className="sr-only" role="status">Loading estimate…</span></div>;
   if (!estimate) return <div className="p-10 text-center text-gray-500">Estimate not found.</div>;
 
@@ -582,16 +602,6 @@ export default function EstimateDetail() {
     ? Math.round((new Date(`${expiresOn}T00:00:00`) - new Date(`${localDateStamp()}T00:00:00`)) / 86400000)
     : null;
 
-  // Deterministic pre-send checklist (X1-05). Advisory only — readiness items
-  // navigate to the step that fixes them; nothing is blocked from sending.
-  const readiness = useMemo(
-    () => estimateReadiness(estimate, {
-      pricing,
-      pendingRecovery: getPendingEstimatePriceAcceptance(estimate),
-      quoteDaysLeft,
-    }),
-    [estimate, quoteDaysLeft],
-  );
   const handleReadinessFix = (fix) => {
     if (!fix) return;
     setStep(fix.step);
