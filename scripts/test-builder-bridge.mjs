@@ -15,7 +15,7 @@ buildSync({
   entryPoints: [resolve(here, '../src/components/estimator/experience/builderFrameModel.js')],
   bundle: true, format: 'esm', outfile: outPath, logLevel: 'silent',
 });
-const { frameStatus, runDone, visibleMenuItems } = await import(pathToFileURL(outPath).href);
+const { frameStatus, runBack, runDone, visibleMenuItems } = await import(pathToFileURL(outPath).href);
 
 // --- frameStatus -------------------------------------------------------------
 assert.equal(frameStatus({}), 'unsaved');
@@ -44,6 +44,24 @@ assert.equal(frameStatus(), 'unsaved', 'no-arg default');
   assert.equal(closed, 1);
 
   assert.equal(await runDone({ save: async () => true }), true, 'missing onClose tolerated');
+}
+
+// --- runBack -------------------------------------------------------------------
+{
+  let backed = 0, closed = 0;
+  const back = () => { backed += 1; };
+  const onClose = () => { closed += 1; };
+  runBack({ back, onClose });
+  assert.equal(backed, 1, 'registered back handler wins');
+  assert.equal(closed, 0, 'onClose not called when back registered');
+  runBack({ onClose });
+  assert.equal(closed, 1, 'no back → onClose');
+  runBack({});
+  assert.equal(closed + backed, 2, 'no handlers → no crash');
+  // A back handler that vetoes (e.g. a declined confirm) is respected as-is.
+  const veto = () => false;
+  assert.equal(runBack({ back: veto, onClose }), false, 'back return passes through');
+  assert.equal(closed, 1, 'vetoed back does not fall through to onClose');
 }
 
 // --- visibleMenuItems ----------------------------------------------------------
