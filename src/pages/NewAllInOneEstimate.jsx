@@ -15,6 +15,7 @@ import { expectedEstimateFields, replaceEstimateFieldsIfUnchanged } from "@/comp
 import { loadAllEntityRows } from "@/lib/loadAllEntityRows";
 import { staffEntities } from "@/components/staff/staffEntities";
 import { loadAuthorizedUserDirectory } from "@/components/user/authorizedUserDirectoryPersistence";
+import { useEstimatorMode } from "@/components/estimator/experience/useEstimatorMode";
 
 const TERMS_OPTIONS = ["Due on Receipt", "Net 15", "Net 30", "Net 60", "50% Deposit"];
 const SALES_CENTERS = ["Cincinnati Custom Signs"];
@@ -80,6 +81,7 @@ const EMPTY = {
 export default function NewAllInOneEstimate() {
   const navigate = useNavigate();
   const { sessionToken, currentUser } = useAuth();
+  const { isGuided } = useEstimatorMode();
   const [form, setForm] = useState(EMPTY);
   const [customers, setCustomers] = useState([]);
   const [recentCustomerIds, setRecentCustomerIds] = useState(() => loadRecentCustomerIds());
@@ -100,6 +102,7 @@ export default function NewAllInOneEstimate() {
   const [dupQuery, setDupQuery] = useState("");
   const [dupOpen, setDupOpen] = useState(false);
   const [dupSource, setDupSource] = useState(null);
+  const [dupSearchOpen, setDupSearchOpen] = useState(false);
 
   useEffect(() => {
     loadAllCustomers().then((r) => {
@@ -149,6 +152,7 @@ export default function NewAllInOneEstimate() {
     setDupSource(src);
     setDupQuery("");
     setDupOpen(false);
+    setDupSearchOpen(false);
   };
 
   const resetDuplicateSource = () => {
@@ -156,6 +160,7 @@ export default function NewAllInOneEstimate() {
     setDupSource(null);
     setDupQuery("");
     setDupOpen(false);
+    setDupSearchOpen(false);
   };
 
   const handleSave = async () => {
@@ -278,6 +283,79 @@ export default function NewAllInOneEstimate() {
         />
 
         <div className="flex-1 min-w-0">
+          {isGuided ? (
+            /* Guided (X1-06): compact "Start from" row — same handlers as the
+               Pro duplicate box; the search input expands on click. */
+            <div className="bg-white border border-gray-200 rounded-md px-3 py-2 mb-2 max-w-4xl">
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <span className="text-[11px] font-semibold text-slate-600 mr-0.5">Start from:</span>
+                <button
+                  type="button"
+                  onClick={resetDuplicateSource}
+                  className={`h-6 px-2.5 rounded-full border text-[10px] font-semibold ${!dupSource ? "border-lime-400 bg-lime-100 text-gray-800" : "border-slate-300 bg-white text-slate-600 hover:border-lime-400"}`}
+                >
+                  Blank
+                </button>
+                {dupSources.filter((e) => e?.is_template === true && e?.deleted !== true).slice(0, 8).map((t) => (
+                  <button key={t.id} type="button" onClick={() => applyDuplicateSource(t)} className="h-6 px-2 rounded-full border border-indigo-200 bg-indigo-50 text-indigo-700 text-[10px] font-semibold hover:border-indigo-300">
+                    {t.project_name || `#${t.estimate_number || "—"}`}
+                  </button>
+                ))}
+                {!dupSearchOpen ? (
+                  <button
+                    type="button"
+                    onClick={() => setDupSearchOpen(true)}
+                    className="h-6 px-2 rounded-full border border-slate-300 bg-white text-slate-600 text-[10px] font-semibold hover:border-lime-400 hover:bg-lime-50"
+                  >
+                    Duplicate…
+                  </button>
+                ) : (
+                  <div className="relative flex-1 min-w-[200px]">
+                    <input
+                      autoFocus
+                      value={dupQuery}
+                      onChange={(e) => {
+                        setDupQuery(e.target.value);
+                        setDupOpen(true);
+                      }}
+                      onFocus={() => setDupOpen(true)}
+                      onBlur={() => setTimeout(() => setDupOpen(false), 150)}
+                      placeholder="Search estimate #, customer, or description"
+                      className="w-full h-7 px-2 border border-slate-300 bg-white rounded-sm text-[12px] focus:outline-none focus:border-lime-500"
+                    />
+                    {dupOpen && (
+                      <div className="absolute z-30 left-0 right-0 mt-1 max-h-56 overflow-auto bg-white border border-slate-300 rounded-sm shadow-md">
+                        {dupMatches.length === 0 ? (
+                          <div className="px-2 py-1.5 text-[11px] text-slate-400">No matching estimates</div>
+                        ) : (
+                          dupMatches.map((e) => (
+                            <button
+                              key={e.id}
+                              type="button"
+                              onMouseDown={(ev) => {
+                                ev.preventDefault();
+                                applyDuplicateSource(e);
+                              }}
+                              className="w-full text-left px-2 py-1.5 text-[12px] hover:bg-lime-50 border-b border-slate-100 last:border-0"
+                            >
+                              <span className="font-semibold text-gray-800">#{e.estimate_number || "—"}</span>
+                              <span className="text-slate-600"> · {e.client_name || "No customer"}</span>
+                              <span className="text-slate-400"> · {e.project_name || ""}</span>
+                            </button>
+                          ))
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )}
+                {dupSource && (
+                  <span className="text-[10px] text-slate-500">
+                    Source: #{dupSource.estimate_number || "—"}{dupSource.client_name ? ` — ${dupSource.client_name}` : ""}
+                  </span>
+                )}
+              </div>
+            </div>
+          ) : (
           <div className="bg-white border border-gray-200 rounded-md px-3 py-2 mb-2 max-w-4xl">
             <div className="flex items-center gap-2">
               <span className="text-xs text-slate-700 whitespace-nowrap">Duplicate from existing…</span>
@@ -347,6 +425,7 @@ export default function NewAllInOneEstimate() {
               )}
             </p>
           </div>
+          )}
 
           {error && (
             <div className="mb-2 px-3 py-2 bg-red-50 border border-red-200 rounded text-[12px] text-red-700">
@@ -367,6 +446,7 @@ export default function NewAllInOneEstimate() {
             onCustomerCreated={(c) => setCustomers((prev) => [c, ...prev])}
             saveSiteAsLocation={saveSiteAsLocation}
             onSaveSiteAsLocationChange={setSaveSiteAsLocation}
+            essentialsOnly={isGuided}
           />
           <div className="flex justify-end mt-3">
             <button type="button"
