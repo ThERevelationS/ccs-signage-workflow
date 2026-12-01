@@ -1,9 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { getSessionToken } from "@/components/auth/EmailGate";
 import { pagesConfig } from "@/pages.config";
-import { Calculator, FileDiff, FileText, GitBranch, KanbanSquare, Loader2, Package, Receipt, Search, ShoppingCart, Users } from "lucide-react";
+import { getPaletteActions, subscribePaletteActions } from "@/components/estimator/experience/paletteActions";
+import { useEstimatorMode } from "@/components/estimator/experience/useEstimatorMode";
+import { Calculator, FileDiff, FileText, GitBranch, KanbanSquare, Loader2, Package, Receipt, Search, ShoppingCart, Users, Zap } from "lucide-react";
 
 const RECORD_GROUPS = [
   ["customers", "Customers", Users, (r) => `${r.contact_name || "—"} · ${(r.customer_status || "").replace(/_/g, " ")}`, (r) => `/Customer360?id=${r.id}`],
@@ -69,6 +71,19 @@ export default function CommandPalette() {
   const [cursor, setCursor] = useState(0);
   const inputRef = useRef(null);
   const listRef = useRef(null);
+  const { isPro, setMode } = useEstimatorMode();
+  const registeredActions = useSyncExternalStore(subscribePaletteActions, getPaletteActions, getPaletteActions);
+
+  // X1-09 — Actions group: global actions plus whatever the mounted page
+  // registered (e.g. Estimate Detail's save/steps/reprice). Runs ahead of Pages.
+  const actions = useMemo(() => {
+    const global = [
+      { id: "new-estimate", label: "New estimate", hint: "Start an all-in-one estimate", run: () => navigate("/NewAllInOneEstimate") },
+      { id: "switch-mode", label: isPro ? "Switch to Guided mode" : "Switch to Pro mode", hint: "Estimator experience", run: () => setMode(isPro ? "guided" : "pro") },
+      { id: "quick-price", label: "Quick Price", hint: "Price a single module fast", run: () => navigate("/QuickPrice") },
+    ];
+    return [...global, ...registeredActions];
+  }, [navigate, isPro, setMode, registeredActions]);
 
   const pages = useMemo(() => {
     const names = new Set([...Object.keys(pagesConfig?.Pages || {}), ...EXTRA_PAGE_NAMES]);
@@ -118,6 +133,10 @@ export default function CommandPalette() {
   const items = useMemo(() => {
     const q = query.trim().toLowerCase();
     const out = [];
+    const matchedActions = (q
+      ? actions.filter((a) => a.label.toLowerCase().includes(q))
+      : actions).slice(0, 8);
+    for (const a of matchedActions) out.push({ kind: "action", label: a.label, sub: a.hint || "Action", run: a.run, icon: Zap });
     const matchedPages = q
       ? pages.filter((p) => p.label.toLowerCase().includes(q) || p.name.toLowerCase().includes(q)).slice(0, 6)
       : pages.slice(0, 8);
@@ -131,13 +150,14 @@ export default function CommandPalette() {
       }
     }
     return out;
-  }, [query, pages, records]);
+  }, [query, pages, records, actions]);
 
   useEffect(() => { setCursor(0); }, [items.length]);
 
   const choose = useCallback((item) => {
     if (!item) return;
     setOpen(false);
+    if (item.run) { item.run(); return; }
     navigate(item.path);
   }, [navigate]);
 
@@ -186,6 +206,7 @@ export default function CommandPalette() {
                 <p className="truncate text-xs text-slate-500 dark:text-slate-400">{item.sub}</p>
               </div>
               {item.kind === "record" && <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-500 dark:bg-slate-800 dark:text-slate-400">record</span>}
+              {item.kind === "action" && <span className="rounded bg-violet-100 px-1.5 py-0.5 text-[10px] font-semibold text-violet-600 dark:bg-violet-900/40 dark:text-violet-300">action</span>}
             </button>
           ))}
         </div>
