@@ -8,6 +8,8 @@
 > permissions below do not authorize this new program to deploy or use production test records.
 > Planning documentation is complete; verified progress and remaining gates are recorded in WS-O.
 
+> **WS-X ESTIMATOR EXPERIENCE PROGRAM (2026-12-01, Brett):** UX cleanup + Guided/Pro shell, AI gateway on `gpt_6_2_sol` (supersedes the gpt_6_sol pin once X2-02 lands), Permitting product, app-wide integrations, part requests. Runs in PARALLEL with WS-O under a whole-app scope + publish grant. Ledger + binding design spec: section WS-X at the end of this file.
+
 > **BINDING AI MODEL POLICY (2026-11-06):** ALL eight Estimator modules use Base44 `InvokeLLM`
 > with the shared flagship GPT-6.1 Sol, preset `gpt_6_sol`, explicitly selected per call.
 > `ESTIMATOR_AI_MODEL_POLICY.md` governs transport, specialist prompts, deterministic authority,
@@ -800,3 +802,602 @@ The ten product builders (`src/pages/{Foundation,ChannelLetter,Vinyl,CNC,Laser,M
 ### Phase 3 — Needs Brett
 - [x] `Q-30` **[DONE]** (2026-11-20/21, Brett OK: 34 automated-test + 22 hand-entered non-CoreBridge estimates and their records deleted; only EST-00009/EST-00010 kept for testing; runbook `2729451f6`) Test residue: ~50 draft estimates from earlier test runs (`O012 SplitSrc…`, `O012 Source…`, `Dup Src…`, `[LIVE-O013 …] Portal Estimate`) — delete only with Brett's OK.
 - [x] `Q-31` **[DONE]** (2026-11-23: blank Foundation adds now stamp `estimate_id`; quick/copy products retarget any snapshot `estimate_id` to the new estimate instead of keeping the template's. Other module entities don't declare `estimate_id`. The 30+ nulls are declared-but-unset schema fields — harmless. `StandaloneBuilderRedirect` already fell back to a `line_items.project_id` scan, so old null rows still resolve) Why FoundationProject creates store 30+ `null` fields (incl. `estimate_id`) — check the create payload / gateway; harmless after Q-01 but `estimate_id` null breaks project→estimate back-links.
+
+---
+
+## WS-X — ESTIMATOR EXPERIENCE PROGRAM (opened 2026-12-01, per Brett)
+
+Goal: make the estimator easy for anyone (Guided mode) while keeping full control for power users (Pro mode), add an evidence-backed AI layer, connect the estimator to the rest of the app, build a Permitting special product (live permit-fee placeholders → WO → invoice → portal), and add employee → admin part requests. **Runs in parallel with WS-O** (claims rule in the design spec §10). Scope: **whole-app edit grant + publish authority** for this program (Brett 2026-12-01, recorded in AGENTS.md). The design spec below is binding; this status list is the ledger.
+
+### WS-X status ledger
+**X0 — Baseline & guardrails**
+- [ ] `X0-01` **[OPEN]** Scope grant in AGENTS.md + this ledger folded in (local + remote).
+- [ ] `X0-02` **[OPEN]** Fresh remote pull of touched surfaces + drift report.
+- [ ] `X0-03` **[OPEN]** Baseline: estimator suites green, live screenshots, bundle hash, checkpoint `wsx-baseline`.
+- [ ] `X0-04` **[OPEN]** Probes a–g (browser InvokeLLM under EmailGate, agents under EmailGate, web-grounded price sources, credits/call, PermitLocality fee indicator, invoice tax on taxable lines, FileBridge URL for file_urls).
+
+**X1 — UX cleanup + Guided/Pro shell**
+- [ ] `X1-01` **[OPEN]** Guided/Pro mode (per-user, server prefs; Brett = Pro) + ProOnly/GuidedOnly/FieldHelp.
+- [ ] `X1-02` **[OPEN]** Field help registry (plain labels, what-is-this, typical value, safe-default flag) for all 10 builders' first tab.
+- [ ] `X1-03` **[OPEN]** Shared BuilderFrame (header, status, live total, Done, ⋯ menu, standard issues banner) for all builders when embedded.
+- [ ] `X1-04` **[OPEN]** EstimateDetail decomposition + header ⋯ More actions + Step 3 reorder + History drawer.
+- [ ] `X1-05` **[OPEN]** Deterministic readiness checklist (`estimateReadiness.js` + test).
+- [ ] `X1-06` **[OPEN]** New estimate flow (Guided essentials, More details, customer-driven defaults).
+- [ ] `X1-07` **[OPEN]** Products step (status chips, 3-path empty state, "What are you selling?" grid, recents).
+- [ ] `X1-08` **[OPEN]** Nav simplification + Settings hub + SalesHome → "My work" from one projected server read.
+- [ ] `X1-09` **[OPEN]** Pro power tools (command palette, shortcuts, dense products table).
+- [ ] `X1-10` **[OPEN]** Help drawer + glossary + Guided first-run tour.
+- [ ] `X1-11` **[OPEN]** Accessibility/consistency pass.
+
+**X2 — AI foundation**
+- [ ] `X2-01` **[OPEN]** One shared module registry `base44/shared/estimatorModules.js`; remove key drift (+ test).
+- [ ] `X2-02` **[OPEN]** Model upgrade to `gpt_6_2_sol` + policy doc/version bump.
+- [ ] `X2-03` **[OPEN]** Generalize `estimatorDesignAction` into the single AI gateway (registry, server-pinned model, kill switch, run_id).
+- [ ] `X2-04` **[OPEN]** `EstimatorAiRun` usage log (every call) + Settings → AI Usage page.
+- [ ] `X2-05` **[OPEN]** Migrate all estimator browser InvokeLLM call sites to the gateway.
+- [ ] `X2-06` **[OPEN]** Shared AI panel / ProposalPreview / apply-undo / revise.
+- [ ] `X2-07` **[OPEN]** Price-evidence model + server link verifier (+ fixture tests).
+
+**X3 — Permitting product**
+- [ ] `X3-01` **[OPEN]** `PermitFeeProject` entity + PermitLineItem/Invoice/BuilderPart additive fields + boardFeed regen.
+- [ ] `X3-02` **[OPEN]** Pricing rules (fees excluded from quote total/deposit; service section priced; legacy permit_fee kept) + `permitFeeModel` test.
+- [ ] `X3-03` **[OPEN]** PermittingEstimator builder (jurisdictions, office picker w/ fee toggle, sections, service section) + registry/copy-strip wiring.
+- [ ] `X3-04` **[OPEN]** Customer-facing single "Permit fees — TBD" line (quote, PDF, portal, email).
+- [ ] `X3-05` **[OPEN]** `permitFeeAction` + two-way live sync (estimate ↔ Permitting), WO conversion links, no duplicate generic permit line, guard allowlist for post-acceptance actuals.
+- [ ] `X3-06` **[OPEN]** Invoicing: uninvoiced permit lines taxed per client, `permit_fees` mode, deltas, void release.
+- [ ] `X3-07` **[OPEN]** WO panel + attention category + My-work count.
+- [ ] `X3-08` **[OPEN]** Edge-case tests + live ZZ loop.
+
+**X4 — Integrations**
+- [ ] `X4-01` **[OPEN]** Customer context panel.
+- [ ] `X4-02` **[OPEN]** CRM loop (send → CRM event + follow-up; stage sync; opportunity brief in Step 1).
+- [ ] `X4-03` **[OPEN]** FileBridge files drawer, AI references, quote PDF saved to folder.
+- [ ] `X4-04` **[OPEN]** Richer WO/production handoff.
+- [ ] `X4-05` **[OPEN]** Materials shortage check + draft POs.
+- [ ] `X4-06` **[OPEN]** Estimate-accuracy report (not AI price evidence).
+- [ ] `X4-07` **[OPEN]** Portal updates.
+
+**X5 — AI features**
+- [ ] `X5-01` **[OPEN]** "Describe the job" whole-estimate intake.
+- [ ] `X5-02` **[OPEN]** Module adapters (Foundation → Channel → Vinyl → Maintenance → Painting → CNC → Laser → Metal → Brick & Stone → Custom → Permitting).
+- [ ] `X5-03` **[OPEN]** Evidence-backed price suggestion (inventory + verified web only).
+- [ ] `X5-04` **[OPEN]** "Check my estimate".
+- [ ] `X5-05` **[OPEN]** Scope & quote writer.
+- [ ] `X5-06` **[OPEN]** "Explain this number".
+- [ ] `X5-07` **[OPEN]** Help Q&A.
+- [ ] `X5-08` **[OPEN]** Base44 Agent evaluation gate.
+
+**X7 — Part requests**
+- [ ] `X7-01` **[OPEN]** One-off part creation in the part picker.
+- [ ] `X7-02` **[OPEN]** `InventoryPartRequest` entity.
+- [ ] `X7-03` **[OPEN]** `inventoryPartRequestAction` (submit/list/approve/reject/withdraw, duplicate hints).
+- [ ] `X7-04` **[OPEN]** Part row ⋯ → "Submit for permanent inventory" + Parts page request + My requests.
+- [ ] `X7-05` **[OPEN]** Master Inventory "Requests (n)" review tab.
+- [ ] `X7-06` **[OPEN]** Notifications.
+- [ ] `X7-07` **[OPEN]** Tests + live ZZ round trip.
+
+### WS-X design spec (binding, from the approved plan 2026-12-01)
+
+#### 0. Decisions locked with Brett (2026-12-01)
+
+| # | Decision |
+|---|---|
+| D1 | Audience = **anyone**. Brett is an advanced user who wants easy AI. **One UI with a per-user Pro toggle**: Guided by default for new users, Pro by default for Brett. |
+| D2 | AI = **Hybrid**. Now: one session-authenticated backend AI gateway (extend `estimatorDesignAction`). Later: evaluate a Base44 Agent behind a probe gate. |
+| D3 | AI **may suggest prices only with evidence**: Master Inventory/vendor-cost records and public vendor web pages, each with a link, quoted text, date, and a server-side link check. Our own past estimates are NOT price evidence. |
+| D4 | **Fold into `ESTIMATOR_MASTERPLAN.md`** as new workstream **WS-X** (item IDs `X0-xx` … `X7-xx`). The root ledger stays the only status source. |
+| D5 | Integrations: **all**: CRM/Opportunity/Customer360, FileBridge, WO/production/inventory/job costing, Permitting. Plus a **new Permitting special product** (§4). |
+| D6 | AI credits: **log only, no caps**. A usage dashboard lets Brett watch spend. A global kill switch is included as a safety valve; it is not a cap. |
+| D7 | Ship authority: **full, including publish**, after each verified phase (checkpoint → build → publish → bundle-hash verify). Destructive data operations still need per-action confirmation. |
+| D8 | Model: **upgrade to `gpt_6_2_sol`** everywhere in the estimator (policy doc and version bump). |
+| D9 | Permitting product (detailed in §4): per-office fee sections. **No amount at estimate time** (live placeholder). Offices can be chosen on the estimate OR in Permitting (same live link). The customer sees **one "Permit fees — TBD" line**. Real fees land on **product + WO + invoice**. Tax **follows the customer** (exempt or not). Optional **priced CCS permit-service section**. |
+| D10 | Scope: **whole-app edit grant** for this program. Record it in `AGENTS.md` at the start. |
+| D11 | Order: **UX cleanup first**, then AI foundations, Permitting product, integrations, AI features. |
+| D12 | **Runs in parallel with WS-O** (Concrete and queued module redesigns). Coordinate through claims (§10). |
+| D13 | Side feature: employees create a one-off part, then use **⋯ → "Submit for permanent inventory"** to send it to an admin/owner for approval (§7). |
+
+---
+
+#### 1. Verified current state (from this scan)
+
+- **Flow:** `NewAllInOneEstimate` (Step 1 form, duplicate-from search) → `EstimateDetail` (2,201 lines, 3 steps: Details / Products & Parts / Pricing & Finalize) → `InlineProductEditor` mounts one of 10 builder pages `embedded` (`src/pages/*Estimator.jsx`, 129–2,011 lines each).
+- **Step 3 is in a confusing order:** Cancel and Move to Trash come first, then revision, delivery, import/export, acceptance, activity, matrix, pricing summary, convert, margin, and finally the customer quote.
+- **Builders are inconsistent:** some use shadcn Cards (CNC/Laser/Metal), some the dense CoreBridge style. They expose expert inputs such as "Setup Time Percentage" and "Cut Speed (in/min)". Each has its own cost panel, Save button and HTML download.
+- **Nav overload:** the Queues tab holds 15 items, including Reconciliation, Imports and CB Migration. Settings holds 15 pages.
+- **SalesHome** loads ALL estimates client-side just to compute counts.
+- **AI is fragmented:**
+  - `estimatorDesignAction` is foundation-only, has no logging, and has loose schemas.
+  - `FoundationAiIntake`, Vinyl artwork, three Channel modals and `AddressAutocomplete` call `InvokeLLM` **directly from the browser**. Under EmailGate sessions this may not work at all; it must be probed (X0-04).
+- **Three module-key registries disagree:**
+  - `moduleRegistry.js`: 10 keys (canonical).
+  - `estimatorModuleKeys.js`: includes `neon`, lacks `metal`/`brick_stone`.
+  - `estimatorDesignActionWire.ts`: uses `channel`/`cabinet`/`monument`/`pylon`/`custom`.
+- **Permit fees today:**
+  - `AllInOneEstimate.permit_fee` is one flat number. `aioPricing.computePricing` adds it **before tax** (it is taxed).
+  - `PermitLineItem` lives on the WO (`work_order_id`). It has `jurisdiction_fee_amount`, `jurisdiction_fee_status` and `jurisdiction_fee_paid_date`, and is explicitly "never auto-filled from estimator permit_fee".
+  - `customerSync.js:~401` auto-creates a "Site permit — {city}" PermitLineItem.
+  - `invoicingAction.create_from_estimate` bills one lump line from `quote_total` (full/deposit/final), so real permit fees have no path to the invoice today.
+- **Parts:**
+  - `BuilderPart.inventory_link_state` already supports `manual` (unlinked).
+  - Manual parts carry `builder_sync_state` `manual`/`manual_addon`.
+  - The Master Inventory page is **admin-only**. Its sources are listed in `src/components/masterInventory/inventorySources.jsx` (equipment, substrates, supplies, vinyl, sign_lighting, sign_hardware, labor_services, sign_parts_supplies, extruded_metals_poles, concrete_stone).
+  - There is no UI to create a one-off part, and no request flow.
+- **Platform:** Base44 Agents exist (`base44/agents/*.jsonc`, with entity/function tools), but staff use EmailGate (`base44.auth.me()` rejects), so agent auth is unproven.
+- **Models available today:** `gpt_6_2_sol`, `gpt_6_sol`, `claude_opus_5_5`, and others.
+
+---
+
+#### 2. Program structure (lands in ESTIMATOR_MASTERPLAN.md as "WS-X")
+
+```
+X0 Baseline & guardrails ─► X1 UX cleanup + Guided/Pro shell ─► X2 AI foundation ─┬─► X5 AI features
+                                         │                                        │
+                                         ├─► X3 Permitting product ◄──────────────┤ (X3 needs no AI)
+                                         ├─► X4 App integrations (CRM, Files, WO, Inventory, JobCost)
+                                         └─► X7 Part requests (side feature, can start after X1-01)
+X6 Verification/release gate per phase (runs throughout)
+```
+
+Each item follows the existing §0.2 cycle:
+1. Fresh remote pull.
+2. Edit.
+3. Syntax check, tests, remote build.
+4. CAS transport (`.audit-work/transport-unit.cjs`).
+5. Checkpoint.
+6. Ledger line with evidence.
+
+Each phase ends with a publish and a live verification on EST-00009/EST-00010 (the test estimates).
+
+---
+
+#### 3. X0 — Baseline & guardrails (first session)
+
+- **X0-01** Append to `AGENTS.md`:
+  - The WS-X whole-app scope grant (2026-12-01).
+  - The publish authority.
+  - The WS-O coexistence rule.
+- **X0-02** Fresh remote pull of `src/components/estimator/**`, `src/pages/{Estimate*,Estimator*,*Estimator,NewAllInOneEstimate,SalesHome,QuickPrice,MasterInventory,Permitting,Customer360,Opportunities,Invoices,JobCosting}.jsx`, `src/components/{permitting,masterInventory,files,workflow}/**` (touched files only), `base44/functions/{estimatorDesignAction,invoicingAction,estimatorProjectWrite,staffDataRead,opportunityWorkspaceAction,notificationAction}`, and `base44/shared/estimator*`. Diff against local and record drift.
+- **X0-03** Baseline evidence:
+  - Live screenshots of every estimator step and of 3 builders.
+  - Current bundle hash.
+  - All `scripts/test-*` estimator suites green.
+  - Named checkpoint `wsx-baseline`.
+- **X0-04 Probes** (synthetic only, ≤5 live AI calls total):
+  - (a) Does browser `InvokeLLM` work for an EmailGate staff session?
+  - (b) Does the Base44 agents SDK accept an EmailGate session?
+  - (c) Does `add_context_from_internet` return usable URLs/snippets for a vendor price query?
+  - (d) Credits used per `gpt_6_2_sol` call, read from the Base44 usage page (small vs vision vs web).
+  - (e) Does `PermitLocality.offices[]` carry any fee/no-fee indicator?
+  - (f) Does `invoicingAction.computeTotals` apply `tax_rate` only to `taxable:true` lines?
+  - (g) What URL does FileBridge expose for a file that InvokeLLM can fetch (`file_urls`)?
+
+  Results go into the ledger and decide the branches marked *(probe)* below.
+
+**Gate:** baseline green; probe results recorded.
+
+---
+
+#### 4. X1 — UX cleanup + Guided/Pro shell (FIRST build phase)
+
+**Rule:** X1 changes the *shell and presentation*. Calculators, pricing math and persistence/CAS code are untouched (WS-O owns module internals).
+
+- **X1-01 Mode system**
+  - New `src/components/estimator/experience/useEstimatorMode.js`. It reads/writes `estimatorMode: "guided"|"pro"` via `workspacePrefsAction` (`prefs_get`/`prefs_set`, already server-persisted).
+  - Default is `guided`; Brett's account is set to `pro` once. Toggle lives in the estimator header and in `UserSettings`.
+  - Helper components: `<ProOnly>`, `<GuidedOnly>`, `<FieldHelp id="cnc.setup_time_percentage">`.
+- **X1-02 Field help registry**
+  - `src/components/estimator/experience/fieldHelp.js`: per-module plain-language label, a one-sentence "what is this", the typical value, and whether the field is a "safe default".
+  - Guided shows plain labels with a ⓘ popover. Pro shows the terse labels.
+  - Start with the fields of all 10 builders' first working tab.
+- **X1-03 Shared builder frame**
+  - `experience/BuilderFrame.jsx` gives every embedded builder:
+    - A header with product name (from the estimate line), status chip and live total.
+    - One primary **"Done — back to estimate"** (save + close).
+    - A **⋯ menu** with Templates, Save as template, Download HTML (Pro only) and Notes.
+    - A standard issues banner (the held-pricing pattern from CNC).
+  - Builders keep their inner tabs. Each builder's duplicate right-column Save/cost cards are removed when `embedded`.
+  - One builder per transport unit; claim each file against WS-O.
+- **X1-04 EstimateDetail restructure** (behavior-preserving)
+  - Extract `useEstimateWorkspace` (load/save/refresh/CAS state) and step panels into `src/components/estimator/workspace/*`, following `UI_DECOMP_MASTERPLAN.md`.
+  - Header **⋯ More actions**: Duplicate, Split, Merge, Copy sections, Copy BOM, Import/Export, Watch, Cancel, Move to Trash. Destructive items sit last and are red.
+  - Step 3 reordered:
+    1. Readiness checklist.
+    2. Pricing summary + margin (Pro).
+    3. Customer quote (preview/send).
+    4. Acceptance.
+    5. Convert to WO.
+    6. Invoices.
+  - Revision/Activity/Delivery history moves to a right-side **History drawer**.
+- **X1-05 Readiness checklist** (deterministic)
+  - New `estimateReadiness.js`, a pure function returning `[{id, level: blocker|warning|tip, message, fix: {step, action}}]`.
+  - Checks:
+    - No customer.
+    - No products.
+    - Held/unpriced product.
+    - Pending Builder recovery (reuse `getPendingEstimatePriceAcceptance`).
+    - Detached parts.
+    - Pipeline sync pending.
+    - Quote expired/expiring.
+    - Tax group missing.
+    - Permitting product placeholders (X3).
+    - Missing site address when install/permit products exist.
+  - Shown in the step rail (count badge) and at the top of Step 3.
+  - Test: `scripts/test-estimate-readiness.mjs`.
+- **X1-06 New estimate flow**
+  - Guided "Start an estimate" card shows only: Customer (search/recent/new), Description, Job site, and "Start from" (blank / template / duplicate).
+  - Everything else (PO, terms, contacts, salesperson, sales center, tax group) sits in a collapsed "More details" section that is open in Pro.
+  - Customer pick auto-fills terms, tax group, exemption and tier from the Customer record (A-10 fields).
+  - `NewAllInOneEstimate.jsx` keeps its create pipeline (number/creation-key/pipeline sync) unchanged.
+- **X1-07 Products step**
+  - Product cards with status chips (Priced / Needs pricing / Held / Price changed / Detached parts / Placeholder (permits)).
+  - The empty state offers three big choices:
+    - "Describe the job (AI)": hidden until X5.
+    - "Pick a product type".
+    - "Quick products".
+  - `AddProductGrid`:
+    - A plain-language heading "What are you selling?".
+    - A recents row.
+    - The Permitting product tile (X3).
+    - Pro keeps the current search-first dialog with keyboard Enter.
+- **X1-08 Navigation + home**
+  - Estimator top nav becomes: **Home · Estimates · Customers · Products & Parts · Tools · Settings**.
+  - Ops items (Reconciliation, Imports, CB Migration, Ops Reports, Job Workspace) move under Tools. Every current route keeps working.
+  - `/EstimatorSettings` becomes a hub page linking all module settings, grouped.
+  - **SalesHome → "My work"** with:
+    - My drafts.
+    - Awaiting approval.
+    - Expiring ≤7 days.
+    - Follow-ups due.
+    - Sync issues.
+    - Permit fees entered-not-invoiced (X3).
+    - Part requests pending (admins, X7).
+  - Counts come from one server read (extend `queueFeed` or a new `opportunityWorkspaceAction` `estimator_home` action with field projection). This replaces the full-table client load.
+- **X1-09 Pro power tools**
+  - Command palette (Ctrl/Cmd+K): open estimate by #, add product, reprice, save, jump to step, toggle mode.
+  - Shortcuts: `Ctrl+S` save, `Alt+1/2/3` steps.
+  - Dense table view for the products list.
+- **X1-10 Help**
+  - `?` drawer with per-page help articles (static markdown in `src/components/estimator/experience/help/*.md`) and a glossary.
+  - First-run 5-stop tour in Guided only, dismissible and stored in prefs.
+- **X1-11 Accessibility/consistency pass:** focus order, labels, contrast, and consistent money formatting (`money()` everywhere).
+
+**X1 acceptance:**
+- A new user can create an estimate, add 2 products, and send a quote without opening "More details" or the ⋯ menu.
+- Pro mode shows every field available today.
+- No existing test regresses.
+- Live screenshots in both modes.
+- Publish.
+
+---
+
+#### 5. X2 — AI foundation
+
+- **X2-01 One module registry.** New `base44/shared/estimatorModules.js` (pure, zero imports): the 10 `moduleRegistry` keys + `permitting`, each with entity, page, label, `ai_adapter` status and question map.
+  - `moduleRegistry.js`, `estimatorModuleKeys.js`, `estimatorAiModelPolicy.js` and `estimatorDesignActionWire.ts` all import or derive from it.
+  - Remove the `neon`/`cabinet`/`monument`/`pylon`/`channel` drift (`channel` → `channel_letters`).
+  - Test `test-estimator-module-registry.mjs` asserts every consumer matches.
+- **X2-02 Model upgrade.** Set `ESTIMATOR_AI_MODEL="gpt_6_2_sol"` and `ESTIMATOR_AI_POLICY_VERSION="2026-12-01.sol62.v2"`. Update `ESTIMATOR_AI_MODEL_POLICY.md`: the binding decision becomes gpt_6_2_sol, and price-evidence authority is added per D3.
+- **X2-03 AI gateway.** Generalize `estimatorDesignAction` (the wire forbids a second AI function):
+  - An action registry `{action, module_scope, schema, buildPrompt, validate, uses_files, uses_web}`.
+  - The server pins the model and rejects any client `model`.
+  - `file_urls` and `add_context_from_internet` are never combined.
+  - A global kill switch via GlobalSettings `estimatorAi.enabled` plus per-action toggles.
+  - Every response carries `run_id`.
+- **X2-04 Usage log.** New entity `EstimatorAiRun` (backend-only RLS; added to `staffDataRead` ADMIN_READABLE only). Fields:
+  - Who and where: user_email, action, module_key, estimate_id, project_id.
+  - Model: model_requested, policy_version.
+  - Inputs/outputs: input_chars, file_count, web.
+  - Outcome: status (ok/error/rejected/killed), error, latency_ms, output_summary (≤4k), proposal_json (≤32k).
+  - Timing: started_at, finished_at.
+  - Cost: credits_estimate (from the X0-04d table; labeled estimate).
+  - The log is written for every call, including failures.
+  - **Settings → AI Usage** page: per day/user/action counts and estimated credits, the last 100 runs, and the kill switch (admin).
+- **X2-05 Migrate existing AI call sites to the gateway:**
+  - `FoundationAiIntake` (parse → `module_draft`).
+  - `AiEngineeringAssistant`.
+  - `VinylArtworkUploadDialog`.
+  - `channelLetterInstall/{PhotoEstimateModal,AIInstallScopeModal,AIScopeWriterModal}`.
+  - `AddressAutocomplete`.
+
+  Prompts move server-side unchanged in intent, and client validators stay. Coordinate the foundation/channel files with WS-O claims.
+- **X2-06 Shared proposal UI.** `experience/ai/` contains:
+  - `AiPanel` (side panel; Guided shows it open, Pro collapsed).
+  - `ProposalPreview` (field diff: before → after, per-row accept checkboxes).
+  - Apply as one undoable edit, using the existing stale-base check + `apply_receipt_id` from FoundationAiIntake.
+  - Revise (feedback text) and Discard.
+  - Errors stay visible and the manual path always works.
+- **X2-07 Evidence model + link verifier** (`base44/shared/priceEvidence.ts`):
+  - Evidence record: `{kind: "inventory"|"vendor_web", source_entity?, source_id?, url?, title, quoted_text, price, unit, currency, retrieved_at, verify: {status: verified|unreachable|price_not_found|not_checked, http_status, checked_at}}`.
+  - The server fetches each URL (6s timeout, 1MB cap, http/https only, no private IPs) and checks that the quoted price appears in the page text.
+  - **Only `verified` web evidence or inventory evidence may back a suggested price.** Unverified evidence is shown greyed with the reason.
+  - Tests use fixture HTML.
+
+**X2 acceptance:**
+- Every estimator AI call goes through the gateway and appears in AI Usage.
+- No browser-direct `InvokeLLM` remains in the estimator (grep test).
+- Kill switch verified.
+- Publish.
+
+---
+
+#### 6. X3 — Permitting special product (D9)
+
+### 6.1 Data model
+- New module key `permitting`, label "Permits & Fees".
+- New entity **`PermitFeeProject`**: backend-only, routed through `estimatorProjectWrite` like the other module projects, and added to its entity list. Fields:
+  - Links: `estimate_id`, `work_order_id`, `site_address`.
+  - `jurisdictions[]`: `{locality_id, locality_name}`.
+  - `fee_sections[]`:
+    - Identity: `id`, `locality_id`, `locality_name`, `locality_office_id`, `office_name`, `office_type`, `permit_type`.
+    - `status`: `placeholder|amount_entered|paid|waived|removed`.
+    - `actual_amount` (null until known), `amount_source` (`permitting|manual`).
+    - `permit_line_item_id`, `entered_by`, `entered_at`, `paid_date`.
+    - `invoiced_invoice_id`, `invoiced_amount`.
+    - `notes`.
+  - `service_section`: `{enabled, mode: flat|per_office, rate, quantity, total, taxable}`.
+  - `total_cost` (= service total only), `actual_fees_total`, `last_synced_at`.
+- New optional fields on `PermitLineItem`: `estimate_id`, `permit_fee_project_id`, `permit_fee_section_id`.
+- New optional field on `Invoice` line items: `permit_fee_section_ids[]`.
+- Run `build-board-feed-fields` after the schema changes.
+
+### 6.2 Rules
+- A fee section **never has an amount at estimate time**.
+- Only offices that charge a fee become sections:
+  - The office picker has a "charges a fee" toggle per office.
+  - Its default comes from PermitLocality office data if X0-04e finds an indicator; otherwise it defaults ON for permit-issuing office types (zoning/building/electrical) and OFF for others.
+  - An actual amount of $0 marks the section `waived` and keeps it off the customer bill.
+- Pricing (`aioPricing.computePricing`):
+  - The permitting line contributes **service total only** to `quoteTotal`.
+  - Fee sections are excluded and exposed as `pricing.permitFees = {placeholderCount, actualTotal, uninvoicedTotal}`.
+  - The deposit excludes permit fees.
+- Legacy `permit_fee`:
+  - Kept and still priced for existing estimates (no data migration).
+  - Hidden in Guided; in Pro it is labeled "Legacy permit/admin fee".
+  - The readiness checklist warns if both a legacy fee and a Permitting product exist.
+- **Tax:** permit fee lines are taxed at the estimate's tax rate unless the customer/estimate is tax-exempt (tax_percent 0 / Customer `tax_exempt_*`), so they follow the client. The service section uses its own `taxable` flag (default per Settings).
+
+### 6.3 Builder UI
+New `src/pages/PermittingEstimator.jsx` plus `src/components/estimator/permitting/*`, inside the X1 BuilderFrame:
+- **Jurisdiction:** auto-suggested from the estimate site address via `resolvePermittingAddressV2` (read-only use). Multiple jurisdictions can be added.
+- **Offices:** a picker listing each jurisdiction's offices from PermitLocality, with the fee toggle.
+- **Fee sections table:** office, permit type, status chip (TBD / Entered / Paid / Waived), actual amount (read-only, sourced from Permitting; Pro can enter manually with a reason), and a "View in Permitting" link.
+- **Optional "Permit acquisition service"** section, priced flat or per office, with defaults in Estimator Settings (`permittingServiceDefaults`).
+- Registered in `moduleRegistry`, `InlineProductEditor.EDITORS`, `AddProductGrid` META and `STRIP_ON_COPY`/`COPY_PROJECT_STRIP`. Duplicate/copy keeps the offices but clears amounts, statuses, links and invoice ids.
+
+### 6.4 Customer-facing
+- Quote PDF, portal estimate view and email show **one line: "Permit fees — to be determined at filing (billed at actual cost)"**, with no amount. The quote total excludes it, and a note sits above the signature.
+- Touch points: `customerQuote.js`, `quotePdf.js`, CustomerPortal estimate view.
+- After fees are known, the invoice shows them (§6.6). The portal estimate view shows "Permit fees: $X (actual)".
+
+### 6.5 Live sync (either place picks offices; D9)
+- **New backend function `permitFeeAction`** (session auth, `asServiceRole`, CAS on `updated_date`, idempotency keys). Ops:
+  - `get_for_estimate`
+  - `add_offices`
+  - `remove_section`
+  - `record_fee`
+  - `mark_paid`
+  - `reconcile` (rebuilds the sections ↔ PermitLineItems mapping and reports drift)
+  - `link_work_order`
+- **Estimate → Permitting:** on WO conversion (`workOrderConversion.js` / `ConvertToWorkOrder` path), call `link_work_order`.
+  - It creates one PermitLineItem per non-removed section, with key `permit-fee-section:{project_id}:{section_id}`, stamping `estimate_id`, `permit_fee_project_id` and `permit_fee_section_id`.
+  - `customerSync.js`'s generic "Site permit — {city}" line is **skipped when a Permitting product exists**, so no duplicate is created.
+- **Permitting → Estimate:**
+  - When staff add offices to a WO in Permitting (`Permitting.jsx`/`LocalityPickerDialog` flow) and the WO's estimate has a Permitting product (or none: offer "Add Permitting product to estimate"), `add_offices` adds the sections.
+  - When staff enter `jurisdiction_fee_amount` in `PermitLineLifecycleDetails`, the save calls `record_fee`. This is server-side: it writes the PermitLineItem field (existing write path) and the section `actual_amount`/`status`.
+  - Paid status and date mirror through `mark_paid`.
+- **Accepted/protected estimates:** fee-section actuals are "post-acceptance billable actuals".
+  - `estimateMutationGuard` / `estimateLifecycle` get an explicit allowlist so `permitFeeAction` writes do NOT require a revision and do NOT change `quote_total` or acceptance snapshots.
+  - The line gets a separate `permit_actuals_snapshot` (count, total, uninvoiced) next to `customer_price_snapshot`.
+
+### 6.6 Invoicing (`invoicingAction`)
+- `create_from_estimate` (all modes) appends **uninvoiced permit fee lines**:
+  - Default: one line "Permit fees (actual)" with the office breakdown in the description.
+  - Setting `permitInvoiceDetail: summary|itemized` (default summary).
+  - Lines are `taxable` per §6.2, and the invoice `tax_rate` is set from the estimate's tax percent. Existing lump lines stay `taxable:false`; this is confirmed by probe X0-04f, otherwise the totals logic is adjusted.
+  - It then stamps `invoiced_invoice_id`/`invoiced_amount` on the sections (CAS). This prevents double billing.
+- New mode **`permit_fees`** bills only uninvoiced fees (fees that arrive after the final invoice).
+- If a fee changes after it was invoiced, the delta is billed or credited as an adjustment line in the next `permit_fees` invoice, with the reason.
+- `final` remaining math stays based on `quote_total` only. Permit fees are a separate ledger.
+- A void invoice releases its sections.
+
+### 6.7 WO / attention
+- WorkOrder view and traveler: a "Permit fees" panel (sections, status, amounts).
+- Attention feed: add a `permit_fees_uninvoiced` category next to the existing `permit_fees_due`.
+- "My work" count (X1-08).
+
+### 6.8 Edge cases (each needs a test)
+- Office removed after a fee was entered: the section goes to `removed` and can no longer be invoiced, with a warning.
+- WO split/merge: sections follow `permit_line_item_id`.
+- Estimate revision after acceptance keeps the sections.
+- Estimate cancelled: the sections are frozen.
+- Customer tax status changes between estimate and invoice: the invoice uses the status at invoice time and shows a warning.
+- Multiple jurisdictions.
+- Concurrent `record_fee` calls: CAS retry ×3, then a visible conflict.
+- Legacy estimates with `permit_fee`.
+
+### 6.9 Tests
+- `scripts/test-permit-fee-model.mjs` (pure: pricing exclusion, tax, waived, uninvoiced math).
+- `test-permit-fee-sync.mjs` (stubbed entities: link_work_order idempotency, record_fee CAS, no duplicate generic line).
+- `test-permit-fee-invoicing.mjs` (summary/itemized, permit_fees mode, delta, void release).
+- Live: on EST-00010 with a ZZ test WO, do the full loop: estimate → add offices → accept → convert → enter fee in Permitting → product shows the actual → deposit invoice includes the fee line taxed correctly → the portal shows it. Then clean up the ZZ records, with Brett's confirmation for any deletion.
+
+**X3 acceptance:**
+- The full loop above passes live.
+- The customer sees one TBD line on the quote and actual fees on the invoice.
+- No double billing.
+- A tax-exempt customer is billed $0 tax on fees.
+- Publish.
+
+---
+
+#### 7. X7 — Part requests: "Submit for permanent inventory" (D13)
+
+- **X7-01 One-off part creation.**
+  - In `MasterPartPickerModal`, add "Can't find it? Create a one-off part". The form takes name, description, inventory category (source key), unit type, cost per unit, supplier, vendor URL, mfg part #, notes and an optional image.
+  - It creates a manual `BuilderPart` (`inventory_link_state: "manual"`, `builder_sync_state: "manual_addon"`) through the existing manual-part-add recovery path (`builder_manual_part_add` pending kind), extended to accept no inventory record.
+  - The unknown here (whether that path accepts a null inventory record) is checked first in implementation.
+  - Optional: "Find a price" uses X5-03 evidence when AI is available.
+- **X7-02 Entity `InventoryPartRequest`** (backend-only RLS). Fields:
+  - Status: `pending|approved|rejected|withdrawn`.
+  - Requester: `requested_by_email`, `requested_by_name`, `requested_at`.
+  - `proposed`: `{name, description, target_source_key, material_type, product_type, unit_type, cost_per_unit, supplier, vendor_url, mfg_part_number, notes, image_url}`.
+  - `price_evidence[]` (the X2-07 shape).
+  - Origin: `source_builder_part_id`, `estimate_id`.
+  - Review: `reviewer_email`, `reviewed_at`, `decision_note`.
+  - Result: `created_inventory_entity`, `created_inventory_id`.
+  - `creation_request_key`.
+- **X7-03 Backend `inventoryPartRequestAction`** (session auth). Ops:
+  - `submit`: any staff. Idempotent per `source_builder_part_id`; a second submit while pending returns the existing request.
+  - `list_mine`.
+  - `list_pending`: admin.
+  - `approve`: admin. Takes the edited fields and target source. It creates the inventory row in that source entity through an idempotent create with `creation_request_key`, then CAS-sets `inventory_item_id` on the source BuilderPart. The part's frozen price is NOT changed; a later explicit "Relink to inventory" is offered.
+  - `reject`: admin, reason required.
+  - `withdraw`: requester only, while pending.
+  - Duplicate hints: fuzzy name match against the target source, returned on submit and approve.
+- **X7-04 UI.**
+  - `BuilderPartsPanel` part row **⋯ menu → "Submit for permanent inventory"**. It is shown only for unlinked manual parts and becomes "Request pending" / "Approved ✓" / "Rejected (reason)" afterwards.
+  - Parts page (`EstimatorParts`) gets "Request a new inventory part" for everyone.
+  - The "My requests" list is visible to the requester.
+- **X7-05 Admin review.**
+  - Master Inventory gets a **"Requests (n)"** tab with a badge.
+  - The review dialog reuses `InventoryFormModal`, prefilled from the request. It shows the duplicate hints and evidence, plus Approve / Reject.
+  - The "My work" home shows a count for admins.
+- **X7-06 Notifications** via `notificationAction record`: to admins on submit, and to the requester on decision (deep link).
+- **X7-07 Tests:**
+  - `test-part-request.mjs` covering submit idempotency, admin-only approve/reject, approve creates once under retry, link CAS, withdraw, and non-admin denied.
+  - Live: one ZZ request round trip.
+
+---
+
+#### 8. X4 — App integrations
+
+- **X4-01 Customer context panel** (EstimateDetail side panel):
+  - Tier, tax-exempt status/expiry, warning flags, credit terms/limit, PO required, open balance.
+  - Contacts by role (A-11).
+  - Last 10 estimates/WOs with links.
+  - Data from the existing Customer360 aggregate action.
+- **X4-02 CRM loop:**
+  - "Send quote" creates a typed CRM event (`CrmEventType` Email: Estimate) and sets `follow_up_date` from Settings (default +3 days).
+  - Accept/reject updates the Opportunity stage via the existing `syncEstimateToPipeline`. A retry banner stays.
+  - Starting from an Opportunity pre-fills the brief (`EstimatingRequest` handoff already exists; surface its notes in Step 1).
+- **X4-03 Files (FileBridge):**
+  - Embed `CustomerFilesPanel` as an EstimateDetail "Files" drawer.
+  - "Use as AI reference" passes the selected photos to X5 actions (the URL form depends on probe X0-04g; fallback: copy to Base44 storage via UploadFile, logged).
+  - On quote send, the PDF is saved to the customer folder (`fileBridge` upload).
+- **X4-04 WO/production handoff:**
+  - Conversion carries, per product: the AI job brief summary (if any), product notes, the BOM link, permit sections (X3) and due dates.
+  - Production views show "From estimate: scope" text.
+- **X4-05 Inventory/PO:**
+  - A "Materials" check on the Products step: BuilderParts with `inventory_item_id` versus `quantity_on_hand`/`reorder_point`, showing shortages.
+  - On an approved estimate, "Draft PO for shortages" calls `purchaseOrderAction create` (draft only, grouped by vendor).
+- **X4-06 Job costing feedback:**
+  - Estimate-accuracy report per module (estimated vs committed POs vs tracked labor) in `JobCosting`/FeatureReports.
+  - An "Accuracy" chip on the module tiles (Pro).
+  - Per D3 this is never used as AI price evidence.
+- **X4-07 Portal:** the estimate view uses the X1 product names and the X3 permit line, and the invoice view shows permit lines.
+
+---
+
+#### 9. X5 — AI features (all through the X2 gateway, logged, preview → explicit apply)
+
+- **X5-01 "Describe the job"** (whole-estimate intake). Input: text + photos (upload or FileBridge). Gateway actions:
+  1. `job_brief`: vision. Returns observations, facts, unknowns, questions.
+  2. Q&A turns, as explicit user turns (bounded).
+  3. `job_plan`: products by `module_key`, each with a draft payload limited to that module's AI-settable fields, plus assumptions.
+
+  The user approves product by product. Approved products are created through the existing `addSection`/blank-product services, and the module adapter (X5-02) then applies the draft in the builder as a normal unsaved edit that the user saves.
+- **X5-02 Module adapters** (`experience/ai/adapters/<module>.js`): allowlisted fields, validator, apply mapper, question map, and a "safe default" flag on each filled field.
+  - Order: Foundation (reuse the existing intake) → Channel Letters (reuse the P-xx interview contract) → Vinyl → Maintenance → Painting → CNC → Laser → Metal → Brick & Stone → Custom Items → Permitting (office suggestions only).
+  - Where WS-O has a richer module contract, the adapter calls it.
+- **X5-03 Price suggestion with evidence** (D3). Used for manual/one-off parts, Custom Items lines, or "check this price":
+  1. A deterministic Master Inventory fuzzy match (all sources) produces inventory evidence.
+  2. Action `price_research` (web-grounded, no files) returns vendor candidates.
+  3. The server runs link verification (X2-07).
+  4. The UI shows evidence cards (link, quote, date, verified badge) and a suggested unit cost = the median of verified evidence. Each card explains the math.
+  5. "Use this price" writes the cost plus a `price_evidence[]` snapshot onto the part (new optional BuilderPart field) and can chain into "Submit for permanent inventory" (X7).
+
+  With no verified evidence, no price is suggested and the panel says why.
+- **X5-04 "Check my estimate":**
+  1. X1-05 readiness runs first.
+  2. Action `estimate_review` lists scope gaps and inconsistencies, for example: channel letters but no install or electrical; install but no permit product; a sign over the height threshold with no foundation.
+  3. Each finding links to a fix.
+
+  It never writes prices.
+- **X5-05 Scope & quote writer:** generates customer-facing scope, inclusions and exclusions from the products. The preview diff applies into `scope_inclusions`/`scope_exclusions`/quote notes.
+- **X5-06 "Explain this number"** (Guided): a deterministic cost breakdown from the module calculator, plus an optional plain-language AI explanation.
+- **X5-07 Help Q&A:** bounded answers grounded only in the X1-10 help articles.
+- **X5-08 Agent gate (Hybrid D2):**
+  - If probe X0-04b passes, design a read-only "Estimator assistant" Base44 Agent whose only tools are gateway function calls. It stays logged and has no entity write tools. Present it to Brett before building.
+  - If the probe fails, record a documented no-go.
+
+**X5 acceptance:**
+- Synthetic fixture scenarios per module pass with mocked AI (no live spend).
+- A small live set (≤10 calls, logged) proves end to end.
+- Brett reviews AI Usage after a week of real use (D6).
+- Publish.
+
+---
+
+#### 10. Coexistence with WS-O (D12) & execution rules
+
+- **Claims:** before editing, create `.masterplan-claims/<file-path-hash>.wsx` (WS-O uses the same directory).
+  - WS-X owns the shell files: `EstimateDetail`, `aio/*`, `experience/*`, nav, home, `AddProductGrid`, BuilderFrame wrapping lines in each builder page.
+  - WS-O owns module internals (calculators, scenes, module components).
+  - For a shared builder page, the edit is limited to frame/label wiring and made in one transport unit after a fresh pull.
+- Remote is the source of truth: pull every file fresh before editing, transport with CAS, verify by readback, and checkpoint per unit.
+- Function changes ship only with a full publish. The sequence (per AGENTS.md):
+  1. Checkpoint.
+  2. `api fetch POST /api/apps/{id}/deploy`.
+  3. Verify the live bundle hash.
+  4. Re-run the site deploy from a current `origin/main` worktree with `BASE44_LEGACY_SDK_IMPORTS=true VITE_BASE44_BACKEND_URL=https://base44.app` if the hash differs.
+- New entities are always backend-only RLS, read through `staffDataRead` allowlists and written through `estimatorProjectWrite` or the dedicated action. Read the value back after the first write, because undeclared fields are silently dropped on create.
+- Test records are `ZZ`-prefixed. Every deletion of non-ZZ data, and the ZZ cleanup, needs Brett's per-action OK.
+
+---
+
+#### 11. Files to create / modify (main)
+
+**Create:**
+- `src/components/estimator/experience/{useEstimatorMode.js,fieldHelp.js,BuilderFrame.jsx,ProOnly.jsx,CommandPalette.jsx,HelpDrawer.jsx,help/*.md}`
+- `src/components/estimator/workspace/*` (EstimateDetail decomposition)
+- `src/components/estimator/estimateReadiness.js`
+- `src/components/estimator/experience/ai/{AiPanel.jsx,ProposalPreview.jsx,EvidenceCards.jsx,adapters/*.js}`
+- `base44/shared/{estimatorModules.js,priceEvidence.ts,permitFeeModel.js}`
+- Entities: `EstimatorAiRun`, `PermitFeeProject`, `InventoryPartRequest`
+- Functions: `permitFeeAction`, `inventoryPartRequestAction`
+- `src/pages/PermittingEstimator.jsx`, `src/components/estimator/permitting/*`
+- AI Usage settings page
+- Part request components and the Master Inventory Requests tab
+- `scripts/test-{estimate-readiness,estimator-module-registry,ai-gateway,price-evidence,permit-fee-model,permit-fee-sync,permit-fee-invoicing,part-request}.mjs`
+
+**Modify:**
+- Estimator shell: `EstimateDetail.jsx`, `NewAllInOneEstimate.jsx`, `AioStepRail.jsx`, `AddProductGrid.jsx`, `InlineProductEditor.jsx`, `navConfig.js`, `SalesHome.jsx`, the 10 builder pages (frame/labels only), `moduleRegistry.js`, `estimatorModuleKeys.js`.
+- AI and pricing: `estimatorAiModelPolicy.js`, `ESTIMATOR_AI_MODEL_POLICY.md`, `estimatorDesignAction` + wire, the 6 AI call sites, `aioPricing.js`, `estimateMutationGuard.js`/`estimateLifecycle.js`, `customerQuote.js`/`quotePdf.js`.
+- Persistence and copy: `moduleProjectActions.js` (STRIP_ON_COPY), `ensureNewEstimate` (COPY_PROJECT_STRIP), `estimatorProjectWrite`, `staffDataRead` allowlists.
+- Cross-module: `customerSync.js`, `workOrderConversion.js`, `invoicingAction`, `Permitting.jsx`/`PermitLineLifecycleDetails.jsx`, the `PermitLineItem`/`Invoice`/`BuilderPart` entity jsonc files, CustomerPortal, WorkOrder view/traveler, attention feed.
+- Parts and inventory: `MasterPartPickerModal.jsx`, `BuilderPartsPanel.jsx`, `MasterInventory.jsx`, `EstimatorParts.jsx`.
+- Other: Customer360 aggregate consumer, `JobCosting.jsx`.
+- Docs: `ESTIMATOR_MASTERPLAN.md` (new WS-X section + header pointer), `AGENTS.md`.
+
+---
+
+#### 12. Verification
+
+- Per unit: `npx esbuild <file> --loader:.jsx=jsx --outfile=NUL`, the relevant `node scripts/test-*.mjs` suites (existing estimator suites plus the new ones above), and a remote `sandbox run` build/esbuild check.
+- Per phase:
+  - Run all estimator suites.
+  - Run `node scripts/validate-opportunity-workspace.mjs` and the nav-wiring check.
+  - Playwright live smoke on EST-00009/EST-00010 in Guided and in Pro (screenshots kept in `.audit-work/wsx/`).
+  - Checkpoint, publish, verify the bundle hash.
+- AI: mocked fixtures by default. Live calls are logged in `EstimatorAiRun`. Brett checks credits in the AI Usage page and on the Base44 usage page.
+- Permitting loop and part request: live ZZ round trips as described in §6.9 and §7.
+
+#### 13. Risks / considerations
+
+- **Browser AI under EmailGate (X0-04a):** if it fails, the current Foundation/Vinyl/Channel AI is already broken for staff, which makes X2-05 urgent.
+- **Web price evidence:** many vendor pages hide prices or block fetches, so verified evidence may be rare. The UI must make "no verified price" a normal outcome, not an error.
+- **Credits:** no caps per D6, so the kill switch and the usage page are the only brakes. Vision and web calls cost more; their labels show that.
+- **Permit fees after acceptance** must not reopen or alter accepted quotes. The guard allowlist is the riskiest change and needs focused tests.
+- **Taxing permit fees** changes current behavior: legacy `permit_fee` stays taxed as today, and only the new product follows the client rule.
+- **Shared builder pages with WS-O:** a stale clobber is the main hazard. Mitigation is claims plus fresh pulls plus CAS transport.
+- **Entity read budget:** the new home counts and the customer panel must use projected server reads, not full-table loads.
