@@ -1,7 +1,7 @@
 import { useContext, useState } from "react";
 import { AlertTriangle, Check, MoreHorizontal } from "lucide-react";
 import { BuilderBridgeContext } from "./builderBridge";
-import { frameStatus, runDone, visibleMenuItems } from "./builderFrameModel";
+import { frameStatus, runBack, runDone, visibleMenuItems } from "./builderFrameModel";
 import { useEstimatorMode } from "./useEstimatorMode";
 import { getModuleLabel } from "@/components/estimator/moduleRegistry";
 import { money } from "@/components/estimator/aioPricing";
@@ -36,14 +36,16 @@ export default function BuilderFrame({ line, onClose }) {
 
   const handleDone = async () => {
     setDoneError("");
-    const ok = await runDone({ save: actions.save, onClose });
+    // A builder-provided `done` performs its own close (e.g. Foundation's
+    // save_exit path, which applies generation checks before exiting).
+    const ok = await runDone({ save: actions.done || actions.save, onClose: actions.done ? undefined : onClose });
     if (!ok) setDoneError(actions.saveError || "Save failed — fix the highlighted values");
   };
 
   return (
     <div className="sticky top-0 z-40 -mx-1 border-b border-slate-200 bg-white/95 px-3 py-1.5 backdrop-blur">
       <div className="flex items-center gap-3">
-        <button type="button" onClick={onClose}
+        <button type="button" onClick={() => runBack({ back: actions?.back, onClose })}
           className="shrink-0 text-[11px] font-semibold text-slate-500 hover:text-slate-900">
           ← Products
         </button>
