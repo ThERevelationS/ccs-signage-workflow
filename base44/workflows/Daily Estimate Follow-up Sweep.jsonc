@@ -15,7 +15,8 @@
             "function_name": "followUpSweepAction",
             "args": {
               "action": "run_follow_up_sweep",
-              "_workflow_capability": "ccs-wf-cap-ebcf0ff4e9762a5533d6a858f24f45c9"
+              "_workflow_capability": "ccs-wf-cap-ebcf0ff4e9762a5533d6a858f24f45c9",
+              "limit": 60
             }
           },
           "then": "end"
