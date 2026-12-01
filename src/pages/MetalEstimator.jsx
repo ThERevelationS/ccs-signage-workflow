@@ -23,6 +23,8 @@ import ModuleActionBar from "@/components/estimator/moduleShared/ModuleActionBar
 import ModuleTemplateDialog from "@/components/estimator/moduleShared/ModuleTemplateDialog";
 import { saveModuleProjectCopy } from "@/components/estimator/moduleShared/moduleProjectActions";
 import { staffEntities } from "@/components/staff/staffEntities";
+import { useBuilderBridge } from "@/components/estimator/experience/builderBridge";
+import { useEstimatorMode } from "@/components/estimator/experience/useEstimatorMode";
 import {
   calcMetalProject,
   deriveMetalItemCosts,
@@ -223,11 +225,11 @@ function MetalEstimator({ embedded = false, embeddedProjectId = null, embeddedEs
       setSaveError(catalogBlocked
         ? "Save paused: a Metal Settings or Master Inventory value is missing or unusable — update it, then save."
         : "Save paused: fix the flagged pricing values before saving — unavailable pricing is never written as $0.");
-      return;
+      return false;
     }
     if (!embedded && (!project.project_name || !(estimateContext?.client_name || project.client_name))) {
       alert('Please fill in project name and client name');
-      return;
+      return false;
     }
 
     setIsSaving(true);
@@ -327,9 +329,12 @@ function MetalEstimator({ embedded = false, embeddedProjectId = null, embeddedEs
       }));
       onSaved?.();
       if (!embedded) alert(isEditing ? 'Project updated successfully!' : 'Project saved successfully!');
+      return true;
     } catch (error) {
       console.error('Error saving project:', error);
+      setSaveError('Error saving project. Please try again.');
       alert('Error saving project. Please try again.');
+      return false;
     } finally {
       setIsSaving(false);
     }
@@ -1255,6 +1260,24 @@ function MetalEstimator({ embedded = false, embeddedProjectId = null, embeddedEs
     return { sticks: bins.length, wasteFt: bins.reduce((s, b) => s + b.remain, 0), oversize: bins.filter((b) => b.oversize).length };
   })();
 
+  // Embedded builder frame (X1-03): publishes save/status/menu actions to the
+  // shared BuilderFrame header. Standalone renders get bridged:false.
+  const { bridged } = useBuilderBridge({
+    save: saveProject,
+    saving: isSaving,
+    saveError,
+    total: Number.isFinite(grandTotal) ? grandTotal : null,
+    totalLabel: "Builder cost",
+    issueCount: allIssues.length,
+    lastSavedAt: project?.updated_date || "",
+    menu: [
+      { id: "templates", label: "Templates…", onSelect: () => setTemplateMode("load") },
+      { id: "save_template", label: "Save as template", onSelect: () => setTemplateMode("save") },
+      { id: "download_html", label: "Download Estimate", proOnly: true, onSelect: () => downloadEstimate() },
+    ],
+  });
+  const { isPro } = useEstimatorMode();
+
   if (isLoading) return <div className="p-8">Loading...</div>;
   if (loadError) return (
     <div className="p-6 md:p-8 bg-slate-50 min-h-screen">
@@ -1271,7 +1294,9 @@ function MetalEstimator({ embedded = false, embeddedProjectId = null, embeddedEs
     <div className="p-6 md:p-8 bg-slate-50 min-h-screen">
       <div className="max-w-5xl mx-auto">
         <div className="flex items-center gap-4 mb-8">
+          {!(embedded && bridged) && (
           <Button variant="outline" size="icon" onClick={() => embedded ? onClose?.() : (window.location.href = estimateId ? `/EstimateDetail?id=${estimateId}` : '/Estimator')}><ArrowLeft className="w-4 h-4" /></Button>
+          )}
           <div>
             <h1 className="text-3xl font-bold text-slate-900 flex items-center gap-2">
               {isEditing ? <Edit className="w-6 h-6"/> : <Wrench className="w-6 h-6" />}
@@ -1431,7 +1456,11 @@ function MetalEstimator({ embedded = false, embeddedProjectId = null, embeddedEs
             </Tabs>
           </div>
           <div className="space-y-6">
+            {/* Embedded + bridged: the frame total replaces this card in
+                Guided mode; Pro keeps it. */}
+            {(!bridged || isPro) && (
             <Card className="bg-white border-0 shadow-sm sticky top-8"><CardHeader><CardTitle>Cost Summary</CardTitle></CardHeader><CardContent className="space-y-2 text-sm">{pricingUnavailable && (<p className="text-[11px] font-medium text-amber-700">Saved amounts (not current pricing)</p>)}<div className="flex justify-between"><span className="text-slate-600">Total Material Cost:</span><span className="font-medium text-slate-900">{Number.isFinite(totalMaterialsCost) ? fmtCost(totalMaterialsCost) : moneyCell(project.total_material_cost)}</span></div><div className="flex justify-between"><span className="text-slate-600">Total Supplies Cost:</span><span className="font-medium text-slate-900">{Number.isFinite(totalSuppliesCost) ? fmtCost(totalSuppliesCost) : moneyCell(project.total_supplies_cost)}</span></div><div className="flex justify-between"><span className="text-slate-600">Total Fabrication Cost:</span><span className="font-medium text-slate-900">{Number.isFinite(totalFabricationCost) ? fmtCost(totalFabricationCost) : moneyCell(project.total_fabrication_cost)}</span></div><div className="flex justify-between"><span className="text-slate-600">Total Welding Cost:</span><span className="font-medium text-slate-900">{Number.isFinite(totalWeldingCost) ? fmtCost(totalWeldingCost) : moneyCell(project.total_welding_cost)}</span></div><div className="flex justify-between"><span className="text-slate-600">Total Finishing Cost:</span><span className="font-medium text-slate-900">{Number.isFinite(totalFinishingCost) ? fmtCost(totalFinishingCost) : moneyCell(project.total_finishing_cost)}</span></div><div className="mt-4 pt-4 border-t"><div className="flex justify-between items-center"><span className="font-bold text-lg text-slate-900">Grand Total:</span><span className="font-bold text-2xl text-blue-600">{Number.isFinite(grandTotal) ? fmtCost(grandTotal) : moneyCell(project.total_cost)}</span></div></div></CardContent></Card>
+            )}
             <Card className="bg-white border-0 shadow-sm"><CardHeader><CardTitle>Stock Cut Plan</CardTitle></CardHeader><CardContent className="space-y-2 text-sm">
               <div className="flex items-center gap-2"><Label>Stock length (ft)</Label><Input type="number" min="1" step="any" value={project.stock_length_ft ?? 20} onChange={(e) => setProject((p) => ({ ...p, stock_length_ft: Math.max(1, Number(e.target.value) || 20) }))} className="w-20 h-8" /></div>
               {cutPlan ? (
@@ -1439,7 +1468,12 @@ function MetalEstimator({ embedded = false, embeddedProjectId = null, embeddedEs
               ) : (<div className="text-xs text-slate-400">Add items with material lengths to see a suggested cut plan.</div>)}
             </CardContent></Card>
             {project?.updated_date && (<div className="mt-1 text-[10px] text-gray-400">Last saved {new Date(project.updated_date).toLocaleString()}</div>)}
+            {/* Embedded + bridged: save/templates/download live in the
+                shared frame header / ⋯ menu. */}
+            {!bridged && (
             <Button onClick={saveProject} disabled={isSaving || pricingBlocked || (!embedded && (!project.project_name || !(estimateContext?.client_name || project.client_name)))} className="w-full bg-green-600 hover:bg-green-700">{isSaving ? 'Saving...' : <><Save className="w-4 h-4 mr-2" />{isEditing ? 'Update Estimate' : 'Save Estimate'}</>}</Button>
+            )}
+            {!bridged && (
             <div className="flex flex-wrap gap-2">
               <ModuleActionBar
                 onTemplates={() => setTemplateMode("load")}
@@ -1449,10 +1483,13 @@ function MetalEstimator({ embedded = false, embeddedProjectId = null, embeddedEs
                 saving={isSaving}
               />
             </div>
+            )}
+            {!bridged && (
             <div className={`grid ${embedded ? "grid-cols-1" : "grid-cols-2"} gap-4`}>
               <Button onClick={downloadEstimate} variant="outline" disabled={isSaving || pricingUnavailable} className="w-full"><Download className="w-4 h-4 mr-2" /> Download</Button>
               {!embedded && <Button onClick={printEstimate} variant="outline" disabled={isSaving || pricingUnavailable} className="w-full"><Printer className="w-4 h-4 mr-2" /> Print</Button>}
             </div>
+            )}
           </div>
         </div>
       </div>
