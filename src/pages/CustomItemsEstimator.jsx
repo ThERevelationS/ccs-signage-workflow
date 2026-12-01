@@ -5,6 +5,7 @@ import { staffEntities } from "@/components/staff/staffEntities";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import FieldLabel from "@/components/estimator/experience/FieldLabel";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Plus, Trash2, Upload, ArrowLeft, ListChecks } from "lucide-react";
 import { recordBuilderSave } from "@/components/estimator/builder/builderService";
@@ -130,10 +131,10 @@ function CustomItemsEstimator({ embedded = false, embeddedProjectId, embeddedEst
         <div className="divide-y divide-gray-100">
           {(project.items || []).map((item, i) => (
             <div key={i} className="px-4 py-2.5 grid grid-cols-12 items-end gap-2">
-              <div className="col-span-5"><Label className="text-[9px]">Description</Label><Input value={item.description || ""} onChange={(e) => updateItem(i, "description", e.target.value)} className="h-[28px] text-[11px] mt-0.5" /></div>
-              <div className="col-span-2"><Label className="text-[9px]">Qty</Label><Input type="number" min="0" value={item.quantity ?? 1} onChange={(e) => updateItem(i, "quantity", num(e.target.value, 1))} className="h-[28px] text-[11px] mt-0.5" /></div>
-              <div className="col-span-2"><Label className="text-[9px]">Cost (extended)</Label><Input type="number" min="0" step="0.01" value={item.item_total_cost ?? 0} onChange={(e) => updateItem(i, "item_total_cost", num(e.target.value))} className="h-[28px] text-[11px] mt-0.5" /></div>
-              <div className="col-span-2"><Label className="text-[9px]">Type</Label>
+              <div className="col-span-5"><FieldLabel id="custom_items.description" className="text-[9px]">Description</FieldLabel><Input value={item.description || ""} onChange={(e) => updateItem(i, "description", e.target.value)} className="h-[28px] text-[11px] mt-0.5" /></div>
+              <div className="col-span-2"><FieldLabel id="custom_items.quantity" className="text-[9px]" value={item.quantity ?? 1} defaultValue={1}>Qty</FieldLabel><Input type="number" min="0" value={item.quantity ?? 1} onChange={(e) => updateItem(i, "quantity", num(e.target.value, 1))} className="h-[28px] text-[11px] mt-0.5" /></div>
+              <div className="col-span-2"><FieldLabel id="custom_items.item_total_cost" className="text-[9px]" value={item.item_total_cost ?? 0} defaultValue={0}>Cost (extended)</FieldLabel><Input type="number" min="0" step="0.01" value={item.item_total_cost ?? 0} onChange={(e) => updateItem(i, "item_total_cost", num(e.target.value))} className="h-[28px] text-[11px] mt-0.5" /></div>
+              <div className="col-span-2"><FieldLabel id="custom_items.item_type" className="text-[9px]" value={item.item_type || "fabrication"} defaultValue="fabrication">Type</FieldLabel>
                 <Select value={item.item_type || "fabrication"} onValueChange={(v) => updateItem(i, "item_type", v)}>
                   <SelectTrigger className="h-[28px] text-[11px] mt-0.5"><SelectValue /></SelectTrigger>
                   <SelectContent>{ITEM_TYPES.map((t) => <SelectItem key={t} value={t}>{t}</SelectItem>)}</SelectContent>
