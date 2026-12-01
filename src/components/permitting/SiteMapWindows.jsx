@@ -1,19 +1,14 @@
-import { useEffect, useRef, useState } from "react";
-import { useAuth } from "@/components/auth/EmailGate";
-import { loadGoogleMaps } from "./googleMapsLoader";
-import { subscribeGoogleMapsAuthFailure } from "./googleMapsAuthFailure";
-import InteractiveStreetView from "./InteractiveStreetView";
+import { useEffect, useState } from "react";
+import { base44 } from "@/api/base44Client";
+import { getSessionToken } from "@/components/auth/EmailGate";
 import { ExternalLink, Loader2, MapPin } from "lucide-react";
 
 /**
  * Square, fully interactive site windows: a live satellite map and a live
- * Street View panorama. Both are movable/zoomable Google maps — the map is a
- * real Map instance (type switch, zoom, drag, marker) and Street View is a
- * real panorama. Any failure degrades to a keyless interactive embed or the
- * static street-view image, never a blank square.
+ * Street View panorama. Both are real Google embeds (drag, zoom, arrows, map
+ * type) — the Street View panel opens the actual panorama at the address,
+ * resolved server-side so the browser never needs a Maps JS key.
  */
-const geoCache = new Map();
-
 const Window = ({ title, href, children }) => (
   <div className="overflow-hidden rounded-lg border border-slate-300 bg-white shadow-sm">
     <div className="flex items-center justify-between gap-2 border-b border-slate-200 bg-slate-50 px-2.5 py-1.5">
@@ -29,126 +24,96 @@ const Window = ({ title, href, children }) => (
   </div>
 );
 
-function InteractiveSiteMap({ address }) {
-  const { sessionToken } = useAuth();
-  const hostRef = useRef(null);
-  const [failed, setFailed] = useState(false);
-  const [loading, setLoading] = useState(true);
-
+// Resolves the panorama location for an address through the existing
+// server-proxied street-view function (the map key stays server-side).
+function useStreetViewSite(address) {
+  const [state, setState] = useState({ status: "idle" });
   useEffect(() => {
+    if (address.length < 8) { setState({ status: "idle" }); return; }
     let cancelled = false;
-    let observer = null;
-    setFailed(false);
-    setLoading(true);
-    const unsubscribe = subscribeGoogleMapsAuthFailure(() => { if (!cancelled) { setFailed(true); setLoading(false); } });
-
-    (async () => {
+    setState({ status: "loading" });
+    const timer = setTimeout(async () => {
       try {
-        const maps = await loadGoogleMaps(sessionToken);
-        if (cancelled || !hostRef.current) return;
-        if (!geoCache.has(address)) {
-          const point = await new Promise((resolve, reject) => {
-            new maps.Geocoder().geocode({ address }, (results, status) => {
-              if (status === "OK" && results?.[0]) resolve(results[0].geometry.location);
-              else reject(new Error(status || "geocode failed"));
-            });
-          });
-          geoCache.set(address, { lat: point.lat(), lng: point.lng() });
-        }
-        const center = geoCache.get(address);
-        if (cancelled || !hostRef.current) return;
-        const map = new maps.Map(hostRef.current, {
-          center,
-          zoom: 18,
-          mapTypeId: "hybrid",
-          mapTypeControl: true,
-          mapTypeControlOptions: {
-            position: maps.ControlPosition.TOP_LEFT,
-            style: maps.MapTypeControlStyle.HORIZONTAL_BAR,
-          },
-          streetViewControl: true,
-          fullscreenControl: true,
-          zoomControl: true,
-          gestureHandling: "greedy",
-          clickableIcons: true,
+        const res = await base44.functions.invoke("streetViewPreview", {
+          address,
+          session_token: getSessionToken(),
         });
-        new maps.Marker({ position: center, map, title: address });
-        if (typeof ResizeObserver !== "undefined" && hostRef.current) {
-          observer = new ResizeObserver(() => maps.event.trigger(map, "resize"));
-          observer.observe(hostRef.current);
+        if (cancelled) return;
+        const data = res?.data || {};
+        const lat = Number(data.lat);
+        const lng = Number(data.lng);
+        if (data.available && Number.isFinite(lat) && Number.isFinite(lng)) {
+          setState({ status: "ok", lat, lng, pano: String(data.pano_id || "") });
+        } else {
+          setState({ status: "none" });
         }
-        setLoading(false);
       } catch {
-        if (!cancelled) { setFailed(true); setLoading(false); }
+        if (!cancelled) setState({ status: "error" });
       }
-    })();
-
-    return () => {
-      cancelled = true;
-      if (typeof unsubscribe === "function") unsubscribe();
-      observer?.disconnect();
-      if (hostRef.current) hostRef.current.innerHTML = "";
-    };
-  }, [address, sessionToken]);
-
-  if (failed) {
-    return (
-      <iframe
-        title="Job Site Satellite Map"
-        className="h-full w-full border-0"
-        src={`https://maps.google.com/maps?q=${encodeURIComponent(address)}&t=k&z=18&output=embed`}
-        loading="lazy"
-        referrerPolicy="no-referrer"
-        allowFullScreen
-      />
-    );
-  }
-
-  return (
-    <>
-      {loading && (
-        <div className="absolute inset-0 z-10 flex items-center justify-center gap-1.5 bg-slate-100 text-[11px] text-slate-500">
-          <Loader2 className="h-3 w-3 animate-spin" /> Loading map…
-        </div>
-      )}
-      <div ref={hostRef} className="h-full w-full" aria-label="Interactive satellite map" />
-    </>
-  );
+    }, 400);
+    return () => { cancelled = true; clearTimeout(timer); };
+  }, [address]);
+  return state;
 }
+
+const Message = ({ children }) => (
+  <div className="flex h-full w-full items-center justify-center p-4 text-center text-[11px] text-slate-500">
+    {children}
+  </div>
+);
 
 export default function SiteMapWindows({ address }) {
   const [site, setSite] = useState("");
+  const streetView = useStreetViewSite(site);
+
   useEffect(() => {
     const timer = setTimeout(() => setSite(String(address || "").trim()), 700);
     return () => clearTimeout(timer);
   }, [address]);
 
   if (site.length < 8) return null;
+
   const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(site)}`;
+  const panoUrl = streetView.status === "ok"
+    ? `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${streetView.lat},${streetView.lng}`
+    : `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${encodeURIComponent(site)}`;
+  const panoSrc = streetView.status === "ok"
+    ? `https://maps.google.com/maps?q=&layer=c&cbll=${streetView.lat},${streetView.lng}${streetView.pano ? `&panoid=${encodeURIComponent(streetView.pano)}` : ""}&cbp=11,0,0,0,0&output=svembed`
+    : "";
 
   return (
     <div className="grid gap-3 sm:grid-cols-2">
       <Window title="Satellite Map" href={mapsUrl}>
-        <InteractiveSiteMap address={site} />
-      </Window>
-      <Window title="Street View" href={`https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${encodeURIComponent(site)}`}>
-        <InteractiveStreetView
-          address={site}
-          className="!h-full !w-full !rounded-none !border-0"
-          fallback={
-            <iframe
-              title="Job Site Street View"
-              className="h-full w-full border-0"
-              src={`https://maps.google.com/maps?q=${encodeURIComponent(site)}&layer=c&z=17&output=embed`}
-              loading="lazy"
-              referrerPolicy="no-referrer"
-              allowFullScreen
-            />
-          }
+        <iframe
+          title="Job Site Satellite Map"
+          className="h-full w-full border-0"
+          src={`https://maps.google.com/maps?q=${encodeURIComponent(site)}&t=k&z=18&output=embed`}
+          loading="lazy"
+          referrerPolicy="no-referrer"
+          allowFullScreen
         />
-        <span className="pointer-events-none absolute bottom-1.5 left-1.5 z-10 inline-flex items-center gap-1 rounded bg-white/85 px-1.5 py-0.5 text-[9px] font-medium text-slate-600">
-          <MapPin className="h-2.5 w-2.5" /> Drag To Look Around
-        </span>
+      </Window>
+      <Window title="Street View" href={panoUrl}>
+        {streetView.status === "ok" && (
+          <iframe
+            title="Job Site Street View"
+            className="h-full w-full border-0"
+            src={panoSrc}
+            loading="lazy"
+            referrerPolicy="no-referrer"
+            allowFullScreen
+          />
+        )}
+        {streetView.status === "loading" && (
+          <Message><span className="inline-flex items-center gap-1.5"><Loader2 className="h-3 w-3 animate-spin" /> Opening Street View…</span></Message>
+        )}
+        {streetView.status === "none" && <Message><MapPin className="mr-1 h-3 w-3" /> No Street View coverage at this address</Message>}
+        {streetView.status === "error" && <Message>Street View unavailable — try again</Message>}
+        {streetView.status === "ok" && (
+          <span className="pointer-events-none absolute bottom-1.5 left-1.5 z-10 inline-flex items-center gap-1 rounded bg-white/85 px-1.5 py-0.5 text-[9px] font-medium text-slate-600">
+            <MapPin className="h-2.5 w-2.5" /> Drag To Look Around
+          </span>
+        )}
       </Window>
     </div>
   );
