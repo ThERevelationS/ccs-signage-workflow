@@ -13,17 +13,16 @@ export default function FieldHelp({ id }) {
     <Popover>
       <PopoverTrigger asChild>
         <button type="button"
-          aria-label={`What is ${help.label}?`}
+          aria-label={`What is ${help.plain}?`}
           title="What is this?"
-          className="inline-flex items-center justify-center w-4 h-4 ml-1 rounded-full text-slate-400 hover:text-slate-600 hover:bg-slate-100 align-middle"
+          className="inline-flex items-center justify-center w-4 h-4 ml-1 rounded-full text-slate-500 hover:text-slate-700 hover:bg-slate-100 align-middle"
         >
           <Info className="w-3.5 h-3.5" aria-hidden="true" />
         </button>
       </PopoverTrigger>
       <PopoverContent className="w-64 text-xs" side="top" align="start">
-        <p className="font-semibold text-slate-800">{help.label}</p>
-        {help.plain && <p className="mt-1 text-slate-600">{help.plain}</p>}
-        {help.what && <p className="mt-1 text-slate-500">{help.what}</p>}
+        <p className="font-semibold text-slate-800">{help.plain}</p>
+        {help.what && <p className="mt-1 text-slate-600">{help.what}</p>}
         {help.typical && (
           <p className="mt-1.5 text-slate-500">
             <span className="font-medium text-slate-700">Typical:</span> {help.typical}
