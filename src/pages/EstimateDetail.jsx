@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { AlertTriangle, ClipboardPaste, Clock, Eye, FileMinus, LockKeyhole, PencilLine, RefreshCw, RotateCcw, Trash2 } from "lucide-react";
 import { base44 } from "@/api/base44Client";
@@ -19,6 +19,8 @@ import ConvertToWorkOrder from "@/components/estimator/ConvertToWorkOrder";
 import CancelEstimateModal from "@/components/estimator/aio/CancelEstimateModal";
 import ClipboardManagerModal from "@/components/estimator/aio/ClipboardManagerModal";
 import { computePricing } from "@/components/estimator/aioPricing";
+import { estimateReadiness } from "@/components/estimator/estimateReadiness";
+import ReadinessChecklist from "@/components/estimator/ReadinessChecklist";
 import { acceptedInternalEstimateCost } from "@/components/estimator/customerPricing";
 import { refreshSectionSnapshots } from "@/components/estimator/useSectionSync";
 import { createSingleFlight, mergeProductRefreshScopes } from "@/components/estimator/singleFlight";
@@ -579,6 +581,22 @@ export default function EstimateDetail() {
   const quoteDaysLeft = expiresOn
     ? Math.round((new Date(`${expiresOn}T00:00:00`) - new Date(`${localDateStamp()}T00:00:00`)) / 86400000)
     : null;
+
+  // Deterministic pre-send checklist (X1-05). Advisory only — readiness items
+  // navigate to the step that fixes them; nothing is blocked from sending.
+  const readiness = useMemo(
+    () => estimateReadiness(estimate, {
+      pricing,
+      pendingRecovery: getPendingEstimatePriceAcceptance(estimate),
+      quoteDaysLeft,
+    }),
+    [estimate, quoteDaysLeft],
+  );
+  const handleReadinessFix = (fix) => {
+    if (!fix) return;
+    setStep(fix.step);
+    if (fix.action === "retry_pipeline_sync") handleRetryPipelineSync();
+  };
 
   const patch = (changes) => setEstimate((prev) => ({ ...prev, ...changes }));
 
@@ -1935,6 +1953,7 @@ export default function EstimateDetail() {
           readOnly={readOnly}
           onEdit={canEditWithRevision ? handleEditProtected : null}
           editStarting={editStarting}
+          readiness={readiness.counts}
         />
 
         <div className="flex-1 min-w-0 space-y-3">
@@ -2048,6 +2067,7 @@ export default function EstimateDetail() {
 
           {step === 3 && (
             <>
+              <ReadinessChecklist readiness={readiness} onFix={handleReadinessFix} />
               {estimate.status !== "cancelled" && !estimate.work_order_id && (
                 <button type="button"
                   onClick={() => setShowCancel(true)}
