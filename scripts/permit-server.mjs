@@ -21,6 +21,7 @@ import { cullPlan, growSession, resolveTarget } from './lib/ai-sessions.mjs';
 import { rotateAppendFileCopyTruncate } from './lib/bounded-files.mjs';
 import { listDevinModels, findModelInFamilies, validateModelSelection } from './lib/devin-models.mjs';
 import { COVERAGE_AREAS, defaultCoverageState, validateCoverageUpdate } from './lib/coverage-areas.mjs';
+import { readEventTail } from './lib/event-tail.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const LOCK_FILE = path.join(AUDIT, 'permit-server.lock');
@@ -333,10 +334,25 @@ function coverageJSON() {
     areas: COVERAGE_AREAS.map((area) => ({
       ...area,
       enabled: state.areas[area.code].enabled,
-      status: area.code === 'US-OH' || area.code === 'US-KY' ? 'supported' : 'queued — not supported yet',
+      status: area.code === 'US-OH' || area.code === 'US-KY'
+        ? 'supported'
+        : state.areas[area.code].enabled ? 'queued — not supported yet' : 'not supported yet',
       ...(coverageMirrorCache.counts.has(area.code) ? { counts: coverageMirrorCache.counts.get(area.code) } : {}),
     })),
   };
+}
+
+let modelMismatchCache = { at: 0, value: null };
+function latestModelMismatch() {
+  if (Date.now() - modelMismatchCache.at < 3000) return modelMismatchCache.value;
+  const latest = readEventTail(EVENTS, 200, 128 * 1024).events
+    .filter((event) => event.stage === 'devin_model_mismatch')
+    .at(-1);
+  modelMismatchCache = {
+    at: Date.now(),
+    value: latest ? { t: latest.t, detail: String(latest.detail || '').slice(0, 300) } : null,
+  };
+  return modelMismatchCache.value;
 }
 
 // ── process table ────────────────────────────────────────────────────────
@@ -1196,7 +1212,7 @@ function statusJSON() {
         last_error: memProbe.lastError,
       },
       history: memHistory.map((h) => ({ t: h.t, free_gb: GB(h.free), available_gb: GB(h.free), free_zero_gb: h.freeZero != null ? GB(h.freeZero) : null, fleet_gb: GB(h.fleet), headroom_gb: h.headroom != null ? GB(h.headroom) : null })),
-    }, updated_at: control.updated_at || null, workers, ai_model: requestedModel, ai_model_name: currentModelDetail?.name || extractStats.acp?.model_name || auditStats.acp?.model_name || requestedModel, ai_model_sessions: aiModelSessions, verification_progress: vp ? { at: vp.at, jurisdictions: vp.jurisdictions, offices: vp.offices, gap_reasons: vp.gap_reasons, missing_roles: vp.missing_roles, promotions: vp.promotions, eta: vp.eta, held_relinks: (vp.held_relinks || []).length, needs_review_total: vp.needs_review_total || 0, verified_source: vp.verified_source || 'mirror' } : null, ai: {
+    }, updated_at: control.updated_at || null, workers, ai_model: requestedModel, ai_model_name: currentModelDetail?.name || extractStats.acp?.model_name || auditStats.acp?.model_name || requestedModel, ai_model_sessions: aiModelSessions, devin_model_mismatch: latestModelMismatch(), verification_progress: vp ? { at: vp.at, jurisdictions: vp.jurisdictions, offices: vp.offices, gap_reasons: vp.gap_reasons, missing_roles: vp.missing_roles, promotions: vp.promotions, eta: vp.eta, held_relinks: (vp.held_relinks || []).length, needs_review_total: vp.needs_review_total || 0, verified_source: vp.verified_source || 'mirror' } : null, ai: {
     extract: { on: control.ai_extract !== false, ...extractStats },
     audit: {
       on: control.ai_audit !== false, paused: Boolean(control.ai_audit_paused), settings: control.ai_audit_settings || { demote_cap_hr: 50, breaker_pct: 5, sessions: 1 },
@@ -1261,6 +1277,11 @@ const server = http.createServer(async (req, res) => {
   try {
     if (req.method === 'GET' && url.pathname === '/status') return json(res, 200, statusJSON());
     if (req.method === 'GET' && url.pathname === '/health') { const s = statusJSON(); return json(res, 200, { ok: !s.workers.some((w) => w.crash_looping), crash_looping: s.workers.filter((w) => w.crash_looping).map((w) => w.name), state: s.state }); }
+    if (req.method === 'GET' && url.pathname === '/events') {
+      const parsed = Number(url.searchParams.get('limit') || 200);
+      const limit = Number.isFinite(parsed) ? Math.max(1, Math.min(500, Math.floor(parsed))) : 200;
+      return json(res, 200, readEventTail(EVENTS, limit));
+    }
     if (req.method === 'GET' && url.pathname === '/models') return json(res, 200, await modelsJSON());
     if (req.method === 'GET' && url.pathname === '/coverage') return json(res, 200, coverageJSON());
     if (req.method === 'POST') {

@@ -12,6 +12,7 @@ process.env.PERMIT_AUDIT_DIR = tmp; // must land before the lib imports
 const { readControl, waitWhilePaused, heartbeat, heartbeatFile, DEFAULT_CONTROL, HEARTBEAT_DIR, _resetCacheForTests } = await import('./lib/server-control.mjs');
 const { activeSetFor, guardPausedNames, isEmergency, pressureDeficit, downScaleCount, spawnMarginsOk, maySpawnResearcher, spawnHoldReason, workAvailable, idleCullList, cpuAvg30, researcherCap, nextSliceIndex, memoryAllowance, admitResearcher, cullOrder, reserveBytesOf, fleetBudgetBytesOf, nextBackoff, lockStale, rotateIfBig, isCrashLoop, applyAuditReversal, parseTypeperfMemoryLine, parseWmiMemoryLine, memorySnapshot } = await import('./permit-server.mjs');
 const { COVERAGE_AREAS, defaultCoverageState, validateCoverageUpdate } = await import('./lib/coverage-areas.mjs');
+const { readEventTail } = await import('./lib/event-tail.mjs');
 
 const ctl = path.join(tmp, 'server-control.json');
 const writeCtl = (o) => { writeFileSync(ctl, JSON.stringify({ ...DEFAULT_CONTROL, ...o, updated_at: new Date().toISOString() })); _resetCacheForTests(); };
@@ -38,6 +39,26 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   assert.equal(validateCoverageUpdate('CA-ON', true).ok, true);
   assert.equal(validateCoverageUpdate('US-PR', true).error, 'unknown_area');
   assert.equal(validateCoverageUpdate('US-KY', 'yes').ok, false);
+}
+
+{
+  const eventsFile = path.join(tmp, 'events.jsonl');
+  writeFileSync(eventsFile, [
+    JSON.stringify({ t: 1, stage: 'old' }),
+    JSON.stringify({ t: 2, stage: 'middle' }),
+    JSON.stringify({ t: 3, stage: 'new' }),
+  ].join('\n') + '\n');
+  const result = readEventTail(eventsFile, 2);
+  assert.deepEqual(result.events.map((event) => event.stage), ['middle', 'new']);
+  assert.equal(result.limit, 2);
+  const bounded = readEventTail(eventsFile, 10, 1024);
+  assert.equal(bounded.events.length, 3);
+  assert.equal(bounded.truncated, false);
+  writeFileSync(eventsFile, Array.from({ length: 50 }, (_, t) => JSON.stringify({ t, detail: 'x'.repeat(40) })).join('\n') + '\n');
+  const capped = readEventTail(eventsFile, 500, 1024);
+  assert.equal(capped.truncated, true);
+  assert.ok(capped.events.length < 50);
+  assert.equal(capped.events.at(-1).t, 49);
 }
 
 // ── audit/adjudication reversal shape ────────────────────────────────────

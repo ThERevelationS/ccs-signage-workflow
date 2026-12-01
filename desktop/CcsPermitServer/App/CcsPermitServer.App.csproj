@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AssemblyName>CCS Permit Server</AssemblyName>
+    <ApplicationIcon>..\Assets\CcsPermitServer.ico</ApplicationIcon>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Core\CcsPermitServer.Core.csproj" />
+    <Content Include="..\Assets\CcsPermitServer.ico" Link="CcsPermitServer.ico" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

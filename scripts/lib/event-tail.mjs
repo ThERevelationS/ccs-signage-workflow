@@ -4,6 +4,33 @@
 // line (a writer mid-append leaves it unterminated — we stop at the last \n).
 import fs from 'node:fs';
 
+export function readEventTail(eventsPath, limit = 200, maxBytes = 512 * 1024) {
+  const count = Math.max(1, Math.min(500, Math.floor(Number(limit) || 200)));
+  const cap = Math.max(1024, Math.floor(Number(maxBytes) || 512 * 1024));
+  let size = 0;
+  try { size = fs.statSync(eventsPath).size; } catch { return { events: [], limit: count, truncated: false }; }
+  const start = Math.max(0, size - cap);
+  const length = Math.min(size, cap);
+  let text = '';
+  try {
+    const fd = fs.openSync(eventsPath, 'r');
+    const buffer = Buffer.alloc(length);
+    try { fs.readSync(fd, buffer, 0, length, start); } finally { fs.closeSync(fd); }
+    text = buffer.toString('utf8');
+  } catch { return { events: [], limit: count, truncated: false }; }
+  const truncated = start > 0;
+  if (truncated) {
+    const boundary = text.indexOf('\n');
+    text = boundary < 0 ? '' : text.slice(boundary + 1);
+  }
+  const events = [];
+  for (const line of text.split(/\r?\n/)) {
+    if (!line.trim()) continue;
+    try { events.push(JSON.parse(line)); } catch {}
+  }
+  return { events: events.slice(-count), limit: count, truncated: truncated || events.length > count };
+}
+
 export function createTail(eventsPath, cursorPath) {
   let offset = 0;
   try { offset = JSON.parse(fs.readFileSync(cursorPath, 'utf8')).offset || 0; } catch {}

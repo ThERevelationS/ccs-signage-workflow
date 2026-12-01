@@ -994,7 +994,7 @@ function renderCoverageGroup(label,country,region,items){
  const toggle=allSelected?'Clear all':'Select all';
  return '<div class="card"><div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><h2 style="margin:0;flex:1">'+esc(label)+'</h2><span class="dim small">'+selected+' of '+items.length+' enabled</span><button data-cmd="coverage-region" data-country="'+country+'" data-region="'+esc(region)+'">'+toggle+'</button></div>'
  +'<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px;margin-top:12px">'+items.map(a=>{
-  const counts=a.counts?'<div class="dim small">'+num(a.counts.jurisdictions)+' jurisdictions · '+num(a.counts.offices)+' offices · '+num(a.counts.verified)+' verified</div>':'<div class="dim small">queued — not supported yet</div>';
+  const counts=a.counts?'<div class="dim small">'+num(a.counts.jurisdictions)+' jurisdictions · '+num(a.counts.offices)+' offices · '+num(a.counts.verified)+' verified</div>':'<div class="dim small">'+esc(a.status||'not supported yet')+'</div>';
   return '<label style="display:flex;gap:9px;align-items:flex-start;padding:8px;border:1px solid var(--line);border-radius:6px"><input type="checkbox" data-coverage-area="'+esc(a.code)+'"'+(a.enabled?' checked':'')+'><span><b>'+esc(a.name)+'</b><span class="dim small"> · '+esc(a.abbr)+'</span>'+counts+'</span></label>';
  }).join('')+'</div></div>';
 }
