@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
-import { AlertTriangle, ClipboardPaste, Clock, Eye, FileMinus, LockKeyhole, PencilLine, RefreshCw, RotateCcw, Trash2 } from "lucide-react";
+import { AlertTriangle, ChevronDown, ChevronUp, ClipboardPaste, Clock, LockKeyhole, PencilLine, RefreshCw, RotateCcw, Trash2 } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import { getSessionToken, useAuth } from "@/components/auth/EmailGate";
 import { generateDocNumber } from "@/functions/generateDocNumber";
@@ -21,6 +21,10 @@ import ClipboardManagerModal from "@/components/estimator/aio/ClipboardManagerMo
 import { computePricing } from "@/components/estimator/aioPricing";
 import { estimateReadiness } from "@/components/estimator/estimateReadiness";
 import ReadinessChecklist from "@/components/estimator/ReadinessChecklist";
+import EstimateMoreMenu from "@/components/estimator/workspace/EstimateMoreMenu";
+import EstimateHistoryDrawer from "@/components/estimator/workspace/EstimateHistoryDrawer";
+import { useEstimatorMode } from "@/components/estimator/experience/useEstimatorMode";
+import { formatInUserTz } from "@/components/estimator/userDateDisplay";
 import { acceptedInternalEstimateCost } from "@/components/estimator/customerPricing";
 import { refreshSectionSnapshots } from "@/components/estimator/useSectionSync";
 import { createSingleFlight, mergeProductRefreshScopes } from "@/components/estimator/singleFlight";
@@ -171,6 +175,12 @@ export default function EstimateDetail() {
     ? { lineIds: [...editorLineIdsRef.current] }
     : undefined;
   const [clipboardOpen, setClipboardOpen] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [confirmRefreshOpen, setConfirmRefreshOpen] = useState(false);
+  // null = follow the experience mode (Pro expanded, Guided collapsed)
+  const [pricingDetailsOpen, setPricingDetailsOpen] = useState(null);
+  const [importExportOpen, setImportExportOpen] = useState(false);
+  const { isPro } = useEstimatorMode();
   const [reconciliationWarnings, setReconciliationWarnings] = useState([]);
   const latestEstimateRef = useRef(estimate);
   latestEstimateRef.current = estimate;
@@ -205,6 +215,30 @@ export default function EstimateDetail() {
   // succeeds but audit/pipeline work fails afterward. This preserves the true
   // pre-transition snapshot and a stable idempotency key across retries.
   const pendingLifecycleBaselineRef = useRef(null);
+
+  // Header Refresh: reloads the estimate from the server (same path as the
+  // mount load). estimate !== persistedEstimate is the file's dirty check —
+  // local edits create a fresh estimate object while persistedEstimate holds
+  // the last saved/loaded version — so it asks for confirmation first.
+  const handleRefresh = () => {
+    if (!id || !estimate) return;
+    if (estimate !== persistedEstimate) { setConfirmRefreshOpen(true); return; }
+    loadEstimate();
+  };
+
+  const handleWatchToggle = async () => {
+    if (watchBusy) return;
+    setWatchBusy(true);
+    setWatchNote("");
+    try {
+      if (watching === null) {
+        const watches = await listApprovalWatches({ invoke: base44.functions.invoke, sessionToken: getSessionToken() });
+        setWatching(approvalWatchIndex(watches, estimate.id) >= 0);
+      } else {
+        setWatching(await changeApprovalWatch({ invoke: base44.functions.invoke, getToken: getSessionToken, estimate, watching }));
+      }
+    } catch (error) { setWatchNote(approvalWatchError(error)); } finally { setWatchBusy(false); }
+  };
 
   const handleMoveToTrash = async () => {
     if (!estimate?.id || trashing) return;
@@ -404,12 +438,8 @@ export default function EstimateDetail() {
     }
   };
 
-  useEffect(() => {
-    if (!id) {
-      setLoading(false);
-      return;
-    }
-    staffEntities.AllInOneEstimate.get(id).then(async (res) => {
+  const loadEstimate = async () => {
+    await staffEntities.AllInOneEstimate.get(id).then(async (res) => {
       const warnings = [];
       const withBuilders = await ensureEstimateBuilderProducts(res, {
         strictReconciliation: true,
@@ -444,6 +474,14 @@ export default function EstimateDetail() {
       }
       setLoading(false);
     });
+  };
+
+  useEffect(() => {
+    if (!id) {
+      setLoading(false);
+      return;
+    }
+    loadEstimate();
   }, [id]);
 
   useEffect(() => {
@@ -1857,7 +1895,7 @@ export default function EstimateDetail() {
       {celebration ? <div role="status" aria-live="polite" className="fixed bottom-6 left-1/2 z-50 -translate-x-1/2 rounded-xl border border-emerald-300 bg-emerald-600 px-5 py-3 text-sm font-bold text-white shadow-xl">&#10003; {celebration}</div> : null}
       <AioEstimateHeader
         title={estimate.project_name || "Estimate"}
-        subtitle={`One page, one set of project info, every estimator. · Totals synced ${new Date().toLocaleTimeString()}`}
+        subtitle={`#${estimate.estimate_number || "—"} · ${estimate.client_name || "No customer"} · Last saved ${persistedEstimate?.updated_date ? (formatInUserTz(persistedEstimate.updated_date, null, "", "MMM d, yyyy h:mm a") || "—") : "—"}`}
         status={estimate.status || "draft"}
         quoteTotal={pricing.quoteTotal}
         onSave={handleSave}
@@ -1865,26 +1903,63 @@ export default function EstimateDetail() {
         readOnly={readOnly}
         onEdit={canEditWithRevision ? handleEditProtected : null}
         editStarting={editStarting}
-        onDuplicate={handleDuplicate}
-        duplicating={duplicating}
-        onMerge={() => setMergeOpen(true)}
+        onRefresh={handleRefresh}
+        onHistory={() => setHistoryOpen(true)}
+        menu={
+          <EstimateMoreMenu
+            onCopyLink={() => navigator.clipboard?.writeText(window.location.href)}
+            onDuplicate={handleDuplicate}
+            duplicating={duplicating}
+            onMerge={() => setMergeOpen(true)}
+            readOnly={readOnly}
+            onCopySections={() => openCopyFrom("sections")}
+            onCopyBom={() => openCopyFrom("bom")}
+            copyDisabled={readOnly || saving || trashing || duplicating || refreshing || copyFromChecking}
+            copySectionsTitle={readOnly ? "Start an Estimate Revision before copying Products." : "Copy Products from another estimate"}
+            copyBomTitle={readOnly ? "Start an Estimate Revision before copying Parts." : "Copy Parts from another estimate"}
+            onWatch={handleWatchToggle}
+            watchVisible={persistedStatus !== "approved"}
+            watchBusy={watchBusy}
+            watchLabel={watching === null ? "Check approval watch" : watching ? "Stop watching" : "Watch for approval"}
+            onCancel={() => setShowCancel(true)}
+            cancelVisible={estimate.status !== "cancelled" && !estimate.work_order_id}
+            cancelDisabled={!!openRevision}
+            cancelTitle={openRevision ? "Save the open revision before cancelling this estimate." : "Cancel Estimate"}
+            onTrash={handleMoveToTrash}
+            trashVisible={!estimate.work_order_id}
+            trashDisabled={!!openRevision || trashing}
+            trashing={trashing}
+            trashTitle={openRevision ? "Save the open revision before moving this estimate to Trash." : "Move to Trash"}
+            workOrderLinked={!!estimate.work_order_id}
+          />
+        }
       />
       {numberError && <div role="alert" className="px-3 pb-2 text-[11px] text-red-700">{numberError}</div>}
 
-      {estimate.opportunity_id && (
-        <div className="px-3 pb-2">
-          <a href={`/Opportunities?open=${estimate.opportunity_id}`}
-            className="inline-flex items-center gap-1.5 rounded border border-sky-200 bg-sky-50 px-2 py-0.5 text-[11px] font-semibold text-sky-700 hover:bg-sky-100">
-            From opportunity{estimate.estimating_request_id ? " via estimating request" : ""} — open pipeline record
-          </a>
-        </div>
-      )}
-      {estimate.work_order_id && (
-        <div className="px-3 pb-2">
-          <a href={`/JobWorkspace?wo=${estimate.work_order_id}`}
-            className="inline-flex items-center gap-1.5 rounded border border-sky-200 bg-sky-50 px-2 py-0.5 text-[11px] font-semibold text-sky-700 hover:bg-sky-100">
-            Open Job Workspace
-          </a>
+      {/* Context strip: record links, watch/revision status, copy errors. */}
+      {(estimate.opportunity_id || estimate.work_order_id || openRevision || watching || watchNote || copyFromError) && (
+        <div className="px-3 pb-2 flex flex-wrap items-center gap-2">
+          {estimate.opportunity_id && (
+            <a href={`/Opportunities?open=${estimate.opportunity_id}`}
+              className="inline-flex items-center gap-1.5 rounded border border-sky-200 bg-sky-50 px-2 py-0.5 text-[11px] font-semibold text-sky-700 hover:bg-sky-100">
+              From opportunity{estimate.estimating_request_id ? " via estimating request" : ""} — open pipeline record
+            </a>
+          )}
+          {estimate.work_order_id && (
+            <a href={`/JobWorkspace?wo=${estimate.work_order_id}`}
+              className="inline-flex items-center gap-1.5 rounded border border-sky-200 bg-sky-50 px-2 py-0.5 text-[11px] font-semibold text-sky-700 hover:bg-sky-100">
+              Open Job Workspace
+            </a>
+          )}
+          {openRevision && (
+            <button type="button" onClick={() => setHistoryOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded border border-amber-300 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-800 hover:bg-amber-100">
+              Revision open — see History
+            </button>
+          )}
+          {watching && persistedStatus !== "approved" && <span className="text-[10px] text-violet-600">Watching for approval</span>}
+          {watchNote ? <span role="alert" className="text-[10px] text-red-600">{watchNote}</span> : null}
+          {copyFromError && <span role="alert" className="text-[10px] text-red-700">{copyFromError}</span>}
         </div>
       )}
 
@@ -1898,39 +1973,8 @@ export default function EstimateDetail() {
           {estimate.pricing_stale_reason || "The pricing tier changed — recompute and re-save this estimate before sending."}
         </div>
       )}
-      {estimate.id && (
-        <div className="px-3 pb-2">
-          {persistedStatus !== "approved" && <>
-          <button type="button" disabled={watchBusy} onClick={async () => {
-            if (watchBusy) return;
-            setWatchBusy(true);
-            setWatchNote("");
-            try {
-              if (watching === null) {
-                const watches = await listApprovalWatches({ invoke: base44.functions.invoke, sessionToken: getSessionToken() });
-                setWatching(approvalWatchIndex(watches, estimate.id) >= 0);
-              } else {
-                setWatching(await changeApprovalWatch({ invoke: base44.functions.invoke, getToken: getSessionToken, estimate, watching }));
-              }
-            } catch (error) { setWatchNote(approvalWatchError(error)); } finally { setWatchBusy(false); }
-          }}
-            className="inline-flex items-center gap-1.5 rounded border border-violet-200 bg-violet-50 px-2 py-0.5 text-[11px] font-semibold text-violet-700 hover:bg-violet-100 disabled:opacity-50">
-            <Eye className="w-3.5 h-3.5" aria-hidden="true" /> {watching === null ? "Check approval watch" : watching ? "Stop watching" : "Watch for approval"}
-          </button>
-          {watching && <span className="ml-2 text-[10px] text-violet-600">Watching for approval</span>}
-          {watchNote ? <span role="alert" className="ml-2 text-[10px] text-red-600">{watchNote}</span> : null}
-          </>}
-          <button type="button" onClick={() => openCopyFrom("bom")} disabled={readOnly || saving || trashing || duplicating || refreshing || copyFromChecking}
-            className="ml-2 inline-flex items-center gap-1 rounded border border-indigo-300 bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold text-indigo-700 hover:bg-indigo-100 disabled:opacity-50" title={readOnly ? "Start an Estimate Revision before copying Parts." : "Copy Parts from another estimate"}>
-            Copy BOM from…
-          </button>
-          <button type="button" onClick={() => openCopyFrom("sections")} disabled={readOnly || saving || trashing || duplicating || refreshing || copyFromChecking}
-            className="ml-2 inline-flex items-center gap-1 rounded border border-sky-300 bg-sky-50 px-2 py-0.5 text-[11px] font-semibold text-sky-700 hover:bg-sky-100 disabled:opacity-50" title={readOnly ? "Start an Estimate Revision before copying Products." : "Copy Products from another estimate"}>
-            Copy sections…
-          </button>
-          {copyFromError && <span role="alert" className="ml-2 text-[10px] text-red-700">{copyFromError}</span>}
-        </div>
-      )}
+      {/* Watch/copy actions moved into the header More menu (X1-04); watchNote
+          and copyFromError still surface inline in the context strip above. */}
 
       <div className="flex gap-3 px-3 pb-6">
         <AioStepRail
@@ -1985,7 +2029,7 @@ export default function EstimateDetail() {
               {canEditWithRevision ? (
                 <button type="button" onClick={handleEditProtected} disabled={editStarting} className="h-[28px] px-3 inline-flex items-center gap-1 rounded border border-amber-300 bg-white text-[10px] font-bold text-amber-800 hover:bg-amber-100 disabled:opacity-50"><PencilLine className="w-3 h-3" aria-hidden="true" /> {editStarting ? "Opening…" : "Edit"}</button>
               ) : (
-                <button type="button" onClick={() => setStep(3)} className="h-[28px] px-3 rounded border border-amber-300 bg-white text-[10px] font-bold text-amber-800 hover:bg-amber-100">Open Finalize / History</button>
+                <button type="button" onClick={() => setHistoryOpen(true)} className="h-[28px] px-3 rounded border border-amber-300 bg-white text-[10px] font-bold text-amber-800 hover:bg-amber-100">Open Finalize / History</button>
               )}
             </div>
           )}
@@ -2078,76 +2122,6 @@ export default function EstimateDetail() {
           {step === 3 && (
             <>
               <ReadinessChecklist readiness={readiness} onFix={handleReadinessFix} />
-              {estimate.status !== "cancelled" && !estimate.work_order_id && (
-                <button type="button"
-                  onClick={() => setShowCancel(true)}
-                  disabled={!!openRevision}
-                  className="w-full flex items-center gap-2 px-3 py-2 mb-3 bg-white border border-gray-300 rounded-sm hover:bg-gray-50 transition-colors text-left disabled:opacity-50 disabled:cursor-not-allowed"
-                  title={openRevision ? "Save the open revision before cancelling this estimate." : "Cancel Estimate"}
-                >
-                  <FileMinus className="w-4 h-4" style={{ color: "#8b1e1e" }} aria-hidden="true" />
-                  <span className="text-sm font-medium text-gray-800">{openRevision ? "Save Revision Before Cancelling" : "Cancel Estimate"}</span>
-                </button>
-              )}
-              {!estimate.work_order_id && (
-                <button type="button"
-                  onClick={handleMoveToTrash}
-                  disabled={!!openRevision || trashing}
-                  className="w-full flex items-center gap-2 px-3 py-2 mb-3 bg-white border border-red-200 rounded-sm hover:bg-red-50 transition-colors text-left disabled:opacity-50 disabled:cursor-not-allowed"
-                  title={openRevision ? "Save the open revision before moving this estimate to Trash." : "Move to Trash"}
-                >
-                  <Trash2 className="w-4 h-4" style={{ color: "#8b1e1e" }} aria-hidden="true" />
-                  <span className="text-sm font-medium text-gray-800">{trashing ? "Moving to Trash…" : "Move to Trash"}</span>
-                </button>
-              )}
-              {estimate.status !== "cancelled" && estimate.work_order_id && (
-                <div className="w-full flex items-start gap-2 px-3 py-2 mb-3 bg-gray-50 border border-gray-200 rounded-sm text-left">
-                  <LockKeyhole className="w-4 h-4 mt-0.5 text-gray-500 flex-shrink-0" aria-hidden="true" />
-                  <div>
-                    <div className="text-sm font-medium text-gray-800">Cancellation managed from the Work Order</div>
-                    <div className="mt-0.5 text-[10px] text-gray-500">This estimate has already been converted. Cancel or close the linked job in the workflow so the production record is not left active while its source estimate is cancelled.</div>
-                  </div>
-                </div>
-              )}
-              <EstimateRevisionPanel
-                estimate={estimate}
-                persistedEstimate={persistedEstimate}
-                openRevision={openRevision}
-                onStartRevision={handleStartRevision}
-                onChange={patch}
-                onRetryPipelineSync={handleRetryPipelineSync}
-                retryingPipelineSync={saving}
-                onRepairConversionTracking={handleRepairConversionTracking}
-                repairingConversionTracking={repairingConversionTracking}
-                refreshKey={revisionRefreshKey}
-              />
-              <EstimateQuoteDeliveryPanel estimate={estimate} refreshKey={deliveryRefreshKey + revisionRefreshKey} />
-              <div className="flex flex-wrap items-center gap-1.5 rounded border border-gray-200 bg-gray-50 px-2 py-1.5">
-                <span className="text-[9px] font-bold tracking-wide text-gray-500">IMPORT / EXPORT</span>
-                <ImportLineItemsButton estimate={estimate} onApplied={() => refreshProducts()} />
-                <ImportTemplateSectionsButton estimate={estimate} onApplied={() => refreshProducts()} />
-                <ExportJobCostingCsvButton estimate={estimate} />
-              </div>
-              <EstimateAcceptancePanel
-                estimate={estimate}
-                persistedEstimate={persistedEstimate}
-                onRecordAcceptance={handleRecordAcceptance}
-                onRejectQuote={handleRejectQuote}
-                onSupersedeAcceptance={handleSupersedeAcceptance}
-                refreshKey={revisionRefreshKey + deliveryRefreshKey}
-                isRegistered={isRegistered}
-              />
-              <EstimateActivityPanel estimate={estimate} refreshKey={revisionRefreshKey + deliveryRefreshKey} />
-              {/* Matrix pricing suggestions (#pricing-engine): per-Product unit
-                  price advice from the PricingTierMatrix — writes into the
-                  line draft (patchLine → customer_price_snapshot), persisted
-                  only by the normal Save. Hidden in read-only Apply state. */}
-              <MatrixSuggestPanel
-                estimate={estimate}
-                lines={lines}
-                readOnly={readOnly}
-                onApplyLine={patchLine}
-              />
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
                 <PricingSummary estimate={estimate} pricing={pricing} onChange={patch} readOnly={readOnly} />
                 <ConvertToWorkOrder
@@ -2165,7 +2139,6 @@ export default function EstimateDetail() {
                   sessionToken={sessionToken}
                 />
               </div>
-              <EstimateMarginSection estimate={estimate} pricing={pricing} />
               <CustomerQuotePanel
                 estimate={estimate}
                 pricing={pricing}
@@ -2178,12 +2151,101 @@ export default function EstimateDetail() {
                 onDeliveryLogged={() => setDeliveryRefreshKey((value) => value + 1)}
                 onDeliveryEvidenceReady={handleDeliveryEvidenceReady}
               />
+              <EstimateAcceptancePanel
+                estimate={estimate}
+                persistedEstimate={persistedEstimate}
+                onRecordAcceptance={handleRecordAcceptance}
+                onRejectQuote={handleRejectQuote}
+                onSupersedeAcceptance={handleSupersedeAcceptance}
+                refreshKey={revisionRefreshKey + deliveryRefreshKey}
+                isRegistered={isRegistered}
+              />
+              {/* Pricing details: matrix suggestions + margin. Expanded in Pro,
+                  collapsed in Guided; the disclosure button overrides either way. */}
+              <div className="bg-white border border-slate-300 rounded-sm overflow-hidden">
+                <button type="button"
+                  onClick={() => setPricingDetailsOpen((v) => !(v ?? isPro))}
+                  aria-expanded={(pricingDetailsOpen ?? isPro) === true}
+                  className="w-full flex items-center justify-between px-3 py-2 bg-slate-50 hover:bg-slate-100 text-left"
+                >
+                  <span className="text-[11px] font-bold uppercase tracking-wide text-slate-700">Pricing details</span>
+                  {(pricingDetailsOpen ?? isPro)
+                    ? <ChevronUp className="w-4 h-4 text-slate-400" aria-hidden="true" />
+                    : <ChevronDown className="w-4 h-4 text-slate-400" aria-hidden="true" />}
+                </button>
+                {(pricingDetailsOpen ?? isPro) && (
+                  <div className="p-3 space-y-3">
+                    {/* Matrix pricing suggestions (#pricing-engine): per-Product
+                        unit price advice from the PricingTierMatrix — writes into
+                        the line draft (patchLine → customer_price_snapshot),
+                        persisted only by the normal Save. Hidden in read-only
+                        Apply state. */}
+                    <MatrixSuggestPanel
+                      estimate={estimate}
+                      lines={lines}
+                      readOnly={readOnly}
+                      onApplyLine={patchLine}
+                    />
+                    <EstimateMarginSection estimate={estimate} pricing={pricing} />
+                  </div>
+                )}
+              </div>
+              <div className="bg-white border border-slate-300 rounded-sm overflow-hidden">
+                <button type="button"
+                  onClick={() => setImportExportOpen((v) => !v)}
+                  aria-expanded={importExportOpen}
+                  className="w-full flex items-center justify-between px-3 py-2 bg-slate-50 hover:bg-slate-100 text-left"
+                >
+                  <span className="text-[11px] font-bold uppercase tracking-wide text-slate-700">Import / export</span>
+                  {importExportOpen
+                    ? <ChevronUp className="w-4 h-4 text-slate-400" aria-hidden="true" />
+                    : <ChevronDown className="w-4 h-4 text-slate-400" aria-hidden="true" />}
+                </button>
+                {importExportOpen && (
+                  <div className="flex flex-wrap items-center gap-1.5 px-2 py-1.5">
+                    <ImportLineItemsButton estimate={estimate} onApplied={() => refreshProducts()} />
+                    <ImportTemplateSectionsButton estimate={estimate} onApplied={() => refreshProducts()} />
+                    <ExportJobCostingCsvButton estimate={estimate} />
+                  </div>
+                )}
+              </div>
             </>
           )}
-
-          <WorkspaceNav compact />
         </div>
       </div>
+
+      <EstimateHistoryDrawer open={historyOpen} onOpenChange={setHistoryOpen}>
+        <EstimateRevisionPanel
+          estimate={estimate}
+          persistedEstimate={persistedEstimate}
+          openRevision={openRevision}
+          onStartRevision={handleStartRevision}
+          onChange={patch}
+          onRetryPipelineSync={handleRetryPipelineSync}
+          retryingPipelineSync={saving}
+          onRepairConversionTracking={handleRepairConversionTracking}
+          repairingConversionTracking={repairingConversionTracking}
+          refreshKey={revisionRefreshKey}
+        />
+        <EstimateQuoteDeliveryPanel estimate={estimate} refreshKey={deliveryRefreshKey + revisionRefreshKey} />
+        <EstimateActivityPanel estimate={estimate} refreshKey={revisionRefreshKey + deliveryRefreshKey} />
+      </EstimateHistoryDrawer>
+
+      {/* Refresh confirmation — only shown when local edits would be lost. */}
+      <AlertDialog open={confirmRefreshOpen} onOpenChange={setConfirmRefreshOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Reload this estimate?</AlertDialogTitle>
+            <AlertDialogDescription>
+              You have unsaved changes. Reloading from the server discards them.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Keep editing</AlertDialogCancel>
+            <AlertDialogAction onClick={() => loadEstimate()}>Discard changes and reload</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <ClipboardManagerModal
         open={clipboardOpen}
