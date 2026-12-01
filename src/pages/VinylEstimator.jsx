@@ -13,6 +13,7 @@ import {
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import FieldLabel, { FieldLabelText } from "@/components/estimator/experience/FieldLabel";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
@@ -641,7 +642,7 @@ function VinylEstimator({ embedded = false, embeddedProjectId = null, embeddedEs
                   <CardContent className="space-y-4">
                     {/* Interior / Exterior */}
                     <div>
-                      <Label className="text-sm font-semibold text-slate-900">Installation Environment</Label>
+                      <FieldLabel id="vinyl.install_environment" className="text-sm font-semibold text-slate-900" value={project.install_environment || "exterior"} defaultValue="exterior">Installation Environment</FieldLabel>
                       <p className="text-xs text-slate-500 mt-1 mb-2">
                         Where is this vinyl going to live? Drives default site conditions for the install tab.
                       </p>
@@ -670,7 +671,7 @@ function VinylEstimator({ embedded = false, embeddedProjectId = null, embeddedEs
                     <div>
                       <Label className="flex items-center gap-1.5">
                         <MapPin className="w-3.5 h-3.5 text-blue-600" />
-                        Site Address
+                        <FieldLabelText id="vinyl.site_address" value={project.site_address}>Site Address</FieldLabelText>
                         <span className="text-xs font-normal text-slate-500">(used for travel mileage)</span>
                       </Label>
                       <AddressAutocomplete
