@@ -14,6 +14,7 @@ import { fileURLToPath } from 'node:url';
 import { readFileSync, writeFileSync, appendFileSync, existsSync, mkdirSync, statSync, renameSync, unlinkSync, openSync, readSync, closeSync, readdirSync } from 'node:fs';
 import { Worker } from 'node:worker_threads';
 import { monitorEventLoopDelay } from 'node:perf_hooks';
+import { RestartableWorker } from './lib/restartable-worker.mjs';
 import { AUDIT, CONTROL_FILE, HEARTBEAT_DIR, DEFAULT_CONTROL } from './lib/server-control.mjs';
 import { enqueue } from './lib/outbox.mjs';
 import { mirrorApply } from './lib/entity-mirror.mjs';
@@ -71,7 +72,7 @@ const CRASH_LOOP_WINDOW_MS = 5 * 60 * 1000;
 const CRASH_LOOP_THRESHOLD = 3;        // 3 unexpected exits inside 5min quarantines the worker
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const GB = (b) => Math.round(b / 1024 ** 3 * 10) / 10;
-let metricsWorker = null;
+let metricsWorkerRuntime = null;
 let backgroundMetrics = {
   at: 0,
   coverageCounts: {},
@@ -94,6 +95,8 @@ const eventLoopHistogram = monitorEventLoopDelay({ resolution: 20 });
 let eventLoopLag = { p99: 0, max: 0 };
 let eventLoopLagLoggedAt = 0;
 function eventLoopLagJSON() { return { ...eventLoopLag }; }
+function aggregateAgeMs() { return backgroundMetrics.at ? Math.max(0, Date.now() - backgroundMetrics.at) : null; }
+function aggregatesStale() { const age = aggregateAgeMs(); return age == null || age > 60000; }
 
 // ── worker catalog (the start-permitting-fleet.ps1 set) ─────────────────
 // Event aliases map catalog names to the `worker` field those scripts emit
@@ -345,7 +348,8 @@ function coverageJSON() {
   const state = readCoverageState();
   const counts = backgroundMetrics.coverageCounts || {};
   return {
-    aggregates_age_ms: backgroundMetrics.at ? Math.max(0, Date.now() - backgroundMetrics.at) : null,
+    aggregates_age_ms: aggregateAgeMs(),
+    aggregates_stale: aggregatesStale(),
     areas: COVERAGE_AREAS.map((area) => ({
       ...area,
       enabled: state.areas[area.code].enabled,
@@ -1281,19 +1285,22 @@ function restartAcpWorkers() {
   return restarting;
 }
 function startControllerMetrics() {
-  metricsWorker = new Worker(new URL('./lib/controller-metrics-worker.mjs', import.meta.url), {
-    workerData: { auditDir: AUDIT, eventsFile: EVENTS, heartbeatDir: HEARTBEAT_DIR, workerNames: CATALOG.map((worker) => worker.name) },
-  });
-  metricsWorker.on('message', (metrics) => {
-    backgroundMetrics = {
-      ...metrics,
-      rssByPid: new Map(metrics.rssByPid || []),
-      tailEvents: new Map(metrics.tailEvents || []),
-    };
-    if (metrics.error) console.warn(`[metrics-worker] ${metrics.error}`);
-  });
-  metricsWorker.on('error', (error) => console.warn(`[metrics-worker] ${error.message}`));
-  metricsWorker.unref();
+  metricsWorkerRuntime = new RestartableWorker(
+    () => new Worker(new URL('./lib/controller-metrics-worker.mjs', import.meta.url), {
+      workerData: { auditDir: AUDIT, eventsFile: EVENTS, heartbeatDir: HEARTBEAT_DIR, workerNames: CATALOG.map((worker) => worker.name) },
+    }),
+    {
+      onMessage: (metrics) => {
+        backgroundMetrics = {
+          ...metrics,
+          rssByPid: new Map(metrics.rssByPid || []),
+          tailEvents: new Map(metrics.tailEvents || []),
+        };
+        if (metrics.error) console.warn(`[metrics-worker] ${metrics.error}`);
+      },
+      onWarning: (message) => console.warn(`[metrics-worker] ${message}`),
+    },
+  );
 }
 
 function startEventLoopMonitor() {
@@ -1316,7 +1323,8 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && url.pathname === '/status') {
       const status = statusJSON();
       status.event_loop_lag_ms = eventLoopLagJSON();
-      status.aggregates_age_ms = backgroundMetrics.at ? Math.max(0, Date.now() - backgroundMetrics.at) : null;
+      status.aggregates_age_ms = aggregateAgeMs();
+      status.aggregates_stale = aggregatesStale();
       return json(res, 200, status);
     }
     if (req.method === 'GET' && url.pathname === '/health') return json(res, 200, {
@@ -1324,6 +1332,8 @@ const server = http.createServer(async (req, res) => {
       crash_looping: Object.keys(crashLoops),
       state: control.state,
       event_loop_lag_ms: eventLoopLagJSON(),
+      aggregates_age_ms: aggregateAgeMs(),
+      aggregates_stale: aggregatesStale(),
     });
     if (req.method === 'GET' && url.pathname === '/events') {
       const parsed = Number(url.searchParams.get('limit') || 200);
@@ -1507,7 +1517,7 @@ async function main() {
   setInterval(() => guardTick().catch(() => {}), GUARD_MS).unref();
   reconcile();
   guardTick().catch(() => {}); // heals a stale guard_paused list at boot, before workers read it
-  const bye = () => { shuttingDown = true; try { memProbe.proc?.kill(); } catch {} try { metricsWorker?.terminate(); } catch {} eventLoopHistogram.disable(); writeControl({ state: 'stopped' }, 'permit-server exit'); releaseLock(); process.exit(0); };
+  const bye = () => { shuttingDown = true; try { memProbe.proc?.kill(); } catch {} void metricsWorkerRuntime?.stop(); eventLoopHistogram.disable(); writeControl({ state: 'stopped' }, 'permit-server exit'); releaseLock(); process.exit(0); };
   process.on('SIGINT', bye); process.on('SIGTERM', bye); process.on('exit', releaseLock);
 }
 

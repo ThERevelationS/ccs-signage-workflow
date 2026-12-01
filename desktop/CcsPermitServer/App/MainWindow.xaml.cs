@@ -840,7 +840,10 @@ public partial class MainWindow : Window
         var guard = _status.Guard?.Level ?? 0;
         var promotionsPerHour = (_status.VerificationProgress?.Promotions?.Last24h ?? 0) / 24.0;
         var lag = _status.EventLoopLagMs?.P99;
-        MetricsSummary.Text = $"Guard L{guard}  ·  {free:0.0} GB free  ·  {promotionsPerHour:0.0}/h  ·  lag {lag:0}ms";
+        var stale = _status.AggregatesStale == true
+            ? $"  ·  data {(_status.AggregatesAgeMs is double age ? Math.Max(0, (int)(age / 1000)) : 0)}s old"
+            : "";
+        MetricsSummary.Text = $"Guard L{guard}  ·  {free:0.0} GB free  ·  {promotionsPerHour:0.0}/h  ·  lag {lag:0}ms{stale}";
         FooterText.Text = $"API {_settings.ApiBaseUrl}  ·  guard level {_status.Guard?.Level ?? 0}";
         if (VerificationToggle is not null && VerificationToggle.IsChecked != _status.Verification)
         {

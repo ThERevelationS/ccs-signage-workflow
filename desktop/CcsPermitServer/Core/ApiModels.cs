@@ -8,7 +8,9 @@ public sealed record HealthResponse(
     bool Ok,
     string[]? CrashLooping,
     string? State,
-    [property: JsonPropertyName("event_loop_lag_ms")] EventLoopLag? EventLoopLagMs = null);
+    [property: JsonPropertyName("event_loop_lag_ms")] EventLoopLag? EventLoopLagMs = null,
+    [property: JsonPropertyName("aggregates_age_ms")] double? AggregatesAgeMs = null,
+    [property: JsonPropertyName("aggregates_stale")] bool? AggregatesStale = null);
 
 public sealed record ControllerStatus(
     string? State,
@@ -23,7 +25,8 @@ public sealed record ControllerStatus(
     AiModelSession[]? AiModelSessions,
     string? UpdatedAt,
     [property: JsonPropertyName("event_loop_lag_ms")] EventLoopLag? EventLoopLagMs = null,
-    [property: JsonPropertyName("aggregates_age_ms")] double? AggregatesAgeMs = null);
+    [property: JsonPropertyName("aggregates_age_ms")] double? AggregatesAgeMs = null,
+    [property: JsonPropertyName("aggregates_stale")] bool? AggregatesStale = null);
 
 public sealed record GuardStatus(int? Level);
 public sealed record EventLoopLag(double? P99, double? Max);
