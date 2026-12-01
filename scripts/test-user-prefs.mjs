@@ -316,7 +316,7 @@ const B = 'bob@shop.test';
   const d = defaultPrefs();
   assert.deepEqual(d.locale, { timezone: '' }, 'default blob carries locale.timezone');
   assert.deepEqual(d.queues, { defaultLens: '', myQueueOnly: false }, 'default blob carries queues');
-  assert.deepEqual(d.estimator, { mode: '', tourDismissed: false }, 'default blob carries estimator');
+  assert.deepEqual(d.estimator, { mode: '', tourDismissed: false, recentProducts: [] }, 'default blob carries estimator');
 
   // migrate of a stored blob: account subtrees normalized, rest untouched.
   const m = migratePrefs({
@@ -337,7 +337,7 @@ const B = 'bob@shop.test';
   const e = migratePrefs(null);
   assert.deepEqual(e.queues, { defaultLens: '', myQueueOnly: false }, 'empty row → queue defaults');
   assert.equal(e.locale.timezone, '', 'empty row → browser local');
-  assert.deepEqual(e.estimator, { mode: '', tourDismissed: false }, 'empty row → estimator defaults');
+  assert.deepEqual(e.estimator, { mode: '', tourDismissed: false, recentProducts: [] }, 'empty row → estimator defaults');
 
   // estimator subtree: mode restricted to ""/guided/pro, tourDismissed strict boolean.
   const em = migratePrefs({ estimator: { mode: 'guided', tourDismissed: true } });
@@ -348,8 +348,32 @@ const B = 'bob@shop.test';
   assert.equal(migratePrefs({ estimator: { mode: 7 } }).estimator.mode, '', 'non-string mode → role default');
   assert.equal(migratePrefs({ estimator: { mode: 'guided', tourDismissed: 'yes' } }).estimator.tourDismissed, false,
     'strict boolean on tourDismissed');
-  assert.deepEqual(migratePrefs({ estimator: 'junk' }).estimator, { mode: '', tourDismissed: false },
+  assert.deepEqual(migratePrefs({ estimator: 'junk' }).estimator, { mode: '', tourDismissed: false, recentProducts: [] },
     'non-object estimator → defaults');
+
+  // estimator.recentProducts: valid {kind,key,label} objects only, max 6.
+  const rp = migratePrefs({
+    estimator: {
+      recentProducts: [
+        { kind: 'module', key: 'vinyl', label: 'Vinyl & Graphics' },
+        { kind: 'quick', key: 'q1', label: 'Banner' },
+        { kind: 'kit', key: 'k1', label: 'bad kind' },
+        { kind: 'module', label: 'no key' },
+        'junk',
+        { kind: 'quick', key: 'q2', label: 'x'.repeat(80) },
+        { kind: 'module', key: 'cnc' },
+        { kind: 'module', key: 'a' }, { kind: 'module', key: 'b' },
+        { kind: 'module', key: 'c' }, { kind: 'module', key: 'd' },
+      ],
+    },
+  }).estimator.recentProducts;
+  assert.equal(rp.length, 6, 'capped at 6 after filtering');
+  assert.deepEqual(rp[0], { kind: 'module', key: 'vinyl', label: 'Vinyl & Graphics' }, 'order preserved');
+  assert.equal(rp[2].label.length, 60, 'label clipped to 60');
+  assert.deepEqual(rp[3], { kind: 'module', key: 'cnc', label: '' }, 'missing label → ""');
+  assert.ok(rp.every((p) => p.kind === 'module' || p.kind === 'quick'), 'bad kinds dropped');
+  assert.deepEqual(migratePrefs({ estimator: { recentProducts: 'nope' } }).estimator.recentProducts, [],
+    'non-array → []');
 
   // Reset surface coverage — the new sections are resettable like the rest.
   assert.deepEqual(SECTION_PATHS.locale, ['locale']);
