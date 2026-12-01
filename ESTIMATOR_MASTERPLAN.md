@@ -1177,7 +1177,7 @@ New `src/pages/PermittingEstimator.jsx` plus `src/components/estimator/permittin
 - Invoicing computes uninvoiced = live PermitLineItem fee − sum of prior non-void invoice lines carrying that `permit_fee_section_id` (no stamping on sections). `Invoice.line_items.items` must declare `permit_fee_section_id` (create drops undeclared keys) and `invoicingAction.sanitizeLineItems` must preserve it; tax: lines `taxable:true` + `tax_rate = tax_percent/100` (computeTotals uses a FRACTION), exempt → 0.
 - Fee status `waived` or amount 0 → excluded from invoice + client view. `customerSync.js` generic "Site permit — {city}" auto-seed is skipped when the estimate carries a Permitting product (link_work_order creates linked lines instead).
 
-#### 6.5 Live sync (either place picks offices; D9)
+### 6.5 Live sync (either place picks offices; D9)
 - **New backend function `permitFeeAction`** (session auth, `asServiceRole`, CAS on `updated_date`, idempotency keys). Ops:
   - `get_for_estimate`
   - `add_offices`
