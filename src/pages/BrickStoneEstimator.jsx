@@ -10,6 +10,8 @@ import { recordBuilderSave } from "@/components/estimator/builder/builderService
 import { loadAllEntityRows } from "@/lib/loadAllEntityRows";
 import { updateBuilderSourceProject } from "@/components/estimator/builder/sourceProjectPersistence";
 import ModuleActionBar from "@/components/estimator/moduleShared/ModuleActionBar";
+import { useBuilderBridge } from "@/components/estimator/experience/builderBridge";
+import { useEstimatorMode } from "@/components/estimator/experience/useEstimatorMode";
 import ModuleTemplateDialog from "@/components/estimator/moduleShared/ModuleTemplateDialog";
 import { saveModuleProjectCopy } from "@/components/estimator/moduleShared/moduleProjectActions";
 import CustomerPricingTab from "@/components/markup/CustomerPricingTab";
@@ -28,6 +30,7 @@ function BrickStoneEstimator({ embedded = false, embeddedProjectId, embeddedEsti
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState("");
   const [templateMode, setTemplateMode] = useState(null);
   const saveRef = useRef(null);
   const copyAttemptRef = useRef({ signature: "", key: "" });
@@ -119,6 +122,24 @@ function BrickStoneEstimator({ embedded = false, embeddedProjectId, embeddedEsti
     return () => window.removeEventListener("beforeunload", warn);
   }, [saving]);
 
+  // Embedded builder frame (X1-03): handleSave is defined after the early
+  // returns below, so the bridge calls it through saveRef (assigned every
+  // rendered pass). Standalone renders get bridged:false — nothing changes.
+  const { bridged } = useBuilderBridge({
+    save: () => saveRef.current?.(),
+    saving,
+    saveError,
+    total: totals?.total_cost ?? null,
+    totalLabel: "Builder cost",
+    issueCount: allIssues.length,
+    lastSavedAt: project?.updated_date || "",
+    menu: [
+      { id: "templates", label: "Templates…", onSelect: () => setTemplateMode("load") },
+      { id: "save_template", label: "Save as template", onSelect: () => setTemplateMode("save") },
+    ],
+  });
+  const { isPro } = useEstimatorMode();
+
   if (loading) return <div className="p-10 text-center text-gray-400">Loading section…</div>;
   if (loadError) return <div className="p-10 text-center text-red-700 bg-red-50 border border-red-200 rounded">Brick & Stone Builder unavailable. Required project data or the primary masonry catalog could not be verified. {loadError}</div>;
   if (!project) return <div className="p-10 text-center text-gray-500">Section not found.</div>;
@@ -130,16 +151,21 @@ function BrickStoneEstimator({ embedded = false, embeddedProjectId, embeddedEsti
     // must never be persisted as $0 or an inferred default. Block the write
     // and point the user at the flagged values.
     if (pricingBlocked) {
-      window.alert(catalogBlocked
+      const message = catalogBlocked
         ? "Save paused: the selected material record is missing or unusable — fix it in the masonry catalog, then save."
-        : "Save paused: fix the flagged pricing values before saving — unavailable pricing is never written as $0.");
-      return;
+        : "Save paused: fix the flagged pricing values before saving — unavailable pricing is never written as $0.";
+      setSaveError(message);
+      window.alert(message);
+      return false;
     }
     if (!(Number(totals?.calculated_surface_area) > 0)) {
-      window.alert("Wall area must be greater than zero before this section can be saved. Check the wall dimensions and material selection.");
-      return;
+      const message = "Wall area must be greater than zero before this section can be saved. Check the wall dimensions and material selection.";
+      setSaveError(message);
+      window.alert(message);
+      return false;
     }
     setSaving(true);
+    setSaveError("");
     try {
       const pricingProject = {
         ...project,
@@ -208,8 +234,12 @@ function BrickStoneEstimator({ embedded = false, embeddedProjectId, embeddedEsti
         });
       }
       onSaved?.();
+      return true;
     } catch (e) {
-      console.error(e); alert("Save failed: " + e.message);
+      console.error(e);
+      setSaveError("Save failed: " + e.message);
+      alert("Save failed: " + e.message);
+      return false;
     } finally {
       setSaving(false);
     }
@@ -307,7 +337,7 @@ function BrickStoneEstimator({ embedded = false, embeddedProjectId, embeddedEsti
       <div className="max-w-6xl mx-auto p-4 sm:p-6">
         <div className="flex items-center justify-between gap-4 mb-5">
           {embedded ? (
-            <button
+            !bridged && <button
               type="button"
               onClick={onClose}
               className="flex items-center gap-1 text-sm text-gray-600 hover:text-red-600"
@@ -323,16 +353,22 @@ function BrickStoneEstimator({ embedded = false, embeddedProjectId, embeddedEsti
             </Link>
           )}
           {project?.updated_date && (<div className="mt-1 text-[10px] text-gray-400">Last saved {new Date(project.updated_date).toLocaleString()}</div>)}
-          <Button onClick={handleSave} disabled={saving || !project.selected_material_id} className="clay-button border-2 border-red-300 bg-red-50 hover:bg-red-100 text-red-700 font-bold">
-            <Save className="w-4 h-4" /> {saving ? "Saving…" : "Save Section"}
-          </Button>
-          <ModuleActionBar
-            onTemplates={() => setTemplateMode("load")}
-            onSaveAsTemplate={() => setTemplateMode("save")}
-            onSaveAsCopy={embedded ? undefined : handleSaveAsCopy}
-            estimateId={embedded ? undefined : estimateId}
-            saving={saving}
-          />
+          {saveError && <span role="alert" className="text-[10px] font-semibold text-red-700">{saveError}</span>}
+          {/* Embedded + bridged: save/templates live in the shared frame header. */}
+          {!bridged && (
+            <Button onClick={handleSave} disabled={saving || !project.selected_material_id} className="clay-button border-2 border-red-300 bg-red-50 hover:bg-red-100 text-red-700 font-bold">
+              <Save className="w-4 h-4" /> {saving ? "Saving…" : "Save Section"}
+            </Button>
+          )}
+          {!bridged && (
+            <ModuleActionBar
+              onTemplates={() => setTemplateMode("load")}
+              onSaveAsTemplate={() => setTemplateMode("save")}
+              onSaveAsCopy={embedded ? undefined : handleSaveAsCopy}
+              estimateId={embedded ? undefined : estimateId}
+              saving={saving}
+            />
+          )}
         </div>
 
         <div className="mb-4">
@@ -381,7 +417,10 @@ function BrickStoneEstimator({ embedded = false, embeddedProjectId, embeddedEsti
             )}
           </div>
 
+          {/* Embedded: the frame total replaces the side totals panel in
+              Guided mode; Pro keeps it. */}
           <div>
+            {(!bridged || isPro) && (
             <BrickTotals
               project={project}
               totals={totals}
@@ -393,6 +432,7 @@ function BrickStoneEstimator({ embedded = false, embeddedProjectId, embeddedEsti
                   : {}),
               })}
             />
+            )}
           </div>
         </div>
 
