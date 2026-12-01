@@ -11,8 +11,7 @@ import {
   ArrowLeft, ArrowRight, CheckCircle2, Loader2, MapPin, Search, Sparkles,
   AlertTriangle, Pencil, ListChecks, FileText, ChevronDown, ChevronUp, Minus, Plus, X,
 } from "lucide-react";
-import SiteStreetView from "@/components/shared/SiteStreetView";
-import InteractiveStreetView from "./InteractiveStreetView";
+import SiteMapWindows from "./SiteMapWindows";
 import PermitScanOverlay from "./PermitScanOverlay";
 import ExcludeElectricalToggle from "./ExcludeElectricalToggle";
 import PermitSetupReview from "./PermitSetupReview";
@@ -102,13 +101,6 @@ const OfficeSelectionRow = ({ office, on, onToggle }) => {
     <p className="pl-5 text-slate-600">{office.reason || office.roles.map(role => ROLE_LABELS[role] || role).join(" / ") || office.label}</p>
     {open && <div className="mt-2 grid gap-1 rounded bg-slate-100 p-2 break-words">{[rec.contact_name, rec.contact_phone, rec.contact_email, rec.contact_address, rec.contact_website].filter(Boolean).map((v,i) => <span key={i}>{String(v)}</span>)}{![rec.contact_name,rec.contact_phone,rec.contact_email,rec.contact_address,rec.contact_website].some(Boolean) && "No Contact Information On File"}</div>}
   </div>;
-};
-
-const SiteImages = ({ address }) => {
-  const [site,setSite] = useState("");
-  useEffect(() => { const t = setTimeout(() => setSite(address.trim()), 700); return () => clearTimeout(t); }, [address]);
-  if (site.length < 8) return null;
-  return <div className="grid gap-2 sm:grid-cols-2"><div><strong className="text-xs">Satellite Map</strong><iframe title="Job Site Satellite Map" className="h-32 w-full rounded border" src={`https://maps.google.com/maps?q=${encodeURIComponent(site)}&t=k&z=18&output=embed`} /></div><div><strong className="text-xs">Street View</strong><InteractiveStreetView address={site} className="h-32" fallback={<SiteStreetView address={site} className="[&_img]:h-32 [&_img]:object-cover" />} /></div></div>;
 };
 
 const normalizeAddress = (raw) => {
@@ -244,8 +236,8 @@ const PlanStepRow = ({ index, step, officeNames, signCount, expanded, onToggleEx
   return (
     <div className="px-2 py-1.5 text-xs">
       <div className="flex items-center gap-1.5 cursor-pointer" onClick={onToggleExpand}>
-        <span className="w-4 shrink-0 font-mono text-purple-400">{index + 1}</span>
-        <span className="max-w-[130px] shrink-0 truncate rounded-full border border-purple-200 bg-white px-1.5 py-px text-[9px] font-semibold text-purple-700">
+        <span className="w-4 shrink-0 font-mono text-slate-400">{index + 1}</span>
+        <span className="max-w-[130px] shrink-0 truncate rounded-full border border-slate-300 bg-white px-1.5 py-px text-[9px] font-semibold text-slate-700">
           {step.office || "—"}
         </span>
         <span className="min-w-0 flex-1 truncate font-medium text-gray-800">{step.action || step.title || `Step ${index + 1}`}</span>
@@ -374,9 +366,9 @@ const PlanStepsEditor = ({ steps, officeNames, signCount, expanded, onToggleExpa
   const installValid = !!install;
   const overrunDays = installValid && latestDue && latestDue > install ? workingDaysBetween(install, latestDue) : 0;
   return (
-    <div className="rounded-lg border border-purple-200 bg-purple-50/50">
-      <div className="border-b border-purple-100 px-3 py-1.5">
-        <div className="text-[10px] font-bold uppercase tracking-wide text-purple-700">
+    <div className="rounded-lg border border-slate-300 bg-white">
+      <div className="border-b border-slate-200 bg-slate-50 px-3 py-1.5">
+        <div className="text-[10px] font-bold uppercase tracking-wide text-slate-700">
           {steps.length} step{steps.length === 1 ? "" : "s"} across {officeCount} office{officeCount === 1 ? "" : "s"}
         </div>
         <div className="mt-0.5 text-[9px] font-normal normal-case tracking-normal text-gray-500">
@@ -393,7 +385,7 @@ const PlanStepsEditor = ({ steps, officeNames, signCount, expanded, onToggleExpa
           ) : "No install date on the work order"}
         </div>
       </div>
-      <div className="max-h-72 divide-y divide-purple-100 overflow-y-auto">
+      <div className="max-h-72 divide-y divide-slate-200 overflow-y-auto">
         {steps.map((s, i) => (
           <PlanStepRow key={i} index={i} step={s} officeNames={officeNames} signCount={signCount}
             expanded={expanded.has(i)} onToggleExpand={() => onToggleExpand(i)}
@@ -402,7 +394,7 @@ const PlanStepsEditor = ({ steps, officeNames, signCount, expanded, onToggleExpa
         ))}
       </div>
       <button type="button" onClick={onAdd}
-        className="w-full border-t border-purple-100 px-3 py-1.5 text-left text-[11px] font-semibold text-purple-700 hover:bg-purple-100/60">
+        className="w-full border-t border-slate-200 px-3 py-1.5 text-left text-[11px] font-semibold text-slate-700 hover:bg-slate-50">
         + Add step
       </button>
     </div>
@@ -1086,22 +1078,22 @@ export default function PermitSetupWizard({
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent hideClose aria-describedby={undefined} className="max-h-[90vh] max-w-3xl overflow-y-auto border-slate-300 bg-gradient-to-b from-slate-50 via-white to-purple-50/40 shadow-2xl [&_input:not([type=checkbox])]:border-slate-400 [&_input:not([type=checkbox])]:bg-white [&_textarea]:border-slate-500 [&_[role=combobox]]:border-slate-400 [&_:focus-visible]:outline [&_:focus-visible]:outline-2 [&_:focus-visible]:outline-sky-800 [&_button]:capitalize [&_label]:capitalize [&_h4]:capitalize">
-        <DialogHeader className="rounded-2xl bg-gradient-to-r from-purple-700 via-purple-600 to-sky-600 px-4 py-3 shadow-lg shadow-purple-900/20">
-          <DialogTitle className="flex items-center gap-2.5 text-base font-bold text-white">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/20 ring-1 ring-white/30">
-              <MapPin className="h-4 w-4" />
+      <DialogContent hideClose aria-describedby={undefined} className="max-h-[90vh] max-w-3xl overflow-y-auto border-slate-300 bg-white shadow-2xl [&_input:not([type=checkbox])]:border-slate-400 [&_input:not([type=checkbox])]:bg-white [&_textarea]:border-slate-500 [&_[role=combobox]]:border-slate-400 [&_:focus-visible]:outline [&_:focus-visible]:outline-2 [&_:focus-visible]:outline-sky-800 [&_button]:capitalize [&_label]:capitalize [&_h4]:capitalize">
+        <DialogHeader className="rounded-xl border border-slate-200 bg-white px-4 py-3">
+          <DialogTitle className="flex items-center gap-2.5 text-base font-bold text-slate-900">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-slate-100 ring-1 ring-slate-200">
+              <MapPin className="h-4 w-4 text-slate-600" />
             </span>
             <span className="min-w-0">
               <span className="block leading-tight">{isEdit ? "Edit Permit Setup" : "New Permit Setup"}</span>
-              <span className="block truncate text-[11px] font-normal text-white/80">{wo.client_name}</span>
+              <span className="block truncate text-[11px] font-normal text-slate-500">{wo.client_name}</span>
             </span>
- <button type="button" onClick={onClose} aria-label="Close" className="ml-auto -mr-1 shrink-0 rounded-lg p-1.5 text-white/80 hover:bg-white/20 hover:text-white"><X className="w-4 h-4" /></button>
+            <button type="button" onClick={onClose} aria-label="Close" className="ml-auto -mr-1 shrink-0 rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"><X className="w-4 h-4" /></button>
           </DialogTitle>
         </DialogHeader>
 
         {/* Step rail */}
-        <div className="mb-3 flex items-center gap-1.5 rounded-2xl border border-purple-100 bg-white/90 p-1.5 shadow-sm" role="tablist" aria-label="Setup steps">
+        <div className="mb-3 flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 p-1" role="tablist" aria-label="Setup steps">
           {STEPS.map((label, i) => {
             const Icon = STEP_ICONS[label];
             const state = i === step ? "active" : i < step ? "done" : "todo";
@@ -1109,12 +1101,12 @@ export default function PermitSetupWizard({
               <button key={label} type="button" role="tab" aria-selected={i === step}
                 disabled={i > maxStep}
                 onClick={() => i <= maxStep && goTo(i)}
-                className={`flex flex-1 items-center justify-center gap-1.5 rounded-xl px-2 py-1.5 text-[11px] font-semibold transition-all ${
-                  state === "active" ? "bg-gradient-to-r from-purple-600 to-fuchsia-600 text-white shadow-md shadow-purple-500/30"
-                  : state === "done" ? "bg-purple-50 text-purple-800 hover:bg-purple-100"
-                  : "text-gray-400 hover:bg-gray-50"}`}>
+                className={`flex flex-1 items-center justify-center gap-1.5 rounded-md px-2 py-1.5 text-[11px] font-semibold transition-colors disabled:cursor-not-allowed ${
+                  state === "active" ? "bg-slate-900 text-white shadow-sm"
+                  : state === "done" ? "bg-white text-slate-700 ring-1 ring-slate-200 hover:bg-slate-100"
+                  : "text-slate-400 hover:bg-slate-100"}`}>
                 <span className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full ${
-                  state === "active" ? "bg-white/25" : state === "done" ? "bg-purple-200 text-purple-700" : "bg-gray-100"}`}>
+                  state === "active" ? "bg-white/20" : state === "done" ? "bg-slate-200 text-slate-700" : "bg-slate-200/70"}`}>
                   {state === "done" ? <CheckCircle2 className="h-2.5 w-2.5" /> : <Icon className="h-2.5 w-2.5" />}
                 </span>
                 <span className="truncate">{label}</span>
@@ -1136,7 +1128,7 @@ export default function PermitSetupWizard({
                 <div className="absolute z-10 mt-1 w-full rounded-lg border border-gray-200 bg-white shadow-lg divide-y text-sm">
                   {suggestions.filter(x => suggestionText(x)).map((s, i) => (
                     <button key={i} type="button"
-                      className="w-full text-left px-3 py-1.5 hover:bg-purple-50 text-xs"
+                      className="w-full text-left px-3 py-1.5 hover:bg-slate-50 text-xs"
                       onMouseDown={e => e.preventDefault()}
                       onClick={() => { const picked = suggestionText(s); typedRef.current = false; setAddress(picked); setSuggestions([]); runResolve(picked); }}>
                       {suggestionText(s)}
@@ -1156,13 +1148,13 @@ export default function PermitSetupWizard({
               <div className="flex flex-wrap gap-1.5">
                 {recent.map(r => (
                   <button key={r} type="button" onClick={() => { typedRef.current = false; setAddress(r); runResolve(r); }}
-                    className="rounded-full border border-gray-200 bg-gray-50 px-2.5 py-0.5 text-[10px] text-gray-600 hover:border-purple-300 hover:bg-purple-50 truncate max-w-[220px]">
+                    className="max-w-[220px] truncate rounded-full border border-slate-200 bg-white px-2.5 py-0.5 text-[10px] text-slate-600 hover:border-slate-400 hover:text-slate-900">
                     {r}
                   </button>
                 ))}
               </div>
             )}
-            <SiteImages address={address} />
+            <SiteMapWindows address={address} />
             {resolveError && (
               <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 flex items-start gap-2">
                 <AlertTriangle className="w-3.5 h-3.5 mt-0.5 flex-shrink-0" /> {resolveError}
@@ -1171,7 +1163,7 @@ export default function PermitSetupWizard({
             <div className="flex justify-end gap-2">
               {isEdit && <Button variant="outline" size="sm" onClick={() => goTo(1)}>Skip — keep current office</Button>}
               <Button size="sm" onClick={() => runResolve()} disabled={!canNext || resolving}
-                className="bg-purple-600 hover:bg-purple-700 gap-1.5">
+                className="gap-1.5">
                 {resolving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Search className="w-3.5 h-3.5" />}
                 {resolving ? "Resolving jurisdiction…" : "Find Jurisdiction"}
               </Button>
