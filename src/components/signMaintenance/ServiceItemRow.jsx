@@ -2,6 +2,7 @@ import React from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { FieldLabelText } from "@/components/estimator/experience/FieldLabel";
 import { Button } from "@/components/ui/button";
 import { AlertTriangle, Copy, PackagePlus, RotateCcw, Trash2 } from "lucide-react";
 import SignTypePicker from "./SignTypePicker";
@@ -101,7 +102,7 @@ export default function ServiceItemRow({ item, index, onUpdate, onRemove, onDupl
       <CardContent className="p-4 space-y-4">
         <div className="flex items-start justify-between gap-2">
           <div className="flex-1">
-            <Label className="text-[11px] uppercase tracking-wide text-slate-500">Description (optional)</Label>
+            <Label className="text-[11px] uppercase tracking-wide text-slate-500"><FieldLabelText id="maintenance.description" value={item.description}>Description (optional)</FieldLabelText></Label>
             <Input
               value={item.description || ""}
               onChange={(e) => update({ description: e.target.value })}
@@ -151,7 +152,7 @@ export default function ServiceItemRow({ item, index, onUpdate, onRemove, onDupl
               />
             </div>
             <div>
-              <Label className="text-[11px] uppercase tracking-wide text-slate-500">Install Height (ft)</Label>
+              <Label className="text-[11px] uppercase tracking-wide text-slate-500"><FieldLabelText id="maintenance.install_height_ft" value={item.install_height_ft}>Install Height (ft)</FieldLabelText></Label>
               <Input
                 type="number" min="0" step="1"
                 value={item.installation_height_feet ?? 12}
@@ -186,8 +187,8 @@ export default function ServiceItemRow({ item, index, onUpdate, onRemove, onDupl
 
             {(needsSqft || needsLinearFeet) && (
               <div className="grid sm:grid-cols-2 gap-2 rounded border border-slate-200 bg-white p-2.5">
-                {needsSqft && <label className="text-[10px] font-semibold text-slate-500">FACE / WORK AREA (SQ FT)<Input type="number" min="0" step="0.01" value={item.face_sqft ?? ""} onChange={(e) => update({ face_sqft: maintenanceDraftValue(e.target.value) })} className="h-8 mt-1 text-xs" {...invalid("face_sqft")} /></label>}
-                {needsLinearFeet && <label className="text-[10px] font-semibold text-slate-500">LINEAR FEET<Input type="number" min="0" step="0.01" value={item.linear_feet ?? ""} onChange={(e) => update({ linear_feet: maintenanceDraftValue(e.target.value) })} className="h-8 mt-1 text-xs" {...invalid("linear_feet")} /></label>}
+                {needsSqft && <label className="text-[10px] font-semibold text-slate-500"><FieldLabelText id="maintenance.face_sqft" value={item.face_sqft}>FACE / WORK AREA (SQ FT)</FieldLabelText><Input type="number" min="0" step="0.01" value={item.face_sqft ?? ""} onChange={(e) => update({ face_sqft: maintenanceDraftValue(e.target.value) })} className="h-8 mt-1 text-xs" {...invalid("face_sqft")} /></label>}
+                {needsLinearFeet && <label className="text-[10px] font-semibold text-slate-500"><FieldLabelText id="maintenance.linear_feet" value={item.linear_feet}>LINEAR FEET</FieldLabelText><Input type="number" min="0" step="0.01" value={item.linear_feet ?? ""} onChange={(e) => update({ linear_feet: maintenanceDraftValue(e.target.value) })} className="h-8 mt-1 text-xs" {...invalid("linear_feet")} /></label>}
               </div>
             )}
 
