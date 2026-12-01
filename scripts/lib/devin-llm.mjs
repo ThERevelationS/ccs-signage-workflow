@@ -34,7 +34,9 @@ const MAX_SESSIONS = Number(process.env.DEVIN_LLM_SESSIONS || 2);
 const BATCH = Number(process.env.DEVIN_LLM_BATCH || 10);
 const SESSION_MS = 15 * 60 * 1000;
 const ARCHIVE = `${DIR}/devin-llm-archive`;
-for (const d of [QUEUE, OUT, ARCHIVE]) { try { mkdirSync(d, { recursive: true }); } catch {} }
+// Fleet sessions live in their own store so they never show in Devin Desktop's session list.
+const FLEET_SESSIONS_DIR = process.env.CCS_FLEET_SESSIONS_DIR || 'D:/devin-tmp/fleet-acp/sessions';
+for (const d of [QUEUE, OUT, ARCHIVE, FLEET_SESSIONS_DIR]) { try { mkdirSync(d, { recursive: true }); } catch {} }
 
 // Session archive — every completed unit appends to a per-session jsonl so a
 // finished/crashed session leaves a durable record of what it did, prompts
@@ -51,6 +53,16 @@ function requestedModel() {
   let configured = null;
   try { configured = JSON.parse(readFileSync(CONTROL_FILE, 'utf8')).ai_model; } catch {}
   return String(configured || process.env.DEVIN_LLM_MODEL || readControl(CONTROL_FILE).ai_model || DEFAULT_MODEL);
+}
+
+// Finished fleet sessions are deleted from the fleet store — they're scratch, the archive keeps the record.
+function removeFleetSession(sessionId, env) {
+  if (!sessionId) return;
+  try {
+    const rm = spawn(DEVIN_EXE, ['rm', '--force', '--process-model', 'in-process', String(sessionId)], { cwd: REPO, windowsHide: true, env, stdio: 'ignore' });
+    rm.on('error', () => {});
+    rm.on('close', (code) => emit({ stage: 'devin_session_removed', ok: code === 0, detail: `acp session ${sessionId} ${code === 0 ? 'deleted' : `delete exited ${code}`}` }));
+  } catch {}
 }
 
 let authState = 'unknown';
@@ -134,7 +146,7 @@ class AcpWorker {
     // makes it cancel every prompt and shut down ~2s in. Point it at the
     // worker's own pid: worker death still reaps the session, and a live
     // worker keeps it alive.
-    const env = { ...process.env, CCS_FLEET_ACP: '1', WINDSURF_EXT_HOST_PID: String(process.pid) };
+    const env = { ...process.env, CCS_FLEET_ACP: '1', DEVIN_SESSIONS_DIR: FLEET_SESSIONS_DIR, WINDSURF_EXT_HOST_PID: String(process.pid) };
     this.child = spawn(DEVIN_EXE, ['acp', '--model', this.model], { cwd: REPO, windowsHide: true, env });
     // A write to a dead child's stdin fails ASYNC (EPIPE/EOF 'error' event),
     // not as a throw — without a handler it crashes the whole worker.
@@ -166,7 +178,7 @@ class AcpWorker {
     });
     child.stderr.on('data', () => {});
     child.on('error', () => { this.flushAll({ error: { message: 'spawn error' } }); this.child = null; });
-    child.on('close', () => { this.flushAll({ error: { message: 'acp closed' } }); this.child = null; });
+    child.on('close', () => { this.flushAll({ error: { message: 'acp closed' } }); this.child = null; removeFleetSession(child.ccsSessionId, env); });
     try {
       const init = await this.send('initialize', { protocolVersion: 1, clientInfo: { name: 'ccs-extractor', version: '1.0' }, clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false } });
       if (init.error) throw new Error(init.error.message);
@@ -177,6 +189,7 @@ class AcpWorker {
       if (auth.error) throw new Error(auth.error.message);
       const sn = await this.send('session/new', { cwd: REPO, mcpServers: [] });
       this.sessionId = sn?.result?.sessionId || sn?.result?.id;
+      child.ccsSessionId = this.sessionId;
       if (!this.sessionId) throw new Error(JSON.stringify(sn?.error || 'no sessionId').slice(0, 150));
       const configOptions = Array.isArray(sn?.result?.configOptions) ? sn.result.configOptions : [];
       const modelOption = configOptions.find((option) => option?.id === 'model');
