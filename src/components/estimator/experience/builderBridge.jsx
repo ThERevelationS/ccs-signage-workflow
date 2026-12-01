@@ -11,6 +11,14 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState } from 
 
 export const BuilderBridgeContext = createContext(null);
 
+// X1-09 — page-level keyboard shortcut support. While a bridged builder is
+// mounted its save fn is reachable here so EstimateDetail's Ctrl+S saves the
+// open builder instead of the estimate. Returns null when nothing is bridged.
+let activeBridgeSave = null;
+export function callActiveBridgeSave() {
+  return typeof activeBridgeSave === "function" ? activeBridgeSave() : null;
+}
+
 export function BuilderBridgeProvider({ children }) {
   const [actions, setActions] = useState(null);
   const register = useRef({
@@ -60,7 +68,12 @@ export function useBuilderBridge(spec) {
       lastSavedAt: spec?.lastSavedAt || "",
       menu,
     });
-    return () => ctx.register.clear();
+    const bridgeSave = () => fns.current.save?.();
+    activeBridgeSave = bridgeSave;
+    return () => {
+      if (activeBridgeSave === bridgeSave) activeBridgeSave = null;
+      ctx.register.clear();
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ctx, spec?.saving, spec?.saveError, spec?.total, spec?.totalLabel, spec?.issueCount, spec?.lastSavedAt, menuKey]);
 
