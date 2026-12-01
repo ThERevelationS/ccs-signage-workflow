@@ -209,7 +209,7 @@ export default function SiteMapWindows({ address }) {
     : `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${encodeURIComponent(site)}`;
 
   return (
-    <div className="grid gap-4 sm:grid-cols-2">
+    <div className="mx-auto grid w-full max-w-[1100px] gap-4 sm:grid-cols-2">
       <Window title="Satellite Map" href={mapsUrl}>
         {streetView.status === "ok"
           ? <MapView lat={streetView.lat} lng={streetView.lng} address={site} />
