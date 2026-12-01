@@ -41,7 +41,10 @@ const brokenToolLinks = toolLinks.filter((to) => !routes.has(base(to)));
 assert.deepEqual(brokenToolLinks, [], `dead EstimatorTools hub links: ${brokenToolLinks.join(', ')}`);
 
 const broken = links.filter((to) => !routes.has(base(to)));
-assert.equal(ESTIMATOR_TABS.length >= 5, true, 'estimator tabs registered');
+// X1-08 regrouped the left bar into 4 tabs (Home / Estimates / Customers /
+// Products & Parts); the pre-change destination superset is pinned in
+// test-estimator-home.mjs.
+assert.equal(ESTIMATOR_TABS.length >= 4, true, 'estimator tabs registered');
 assert.ok(links.length > 15, `expected a real nav surface, got ${links.length} links`);
 assert.deepEqual(broken, [], `dead nav links: ${broken.join(', ')}`);
 
