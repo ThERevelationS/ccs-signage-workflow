@@ -13,6 +13,8 @@ DefaultGroupName={#ProductName}
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
 ArchitecturesInstallIn64BitMode=x64compatible
+CloseApplications=force
+RestartApplications=no
 OutputDir=..\dist
 OutputBaseFilename=CCS-Permit-Server-Setup
 SetupIconFile=..\CcsPermitServer\Assets\CcsPermitServer.ico
@@ -45,6 +47,15 @@ Filename: "{sys}\taskkill.exe"; Parameters: "/F /IM ""CCS Permit Server Host.exe
 [Code]
 var
   RepoPathPage: TInputDirWizardPage;
+
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  ResultCode: Integer;
+begin
+  Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM "CCS Permit Server.exe"', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM "CCS Permit Server Host.exe"', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  Result := '';
+end;
 
 procedure InitializeWizard;
 begin

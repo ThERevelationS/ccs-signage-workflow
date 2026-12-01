@@ -22,11 +22,13 @@ import { rotateAppendFileCopyTruncate } from './lib/bounded-files.mjs';
 import { listDevinModels, findModelInFamilies, validateModelSelection } from './lib/devin-models.mjs';
 import { COVERAGE_AREAS, defaultCoverageState, validateCoverageUpdate } from './lib/coverage-areas.mjs';
 import { readEventTail } from './lib/event-tail.mjs';
+import { curateModels, validateCuratedModelSelection } from './lib/model-catalog.mjs';
 
 process.stdout.on('error', () => {});
 process.stderr.on('error', () => {});
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const MODEL_POLICY = JSON.parse(readFileSync(path.join(ROOT, 'scripts', 'lib', 'model-catalog.json'), 'utf8'));
 const LOCK_FILE = path.join(AUDIT, 'permit-server.lock');
 const COVERAGE_FILE = path.join(AUDIT, 'coverage.json');
 const EVENTS = path.join(ROOT, '.live-events.jsonl');
@@ -1251,16 +1253,18 @@ async function stopAll() {
 
 // ── HTTP API (localhost only) ────────────────────────────────────────────
 const json = (res, code, obj) => { const b = JSON.stringify(obj); res.writeHead(code, { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(b) }); res.end(b); };
-async function modelsJSON(force = false) {
+async function modelsJSON(force = false, view = 'curated') {
   control = { ...DEFAULT_CONTROL, ...readJSON(CONTROL_FILE, control) };
   const catalog = await listDevinModels({ force });
+  const curated = curateModels(catalog.families, MODEL_POLICY);
   const current = control.ai_model || DEFAULT_CONTROL.ai_model;
   return {
     current,
     current_detail: findModelInFamilies(current, catalog.families),
     fetched_at: catalog.fetched_at,
     stale: Boolean(catalog.stale),
-    families: catalog.families,
+    view,
+    families: view === 'all' ? catalog.families : curated.families,
   };
 }
 function restartAcpWorkers() {
@@ -1285,14 +1289,14 @@ const server = http.createServer(async (req, res) => {
       const limit = Number.isFinite(parsed) ? Math.max(1, Math.min(500, Math.floor(parsed))) : 200;
       return json(res, 200, readEventTail(EVENTS, limit));
     }
-    if (req.method === 'GET' && url.pathname === '/models') return json(res, 200, await modelsJSON());
+    if (req.method === 'GET' && url.pathname === '/models') return json(res, 200, await modelsJSON(false, url.searchParams.get('view') === 'all' ? 'all' : 'curated'));
     if (req.method === 'GET' && url.pathname === '/coverage') return json(res, 200, coverageJSON());
     if (req.method === 'POST') {
       const body = await new Promise((r) => { let d = ''; req.on('data', (c) => { d += c; }); req.on('end', () => { try { r(JSON.parse(d || '{}')); } catch { r({}); } }); });
-      if (url.pathname === '/models/refresh') return json(res, 200, await modelsJSON(true));
+      if (url.pathname === '/models/refresh') return json(res, 200, await modelsJSON(true, url.searchParams.get('view') === 'all' ? 'all' : 'curated'));
       if (url.pathname === '/ai-model') {
         const catalog = await listDevinModels();
-        const selection = validateModelSelection(body.model, body.confirm_paid, catalog.families);
+        const selection = validateCuratedModelSelection(body.model, body.confirm_paid, catalog.families, MODEL_POLICY);
         if (selection.status !== 200) return json(res, selection.status, selection.body);
         const previous = control.ai_model || DEFAULT_CONTROL.ai_model;
         control = writeControl({ ai_model: selection.model.id }, 'api');

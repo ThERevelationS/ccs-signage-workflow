@@ -13,7 +13,7 @@ internal sealed class HostContext : ApplicationContext
     private const uint EsContinuous = 0x80000000;
     private const uint EsSystemRequired = 0x00000001;
     private const uint EsAwayModeRequired = 0x00000040;
-    private readonly Settings _settings = Settings.Load();
+    private Settings _settings = Settings.Load();
     private readonly ApiClient _api;
     private readonly NotifyIcon _tray;
     private readonly System.Windows.Forms.Timer _timer;
@@ -130,6 +130,7 @@ internal sealed class HostContext : ApplicationContext
         if (Interlocked.Exchange(ref _polling, 1) != 0 || _disposed) return;
         try
         {
+            _settings = Settings.Load();
             ControllerStatus? status = null;
             try
             {
@@ -249,7 +250,7 @@ internal sealed class HostContext : ApplicationContext
 
     private void UpdateKeepAwake(string? state)
     {
-        var want = state is not null and not "stopped";
+        var want = _settings.KeepAwakeWhileRunning && state is not null and not "stopped";
         if (want == _awake) return;
         SetThreadExecutionState(want
             ? EsContinuous | EsSystemRequired | EsAwayModeRequired
@@ -384,6 +385,10 @@ internal sealed class HostContext : ApplicationContext
     private void Notify(string title, string message)
     {
         if (_disposed) return;
+        if (title.Contains("crash loop", StringComparison.OrdinalIgnoreCase) && !_settings.AlertCrashLoops) return;
+        if (title.Contains("memory guard", StringComparison.OrdinalIgnoreCase) && !_settings.AlertMemoryGuard) return;
+        if (title.Contains("stopped", StringComparison.OrdinalIgnoreCase) && !_settings.AlertLongStop) return;
+        if (title.Contains("model mismatch", StringComparison.OrdinalIgnoreCase) && !_settings.AlertModelMismatch) return;
         try
         {
             _tray.BalloonTipTitle = title;

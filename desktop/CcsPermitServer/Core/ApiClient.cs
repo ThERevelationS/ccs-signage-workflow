@@ -73,10 +73,27 @@ public sealed class ApiClient : IDisposable
     public Task<LimitsResponse> SetLimitsAsync(LimitsUpdate limits, CancellationToken cancellationToken = default) =>
         PostAsync<LimitsUpdate, LimitsResponse>("limits", limits, cancellationToken);
 
+    public Task<JsonElement> PostControlAsync(string path, object body, CancellationToken cancellationToken = default) =>
+        PostAsync<object, JsonElement>(path, body, cancellationToken);
+
     private async Task<T> GetAsync<T>(string path, CancellationToken cancellationToken)
     {
-        using var response = await _http.GetAsync(path, cancellationToken);
-        return await ReadAsync<T>(response, cancellationToken);
+        for (var attempt = 0; ; attempt++)
+        {
+            try
+            {
+                using var response = await _http.GetAsync(path, cancellationToken);
+                return await ReadAsync<T>(response, cancellationToken);
+            }
+            catch (HttpRequestException) when (attempt < 2)
+            {
+                await Task.Delay(TimeSpan.FromMilliseconds(250 * (1 << attempt)), cancellationToken);
+            }
+            catch (TaskCanceledException) when (!cancellationToken.IsCancellationRequested && attempt < 2)
+            {
+                await Task.Delay(TimeSpan.FromMilliseconds(250 * (1 << attempt)), cancellationToken);
+            }
+        }
     }
 
     private async Task<TResponse> PostAsync<TRequest, TResponse>(string path, TRequest request, CancellationToken cancellationToken)

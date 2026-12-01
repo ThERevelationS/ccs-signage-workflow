@@ -71,14 +71,23 @@ public sealed record ModelCatalog(
     bool Stale,
     ModelFamily[] Families);
 
-public sealed record ModelFamily(string Id, string Name, string[]? Aliases, ModelInfo[] Models);
+public sealed record ModelFamily(
+    string Id,
+    string Name,
+    string[]? Aliases,
+    ModelInfo[] Models,
+    string? Tier = null,
+    string? Maker = null,
+    string? Summary = null,
+    bool NewNotReviewed = false);
 public sealed record ModelInfo(
     string Id,
     string Name,
     string? Context,
     bool Free,
     ModelPricing? Pricing,
-    string? PricingText);
+    string? PricingText,
+    string? Effort = null);
 public sealed record ModelPricing(decimal? Input, [property: JsonPropertyName("cached_input")] decimal? CachedInput, decimal? Output);
 public sealed record ModelSelection(string Model, bool ConfirmPaid);
 public sealed record ModelOptionResult(bool Ok, string? Model, string? ModelName, string[]? Restarting);
