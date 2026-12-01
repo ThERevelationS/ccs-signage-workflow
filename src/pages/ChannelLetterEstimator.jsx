@@ -8,6 +8,7 @@ import { createPageUrl } from "@/utils";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
+import FieldLabel, { FieldLabelText } from "@/components/estimator/experience/FieldLabel";
 import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsList, TabsContent } from "@/components/ui/tabs";
 import { Plus, ArrowLeft, Wrench, Package, ListChecks, Boxes, Calculator, MapPin, Copy, DollarSign, Check, HardHat, ClipboardList, Type, Camera, Sparkles, TrendingUp, HelpCircle } from "lucide-react";
@@ -816,7 +817,7 @@ function ChannelLetterEstimator({ embedded = false, embeddedProjectId, embeddedE
       <CardHeader className="pb-3"><CardTitle className="text-lg">Job conditions</CardTitle></CardHeader>
       <CardContent className="space-y-4">
         <div id="clp-install-env">
-          <Label className="text-sm font-semibold text-slate-900">Installation Environment</Label>
+          <FieldLabel id="channel_letters.install_environment" className="text-sm font-semibold text-slate-900" value={project.install_environment || "exterior"} defaultValue="exterior">Installation Environment</FieldLabel>
           <p className="text-xs text-slate-500 mt-1 mb-2">
             Default for every line item — interior installs typically have different drill/prep times than exterior. You can override this on any line item.
           </p>
@@ -843,7 +844,7 @@ function ChannelLetterEstimator({ embedded = false, embeddedProjectId, embeddedE
           </div>
         </div>
         <div id="clp-project-scope">
-          <Label className="text-sm font-semibold text-slate-900">Project Scope</Label>
+          <FieldLabel id="channel_letters.project_scope" className="text-sm font-semibold text-slate-900" value={project.project_scope || "full"} defaultValue="full">Project Scope</FieldLabel>
           <p className="text-xs text-slate-500 mt-1 mb-2">Choose what this estimate covers. Hidden tabs are excluded from totals.</p>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
             {[
@@ -867,7 +868,7 @@ function ChannelLetterEstimator({ embedded = false, embeddedProjectId, embeddedE
         <div id="clp-site-address">
           <Label htmlFor="site_address" className="flex items-center gap-1.5">
             <MapPin className="w-3.5 h-3.5 text-purple-600" />
-            Site Address
+            <FieldLabelText id="channel_letters.site_address" value={project.site_address}>Site Address</FieldLabelText>
             <span className="text-xs font-normal text-slate-500">(used for travel mileage)</span>
           </Label>
           <AddressAutocomplete id="site_address" value={project.site_address || ""}
