@@ -67,6 +67,7 @@ import { ensureIdempotentEntityCreate, newCreationRequestKey } from "@/component
 import { convertFoundationToBrickStone } from "@/components/estimator/foundation/convertToBrickStone";
 import { createEstimateReadOnlyShareLink } from "@/components/estimator/moduleShared/moduleProjectActions";
 import { staffEntities } from "@/components/staff/staffEntities";
+import { useBuilderBridge } from "@/components/estimator/experience/builderBridge";
 
 const blankItem = (type) => ({
   // Defaults mirror SignEstimate Pro `newItem()` exactly. CCS still lets the
@@ -130,6 +131,7 @@ function FoundationEstimator({ embedded = false, embeddedProjectId, embeddedEsti
   const [templateMode, setTemplateMode] = useState(null);
   const [showHelp, setShowHelp] = useState(false);
   const saveRef = useRef(null);
+  const doneRef = useRef(null);
   const saveSessionRef = useRef(null);
   if (!saveSessionRef.current) saveSessionRef.current = createFoundationSaveSession();
   const editRevisionRef = useRef(0);
@@ -534,6 +536,27 @@ function FoundationEstimator({ embedded = false, embeddedProjectId, embeddedEsti
       };
     },
     commit: (updater) => commit(updater),
+  });
+
+  // Embedded builder frame (X1-03): publishes save/status/menu actions to the
+  // shared BuilderFrame header. Standalone renders get bridged:false. The
+  // save/done fns go through refs because handleSave/handleSaveAndExit are
+  // defined below the early returns; the wrappers resolve them at click time.
+  const { bridged } = useBuilderBridge({
+    save: async () => { const o = await saveRef.current?.(); return o?.status === "saved"; },
+    done: async () => { const o = await doneRef.current?.(); return o?.status === "saved"; },
+    saving,
+    saveError,
+    total: calc.totals.grand_total === null || calc.totals.total_signage_cabinet_cost === null || calc.totals.total_landscape_cost === null
+      ? null
+      : calc.totals.grand_total + calc.totals.total_signage_cabinet_cost + calc.totals.total_landscape_cost,
+    lastSavedAt: project?.updated_date || "",
+    menu: [
+      { id: "templates", label: "Templates…", onSelect: () => { if (!draftSessionRef.current.pending) setTemplateMode("load"); } },
+      { id: "save_template", label: "Save as template", onSelect: () => { if (!draftSessionRef.current.pending) setTemplateMode("save"); } },
+      { id: "swap_brickstone", label: "Swap to BrickStone", onSelect: () => handleSwapToBrickStone() },
+      { id: "help", label: "Help", onSelect: () => setShowHelp((v) => !v) },
+    ],
   });
 
   if (loading) return <div className="p-10 text-center text-gray-400">Loading section…</div>;
@@ -1309,6 +1332,7 @@ function FoundationEstimator({ embedded = false, embeddedProjectId, embeddedEsti
     }
     return outcome;
   };
+  doneRef.current = handleSaveAndExit;
 
   const handleSaveAsCopy = () => {
     if (draftSessionRef.current.pending) return;
