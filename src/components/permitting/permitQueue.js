@@ -739,7 +739,11 @@ export function getPermitGroupQueueState(group, today) {
       key: "needs_action",
       nextLineId: lineWithoutFutureFollowup.id,
       nextStepId: offerStep ? nextStep?.id : undefined,
-      nextAction: correctionStatus === "resubmitted"
+      // When a step is offered, name that step so the prompt and the button
+      // beside it describe the same action.
+      nextAction: offerStep && nextStep
+        ? `${nextStep.name} — ${lineLabel(lineWithoutFutureFollowup)}`
+        : correctionStatus === "resubmitted"
         ? `Schedule or complete the next follow-up for the resubmitted ${lineLabel(lineWithoutFutureFollowup)} permit.`
         : hasApproval
           ? `Record the issued permit when received, or schedule the next follow-up for ${lineLabel(lineWithoutFutureFollowup)}.`
