@@ -58,11 +58,23 @@ public partial class MainWindow : Window
     private DateTime _lastCoverageRefresh;
     private DateTime _lastEventsRefresh;
 
+    private static bool TryParseTheme(string? value, out ThemeMode mode)
+    {
+        switch (value?.Trim().ToLowerInvariant())
+        {
+            case "light": mode = ThemeMode.Light; return true;
+            case "dark": mode = ThemeMode.Dark; return true;
+            case "system": mode = ThemeMode.System; return true;
+            case "none": mode = ThemeMode.None; return true;
+            default: mode = ThemeMode.None; return false;
+        }
+    }
+
     public MainWindow()
     {
         InitializeComponent();
         SourceInitialized += (_, _) => ApplyMicaBackdrop();
-        if (Enum.TryParse<ThemeMode>(_settings.Theme, true, out var themeMode)) Application.Current.ThemeMode = themeMode;
+        if (TryParseTheme(_settings.Theme, out var themeMode)) Application.Current.ThemeMode = themeMode;
         if (App.ScreenshotSize is Size screenshotSize)
         {
             Width = screenshotSize.Width / App.ScreenshotScale;
@@ -652,7 +664,7 @@ public partial class MainWindow : Window
             await ApplySettingsGroupAsync(["extract.sessions", "extract.mode"], "extract/settings",
                 new { sessions = NumberValue("extract.sessions"), sessions_mode = Value("extract.mode") });
 
-            if (Enum.TryParse<ThemeMode>(_settings.Theme, true, out var mode)) Application.Current.ThemeMode = mode;
+            if (TryParseTheme(_settings.Theme, out var mode)) Application.Current.ThemeMode = mode;
             if (oldApi != _settings.ApiBaseUrl)
             {
                 _api.Dispose();
