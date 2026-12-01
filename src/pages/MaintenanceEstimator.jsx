@@ -6,6 +6,8 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import FieldLabel from "@/components/estimator/experience/FieldLabel";
+import { FieldLabelText } from "@/components/estimator/experience/FieldLabel";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
@@ -465,7 +467,7 @@ function MaintenanceEstimator({ embedded = false, embeddedProjectId = null, embe
                   <CardHeader className="pb-3"><CardTitle className="text-lg">Job conditions</CardTitle></CardHeader>
                   <CardContent className="space-y-4">
                     <div>
-                      <Label>Service interval</Label>
+                      <FieldLabel id="maintenance.service_interval_months" value={project.service_interval_months ?? 0} defaultValue={0}>Service interval</FieldLabel>
                       <Select value={String(project.service_interval_months ?? 0)} onValueChange={(v) => updateProject({ service_interval_months: Number(v) })}>
                         <SelectTrigger className="mt-1"><SelectValue /></SelectTrigger>
                         <SelectContent>
@@ -478,7 +480,7 @@ function MaintenanceEstimator({ embedded = false, embeddedProjectId = null, embe
                       </Select>
                     </div>
                     <div>
-                      <Label className="text-sm font-semibold text-slate-900">Service Environment</Label>
+                      <FieldLabel id="maintenance.install_environment" className="text-sm font-semibold text-slate-900" value={project.install_environment || "exterior"} defaultValue="exterior">Service Environment</FieldLabel>
                       <p className="text-xs text-slate-500 mt-1 mb-2">Interior or exterior service call — drives some labor multipliers.</p>
                       <div className="grid grid-cols-2 gap-2 max-w-md">
                         {[
@@ -503,7 +505,7 @@ function MaintenanceEstimator({ embedded = false, embeddedProjectId = null, embe
                     <div>
                       <Label className="flex items-center gap-1.5">
                         <MapPin className="w-3.5 h-3.5 text-cyan-600" />
-                        Site Address
+                        <FieldLabelText id="maintenance.site_address" value={project.site_address}>Site Address</FieldLabelText>
                         <span className="text-xs font-normal text-slate-500">(used for travel mileage)</span>
                       </Label>
                       <AddressAutocomplete value={project.site_address || ""} onChange={(v) => updateProject({ site_address: v })} placeholder="e.g., 123 Main St, Cincinnati, OH 45202" className="mt-1" />
@@ -676,7 +678,7 @@ function MaintenanceEstimator({ embedded = false, embeddedProjectId = null, embe
                 <Row label="Equipment" value={liveOrSaved(recalculated.total_equipment_cost, project.total_equipment_cost)} />
                 <Row label="Travel" value={liveOrSaved(recalculated.total_travel_cost, project.total_travel_cost)} />
                 <div className="border-t pt-2 mt-2">
-                  <Label className="text-xs">Markup %</Label>
+                  <FieldLabel id="maintenance.markup_percent" className="text-xs" value={project.markup_percent ?? 0} defaultValue={0}>Markup %</FieldLabel>
                   <Input
                     type="number"
                     step="1"
