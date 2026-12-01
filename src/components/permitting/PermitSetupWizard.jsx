@@ -15,6 +15,7 @@ import SiteMapWindows from "./SiteMapWindows";
 import PermitScanOverlay from "./PermitScanOverlay";
 import ExcludeElectricalToggle from "./ExcludeElectricalToggle";
 import PermitSetupReview from "./PermitSetupReview";
+import ScanProductsList from "./ScanProductsList";
 import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/components/auth/EmailGate";
 import { staffEntities } from "@/components/staff/staffEntities";
@@ -779,6 +780,14 @@ export default function PermitSetupWizard({
     signs.map(e => (e.type === type ? { ...e, units: e.units.filter((_, i) => i !== unitIndex) } : e))
       .filter(e => e.units.length > 0));
   const signUnitCount = totalUnitCount(planForm.signs);
+  // Product/line names the scan attached to each sign — surfaced on both the
+  // Offices step and the AI Plan step so staff can see what was found.
+  const scannedProducts = useMemo(() => {
+    const names = (planForm.signs || [])
+      .flatMap(entry => (entry.units || []).map(unit => String(unit.source_line || "").trim()))
+      .filter(Boolean);
+    return [...new Set(names)];
+  }, [planForm.signs]);
   const estimateIds = estimateIdsOf(wo);
   const installDate = wo.project_install_date || wo.due_date || "";
 
@@ -1204,6 +1213,9 @@ export default function PermitSetupWizard({
                       </span>
                     </div>
                   )}
+                  {scannedProducts.length > 0 && (
+                    <ScanProductsList products={scannedProducts} />
+                  )}
                 </div>
               </div>
             )}
@@ -1394,6 +1406,7 @@ export default function PermitSetupWizard({
                     onClick={() => scanEstimateSigns(true)}>Rescan</button></>}
                 </p>
               )}
+              {scannedProducts.length > 0 && <ScanProductsList products={scannedProducts} />}
               <div className="flex items-center gap-2">
                 <Popover>
                   <PopoverTrigger asChild>
@@ -1482,7 +1495,9 @@ export default function PermitSetupWizard({
                                 {area != null && <span className="text-[11px] text-gray-500">{area.toFixed(1)} sq ft</span>}
                               </div>
                               {unit.source_line ? (
-                                <p className="truncate pl-6 text-[10px] text-gray-400">from "{unit.source_line}"</p>
+                                <p className="truncate pl-6 text-xs text-slate-700">
+                                  <span className="font-semibold text-slate-500">Product</span> "{unit.source_line}"
+                                </p>
                               ) : null}
                               {unit.size_basis === "proof" && unit.size_source ? (
                                 <p className="truncate pl-6 text-[10px] font-medium text-emerald-700">Size from approved proof "{unit.size_source}"</p>
