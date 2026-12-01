@@ -135,7 +135,7 @@ export default function CommandPalette() {
     const out = [];
     const matchedActions = (q
       ? actions.filter((a) => a.label.toLowerCase().includes(q))
-      : actions).slice(0, 8);
+      : actions).slice(0, 12);
     for (const a of matchedActions) out.push({ kind: "action", label: a.label, sub: a.hint || "Action", run: a.run, icon: Zap });
     const matchedPages = q
       ? pages.filter((p) => p.label.toLowerCase().includes(q) || p.name.toLowerCase().includes(q)).slice(0, 6)
