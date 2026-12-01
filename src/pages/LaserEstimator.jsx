@@ -21,6 +21,8 @@ import { preflightBuilderSourceMutation, updateBuilderSourceProject } from "@/co
 import { newBuilderItemId, seedBuilderItemIds } from "@/components/estimator/builder/itemIdentity";
 import { ensureIdempotentEntityCreate, newCreationRequestKey } from "@/components/estimator/idempotentEntityCreate";
 import ModuleActionBar from "@/components/estimator/moduleShared/ModuleActionBar";
+import { useBuilderBridge } from "@/components/estimator/experience/builderBridge";
+import { useEstimatorMode } from "@/components/estimator/experience/useEstimatorMode";
 import ModuleTemplateDialog from "@/components/estimator/moduleShared/ModuleTemplateDialog";
 import { saveModuleProjectCopy } from "@/components/estimator/moduleShared/moduleProjectActions";
 import { TrendingUp } from "lucide-react";
@@ -366,17 +368,17 @@ async function extractLaserDims(file) {
       setSaveError(catalogBlocked
         ? "Save paused: a Laser Settings value is missing or unusable — update it in Laser Settings, then save."
         : "Save paused: fix the flagged pricing values before saving — unavailable pricing is never written as $0.");
-      return;
+      return false;
     }
     setSaveError("");
     if (!embedded && (!project.project_name || !(estimateContext?.client_name || project.client_name))) {
       alert('Please fill in project name and client name');
-      return;
+      return false;
     }
 
     if (project.items.length === 0) {
       alert('Please add at least one item to the project');
-      return;
+      return false;
     }
 
     setIsSaving(true);
@@ -475,11 +477,14 @@ async function extractLaserDims(file) {
       });
       onSaved?.();
       if (!embedded) alert(isEditing ? 'Project updated successfully!' : 'Project saved successfully!');
+      setIsSaving(false);
+      return true;
     } catch (error) {
       console.error('Error saving project:', error);
+      setSaveError('Error saving project. Please try again.');
       alert('Error saving project. Please try again.');
-    } finally {
       setIsSaving(false);
+      return false;
     }
   };
 
@@ -1475,6 +1480,25 @@ Best regards`;
     window.location.href = mailtoUrl;
   };
 
+  // Embedded builder frame (X1-03): publishes save/status/menu actions to the
+  // shared BuilderFrame header. Standalone renders get bridged:false.
+  const { bridged } = useBuilderBridge({
+    save: saveProject,
+    saving: isSaving,
+    saveError,
+    total: displayTotalCost ?? null,
+    totalLabel: "Builder cost",
+    issueCount: allIssues.length,
+    lastSavedAt: project?.updated_date || "",
+    menu: [
+      { id: "templates", label: "Templates…", onSelect: () => setTemplateMode("load") },
+      { id: "save_template", label: "Save as template", onSelect: () => setTemplateMode("save") },
+      { id: "download_html", label: "Download Estimate", proOnly: true, onSelect: () => downloadEstimate() },
+      { id: "email", label: "Email Estimate", proOnly: true, onSelect: () => emailEstimate() },
+    ],
+  });
+  const { isPro } = useEstimatorMode();
+
   if (isLoading) {
     return (
       <div className="p-6 md:p-8 bg-slate-50 min-h-screen flex items-center justify-center">
@@ -1507,6 +1531,7 @@ Best regards`;
             <p className="text-slate-600">Create detailed laser cutting and engraving estimates</p>
           </div>
           <div className="flex gap-3">
+            {!(embedded && bridged) && (
             <Button
               variant="outline"
               onClick={() => embedded ? onClose?.() : (window.location.href = estimateId ? `/EstimateDetail?id=${estimateId}` : '/Estimator')}
@@ -1514,6 +1539,7 @@ Best regards`;
               <ArrowLeft className="w-4 h-4 mr-2" />
               {embedded ? 'Back to Products' : 'Back to Estimator'}
             </Button>
+            )}
             {/* Removed save button from header, moved to sidebar */}
           </div>
         </div>
@@ -1871,8 +1897,10 @@ Best regards`;
             </Tabs>
           </div>
 
-          {/* Summary Sidebar */}
+          {/* Summary Sidebar — embedded: the frame total replaces it in
+              Guided mode; Pro keeps it. */}
           <div>
+            {(!bridged || isPro) && (
             <Card className="bg-white border-0 shadow-sm sticky top-8">
               <CardHeader className="pb-3"><CardTitle>Project Summary</CardTitle></CardHeader>
               <CardContent className="space-y-4 pt-4">
@@ -1928,6 +1956,9 @@ Best regards`;
                   </div>
                 </div>
 
+                {/* Embedded + bridged: download/email/save/templates live in
+                    the shared frame header / ⋯ menu. */}
+                {!bridged && (
                 <div className="space-y-2 pt-4 border-t">
                   <Button onClick={downloadEstimate} variant="outline" className="w-full">
                     Download Estimate
@@ -1939,11 +1970,15 @@ Best regards`;
                     Email Estimate
                   </Button>
                 </div>
+                )}
 
                 {project?.updated_date && (<div className="mt-1 text-[10px] text-gray-400">Last saved {new Date(project.updated_date).toLocaleString()}</div>)}
+                {!bridged && (
                 <Button onClick={saveProject} disabled={isSaving || (!embedded && (!project.project_name || !(estimateContext?.client_name || project.client_name))) || project.items.length === 0} className="w-full bg-green-600 hover:bg-green-700 text-white py-3 mt-4">
                   {isSaving ? 'Saving...' : <><Save className="w-4 h-4 mr-2" /> {isEditing ? 'Update Estimate' : 'Save Estimate'}</>}
                 </Button>
+                )}
+                {!bridged && (
                 <div className="flex flex-wrap gap-2 mt-2">
                   <ModuleActionBar
                     onTemplates={() => setTemplateMode("load")}
@@ -1953,8 +1988,10 @@ Best regards`;
                     saving={isSaving}
                   />
                 </div>
+                )}
               </CardContent>
             </Card>
+            )}
           </div>
         </div>
       </div>
