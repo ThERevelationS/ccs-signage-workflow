@@ -31,8 +31,10 @@ export function BuilderBridgeProvider({ children }) {
 // Standalone builder pages get bridged:false and render exactly as before.
 export function useBuilderBridge(spec) {
   const ctx = useContext(BuilderBridgeContext);
-  const fns = useRef({ save: null, menu: [] });
+  const fns = useRef({ save: null, done: null, back: null, menu: [] });
   fns.current.save = spec?.save || null;
+  fns.current.done = spec?.done || null;
+  fns.current.back = spec?.back || null;
   fns.current.menu = spec?.menu || [];
 
   const menuKey = (spec?.menu || []).map((m) => `${m.id}|${m.label}|${m.proOnly ? 1 : 0}|${m.danger ? 1 : 0}`).join(";");
@@ -48,6 +50,8 @@ export function useBuilderBridge(spec) {
     }));
     ctx.register.set({
       save: () => fns.current.save?.(),
+      done: fns.current.done ? () => fns.current.done?.() : null,
+      back: fns.current.back ? () => fns.current.back?.() : null,
       saving: !!spec?.saving,
       saveError: spec?.saveError || "",
       total: spec?.total ?? null,
