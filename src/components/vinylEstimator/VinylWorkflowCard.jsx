@@ -11,6 +11,7 @@
 //   #33 Tab-level "issue" dot via _hasIssues
 
 import { useState, useMemo, useEffect } from "react";
+import { FieldLabelText } from "@/components/estimator/experience/FieldLabel";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -297,7 +298,7 @@ export default function VinylWorkflowCard({
             </CardHeader>
             <CardContent className="grid md:grid-cols-2 gap-4 text-xs">
               <div>
-                <label className="text-[10px] uppercase tracking-wider text-slate-500">Spoilage / Reprint Buffer (%)</label>
+                <label className="text-[10px] uppercase tracking-wider text-slate-500"><FieldLabelText id="vinyl.spoilage_buffer_percent" value={workflow.spoilage_buffer_percent ?? 0} defaultValue={0}>Spoilage / Reprint Buffer (%)</FieldLabelText></label>
                 <Input
                   type="number" step="1" min="0"
                   value={workflow.spoilage_buffer_percent ?? ""}
@@ -310,7 +311,7 @@ export default function VinylWorkflowCard({
                 <p className="text-[10px] text-slate-500 mt-1">Adds N% extra qty to every part before nesting.</p>
               </div>
               <div>
-                <label className="text-[10px] uppercase tracking-wider text-slate-500">Setup-Fee Floor ($)</label>
+                <label className="text-[10px] uppercase tracking-wider text-slate-500"><FieldLabelText id="vinyl.setup_fee_floor" value={workflow.setup_fee_floor ?? 0} defaultValue={0}>Setup-Fee Floor ($)</FieldLabelText></label>
                 <Input
                   type="number" step="1" min="0"
                   value={workflow.setup_fee_floor ?? ""}
@@ -387,7 +388,7 @@ export default function VinylWorkflowCard({
                 <CardTitle className="text-sm">Roll Layout</CardTitle>
                 <div className="flex items-center gap-2 text-xs">
                   <Sliders className="w-3.5 h-3.5 text-slate-400" />
-                  <span className="text-slate-500">Gutter H</span>
+                  <span className="text-slate-500"><FieldLabelText id="vinyl.gutter_h_override" value={workflow.gutter_h_override}>Gutter H</FieldLabelText></span>
                   <Input
                     type="number" step="0.0625"
                     placeholder={String(calc.gutterH)}
@@ -397,7 +398,7 @@ export default function VinylWorkflowCard({
                     aria-describedby={hasIssueFor(pricingIssues, "gutter_h_override") ? `vinyl-wf-${index}-issues` : undefined}
                     className="h-7 w-16 text-xs tabular-nums"
                   />
-                  <span className="text-slate-500">V</span>
+                  <span className="text-slate-500"><FieldLabelText id="vinyl.gutter_v_override" value={workflow.gutter_v_override}>V</FieldLabelText></span>
                   <Input
                     type="number" step="0.0625"
                     placeholder={String(calc.gutterV)}
