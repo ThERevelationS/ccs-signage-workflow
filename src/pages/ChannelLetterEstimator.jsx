@@ -52,6 +52,8 @@ import { loadAllEntityRows } from "@/lib/loadAllEntityRows";
 import { preflightBuilderSourceMutation, updateBuilderSourceProject } from "@/components/estimator/builder/sourceProjectPersistence";
 import { ensureIdempotentEntityCreate, newCreationRequestKey } from "@/components/estimator/idempotentEntityCreate";
 import ModuleActionBar from "@/components/estimator/moduleShared/ModuleActionBar";
+import { useBuilderBridge } from "@/components/estimator/experience/builderBridge";
+import { useEstimatorMode } from "@/components/estimator/experience/useEstimatorMode";
 import ModuleTemplateDialog from "@/components/estimator/moduleShared/ModuleTemplateDialog";
 import { saveModuleProjectCopy } from "@/components/estimator/moduleShared/moduleProjectActions";
 
@@ -114,6 +116,7 @@ function ChannelLetterEstimator({ embedded = false, embeddedProjectId, embeddedE
   const createAttemptRef = React.useRef({ signature: "", key: "" });
   const copyAttemptRef = React.useRef({ signature: "", key: "" });
   const [templateMode, setTemplateMode] = useState(null);
+  const [saveError, setSaveError] = useState("");
   const { toast } = useToast();
 
   useEffect(() => {
@@ -540,21 +543,25 @@ function ChannelLetterEstimator({ embedded = false, embeddedProjectId, embeddedE
   // Save / Export
   const saveProject = async () => {
     // Any pricing issue blocks the write — before saving state or entity calls.
-    if (blockIfPricingUnavailable()) return;
+    if (blockIfPricingUnavailable()) {
+      setSaveError(`${pricingIssues.length} pricing issue${pricingIssues.length === 1 ? "" : "s"} must be fixed first.`);
+      return false;
+    }
     // In embedded (All-In-One) mode these fields are inherited from the parent
     // estimate and shown read-only, so don't block the save on them.
     if (!embedded && (!project.project_name || !project.client_name)) {
       alert("Please fill in Project Name and Client Name.");
       setActiveTab(showLettersTab ? "letters" : "items");
-      return;
+      return false;
     }
     if (scope !== "letters_only" && (!project.selected_equipment || project.selected_equipment.length === 0)) {
       alert("Please select at least one piece of equipment before saving.");
       setActiveTab("crew");
-      return;
+      return false;
     }
     setIsSaving(true);
     setIsDirty(false);
+    setSaveError("");
     try {
       const customerPricing = await calculateSavedCustomerPricing({
         project: recalculated,
@@ -629,11 +636,15 @@ function ChannelLetterEstimator({ embedded = false, embeddedProjectId, embeddedE
 
       onSaved?.();
       if (!embedded) navigate(createPageUrl("Estimator"));
+      setIsSaving(false);
+      return true;
     } catch (e) {
       console.error(e);
+      setSaveError("Save failed: " + e.message);
       alert("Save failed: " + e.message);
+      setIsSaving(false);
+      return false;
     }
-    setIsSaving(false);
   };
 
   // #78 — clone the current save payload into a brand-new Channel Letter project.
@@ -762,6 +773,23 @@ function ChannelLetterEstimator({ embedded = false, embeddedProjectId, embeddedE
       flashCopied("priced");
     } catch (e) { alert("Copy failed: " + e.message); }
   };
+
+  // Embedded builder frame (X1-03): publishes save/status/menu actions to the
+  // shared BuilderFrame header. Standalone renders get bridged:false.
+  const { bridged } = useBuilderBridge({
+    save: saveProject,
+    saving: isSaving,
+    saveError,
+    total: Number.isFinite(recalculated?.total_cost) ? recalculated.total_cost : null,
+    totalLabel: "Builder cost",
+    issueCount: pricingIssues.length,
+    lastSavedAt: project?.updated_date || "",
+    menu: [
+      { id: "templates", label: "Templates…", onSelect: () => setTemplateMode("load") },
+      { id: "save_template", label: "Save as template", onSelect: () => setTemplateMode("save") },
+    ],
+  });
+  const { isPro } = useEstimatorMode();
 
   if (isLoading) {
     return (
@@ -895,9 +923,11 @@ function ChannelLetterEstimator({ embedded = false, embeddedProjectId, embeddedE
                 <Package className="w-4 h-4 mr-2" /> Inventory
               </Button>
             </Link>
+            {!(embedded && bridged) && (
             <Button variant="outline" onClick={() => embedded ? onClose?.() : navigate(createPageUrl("Estimator"))}>
               <ArrowLeft className="w-4 h-4 mr-2" /> Back
             </Button>
+            )}
           </div>
         </div>
 
@@ -1161,8 +1191,10 @@ function ChannelLetterEstimator({ embedded = false, embeddedProjectId, embeddedE
             </Tabs>
           </div>
 
-          {/* Sticky summary card on right */}
+          {/* Sticky summary card on right — embedded: the frame total replaces
+              it in Guided mode; Pro keeps it. */}
           <div className="space-y-3">
+            {(!bridged || isPro) && (
             <InstallSummaryCard
               project={recalculated}
               onUpdate={updateProject}
@@ -1172,6 +1204,10 @@ function ChannelLetterEstimator({ embedded = false, embeddedProjectId, embeddedE
               onCopySummary={copySummary}
               onExportCSV={exportCSV}
             />
+            )}
+            {saveError && <div role="alert" className="px-3 py-2 text-[12px] text-red-700 bg-red-50 border border-red-200 rounded">{saveError}</div>}
+            {/* Embedded + bridged: templates/actions live in the frame ⋯ menu. */}
+            {!bridged && (
             <div className="flex flex-wrap gap-2">
               <ModuleActionBar
                 onTemplates={() => setTemplateMode("load")}
@@ -1181,6 +1217,7 @@ function ChannelLetterEstimator({ embedded = false, embeddedProjectId, embeddedE
                 saving={isSaving}
               />
             </div>
+            )}
             <CrewEquipmentHint items={recalculated.items} />
             <ValidationWarnings project={recalculated} pricingIssues={pricingIssues} />
             <ChannelTakeoffCard project={recalculated} inventory={inventory} equipmentInventory={equipmentInventory} />
