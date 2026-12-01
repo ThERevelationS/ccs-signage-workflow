@@ -367,17 +367,17 @@ export default function AddProductGrid({ counts = EMPTY_COUNTS, onAdd, onAddCust
                   {query ? `${results.length + quickResults.length + (customMatches ? 1 : 0)} matching product${results.length + quickResults.length + (customMatches ? 1 : 0) === 1 ? "" : "s"}` : "Blank Products, Builders & Quick Products"}
                 </span>
                 {!query && usedCount > 0 && (
-                  <span className="text-[10px] text-gray-400">• types already used on this estimate are shown first</span>
+                  <span className="text-[10px] text-slate-500">• types already used on this estimate are shown first</span>
                 )}
               </div>
-              <span className="text-[10px] text-gray-400 whitespace-nowrap">{ESTIMATOR_MODULES.length} builders · {quickProducts.length} Quick Products</span>
+              <span className="text-[10px] text-slate-500 whitespace-nowrap">{ESTIMATOR_MODULES.length} builders · {quickProducts.length} Quick Products</span>
             </div>
 
             <div className="p-3 max-h-[520px] overflow-y-auto">
               {actionError && <div role="alert" className="mb-3 rounded border border-red-200 bg-red-50 px-3 py-2 text-[10px] text-red-700">{actionError}</div>}
               {!query && recentChips.length > 0 && (
                 <div className="mb-3 flex flex-wrap items-center gap-1.5" aria-label="Recently added products">
-                  <span className="text-[9px] font-extrabold tracking-widest text-gray-400">RECENT</span>
+                  <span className="text-[9px] font-extrabold tracking-widest text-slate-500">RECENT</span>
                   {recentChips.map((r) => (
                     <button
                       key={`${r.kind}:${r.key}`}
@@ -481,7 +481,7 @@ export default function AddProductGrid({ counts = EMPTY_COUNTS, onAdd, onAddCust
                         <span className="font-medium normal-case tracking-normal">{quickLoading ? "Loading…" : `${quickResults.length} available`}</span>
                       </div>
                       {quickLoading ? (
-                        <div role="status" className="rounded border border-gray-200 bg-gray-50 px-3 py-6 text-center text-[11px] text-gray-400">Loading Quick Products…</div>
+                        <div role="status" className="rounded border border-gray-200 bg-gray-50 px-3 py-6 text-center text-[11px] text-slate-500">Loading Quick Products…</div>
                       ) : (
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
                           {quickResults.map((product) => {
@@ -513,10 +513,10 @@ export default function AddProductGrid({ counts = EMPTY_COUNTS, onAdd, onAddCust
                                     </div>
                                     <div className="mt-1 text-[10px] text-gray-500 truncate">{builderLabel}{product.product_category ? ` · ${product.product_category}` : ""}{product.production_product_type ? ` · Production: ${product.production_product_type}` : ""}</div>
                                     <div className="mt-1 flex items-center justify-between gap-2">
-                                      <span className="text-[9px] text-gray-400 truncate">{(product.categories || []).join(" · ") || "Uncategorized"}</span>
+                                      <span className="text-[9px] text-slate-500 truncate">{(product.categories || []).join(" · ") || "Uncategorized"}</span>
                                       <div className="text-right flex-shrink-0">
                                         <div className="text-[11px] font-bold text-gray-800">{money(quickExtendedPrice)}</div>
-                                        {quickQuantity !== 1 && quickUnitPrice > 0 && <div className="text-[8px] text-gray-400">{quickQuantity} × {money(quickUnitPrice)}</div>}
+                                        {quickQuantity !== 1 && quickUnitPrice > 0 && <div className="text-[8px] text-slate-500">{quickQuantity} × {money(quickUnitPrice)}</div>}
                                       </div>
                                     </div>
                                     <div className="mt-1.5 flex items-center gap-1 text-[10px] font-bold text-gray-700 group-hover:text-gray-950">{adding ? "Adding Quick Product…" : "Add Quick Product"}{!adding && <ArrowRight className="w-3 h-3" aria-hidden="true" />}</div>
@@ -572,7 +572,7 @@ export default function AddProductGrid({ counts = EMPTY_COUNTS, onAdd, onAddCust
             </div>
 
             <div className="px-5 py-2.5 border-t border-gray-100 bg-gray-50 flex items-center justify-between gap-3">
-              <span className="text-[10px] text-gray-400">Tip: when one search result remains, press Enter to add it.</span>
+              <span className="text-[10px] text-slate-500">Tip: when one search result remains, press Enter to add it.</span>
               <button
                 type="button"
                 disabled={!!addingKey}
