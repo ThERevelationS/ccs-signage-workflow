@@ -5,8 +5,18 @@
 
 const scopes = new Map(); // scopeId -> Map(actionId -> action)
 const listeners = new Set();
+// Cached flat list — useSyncExternalStore needs a stable snapshot reference
+// between change events or it re-renders forever (React #185).
+let actionsCache = [];
+
+function rebuild() {
+  const out = [];
+  for (const map of scopes.values()) out.push(...map.values());
+  actionsCache = out;
+}
 
 function notify() {
+  rebuild();
   for (const fn of listeners) {
     try { fn(); } catch { /* listener errors must not break callers */ }
   }
@@ -26,9 +36,7 @@ export function registerPaletteActions(scopeId, actions = []) {
 }
 
 export function getPaletteActions() {
-  const out = [];
-  for (const map of scopes.values()) out.push(...map.values());
-  return out;
+  return actionsCache;
 }
 
 export function subscribePaletteActions(fn) {
