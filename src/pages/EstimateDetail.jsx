@@ -585,6 +585,44 @@ export default function EstimateDetail() {
     });
   }, [estimate]);
 
+  // X1-09 — Pro power tools: palette actions + keyboard shortcuts. These hooks
+  // must stay above the early returns below (React #310); the handlers they
+  // invoke are looked up through powerFnsRef so nothing here touches a
+  // later-declared const during render.
+  const powerFnsRef = useRef({});
+  useEffect(() => registerPaletteActions(`estimate:${estimate?.id || "detail"}`, [
+    { id: "save", label: "Save estimate", hint: "Ctrl+S", run: () => powerFnsRef.current.handleSave?.() },
+    { id: "go-details", label: "Go to Details", hint: "Step 1", run: () => powerFnsRef.current.setStep?.(1) },
+    { id: "go-products", label: "Go to Products", hint: "Step 2", run: () => powerFnsRef.current.setStep?.(2) },
+    { id: "go-pricing", label: "Go to Pricing", hint: "Step 3", run: () => powerFnsRef.current.setStep?.(3) },
+    { id: "reprice", label: "Reprice products", hint: "Held pricing → current", run: () => { if (!powerFnsRef.current.readOnly) powerFnsRef.current.repriceAllProducts?.(); } },
+    { id: "add-product", label: "Add product", hint: "Products step", run: () => powerFnsRef.current.openAddGrid?.() },
+    { id: "history", label: "Estimate history", hint: "Revision drawer", run: () => powerFnsRef.current.openHistory?.() },
+  ]), [estimate?.id]);
+
+  useEffect(() => {
+    const onKey = (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
+        e.preventDefault();
+        const f = powerFnsRef.current;
+        // While a product builder is open, Ctrl+S saves the builder section
+        // through the bridge rather than the estimate record.
+        if (f.activeProduct) { callActiveBridgeSave(); return; }
+        if (f.readOnly || f.saving) return;
+        f.handleSave?.();
+        return;
+      }
+      if (e.altKey && !e.ctrlKey && !e.metaKey && /^[123]$/.test(e.key)) {
+        const t = e.target;
+        if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
+        e.preventDefault();
+        powerFnsRef.current.setStep?.(Number(e.key));
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
   if (loading) return <div className="p-10 max-w-3xl mx-auto"><ListSkeleton rows={6} /><span className="sr-only" role="status">Loading estimate…</span></div>;
   if (!estimate) return <div className="p-10 text-center text-gray-500">Estimate not found.</div>;
 
@@ -1198,47 +1236,13 @@ export default function EstimateDetail() {
     }
   };
 
-  // X1-09 — Pro power tools: palette actions + keyboard shortcuts. Handlers are
-  // looked up through a ref so the registrations don't churn every render.
-  const powerFnsRef = useRef({});
+  // X1-09 — latest handlers for the palette/shortcut hooks declared above the
+  // early returns (plain ref write, not a hook — safe to sit here).
   powerFnsRef.current = {
     handleSave, setStep, repriceAllProducts, readOnly, saving, activeProduct,
     openAddGrid: () => { setStep(2); setGridOpen(true); },
     openHistory: () => setHistoryOpen(true),
   };
-
-  useEffect(() => registerPaletteActions(`estimate:${estimate?.id || "detail"}`, [
-    { id: "save", label: "Save estimate", hint: "Ctrl+S", run: () => powerFnsRef.current.handleSave?.() },
-    { id: "go-details", label: "Go to Details", hint: "Step 1", run: () => powerFnsRef.current.setStep?.(1) },
-    { id: "go-products", label: "Go to Products", hint: "Step 2", run: () => powerFnsRef.current.setStep?.(2) },
-    { id: "go-pricing", label: "Go to Pricing", hint: "Step 3", run: () => powerFnsRef.current.setStep?.(3) },
-    { id: "reprice", label: "Reprice products", hint: "Held pricing → current", run: () => { if (!powerFnsRef.current.readOnly) powerFnsRef.current.repriceAllProducts?.(); } },
-    { id: "add-product", label: "Add product", hint: "Products step", run: () => powerFnsRef.current.openAddGrid?.() },
-    { id: "history", label: "Estimate history", hint: "Revision drawer", run: () => powerFnsRef.current.openHistory?.() },
-  ]), [estimate?.id]);
-
-  useEffect(() => {
-    const onKey = (e) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
-        e.preventDefault();
-        const f = powerFnsRef.current;
-        // While a product builder is open, Ctrl+S saves the builder section
-        // through the bridge rather than the estimate record.
-        if (f.activeProduct) { callActiveBridgeSave(); return; }
-        if (f.readOnly || f.saving) return;
-        f.handleSave?.();
-        return;
-      }
-      if (e.altKey && !e.ctrlKey && !e.metaKey && /^[123]$/.test(e.key)) {
-        const t = e.target;
-        if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
-        e.preventDefault();
-        powerFnsRef.current.setStep?.(Number(e.key));
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
 
   const handleRetryPipelineSync = async () => {
     if (!estimate?.pipeline_sync_pending || saving) return;
