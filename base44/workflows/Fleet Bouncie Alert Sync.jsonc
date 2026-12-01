@@ -1,13 +1,13 @@
 {
   "name": "Fleet Bouncie Alert Sync",
-  "description": "Evaluates CCS-local Fleet alert thresholds from Bouncie vehicle stats every 5 minutes. Uses durable per-vehicle runtime state so persistent threshold breaches do not create repeated alerts. Does not modify Bouncie-owned settings or webhooks.",
+  "description": "Evaluates CCS-local Fleet alert thresholds from Bouncie vehicle stats hourly. Uses durable per-vehicle runtime state so persistent threshold breaches do not create repeated alerts. Does not modify Bouncie-owned settings or webhooks.",
   "trigger": {
     "condition": null,
     "config": {
       "trigger_type": "scheduled",
       "events": [],
       "schedule_mode": "recurring",
-      "cron_expression": "20,50 * * * *",
+      "cron_expression": "20 * * * *",
       "one_time_date": null,
       "timezone": "UTC",
       "interval_value": null,
