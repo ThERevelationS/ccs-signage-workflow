@@ -6,7 +6,13 @@ import { Check, Loader2, Sparkles } from "lucide-react";
  * permit setup dialog's visual language: white card, slate borders, dark
  * progress bar, generous type.
  */
-export default function PermitScanOverlay({ open, stages = [], active = 0 }) {
+export default function PermitScanOverlay({
+  open,
+  stages = [],
+  active = 0,
+  title = "Scanning The Estimate",
+  subtitle = "Reading the linked line items and proofs",
+}) {
   const total = Math.max(stages.length, 1);
   const pct = Math.min(100, Math.round(((active + (open ? 0.5 : 0)) / total) * 100));
 
@@ -36,8 +42,8 @@ export default function PermitScanOverlay({ open, stages = [], active = 0 }) {
                   <Sparkles className="h-5 w-5" />
                 </span>
                 <div className="min-w-0">
-                  <h3 className="text-base font-bold leading-tight text-slate-900">Scanning The Estimate</h3>
-                  <p className="mt-0.5 text-xs text-slate-500">Reading the linked line items and proofs</p>
+                  <h3 className="text-base font-bold leading-tight text-slate-900">{title}</h3>
+                  <p className="mt-0.5 text-xs text-slate-500">{subtitle}</p>
                 </div>
               </div>
             </div>

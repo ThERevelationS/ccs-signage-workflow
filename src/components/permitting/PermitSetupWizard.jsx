@@ -85,6 +85,11 @@ const SCAN_STAGES = [
   "Checking electrical requirements",
 ];
 
+// The address lookup is the first thing the setup popup shows, so finding the
+// jurisdiction and scanning the estimate read as one uninterrupted process.
+const RESOLVE_STAGE = "Finding the jurisdiction and its permitting offices";
+const SETUP_STAGES = [RESOLVE_STAGE, ...SCAN_STAGES];
+
 const defaultPlanForm = (wo, address) => ({
   address: address || "", customer: wo?.client_name || "",
   signs: [],
@@ -425,6 +430,9 @@ export default function PermitSetupWizard({
   const addressRef = useRef(address);
   addressRef.current = address;
   const [resolving, setResolving] = useState(false);
+  // Held between the jurisdiction lookup and the estimate scan so the setup
+  // popup stays on screen across the handoff instead of blinking shut.
+  const [scanHandoff, setScanHandoff] = useState(false);
   const [resolveError, setResolveError] = useState("");
   const [resolution, setResolution] = useState(null);
   const [pickedCandidate, setPickedCandidate] = useState(null);
@@ -736,6 +744,9 @@ export default function PermitSetupWizard({
         }
         if (data?.suggested_locality || data?.geocode) { rememberRecent(q); setRecent(loadRecent()); }
         setPlanForm(prev => ({ ...prev, address: q }));
+        // The Offices step scans the estimate on its own — hold the popup open
+        // so the lookup rolls straight into that scan.
+        setScanHandoff(estimateIds.length > 0 && signUnitCount === 0);
         goTo(1);
       }
     } catch (e) {
@@ -892,15 +903,16 @@ export default function PermitSetupWizard({
       setPlanError(e?.message || "Couldn't scan the estimate — you can still enter signs by hand.");
     } finally {
       setScanning(false);
+      setScanHandoff(false);
     }
   };
 
   // Opening the Offices step scans the linked estimate on its own, so staff
   // never press a scan button and the signs are ready on the AI Plan step.
   useEffect(() => {
-    if (!isOpen) { autoScanRef.current = ""; return; }
-    if (step < 1 || scanning || !estimateIdsKey || signUnitCount > 0) return;
-    if (autoScanRef.current === estimateIdsKey) return;
+    if (!isOpen) { autoScanRef.current = ""; setScanHandoff(false); return; }
+    if (step < 1 || scanning) return;
+    if (!estimateIdsKey || signUnitCount > 0 || autoScanRef.current === estimateIdsKey) { setScanHandoff(false); return; }
     autoScanRef.current = estimateIdsKey;
     scanEstimateSigns(false);
   }, [isOpen, step, estimateIdsKey, signUnitCount, scanning]);
@@ -1177,8 +1189,8 @@ export default function PermitSetupWizard({
               {isEdit && <Button variant="outline" size="sm" onClick={() => goTo(1)}>Skip — keep current office</Button>}
               <Button onClick={() => runResolve()} disabled={!canNext || resolving}
                 className="h-10 gap-1.5 px-5">
-                {resolving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Search className="w-3.5 h-3.5" />}
-                {resolving ? "Resolving jurisdiction…" : "Find Jurisdiction"}
+                <Search className="w-3.5 h-3.5" />
+                Find Jurisdiction
               </Button>
             </div>
           </div>
@@ -1718,7 +1730,13 @@ export default function PermitSetupWizard({
             </div>
           </div>
         )}
-        <PermitScanOverlay open={scanning} stages={SCAN_STAGES} active={scanStage} />
+        <PermitScanOverlay
+          open={resolving || scanHandoff || scanning}
+          stages={resolving || scanHandoff ? SETUP_STAGES : SCAN_STAGES}
+          active={resolving ? 0 : scanHandoff ? (scanning ? 1 + scanStage : 1) : scanStage}
+          title={resolving ? "Setting Up The Permit" : "Scanning The Estimate"}
+          subtitle={resolving ? RESOLVE_STAGE : "Reading the linked line items and proofs"}
+        />
       </DialogContent>
     </Dialog>
   );
