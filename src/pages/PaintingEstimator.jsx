@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { FieldLabelText } from "@/components/estimator/experience/FieldLabel";
 import { withStandaloneBuilderRedirect } from "@/components/estimator/aio/StandaloneBuilderRedirect";
 import { Project, Settings } from "@/api/gatedEntities";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
@@ -438,7 +439,7 @@ function PaintingEstimator({ embedded = false, embeddedProjectId = null, embedde
             <section className="bg-white border border-gray-200 rounded-md p-4">
               <div className="text-[12px] font-bold text-gray-800 mb-3">Job conditions</div>
               <div className="grid sm:grid-cols-2 gap-3">
-                <label className="text-[11px] text-gray-600">Paint application supplies / sq ft / color
+                <label className="text-[11px] text-gray-600"><FieldLabelText id="painting.paint_supplies_per_sqft" value={project.paint_supplies_per_sqft} defaultValue={1.25}>Paint application supplies / sq ft / color</FieldLabelText>
                   <Input type="number" step="0.01" min="0" value={project.paint_supplies_per_sqft ?? ""} onChange={(e) => patchProject({ paint_supplies_per_sqft: paintDraftValue(e.target.value) })}
                     aria-invalid={hasIssueFor(allIssues, "paint_supplies_per_sqft") || undefined}
                     aria-describedby={hasIssueFor(allIssues, "paint_supplies_per_sqft") ? "paint-pricing-issues" : undefined}
@@ -484,7 +485,7 @@ function PaintingEstimator({ embedded = false, embeddedProjectId = null, embedde
                           </div>
                         )}
                         <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
-                          <Field label="Type">
+                          <Field label={<FieldLabelText id="painting.item_type" value={rawItem.item_type || "panel"} defaultValue="panel">Type</FieldLabelText>}>
                             <Select value={rawItem.item_type || "panel"} onValueChange={(value) => patchItem(index, { item_type: value }, { autoMask: true })}>
                               <SelectTrigger className="h-[30px] text-[11px]"
                                 aria-invalid={fieldFlag("item_type")}
@@ -496,7 +497,7 @@ function PaintingEstimator({ embedded = false, embeddedProjectId = null, embedde
                               </SelectContent>
                             </Select>
                           </Field>
-                          <Field label="Thickness">
+                          <Field label={<FieldLabelText id="painting.thickness" value={rawItem.thickness}>Thickness</FieldLabelText>}>
                             <Select value={rawItem.thickness || "1/2"} onValueChange={(value) => patchItem(index, { thickness: value }, { autoMask: true })}>
                               <SelectTrigger className="h-[30px] text-[11px]"
                                 aria-invalid={fieldFlag("thickness")}
@@ -504,23 +505,23 @@ function PaintingEstimator({ embedded = false, embeddedProjectId = null, embedde
                               <SelectContent>{PAINT_THICKNESSES.map((size) => <SelectItem value={size} key={size}>{size}&quot;</SelectItem>)}</SelectContent>
                             </Select>
                           </Field>
-                          <Field label={lettering ? "Letter height (in)" : "Length (in)"}>
+                          <Field label={<FieldLabelText id={lettering ? "painting.letter_height" : "painting.length"} value={lettering ? rawItem.letter_height : rawItem.length}>{lettering ? "Letter height (in)" : "Length (in)"}</FieldLabelText>}>
                             <Input type="number" min="0" step="0.01" value={rawItem[lettering ? "width" : "length"] ?? ""} onChange={(e) => patchItem(index, { [lettering ? "width" : "length"]: paintDraftValue(e.target.value) }, { autoMask: true })}
                               aria-invalid={fieldFlag(lettering ? "width" : "length")}
                               aria-describedby={fieldDesc(lettering ? "width" : "length")}
                               className="h-[30px] text-[11px]" />
                           </Field>
-                          <Field label={lettering ? "Number of letters" : "Width (in)"}>
+                          <Field label={<FieldLabelText id={lettering ? "painting.num_letters" : "painting.width"} value={lettering ? rawItem.num_letters : rawItem.width}>{lettering ? "Number of letters" : "Width (in)"}</FieldLabelText>}>
                             <Input type="number" min="0" step={lettering ? "1" : "0.01"} value={rawItem[lettering ? "length" : "width"] ?? ""} onChange={(e) => patchItem(index, { [lettering ? "length" : "width"]: paintDraftValue(e.target.value) }, { autoMask: true })}
                               aria-invalid={fieldFlag(lettering ? "length" : "width")}
                               aria-describedby={fieldDesc(lettering ? "length" : "width")}
                               className="h-[30px] text-[11px]" />
                           </Field>
-                          {!lettering && <Field label="Quantity"><Input type="number" min="1" step="1" value={rawItem.quantity ?? ""} onChange={(e) => patchItem(index, { quantity: paintDraftValue(e.target.value) })}
+                          {!lettering && <Field label={<FieldLabelText id="painting.quantity" value={rawItem.quantity}>Quantity</FieldLabelText>}><Input type="number" min="1" step="1" value={rawItem.quantity ?? ""} onChange={(e) => patchItem(index, { quantity: paintDraftValue(e.target.value) })}
                             aria-invalid={fieldFlag("quantity")}
                             aria-describedby={fieldDesc("quantity")}
                             className="h-[30px] text-[11px]" /></Field>}
-                          <Field label="Paint sides">
+                          <Field label={<FieldLabelText id="painting.paint_sides" value={rawItem.paint_sides || "one_side"} defaultValue="one_side">Paint sides</FieldLabelText>}>
                             <Select value={rawItem.paint_sides || "one_side"} onValueChange={(value) => patchItem(index, { paint_sides: value })}>
                               <SelectTrigger className="h-[30px] text-[11px]"
                                 aria-invalid={fieldFlag("paint_sides")}
@@ -528,19 +529,19 @@ function PaintingEstimator({ embedded = false, embeddedProjectId = null, embedde
                               <SelectContent><SelectItem value="one_side">One side + edges</SelectItem><SelectItem value="both_sides">Both sides + edges</SelectItem></SelectContent>
                             </Select>
                           </Field>
-                          {rawItem.item_type === "complex_shapes" && <Field label="Edge complexity"><Input type="number" min="0" step="0.1" value={rawItem.edge_complexity_multiplier ?? ""} onChange={(e) => patchItem(index, { edge_complexity_multiplier: paintDraftValue(e.target.value) })}
+                          {rawItem.item_type === "complex_shapes" && <Field label={<FieldLabelText id="painting.edge_complexity_multiplier" value={rawItem.edge_complexity_multiplier}>Edge complexity</FieldLabelText>}><Input type="number" min="0" step="0.1" value={rawItem.edge_complexity_multiplier ?? ""} onChange={(e) => patchItem(index, { edge_complexity_multiplier: paintDraftValue(e.target.value) })}
                             aria-invalid={fieldFlag("edge_complexity_multiplier")}
                             aria-describedby={fieldDesc("edge_complexity_multiplier")}
                             className="h-[30px] text-[11px]" /></Field>}
-                          <Field label="Paint mask sq ft"><Input type="number" min="0" step="0.01" value={rawItem.paint_mask_sqft ?? ""} onChange={(e) => patchItem(index, { paint_mask_sqft: paintDraftValue(e.target.value) })}
+                          <Field label={<FieldLabelText id="painting.paint_mask_sqft" value={rawItem.paint_mask_sqft}>Paint mask sq ft</FieldLabelText>}><Input type="number" min="0" step="0.01" value={rawItem.paint_mask_sqft ?? ""} onChange={(e) => patchItem(index, { paint_mask_sqft: paintDraftValue(e.target.value) })}
                             aria-invalid={fieldFlag("paint_mask_sqft")}
                             aria-describedby={fieldDesc("paint_mask_sqft")}
                             className="h-[30px] text-[11px]" /></Field>
-                          <Field label="Item fixed waste (gal)"><Input type="number" min="0" step="0.01" value={rawItem.fixed_waste_gallons ?? ""} onChange={(e) => patchItem(index, { fixed_waste_gallons: paintDraftValue(e.target.value) })}
+                          <Field label={<FieldLabelText id="painting.fixed_waste_gallons" value={rawItem.fixed_waste_gallons}>Item fixed waste (gal)</FieldLabelText>}><Input type="number" min="0" step="0.01" value={rawItem.fixed_waste_gallons ?? ""} onChange={(e) => patchItem(index, { fixed_waste_gallons: paintDraftValue(e.target.value) })}
                             aria-invalid={fieldFlag("fixed_waste_gallons")}
                             aria-describedby={fieldDesc("fixed_waste_gallons")}
                             className="h-[30px] text-[11px]" /></Field>
-                          <Field label="Base supplies"><Input type="number" min="0" step="0.01" value={rawItem.base_supplies_cost ?? ""} onChange={(e) => patchItem(index, { base_supplies_cost: paintDraftValue(e.target.value) })}
+                          <Field label={<FieldLabelText id="painting.base_supplies_cost" value={rawItem.base_supplies_cost}>Base supplies</FieldLabelText>}><Input type="number" min="0" step="0.01" value={rawItem.base_supplies_cost ?? ""} onChange={(e) => patchItem(index, { base_supplies_cost: paintDraftValue(e.target.value) })}
                             aria-invalid={fieldFlag("base_supplies_cost")}
                             aria-describedby={fieldDesc("base_supplies_cost")}
                             className="h-[30px] text-[11px]" /></Field>
