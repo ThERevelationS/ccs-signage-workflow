@@ -55,13 +55,16 @@ const stubBase44 = {
   name: 'stub-base44-client',
   setup(build) {
     build.onResolve({ filter: /^@\/api\/base44Client$/ }, () => ({ path: 'stub-base44', namespace: 'stub' }));
-    build.onLoad({ filter: /.*/, namespace: 'stub' }, () => ({ contents: 'export const base44 = { entities: {}, functions: {} };' }));
+    build.onLoad({ filter: /.*/, namespace: 'stub' }, () => ({ contents: 'export const base44 = { entities: {}, functions: {} }; export const isRetryableFunction = () => false;' }));
   },
 };
 const svcOut = resolve(here, '.tmp-estimate-revision-service.mjs');
 await build({
   entryPoints: [resolve(here, '../src/components/estimator/estimateRevisionService.js')],
   bundle: true, format: 'esm', outfile: svcOut, logLevel: 'silent', plugins: [stubBase44],
+  // node has no browser globals; the bundle's transitive UI chain
+  // (src/lib/utils.js isIframe) evaluates window at module top level.
+  banner: { js: 'if (typeof window === "undefined") globalThis.window = { self: null, top: null };' },
 });
 const {
   isEstimateAcceptanceSuperseded,
