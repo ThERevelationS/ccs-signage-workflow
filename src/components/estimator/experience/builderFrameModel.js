@@ -26,6 +26,13 @@ export async function runDone({ save, onClose } = {}) {
   }
 }
 
+// "← Products": a builder-registered back handler (e.g. Foundation's
+// unsaved-changes confirm) takes precedence; otherwise plain onClose.
+export function runBack({ back, onClose } = {}) {
+  if (back) return back();
+  return onClose?.();
+}
+
 // ⋯ menu filtering: Pro sees everything; Guided hides proOnly items.
 export function visibleMenuItems(menu, isPro) {
   return (menu || []).filter((item) => isPro || !item?.proOnly);
