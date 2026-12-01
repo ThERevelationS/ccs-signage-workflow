@@ -9,6 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Plus, Trash2, Upload, ArrowLeft, ListChecks } from "lucide-react";
 import { recordBuilderSave } from "@/components/estimator/builder/builderService";
 import { preflightBuilderSourceMutation } from "@/components/estimator/builder/sourceProjectPersistence";
+import { useBuilderBridge } from "@/components/estimator/experience/builderBridge";
 
 const num = (v, d = 0) => { const n = parseFloat(v); return Number.isFinite(n) ? n : d; };
 const newItem = () => ({ description: "", quantity: 1, item_total_cost: 0, item_type: "fabrication", unit: "item" });
@@ -24,6 +25,7 @@ function CustomItemsEstimator({ embedded = false, embeddedProjectId, embeddedEst
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [saveError, setSaveError] = useState("");
   const csvRef = useRef(null);
 
   useEffect(() => {
@@ -67,6 +69,7 @@ function CustomItemsEstimator({ embedded = false, embeddedProjectId, embeddedEst
 
   const saveProject = async () => {
     setSaving(true);
+    setSaveError("");
     try {
       const payload = { ...project, total_cost: sumTotal(project.items) };
       let saved;
@@ -81,10 +84,30 @@ function CustomItemsEstimator({ embedded = false, embeddedProjectId, embeddedEst
       setProject(saved || payload);
       if (estimateId) await recordBuilderSave?.({ estimateId, projectId: saved?.id || project.id }).catch(() => {});
       onSaved?.(saved);
-      window.alert("Section saved.");
-    } catch (e) { window.alert(e?.message || "Save failed."); }
-    finally { setSaving(false); }
+      if (!bridgedRef.current) window.alert("Section saved.");
+      return true;
+    } catch (e) {
+      const message = e?.message || "Save failed.";
+      if (bridgedRef.current) setSaveError(message); else window.alert(message);
+      return false;
+    } finally { setSaving(false); }
   };
+
+  // bridged state is needed inside saveProject before the bridge hook result
+  // exists; keep a ref in sync so the alert/error branch reads the latest.
+  const bridgedRef = useRef(false);
+  const { bridged } = useBuilderBridge({
+    save: saveProject,
+    saving,
+    saveError,
+    total: sumTotal(project?.items),
+    totalLabel: "Section total",
+    lastSavedAt: project?.updated_date || "",
+    menu: [
+      { id: "csv_import", label: "Import CSV…", onSelect: () => csvRef.current?.click() },
+    ],
+  });
+  bridgedRef.current = bridged;
 
   if (loading) return <div className="p-10 text-center text-[12px] text-gray-400">Loading custom items…</div>;
   if (error) return <div className="p-10 text-center text-[12px] text-red-600">{error}</div>;
@@ -93,7 +116,7 @@ function CustomItemsEstimator({ embedded = false, embeddedProjectId, embeddedEst
   return (
     <div className="mx-auto max-w-4xl px-4 py-5">
       <div className="flex items-center gap-3 mb-4">
-        {embedded ? <Button variant="outline" onClick={onClose} className="h-[30px] text-[11px]"><ArrowLeft className="w-3.5 h-3.5 mr-1" /> Back to Products</Button> : <Link to="/Estimator"><Button variant="outline" className="h-[30px] text-[11px]"><ArrowLeft className="w-3.5 h-3.5 mr-1" /> Estimator</Button></Link>}
+        {embedded ? (!bridged && <Button variant="outline" onClick={onClose} className="h-[30px] text-[11px]"><ArrowLeft className="w-3.5 h-3.5 mr-1" /> Back to Products</Button>) : <Link to="/Estimator"><Button variant="outline" className="h-[30px] text-[11px]"><ArrowLeft className="w-3.5 h-3.5 mr-1" /> Estimator</Button></Link>}
         <div className="w-9 h-9 rounded bg-violet-50 text-violet-700 flex items-center justify-center"><ListChecks className="w-5 h-5" /></div>
         <div className="min-w-0 flex-1">
           <h1 className="text-[18px] font-bold text-gray-900">Custom line items</h1>
@@ -101,7 +124,7 @@ function CustomItemsEstimator({ embedded = false, embeddedProjectId, embeddedEst
         </div>
         <button type="button" onClick={() => csvRef.current?.click()} className="h-[30px] px-2.5 rounded border border-emerald-300 bg-emerald-50 text-[10px] font-bold text-emerald-700 hover:bg-emerald-100 inline-flex items-center gap-1"><Upload className="w-3 h-3" /> Import CSV</button>
         <input ref={csvRef} type="file" accept=".csv,text/csv" className="hidden" onChange={(e) => importCsv(e.target.files?.[0])} />
-        <Button onClick={saveProject} disabled={saving} className="h-[30px] text-[11px]">{saving ? "Saving…" : "Save section"}</Button>
+        {!bridged && <Button onClick={saveProject} disabled={saving} className="h-[30px] text-[11px]">{saving ? "Saving…" : "Save section"}</Button>}
       </div>
       <div className="bg-white border border-gray-200 rounded-md">
         <div className="divide-y divide-gray-100">
@@ -122,6 +145,7 @@ function CustomItemsEstimator({ embedded = false, embeddedProjectId, embeddedEst
         </div>
         <div className="px-4 py-2.5 border-t border-gray-200 flex items-center justify-between">
           <button type="button" onClick={addItem} className="h-[28px] px-2.5 rounded border border-gray-300 bg-white text-[10px] font-bold text-gray-700 hover:bg-gray-50 inline-flex items-center gap-1"><Plus className="w-3 h-3" /> Add item</button>
+          {saveError && <span role="alert" className="text-[10px] font-semibold text-red-700">{saveError}</span>}
           <div className="text-[12px] font-bold text-gray-900">Section total: ${sumTotal(project.items).toLocaleString(undefined, { maximumFractionDigits: 2 })}</div>
         </div>
       </div>
