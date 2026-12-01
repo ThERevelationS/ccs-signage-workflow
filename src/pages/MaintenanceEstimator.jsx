@@ -27,6 +27,8 @@ import { loadAllEntityRows } from "@/lib/loadAllEntityRows";
 import { preflightBuilderSourceMutation, updateBuilderSourceProject } from "@/components/estimator/builder/sourceProjectPersistence";
 import { ensureIdempotentEntityCreate, newCreationRequestKey } from "@/components/estimator/idempotentEntityCreate";
 import ModuleActionBar from "@/components/estimator/moduleShared/ModuleActionBar";
+import { useBuilderBridge } from "@/components/estimator/experience/builderBridge";
+import { useEstimatorMode } from "@/components/estimator/experience/useEstimatorMode";
 import ModuleTemplateDialog from "@/components/estimator/moduleShared/ModuleTemplateDialog";
 import { saveModuleProjectCopy } from "@/components/estimator/moduleShared/moduleProjectActions";
 import CustomerPricingTab from "@/components/markup/CustomerPricingTab";
@@ -220,7 +222,7 @@ function MaintenanceEstimator({ embedded = false, embeddedProjectId = null, embe
     if (!embedded && (!project.project_name || !(estimateContext?.client_name || project.client_name))) {
       alert("Please fill in Project Name and Client Name.");
       setActiveTab("items");
-      return;
+      return false;
     }
     // Pricing-availability gate: an estimate with unavailable pricing is never
     // persisted — missing rates/settings are not $0.
@@ -228,7 +230,7 @@ function MaintenanceEstimator({ embedded = false, embeddedProjectId = null, embe
       setSaveError(catalogIssues.length
         ? "Save paused: a Maintenance Settings or catalog value is missing or unusable — update it in Sign Maintenance Settings, then save."
         : "Save paused: fix the flagged pricing values before saving — unavailable pricing is never written as $0.");
-      return;
+      return false;
     }
     setSaveError("");
     setSaving(true);
@@ -303,9 +305,12 @@ function MaintenanceEstimator({ embedded = false, embeddedProjectId = null, embe
       }));
       onSaved?.();
       if (!embedded) alert(isEditing ? "Estimate updated." : "Estimate saved.");
+      return true;
     } catch (e) {
       console.error(e);
+      setSaveError("Save failed: " + e.message);
       alert("Save failed: " + e.message);
+      return false;
     } finally {
       setSaving(false);
     }
@@ -359,6 +364,23 @@ function MaintenanceEstimator({ embedded = false, embeddedProjectId = null, embe
     notes: p.notes,
   });
 
+  // Embedded builder frame (X1-03): publishes save/status/menu actions to the
+  // shared BuilderFrame header. Standalone renders get bridged:false.
+  const { bridged } = useBuilderBridge({
+    save: saveProject,
+    saving,
+    saveError,
+    total: recalculated?.total_cost ?? null,
+    totalLabel: "Builder cost",
+    issueCount: allIssues.length,
+    lastSavedAt: project?.updated_date || "",
+    menu: [
+      { id: "templates", label: "Templates…", onSelect: () => setTemplateMode("load") },
+      { id: "save_template", label: "Save as template", onSelect: () => setTemplateMode("save") },
+    ],
+  });
+  const { isPro } = useEstimatorMode();
+
   if (loading) {
     return (
       <div className="p-6 md:p-8 bg-slate-50 min-h-screen flex items-center justify-center">
@@ -394,9 +416,11 @@ function MaintenanceEstimator({ embedded = false, embeddedProjectId = null, embe
             <Link to="/MasterInventory">
               <Button variant="outline" className="bg-white"><Package className="w-4 h-4 mr-2" /> Master Inventory</Button>
             </Link>
+            {!(embedded && bridged) && (
             <Button variant="outline" onClick={() => embedded ? onClose?.() : (window.location.href = estimateId ? `/EstimateDetail?id=${estimateId}` : '/Estimator')}>
               <ArrowLeft className="w-4 h-4 mr-2" /> {embedded ? 'Back to Products' : 'Back to Estimator'}
             </Button>
+            )}
           </div>
         </div>
 
@@ -633,8 +657,10 @@ function MaintenanceEstimator({ embedded = false, embeddedProjectId = null, embe
             </Tabs>
           </div>
 
-          {/* Sticky summary card */}
+          {/* Sticky summary card — embedded: the frame total replaces it in
+              Guided mode; Pro keeps it. */}
           <div className="space-y-3">
+            {(!bridged || isPro) && (
             <Card className="bg-white border-0 shadow-md sticky top-24">
               <CardHeader className="pb-3"><CardTitle className="text-base">Estimate Summary</CardTitle></CardHeader>
               <CardContent className="space-y-2 text-sm">
@@ -668,9 +694,13 @@ function MaintenanceEstimator({ embedded = false, embeddedProjectId = null, embe
                   <span>Total</span><span className="tabular-nums">{moneyCell(liveOrSaved(recalculated.total_cost, project.total_cost))}</span>
                 </div>
                 {project?.updated_date && (<div className="mt-1 text-[10px] text-gray-400">Last saved {new Date(project.updated_date).toLocaleString()}</div>)}
+                {/* Embedded + bridged: save/templates live in the shared frame header. */}
+                {!bridged && (
                 <Button onClick={saveProject} disabled={saving} className="w-full bg-cyan-600 hover:bg-cyan-700 text-white mt-2">
                   {saving ? "Saving…" : (isEditing ? "Save Changes" : "Save Estimate")}
                 </Button>
+                )}
+                {!bridged && (
                 <div className="flex flex-wrap gap-2 mt-2">
                   <ModuleActionBar
                     onTemplates={() => setTemplateMode("load")}
@@ -680,8 +710,10 @@ function MaintenanceEstimator({ embedded = false, embeddedProjectId = null, embe
                     saving={saving}
                   />
                 </div>
+                )}
               </CardContent>
             </Card>
+            )}
           </div>
         </div>
       </div>
