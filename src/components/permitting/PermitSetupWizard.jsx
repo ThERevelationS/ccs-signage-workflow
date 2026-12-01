@@ -16,6 +16,7 @@ import PermitScanOverlay from "./PermitScanOverlay";
 import ExcludeElectricalToggle from "./ExcludeElectricalToggle";
 import PermitSetupReview from "./PermitSetupReview";
 import ScanProductsList from "./ScanProductsList";
+import OfficeContactDetails from "./OfficeContactDetails";
 import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/components/auth/EmailGate";
 import { staffEntities } from "@/components/staff/staffEntities";
@@ -95,12 +96,11 @@ const defaultPlanForm = (wo, address) => ({
 
 const OfficeSelectionRow = ({ office, on, onToggle }) => {
   const [open, setOpen] = useState(false);
-  const rec = office.contact || {};
   return <div className="px-3 py-2 text-xs">
     <div className="flex flex-wrap items-center gap-2"><label className="flex min-w-0 flex-1 items-center gap-2 font-medium capitalize"><input type="checkbox" checked={on} onChange={onToggle} />{office.name}</label>
       <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} aria-label={`Office Contact Information: ${office.name}`} className="rounded border border-slate-400 bg-white px-2 py-1 text-xs">Office Contact Information</button></div>
     <p className="pl-5 text-slate-600">{office.reason || office.roles.map(role => ROLE_LABELS[role] || role).join(" / ") || office.label}</p>
-    {open && <div className="mt-2 grid gap-1 rounded bg-slate-100 p-2 break-words">{[rec.contact_name, rec.contact_phone, rec.contact_email, rec.contact_address, rec.contact_website].filter(Boolean).map((v,i) => <span key={i}>{String(v)}</span>)}{![rec.contact_name,rec.contact_phone,rec.contact_email,rec.contact_address,rec.contact_website].some(Boolean) && "No Contact Information On File"}</div>}
+    {open && <OfficeContactDetails office={office} />}
   </div>;
 };
 
