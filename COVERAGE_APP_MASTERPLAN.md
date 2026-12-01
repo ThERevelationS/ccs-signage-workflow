@@ -439,3 +439,115 @@ re-checked in code, so accuracy per dollar is what matters.
 - **W4 (insight + polish):** 5–7, 9–24, 37, 46–50.
 Each wave: build, button audit, screenshots at 2560×1440, 3840×2160 @150%,
 and 1080×1920 portrait, memory numbers, commit.
+
+---
+
+## Phase 8 — Efficiency deep dive: memory, CPU, Task Manager visibility (Brett 2026-12-01)
+
+Brett: "I want all of the nodes listed as a process under this server in Task
+Manager so I can keep an eye on CPU and memory… figure out ways to improve the
+memory and CPU usage… deep dive this, look at alternatives… don't skimp and
+don't diminish the scanning abilities. Maybe Java is not the correct path?"
+
+### Measurements (2026-12-01, live fleet, 60 s CPU sample, 16 logical cores)
+| Group | Processes | Working set | Avg each | CPU (of machine) |
+|---|---:|---:|---:|---:|
+| local researchers | 7 (guard-limited; up to 64) | 2,526 MB | 361 MB | 1.4% |
+| authority verifier | 1 | 406 MB | | 2.2% |
+| write flusher | 1 | 356 MB | | 0% |
+| judge-retro | 1 | 308 MB | | 0% |
+| ai-auditor / ai-extractor | 2 | 531 MB | | 0.3% |
+| controller | 1 | 238 MB | | 0.2% |
+| seed-scan | 1 | 195 MB | | 1.2% |
+| dashboard (4174) | 1 | 181 MB | | 0.9% |
+| 5 small workers | 5 | 341 MB | | 0% |
+| **Node total** | **19** | **5,022 MB** | | **6.2%** |
+Plus ~10 Devin AI sessions ≈ 1.2 GB (after the MCP fix).
+
+Findings:
+1. **The fleet is memory-bound, not CPU-bound.** 6% CPU while the memory
+   guard holds researchers back. Speed is limited by how many lanes fit in
+   memory and by external limits (Base44 140 req/min, Nominatim 1 req/s,
+   AI latency), not by computation.
+2. **Duplicated data is the main waste.** Measured: a bare Node process =
+   61 MB; after loading the queue + profiles + localities mirrors = 245 MB
+   (+184 MB, 0.8 s CPU per load). About 30 scripts each load their own full
+   copy, and ~12 run at once, so roughly 2 GB of the fleet is the same data
+   copied 12 times. They re-parse it on every TTL refresh.
+3. **Scaling by processes is expensive.** Each researcher is a full process
+   (61 MB base + 184 MB data + working memory) that spends most of its time
+   waiting on the network.
+4. The write flusher (356 MB) re-reads the whole outbox file for every batch.
+
+### Is JavaScript/Node the problem? (Brett asked)
+No, the language isn't the bottleneck; the design is. A Node process costs
+~60 MB at rest versus ~10 MB for Go or ~30 MB for C#. Rewriting would save
+maybe 50 MB × 19 processes, about 1 GB. Fixing the duplicated data and the
+one-process-per-lane design saves more than that with no rewrite, keeps every
+scanning rule that already works, and can be measured step by step. A full
+rewrite into another language would take months and put the tested scanning
+logic at risk. Decision: **keep Node, fix the architecture.** If any single
+worker still dominates after E1–E4, port just that one (C# is the natural
+choice since the app is already .NET) based on measurements.
+
+### Plan (in order of impact)
+- [ ] **E1 Shared indexed store:** replace the per-process JSON mirrors with
+  one SQLite database (`node:sqlite`, built into Node 26, so no install),
+  `.audit-work/mirrors/mirror.db` in WAL mode: one table per entity (`id` PK,
+  `json` column, plus indexed columns such as state, name, county,
+  jurisdiction_profile_id, status, updated_date). mirror-sync writes it,
+  `mirrorApply`/`mirrorRemove` write through in a transaction (no more
+  journal folding), and every process reads the same file through the OS
+  page cache, so the data exists once in RAM.
+- [ ] **E2 Query API, compatible migration:** add `mirrorGet(name, id)`,
+  `mirrorFind(name, where)`, `mirrorIter(name, where)` (streams rows one at a
+  time) and `mirrorCount`. `getMirror()` keeps working (it materializes from
+  SQLite) so nothing breaks. The hot workers move to point lookups and
+  streaming first: researchers, authority verifier, ai-auditor,
+  ai-extractor, seed-scan, queue-hygiene, judge-retro, profile-relink. Every
+  migrated worker gets a before/after test proving identical decisions on
+  the same data.
+- [ ] **E3 Concurrency inside a researcher:** one researcher process runs N
+  jurisdictions at once (async, network-bound) instead of needing N
+  processes. The guard scales lanes, not processes. Target: the same work
+  in a fraction of the memory, then raise the lane count. That makes
+  scanning faster, not slower.
+- [ ] **E4 Outbox in SQLite:** atomic claim/ack rows instead of rewriting a
+  multi-MB JSONL file per batch; the flusher should sit under 100 MB.
+- [ ] **E5 Merge low-duty workers:** pipe-trigger, recheck-relabel,
+  queue-hygiene, mirror-sync, judge-retro (mostly idle) run as scheduled
+  tasks inside one "maintenance" process (~250 MB saved), with crash
+  isolation per task (try/catch and restart the task, not the process).
+- [ ] **E6 Right-size Node:** per-worker `--max-old-space-size` caps from
+  measured peaks, `--max-semi-space-size` tuned for low-duty workers, so a
+  leak in one worker can't eat the machine.
+- [ ] **E7 AI sessions on demand:** scale Devin sessions to queue depth
+  (idle ones close after N minutes), not a fixed pool; each closed session is
+  deleted (already implemented).
+- [ ] **E8 Retire the 4174 web dashboard** once the native app has parity
+  (−181 MB).
+- [ ] **E9 Task Manager visibility:** Task Manager nests child processes under
+  their parent, so the Host must be the root of the whole tree: Host →
+  controller → every worker → their Devin sessions. Today the controller
+  becomes a separate entry whenever it was started outside the Host or the
+  Host restarted while it ran. Fix: the Host always (re)starts the
+  controller, and on Host start an orphaned controller is gracefully
+  restarted under the Host (fleet paused, flusher drained). The Host shows
+  as "CCS Permit Server" with a description and icon. Workers set a
+  readable command line (`--ccs-worker=<name>`) for Task Manager's Details
+  tab, and the native app's Workers page shows per-process CPU and memory
+  live (item 19/20).
+- [ ] **E10 Measure everything:** a `scripts/fleet-profile.mjs` that samples
+  per-worker RSS, private bytes and CPU% for N minutes and writes a report.
+  Run before and after each E-step; results go in this plan.
+
+Success criteria: no scanning capability removed (same workers, same rules,
+same evidence guards; E2 parity tests prove identical outputs), fleet
+memory at the same lane count cut substantially (expected from the
+measurements: researchers from ~360 MB to ~120–170 MB each; total fleet
+−2 GB or more), then more lanes in the same budget, with promotions per hour
+as the throughput metric.
+
+### Order (combined with Phase 7)
+W1 (UI, in progress) → **E10, E1, E2 (researchers first), E4** → E3 → E9 +
+Phase 7 W2 (background safety) → E5–E8 → W3 models → W4 polish.
