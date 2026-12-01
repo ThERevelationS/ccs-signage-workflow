@@ -36,7 +36,8 @@ assert.match(detail, /onStartRevision=\{handleStartRevision\}/, 'the revision pa
 assert.match(detail, /softDeleteEstimateFromLoadedSnapshot/, 'trash must use the CAS soft-delete helper');
 assert.match(detail, /restoreEstimateFromLoadedTrashSnapshot/, 'restore must use the CAS restore helper');
 assert.match(detail, /if \(estimate\.work_order_id\) \{[\s\S]*?navigate\(`\/JobWorkspace\?wo=\$\{estimate\.work_order_id\}`\)/, 'WO-linked trash guard must deep-link the job instead of dead-ending');
-assert.match(detail, /\{!estimate\.work_order_id && \(\s*<button type="button"\s*onClick=\{handleMoveToTrash\}/, 'Move to Trash must render for every status — including cancelled — unless a Work Order is linked');
+assert.match(detail, /onTrash=\{handleMoveToTrash\}/, 'Move to Trash must be wired into the More actions menu');
+assert.match(detail, /trashVisible=\{!estimate\.work_order_id\}/, 'Move to Trash must render for every status — including cancelled — unless a Work Order is linked');
 assert.match(queues, /const handleRestore = async \(e\)/, 'queue restore action must remain');
 assert.match(queues, /permanentlyDeleteTrashedEstimate/, 'queue permanent delete must remain');
 assert.match(persistence, /export async function softDeleteEstimateFromLoadedSnapshot/, 'soft-delete helper must remain CAS-anchored on the loaded snapshot');
@@ -51,9 +52,9 @@ assert.match(queues, /isEstimateStatusTransitionAllowed\(e\.status, "archived", 
 assert.match(queues, /replaceEstimateFieldsIfUnchanged\(\{[\s\S]*?label: "Estimate archive"/, 'queue archive must use the CAS field update');
 assert.match(queues, /ensureEstimateLifecycleRevision\(\{[\s\S]*?queue_archive:/, 'queue archive must record a lifecycle audit row');
 assert.match(queues, /const handleQuickTrash = async \(e\)/, 'queue must expose a trash quick action');
-assert.match(queues, /softDeleteEstimateFromLoadedSnapshot\(\{[\s\S]*?estimate: e,/, 'queue trash must reuse the CAS soft-delete helper');
+assert.match(queues, /softDeleteEstimateFromLoadedSnapshot\(\{[\s\S]*?estimate: (?:e|fullEstimate),/, 'queue trash must reuse the CAS soft-delete helper');
 assert.match(queues, /navigate\(`\/JobWorkspace\?wo=\$\{e\.work_order_id\}`\)/, 'queue WO trash guard must deep-link the job');
-assert.match(queues, /getOpenEstimateRevision\(e\.id\)/, 'queue trash must refuse while a revision is open');
+assert.match(queues, /getOpenEstimateRevision\(e\.id\)|query: \{ estimate_id: e\.id, revision_status: "open" \}/, 'queue trash must refuse while a revision is open');
 assert.match(queues, /import \{ useMemo, useState, useEffect, useRef \} from "react"/, 'useRef must be imported (importEstRef/quickKeysRef depend on it)');
 
 // --- 4. NO-INVENTORY GUARANTEE: estimate save/edit/delete paths never write inventory.
