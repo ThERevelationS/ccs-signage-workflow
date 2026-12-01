@@ -1,13 +1,15 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { base44 } from "@/api/base44Client";
-import { getSessionToken } from "@/components/auth/EmailGate";
+import { getSessionToken, useAuth } from "@/components/auth/EmailGate";
+import { loadGoogleMaps } from "./googleMapsLoader";
+import { subscribeGoogleMapsAuthFailure } from "./googleMapsAuthFailure";
 import { ExternalLink, Loader2, MapPin } from "lucide-react";
 
 /**
  * Square, fully interactive site windows: a live satellite map and a live
- * Street View panorama. Both are real Google embeds (drag, zoom, arrows, map
- * type) — the Street View panel opens the actual panorama at the address,
- * resolved server-side so the browser never needs a Maps JS key.
+ * Street View panorama. The panorama opens the exact pano id the server
+ * resolved for the address (no browser geocoding), and falls back to the
+ * keyless street-view embed so the panel never shows a plain map instead.
  */
 const Window = ({ title, href, children }) => (
   <div className="overflow-hidden rounded-lg border border-slate-300 bg-white shadow-sm">
@@ -24,8 +26,14 @@ const Window = ({ title, href, children }) => (
   </div>
 );
 
-// Resolves the panorama location for an address through the existing
-// server-proxied street-view function (the map key stays server-side).
+const Message = ({ children }) => (
+  <div className="flex h-full w-full items-center justify-center p-4 text-center text-[11px] text-slate-500">
+    {children}
+  </div>
+);
+
+// Panorama location for the address, resolved by the existing server-proxied
+// function (the maps key never reaches the browser).
 function useStreetViewSite(address) {
   const [state, setState] = useState({ status: "idle" });
   useEffect(() => {
@@ -56,11 +64,68 @@ function useStreetViewSite(address) {
   return state;
 }
 
-const Message = ({ children }) => (
-  <div className="flex h-full w-full items-center justify-center p-4 text-center text-[11px] text-slate-500">
-    {children}
-  </div>
-);
+function PanoView({ lat, lng, pano }) {
+  const { sessionToken } = useAuth();
+  const hostRef = useRef(null);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    let statusTimer = null;
+    setFailed(false);
+    const unsubscribe = subscribeGoogleMapsAuthFailure(() => { if (!cancelled) setFailed(true); });
+
+    (async () => {
+      try {
+        const maps = await loadGoogleMaps(sessionToken);
+        if (cancelled || !hostRef.current) return;
+        const panorama = new maps.StreetViewPanorama(hostRef.current, {
+          ...(pano ? { pano } : { position: { lat, lng } }),
+          pov: { heading: 0, pitch: 0 },
+          zoom: 0,
+          addressControl: true,
+          addressControlOptions: { position: maps.ControlPosition.BOTTOM_LEFT },
+          fullscreenControl: true,
+          panControl: true,
+          zoomControl: true,
+          motionTracking: false,
+          motionTrackingControl: false,
+        });
+        // A rejected pano renders Google's own error card — detect it and hand
+        // the panel to the keyless embed instead of showing that card.
+        statusTimer = setTimeout(() => {
+          try {
+            if (!cancelled && panorama.getStatus && panorama.getStatus() !== "OK") setFailed(true);
+          } catch { if (!cancelled) setFailed(true); }
+        }, 2500);
+      } catch {
+        if (!cancelled) setFailed(true);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+      if (statusTimer) clearTimeout(statusTimer);
+      if (typeof unsubscribe === "function") unsubscribe();
+      if (hostRef.current) hostRef.current.innerHTML = "";
+    };
+  }, [lat, lng, pano, sessionToken]);
+
+  if (failed) {
+    const src = `https://maps.google.com/maps?q=&layer=c&cbll=${lat},${lng}${pano ? `&panoid=${encodeURIComponent(pano)}` : ""}&cbp=11,0,0,0,0&output=svembed`;
+    return (
+      <iframe
+        title="Job Site Street View"
+        className="h-full w-full border-0"
+        src={src}
+        loading="lazy"
+        referrerPolicy="no-referrer"
+        allowFullScreen
+      />
+    );
+  }
+  return <div ref={hostRef} className="h-full w-full" aria-label="Interactive street view panorama" />;
+}
 
 export default function SiteMapWindows({ address }) {
   const [site, setSite] = useState("");
@@ -77,9 +142,6 @@ export default function SiteMapWindows({ address }) {
   const panoUrl = streetView.status === "ok"
     ? `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${streetView.lat},${streetView.lng}`
     : `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${encodeURIComponent(site)}`;
-  const panoSrc = streetView.status === "ok"
-    ? `https://maps.google.com/maps?q=&layer=c&cbll=${streetView.lat},${streetView.lng}${streetView.pano ? `&panoid=${encodeURIComponent(streetView.pano)}` : ""}&cbp=11,0,0,0,0&output=svembed`
-    : "";
 
   return (
     <div className="grid gap-3 sm:grid-cols-2">
@@ -94,23 +156,14 @@ export default function SiteMapWindows({ address }) {
         />
       </Window>
       <Window title="Street View" href={panoUrl}>
-        {streetView.status === "ok" && (
-          <iframe
-            title="Job Site Street View"
-            className="h-full w-full border-0"
-            src={panoSrc}
-            loading="lazy"
-            referrerPolicy="no-referrer"
-            allowFullScreen
-          />
-        )}
+        {streetView.status === "ok" && <PanoView lat={streetView.lat} lng={streetView.lng} pano={streetView.pano} />}
         {streetView.status === "loading" && (
           <Message><span className="inline-flex items-center gap-1.5"><Loader2 className="h-3 w-3 animate-spin" /> Opening Street View…</span></Message>
         )}
         {streetView.status === "none" && <Message><MapPin className="mr-1 h-3 w-3" /> No Street View coverage at this address</Message>}
         {streetView.status === "error" && <Message>Street View unavailable — try again</Message>}
         {streetView.status === "ok" && (
-          <span className="pointer-events-none absolute bottom-1.5 left-1.5 z-10 inline-flex items-center gap-1 rounded bg-white/85 px-1.5 py-0.5 text-[9px] font-medium text-slate-600">
+          <span className="pointer-events-none absolute bottom-1.5 right-1.5 z-10 inline-flex items-center gap-1 rounded bg-white/85 px-1.5 py-0.5 text-[9px] font-medium text-slate-600">
             <MapPin className="h-2.5 w-2.5" /> Drag To Look Around
           </span>
         )}
