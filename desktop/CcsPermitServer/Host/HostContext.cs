@@ -137,7 +137,6 @@ internal sealed class HostContext : ApplicationContext
             ControllerStatus? status = null;
             try
             {
-                status = await _api.GetStatusAsync();
                 var health = await _api.GetHealthAsync();
                 _online = true;
                 _hasBeenOnline = true;
@@ -151,10 +150,23 @@ internal sealed class HostContext : ApplicationContext
                     _restartTimes.Clear();
                     _restartPaused = false;
                 }
-                ObserveHealth(status, health);
+                try
+                {
+                    status = await _api.GetStatusAsync();
+                    ObserveHealth(status, health);
+                }
+                catch (Exception statusError)
+                {
+                    LogHost($"Controller /status poll failed; watchdog unchanged: {statusError.Message}");
+                }
             }
             catch (Exception ex)
             {
+                if (!IsHealthTransportFailure(ex))
+                {
+                    LogHost($"Controller /health response failed without transport error; watchdog unchanged: {ex.Message}");
+                    return;
+                }
                 var wasOnline = _online;
                 _online = false;
                 _healthySince = null;
@@ -325,6 +337,10 @@ internal sealed class HostContext : ApplicationContext
         using var process = GetLockedController();
         return process is not null;
     }
+
+    private static bool IsHealthTransportFailure(Exception exception) =>
+        exception is TaskCanceledException ||
+        exception is HttpRequestException { StatusCode: null };
 
     private void LogHost(string message)
     {

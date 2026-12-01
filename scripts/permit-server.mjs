@@ -1342,7 +1342,7 @@ const server = http.createServer(async (req, res) => {
     }
     if (req.method === 'POST' && url.pathname === '/debug/block-loop') {
       if (process.env.PERMIT_DEBUG_BLOCK_LOOP !== '1') return json(res, 404, { error: 'not_found' });
-      const ms = Math.max(1000, Math.min(60000, Math.floor(Number(url.searchParams.get('ms')) || 60000)));
+      const ms = Math.max(1000, Math.min(90000, Math.floor(Number(url.searchParams.get('ms')) || 90000)));
       emit({ stage: 'debug', detail: `blocking controller event loop for ${ms}ms` });
       Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
       return json(res, 200, { ok: true, blocked_ms: ms });
