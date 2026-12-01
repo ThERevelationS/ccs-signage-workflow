@@ -35,6 +35,9 @@ export const markNotificationRead = (sessionToken, id) =>
 export const markAllNotificationsRead = (sessionToken, category = "") =>
   invoke(sessionToken, "mark_all_read", category ? { category } : {});
 
+export const clearAllNotifications = (sessionToken) =>
+  invoke(sessionToken, "clear_all");
+
 export const snoozeNotification = (sessionToken, id, hours = 4) =>
   invoke(sessionToken, "snooze", { id, hours });
 

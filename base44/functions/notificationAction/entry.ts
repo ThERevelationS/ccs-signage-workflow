@@ -263,6 +263,22 @@ Deno.serve(async (req) => {
       return Response.json({ success: true, action, marked, unread_total: targets.length, mark_read_warning: markReadWarning || undefined });
     }
 
+    if (action === "clear_all") {
+      // Clear-all: every notification this user can see is marked read AND
+      // handled in one pass, so the bell list empties in a single action
+      // instead of one mark_handled call per row.
+      const rows = await Notification.filter({ recipient_email: me }, "-created_date", 500).catch(() => []);
+      const targets = list(rows).filter((n: any) => !clean(n?.handled_at));
+      let cleared = 0;
+      let warning = "";
+      for (const n of targets.slice(0, 500)) {
+        await Notification.update(n.id, { read_at: clean(n?.read_at) || iso(), handled_at: iso() })
+          .then(() => { cleared += 1; })
+          .catch((e: any) => { warning = String(e?.message || e); });
+      }
+      return Response.json({ success: true, action, cleared, clear_warning: warning || undefined });
+    }
+
     if (action === "snooze") {
       const row = await loadOwnNotification();
       const until = clean(body?.until);
