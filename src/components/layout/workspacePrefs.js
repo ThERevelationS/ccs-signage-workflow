@@ -103,6 +103,10 @@ export function defaultPrefs() {
       defaultLens: "",         // "" = app default (design); else design|production|fulfillment|all
       myQueueOnly: false,      // true → queue pages open filtered to "assigned to me"
     },
+    estimator: {
+      mode: "",                // "" = role default (admin→pro, else guided); guided | pro
+      tourDismissed: false,    // Guided first-run tour dismissed
+    },
   };
 }
 
@@ -150,6 +154,7 @@ export const SECTION_PATHS = {
   workflow: ["workflow"],
   locale: ["locale"],
   queues: ["queues"],
+  estimator: ["estimator"],
 };
 
 // Built-in profile presets — applied as one-shot blobs via patchPrefs.
@@ -232,6 +237,9 @@ export function migratePrefs(raw) {
   if (!isObj(merged.queues)) merged.queues = base.queues;
   if (!QUEUE_LENS_KEYS.includes(String(merged.queues.defaultLens || ""))) merged.queues.defaultLens = "";
   merged.queues.myQueueOnly = merged.queues.myQueueOnly === true;
+  if (!isObj(merged.estimator)) merged.estimator = base.estimator;
+  if (!["", "guided", "pro"].includes(merged.estimator.mode)) merged.estimator.mode = "";
+  merged.estimator.tourDismissed = merged.estimator.tourDismissed === true;
   return merged;
 }
 
