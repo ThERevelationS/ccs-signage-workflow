@@ -25,6 +25,8 @@ import { loadAllEntityRows } from "@/lib/loadAllEntityRows";
 import { preflightBuilderSourceMutation, updateBuilderSourceProject } from "@/components/estimator/builder/sourceProjectPersistence";
 import { ensureIdempotentEntityCreate, newCreationRequestKey } from "@/components/estimator/idempotentEntityCreate";
 import ModuleActionBar from "@/components/estimator/moduleShared/ModuleActionBar";
+import { useBuilderBridge } from "@/components/estimator/experience/builderBridge";
+import { useEstimatorMode } from "@/components/estimator/experience/useEstimatorMode";
 import ModuleTemplateDialog from "@/components/estimator/moduleShared/ModuleTemplateDialog";
 import { saveModuleProjectCopy } from "@/components/estimator/moduleShared/moduleProjectActions";
 import AddressAutocomplete from "@/components/channelLetterInstall/AddressAutocomplete";
@@ -66,6 +68,7 @@ function VinylEstimator({ embedded = false, embeddedProjectId = null, embeddedEs
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState("");
   const [activeTab, setActiveTab] = useState("workflows");
   const persistedProjectIdRef = useRef(projectId || "");
   const createAttemptRef = useRef({ signature: "", key: "" });
@@ -308,17 +311,20 @@ function VinylEstimator({ embedded = false, embeddedProjectId = null, embeddedEs
         : (["total_travel_cost", "travel_miles_round_trip", "mpg"].includes(field) || code.startsWith("vinyl_travel") || code.startsWith("vinyl_vehicle")) ? "travel"
         : "install";
       setActiveTab(tab);
-      alert(catalogBlocked
+      const blockedMessage = catalogBlocked
         ? "Save paused: a selected vinyl, machine, or equipment record is unavailable or missing required pricing — update it in Vinyl Inventory / Settings, then save."
-        : "Save paused: fix the flagged pricing values before saving — unavailable pricing is never written as $0.");
-      return;
+        : "Save paused: fix the flagged pricing values before saving — unavailable pricing is never written as $0.";
+      setSaveError(blockedMessage);
+      alert(blockedMessage);
+      return false;
     }
     if (!embedded && (!project.project_name || !(estimateContext?.client_name || project.client_name))) {
       alert("Please fill in Project Name and Client Name.");
       setActiveTab("workflows");
-      return;
+      return false;
     }
     setSaving(true);
+    setSaveError("");
     try {
       // Strip transient _calc from each workflow before saving
       const cleanWorkflows = project.workflows.map(({ _calc, ...rest }) => rest);
@@ -437,9 +443,14 @@ function VinylEstimator({ embedded = false, embeddedProjectId = null, embeddedEs
       onSaved?.();
       if (!embedded) alert("Estimate saved.");
     } catch (e) {
-      console.error(e); alert("Save failed: " + e.message);
+      console.error(e);
+      setSaveError("Save failed: " + e.message);
+      alert("Save failed: " + e.message);
+      setSaving(false);
+      return false;
     }
     setSaving(false);
+    return true;
   };
 
   // #78 — clone the current save payload into a brand-new Vinyl project.
@@ -511,6 +522,24 @@ function VinylEstimator({ embedded = false, embeddedProjectId = null, embeddedEs
     notes: p.notes,
   });
 
+  // Embedded builder frame (X1-03): publishes save/status/menu actions to the
+  // shared BuilderFrame header rendered by InlineProductEditor. Standalone
+  // renders get bridged:false and every control below stays as before.
+  const { bridged } = useBuilderBridge({
+    save,
+    saving,
+    saveError,
+    total: rollup.totalCost ?? null,
+    totalLabel: "Builder cost",
+    issueCount: allIssues.length,
+    lastSavedAt: project?.updated_date || "",
+    menu: [
+      { id: "templates", label: "Templates…", onSelect: () => setTemplateMode("load") },
+      { id: "save_template", label: "Save as template", onSelect: () => setTemplateMode("save") },
+    ],
+  });
+  const { isPro } = useEstimatorMode();
+
   if (loading) {
     return <div className="p-12 text-center text-slate-500"><Loader2 className="w-5 h-5 animate-spin inline mr-2" /> Loading…</div>;
   }
@@ -549,7 +578,7 @@ function VinylEstimator({ embedded = false, embeddedProjectId = null, embeddedEs
         <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-3">
           <div>
             {embedded ? (
-              <button type="button" onClick={onClose} className="text-sm text-slate-500 hover:text-slate-900 inline-flex items-center gap-1">
+              !bridged && <button type="button" onClick={onClose} className="text-sm text-slate-500 hover:text-slate-900 inline-flex items-center gap-1">
                 <ArrowLeft className="w-4 h-4" /> Back to products
               </button>
             ) : (
@@ -826,8 +855,10 @@ function VinylEstimator({ embedded = false, embeddedProjectId = null, embeddedEs
             </Tabs>
           </div>
 
-          {/* Sticky summary */}
+          {/* Sticky summary — embedded: the frame total replaces this card in
+              Guided mode; Pro keeps the full summary. */}
           <div className="space-y-3">
+            {(!bridged || isPro) && (
             <VinylProjectSummaryCard
               rollup={rollup}
               project={project}
@@ -839,6 +870,10 @@ function VinylEstimator({ embedded = false, embeddedProjectId = null, embeddedEs
               issues={allIssues}
               issuesId="vinyl-pricing-issues"
             />
+            )}
+            {saveError && <div role="alert" className="px-3 py-2 text-[12px] text-red-700 bg-red-50 border border-red-200 rounded">{saveError}</div>}
+            {/* Embedded + bridged: templates/actions live in the frame ⋯ menu. */}
+            {!bridged && (
             <div className="flex flex-wrap gap-2">
               <ModuleActionBar
                 onTemplates={() => setTemplateMode("load")}
@@ -848,6 +883,7 @@ function VinylEstimator({ embedded = false, embeddedProjectId = null, embeddedEs
                 saving={saving}
               />
             </div>
+            )}
           </div>
         </div>
       </div>
