@@ -12,6 +12,8 @@ import { loadAllEntityRows } from "@/lib/loadAllEntityRows";
 import { preflightBuilderSourceMutation, updateBuilderSourceProject } from "@/components/estimator/builder/sourceProjectPersistence";
 import { ensureIdempotentEntityCreate, newCreationRequestKey } from "@/components/estimator/idempotentEntityCreate";
 import ModuleActionBar from "@/components/estimator/moduleShared/ModuleActionBar";
+import { useBuilderBridge } from "@/components/estimator/experience/builderBridge";
+import { useEstimatorMode } from "@/components/estimator/experience/useEstimatorMode";
 import ModuleTemplateDialog from "@/components/estimator/moduleShared/ModuleTemplateDialog";
 import { saveModuleProjectCopy } from "@/components/estimator/moduleShared/moduleProjectActions";
 import CustomerPricingTab from "@/components/markup/CustomerPricingTab";
@@ -201,11 +203,11 @@ function PaintingEstimator({ embedded = false, embeddedProjectId = null, embedde
       setError(catalogBlocked
         ? "Save paused: a Painting Settings value is missing or unusable — update it in Painting Settings, then save."
         : "Save paused: fix the flagged pricing values before saving — unavailable pricing is never written as $0.");
-      return;
+      return false;
     }
     if (!embedded && (!project?.project_name?.trim() || !project?.client_name?.trim())) {
       setError("Project name and client name are required.");
-      return;
+      return false;
     }
     setSaving(true);
     setError("");
@@ -287,9 +289,11 @@ function PaintingEstimator({ embedded = false, embeddedProjectId = null, embedde
       setProject((prev) => ({ ...prev, ...savedProject, items: seedBuilderItemIds(savedProject.items || [], "paint-item") }));
       onSaved?.();
       if (!embedded && !editId) navigate(`/PaintingEstimator?id=${projectId}`);
+      return true;
     } catch (e) {
       console.error("Could not save Painting estimator:", e);
       setError(e.message || "Could not save Painting estimator.");
+      return false;
     } finally {
       setSaving(false);
     }
@@ -347,6 +351,23 @@ function PaintingEstimator({ embedded = false, embeddedProjectId = null, embedde
     notes: p.notes,
   });
 
+  // Embedded builder frame (X1-03): publishes save/status/menu actions to the
+  // shared BuilderFrame header. Standalone renders get bridged:false.
+  const { bridged } = useBuilderBridge({
+    save: saveProject,
+    saving,
+    saveError: error,
+    total: totals?.total_cost ?? null,
+    totalLabel: "Builder cost",
+    issueCount: allIssues.length,
+    lastSavedAt: project?.updated_date || "",
+    menu: [
+      { id: "templates", label: "Templates…", onSelect: () => setTemplateMode("load") },
+      { id: "save_template", label: "Save as template", onSelect: () => setTemplateMode("save") },
+    ],
+  });
+  const { isPro } = useEstimatorMode();
+
   if (loading) return <div className="p-10 text-center text-gray-400">Loading Painting Builder…</div>;
   if (!project) return <div className="p-10 text-center text-red-600">{error || "Painting project not found."}</div>;
 
@@ -355,7 +376,7 @@ function PaintingEstimator({ embedded = false, embeddedProjectId = null, embedde
       <div className="max-w-[1220px] mx-auto p-4 sm:p-5">
         <div className="flex items-center justify-between gap-3 mb-4">
           {embedded ? (
-            <button type="button" onClick={onClose} className="inline-flex items-center gap-1 text-[12px] font-semibold text-gray-600 hover:text-gray-900">
+            !bridged && <button type="button" onClick={onClose} className="inline-flex items-center gap-1 text-[12px] font-semibold text-gray-600 hover:text-gray-900">
               <ArrowLeft className="w-4 h-4" /> Back to products
             </button>
           ) : (
@@ -364,16 +385,21 @@ function PaintingEstimator({ embedded = false, embeddedProjectId = null, embedde
             </Link>
           )}
           {project?.updated_date && (<div className="mt-1 text-[10px] text-gray-400">Last saved {new Date(project.updated_date).toLocaleString()}</div>)}
-          <Button onClick={saveProject} disabled={saving || (!embedded && (!project.project_name?.trim() || !project.client_name?.trim()))} className="h-[32px] bg-[#454545] hover:bg-[#353535] text-white text-[12px] font-semibold">
-            <Save className="w-4 h-4 mr-1.5" /> {saving ? "Saving…" : "Save Painting"}
-          </Button>
-          <ModuleActionBar
-            onTemplates={() => setTemplateMode("load")}
-            onSaveAsTemplate={() => setTemplateMode("save")}
-            onSaveAsCopy={embedded ? undefined : handleSaveAsCopy}
-            estimateId={embedded ? undefined : estimateId}
-            saving={saving}
-          />
+          {/* Embedded + bridged: save/templates live in the shared frame header. */}
+          {!bridged && (
+            <Button onClick={saveProject} disabled={saving || (!embedded && (!project.project_name?.trim() || !project.client_name?.trim()))} className="h-[32px] bg-[#454545] hover:bg-[#353535] text-white text-[12px] font-semibold">
+              <Save className="w-4 h-4 mr-1.5" /> {saving ? "Saving…" : "Save Painting"}
+            </Button>
+          )}
+          {!bridged && (
+            <ModuleActionBar
+              onTemplates={() => setTemplateMode("load")}
+              onSaveAsTemplate={() => setTemplateMode("save")}
+              onSaveAsCopy={embedded ? undefined : handleSaveAsCopy}
+              estimateId={embedded ? undefined : estimateId}
+              saving={saving}
+            />
+          )}
         </div>
 
         <div className="flex items-center gap-3 mb-4">
@@ -566,6 +592,10 @@ function PaintingEstimator({ embedded = false, embeddedProjectId = null, embedde
 
           <aside className="space-y-3">
             <section className="bg-white border border-gray-200 rounded-md sticky top-4">
+              {/* Embedded: the frame total replaces the cost summary in Guided
+                  mode; Pro keeps it. The Notes editor below stays in both. */}
+              {(!bridged || isPro) && (
+              <>
               <div className="px-4 py-3 border-b border-gray-200">
                 <div className="text-[12px] font-bold text-gray-800">Cost Summary</div>
                 <div className="text-[10px] text-gray-500">Internal Builder cost before estimate-level markup.</div>
@@ -593,6 +623,8 @@ function PaintingEstimator({ embedded = false, embeddedProjectId = null, embedde
               <div className="px-4 py-3 border-t border-gray-100 text-[10px] text-gray-500">
                 Mixed paint rate: <span className="font-semibold text-gray-700">{Number.isFinite(calculated.liquidPaintRate) ? `${money(calculated.liquidPaintRate)}/sf` : "—"}</span>
               </div>
+              </>
+              )}
               <label className="block px-4 py-3 border-t border-gray-100 text-[11px] text-gray-600">Notes
                 <Textarea value={project.notes || ""} onChange={(e) => patchProject({ notes: e.target.value })} className="mt-1 min-h-[70px] text-[12px]" />
               </label>
