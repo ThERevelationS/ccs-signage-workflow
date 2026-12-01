@@ -224,7 +224,7 @@ export const ESTIMATE_QUEUE_FIELDS = [
   'quote_total', 'total_cost', 'cost_total',
   'quote_issue_date', 'quote_valid_days', 'valid_days',
   'quote_expiration_date', 'quote_expired',
-  'due_date', 'target_install_date', 'priority',
+  'due_date', 'target_install_date', 'priority', 'follow_up_date',
   // People / filters
   'salesperson', 'salesperson_email', 'assigned_to', 'created_by',
   'personal_tags', 'work_order_id',
