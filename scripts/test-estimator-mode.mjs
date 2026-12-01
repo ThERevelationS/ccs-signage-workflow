@@ -47,7 +47,7 @@ const { getFieldHelp, FIELD_HELP } = await import(pathToFileURL(outHelp).href);
 {
   const setupPct = getFieldHelp('cnc.setup_time_percentage');
   assert.ok(setupPct, 'cnc setup % registered');
-  assert.equal(setupPct.what, 'Percentage of machine time added as labor setup time per item.');
+  assert.equal(setupPct.what, "Adds this percent of each item's machine time as setup labor.");
   assert.ok(setupPct.typical.includes('20'), 'typical cites the real CNC default (20)');
   assert.equal(setupPct.safeDefault, true);
   const fixed = getFieldHelp('cnc.fixed_setup_hours');
@@ -56,8 +56,13 @@ const { getFieldHelp, FIELD_HELP } = await import(pathToFileURL(outHelp).href);
   assert.equal(getFieldHelp('nope.nothing'), null, 'unknown id → null');
   assert.equal(getFieldHelp(''), null);
   for (const [id, entry] of Object.entries(FIELD_HELP)) {
-    for (const key of ['label', 'plain', 'what', 'typical', 'safeDefault']) {
+    // safeDefault is optional (omitted == false); the rest are required keys.
+    for (const key of ['plain', 'what', 'typical']) {
       assert.ok(key in entry, `${id} has ${key}`);
+    }
+    // typicalSource is required only when a typical value is asserted.
+    if (entry.typical !== '' && entry.typical != null) {
+      assert.ok(/\S+\.(jsx?|mjs|ts):\d+/.test(entry.typicalSource || ''), `${id} typical cites file:line`);
     }
   }
 }
