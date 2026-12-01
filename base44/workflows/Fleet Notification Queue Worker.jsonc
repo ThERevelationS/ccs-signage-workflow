@@ -1,13 +1,13 @@
 {
   "name": "Fleet Notification Queue Worker",
-  "description": "Processes due Fleet email notifications every 10 minutes. Safe before cutover because FleetSettings.notifications_enabled defaults to false.",
+  "description": "Processes due Fleet email notifications hourly. Safe before cutover because FleetSettings.notifications_enabled defaults to false.",
   "trigger": {
     "condition": null,
     "config": {
       "trigger_type": "scheduled",
       "events": [],
       "schedule_mode": "recurring",
-      "cron_expression": "8,38 * * * *",
+      "cron_expression": "8 * * * *",
       "one_time_date": null,
       "timezone": "UTC",
       "interval_value": null,
