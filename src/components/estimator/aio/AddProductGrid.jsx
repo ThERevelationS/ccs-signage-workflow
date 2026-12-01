@@ -19,6 +19,8 @@ import { ESTIMATOR_MODULES } from "@/components/estimator/moduleRegistry";
 import { listQuickProducts } from "@/components/estimator/products/quickProductService";
 import { listInventoryKits, kitLabel } from "@/components/estimator/products/kitService";
 import { money } from "@/components/estimator/aioPricing";
+import { useEstimatorMode } from "@/components/estimator/experience/useEstimatorMode";
+import { useWorkspacePreferences } from "@/components/layout/WorkspacePreferencesProvider";
 
 const EMPTY_COUNTS = {};
 
@@ -107,8 +109,18 @@ const getMeta = (key) =>
     keywords: "",
   };
 
-export default function AddProductGrid({ counts = EMPTY_COUNTS, onAdd, onAddCustom, onAddQuickProduct, onAddKit, className = "" }) {
-  const [open, setOpen] = useState(false);
+export default function AddProductGrid({ counts = EMPTY_COUNTS, onAdd, onAddCustom, onAddQuickProduct, onAddKit, className = "", open: openProp, onOpenChange, hideTrigger = false, initialFocus }) {
+  const { isGuided } = useEstimatorMode();
+  const { prefs, patchPrefs } = useWorkspacePreferences();
+  // Controlled-open support: an owning empty state (X1-07) can mount this with
+  // hideTrigger and drive the dialog itself; uncontrolled callers keep the
+  // internal trigger state exactly as before.
+  const [internalOpen, setInternalOpen] = useState(false);
+  const open = openProp !== undefined ? openProp : internalOpen;
+  const setOpen = (next) => {
+    if (openProp === undefined) setInternalOpen(next);
+    onOpenChange?.(next);
+  };
   const [query, setQuery] = useState(() => {
     try { return new URLSearchParams(window.location.search).get("q") || ""; } catch { return ""; }
   });
@@ -122,14 +134,27 @@ export default function AddProductGrid({ counts = EMPTY_COUNTS, onAdd, onAddCust
   const [kitsError, setKitsError] = useState("");
   const [actionError, setActionError] = useState("");
   const searchRef = useRef(null);
+  const quickSectionRef = useRef(null);
   const actionRef = useRef(false);
+
+  // Recents (prefs.estimator.recentProducts): last-added modules/quick picks,
+  // newest first. A quick recent resolves against the loaded library; one that
+  // no longer exists is hidden rather than dead-clicked.
+  const recentProducts = Array.isArray(prefs?.estimator?.recentProducts) ? prefs.estimator.recentProducts : [];
+  const pushRecent = (entry) => {
+    const next = [entry, ...recentProducts.filter((p) => !(p.kind === entry.kind && p.key === entry.key))].slice(0, 6);
+    patchPrefs?.({ estimator: { recentProducts: next } });
+  };
 
   useEffect(() => {
     if (!open) {
       setQuery("");
       return;
     }
-    const timer = setTimeout(() => searchRef.current?.focus(), 80);
+    const timer = setTimeout(() => {
+      if (initialFocus === "quick") quickSectionRef.current?.scrollIntoView({ block: "start" });
+      else searchRef.current?.focus();
+    }, 120);
     setQuickLoading(true);
     setQuickError("");
     setActionError("");
@@ -142,7 +167,7 @@ export default function AddProductGrid({ counts = EMPTY_COUNTS, onAdd, onAddCust
       .then((rows) => setKits(rows || []))
       .catch(() => setKitsError("Inventory kits could not be loaded."));
     return () => clearTimeout(timer);
-  }, [open]);
+  }, [open, initialFocus]);
 
   const customMatches = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -190,6 +215,7 @@ export default function AddProductGrid({ counts = EMPTY_COUNTS, onAdd, onAddCust
     setActionError("");
     try {
       await onAdd(mod);
+      pushRecent({ kind: "module", key: mod.key, label: mod.label });
       setOpen(false);
     } catch (error) {
       setActionError(error?.message || "Product could not be added.");
@@ -229,6 +255,7 @@ export default function AddProductGrid({ counts = EMPTY_COUNTS, onAdd, onAddCust
     setActionError("");
     try {
       await onAddQuickProduct?.(quickProduct);
+      pushRecent({ kind: "quick", key: quickProduct.id, label: quickProduct.product_name || "Quick Product" });
       setOpen(false);
     } catch (error) {
       setActionError(error?.message || "Quick Product could not be added.");
@@ -274,8 +301,23 @@ export default function AddProductGrid({ counts = EMPTY_COUNTS, onAdd, onAddCust
 
   const usedCount = ESTIMATOR_MODULES.filter((mod) => Number(counts[mod.key] || 0) > 0).length;
 
+  // Recents resolve to live entries: a module key to its registry module, a
+  // quick id to the loaded library row (absent → hidden, never a dead click).
+  const recentChips = useMemo(() => recentProducts.map((r) => {
+    if (r?.kind === "module") {
+      const mod = ESTIMATOR_MODULES.find((m) => m.key === r.key);
+      return mod ? { ...r, mod } : null;
+    }
+    if (r?.kind === "quick") {
+      const qp = quickProducts.find((p) => p.id === r.key);
+      return qp ? { ...r, qp } : null;
+    }
+    return null;
+  }).filter(Boolean), [recentProducts, quickProducts]);
+
   return (
     <>
+      {!hideTrigger && (
       <button
         type="button"
         onClick={() => setOpen(true)}
@@ -284,6 +326,7 @@ export default function AddProductGrid({ counts = EMPTY_COUNTS, onAdd, onAddCust
         <Plus className="w-3.5 h-3.5 text-lime-300" aria-hidden="true" />
         Add Product
       </button>
+      )}
 
       <Dialog open={open} onOpenChange={(next) => !addingKey && setOpen(next)}>
         <DialogContent className="sm:max-w-[900px] p-0 overflow-hidden gap-0 border-gray-300 shadow-2xl">
@@ -293,9 +336,11 @@ export default function AddProductGrid({ counts = EMPTY_COUNTS, onAdd, onAddCust
                 <PackagePlus className="w-5 h-5" aria-hidden="true" />
               </div>
               <div className="min-w-0">
-                <DialogTitle className="text-[18px] font-bold text-white leading-tight">Find a Product</DialogTitle>
+                <DialogTitle className="text-[18px] font-bold text-white leading-tight">{isGuided ? "What are you selling?" : "Find a Product"}</DialogTitle>
                 <p className="mt-1 text-[11px] text-slate-300 font-normal">
-                  Search by product type, material, process or service. Select a result to build it directly inside this estimate.
+                  {isGuided
+                    ? "Pick the kind of product. You'll fill in the details next."
+                    : "Search by product type, material, process or service. Select a result to build it directly inside this estimate."}
                 </p>
               </div>
             </div>
@@ -330,6 +375,22 @@ export default function AddProductGrid({ counts = EMPTY_COUNTS, onAdd, onAddCust
 
             <div className="p-3 max-h-[520px] overflow-y-auto">
               {actionError && <div role="alert" className="mb-3 rounded border border-red-200 bg-red-50 px-3 py-2 text-[10px] text-red-700">{actionError}</div>}
+              {!query && recentChips.length > 0 && (
+                <div className="mb-3 flex flex-wrap items-center gap-1.5" aria-label="Recently added products">
+                  <span className="text-[9px] font-extrabold tracking-widest text-gray-400">RECENT</span>
+                  {recentChips.map((r) => (
+                    <button
+                      key={`${r.kind}:${r.key}`}
+                      type="button"
+                      disabled={!!addingKey}
+                      onClick={() => (r.kind === "module" ? handleAdd(r.mod) : handleAddQuick(r.qp))}
+                      className="h-[26px] max-w-full truncate rounded-full border border-slate-300 bg-white px-2.5 text-[10px] font-semibold text-slate-700 hover:border-lime-500 hover:bg-lime-50 disabled:opacity-50"
+                    >
+                      {r.label}
+                    </button>
+                  ))}
+                </div>
+              )}
               {quickError && <div role="alert" className="mb-3 rounded border border-amber-200 bg-amber-50 px-3 py-2 text-[10px] text-amber-800"><strong>Quick Products unavailable.</strong> {quickError} Builders and Blank / Custom Product remain available.</div>}
               {!customMatches && results.length === 0 && quickResults.length === 0 && !quickLoading ? (
                 <div className="py-14 px-6 text-center">
@@ -414,7 +475,7 @@ export default function AddProductGrid({ counts = EMPTY_COUNTS, onAdd, onAddCust
                   )}
 
                   {!quickError && (quickLoading || quickResults.length > 0) && (
-                    <div>
+                    <div ref={quickSectionRef}>
                       <div className="text-[9px] font-extrabold tracking-widest text-gray-400 px-1 pb-1.5 flex items-center justify-between">
                         <span>QUICK PRODUCTS</span>
                         <span className="font-medium normal-case tracking-normal">{quickLoading ? "Loading…" : `${quickResults.length} available`}</span>
