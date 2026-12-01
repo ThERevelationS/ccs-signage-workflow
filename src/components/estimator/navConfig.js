@@ -1,21 +1,23 @@
 import { ESTIMATOR_MODULES } from "@/components/estimator/moduleRegistry";
 
 // Top tab bar of the Estimator. Each tab has a landing page and a dropdown of
-// shortcuts into that area.
+// shortcuts into that area. (X1-08 regrouped: Home + Estimates + Customers +
+// Products & Parts; every prior destination is preserved somewhere in the two
+// tab arrays — scripts/test-estimator-home.mjs pins that superset invariant.)
 export const ESTIMATOR_TABS = [
   {
-    label: "Sales Home",
+    label: "Home",
     to: "/SalesHome",
     items: [
+      { label: "My work", to: "/SalesHome" },
       { label: "Notifications & Activity", to: "/SalesHome" },
-      { label: "Estimate Queues", to: "/EstimatorQueues" },
-      { label: "New Estimate", to: "/NewAllInOneEstimate" },
     ],
   },
   {
-    label: "Queues",
+    label: "Estimates",
     to: "/EstimatorQueues",
     items: [
+      { label: "New Estimate", to: "/NewAllInOneEstimate" },
       { label: "All Estimates", to: "/EstimatorQueues" },
       { label: "In Draft", to: "/EstimatorQueues?status=draft" },
       { label: "Awaiting Approval", to: "/EstimatorQueues?status=sent" },
@@ -23,14 +25,13 @@ export const ESTIMATOR_TABS = [
       { label: "Archived", to: "/EstimatorQueues?status=archived" },
       { label: "Cancelled", to: "/EstimatorQueues?status=cancelled" },
       { label: "Sync Issues", to: "/EstimatorQueues?status=sync_issues" },
-      { label: "Design Products", to: "/ProductQueues?queue=design" },
-      { label: "Production Products", to: "/ProductQueues?queue=production" },
-      { label: "Fulfillment Products", to: "/ProductQueues?queue=fulfillment" },
-      { label: "Job Workspace", to: "/JobWorkspace" },
-      { label: "Ops Reports", to: "/OpsReports" },
-      { label: "Reconciliation", to: "/Reconciliation" },
-      { label: "Imports", to: "/Imports" },
-      { label: "CB Migration", to: "/CbMigration" },
+      { label: "Card view", to: "/Estimator" },
+      { label: "Quick Price", to: "/QuickPrice" },
+      { label: "QUICK ESTIMATORS", header: true },
+      ...ESTIMATOR_MODULES.map((m) => ({
+        label: m.label,
+        to: `/QuickPrice?module=${m.key}`,
+      })),
     ],
   },
   {
@@ -47,27 +48,7 @@ export const ESTIMATOR_TABS = [
     ],
   },
   {
-    label: "Quick Price",
-    to: "/QuickPrice",
-    items: [
-      { label: "Full Estimate", to: "/NewAllInOneEstimate" },
-      { label: "QUICK ESTIMATORS", header: true },
-      ...ESTIMATOR_MODULES.map((m) => ({
-        label: m.label,
-        to: `/QuickPrice?module=${m.key}`,
-      })),
-    ],
-  },
-  {
-    label: "Estimates",
-    to: "/Estimator",
-    items: [
-      { label: "All Estimates", to: "/Estimator" },
-      { label: "New Estimate", to: "/NewAllInOneEstimate" },
-    ],
-  },
-  {
-    label: "Products",
+    label: "Products & Parts",
     to: "/EstimatorProducts",
     items: [
       { label: "Product Library", to: "/EstimatorProducts" },
@@ -77,18 +58,34 @@ export const ESTIMATOR_TABS = [
         label: m.label,
         to: `/EstimatorProducts?module=${m.key}`,
       })),
-    ],
-  },
-  {
-    label: "Parts",
-    to: "/EstimatorParts",
-    items: [
+      { label: "PARTS", header: true },
       { label: "Part Library", to: "/EstimatorParts" },
     ],
   },
 ];
 
 export const ESTIMATOR_RIGHT_TABS = [
+  {
+    label: "Tools",
+    to: "/EstimatorTools",
+    items: [
+      { label: "Tools Home", to: "/EstimatorTools" },
+      { label: "Walk-in Sale", to: "/WalkIn" },
+      { label: "Sales Pipeline", to: "/SalesPipeline" },
+      { label: "Main Workflow", to: "/MainWorkflow" },
+      { label: "Reports", to: "/FeatureReports" },
+      { label: "WORK QUEUES", header: true },
+      { label: "Design Products", to: "/ProductQueues?queue=design" },
+      { label: "Production Products", to: "/ProductQueues?queue=production" },
+      { label: "Fulfillment Products", to: "/ProductQueues?queue=fulfillment" },
+      { label: "Job Workspace", to: "/JobWorkspace" },
+      { label: "ADMIN", header: true },
+      { label: "Ops Reports", to: "/OpsReports" },
+      { label: "Reconciliation", to: "/Reconciliation" },
+      { label: "Imports", to: "/Imports" },
+      { label: "CB Migration", to: "/CbMigration" },
+    ],
+  },
   {
     label: "Settings",
     to: "/EstimatorSettings",
@@ -108,18 +105,6 @@ export const ESTIMATOR_RIGHT_TABS = [
       { label: "Vinyl Settings", to: "/VinylSettings" },
       { label: "Admin Settings", to: "/AdminSettings" },
       { label: "My Info", to: "/UserSettings" },
-    ],
-  },
-  {
-    label: "Tools",
-    to: "/EstimatorTools",
-    items: [
-      { label: "Tools Home", to: "/EstimatorTools" },
-      { label: "Quick Price", to: "/QuickPrice" },
-      { label: "Walk-in Sale", to: "/WalkIn" },
-      { label: "Main Workflow", to: "/MainWorkflow" },
-      { label: "Sales Pipeline", to: "/SalesPipeline" },
-      { label: "Reports", to: "/FeatureReports" },
     ],
   },
 ];
