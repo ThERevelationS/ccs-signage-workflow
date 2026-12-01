@@ -1,4 +1,5 @@
 import { format } from "date-fns";
+import { EstimatorModeToggle } from "@/components/estimator/experience/EstimatorMode";
 
 export default function EstimatorBrandBar() {
   return (
@@ -13,6 +14,7 @@ export default function EstimatorBrandBar() {
         </span>
       </div>
       <div className="flex items-center gap-3 text-[11px] text-gray-500 flex-shrink-0">
+        <EstimatorModeToggle />
         <span className="hidden sm:inline">{format(new Date(), "MMMM d, yyyy")}</span>
         <span className="font-bold text-red-600 tracking-wide">SALES MODULE</span>
       </div>
