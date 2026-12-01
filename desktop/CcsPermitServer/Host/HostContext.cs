@@ -22,6 +22,7 @@ internal sealed class HostContext : ApplicationContext
     private readonly ToolStripMenuItem _pauseItem;
     private readonly ToolStripMenuItem _resumeItem;
     private readonly ToolStripMenuItem _stopItem;
+    private readonly ToolStripMenuItem _restartItem;
     private readonly ToolStripMenuItem _verificationItem;
     private readonly string _pipeName;
     private readonly CancellationTokenSource _pipeStop = new();
@@ -36,6 +37,7 @@ internal sealed class HostContext : ApplicationContext
     private DateTime? _watchdogKilledAt;
     private int _restartIndex;
     private int _polling;
+    private int _restarting;
     private bool _online;
     private bool _watchdogTriggered;
     private bool _awake;
@@ -46,7 +48,7 @@ internal sealed class HostContext : ApplicationContext
     [DllImport("kernel32.dll")]
     private static extern uint SetThreadExecutionState(uint flags);
 
-    public HostContext(string pipeName)
+    public HostContext(string pipeName, bool restartOnStartup = false)
     {
         _pipeName = pipeName;
         _settings.Save();
@@ -58,6 +60,7 @@ internal sealed class HostContext : ApplicationContext
         _pauseItem = new ToolStripMenuItem("Pause");
         _resumeItem = new ToolStripMenuItem("Resume");
         _stopItem = new ToolStripMenuItem("Stop workers");
+        _restartItem = new ToolStripMenuItem("Restart server");
         _verificationItem = new ToolStripMenuItem("Verification mode") { CheckOnClick = false };
         var openApp = new ToolStripMenuItem("Open CCS Permit Server");
         var exit = new ToolStripMenuItem("Exit host (server keeps running)");
@@ -68,6 +71,7 @@ internal sealed class HostContext : ApplicationContext
         menu.Items.Add(_pauseItem);
         menu.Items.Add(_resumeItem);
         menu.Items.Add(_stopItem);
+        menu.Items.Add(_restartItem);
         menu.Items.Add(_verificationItem);
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add(exit);
@@ -80,6 +84,7 @@ internal sealed class HostContext : ApplicationContext
         _pauseItem.Click += async (_, _) => await RunActionAsync("Pause", _api.PauseAsync);
         _resumeItem.Click += async (_, _) => await RunActionAsync("Resume", _api.ResumeAsync);
         _stopItem.Click += async (_, _) => await RunActionAsync("Stop", _api.StopAsync);
+        _restartItem.Click += async (_, _) => await RestartControllerAsync();
         _verificationItem.Click += async (_, _) =>
         {
             try
@@ -108,6 +113,7 @@ internal sealed class HostContext : ApplicationContext
         _timer.Start();
         _ = PipeLoopAsync(_pipeStop.Token);
         _ = PollAsync();
+        if (restartOnStartup) _ = RestartControllerAsync();
     }
 
     private static Icon LoadIcon()
@@ -317,7 +323,10 @@ internal sealed class HostContext : ApplicationContext
             var pid = value.GetInt32();
             if (!doc.RootElement.TryGetProperty("at", out var at) || !DateTime.TryParse(at.GetString(), out var lockedAt)) return null;
             var process = Process.GetProcessById(pid);
-            if (process.HasExited || !process.ProcessName.Equals("node", StringComparison.OrdinalIgnoreCase))
+            var executableName = Path.GetFileName(process.MainModule?.FileName);
+            if (process.HasExited ||
+                !string.Equals(executableName, "node.exe", StringComparison.OrdinalIgnoreCase) &&
+                !string.Equals(executableName, "CCS Permit Worker.exe", StringComparison.OrdinalIgnoreCase))
             {
                 process.Dispose();
                 return null;
@@ -351,6 +360,91 @@ internal sealed class HostContext : ApplicationContext
             File.AppendAllText(Path.Combine(directory, "host.log"), $"{DateTime.UtcNow:O} {message}{Environment.NewLine}");
         }
         catch { }
+    }
+
+    private async Task RestartControllerAsync()
+    {
+        if (Interlocked.Exchange(ref _restarting, 1) != 0 || _disposed) return;
+        try
+        {
+            Notify("CCS Permit Server", "Restarting permit server…");
+            LogHost("Restart requested.");
+            string? priorState = null;
+            try { priorState = (await _api.GetStatusAsync()).State; }
+            catch (Exception ex) { LogHost($"Restart: could not read prior state: {ex.Message}"); }
+
+            try { await _api.StopAsync(); }
+            catch (Exception ex) { LogHost($"Restart: /stop request failed: {ex.Message}"); }
+
+            var stoppedDeadline = DateTime.UtcNow.AddSeconds(90);
+            while (DateTime.UtcNow < stoppedDeadline)
+            {
+                ControllerStatus? status = null;
+                try { status = await _api.GetStatusAsync(); }
+                catch { break; }
+                if (!(status.Workers ?? []).Any(worker => worker.Alive && !string.Equals(worker.Group, "dashboard", StringComparison.OrdinalIgnoreCase)))
+                    break;
+                await Task.Delay(2000);
+            }
+
+            using (var controller = GetLockedController())
+            {
+                if (controller is not null)
+                {
+                    LogHost($"Restart: killing controller process tree pid {controller.Id}.");
+                    try
+                    {
+                        using var taskkill = Process.Start(new ProcessStartInfo("taskkill", $"/PID {controller.Id} /T /F")
+                        {
+                            UseShellExecute = false,
+                            CreateNoWindow = true,
+                        });
+                        taskkill?.WaitForExit(15000);
+                    }
+                    catch (Exception ex) { LogHost($"Restart: taskkill failed for pid {controller.Id}: {ex.Message}"); }
+                    var exitDeadline = DateTime.UtcNow.AddSeconds(15);
+                    while (!controller.HasExited && DateTime.UtcNow < exitDeadline) await Task.Delay(500);
+                    if (!controller.HasExited) LogHost($"Restart: controller pid {controller.Id} did not exit within 15s.");
+                }
+            }
+            if (IsLockProcessAlive())
+            {
+                LogHost("Restart aborted: the locked controller is still alive.");
+                Notify("Permit server restart failed", "The existing controller is still running; check host.log before retrying.");
+                return;
+            }
+
+            _restartPaused = false;
+            _restartTimes.Clear();
+            _restartIndex = 0;
+            _restartAt = null;
+            _apiUnresponsiveSince = null;
+            _online = false;
+            await StartControllerAsync(supervisedRestart: false, force: true);
+
+            var healthDeadline = DateTime.UtcNow.AddSeconds(60);
+            var healthy = false;
+            while (DateTime.UtcNow < healthDeadline)
+            {
+                try { await _api.GetHealthAsync(); healthy = true; break; }
+                catch { await Task.Delay(2000); }
+            }
+            if (!healthy)
+            {
+                LogHost("Restart: controller did not answer /health within 60s.");
+                Notify("Permit server restart failed", "The controller did not come back within a minute. Check permit-server.err.log.");
+                return;
+            }
+            if (priorState == "running")
+            {
+                try { await _api.StartAsync(); }
+                catch (Exception ex) { LogHost($"Restart: /start request failed: {ex.Message}"); }
+            }
+            LogHost("Restart: controller restarted.");
+            Notify("CCS Permit Server", "Permit server restarted.");
+            await PollAsync();
+        }
+        finally { Interlocked.Exchange(ref _restarting, 0); }
     }
 
     private async Task StartControllerAsync(bool supervisedRestart, bool force = false)
@@ -389,16 +483,26 @@ internal sealed class HostContext : ApplicationContext
         {
             var audit = Path.Combine(repo, ".audit-work");
             Directory.CreateDirectory(audit);
+            var runtime = WorkerRuntimeManager.Ensure(_settings.NodePath);
+            if (runtime.Warning is null)
+                LogHost($"Using named worker runtime {runtime.ExecutablePath} ({runtime.Version}, {runtime.Size} bytes). The copied executable is no longer Authenticode-signed; expected after its version-resource update.");
+            else
+            {
+                LogHost($"Named worker runtime unavailable: {runtime.Warning}");
+                Notify("Named worker runtime unavailable", runtime.Warning);
+            }
             var psi = new ProcessStartInfo
             {
                 FileName = "cmd.exe",
-                Arguments = $"/d /s /c \"\"{_settings.NodePath}\" \"scripts/permit-server.mjs\" >> \".audit-work\\permit-server.out.log\" 2>> \".audit-work\\permit-server.err.log\"\"",
+                Arguments = $"/d /s /c \"\"{runtime.ExecutablePath}\" \"scripts/permit-server.mjs\" >> \".audit-work\\permit-server.out.log\" 2>> \".audit-work\\permit-server.err.log\"\"",
                 WorkingDirectory = repo,
                 UseShellExecute = false,
                 CreateNoWindow = true,
                 WindowStyle = ProcessWindowStyle.Hidden,
             };
             psi.Environment["PERMIT_AUTO_LOGIN"] = "1";
+            psi.Environment["PERMIT_WORKER_RUNTIME_PATH"] = runtime.ExecutablePath;
+            psi.Environment["PERMIT_WORKER_RUNTIME_WARNING"] = runtime.Warning ?? "";
             var process = new Process { StartInfo = psi, EnableRaisingEvents = true };
             process.Exited += (_, _) =>
             {
@@ -446,6 +550,7 @@ internal sealed class HostContext : ApplicationContext
                 using var reader = new StreamReader(pipe, Encoding.UTF8, leaveOpen: true);
                 var message = await reader.ReadLineAsync();
                 if (message == "ENSURE") _ = StartControllerAsync(supervisedRestart: false, force: true);
+                else if (message == "RESTART") _ = RestartControllerAsync();
             }
             catch (ObjectDisposedException) { return; }
             catch (OperationCanceledException) { return; }

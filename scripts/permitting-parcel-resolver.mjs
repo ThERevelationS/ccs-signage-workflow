@@ -349,7 +349,7 @@ const normJ = (s) => String(s || '').toLowerCase().replace(/\s+(city|village|tow
 
 function resolve(address, pick, county, state) {
   // the battle-tested rule writer — handles dedupe + entity write + event
-  const out = execFileSync('node', [
+  const out = execFileSync(process.execPath, [
     'scripts/permitting-review-resolve.mjs', '--address', address, '--pick', pick,
     '--county', `${county} County`, '--state', state || 'OH', '--scope', 'address',
   ], { encoding: 'utf8', timeout: 120000, windowsHide: true });

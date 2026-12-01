@@ -13,16 +13,17 @@ internal static class Program
     [STAThread]
     private static void Main(string[] args)
     {
+        var restart = args.Contains("--restart", StringComparer.OrdinalIgnoreCase);
         using var mutex = new Mutex(initiallyOwned: true, MutexName, out var created);
         if (!created)
         {
-            SignalExistingHost(args.Contains("--ensure", StringComparer.OrdinalIgnoreCase) ? "ENSURE" : "PING");
+            SignalExistingHost(restart ? "RESTART" : args.Contains("--ensure", StringComparer.OrdinalIgnoreCase) ? "ENSURE" : "PING");
             return;
         }
 
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
-        Application.Run(new HostContext(PipeName));
+        Application.Run(new HostContext(PipeName, restartOnStartup: restart));
     }
 
     private static void SignalExistingHost(string message)

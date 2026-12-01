@@ -11,7 +11,9 @@ public sealed record HealthResponse(
     string? State,
     [property: JsonPropertyName("event_loop_lag_ms")] EventLoopLag? EventLoopLagMs = null,
     [property: JsonPropertyName("aggregates_age_ms")] double? AggregatesAgeMs = null,
-    [property: JsonPropertyName("aggregates_stale")] bool? AggregatesStale = null);
+    [property: JsonPropertyName("aggregates_stale")] bool? AggregatesStale = null,
+    [property: JsonPropertyName("worker_runtime_path")] string? WorkerRuntimePath = null,
+    [property: JsonPropertyName("worker_runtime_warning")] string? WorkerRuntimeWarning = null);
 
 public sealed record ControllerStatus(
     string? State,
@@ -117,7 +119,33 @@ public sealed record CoverageCounts(int? Jurisdictions, int? Offices, int? Verif
 public sealed record CoverageUpdate(string Area, bool Enabled);
 
 public sealed record EventsResponse(ServerEvent[] Events, int Limit, bool Truncated);
-public sealed record ServerEvent(long? T, string? Worker, string? Stage, bool? Ok, string? Detail, string? Address);
+public sealed record ProcessesResponse(ProcessInfo[] Processes, ProcessTotals? Totals, double? ProcessesAgeMs);
+public sealed record ProcessInfo(
+    int Pid,
+    int ParentPid,
+    string Name,
+    string Image,
+    double CpuPercent,
+    long WorkingSetBytes,
+    long PrivateBytes,
+    string? Started,
+    string? Status);
+public sealed record ProcessTotals(int ProcessCount, long WorkingSetBytes, long PrivateBytes, double CpuPercent);
+public sealed record ServerEvent(JsonElement? T, string? Worker, string? Stage, bool? Ok, string? Detail, string? Address);
+
+public static class EventTimes
+{
+    public static DateTimeOffset? EventTime(JsonElement? value)
+    {
+        if (value is not JsonElement element) return null;
+        if (element.ValueKind == JsonValueKind.Number && element.TryGetInt64(out var milliseconds))
+            return DateTimeOffset.FromUnixTimeMilliseconds(milliseconds);
+        if (element.ValueKind == JsonValueKind.String &&
+            DateTimeOffset.TryParse(element.GetString(), null, System.Globalization.DateTimeStyles.RoundtripKind, out var parsed))
+            return parsed;
+        return null;
+    }
+}
 
 public sealed record LimitsUpdate(double? ReserveGb, double? FleetBudgetGb);
 public sealed record LimitsResponse(bool Ok, MemoryLimits? Limits);

@@ -2,7 +2,7 @@
 // tests. Priority under memory pressure: researchers are cut FIRST, then
 // ai-extractor sessions, then ai-auditor sessions — the audit worker itself
 // is only paused at emergency level alongside other non-flusher workers.
-export const AI_SESSION_MAX = 8;
+export const AI_SESSION_MAX = 20;
 
 // Ordered cut plan for a memory deficit. Returns how many to remove from
 // each lane, in priority order. `remaining` = deficit a full cut can't cover
@@ -30,7 +30,7 @@ export function growSession({ current, max = AI_SESSION_MAX, freeBytes, reserveB
   return current + 1;
 }
 
-// Resolve the session target: manual pins to the setting (1–8); auto uses
+// Resolve the session target: manual pins to the setting (1–20); auto uses
 // the grown/culled value the guard computed — 0 parks the lane under
 // pressure until the guard grows it back.
 export function resolveTarget({ mode = 'auto', manual = 1, auto = 1 }) {

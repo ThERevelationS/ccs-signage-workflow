@@ -109,7 +109,7 @@ const spawnRetry = () => {
   const targets = queue.slice(); writeQueue([]); queue = []; inQueue.clear();
   const tmp = '.retry-pass.json';
   try { writeFileSync(tmp, JSON.stringify(targets)); } catch { return; }
-  const child = spawn('node', ['scripts/permitting-address-validation.mjs', '--file', tmp, '--limit', String(targets.length), '--workers', '1', '--json', '.validation-retry-pass.json', '--events', EVENTS], { detached: true, windowsHide: true, stdio: ['ignore', openSync('.watchdog-retry.log', 'a'), openSync('.watchdog-retry.log', 'a')], env: { ...process.env } });
+  const child = spawn(process.execPath, ['scripts/permitting-address-validation.mjs', '--file', tmp, '--limit', String(targets.length), '--workers', '1', '--json', '.validation-retry-pass.json', '--events', EVENTS], { detached: true, windowsHide: true, stdio: ['ignore', openSync('.watchdog-retry.log', 'a'), openSync('.watchdog-retry.log', 'a')], env: { ...process.env } });
   child.unref();
   spawned++;
   emit('watchdog_retry_launch', `launched 1-worker retry pass on ${targets.length} failed address(es) (validation procs seen: ${lastCount})`);

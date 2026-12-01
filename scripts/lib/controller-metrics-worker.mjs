@@ -1,8 +1,10 @@
 import { execFile as execFileCb } from 'node:child_process';
 import { closeSync, existsSync, fstatSync, openSync, readFileSync, readSync, readdirSync, statSync } from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { parentPort, workerData } from 'node:worker_threads';
 import { promisify } from 'node:util';
+import { buildProcessSnapshot } from './process-snapshot.mjs';
 
 const execFile = promisify(execFileCb);
 
@@ -62,30 +64,24 @@ function parseEventTail(file) {
   return [...events.entries()];
 }
 
-function parseImageRss(text, image, map) {
-  for (const line of text.split(/\r?\n/)) {
-    const match = line.match(new RegExp(`^"${image}","(\\d+)","[^"]*","\\d+","([\\d,]+) K"`));
-    if (match) {
-      const pid = Number(match[1]);
-      map.push([image === 'node.exe' ? pid : -pid, Number(match[2].replace(/,/g, '')) * 1024]);
-    }
-  }
-}
-
-async function readRss() {
-  const map = [];
-  const results = await Promise.all(['node.exe', 'devin.exe'].map(async (image) => {
-    try {
-      const { stdout } = await execFile('tasklist', ['/FO', 'CSV', '/NH', '/FI', `IMAGENAME eq ${image}`], { encoding: 'utf8', timeout: 8000, maxBuffer: 1024 * 1024 });
-      parseImageRss(stdout, image, map);
-    } catch {}
-  }));
-  void results;
-  return map;
+async function readProcessTable() {
+  const command = "$ErrorActionPreference='Stop'; Get-WmiObject Win32_Process | Select-Object ProcessId,ParentProcessId,Name,ExecutablePath,CommandLine,@{Name='CreationDate';Expression={if($_.CreationDate){[System.Management.ManagementDateTimeConverter]::ToDateTime($_.CreationDate).ToUniversalTime().ToString('o')}else{$null}}},WorkingSetSize,PrivatePageCount,KernelModeTime,UserModeTime | ConvertTo-Json -Compress -Depth 2";
+  const { stdout } = await execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', command], {
+    encoding: 'utf8',
+    windowsHide: true,
+    timeout: 10000,
+    maxBuffer: 64 * 1024 * 1024,
+  });
+  const value = JSON.parse(stdout);
+  const rows = Array.isArray(value) ? value : [value];
+  return rows.map((row) => {
+    const match = String(row.CreationDate || '').match(/^\/Date\((\d+)(?:[+-]\d+)?\)\/$/);
+    return match ? { ...row, CreationDate: new Date(Number(match[1])).toISOString() } : row;
+  });
 }
 
 if (parentPort) {
-  const { auditDir, eventsFile, heartbeatDir, workerNames } = workerData;
+  const { auditDir, eventsFile, heartbeatDir, workerNames, controllerPid } = workerData;
   const mirrorFile = path.join(auditDir, 'mirrors', 'localities.json');
   const cacheFiles = {
     verificationProgress: path.join(auditDir, 'verification-ledger.json'),
@@ -95,7 +91,8 @@ if (parentPort) {
     modelCache: path.join(auditDir, 'devin-models.json'),
     targets: path.join(auditDir, 'research-targets.json'),
   };
-  const state = { signatures: {}, refreshAt: 0, metrics: { at: 0, coverageCounts: {}, auditCoverage: { done: 0, total: 0 }, heartbeats: {}, sessionHeartbeats: [], rssByPid: [], tailEvents: [], aiAuditReverts: [], pendingResearchBoost: 0 } };
+  const state = { signatures: {}, refreshAt: 0, metrics: { at: 0, coverageCounts: {}, auditCoverage: { done: 0, total: 0 }, heartbeats: {}, sessionHeartbeats: [], rssByPid: [], processes: [], processTotals: {}, processesAt: 0, tailEvents: [], aiAuditReverts: [], pendingResearchBoost: 0 } };
+  let previousProcessCpu = new Map();
   let running = false;
 
   async function refresh() {
@@ -164,7 +161,32 @@ if (parentPort) {
         const done = new Set(readTail(doneFile, 4 * 1024 * 1024).split('\n').filter(Boolean).flatMap((line) => { try { return [JSON.parse(line).bid]; } catch { return []; } }));
         metrics.pendingResearchBoost = readTail(boostFile, 8 * 1024 * 1024).split('\n').filter(Boolean).flatMap((line) => { try { return [JSON.parse(line)]; } catch { return []; } }).filter((item) => item.bid && !done.has(item.bid)).length;
       }
-      metrics.rssByPid = workerData.sampleRss === false ? [] : await readRss();
+      if (workerData.sampleRss !== false) {
+        try {
+          const processTable = await readProcessTable();
+          const processSnapshot = buildProcessSnapshot(processTable, {
+            controllerPid: controllerPid || process.pid,
+            heartbeats,
+            previousCpu: previousProcessCpu,
+            now: Date.now(),
+            cpuCount: os.cpus().length,
+          });
+          previousProcessCpu = processSnapshot.nextCpu;
+          metrics.processes = processSnapshot.rows;
+          metrics.processTotals = processSnapshot.totals;
+          metrics.processesAt = Date.now();
+          metrics.rssByPid = processTable.flatMap((row) => {
+            const pid = Number(row.ProcessId);
+            const name = String(row.Name || '').toLowerCase();
+            const bytes = Number(row.WorkingSetSize) || 0;
+            if (name === 'devin.exe') return [[-pid, bytes]];
+            if (name === 'node.exe' || name === 'ccs permit worker.exe') return [[pid, bytes]];
+            return [];
+          });
+        } catch (error) {
+          metrics.processError = String(error?.message || error);
+        }
+      }
       metrics.at = Date.now();
       state.metrics = metrics;
       parentPort.postMessage(metrics);
@@ -176,5 +198,5 @@ if (parentPort) {
   }
 
   void refresh();
-  setInterval(refresh, 2000);
+  setInterval(refresh, 1000);
 }

@@ -151,7 +151,7 @@ const quietPassAt = new Map(); // `key|idx` -> ts of last --once spawn
 
 function respawnOnce(entry, idx) {
   const args = [...(typeof entry.args === 'function' ? entry.args(idx) : entry.args), '--once'];
-  const child = spawn('node', args, { detached: true, stdio: 'ignore', windowsHide: true });
+  const child = spawn(process.execPath, args, { detached: true, stdio: 'ignore', windowsHide: true });
   child.unref();
   const spawns = readSpawns();
   spawns[`${entry.key}|${idx}|once`] = child.pid;
@@ -162,7 +162,7 @@ function respawnOnce(entry, idx) {
 
 function respawn(entry, idx) {
   const args = typeof entry.args === 'function' ? entry.args(idx) : entry.args;
-  const child = spawn('node', args, { detached: true, stdio: 'ignore', windowsHide: true });
+  const child = spawn(process.execPath, args, { detached: true, stdio: 'ignore', windowsHide: true });
   child.unref();
   const spawns = readSpawns();
   spawns[`${entry.key}|${idx}`] = child.pid;

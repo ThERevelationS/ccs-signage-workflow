@@ -34,6 +34,9 @@ public sealed class ApiClient : IDisposable
     public Task<HealthResponse> GetHealthAsync(CancellationToken cancellationToken = default) =>
         GetAsync<HealthResponse>("health", cancellationToken);
 
+    public Task<ProcessesResponse> GetProcessesAsync(CancellationToken cancellationToken = default) =>
+        GetAsync<ProcessesResponse>("processes", cancellationToken);
+
     public Task<ModelCatalog> GetModelsAsync(CancellationToken cancellationToken = default) =>
         GetAsync<ModelCatalog>("models", cancellationToken);
 

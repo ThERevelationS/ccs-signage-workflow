@@ -86,6 +86,9 @@ let backgroundMetrics = {
   heartbeats: {},
   sessionHeartbeats: [],
   rssByPid: new Map(),
+  processes: [],
+  processTotals: { process_count: 0, working_set_bytes: 0, private_bytes: 0, cpu_percent: 0 },
+  processesAt: 0,
   tailEvents: new Map(),
   aiAuditReverts: [],
   pendingResearchBoost: 0,
@@ -1287,7 +1290,7 @@ function restartAcpWorkers() {
 function startControllerMetrics() {
   metricsWorkerRuntime = new RestartableWorker(
     () => new Worker(new URL('./lib/controller-metrics-worker.mjs', import.meta.url), {
-      workerData: { auditDir: AUDIT, eventsFile: EVENTS, heartbeatDir: HEARTBEAT_DIR, workerNames: CATALOG.map((worker) => worker.name) },
+      workerData: { auditDir: AUDIT, eventsFile: EVENTS, heartbeatDir: HEARTBEAT_DIR, workerNames: CATALOG.map((worker) => worker.name), controllerPid: process.pid },
     }),
     {
       onMessage: (metrics) => {
@@ -1334,6 +1337,13 @@ const server = http.createServer(async (req, res) => {
       event_loop_lag_ms: eventLoopLagJSON(),
       aggregates_age_ms: aggregateAgeMs(),
       aggregates_stale: aggregatesStale(),
+      worker_runtime_path: process.env.PERMIT_WORKER_RUNTIME_PATH || process.execPath,
+      worker_runtime_warning: process.env.PERMIT_WORKER_RUNTIME_WARNING || null,
+    });
+    if (req.method === 'GET' && url.pathname === '/processes') return json(res, 200, {
+      processes: backgroundMetrics.processes || [],
+      totals: backgroundMetrics.processTotals || { process_count: 0, working_set_bytes: 0, private_bytes: 0, cpu_percent: 0 },
+      processes_age_ms: backgroundMetrics.processesAt ? Math.max(0, Date.now() - backgroundMetrics.processesAt) : null,
     });
     if (req.method === 'GET' && url.pathname === '/events') {
       const parsed = Number(url.searchParams.get('limit') || 200);
@@ -1398,7 +1408,7 @@ const server = http.createServer(async (req, res) => {
         const s = { ...(cur.ai_audit_settings || {}) };
         if (body.demote_cap_hr != null) { const v = Math.floor(Number(body.demote_cap_hr)); if (!Number.isFinite(v) || v < 1 || v > 500) return json(res, 400, { error: 'demote_cap_hr must be 1..500' }); s.demote_cap_hr = v; }
         if (body.breaker_pct != null) { const v = Number(body.breaker_pct); if (!Number.isFinite(v) || v < 1 || v > 50) return json(res, 400, { error: 'breaker_pct must be 1..50' }); s.breaker_pct = v; }
-        if (body.sessions != null) { const v = Math.floor(Number(body.sessions)); if (!Number.isFinite(v) || v < 1 || v > 8) return json(res, 400, { error: 'sessions must be 1..8' }); s.sessions = v; }
+        if (body.sessions != null) { const v = Math.floor(Number(body.sessions)); if (!Number.isFinite(v) || v < 1 || v > 20) return json(res, 400, { error: 'sessions must be 1..20' }); s.sessions = v; }
         if (body.sessions_mode != null) { if (!['auto', 'manual'].includes(body.sessions_mode)) return json(res, 400, { error: 'sessions_mode must be auto|manual' }); s.sessions_mode = body.sessions_mode; }
         control = writeControl({ ai_audit_settings: s }, 'api');
         return json(res, 200, { ok: true, ai_audit_settings: s });
@@ -1406,7 +1416,7 @@ const server = http.createServer(async (req, res) => {
       if (url.pathname === '/extract/settings') {
         const cur = { ...DEFAULT_CONTROL, ...readJSON(CONTROL_FILE, {}) };
         const s = { ...(cur.ai_extract_settings || {}) };
-        if (body.sessions != null) { const v = Math.floor(Number(body.sessions)); if (!Number.isFinite(v) || v < 1 || v > 8) return json(res, 400, { error: 'sessions must be 1..8' }); s.sessions = v; }
+        if (body.sessions != null) { const v = Math.floor(Number(body.sessions)); if (!Number.isFinite(v) || v < 1 || v > 20) return json(res, 400, { error: 'sessions must be 1..20' }); s.sessions = v; }
         if (body.sessions_mode != null) { if (!['auto', 'manual'].includes(body.sessions_mode)) return json(res, 400, { error: 'sessions_mode must be auto|manual' }); s.sessions_mode = body.sessions_mode; }
         control = writeControl({ ai_extract_settings: s }, 'api');
         return json(res, 200, { ok: true, ai_extract_settings: s });

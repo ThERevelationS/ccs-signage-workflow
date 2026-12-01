@@ -18,6 +18,7 @@ import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, unlinkSync, writeFileSync, openSync } from 'node:fs';
 import { join } from 'node:path';
 import { readControl, CONTROL_FILE } from './server-control.mjs';
+import { modelVariant, resolveConfigModel } from './model-variant.mjs';
 
 const DEVIN_EXE = process.env.DEVIN_EXE || 'C:/Users/BrettHeinlein/AppData/Local/Programs/Devin/resources/app/extensions/windsurf/devin/bin/devin.exe';
 const CREDS = 'C:/Users/BrettHeinlein/AppData/Roaming/devin/credentials.toml';
@@ -199,20 +200,32 @@ class AcpWorker {
         || sn?.result?.configOptions?.modelId
         || (Array.isArray(sn?.result?.models) ? sn.result.models.find((m) => m.current || m.selected)?.modelId : null)
         || requested;
-      this.resolvedModel = selectedModel || legacyModel;
+      const modelResolution = resolveConfigModel({ requested, configOptions, fallbackModel: legacyModel });
+      const resolvedModel = modelResolution.resolvedModel || selectedModel || legacyModel;
+      const thoughtLevel = modelResolution.thoughtLevel;
+      const speed = modelResolution.speed;
       const modelChoices = modelOption?.options || modelOption?.values || [];
-      this.model_name = modelChoices.find((option) => option?.value === this.resolvedModel || option?.id === this.resolvedModel)?.name
+      const choiceName = modelChoices.find((option) => option?.value === resolvedModel || option?.id === resolvedModel)?.name
         || sn?.result?.modelName || sn?.result?.model_name || null;
-      if (this.resolvedModel !== requested) {
+      if (!modelResolution.matches) {
+        this.resolvedModel = modelResolution.effectiveModel;
+        this.model_name = choiceName;
         modelMismatchUntil.set(requested, Date.now() + 5 * 60 * 1000);
-        emit({ stage: 'devin_model_mismatch', ok: false, detail: `requested '${requested}' but session resolved '${this.resolvedModel}'${this.model_name ? ` (${this.model_name})` : ''}; retrying after 5 minutes` });
+        emit({ stage: 'devin_model_mismatch', ok: false, detail: `requested '${requested}' but session resolved '${modelResolution.effectiveModel}' (thought_level ${thoughtLevel}, speed ${speed})${this.model_name ? ` — ${this.model_name}` : ''}; retrying after 5 minutes` });
         const mismatched = this.child;
         this.child = null;
         this.sessionId = null;
         try { mismatched?.kill('SIGKILL'); } catch {}
         return false;
       }
-      emit({ stage: 'devin_session', ok: true, detail: `acp session ${this.sessionId} — model ${this.resolvedModel}${this.model_name ? ` (${this.model_name})` : ''}` });
+      this.resolvedModel = modelResolution.effectiveModel;
+      const requestedEffort = modelVariant(requested).effort;
+      this.model_name = choiceName && resolvedModel !== requested && requestedEffort
+        ? (/(?:low|medium|high|xhigh|max)$/i.test(choiceName)
+          ? choiceName.replace(/(?:low|medium|high|xhigh|max)$/i, requestedEffort[0].toUpperCase() + requestedEffort.slice(1))
+          : `${choiceName} ${requestedEffort[0].toUpperCase()}${requestedEffort.slice(1)}`)
+        : choiceName;
+      emit({ stage: 'devin_session', ok: true, detail: `acp session ${this.sessionId} — model ${requested}${thoughtLevel ? ` (thought_level ${thoughtLevel})` : ''}` });
       // ask mode: text-only replies — no tool detours during extraction
       await this.send('session/set_mode', { sessionId: this.sessionId, modeId: 'ask' }).catch(() => {});
       return true;
@@ -240,7 +253,7 @@ class AcpWorker {
 }
 
 // Session pool grows on demand — the controller's guard scales the target
-// (1–8) with memory/commit/CPU gates, exactly like researcher scaling.
+// (1–20) with memory/commit/CPU gates, exactly like researcher scaling.
 // Culling is newest-first; a busy session finishes its batch, then drops.
 const workers = [];
 const unitOwner = new Map(); // unit id → session index that produced its out file

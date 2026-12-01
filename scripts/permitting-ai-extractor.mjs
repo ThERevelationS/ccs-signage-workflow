@@ -121,7 +121,7 @@ async function main() {
   do {
     await waitWhilePaused(WORKER, { item: 'extract queue' });
     if (readControl().ai_extract === false) { heartbeat(WORKER, 'idle', 'ai_extract off — regex-only'); saveStats(); await sleep(30000); if (ONCE) return; continue; }
-    // Session count: manual pins 1–8; auto follows the guard's target file.
+    // Session count: manual pins 1–20; auto follows the guard's target file.
     const ctrl = readControl();
     const xset = ctrl.ai_extract_settings || {};
     setSessionTarget(resolveTarget({ mode: xset.sessions_mode || 'auto', manual: xset.sessions ?? 2, auto: readJSON('.audit-work/ai-session-targets.json', {}).extract ?? 2 }));

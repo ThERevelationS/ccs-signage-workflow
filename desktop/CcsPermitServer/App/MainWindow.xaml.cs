@@ -2,6 +2,7 @@ using System.Collections;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.IO.Pipes;
 using System.Text;
@@ -47,6 +48,8 @@ public partial class MainWindow : Window
     private ModelCatalog? _models;
     private CoverageResponse? _coverage;
     private EventsResponse? _events;
+    private HealthResponse? _health;
+    private DateTime _lastProcessesRefresh;
     private WorkerStatus? _selectedWorker;
     private ModelFamily? _selectedFamily;
     private ModelInfo? _selectedModel;
@@ -108,12 +111,26 @@ public partial class MainWindow : Window
     private void BuildOverview()
     {
         _overviewCards.Clear();
+        var activity = Card();
+        ActivityCard = activity;
+        activity.Children.Add(Heading("What's happening now"));
+        ActivitySummaryText = Muted("");
+        ActivitySummaryText.Margin = new Thickness(0, 0, 0, 8);
+        activity.Children.Add(ActivitySummaryText);
+        ActivityBubbles = new WrapPanel();
+        activity.Children.Add(ActivityBubbles);
+        activity.Children.Add(new TextBlock { Text = "Latest actions", Foreground = DimBrush(), FontWeight = FontWeights.SemiBold, FontSize = 12, Margin = new Thickness(0, 10, 0, 4) });
+        ActivityFeedPanel = new StackPanel();
+        activity.Children.Add(ActivityFeedPanel);
+        OverviewPanel.Children.Add(activity);
+
         var controls = Card();
         var actions = new WrapPanel();
         AddAction(actions, "Start", async () => await RunActionAsync(_api.StartAsync));
         AddAction(actions, "Pause", async () => await RunActionAsync(_api.PauseAsync));
         AddAction(actions, "Resume", async () => await RunActionAsync(_api.ResumeAsync));
         AddAction(actions, "Stop workers", async () => await RunActionAsync(_api.StopAsync));
+        AddAction(actions, "Restart server", RequestServerRestart);
         var verification = new CheckBox { Content = "Verification mode", Margin = new Thickness(12, 9, 4, 4), VerticalAlignment = VerticalAlignment.Center };
         verification.Checked += VerificationChecked;
         verification.Unchecked += VerificationUnchecked;
@@ -152,7 +169,29 @@ public partial class MainWindow : Window
         UpdateResponsiveLayout();
     }
 
+    private Task RequestServerRestart()
+    {
+        if (MessageBox.Show("Restart the permit server? All workers stop and start again (about a minute).",
+                "Restart server", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+            return Task.CompletedTask;
+        try
+        {
+            var host = Path.Combine(AppContext.BaseDirectory, "CCS Permit Server Host.exe");
+            if (!File.Exists(host)) throw new InvalidOperationException("The Host executable is not installed beside the app.");
+            Process.Start(new ProcessStartInfo(host, "--restart") { UseShellExecute = true });
+            ShowToast("Restart requested", "The server will be back in about a minute.");
+        }
+        catch (Exception ex) { ShowToast("Restart failed", ex.Message, false); }
+        return Task.CompletedTask;
+    }
+
     private CheckBox? VerificationToggle { get; set; }
+    private CardBorder? ActivityCard { get; set; }
+    private TextBlock? ActivitySummaryText { get; set; }
+    private WrapPanel? ActivityBubbles { get; set; }
+    private StackPanel? ActivityFeedPanel { get; set; }
+    private readonly Dictionary<string, WorkerBubble> _bubbles = new(StringComparer.OrdinalIgnoreCase);
+    private EventsResponse? _overviewEvents;
     private ProgressBar? AvailableBar { get; set; }
     private ProgressBar? CommitBar { get; set; }
     private TextBlock? AvailableText { get; set; }
@@ -163,6 +202,7 @@ public partial class MainWindow : Window
 
     private void BuildWorkers()
     {
+        WorkersTabs = new TabControl { Height = 680, Margin = new Thickness(0, 0, 0, 6) };
         var card = Card();
         card.Children.Add(Heading("Fleet workers"));
         var actions = new StackPanel { Orientation = Orientation.Horizontal };
@@ -176,8 +216,8 @@ public partial class MainWindow : Window
         AddColumn(WorkersGrid, "Name", nameof(WorkerRow.Name), 180);
         AddColumn(WorkersGrid, "Group", nameof(WorkerRow.Group), 110);
         AddColumn(WorkersGrid, "Status", nameof(WorkerRow.Status), 150);
-        AddColumn(WorkersGrid, "PID", nameof(WorkerRow.Pid), 80);
-        AddColumn(WorkersGrid, "RSS MB", nameof(WorkerRow.RssMb), 80);
+        AddColumn(WorkersGrid, "Process ID", nameof(WorkerRow.Pid), 80, "Windows process ID of this worker (shows up in Task Manager → Details). Blank when the worker isn't running.");
+        AddColumn(WorkersGrid, "Memory (MB)", nameof(WorkerRow.RssMb), 80, "Memory this worker is using right now, in megabytes (Task Manager's memory column). Over 1,500 MB the server restarts it.");
         AddColumn(WorkersGrid, "Restarts", nameof(WorkerRow.Restarts), 80);
         AddColumn(WorkersGrid, "Last event", nameof(WorkerRow.LastEvent), 430);
         WorkersGrid.ItemsSource = _workerRows;
@@ -188,10 +228,35 @@ public partial class MainWindow : Window
             if (WorkerSelectedLabel is not null) WorkerSelectedLabel.Text = row is null ? "Select a worker to start or stop it." : $"{row.Name}: {row.Status}";
         };
         card.Children.Add(WorkersGrid);
-        WorkersPanel.Children.Add(card);
+        var workersTab = new TabItem { Header = "Workers", Content = card };
+
+        var processCard = Card();
+        processCard.Children.Add(Heading("Server processes"));
+        ProcessTotalsText = Muted("Waiting for process metrics…");
+        processCard.Children.Add(ProcessTotalsText);
+        ProcessesGrid = new DataGrid { Height = 560, AutoGenerateColumns = false, IsReadOnly = true, CanUserSortColumns = true, EnableRowVirtualization = true };
+        AddColumn(ProcessesGrid, "Name", nameof(ProcessRow.Name), 220);
+        AddColumn(ProcessesGrid, "PID", nameof(ProcessRow.Pid), 80);
+        AddColumn(ProcessesGrid, "CPU %", nameof(ProcessRow.CpuPercent), 80, format: "{0:0.0}%");
+        AddColumn(ProcessesGrid, "Working set (GB)", nameof(ProcessRow.WorkingSetGb), 120, format: "{0:0.00}");
+        AddColumn(ProcessesGrid, "Private (GB)", nameof(ProcessRow.PrivateGb), 110, format: "{0:0.00}");
+        AddColumn(ProcessesGrid, "Started", nameof(ProcessRow.Started), 170, format: "{0:g}");
+        AddColumn(ProcessesGrid, "Status", nameof(ProcessRow.Status), 120);
+        processCard.Children.Add(ProcessesGrid);
+        WorkersTabs.Items.Add(workersTab);
+        WorkersTabs.Items.Add(new TabItem { Header = "Processes", Content = processCard });
+        WorkersTabs.SelectionChanged += async (_, _) =>
+        {
+            if (MainTabs.SelectedIndex == 1 && WorkersTabs.SelectedIndex == 1)
+                await RefreshProcessesAsync(force: true);
+        };
+        WorkersPanel.Children.Add(WorkersTabs);
     }
 
+    private TabControl WorkersTabs { get; set; } = null!;
     private DataGrid WorkersGrid { get; set; } = null!;
+    private DataGrid ProcessesGrid { get; set; } = null!;
+    private TextBlock ProcessTotalsText { get; set; } = null!;
     private TextBlock? WorkerSelectedLabel { get; set; }
 
     private void BuildModels()
@@ -366,10 +431,10 @@ public partial class MainWindow : Window
             AddSetting(section, "audit.paused", "Pause AI demotions", "Temporarily pauses audit demotion decisions.", Toggle(ControlBool("ai_audit_paused", false)), ControlBool("ai_audit_paused", false).ToString(), "False");
             AddSetting(section, "audit.cap", "Demotion cap per hour", "Validated range: 1–500.", NumberInput(ControlNumber("ai_audit_settings", "demote_cap_hr", 50), 1, 500), ControlNumber("ai_audit_settings", "demote_cap_hr", 50).ToString(), "50");
             AddSetting(section, "audit.breaker", "Audit breaker (%)", "Validated range: 1–50.", NumberInput(ControlNumber("ai_audit_settings", "breaker_pct", 5), 1, 50), ControlNumber("ai_audit_settings", "breaker_pct", 5).ToString(), "5");
-            AddSetting(section, "audit.sessions", "AI audit sessions", "Validated range: 1–8.", NumberInput(ControlNumber("ai_audit_settings", "sessions", 3), 1, 8), ControlNumber("ai_audit_settings", "sessions", 3).ToString(), "3");
+            AddSetting(section, "audit.sessions", "AI audit sessions", "Validated range: 1–20.", NumberInput(ControlNumber("ai_audit_settings", "sessions", 3), 1, 20), ControlNumber("ai_audit_settings", "sessions", 3).ToString(), "3");
             AddSetting(section, "audit.mode", "AI audit sessions mode", "Auto or fixed manual session count.", Choice(["auto", "manual"], ControlString("ai_audit_settings", "sessions_mode", "auto")), ControlString("ai_audit_settings", "sessions_mode", "auto"), "auto");
             AddSetting(section, "extract.on", "AI extraction", "Enables AI extraction workers.", Toggle(ControlBool("ai_extract", true)), ControlBool("ai_extract", true).ToString(), "True");
-            AddSetting(section, "extract.sessions", "AI extraction sessions", "Validated range: 1–8.", NumberInput(ControlNumber("ai_extract_settings", "sessions", 2), 1, 8), ControlNumber("ai_extract_settings", "sessions", 2).ToString(), "2");
+            AddSetting(section, "extract.sessions", "AI extraction sessions", "Validated range: 1–20.", NumberInput(ControlNumber("ai_extract_settings", "sessions", 2), 1, 20), ControlNumber("ai_extract_settings", "sessions", 2).ToString(), "2");
             AddSetting(section, "extract.mode", "AI extraction sessions mode", "Auto or fixed manual session count.", Choice(["auto", "manual"], ControlString("ai_extract_settings", "sessions_mode", "auto")), ControlString("ai_extract_settings", "sessions_mode", "auto"), "auto");
         });
         AddSettingsSection("AI", section =>
@@ -788,6 +853,7 @@ public partial class MainWindow : Window
         try
         {
             _status = await _api.GetStatusAsync();
+            try { _health = await _api.GetHealthAsync(); } catch { _health = null; }
             _online = true;
             _hasSeenController = true;
             _controllerUnresponsiveSince = null;
@@ -856,7 +922,9 @@ public partial class MainWindow : Window
             ? $"  ·  data {(_status.AggregatesAgeMs is double age ? Math.Max(0, (int)(age / 1000)) : 0)}s old"
             : "";
         MetricsSummary.Text = $"Guard L{guard}  ·  {free:0.0} GB free  ·  {promotionsPerHour:0.0}/h  ·  lag {lag:0}ms{stale}";
-        FooterText.Text = $"API {_settings.ApiBaseUrl}  ·  guard level {_status.Guard?.Level ?? 0}";
+        FooterText.Text = _health?.WorkerRuntimeWarning is string warning && !string.IsNullOrWhiteSpace(warning)
+            ? $"Named worker runtime fallback: {warning}"
+            : $"API {_settings.ApiBaseUrl}  ·  guard level {_status.Guard?.Level ?? 0}";
         if (VerificationToggle is not null && VerificationToggle.IsChecked != _status.Verification)
         {
             VerificationToggle.Checked -= VerificationChecked;
@@ -874,7 +942,16 @@ public partial class MainWindow : Window
 
     private async Task RefreshVisibleTabAsync(bool force = false)
     {
-        if (MainTabs.SelectedIndex == 2)
+        if (MainTabs.SelectedIndex == 0)
+        {
+            await RefreshOverviewEventsAsync();
+        }
+        else if (MainTabs.SelectedIndex == 1 && WorkersTabs.SelectedIndex == 1 &&
+                 (force || DateTime.UtcNow - _lastProcessesRefresh >= TimeSpan.FromSeconds(2)))
+        {
+            await RefreshProcessesAsync(force);
+        }
+        else if (MainTabs.SelectedIndex == 2)
         {
             if (_models is null || force) await RefreshModelsAsync();
         }
@@ -889,6 +966,38 @@ public partial class MainWindow : Window
                 await RefreshEventsAsync();
         }
     }
+
+    private async Task RefreshProcessesAsync(bool force = false)
+    {
+        if (!force && DateTime.UtcNow - _lastProcessesRefresh < TimeSpan.FromSeconds(2)) return;
+        try
+        {
+            var response = await _api.GetProcessesAsync();
+            _lastProcessesRefresh = DateTime.UtcNow;
+            ProcessesGrid.ItemsSource = (response.Processes ?? [])
+                .Select(process => new ProcessRow(
+                    process.Name,
+                    process.Pid,
+                    process.CpuPercent,
+                    process.WorkingSetBytes / 1024d / 1024 / 1024,
+                    process.PrivateBytes / 1024d / 1024 / 1024,
+                    DateTimeOffset.TryParse(process.Started, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var started)
+                        ? started.ToLocalTime()
+                        : (DateTimeOffset?)null,
+                    process.Status ?? "Running"))
+                .ToArray();
+            var totals = response.Totals;
+            ProcessTotalsText.Text = totals is null
+                ? "Process totals unavailable."
+                : $"Permit server: {totals.ProcessCount} processes · {totals.WorkingSetBytes / 1024d / 1024 / 1024:0.00} GB · {totals.CpuPercent:0.0}% CPU";
+        }
+        catch (Exception ex)
+        {
+            ProcessTotalsText.Text = $"Process list unavailable: {ex.Message}";
+        }
+    }
+
+    private sealed record ProcessRow(string Name, int Pid, double CpuPercent, double WorkingSetGb, double PrivateGb, DateTimeOffset? Started, string Status);
 
     private async Task RefreshModelsAsync(bool force = false)
     {
@@ -1076,10 +1185,311 @@ public partial class MainWindow : Window
             _events = await _api.GetEventsAsync(200);
             _lastEventsRefresh = DateTime.UtcNow;
             ActivityGrid.ItemsSource = (_events.Events ?? []).Reverse().Select(e => new EventRow(
-                e.T is long time ? DateTimeOffset.FromUnixTimeMilliseconds(time).ToLocalTime().ToString("g") : "",
+                EventTimes.EventTime(e.T) is DateTimeOffset time ? time.ToLocalTime().ToString("g") : "",
                 e.Worker ?? "", e.Stage ?? "", e.Ok?.ToString() ?? "", e.Detail ?? e.Address ?? "")).ToArray();
         }
         catch (Exception ex) { FooterText.Text = $"Activity unavailable: {ex.Message}"; }
+    }
+
+    private async Task RefreshOverviewEventsAsync()
+    {
+        if (!_online) return;
+        try
+        {
+            _overviewEvents = await _api.GetEventsAsync(40);
+            RenderActivityFeed();
+        }
+        catch (Exception ex) { FooterText.Text = $"Activity feed unavailable: {ex.Message}"; }
+    }
+
+    private void RenderActivityFeed()
+    {
+        if (ActivityFeedPanel is null) return;
+        var now = DateTimeOffset.UtcNow;
+        var rows = (_overviewEvents?.Events ?? [])
+            .Where(e => !string.IsNullOrWhiteSpace(e.Detail))
+            .OrderByDescending(e => EventTimes.EventTime(e.T) ?? DateTimeOffset.MinValue)
+            .Take(12);
+        ActivityFeedPanel.Children.Clear();
+        foreach (var e in rows)
+        {
+            var accent = e.Ok == true ? HealthyBrush() : e.Ok == false ? DangerBrush() : LineBrush();
+            var inner = new Grid();
+            inner.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(3) });
+            inner.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            inner.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            inner.Children.Add(new Border { Background = accent, CornerRadius = new CornerRadius(2), Margin = new Thickness(0, 0, 8, 0) });
+            var text = new TextBlock
+            {
+                Text = $"{FriendlyWorkerName(e.Worker)} — {e.Detail}",
+                Foreground = SecondaryBrush(),
+                FontSize = 12,
+                TextTrimming = TextTrimming.CharacterEllipsis,
+                VerticalAlignment = VerticalAlignment.Center,
+                ToolTip = e.Detail,
+            };
+            Grid.SetColumn(text, 1);
+            inner.Children.Add(text);
+            var age = new TextBlock
+            {
+                Text = AgeText(EventTimes.EventTime(e.T), now),
+                Foreground = DimBrush(),
+                FontSize = 11,
+                Margin = new Thickness(8, 0, 0, 0),
+                VerticalAlignment = VerticalAlignment.Center,
+            };
+            Grid.SetColumn(age, 2);
+            inner.Children.Add(age);
+            ActivityFeedPanel.Children.Add(new Border
+            {
+                Background = PanelRaisedBrush(),
+                BorderBrush = LineBrush(),
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(8),
+                Padding = new Thickness(10, 5, 10, 5),
+                Margin = new Thickness(0, 2, 0, 2),
+                Child = inner,
+            });
+        }
+    }
+
+    private void RenderActivityBubbles()
+    {
+        if (ActivityBubbles is null || _status is null) return;
+        var workers = _status.Workers ?? [];
+        var now = DateTimeOffset.UtcNow;
+
+        var working = workers.Count(w => w.Alive && ActivityAge(w, now) is TimeSpan age && age < TimeSpan.FromSeconds(60));
+        var idle = workers.Count(w => w.Alive && !(ActivityAge(w, now) is TimeSpan active && active < TimeSpan.FromSeconds(60)));
+        var waitingForMemory = workers.Count(w => string.Equals(w.Status, "blocked-by-memory", StringComparison.OrdinalIgnoreCase));
+        var errors = workers.Count(w => w.CrashLooping || (w.Status?.Contains("error", StringComparison.OrdinalIgnoreCase) == true) || (w.Status?.Contains("crash", StringComparison.OrdinalIgnoreCase) == true));
+        if (ActivitySummaryText is not null)
+            ActivitySummaryText.Text = $"{working} working · {idle} idle · {waitingForMemory} waiting for memory · {errors} errors";
+
+        var wanted = new List<(string Key, WorkerBubble Bubble)>();
+        foreach (var worker in workers
+                     .Where(w => w.Alive || w.CrashLooping)
+                     .OrderBy(BubbleRank)
+                     .ThenBy(w => w.Name, NaturalNameComparer.Instance))
+        {
+            if (!_bubbles.TryGetValue(worker.Name, out var bubble))
+            {
+                bubble = new WorkerBubble();
+                _bubbles[worker.Name] = bubble;
+            }
+            bubble.Apply(worker, now);
+            wanted.Add((worker.Name, bubble));
+        }
+
+        var grouped = workers.Where(w => !w.Alive && !w.CrashLooping).ToArray();
+        var waiting = grouped.Where(w => string.Equals(w.Status, "blocked-by-memory", StringComparison.OrdinalIgnoreCase)).ToArray();
+        var finished = grouped.Where(w => !string.Equals(w.Status, "blocked-by-memory", StringComparison.OrdinalIgnoreCase)).ToArray();
+        if (waiting.Length > 0)
+            wanted.Add(("#waiting", SummaryBubble("#waiting", $"{waiting.Length} {(waiting.All(w => w.Name.StartsWith("local-res-", StringComparison.OrdinalIgnoreCase)) ? "researchers" : "workers")} waiting for memory")));
+        if (finished.Length > 0)
+            wanted.Add(("#finished", SummaryBubble("#finished", $"{finished.Length} finished/stopped")));
+
+        var wantedKeys = wanted.Select(item => item.Key).ToArray();
+        var wantedSet = wantedKeys.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        foreach (var key in _bubbles.Keys.Where(key => !wantedSet.Contains(key)).ToArray())
+        {
+            ActivityBubbles.Children.Remove(_bubbles[key].Root);
+            _bubbles.Remove(key);
+        }
+        foreach (var (key, bubble) in wanted) bubble.Root.Tag = key;
+        var current = ActivityBubbles.Children.OfType<Border>().Select(b => b.Tag?.ToString() ?? "").ToArray();
+        if (!current.SequenceEqual(wantedKeys, StringComparer.OrdinalIgnoreCase))
+        {
+            ActivityBubbles.Children.Clear();
+            foreach (var (_, bubble) in wanted) ActivityBubbles.Children.Add(bubble.Root);
+        }
+    }
+
+    private WorkerBubble SummaryBubble(string key, string text)
+    {
+        if (!_bubbles.TryGetValue(key, out var bubble))
+        {
+            bubble = new WorkerBubble();
+            _bubbles[key] = bubble;
+        }
+        bubble.ApplySummary(text);
+        return bubble;
+    }
+
+    private static int BubbleRank(WorkerStatus worker)
+    {
+        var name = worker.Name;
+        if (name.StartsWith("ai-", StringComparison.OrdinalIgnoreCase) || name.Equals("judge-retro", StringComparison.OrdinalIgnoreCase)) return 0;
+        if (name.StartsWith("local-res-", StringComparison.OrdinalIgnoreCase)) return 1;
+        if (name is "authority-verifier" or "recheck-relabel" || string.Equals(worker.Group, "verification", StringComparison.OrdinalIgnoreCase)) return 2;
+        if (name is "write-flusher" or "mirror-sync" or "seed-scan" or "pipe-trigger" or "queue-hygiene" or "profile-relink") return 3;
+        return 4;
+    }
+
+    private static TimeSpan? ActivityAge(WorkerStatus worker, DateTimeOffset now)
+    {
+        DateTimeOffset? latest = EventTimes.EventTime(worker.LastEvent?.T);
+        if (DateTimeOffset.TryParse(worker.LastHeartbeat?.At, null, System.Globalization.DateTimeStyles.RoundtripKind, out var heartbeatAt)
+            && (latest is null || heartbeatAt > latest)) latest = heartbeatAt;
+        return latest is DateTimeOffset at ? now - at : null;
+    }
+
+    private static string AgeText(DateTimeOffset? at, DateTimeOffset now)
+    {
+        if (at is not DateTimeOffset time) return "";
+        var age = now - time;
+        if (age < TimeSpan.Zero) age = TimeSpan.Zero;
+        if (age < TimeSpan.FromMinutes(1)) return $"{(int)age.TotalSeconds}s ago";
+        if (age < TimeSpan.FromHours(1)) return $"{(int)age.TotalMinutes}m ago";
+        if (age < TimeSpan.FromDays(1)) return $"{(int)age.TotalHours}h ago";
+        return $"{(int)age.TotalDays}d ago";
+    }
+
+    private static string FriendlyWorkerName(string? name)
+    {
+        if (string.IsNullOrWhiteSpace(name)) return "Server";
+        if (name.StartsWith("local-res-", StringComparison.OrdinalIgnoreCase)
+            && int.TryParse(name["local-res-".Length..], out var index)) return $"Researcher {index}";
+        if (name.StartsWith("authverif", StringComparison.OrdinalIgnoreCase)) return "Authority verifier";
+        return name switch
+        {
+            "write-flusher" or "flusher" => "Database writer",
+            "mirror" or "mirror-sync" => "Data mirror",
+            "seed-scan" or "sweep-seed" => "Office seeder",
+            "permit-server" => "Server",
+            "devin-llm" => "AI sessions",
+            "dashboard" => "Dashboard",
+            "pipe-trigger" => "Pipeline trigger",
+            "authority-verifier" => "Authority verifier",
+            "queue-hygiene" or "queuehyg" => "Queue cleanup",
+            "profile-relink" => "Profile relink",
+            "ai-extractor" => "AI extraction",
+            "ai-auditor" => "AI audit",
+            "recheck-relabel" => "Recheck relabel",
+            "judge-retro" => "AI judge (retro)",
+            _ => name,
+        };
+    }
+
+    private sealed class NaturalNameComparer : IComparer<string>
+    {
+        public static readonly NaturalNameComparer Instance = new();
+        public int Compare(string? x, string? y)
+        {
+            if (x is null) return y is null ? 0 : -1;
+            if (y is null) return 1;
+            var i = 0;
+            var j = 0;
+            while (i < x.Length && j < y.Length)
+            {
+                if (char.IsDigit(x[i]) && char.IsDigit(y[j]))
+                {
+                    var a = i; while (i < x.Length && char.IsDigit(x[i])) i++;
+                    var b = j; while (j < y.Length && char.IsDigit(y[j])) j++;
+                    var cmp = int.Parse(x[a..i]).CompareTo(int.Parse(y[b..j]));
+                    if (cmp != 0) return cmp;
+                }
+                else
+                {
+                    var cmp = char.ToUpperInvariant(x[i]).CompareTo(char.ToUpperInvariant(y[j]));
+                    if (cmp != 0) return cmp;
+                    i++; j++;
+                }
+            }
+            return (x.Length - i).CompareTo(y.Length - j);
+        }
+    }
+
+    private sealed class WorkerBubble
+    {
+        private static readonly Color LineColor = (Color)ColorConverter.ConvertFromString("#2A3958");
+        private static readonly Color AccentColor = (Color)ColorConverter.ConvertFromString("#FF6366F1");
+        private readonly SolidColorBrush _borderBrush = new(LineColor);
+        private readonly Shapes.Ellipse _dot;
+        private readonly TextBlock _name;
+        private readonly TextBlock _age;
+        private readonly TextBlock _action;
+        private string _eventKey = "";
+        private bool _initialized;
+        public Border Root { get; }
+
+        public WorkerBubble()
+        {
+            _dot = new Shapes.Ellipse { Width = 10, Height = 10, Margin = new Thickness(0, 0, 7, 0), VerticalAlignment = VerticalAlignment.Center };
+            _name = new TextBlock { FontWeight = FontWeights.SemiBold, FontSize = 12, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
+            _age = new TextBlock { Foreground = DimBrush(), FontSize = 11, VerticalAlignment = VerticalAlignment.Center };
+            _action = new TextBlock
+            {
+                Foreground = SecondaryBrush(),
+                FontSize = 12,
+                TextWrapping = TextWrapping.Wrap,
+                TextTrimming = TextTrimming.CharacterEllipsis,
+                MaxHeight = 34,
+            };
+            var header = new DockPanel();
+            DockPanel.SetDock(_age, Dock.Right);
+            header.Children.Add(_age);
+            header.Children.Add(_dot);
+            header.Children.Add(_name);
+            var stack = new StackPanel();
+            stack.Children.Add(header);
+            stack.Children.Add(_action);
+            Root = new Border
+            {
+                CornerRadius = new CornerRadius(14),
+                Padding = new Thickness(12, 8, 12, 8),
+                Width = 270,
+                Margin = new Thickness(5),
+                Background = PanelRaisedBrush(),
+                BorderBrush = _borderBrush,
+                BorderThickness = new Thickness(1),
+                Child = stack,
+            };
+        }
+
+        public void Apply(WorkerStatus worker, DateTimeOffset now)
+        {
+            var heartbeat = worker.LastHeartbeat;
+            string? action;
+            if (heartbeat?.State == "busy" && !string.IsNullOrWhiteSpace(heartbeat.Item)
+                && DateTimeOffset.TryParse(heartbeat.At, null, System.Globalization.DateTimeStyles.RoundtripKind, out var heartbeatAt)
+                && now - heartbeatAt < TimeSpan.FromMinutes(2))
+                action = $"Working on {heartbeat.Item}";
+            else action = worker.LastEvent?.Detail;
+            action = string.IsNullOrWhiteSpace(action) ? "Waiting for work" : action;
+
+            var status = worker.Status ?? "";
+            var error = worker.CrashLooping || status.Contains("error", StringComparison.OrdinalIgnoreCase) || status.Contains("crash", StringComparison.OrdinalIgnoreCase);
+            var age = ActivityAge(worker, now);
+            _dot.Fill = error ? DangerBrush()
+                : age is TimeSpan recent && recent < TimeSpan.FromSeconds(60) ? AccentBrush()
+                : worker.Alive && age is TimeSpan warm && warm < TimeSpan.FromMinutes(5) ? HealthyBrush()
+                : DimBrush();
+            _name.Text = FriendlyWorkerName(worker.Name);
+            _name.ToolTip = worker.Name;
+            _age.Text = AgeText(EventTimes.EventTime(worker.LastEvent?.T), now);
+            _action.Text = action;
+            _action.Foreground = SecondaryBrush();
+            Root.ToolTip = $"{action}\n{worker.LastEvent?.Stage ?? status} · {worker.Name}";
+
+            var eventKey = $"{EventTimes.EventTime(worker.LastEvent?.T)?.ToUnixTimeMilliseconds()}|{worker.LastEvent?.Detail}";
+            if (_initialized && eventKey != _eventKey)
+                _borderBrush.BeginAnimation(SolidColorBrush.ColorProperty,
+                    new ColorAnimation(AccentColor, LineColor, TimeSpan.FromMilliseconds(1500)));
+            _eventKey = eventKey;
+            _initialized = true;
+        }
+
+        public void ApplySummary(string text)
+        {
+            _dot.Fill = DimBrush();
+            _name.Text = "";
+            _age.Text = "";
+            _action.Text = text;
+            _action.Foreground = DimBrush();
+            Root.ToolTip = text;
+            _initialized = true;
+        }
     }
 
     private void RenderOverview()
@@ -1099,6 +1509,7 @@ public partial class MainWindow : Window
             ? "Verification progress is not available yet."
             : $"{vp.Jurisdictions?.AllVerified ?? 0:N0} fully verified · {vp.Jurisdictions?.SomeVerified ?? 0:N0} partly verified · {vp.Jurisdictions?.NoneVerified ?? 0:N0} not verified · {vp.Jurisdictions?.NoOffices ?? 0:N0} no offices\n" +
               $"{vp.Offices?.StaffVerified ?? 0:N0} of {vp.Offices?.Total ?? 0:N0} offices verified · {vp.Offices?.NeedsVerification ?? 0:N0} need verification · {vp.Promotions?.Last24h ?? 0:N0} promotions in 24h · ETA {vp.Eta?.Hours ?? 0:N0} h";
+        RenderActivityBubbles();
     }
 
     private void DrawSparkline(MemoryHistory[] history)
@@ -1251,6 +1662,7 @@ public partial class MainWindow : Window
         var columns = ActualWidth >= 1600 ? 3 : ActualWidth >= 1100 ? 2 : 1;
         var cardWidth = Math.Max(220, (OverviewPanel.ActualWidth - 20 * (columns - 1)) / columns);
         foreach (var card in _overviewCards) card.Width = cardWidth;
+        if (ActivityCard is not null) ActivityCard.Width = OverviewPanel.ActualWidth;
         var workerWidths = ActualWidth < 1100 ? new[] { true, false, true, false, true, false, false } : null;
         for (var i = 0; i < WorkersGrid.Columns.Count; i++)
             WorkersGrid.Columns[i].Visibility = workerWidths is null || i >= workerWidths.Length || workerWidths[i] ? Visibility.Visible : Visibility.Collapsed;
@@ -1311,7 +1723,7 @@ public partial class MainWindow : Window
         if (_screenshotDone || App.ScreenshotDirectory is null) return;
         _screenshotDone = true;
         Directory.CreateDirectory(App.ScreenshotDirectory);
-        var names = new[] { "overview", "workers", "ai-model", "coverage", "activity" };
+        var names = new[] { "overview", "workers", "ai-model", "coverage", "activity", "settings" };
         for (var i = 0; i < MainTabs.Items.Count; i++)
         {
             MainTabs.SelectedIndex = i;
@@ -1405,8 +1817,13 @@ public partial class MainWindow : Window
         panel.Children.Add(button);
     }
 
-    private static void AddColumn(DataGrid grid, string header, string binding, double width) =>
-        grid.Columns.Add(new DataGridTextColumn { Header = header, Binding = new Binding(binding), Width = new DataGridLength(width) });
+    private static void AddColumn(DataGrid grid, string header, string binding, double width, string? tooltip = null, string? format = null) =>
+        grid.Columns.Add(new DataGridTextColumn
+        {
+            Header = tooltip is null ? header : new TextBlock { Text = header, ToolTip = tooltip },
+            Binding = new Binding(binding) { StringFormat = format },
+            Width = new DataGridLength(width),
+        });
 
     private static string Cost(ModelInfo? model)
     {
@@ -1444,6 +1861,8 @@ public partial class MainWindow : Window
     private static Brush DangerBrush() => Brush("#FFF43F5E");
     private static Brush PausedBrush() => Brush("#FF64748B");
     private static Brush PanelRaisedBrush() => Brush("#CC263449");
+    private static Brush SecondaryBrush() =>
+        Application.Current.TryFindResource("SecondaryBrush") as Brush ?? Brush("#FFC9D4E3");
 
     private sealed class ModelRow(string family, ModelInfo model)
     {

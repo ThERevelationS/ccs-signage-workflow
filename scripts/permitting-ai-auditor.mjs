@@ -755,7 +755,7 @@ async function main() {
     await waitWhilePaused(WORKER, { item: 'audit coverage' });
     const ctrl = readControl();
     if (ctrl.ai_audit === false || ctrl.ai_audit_paused) { heartbeat(WORKER, 'idle', ctrl.ai_audit === false ? 'ai_audit off' : 'paused'); saveStats(); await sleep(30000); if (ONCE) return; continue; }
-    // Session count: manual pins 1–8 from the audit settings; auto follows
+    // Session count: manual pins 1–20 from the audit settings; auto follows
     // the guard's target file (researchers cut first under pressure).
     refreshAuditSessionTarget();
     // "Resume auto-demotion" — the controller drops this marker file; consume

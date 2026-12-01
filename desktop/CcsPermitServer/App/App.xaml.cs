@@ -3,6 +3,7 @@ using System.IO.Pipes;
 using System.Text;
 using System.Threading;
 using System.Windows;
+using System.Globalization;
 
 namespace CcsPermitServer.App;
 
@@ -16,6 +17,8 @@ public partial class App : Application
 
     public static string? ScreenshotDirectory { get; private set; }
     public static string? ApiBaseUrlOverride { get; private set; }
+    public static Size? ScreenshotSize { get; private set; }
+    public static double ScreenshotScale { get; private set; } = 1;
     public static bool ScreenshotMode => ScreenshotDirectory is not null;
 
     protected override void OnStartup(StartupEventArgs e)
@@ -62,6 +65,17 @@ public partial class App : Application
                 ScreenshotDirectory = Path.GetFullPath(args[++i]);
             else if (args[i].Equals("--api-base-url", StringComparison.OrdinalIgnoreCase) && i + 1 < args.Length)
                 ApiBaseUrlOverride = args[++i];
+            else if (args[i].Equals("--size", StringComparison.OrdinalIgnoreCase) && i + 1 < args.Length)
+            {
+                var parts = args[++i].Split('x', 'X');
+                if (parts.Length == 2 &&
+                    double.TryParse(parts[0], NumberStyles.Float, CultureInfo.InvariantCulture, out var width) &&
+                    double.TryParse(parts[1], NumberStyles.Float, CultureInfo.InvariantCulture, out var height))
+                    ScreenshotSize = new Size(width, height);
+            }
+            else if (args[i].Equals("--scale", StringComparison.OrdinalIgnoreCase) && i + 1 < args.Length &&
+                     double.TryParse(args[++i], NumberStyles.Float, CultureInfo.InvariantCulture, out var scale) && scale > 0 && scale <= 3)
+                ScreenshotScale = scale;
         }
     }
 
