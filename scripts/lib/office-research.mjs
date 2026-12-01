@@ -540,7 +540,7 @@ export async function searchEngineSite(name, state, type) {
   return null;
 }
 
-export async function discoverSite({ name, state, type, county, profile, profiles }) {
+export async function discoverSite({ name, state, type, county, profile, profiles, findCountyProfile }) {
   let site = profile?.website_url || profile?._manual_website_url || profile?.permitting_url || profile?._manual_permitting_url || profile?.research?.website_url || null;
   if (!site) {
     const src = (profile?.office_research?.roles || []).map((r) => r?.official_source_url).find((u) => /^https?:\/\//.test(u || ''));
@@ -574,7 +574,9 @@ export async function discoverSite({ name, state, type, county, profile, profile
   }
   if (!site && type !== 'county' && county) {
     const cname = String(county).replace(/\s+county$/i, '');
-    const cprof = (profiles || []).find((p) => /county/i.test(String(p.type || '')) && String(p.name || '').toLowerCase().includes(cname.toLowerCase()) && String(p.state || '').toUpperCase() === String(state).toUpperCase());
+    const cprof = findCountyProfile
+      ? findCountyProfile(cname, state)
+      : (profiles || []).find((p) => /county/i.test(String(p.type || '')) && String(p.name || '').toLowerCase().includes(cname.toLowerCase()) && String(p.state || '').toUpperCase() === String(state).toUpperCase());
     const csite = cprof?.website_url || cprof?._manual_website_url || cprof?.permitting_url;
     if (csite) { site = csite; countyFallback = `${county} (${state})`; }
   }

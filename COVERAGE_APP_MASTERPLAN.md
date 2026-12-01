@@ -464,6 +464,13 @@ don't diminish the scanning abilities. Maybe Java is not the correct path?"
 | **Node total** | **19** | **5,022 MB** | | **6.2%** |
 Plus ~10 Devin AI sessions ≈ 1.2 GB (after the MCP fix).
 
+The native Processes view was also cross-checked against `Get-Process` on
+2026-12-01. Working set differed by 3.7% and private bytes by 7.4% in a
+stable sample. Across a separate 10-second sample, CPU averaged 10.85% in
+the API versus 8.26% from `Get-Process` (31.4% relative difference). Brett
+accepted the CPU sampling variance for now; E10 reports should retain their
+sampling windows so later comparisons are like-for-like.
+
 Findings:
 1. **The fleet is memory-bound, not CPU-bound.** 6% CPU while the memory
    guard holds researchers back. Speed is limited by how many lanes fit in
@@ -491,18 +498,19 @@ worker still dominates after E1–E4, port just that one (C# is the natural
 choice since the app is already .NET) based on measurements.
 
 ### Plan (in order of impact)
-- [ ] **E1 Shared indexed store:** replace the per-process JSON mirrors with
-  one SQLite database (`node:sqlite`, built into Node 26, so no install),
-  `.audit-work/mirrors/mirror.db` in WAL mode: one table per entity (`id` PK,
-  `json` column, plus indexed columns such as state, name, county,
-  jurisdiction_profile_id, status, updated_date). mirror-sync writes it,
-  `mirrorApply`/`mirrorRemove` write through in a transaction (no more
-  journal folding), and every process reads the same file through the OS
-  page cache, so the data exists once in RAM.
-- [ ] **E2 Query API, compatible migration:** add `mirrorGet(name, id)`,
+- [x] **E1 Shared indexed store:** add one SQLite database
+  (`node:sqlite`, built into Node 26) at `.audit-work/mirrors/mirror.db` in
+  WAL mode, with a shared `rows` table, `meta`, and indexes for state, name,
+  county, profile id, and status. Backfill current JSON mirrors, then
+  dual-write SQLite while preserving the JSON+journal format for existing
+  readers. Since legacy workers remain live during the researcher rollout,
+  DB readers tail appended journals and refresh from changed snapshots under
+  the mirror lock; this keeps the shared copy current without restarting the
+  other workers.
+- [x] **E2 Query API, compatible migration:** add `mirrorGet(name, id)`,
   `mirrorFind(name, where)`, `mirrorIter(name, where)` (streams rows one at a
-  time) and `mirrorCount`. `getMirror()` keeps working (it materializes from
-  SQLite) so nothing breaks. The hot workers move to point lookups and
+  time) and `mirrorCount`. `getMirror()` and the JSON readers keep working
+  during dual-write so nothing breaks. The hot workers move to point lookups and
   streaming first: researchers, authority verifier, ai-auditor,
   ai-extractor, seed-scan, queue-hygiene, judge-retro, profile-relink. Every
   migrated worker gets a before/after test proving identical decisions on
@@ -537,9 +545,74 @@ choice since the app is already .NET) based on measurements.
   readable command line (`--ccs-worker=<name>`) for Task Manager's Details
   tab, and the native app's Workers page shows per-process CPU and memory
   live (item 19/20).
-- [ ] **E10 Measure everything:** a `scripts/fleet-profile.mjs` that samples
+- [x] **E10 Measure everything:** a `scripts/fleet-profile.mjs` that samples
   per-worker RSS, private bytes and CPU% for N minutes and writes a report.
   Run before and after each E-step; results go in this plan.
+
+### E10 baseline before E1 (2026-12-01)
+
+`scripts/fleet-profile.mjs --minutes 10 --out .audit-work/perf/before-e1.json`
+completed 121 samples over 10 minutes. The report retains raw samples and
+per-worker min/avg/max; the per-worker summary averages only samples where
+that worker had a live process.
+
+| Measure | Before E1 |
+|---|---:|
+| Fleet working set (avg; min–max) | 3,404 MB (2,246–5,377 MB) |
+| Fleet private bytes (avg; min–max) | 2,952 MB (1,871–4,637 MB) |
+| Fleet CPU (avg; max) | 4.53%; 29.69% |
+| Fleet process count (avg; min–max) | 23.74 (20–31) |
+| Rolling promotions/hour (avg) | 0.63 |
+| Guard `memory_allows` (avg) | 3.81 researchers |
+| Researchers active (avg) | 1.82 |
+
+| Researcher | Working set avg | Private bytes avg | Live samples |
+|---|---:|---:|---:|
+| local-res-0 | 311 MB | 296 MB | 56 |
+| local-res-1 | 373 MB | 364 MB | 50 |
+| local-res-2 | 318 MB | 303 MB | 35 |
+| local-res-3 | 278 MB | 260 MB | 21 |
+| local-res-4 | 208 MB | 181 MB | 20 |
+| local-res-5 | 220 MB | 198 MB | 20 |
+| local-res-6 | 368 MB | 358 MB | 6 |
+
+The process endpoint cache age averaged 2.60 seconds and peaked at 19.25
+seconds during this sample; treat that as a sampling-quality caveat when
+comparing after numbers. The 10-second API-vs-`Get-Process` CPU discrepancy
+noted above remains accepted; compare E10 profiles using the same sampler.
+
+### E1/E2 after profile (2026-12-01)
+
+The live shared DB is at `.audit-work/mirrors/mirror.db` (schema version 3).
+Legacy workers remain on the JSON+journal path; DB reads reconcile journal
+tails and snapshot refreshes so the researcher-only rollout does not require
+restarting other groups. Researchers use point/filtered/streaming DB reads,
+and the frozen-snapshot parity test covers selected claims, gap/fulfill
+targets, and queued writes.
+
+`scripts/fleet-profile.mjs --minutes 10 --out .audit-work/perf/after-e2.json`
+completed all 121 samples with no sampling errors. Per-worker means below
+average the active-sample per-worker averages (the live worker IDs rotated).
+
+| Measure | Before E1 | After E2 |
+|---|---:|---:|
+| Per-researcher working set avg | 297 MB | 293 MB |
+| Per-researcher private bytes avg | 280 MB | 276 MB |
+| Fleet working set avg | 3,404 MB | 3,672 MB |
+| Fleet private bytes avg | 2,952 MB | 3,233 MB |
+| Fleet CPU avg | 4.53% | 8.44% |
+| Rolling promotions/hour avg | 0.63 | 2.57 |
+| Guard `memory_allows` avg | 3.81 | 1.64 |
+| Researchers active avg | 1.82 | 0.70 |
+
+The per-researcher mean fell only about 1–2%; fleet totals increased and the
+guard admitted fewer lanes. During the after window, memory pressure culled
+researchers and reduced AI-session targets; the configured 5/12 GB limits
+were unchanged. The profiles therefore do not demonstrate the expected
+substantial memory reduction or increased admission under comparable
+headroom. Do not migrate the next worker group from these results alone;
+first investigate the DB size/cache behavior and repeat under comparable
+memory conditions. The after profile's peak process-cache age was 7.15 s.
 
 Success criteria: no scanning capability removed (same workers, same rules,
 same evidence guards; E2 parity tests prove identical outputs), fleet

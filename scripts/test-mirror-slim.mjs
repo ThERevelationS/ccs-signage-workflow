@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { getMirror, putMirror, putMirrorSnapshot, mirrorApply, mirrorRemove, slimRow, entityTimeMs } from './lib/entity-mirror.mjs';
+import { closeMirrorDb } from './lib/mirror-db.mjs';
 
 const wd = fs.mkdtempSync(path.join(os.tmpdir(), 'mirrorslim-'));
 process.chdir(wd);
@@ -59,9 +60,9 @@ ok(sJ.documents[0].id === 'd3' && !('extracted_text' in sJ.documents[0]), 'journ
 const fJ = getMirror('profiles-oh').rows.find((r) => r.id === 'p1');
 ok(fJ.documents[0].extracted_text === 'q'.repeat(999), 'full view keeps journal body');
 
-// write-through survives the next full putMirror (journal folds into base+slim).
-// NB the journal keeps only the LAST entry per id — the documents apply above
-// is the surviving delta (office_research was evicted; same for both views).
+// Write-through survives the next full putMirror (journal folds into base+slim).
+// The journal keeps only the LAST entry per id; the documents update below
+// is the surviving delta (the earlier office_research patch is evicted).
 putMirror('profiles-oh', getMirror('profiles-oh').rows);
 const sFold = getMirror('profiles-oh.slim').rows.find((r) => r.id === 'p1');
 ok(sFold.documents[0].id === 'd3' && !('extracted_text' in sFold.documents[0]), 'journal folded into slim on rewrite');
@@ -104,6 +105,7 @@ ok(!('discovery_scan_state' in sr) && sr.documents === 'not-array', 'slimRow han
   ok(getMirror('localities').rows.find((r) => r.id === 'tz1')?.offices?.[0]?.remote_landed === true, 'newer remote snapshot still replaces the pending row normally');
 }
 
+closeMirrorDb();
 process.chdir(path.parse(wd).root);
 fs.rmSync(wd, { recursive: true, force: true });
 console.log(fail ? `FAIL mirror-slim (${fail} failing)` : `PASS mirror-slim (${pass} checks)`);

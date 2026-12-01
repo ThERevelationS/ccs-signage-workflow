@@ -6,10 +6,31 @@
 // Canonical names: profiles-oh, profiles-ky, localities, queue.
 import fs from 'node:fs';
 import path from 'node:path';
+import {
+  configureMirrorDb,
+  mirrorDbSync,
+  mirrorDbApply,
+  mirrorDbPut,
+  mirrorDbRemove,
+  mirrorGet as dbMirrorGet,
+  mirrorIter as dbMirrorIter,
+  mirrorCount as dbMirrorCount,
+  mirrorAtMs as dbMirrorAtMs,
+} from './mirror-db.mjs';
 
 export const MIRROR_DIR = '.audit-work/mirrors';
 export const mirrorPath = (n) => `${MIRROR_DIR}/${n}.json`;
 const journalPath = (n) => `${mirrorPath(n)}.journal.jsonl`;
+const mirrorDbWarnings = new Set();
+function writeMirrorDb(action, name, fn) {
+  try { fn(); }
+  catch (error) {
+    const key = `${action}:${name}`;
+    if (mirrorDbWarnings.has(key)) return;
+    mirrorDbWarnings.add(key);
+    console.warn(`[mirror-db] ${action} ${name} failed: ${error?.message || error}`);
+  }
+}
 
 // Base44 entity timestamps are ISO strings WITHOUT a zone designator
 // ("2026-11-30T10:31:42.676000"). JavaScript treats that shape as local
@@ -105,6 +126,87 @@ export function getMirror(name) {
     return null;
   }
 }
+export function getMirrorBase(name) {
+  name = slimBase(name) || name;
+  try {
+    const mirror = JSON.parse(fs.readFileSync(mirrorPath(name), 'utf8'));
+    return Array.isArray(mirror?.rows) ? mirror : null;
+  } catch { return null; }
+}
+configureMirrorDb({ loadMirror: getMirror, loadBaseMirror: getMirrorBase, slimRow, withMirrorLock });
+function fallbackColumn(name, row, column) {
+  const base = slimBase(name) || name;
+  if (column === 'id') return row?.id == null ? null : String(row.id);
+  if (column === 'state') return row?.state == null ? null : String(row.state).toUpperCase();
+  if (column === 'name' || column === 'nm') {
+    const value = base === 'queue' ? row?.jurisdiction_name : row?.name;
+    return value == null ? null : String(value).trim().toLowerCase().replace(/\s+/g, ' ');
+  }
+  if (column === 'county') {
+    const value = base === 'queue' ? row?.parent_county_name : base === 'localities' ? row?.county_name || row?.parent_county_name : base.startsWith('profiles-') ? row?.parent_county?.name : row?.county_name || row?.parent_county_name || row?.parent_county?.name;
+    return value == null ? null : String(value);
+  }
+  if (column === 'profile_id') return base === 'localities' && row?.jurisdiction_profile_id != null ? String(row.jurisdiction_profile_id) : null;
+  if (column === 'status') {
+    const value = base === 'queue' ? row?.status : row?.verification_status || row?.status;
+    return value == null ? null : String(value);
+  }
+  if (column === 'updated_ms') return entityTimeMs(row?.updated_date);
+  throw new Error(`unsupported mirror query column: ${column}`);
+}
+function fallbackMatches(name, row, where = {}) {
+  return Object.entries(where || {}).every(([column, wanted]) => {
+    const actual = fallbackColumn(name, row, column);
+    const equal = (value) => actual === (value == null ? null : ['name', 'nm'].includes(column) ? String(value).trim().toLowerCase().replace(/\s+/g, ' ') : ['id', 'state', 'profile_id', 'status', 'county'].includes(column) ? String(value) : Number(value));
+    return Array.isArray(wanted) ? wanted.some(equal) : equal(wanted);
+  });
+}
+function reportMirrorDbReadFailure(action, name, error) {
+  const key = `read:${action}:${name}`;
+  if (mirrorDbWarnings.has(key)) return;
+  mirrorDbWarnings.add(key);
+  console.warn(`[mirror-db] ${action} ${name} read failed; using JSON mirror: ${error?.message || error}`);
+}
+export function mirrorGet(name, id) {
+  try { return dbMirrorGet(name, id); }
+  catch (error) {
+    reportMirrorDbReadFailure('get', name, error);
+    return getMirror(name)?.rows.find((row) => String(row?.id) === String(id)) || null;
+  }
+}
+export function* mirrorIter(name, where = {}, options = {}) {
+  let yielded = false;
+  try {
+    for (const row of dbMirrorIter(name, where, options)) {
+      yielded = true;
+      yield row;
+    }
+    return;
+  } catch (error) {
+    if (yielded) throw error;
+    reportMirrorDbReadFailure('iterate', name, error);
+  }
+  let rows = (getMirror(name)?.rows || []).filter((row) => fallbackMatches(name, row, where));
+  if (options.orderBy === 'demand_weight_desc') rows = rows.sort((a, b) => Number(b.demand_weight || 0) - Number(a.demand_weight || 0));
+  yield* rows;
+}
+export function mirrorFind(name, where = {}) {
+  return [...mirrorIter(name, where)];
+}
+export function mirrorCount(name, where = {}) {
+  try { return dbMirrorCount(name, where); }
+  catch (error) {
+    reportMirrorDbReadFailure('count', name, error);
+    return [...mirrorIter(name, where)].length;
+  }
+}
+export function mirrorAtMs(name) {
+  try { return dbMirrorAtMs(name); }
+  catch (error) {
+    reportMirrorDbReadFailure('at', name, error);
+    return getMirror(name)?.at ?? null;
+  }
+}
 export function mirrorAgeMs(name) {
   const m = getMirror(name);
   return m ? Date.now() - m.at : Infinity;
@@ -113,8 +215,9 @@ export function putMirror(name, rows, { fold = true } = {}) {
   name = slimBase(name) || name; // slim is a view — the base file is the only write target
   fs.mkdirSync(MIRROR_DIR, { recursive: true });
   if (fold) rows = foldJournal(name, rows); // journal is newer than any base snapshot
+  const at = Date.now();
   const tmp = `${mirrorPath(name)}.${process.pid}.tmp`;
-  fs.writeFileSync(tmp, JSON.stringify({ at: Date.now(), rows }));
+  fs.writeFileSync(tmp, JSON.stringify({ at, rows }));
   // Windows EPERM: rename fails while another worker holds the file open for
   // read. Retry briefly, then fall back to copy-over (atomicity loss is fine —
   // a torn JSON read just falls back to the previous snapshot or self-sync).
@@ -136,6 +239,7 @@ export function putMirror(name, rows, { fold = true } = {}) {
   // rename too: the old early-return skipped it and let journals grow
   // unbounded (observed 111MB, re-folded on every getMirror).
   try { fs.unlinkSync(journalPath(name)); } catch {}
+  writeMirrorDb('put', name, () => mirrorDbPut(name, rows, at));
 }
 // Companion write, same tmp→rename→copy fallback discipline as the base.
 function writeSlim(name, rows) {
@@ -220,11 +324,15 @@ export function mirrorApply(name, record) {
   name = slimBase(name) || name; // slim is a read view — writes always hit the base journal
   if (!record?.id) return false;
   if (Array.isArray(record.offices)) record = { ...record, offices: dedupeOfficeRows(record.offices) };
+  writeMirrorDb('sync', name, () => mirrorDbSync(name));
   return withMirrorLock(name, () => {
-    try { fs.appendFileSync(journalPath(name), JSON.stringify({ id: record.id, row: record, t: Date.now() }) + '\n'); } catch { return false; }
+    writeMirrorDb('sync', name, () => mirrorDbSync(name, true));
+    const at = Date.now();
+    try { fs.appendFileSync(journalPath(name), JSON.stringify({ id: record.id, row: record, t: at }) + '\n'); } catch { return false; }
     const p = readPending(name);
-    p.upserts[record.id] = Date.now(); delete p.deletes[record.id];
+    p.upserts[record.id] = at; delete p.deletes[record.id];
     writePending(name, p);
+    writeMirrorDb('apply', name, () => mirrorDbApply(name, record, at, { baseOnly: true }));
     // Safety valve: a journal that outgrows the base means the sync daemon is
     // dead — fold inline so reads stay cheap and data stays durable.
     try { if (fs.statSync(journalPath(name)).size > 40 * 1024 * 1024) { const m = getMirror(name); if (m) putMirror(name, m.rows); } } catch {}
@@ -233,11 +341,15 @@ export function mirrorApply(name, record) {
 }
 export function mirrorRemove(name, id) {
   name = slimBase(name) || name;
+  writeMirrorDb('sync', name, () => mirrorDbSync(name));
   return withMirrorLock(name, () => {
-    try { fs.appendFileSync(journalPath(name), JSON.stringify({ id, del: true, t: Date.now() }) + '\n'); } catch { return false; }
+    writeMirrorDb('sync', name, () => mirrorDbSync(name, true));
+    const at = Date.now();
+    try { fs.appendFileSync(journalPath(name), JSON.stringify({ id, del: true, t: at }) + '\n'); } catch { return false; }
     const p = readPending(name);
-    p.deletes[id] = Date.now(); delete p.upserts[id];
+    p.deletes[id] = at; delete p.upserts[id];
     writePending(name, p);
+    writeMirrorDb('remove', name, () => mirrorDbRemove(name, id, at));
     return true;
   });
 }
