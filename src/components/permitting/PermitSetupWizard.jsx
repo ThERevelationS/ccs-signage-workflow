@@ -150,7 +150,7 @@ const rememberRecent = (addr) => {
 };
 
 const UnitSizeInput = ({ label, value, onChange }) => (
-  <label className="flex items-center gap-1 text-[10px] text-gray-500">
+  <label className="flex items-center gap-1 text-[11px] text-gray-500">
     <span className="whitespace-nowrap">{label}</span>
     <input type="number" min="0" step="any" value={value ?? ""}
       onChange={e => onChange(e.target.value === "" ? null : Number(e.target.value))}
@@ -187,17 +187,17 @@ const RulesOnFilePanel = ({ jurisdiction, limits }) => {
   if (limits.feeRange) chips.push(`Fees: ${limits.feeRange}`);
   if (limits.processingTime) chips.push(`Processing: ${limits.processingTime}`);
   if (!chips.length && !limits.texts.length) {
-    return <p className="text-[10px] text-gray-400">No size or height rules on file for this jurisdiction.</p>;
+    return <p className="text-[11px] text-gray-400">No size or height rules on file for this jurisdiction.</p>;
   }
   return (
     <div className="space-y-1 rounded-lg border border-gray-200 bg-gray-50/60 px-2.5 py-1.5">
       <div className="flex items-center gap-2">
-        <span className="text-[10px] font-semibold text-gray-600">
+        <span className="text-[11px] font-semibold text-gray-600">
           Rules On File For {jurisdiction} — Research Summary
         </span>
         {limits.texts.length > 0 && (
           <button type="button" onClick={() => setShowText(v => !v)}
-            className="ml-auto shrink-0 text-[10px] font-medium text-purple-700 underline underline-offset-2">
+            className="ml-auto shrink-0 text-[11px] font-medium text-purple-700 underline underline-offset-2">
             {showText ? "Hide rule text" : "Show rule text"}
           </button>
         )}
@@ -205,14 +205,14 @@ const RulesOnFilePanel = ({ jurisdiction, limits }) => {
       {chips.length > 0 && (
         <div className="flex flex-wrap gap-1">
           {chips.map((c, i) => (
-            <span key={i} className="rounded-full border border-gray-200 bg-white px-1.5 py-px text-[9px] text-gray-600">{c}</span>
+            <span key={i} className="rounded-full border border-gray-200 bg-white px-1.5 py-px text-[10px] text-gray-600">{c}</span>
           ))}
         </div>
       )}
       {showText && (
         <div className="space-y-1 border-t border-gray-100 pt-1">
           {limits.texts.map((t, i) => (
-            <p key={i} className="text-[10px] text-gray-600">
+            <p key={i} className="text-[11px] text-gray-600">
               <span className="font-semibold">{t.label}: </span>
               {t.text.length > 600 ? `${t.text.slice(0, 600)}…` : t.text}
             </p>
@@ -237,15 +237,15 @@ const PlanStepRow = ({ index, step, officeNames, signCount, expanded, onToggleEx
     <div className="px-2 py-1.5 text-xs">
       <div className="flex items-center gap-1.5 cursor-pointer" onClick={onToggleExpand}>
         <span className="w-4 shrink-0 font-mono text-slate-400">{index + 1}</span>
-        <span className="max-w-[130px] shrink-0 truncate rounded-full border border-slate-300 bg-white px-1.5 py-px text-[9px] font-semibold text-slate-700">
+        <span className="max-w-[130px] shrink-0 truncate rounded-full border border-slate-300 bg-white px-1.5 py-px text-[10px] font-semibold text-slate-700">
           {step.office || "—"}
         </span>
         <span className="min-w-0 flex-1 truncate font-medium text-gray-800">{step.action || step.title || `Step ${index + 1}`}</span>
         {(Array.isArray(step.signs) ? step.signs : []).map(n => (
-          <span key={n} className="shrink-0 rounded-full border border-sky-200 bg-sky-50 px-1 py-px text-[9px] font-semibold text-sky-700">#{n}</span>
+          <span key={n} className="shrink-0 rounded-full border border-sky-200 bg-sky-50 px-1 py-px text-[10px] font-semibold text-sky-700">#{n}</span>
         ))}
-        <span className={`shrink-0 rounded-full border px-1.5 py-px text-[9px] font-semibold ${badge.cls}`}>{badge.label}</span>
-        {dueLabel && <span className="shrink-0 text-[9px] text-gray-400">{dueLabel}</span>}
+        <span className={`shrink-0 rounded-full border px-1.5 py-px text-[10px] font-semibold ${badge.cls}`}>{badge.label}</span>
+        {dueLabel && <span className="shrink-0 text-[10px] text-gray-400">{dueLabel}</span>}
         <button type="button" disabled={isFirst} aria-label="Move step up"
           onClick={e => { e.stopPropagation(); onMove(index, -1); }}
           className="shrink-0 text-gray-400 hover:text-purple-700 disabled:opacity-30"><ChevronUp className="w-3.5 h-3.5" /></button>
@@ -263,7 +263,7 @@ const PlanStepRow = ({ index, step, officeNames, signCount, expanded, onToggleEx
             className="min-h-[52px] text-xs" />
           <div className="grid grid-cols-2 gap-1.5">
             <div>
-              <Label className="text-[10px]">Office</Label>
+              <Label className="text-[11px]">Office</Label>
               <Select value={officeIsKnown ? step.office : "__other__"}
                 onValueChange={v => onEdit(index, { office: v === "__other__" ? (officeIsKnown ? "" : step.office) : v })}>
                 <SelectTrigger className="h-7 text-xs"><SelectValue /></SelectTrigger>
@@ -278,19 +278,19 @@ const PlanStepRow = ({ index, step, officeNames, signCount, expanded, onToggleEx
               )}
             </div>
             <div>
-              <Label className="text-[10px]">Permit type</Label>
+              <Label className="text-[11px]">Permit type</Label>
               <Input value={step.permit_type || ""} onChange={e => onEdit(index, { permit_type: e.target.value })} className="h-7 text-xs" />
             </div>
           </div>
           {signCount > 0 && (
             <div className="flex flex-wrap items-center gap-1">
-              <span className="text-[10px] text-gray-500">Signs:</span>
+              <span className="text-[11px] text-gray-500">Signs:</span>
               {Array.from({ length: signCount }, (_, k) => k + 1).map(n => {
                 const on = (step.signs || []).includes(n);
                 return (
                   <button key={n} type="button"
                     onClick={() => onEdit(index, { signs: on ? (step.signs || []).filter(x => x !== n) : [...(step.signs || []), n].sort((a, b) => a - b) })}
-                    className={`rounded-full border px-1.5 py-px text-[9px] font-semibold ${on ? "border-sky-300 bg-sky-100 text-sky-800" : "border-gray-200 bg-white text-gray-400"}`}>
+                    className={`rounded-full border px-1.5 py-px text-[10px] font-semibold ${on ? "border-sky-300 bg-sky-100 text-sky-800" : "border-gray-200 bg-white text-gray-400"}`}>
                     #{n}
                   </button>
                 );
@@ -298,9 +298,9 @@ const PlanStepRow = ({ index, step, officeNames, signCount, expanded, onToggleEx
             </div>
           )}
           <div className="flex flex-wrap items-center gap-1">
-            <span className="text-[10px] text-gray-500">Docs:</span>
+            <span className="text-[11px] text-gray-500">Docs:</span>
             {(Array.isArray(step.required_documents) ? step.required_documents : []).map((d, di) => (
-              <span key={di} className="inline-flex items-center gap-0.5 rounded-full border border-gray-200 bg-white px-1.5 py-px text-[9px] text-gray-600">
+              <span key={di} className="inline-flex items-center gap-0.5 rounded-full border border-gray-200 bg-white px-1.5 py-px text-[10px] text-gray-600">
                 {d}
                 <button type="button" className="text-gray-300 hover:text-red-500" aria-label="Remove document"
                   onClick={() => onEdit(index, { required_documents: step.required_documents.filter((_, k) => k !== di) })}>
@@ -317,21 +317,21 @@ const PlanStepRow = ({ index, step, officeNames, signCount, expanded, onToggleEx
                 onEdit(index, { required_documents: [...(Array.isArray(step.required_documents) ? step.required_documents : []), v] });
                 setDocInput("");
               }}
-              placeholder="+ document" className="h-6 w-24 rounded border border-gray-200 px-1.5 text-[10px]" />
+              placeholder="+ document" className="h-6 w-24 rounded border border-gray-200 px-1.5 text-[11px]" />
           </div>
           <div className="grid grid-cols-2 gap-1.5">
             <div>
-              <Label className="text-[10px]">Fee expectation</Label>
+              <Label className="text-[11px]">Fee expectation</Label>
               <Input value={step.fee_expectation || ""} onChange={e => onEdit(index, { fee_expectation: e.target.value })} className="h-7 text-xs" />
             </div>
             <div className="flex items-end gap-2 pb-0.5">
               <div className="flex-1">
-                <Label className="text-[10px]">Days from start</Label>
+                <Label className="text-[11px]">Days from start</Label>
                 <Input type="number" value={step.target_days_from_start ?? ""}
                   onChange={e => onEdit(index, { target_days_from_start: e.target.value === "" ? null : Number(e.target.value) })}
                   className="h-7 text-xs" />
               </div>
-              <label className="flex items-center gap-1 pb-1 text-[10px] text-gray-600">
+              <label className="flex items-center gap-1 pb-1 text-[11px] text-gray-600">
                 <input type="checkbox" className="accent-purple-600" checked={!!step.inspection_needed}
                   onChange={e => onEdit(index, { inspection_needed: e.target.checked })} /> Inspection
               </label>
@@ -340,7 +340,7 @@ const PlanStepRow = ({ index, step, officeNames, signCount, expanded, onToggleEx
           {(Array.isArray(step.citations) ? step.citations : []).length > 0 && (
             <div className="space-y-0.5 rounded border border-gray-100 bg-gray-50/60 p-1.5">
               {step.citations.map((c, ci) => (
-                <div key={ci} className="text-[9px] text-gray-500">
+                <div key={ci} className="text-[10px] text-gray-500">
                   <span className="font-semibold">{c.title || c.section_or_page || c.source_document_id || `Source ${ci + 1}`}</span>
                   {c.excerpt ? ` — ${String(c.excerpt).slice(0, 160)}` : ""}
                   {c.url ? <> <a href={c.url} target="_blank" rel="noopener noreferrer" className="text-purple-600 underline">link</a></> : null}
@@ -368,10 +368,10 @@ const PlanStepsEditor = ({ steps, officeNames, signCount, expanded, onToggleExpa
   return (
     <div className="rounded-lg border border-slate-300 bg-white">
       <div className="border-b border-slate-200 bg-slate-50 px-3 py-1.5">
-        <div className="text-[10px] font-bold uppercase tracking-wide text-slate-700">
+        <div className="text-[11px] font-bold uppercase tracking-wide text-slate-700">
           {steps.length} step{steps.length === 1 ? "" : "s"} across {officeCount} office{officeCount === 1 ? "" : "s"}
         </div>
-        <div className="mt-0.5 text-[9px] font-normal normal-case tracking-normal text-gray-500">
+        <div className="mt-0.5 text-[10px] font-normal normal-case tracking-normal text-gray-500">
           {installDate ? (
             <>
               Install {installValid ? fmtDay(install) : fmtDateMaybe(installDate)}
@@ -394,7 +394,7 @@ const PlanStepsEditor = ({ steps, officeNames, signCount, expanded, onToggleExpa
         ))}
       </div>
       <button type="button" onClick={onAdd}
-        className="w-full border-t border-slate-200 px-3 py-1.5 text-left text-[11px] font-semibold text-slate-700 hover:bg-slate-50">
+        className="w-full border-t border-slate-200 px-3 py-1.5 text-left text-xs font-semibold text-slate-700 hover:bg-slate-50">
         + Add step
       </button>
     </div>
@@ -1078,7 +1078,7 @@ export default function PermitSetupWizard({
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent hideClose aria-describedby={undefined} className="max-h-[90vh] max-w-3xl overflow-y-auto border-slate-300 bg-white shadow-2xl [&_input:not([type=checkbox])]:border-slate-400 [&_input:not([type=checkbox])]:bg-white [&_textarea]:border-slate-500 [&_[role=combobox]]:border-slate-400 [&_:focus-visible]:outline [&_:focus-visible]:outline-2 [&_:focus-visible]:outline-sky-800 [&_button]:capitalize [&_label]:capitalize [&_h4]:capitalize">
+      <DialogContent hideClose aria-describedby={undefined} className="max-h-[94vh] max-w-[96vw] overflow-y-auto border-slate-300 bg-white p-5 shadow-2xl sm:max-w-[92vw] sm:p-6 lg:max-w-[1150px] 2xl:max-w-[1320px] [&_input:not([type=checkbox])]:border-slate-400 [&_input:not([type=checkbox])]:bg-white [&_textarea]:border-slate-500 [&_[role=combobox]]:border-slate-400 [&_:focus-visible]:outline [&_:focus-visible]:outline-2 [&_:focus-visible]:outline-sky-800 [&_button]:capitalize [&_label]:capitalize [&_h4]:capitalize">
         <DialogHeader className="rounded-xl border border-slate-200 bg-white px-4 py-3">
           <DialogTitle className="flex items-center gap-2.5 text-base font-bold text-slate-900">
             <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-slate-100 ring-1 ring-slate-200">
@@ -1086,7 +1086,7 @@ export default function PermitSetupWizard({
             </span>
             <span className="min-w-0">
               <span className="block leading-tight">{isEdit ? "Edit Permit Setup" : "New Permit Setup"}</span>
-              <span className="block truncate text-[11px] font-normal text-slate-500">{wo.client_name}</span>
+              <span className="block truncate text-xs font-normal text-slate-500">{wo.client_name}</span>
             </span>
             <button type="button" onClick={onClose} aria-label="Close" className="ml-auto -mr-1 shrink-0 rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"><X className="w-4 h-4" /></button>
           </DialogTitle>
@@ -1101,7 +1101,7 @@ export default function PermitSetupWizard({
               <button key={label} type="button" role="tab" aria-selected={i === step}
                 disabled={i > maxStep}
                 onClick={() => i <= maxStep && goTo(i)}
-                className={`flex flex-1 items-center justify-center gap-1.5 rounded-md px-2 py-1.5 text-[11px] font-semibold transition-colors disabled:cursor-not-allowed ${
+                className={`flex flex-1 items-center justify-center gap-1.5 rounded-md px-2 py-1.5 text-xs font-semibold transition-colors disabled:cursor-not-allowed ${
                   state === "active" ? "bg-slate-900 text-white shadow-sm"
                   : state === "done" ? "bg-white text-slate-700 ring-1 ring-slate-200 hover:bg-slate-100"
                   : "text-slate-400 hover:bg-slate-100"}`}>
@@ -1117,12 +1117,12 @@ export default function PermitSetupWizard({
 
         {/* ── Step 0: Site ── */}
         {step === 0 && (
-          <div className="space-y-3">
+          <div className="space-y-4">
             <div className="relative">
               <Label className="text-sm">Job Site Address</Label>
               <Input value={address} onChange={e => { typedRef.current = true; setAddress(e.target.value); }}
                 onBlur={() => setTimeout(() => setSuggestions([]), 150)}
-                placeholder="123 Main St, Cincinnati, OH" className="h-9 text-sm mt-1"
+                placeholder="123 Main St, Cincinnati, OH" className="mt-1 h-11 text-base"
                 onKeyDown={e => { if (e.key === "Escape") setSuggestions([]); if (e.key === "Enter" && canNext) { typedRef.current = false; setSuggestions([]); runResolve(); } }} />
               {suggestions.some(x => suggestionText(x)) && (
                 <div className="absolute z-10 mt-1 w-full rounded-lg border border-gray-200 bg-white shadow-lg divide-y text-sm">
@@ -1136,7 +1136,7 @@ export default function PermitSetupWizard({
                   ))}
                 </div>
               )}
-              <p className="text-[11px] text-gray-500 mt-1">
+              <p className="text-xs text-gray-500 mt-1">
                 {addressSource === "estimate"
                   ? `Prefilled from the install site on ${sourceEstimate ? `estimate ${sourceEstimate}` : "the estimate"} — fix it here if it differs.`
                   : addressSource === "work_order"
@@ -1148,7 +1148,7 @@ export default function PermitSetupWizard({
               <div className="flex flex-wrap gap-1.5">
                 {recent.map(r => (
                   <button key={r} type="button" onClick={() => { typedRef.current = false; setAddress(r); runResolve(r); }}
-                    className="max-w-[220px] truncate rounded-full border border-slate-200 bg-white px-2.5 py-0.5 text-[10px] text-slate-600 hover:border-slate-400 hover:text-slate-900">
+                    className="max-w-[220px] truncate rounded-full border border-slate-200 bg-white px-2.5 py-0.5 text-[11px] text-slate-600 hover:border-slate-400 hover:text-slate-900">
                     {r}
                   </button>
                 ))}
@@ -1162,8 +1162,8 @@ export default function PermitSetupWizard({
             )}
             <div className="flex justify-end gap-2">
               {isEdit && <Button variant="outline" size="sm" onClick={() => goTo(1)}>Skip — keep current office</Button>}
-              <Button size="sm" onClick={() => runResolve()} disabled={!canNext || resolving}
-                className="gap-1.5">
+              <Button onClick={() => runResolve()} disabled={!canNext || resolving}
+                className="h-10 gap-1.5 px-5">
                 {resolving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Search className="w-3.5 h-3.5" />}
                 {resolving ? "Resolving jurisdiction…" : "Find Jurisdiction"}
               </Button>
@@ -1173,7 +1173,7 @@ export default function PermitSetupWizard({
 
         {/* ── Step 1: Offices ── */}
         {step === 1 && (
-          <div className="space-y-3">
+          <div className="space-y-4">
             <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
               <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
               <span>{locality && <strong>{locality.name}: </strong>}Confirm With The Local Authorities That These Are All The Offices Required For This Project.</span>
@@ -1190,7 +1190,7 @@ export default function PermitSetupWizard({
                 <div className="space-y-2 px-3 py-2">
                   <RulesOnFilePanel jurisdiction={locality.name} limits={planLimits} />
                   {(planError || scanInfo?.text) && (
-                    <div role="status" className={`flex items-start gap-1.5 rounded-lg border px-2 py-1.5 text-[11px] ${planError ? "border-rose-200 bg-rose-50 text-rose-800" : "border-sky-200 bg-sky-50 text-sky-900"}`}>
+                    <div role="status" className={`flex items-start gap-1.5 rounded-lg border px-2 py-1.5 text-xs ${planError ? "border-rose-200 bg-rose-50 text-rose-800" : "border-sky-200 bg-sky-50 text-sky-900"}`}>
                       {planError ? <AlertTriangle className="mt-px h-3 w-3 shrink-0" /> : <CheckCircle2 className="mt-px h-3 w-3 shrink-0" />}
                       <span className="min-w-0">
                         {planError || scanInfo?.text}
@@ -1209,14 +1209,14 @@ export default function PermitSetupWizard({
               <div className="rounded-lg border border-sky-200 bg-sky-50 p-3 space-y-2">
                 <div>
                   <h4 className="font-semibold text-sm text-sky-950">Pick the right place</h4>
-                  <p className="text-[11px] text-sky-800 mt-0.5">The map services disagree about this location — select the correct place.</p>
+                  <p className="text-xs text-sky-800 mt-0.5">The map services disagree about this location — select the correct place.</p>
                 </div>
                 {candidates.map((c, i) => (
                   <div key={i} className="rounded-md border border-sky-200 bg-white p-2.5 flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <p className="text-sm font-medium text-gray-900">{c.name}{c.state ? `, ${c.state}` : ""}</p>
-                      <p className="text-[11px] text-gray-500 capitalize">{c.type}{c.type !== "county" && c.county ? ` • in ${c.county}` : ""}</p>
-                      <p className="text-[10px] text-gray-400 mt-0.5">
+                      <p className="text-xs text-gray-500 capitalize">{c.type}{c.type !== "county" && c.county ? ` • in ${c.county}` : ""}</p>
+                      <p className="text-[11px] text-gray-400 mt-0.5">
                         {c.inside_sources?.length ? `Inside: ${c.inside_sources.join(" + ")}` : "Not inside the pin"}
                       </p>
                     </div>
@@ -1228,11 +1228,11 @@ export default function PermitSetupWizard({
                   </div>
                 ))}
                 {pickedCandidate && (
-                  <label className="flex items-start gap-2 text-[11px] text-sky-900 cursor-pointer pt-1">
+                  <label className="flex items-start gap-2 text-xs text-sky-900 cursor-pointer pt-1">
                     <input type="checkbox" checked={rememberForCity} onChange={e => setRememberForCity(e.target.checked)} className="mt-0.5 accent-sky-600" />
                     <span>
                       Remember this for every address that says "{String(address).split(",")[1]?.trim() || "this city"}" in this county.
-                      <span className="block text-[10px] text-sky-700">Unchecked = just this one address. Only check if every address with that city name really belongs to the picked place.</span>
+                      <span className="block text-[11px] text-sky-700">Unchecked = just this one address. Only check if every address with that city name really belongs to the picked place.</span>
                     </span>
                   </label>
                 )}
@@ -1250,7 +1250,7 @@ export default function PermitSetupWizard({
                         ? ` #${String(locality.id || "").slice(-5)}`
                         : ""}
                     </p>
-                    <p className="truncate text-[11px] text-gray-500">
+                    <p className="truncate text-xs text-gray-500">
                       {localityTypeLabel(locality) ? `${localityTypeLabel(locality)} · ` : ""}
                       {localityCounty(locality) || "county unknown"}, {locality.state || "state unknown"} · {(locality.offices || []).length} offices
                     </p>
@@ -1287,7 +1287,7 @@ export default function PermitSetupWizard({
                             <span className="block truncate text-sm font-semibold text-gray-900">
                               {item.name}{duplicate ? ` #${String(item.id || "").slice(-5)}` : ""}
                             </span>
-                            <span className="block truncate text-[11px] text-gray-500">
+                            <span className="block truncate text-xs text-gray-500">
                               {localityTypeLabel(item) ? `${localityTypeLabel(item)} · ` : ""}
                               {localityCounty(item) || "county unknown"}, {item.state || "state unknown"} · {(item.offices || []).length} offices
                             </span>
@@ -1301,7 +1301,7 @@ export default function PermitSetupWizard({
                 </Command>
               )}
               {candidateMatchNote && (
-                <p className="text-[11px] text-amber-800">{candidateMatchNote}</p>
+                <p className="text-xs text-amber-800">{candidateMatchNote}</p>
               )}
             </div>
             {locality && officePreview.some(o => o.electrical) && (
@@ -1314,9 +1314,9 @@ export default function PermitSetupWizard({
             )}
             {locality && officePreview.length > 0 && (
               <div className="divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-                <div className="flex items-center justify-between bg-slate-50 px-3 py-1.5 text-[10px] font-bold uppercase tracking-wide text-slate-600">
+                <div className="flex items-center justify-between bg-slate-50 px-3 py-1.5 text-[11px] font-bold uppercase tracking-wide text-slate-600">
                   <span>Permit Lines — {chosenOffices.length} of {visibleOffices.length} selected</span>
-                  <span className="rounded-full bg-purple-100 px-2 py-px text-[10px] font-bold text-purple-700">
+                  <span className="rounded-full bg-purple-100 px-2 py-px text-[11px] font-bold text-purple-700">
                     {chosenOffices.length} line{chosenOffices.length === 1 ? "" : "s"}
                   </span>
                 </div>
@@ -1333,7 +1333,7 @@ export default function PermitSetupWizard({
                 })}
                 {visibleOffices.some(o => o.speculative) && (
                   <>
-                    <div className="bg-amber-50 px-3 py-1.5 text-[10px] font-semibold text-amber-900">
+                    <div className="bg-amber-50 px-3 py-1.5 text-[11px] font-semibold text-amber-900">
                       Available Offices — Select Only If Needed
                     </div>
                     {visibleOffices.filter(o => o.speculative).map(o => {
@@ -1364,26 +1364,26 @@ export default function PermitSetupWizard({
 
         {/* ── Step 2: AI Plan ── */}
         {step === 2 && (
-          <div className="space-y-3">
+          <div className="space-y-4">
             {locality && (planProfile.loading
-              ? <p className="text-[10px] text-gray-400">Loading rules…</p>
+              ? <p className="text-[11px] text-gray-400">Loading rules…</p>
               : <RulesOnFilePanel jurisdiction={locality.name} limits={planLimits} />)}
             <div className="space-y-1.5">
               <div className="flex flex-wrap items-center gap-2">
                 <Label className="text-xs">Signs</Label>
-                <span className="rounded-full bg-purple-100 px-2 py-px text-[10px] font-bold text-purple-700">
+                <span className="rounded-full bg-purple-100 px-2 py-px text-[11px] font-bold text-purple-700">
                   {signUnitCount} sign{signUnitCount === 1 ? "" : "s"}
                 </span>
                 {signUnitCount === 0 && (
                   <button type="button" disabled={!estimateIds.length || scanning}
                     onClick={() => scanEstimateSigns(false)}
-                    className="ml-auto text-[11px] font-semibold text-purple-700 underline underline-offset-2 disabled:opacity-40">
+                    className="ml-auto text-xs font-semibold text-purple-700 underline underline-offset-2 disabled:opacity-40">
                     Scan the estimate
                   </button>
                 )}
               </div>
               {scanInfo && (
-                <p className="text-[11px] text-gray-600"
+                <p className="text-xs text-gray-600"
                   title={scanInfo.skipped.length ? `Skipped: ${scanInfo.skipped.join(", ")}` : undefined}>
                   {scanInfo.cached ? "From an earlier scan · " : ""}{scanInfo.text}
                   {scanInfo.cached && <> · <button type="button" className="font-semibold text-purple-700 underline underline-offset-2"
@@ -1421,7 +1421,7 @@ export default function PermitSetupWizard({
                   </PopoverContent>
                 </Popover>
                 {signUnitCount === 0 && (
-                  <span className="text-[10px] text-gray-400">No signs yet — scan the estimate or add types.</span>
+                  <span className="text-[11px] text-gray-400">No signs yet — scan the estimate or add types.</span>
                 )}
               </div>
               {(planForm.signs || []).length > 0 && (
@@ -1432,15 +1432,15 @@ export default function PermitSetupWizard({
                     return (
                       <div key={entry.type} className="rounded-lg border border-gray-200 bg-white">
                         <div className="flex items-center justify-between rounded-t-lg bg-gray-50 px-2 py-1">
-                          <span className="text-[10px] font-bold uppercase tracking-wide text-gray-500">{typeDef?.label || entry.type}</span>
-                          <span className="text-[10px] text-gray-400">×{entry.units?.length || 0}</span>
+                          <span className="text-[11px] font-bold uppercase tracking-wide text-gray-500">{typeDef?.label || entry.type}</span>
+                          <span className="text-[11px] text-gray-400">×{entry.units?.length || 0}</span>
                         </div>
                         {(entry.units || []).map((unit, ui) => {
                           const area = unitAreaSqFt(unit);
                           return (
                             <div key={unit.id || ui} className="space-y-1 border-t border-gray-100 px-2 py-1.5">
                               <div className="flex items-center gap-1.5">
-                                <span className="w-6 shrink-0 text-[10px] font-bold text-purple-600">#{offset + ui + 1}</span>
+                                <span className="w-6 shrink-0 text-[11px] font-bold text-purple-600">#{offset + ui + 1}</span>
                                 <Select value={unit.scope || "new"} onValueChange={v => updateUnit(entry.type, ui, { scope: v })}>
                                   <SelectTrigger className="h-7 flex-1 text-xs"><SelectValue /></SelectTrigger>
                                   <SelectContent>
@@ -1461,11 +1461,11 @@ export default function PermitSetupWizard({
                                 </button>
                               </div>
                               <div className="flex flex-wrap items-center gap-2 pl-6">
-                                <label className="flex items-center gap-1 text-[10px] text-gray-600">
+                                <label className="flex items-center gap-1 text-[11px] text-gray-600">
                                   <input type="checkbox" className="accent-purple-600" checked={!!unit.illuminated}
                                     onChange={e => updateUnit(entry.type, ui, { illuminated: e.target.checked })} /> Illuminated
                                 </label>
-                                <label className="flex items-center gap-1 text-[10px] text-gray-600">
+                                <label className="flex items-center gap-1 text-[11px] text-gray-600">
                                   <input type="checkbox" className="accent-purple-600" checked={!!unit.electrical}
                                     onChange={e => updateUnit(entry.type, ui, { electrical: e.target.checked })} /> Electrical
                                 </label>
@@ -1475,20 +1475,20 @@ export default function PermitSetupWizard({
                                   <UnitSizeInput key={f} label={EXTRA_LABELS[f] || f} value={unit[f]}
                                     onChange={v => updateUnit(entry.type, ui, { [f]: v })} />
                                 ))}
-                                {area != null && <span className="text-[10px] text-gray-500">{area.toFixed(1)} sq ft</span>}
+                                {area != null && <span className="text-[11px] text-gray-500">{area.toFixed(1)} sq ft</span>}
                               </div>
                               {unit.source_line ? (
-                                <p className="truncate pl-6 text-[9px] text-gray-400">from "{unit.source_line}"</p>
+                                <p className="truncate pl-6 text-[10px] text-gray-400">from "{unit.source_line}"</p>
                               ) : null}
                               {unit.size_basis === "proof" && unit.size_source ? (
-                                <p className="truncate pl-6 text-[9px] font-medium text-emerald-700">Size from approved proof "{unit.size_source}"</p>
+                                <p className="truncate pl-6 text-[10px] font-medium text-emerald-700">Size from approved proof "{unit.size_source}"</p>
                               ) : unit.size_basis === "stated" && unit.size_source ? (
-                                <p className="truncate pl-6 text-[9px] text-gray-400">Size from "{unit.size_source}"</p>
+                                <p className="truncate pl-6 text-[10px] text-gray-400">Size from "{unit.size_source}"</p>
                               ) : unit.size_basis === "material" && unit.size_source ? (
-                                <p className="pl-6 text-[9px] font-medium text-amber-700">Size from material sheet "{unit.size_source}" — check the real sign size</p>
+                                <p className="pl-6 text-[10px] font-medium text-amber-700">Size from material sheet "{unit.size_source}" — check the real sign size</p>
                               ) : null}
                               {unitRuleFlags(unit, entry.type, planLimits).map((f, fi) => (
-                                <p key={fi} className="pl-6 text-[10px] font-medium text-red-600">{f}</p>
+                                <p key={fi} className="pl-6 text-[11px] font-medium text-red-600">{f}</p>
                               ))}
                             </div>
                           );
@@ -1502,7 +1502,7 @@ export default function PermitSetupWizard({
 
             {preBuild.length > 0 && (
               <div className="space-y-1.5 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2">
-                {preBuild.map((w, i) => <p key={i} className="text-[11px] text-amber-800">• {w}</p>)}
+                {preBuild.map((w, i) => <p key={i} className="text-xs text-amber-800">• {w}</p>)}
                 <div className="flex gap-2 pt-0.5">
                   <Button type="button" variant="outline" size="sm" className="h-7 text-xs"
                     onClick={() => setPreBuild([])}>Fix first</Button>
@@ -1526,19 +1526,19 @@ export default function PermitSetupWizard({
                 {(Array.isArray(plan.gaps) ? plan.gaps : []).length > 0 && (
                   <div className="space-y-0.5 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2">
                     {(plan.gaps || []).map((g, gi) => (
-                      <p key={gi} className="text-[11px] text-amber-800">
+                      <p key={gi} className="text-xs text-amber-800">
                         • {g.description || g.reason || "Open question"}{g.description && g.reason ? ` — ${g.reason}` : ""}
                       </p>
                     ))}
                   </div>
                 )}
-                {plan.summary && <p className="text-[11px] text-purple-600">{plan.summary}</p>}
-                {planSaved && <p className="text-[11px] text-emerald-700 font-medium flex items-center gap-1"><CheckCircle2 className="w-3 h-3" /> Saved to workflow drafts</p>}
+                {plan.summary && <p className="text-xs text-purple-600">{plan.summary}</p>}
+                {planSaved && <p className="text-xs text-emerald-700 font-medium flex items-center gap-1"><CheckCircle2 className="w-3 h-3" /> Saved to workflow drafts</p>}
               </>
             )}
             {!plan && drafts.length > 0 && (
               <div className="rounded-lg border border-gray-200 divide-y">
-                <div className="px-3 py-1.5 text-[10px] font-bold uppercase tracking-wide text-gray-500">
+                <div className="px-3 py-1.5 text-[11px] font-bold uppercase tracking-wide text-gray-500">
                   Saved plans for {locality?.name} — reuse instead of regenerating
                 </div>
                 {drafts.slice(0, 4).map(d => (
@@ -1556,7 +1556,7 @@ export default function PermitSetupWizard({
                     className="w-full text-left px-3 py-2 hover:bg-purple-50 text-xs flex items-center gap-2">
                     <FileText className="w-3.5 h-3.5 text-purple-400 flex-shrink-0" />
                     <span className="font-medium text-gray-800 truncate">{d.title}</span>
-                    <span className="text-[10px] text-gray-400 ml-auto flex-shrink-0">{d.snapshot?.steps?.length || 0} steps</span>
+                    <span className="text-[11px] text-gray-400 ml-auto flex-shrink-0">{d.snapshot?.steps?.length || 0} steps</span>
                   </button>
                 ))}
               </div>
@@ -1585,14 +1585,14 @@ export default function PermitSetupWizard({
 
         {/* ── Step 3: Review / edit ── */}
         {step === 3 && (
-          <div className="space-y-3">
+          <div className="space-y-4">
             {isEdit ? (
               <div className="rounded-lg border border-gray-200 divide-y">
-                <div className="px-3 py-1.5 text-[10px] font-bold uppercase tracking-wide text-gray-500">Current setup</div>
+                <div className="px-3 py-1.5 text-[11px] font-bold uppercase tracking-wide text-gray-500">Current setup</div>
                 {existingLocalityGroups.map(group => (
                   <div key={group.key}>
                     {existingLocalityGroups.length > 1 && (
-                      <div className="bg-gray-50 px-3 py-1 text-[10px] font-semibold text-gray-600">{group.name}</div>
+                      <div className="bg-gray-50 px-3 py-1 text-[11px] font-semibold text-gray-600">{group.name}</div>
                     )}
                     {existingLines
                       .filter(line => String(line.locality_id || line.locality_name || "unknown") === group.key)
@@ -1600,8 +1600,8 @@ export default function PermitSetupWizard({
                         <div key={li.id} className="px-3 py-1.5 flex items-center gap-2 text-xs">
                           <CheckCircle2 className={`w-3.5 h-3.5 flex-shrink-0 ${li.status === "complete" ? "text-emerald-500" : "text-gray-300"}`} />
                           <span className="font-medium text-gray-800">{li.row_name || li.office_type || "Line"}</span>
-                          <span className="text-[10px] text-gray-500">{li.locality_name}</span>
-                          <span className="ml-auto text-[10px] text-gray-400">{li.status}</span>
+                          <span className="text-[11px] text-gray-500">{li.locality_name}</span>
+                          <span className="ml-auto text-[11px] text-gray-400">{li.status}</span>
                         </div>
                       ))}
                   </div>

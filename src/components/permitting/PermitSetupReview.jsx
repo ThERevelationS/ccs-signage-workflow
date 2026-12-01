@@ -22,7 +22,7 @@ const Section = ({ icon: Icon, title, accent, children }) => (
   <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
     <div className={`flex items-center gap-2 border-b border-slate-100 px-3 py-1.5 ${accent}`}>
       <Icon className="h-3.5 w-3.5" />
-      <span className="text-[10px] font-bold uppercase tracking-wide">{title}</span>
+      <span className="text-[11px] font-bold uppercase tracking-wide">{title}</span>
     </div>
     <div className="px-3 py-2 text-xs">{children}</div>
   </div>
@@ -34,7 +34,7 @@ const Notice = ({ tone, children }) => {
     : tone === "good" ? "border-emerald-200 bg-emerald-50 text-emerald-900" : "border-sky-200 bg-sky-50 text-sky-900";
   const Icon = tone === "warn" ? AlertTriangle : tone === "good" ? CheckCircle2 : Info;
   return (
-    <p className={`flex items-start gap-1.5 rounded-lg border px-2 py-1.5 text-[11px] leading-snug ${cls}`}>
+    <p className={`flex items-start gap-1.5 rounded-lg border px-2 py-1.5 text-xs leading-snug ${cls}`}>
       <Icon className="mt-px h-3 w-3 shrink-0" />
       <span>{children}</span>
     </p>
@@ -61,9 +61,9 @@ export default function PermitSetupReview({
     <div className="space-y-2">
       <Section icon={MapPin} title="Job Site" accent="bg-slate-50 text-slate-600">
         <p className="font-semibold text-gray-900">{address || "—"}</p>
-        {addressSource === "estimate" && <p className="mt-0.5 text-[10px] text-gray-500">Prefilled from the estimate's install site.</p>}
-        {addressSource === "work_order" && <p className="mt-0.5 text-[10px] text-gray-500">From the work order.</p>}
-        <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-gray-600">
+        {addressSource === "estimate" && <p className="mt-0.5 text-[11px] text-gray-500">Prefilled from the estimate's install site.</p>}
+        {addressSource === "work_order" && <p className="mt-0.5 text-[11px] text-gray-500">From the work order.</p>}
+        <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-gray-600">
           <span><span className="text-gray-400">Jurisdiction: </span>{locality?.name || "—"}{locality?.state ? `, ${locality.state}` : ""}</span>
           <span><span className="text-gray-400">Type: </span>{typeLabel(locality?.jurisdiction_type) || "—"}</span>
           <span><span className="text-gray-400">County: </span>{locality?.county_name || locality?.parent_county_name || "—"}</span>
@@ -90,7 +90,7 @@ export default function PermitSetupReview({
           </ul>
         ) : <p className="text-gray-500">No office list configured — one general line will be created.</p>}
         {excludeElectrical && electricalOfficeCount > 0 && (
-          <p className="mt-1.5 flex items-center gap-1 text-[10px] font-semibold text-amber-800">
+          <p className="mt-1.5 flex items-center gap-1 text-[11px] font-semibold text-amber-800">
             <Zap className="h-3 w-3" /> {electricalOfficeCount} electrical office{electricalOfficeCount === 1 ? "" : "s"} excluded
           </p>
         )}
@@ -101,11 +101,11 @@ export default function PermitSetupReview({
           <ol className="space-y-0.5">
             {units.map((u, i) => (
               <li key={u.id || i} className="flex flex-wrap items-center gap-1.5">
-                <span className="w-5 shrink-0 font-mono text-[10px] text-purple-500">#{i + 1}</span>
+                <span className="w-5 shrink-0 font-mono text-[11px] text-purple-500">#{i + 1}</span>
                 <span className="font-medium text-gray-900">{SIGN_TYPE_MAP[u.type]?.label || u.type}</span>
-                <span className="text-[10px] text-gray-500">{SCOPE_LABELS[u.scope] || "New sign"}</span>
-                {sizeText(u) && <span className="text-[10px] text-gray-500">{sizeText(u)}</span>}
-                {u.faces === 2 && <span className="text-[10px] text-gray-500">2 faces</span>}
+                <span className="text-[11px] text-gray-500">{SCOPE_LABELS[u.scope] || "New sign"}</span>
+                {sizeText(u) && <span className="text-[11px] text-gray-500">{sizeText(u)}</span>}
+                {u.faces === 2 && <span className="text-[11px] text-gray-500">2 faces</span>}
                 {u.illuminated && <span className="rounded-full bg-amber-100 px-1.5 py-px text-[9px] font-semibold text-amber-800">illuminated</span>}
                 {u.electrical && <span className="rounded-full bg-amber-100 px-1.5 py-px text-[9px] font-semibold text-amber-800">electrical</span>}
                 {!u.electrical && !u.illuminated && <span className="rounded-full bg-slate-100 px-1.5 py-px text-[9px] font-semibold text-slate-600">non-electrical</span>}
@@ -123,7 +123,7 @@ export default function PermitSetupReview({
 
       {(offices.length > 0 || units.length > 0 || excludeElectrical || gaps.length > 0) && (
         <div className="space-y-1">
-          <p className="px-1 text-[10px] font-bold uppercase tracking-wide text-gray-500">Notices</p>
+          <p className="px-1 text-[11px] font-bold uppercase tracking-wide text-gray-500">Notices</p>
           {excludeElectrical && (
             <Notice tone="warn">Electrical offices are excluded for this setup. Confirm the signs need no power, wiring, or LED retrofit.</Notice>
           )}
