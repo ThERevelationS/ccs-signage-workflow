@@ -811,10 +811,10 @@ Goal: make the estimator easy for anyone (Guided mode) while keeping full contro
 
 ### WS-X status ledger
 **X0 — Baseline & guardrails**
-- [ ] `X0-01` **[OPEN]** Scope grant in AGENTS.md + this ledger folded in (local + remote).
-- [ ] `X0-02` **[OPEN]** Fresh remote pull of touched surfaces + drift report.
-- [ ] `X0-03` **[OPEN]** Baseline: estimator suites green, live screenshots, bundle hash, checkpoint `wsx-baseline`.
-- [ ] `X0-04` **[OPEN]** Probes a–g (browser InvokeLLM under EmailGate, agents under EmailGate, web-grounded price sources, credits/call, PermitLocality fee indicator, invoice tax on taxable lines, FileBridge URL for file_urls).
+- [x] `X0-01` **[DONE]** (2026-12-01, READBACK EXACT AGENTS.md bb171d15 + ESTIMATOR_MASTERPLAN.md 1217471b) Scope grant in AGENTS.md + this ledger folded in (local + remote).
+- [x] `X0-02` **[DONE]** (2026-12-01, `.audit-work/wsx/x0-drift.md`: 80 files, ZERO drift local vs remote main) Fresh remote pull of touched surfaces + drift report.
+- [x] `X0-03` **[DONE]** (2026-12-01) Baseline: 37 PASS / 4 FAIL pre-existing (`x0-baseline.json`: estimate-lifecycle passes then stub-base44 lacks `isRetryableFunction` for fleetInvoke; estimate-relax "queue trash must reuse the CAS soft-delete helper" REAL pre-existing; 2 fleet browser suites env-only). Live bundle `index-KshgYR5g.js`; 7 shots `x0-shots/` (EST-00009 has only 1 line — foundation); checkpoint `wsx-baseline` = `6b0ea8c8904069f5a6f68936` (commit 9b2147ef).
+- [~] `X0-04` **[PARTIAL]** (2026-12-01, `x0-probes.json`) (a) browser InvokeLLM gpt_6_2_sol → 200 "OK" — and it carries NO Authorization header (works anonymously: credit-exposure flagged to Brett). (b) agents: list conversations 200 [], create conversation 401 "User must be authenticated" → EmailGate cannot drive Base44 Agents (X5-08 needs a real auth path or stays NO-GO). (e) PermitLocality.offices[] has `fee_schedule_text`/`fee_schedule_url`/`fee_structured` ({flat, per_sqft, base, per, notes}) + `authority_roles` enum → fee-toggle default = any fee field present. (f) invoicingAction.computeTotals taxes ONLY `taxable:true` lines and `tax_rate` is a FRACTION (taxBase*taxRate) → permit lines need taxable:true + tax_rate = tax_percent/100. (g) FileBridge delivers `file_url` via command_status for normal roots; restricted roots return bytes_b64 → blob URL only (must re-host via UploadFile for file_urls). (c) deferred to X2-07 (needs the gateway); (d) needs Brett to read the Base44 usage page. Probes a–g (browser InvokeLLM under EmailGate, agents under EmailGate, web-grounded price sources, credits/call, PermitLocality fee indicator, invoice tax on taxable lines, FileBridge URL for file_urls).
 
 **X1 — UX cleanup + Guided/Pro shell**
 - [ ] `X1-01` **[OPEN]** Guided/Pro mode (per-user, server prefs; Brett = Pro) + ProOnly/GuidedOnly/FieldHelp.
