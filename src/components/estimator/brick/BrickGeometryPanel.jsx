@@ -1,6 +1,7 @@
 import React from "react";
 import { Input } from "@/components/ui/input";
 import { brickDraftValue, hasIssueFor } from "./brickPricingAvailability";
+import { FieldLabelText } from "@/components/estimator/experience/FieldLabel";
 
 const selectCls = "flex h-9 w-full rounded-md border border-input bg-transparent px-2 text-sm";
 
@@ -35,7 +36,7 @@ export default function BrickGeometryPanel({ project, materials, derived, issues
       <h2 className="font-semibold text-gray-900">Masonry Base</h2>
 
       <label className="text-xs text-gray-500 block">
-        Brick / stone
+        <FieldLabelText id="brick_stone.selected_material_id" value={project.selected_material_id}>Brick / stone</FieldLabelText>
         <select
           value={project.selected_material_id || ""}
           onChange={(e) => {
@@ -66,7 +67,7 @@ export default function BrickGeometryPanel({ project, materials, derived, issues
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
         {FIELDS.map((f) => (
           <label key={f.key} className="text-xs text-gray-500">
-            {f.label}
+            <FieldLabelText id={`brick_stone.${f.key}`} value={project[f.key] ?? f.def} defaultValue={f.def}>{f.label}</FieldLabelText>
             <Input
               type="number"
               step={f.step}
