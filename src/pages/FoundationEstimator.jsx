@@ -547,7 +547,7 @@ function FoundationEstimator({ embedded = false, embeddedProjectId, embeddedEsti
     done: async () => { const o = await doneRef.current?.(); return o?.status === "saved"; },
     saving,
     saveError,
-    total: calc.totals.grand_total === null || calc.totals.total_signage_cabinet_cost === null || calc.totals.total_landscape_cost === null
+    total: !calc || calc.totals.grand_total === null || calc.totals.total_signage_cabinet_cost === null || calc.totals.total_landscape_cost === null
       ? null
       : calc.totals.grand_total + calc.totals.total_signage_cabinet_cost + calc.totals.total_landscape_cost,
     lastSavedAt: project?.updated_date || "",
