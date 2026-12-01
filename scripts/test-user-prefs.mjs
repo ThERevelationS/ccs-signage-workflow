@@ -316,6 +316,7 @@ const B = 'bob@shop.test';
   const d = defaultPrefs();
   assert.deepEqual(d.locale, { timezone: '' }, 'default blob carries locale.timezone');
   assert.deepEqual(d.queues, { defaultLens: '', myQueueOnly: false }, 'default blob carries queues');
+  assert.deepEqual(d.estimator, { mode: '', tourDismissed: false }, 'default blob carries estimator');
 
   // migrate of a stored blob: account subtrees normalized, rest untouched.
   const m = migratePrefs({
@@ -336,10 +337,24 @@ const B = 'bob@shop.test';
   const e = migratePrefs(null);
   assert.deepEqual(e.queues, { defaultLens: '', myQueueOnly: false }, 'empty row → queue defaults');
   assert.equal(e.locale.timezone, '', 'empty row → browser local');
+  assert.deepEqual(e.estimator, { mode: '', tourDismissed: false }, 'empty row → estimator defaults');
 
-  // Reset surface coverage — the two new sections are resettable like the rest.
+  // estimator subtree: mode restricted to ""/guided/pro, tourDismissed strict boolean.
+  const em = migratePrefs({ estimator: { mode: 'guided', tourDismissed: true } });
+  assert.equal(em.estimator.mode, 'guided', 'guided stored');
+  assert.equal(em.estimator.tourDismissed, true, 'dismissed tour stays dismissed');
+  assert.equal(migratePrefs({ estimator: { mode: 'pro' } }).estimator.mode, 'pro', 'pro stored');
+  assert.equal(migratePrefs({ estimator: { mode: 'expert' } }).estimator.mode, '', 'unknown mode → role default');
+  assert.equal(migratePrefs({ estimator: { mode: 7 } }).estimator.mode, '', 'non-string mode → role default');
+  assert.equal(migratePrefs({ estimator: { mode: 'guided', tourDismissed: 'yes' } }).estimator.tourDismissed, false,
+    'strict boolean on tourDismissed');
+  assert.deepEqual(migratePrefs({ estimator: 'junk' }).estimator, { mode: '', tourDismissed: false },
+    'non-object estimator → defaults');
+
+  // Reset surface coverage — the new sections are resettable like the rest.
   assert.deepEqual(SECTION_PATHS.locale, ['locale']);
   assert.deepEqual(SECTION_PATHS.queues, ['queues']);
+  assert.deepEqual(SECTION_PATHS.estimator, ['estimator']);
 }
 
 rmSync(outPrefs, { force: true });
