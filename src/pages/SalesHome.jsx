@@ -78,6 +78,7 @@ export default function SalesHome() {
               ))}
             </div>
             <Link
+              data-tour="new-estimate"
               to="/NewAllInOneEstimate"
               className="inline-flex items-center gap-1 h-[26px] px-3 rounded-sm bg-red-600 text-white text-[10px] font-bold hover:bg-red-700"
             >
@@ -91,11 +92,11 @@ export default function SalesHome() {
 
         <FadeIn delay={0.06}>
         {loading ? (
-          <div className="bg-white px-4 py-10 text-center text-sm text-gray-400">Loading your work…</div>
+          <div className="bg-white px-4 py-10 text-center text-sm text-slate-500">Loading your work…</div>
         ) : loadError ? (
           <div className="bg-white px-4 py-10 text-center text-sm text-red-600">{loadError}</div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div data-tour="home-buckets" className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {BUCKETS.map(({ key, label, hint, tone }) => {
               const b = buckets[key];
               return (
@@ -103,12 +104,12 @@ export default function SalesHome() {
                   <div className="flex items-baseline justify-between px-4 py-2.5 border-b border-gray-100">
                     <div>
                       <div className={`text-[11px] font-bold tracking-wide ${tone}`}>{label}</div>
-                      <div className="text-[10px] text-gray-400">{hint}</div>
+                      <div className="text-[10px] text-slate-500">{hint}</div>
                     </div>
                     <div className={`text-lg font-bold ${tone}`}>{b.count}</div>
                   </div>
                   {b.rows.length === 0 ? (
-                    <div className="px-4 py-4 text-xs text-gray-400">Nothing here.</div>
+                    <div className="px-4 py-4 text-xs text-slate-500">Nothing here.</div>
                   ) : (
                     <div className="divide-y divide-gray-50">
                       {b.rows.map((e) => (
@@ -125,7 +126,7 @@ export default function SalesHome() {
                               {key === "followups" && e.follow_up_date ? ` · follow-up ${e.follow_up_date}` : ""}
                             </div>
                           </div>
-                          {e.estimate_number ? <span className="text-[10px] text-gray-400 flex-shrink-0">{e.estimate_number}</span> : null}
+                          {e.estimate_number ? <span className="text-[10px] text-slate-500 flex-shrink-0">{e.estimate_number}</span> : null}
                         </Link>
                       ))}
                     </div>
@@ -139,7 +140,7 @@ export default function SalesHome() {
 
         <FadeIn delay={0.12}>
         {loading ? (
-          <div className="bg-white px-4 py-10 text-center text-sm text-gray-400">Loading activity…</div>
+          <div className="bg-white px-4 py-10 text-center text-sm text-slate-500">Loading activity…</div>
         ) : loadError ? null : (
           <RecentActivity estimates={estimates.filter((e) => e?.deleted !== true).slice(0, 25)} />
         )}
