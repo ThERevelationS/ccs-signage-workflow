@@ -1,0 +1,163 @@
+{
+  "name": "EstimatorPriceEvidence",
+  "type": "object",
+  "description": "Server-governed evidence that may back an estimator price suggestion. Backend-only: writes go exclusively through estimatorPriceEvidenceAction; never expose this entity through staffEntityWrite. Vendor web evidence carries the source URL, exact quoted page text, capture date and server verification outcome. Past estimates are never price evidence.",
+  "properties": {
+    "evidence_id": {
+      "type": "string",
+      "description": "Server-minted stable evidence identifier (prefix epe_ plus a uuid). Separate from the platform row id so snapshots and future part references can use a durable business key."
+    },
+    "module_key": {
+      "type": "string",
+      "description": "Canonical estimator module key resolved through base44/shared/estimatorModules.js (foundation, channel_letters, vinyl, cnc, laser, metal, brick_stone, maintenance, painting, custom_items, or permitting)."
+    },
+    "item_description": {
+      "type": "string",
+      "description": "Item description from the Inventory record or entered by staff for vendor-page evidence."
+    },
+    "spec_text": {
+      "type": "string",
+      "description": "Free-text specification detail such as size, material, finish, color, gauge, or service scope. Captured for reviewer context; not interpreted by the verifier."
+    },
+    "vendor_name": {
+      "type": "string",
+      "description": "Vendor or supplier display name. Required for vendor_page evidence; optional for inventory_record evidence and may be derived from the linked inventory row."
+    },
+    "source_type": {
+      "type": "string",
+      "enum": [
+        "inventory_record",
+        "vendor_page"
+      ],
+      "description": "inventory_record = a linked Master Inventory resource; vendor_page = a public vendor web page with URL, quote, and server-side verification."
+    },
+    "inventory_entity": {
+      "type": "string",
+      "description": "Source entity for the linked part. Only the Inventory entity is currently supported."
+    },
+    "inventory_part_id": {
+      "type": "string",
+      "description": "Master Inventory row id backing inventory_record evidence. Null/empty for vendor_page evidence."
+    },
+    "unit_cost_cents": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Evidence unit cost in integer cents. No floats are stored, avoiding dollar rounding drift."
+    },
+    "unit_label": {
+      "type": "string",
+      "description": "Bounded free-form unit label such as ea, ft, sf, lb, hr, sheet, box, or job. Lowercase letters, digits, dot, slash, dash, and underscore only; maximum 24 characters."
+    },
+    "currency": {
+      "type": "string",
+      "default": "USD",
+      "description": "Three-letter ISO-style currency code. The initial verifier only supports the existing USD-oriented estimator workflow but the field is explicit for future evidence."
+    },
+    "url": {
+      "type": "string",
+      "format": "uri",
+      "description": "Public vendor page URL for vendor_page evidence. Only configured public HTTPS origins are verifiable."
+    },
+    "quoted_text": {
+      "type": "string",
+      "description": "Exact vendor page text from which the price was captured, maximum 2000 characters. Required for vendor_page evidence and checked against the fetched page server-side."
+    },
+    "captured_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the evidence text/price was captured. Defaults to the server create time; a staff-supplied ISO timestamp is validated when provided."
+    },
+    "verified_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Server timestamp of the latest verification attempt. Also drives the 15-minute per-row verification throttle."
+    },
+    "verification_status": {
+      "type": "string",
+      "enum": [
+        "unverified",
+        "verified",
+        "unreachable",
+        "mismatch",
+        "stale"
+      ],
+      "default": "unverified",
+      "description": "verified = backing evidence validated; unverified = no attempt yet; unreachable = fetch/protocol/content failure; mismatch = page fetched but quote or price missing; stale = retired or no longer current."
+    },
+    "verification_detail": {
+      "type": "string",
+      "description": "Short machine-readable/human-readable verification detail (for example quote+price matched, quoted_text_not_found, http_404, response_too_large, non_html_content_type, inventory record validated)."
+    },
+    "last_verified_http_status": {
+      "type": "integer",
+      "description": "Final HTTP status observed during the latest vendor-page verification attempt, or null when no response/verification applies."
+    },
+    "is_active": {
+      "type": "boolean",
+      "default": true,
+      "description": "Soft-disable flag. Retired rows remain auditable but are excluded from normal list results and cannot back future price suggestions."
+    },
+    "retired_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the evidence row was retired, null while active."
+    },
+    "retired_by_email": {
+      "type": "string",
+      "description": "Lowercase staff email that retired the evidence row."
+    },
+    "created_by_email": {
+      "type": "string",
+      "description": "Lowercase authenticated staff email that created the evidence row. Stamped server-side; client input is ignored."
+    },
+    "updated_by_email": {
+      "type": "string",
+      "description": "Lowercase authenticated staff email responsible for the latest server-side update."
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Explicit server creation timestamp. The platform created_date also exists; this field survives projections and exports."
+    },
+    "updated_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Explicit server timestamp of the latest evidence update. The platform updated_date remains the CAS/version field."
+    }
+  },
+  "required": [
+    "evidence_id",
+    "module_key",
+    "item_description",
+    "source_type",
+    "unit_cost_cents",
+    "unit_label",
+    "currency",
+    "captured_at",
+    "verification_status",
+    "created_by_email",
+    "created_at"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "__estimatorpriceevidence_backend_only__"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "__estimatorpriceevidence_backend_only__"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "__estimatorpriceevidence_backend_only__"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "__estimatorpriceevidence_backend_only__"
+      }
+    }
+  }
+}
