@@ -57,6 +57,7 @@ const CbMigration = lazyPage(() => import('./pages/CbMigration'));
 const EstimatorProducts = lazyPage(() => import('./pages/EstimatorProducts'));
 const EstimatorParts = lazyPage(() => import('./pages/EstimatorParts'));
 const EstimatorSettings = lazyPage(() => import('./pages/EstimatorSettings'));
+const SettingsAiUsage = lazyPage(() => import('./pages/SettingsAiUsage'));
 const EstimatorTools = lazyPage(() => import('./pages/EstimatorTools'));
 const NewAllInOneEstimate = lazyPage(() => import('./pages/NewAllInOneEstimate'));
 const MasterInventory = lazyPage(() => import('./pages/MasterInventory'));
@@ -131,6 +132,7 @@ const ESTIMATOR_PAGES = {
   EstimatorProducts,
   EstimatorParts,
   EstimatorSettings,
+  SettingsAiUsage,
   EstimatorTools,
   MasterInventory,
   QuoteSettings,
