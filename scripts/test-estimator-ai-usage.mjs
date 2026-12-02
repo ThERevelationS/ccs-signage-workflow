@@ -48,6 +48,7 @@ check(
   'GlobalSettings denied-key enforcement remains role-aware',
 );
 check(staffWrite.includes("GlobalSettings: new Set(['updateMany'])"), 'generic GlobalSettings writes remain updateMany-only');
+check(staffWrite.includes('Only administrators can change a setting key.'), 'non-admin staff cannot re-key a writable setting into a denied key');
 check(!staffWrite.includes('EstimatorAiRun'), 'EstimatorAiRun has no generic staff write lane');
 
 // 3. The dedicated admin settings action bootstraps/updates the singleton
