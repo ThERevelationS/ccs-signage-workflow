@@ -38,6 +38,7 @@ const SETTINGS_GROUPS = [
   {
     label: "Account & admin",
     links: [
+      { label: "AI Usage", to: "/SettingsAiUsage" },
       { label: "Admin Settings", to: "/AdminSettings" },
       { label: "My Info", to: "/UserSettings" },
     ],
@@ -59,6 +60,7 @@ const LINKS = [
   { label: "Quote Defaults", desc: "Company branding, quote content, validity and default customer-facing display settings for new estimates", to: "/QuoteSettings" },
   { label: "Pricing Admin", desc: "Markup tiers, tier matrices, labor levels, machine rates and the quote simulator", to: "/PricingAdmin" },
   { label: "Pricing Registries", desc: "Admin-only CRUD for the shared pricing registries — tiers, templates, variables, modifiers, machines, labor, part groups, import history", to: "/EstimatorSettings?tab=pricing_registries" },
+  { label: "AI Usage", desc: "Admin-only estimator AI run audit, per-action status and kill switches", to: "/SettingsAiUsage" },
   { label: "Admin Settings", desc: "Users, backups, workflow rules", to: "/AdminSettings" },
   { label: "Audit Log", desc: "Admin-only who-changed-what timeline (estimate revisions, opportunity activity, admin actions)", to: "/EstimatorSettings?tab=audit_log" },
   { label: "Tools", desc: "Quick price, walk-in sale, exports and estimator utilities", to: "/EstimatorTools" },
