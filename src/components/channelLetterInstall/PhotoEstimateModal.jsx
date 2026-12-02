@@ -3,33 +3,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Button } from "@/components/ui/button";
 import { Camera, Loader2, Upload, Wand2 } from "lucide-react";
 import { base44 } from "@/api/base44Client";
-import { ESTIMATOR_AI_MODEL } from "../../../base44/shared/estimatorAiModelPolicy.js";
-
-const SCHEMA = {
-  type: "object",
-  properties: {
-    estimated_height_feet: { type: "number", description: "Estimated install height from ground in feet" },
-    wall_material: {
-      type: "string",
-      enum: ["eifs", "stucco", "brick", "concrete", "metal", "wood", "glass", "drywall"],
-      description: "Best guess of the wall material"
-    },
-    recommended_install_type: {
-      type: "string",
-      enum: ["flush_mount", "halo_lit", "raceway", "dimensional_lettering"]
-    },
-    site_conditions: {
-      type: "object",
-      properties: {
-        parapet: { type: "boolean" },
-        poor_electrical_access: { type: "boolean" },
-        thick_hollow_walls: { type: "boolean" }
-      }
-    },
-    confidence: { type: "string", enum: ["low", "medium", "high"] },
-    reasoning: { type: "string", description: "Brief explanation of what was observed" }
-  }
-};
+import { estimatorAiErrorMessage, invokeEstimatorAiAction } from "../estimator/aiGatewayClient";
 
 export default function PhotoEstimateModal({ open, onClose, onApply }) {
   const [file, setFile] = useState(null);
@@ -52,23 +26,15 @@ export default function PhotoEstimateModal({ open, onClose, onApply }) {
     setError(null);
     try {
       const { file_url } = await base44.integrations.Core.UploadFile({ file });
-      const res = await base44.integrations.Core.InvokeLLM({
-        model: ESTIMATOR_AI_MODEL,
-        prompt: `You're a sign installer reviewing a photo of a site where channel letters will be installed.
-Analyze the photo and estimate:
-- The install height (feet from ground to where letters will go)
-- The wall material (eifs, stucco, brick, concrete, metal, wood, glass, drywall)
-- Recommended install type (flush_mount, halo_lit, raceway, dimensional_lettering)
-- Site conditions: is there a parapet? poor electrical access? thick hollow walls?
-- Your confidence level (low/medium/high)
-
-Be specific and practical — these will be used in an estimate.`,
+      const gateway = await invokeEstimatorAiAction({
+        action: "photo_estimate",
+        module_key: "channel_letters",
+        input: {},
         file_urls: [file_url],
-        response_json_schema: SCHEMA
       });
-      setResult(res);
+      setResult(gateway?.result?.analysis || null);
     } catch (e) {
-      setError(e.message || "Analysis failed");
+      setError(estimatorAiErrorMessage(e, "Analysis failed"));
     }
     setLoading(false);
   };
