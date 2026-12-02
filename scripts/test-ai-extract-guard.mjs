@@ -131,7 +131,20 @@ ok(growSession({ current: 8, max: 8, freeBytes: 10 * GB2, reserveBytes: 4 * GB2,
 ok(growSession({ current: 3, max: 8, freeBytes: 4.5 * GB2, reserveBytes: 4 * GB2, fleetRssBytes: 2 * GB2, budgetBytes: 12 * GB2, avgDevinRssBytes: 0.4 * GB2 }) === 3, 'grow blocked when free memory is tight');
 ok(growSession({ current: 3, max: 8, freeBytes: 10 * GB2, reserveBytes: 4 * GB2, fleetRssBytes: 11.8 * GB2, budgetBytes: 12 * GB2, avgDevinRssBytes: 0.4 * GB2 }) === 3, 'grow blocked at the fleet budget');
 ok(growSession({ current: 3, max: 8, freeBytes: 10 * GB2, reserveBytes: 4 * GB2, fleetRssBytes: 2 * GB2, budgetBytes: 12 * GB2, avgDevinRssBytes: 0.4 * GB2, cpuPct: 90, cpuMaxPct: 80 }) === 3, 'grow blocked on high CPU');
-ok(resolveTarget({ mode: 'manual', manual: 5 }) === 5 && resolveTarget({ mode: 'manual', manual: 99 }) === 8 && resolveTarget({ mode: 'auto', auto: 0 }) === 0 && resolveTarget({ mode: 'auto', auto: 4 }) === 4, 'resolveTarget: manual pins 1–8, auto can park at 0');
+ok(resolveTarget({ mode: 'manual', manual: 5 }) === 5 && resolveTarget({ mode: 'manual', manual: 99 }) === 20 && resolveTarget({ mode: 'auto', auto: 0 }) === 0 && resolveTarget({ mode: 'auto', auto: 4 }) === 4, 'resolveTarget: manual pins 1–20, auto can park at 0');
+
+console.log('model variant matching (ACP effort/speed options):');
+const { modelVariant, sessionMatchesRequest } = await import('./lib/model-variant.mjs');
+ok(modelVariant('swe-2-flash-max').base === 'swe-2-flash' && modelVariant('swe-2-flash-max').effort === 'max' && !modelVariant('swe-2-flash-max').fast, 'modelVariant parses an effort suffix');
+ok(modelVariant('swe-2-flash-max-lightning').effort === 'max' && modelVariant('swe-2-flash-max-lightning').fast, 'modelVariant parses effort + lightning');
+ok(modelVariant('swe-2-1').base === 'swe-2-1' && modelVariant('swe-2-1').effort === null && !modelVariant('swe-2-1').fast, 'modelVariant leaves a bare id alone');
+ok(sessionMatchesRequest({ requested: 'swe-2-flash-medium', resolvedModel: 'swe-2-flash-medium' }), 'exact model match');
+ok(sessionMatchesRequest({ requested: 'swe-2-flash-max', resolvedModel: 'swe-2-flash-medium', thoughtLevel: 'max', speed: 'standard' }), 'flash-max resolves as medium + thought_level max + standard');
+ok(!sessionMatchesRequest({ requested: 'swe-2-flash-max', resolvedModel: 'swe-2-flash-medium', thoughtLevel: 'high', speed: 'standard' }), 'flash-max resolved with thought_level high is a mismatch');
+ok(!sessionMatchesRequest({ requested: 'swe-2-flash-max-lightning', resolvedModel: 'swe-2-flash-medium', thoughtLevel: 'max', speed: 'standard' }), 'lightning resolved at standard speed is a mismatch');
+ok(sessionMatchesRequest({ requested: 'swe-2-flash-max-lightning', resolvedModel: 'swe-2-flash-medium', thoughtLevel: 'max', speed: 'ultrafast' }), 'lightning resolved at ultrafast matches');
+ok(sessionMatchesRequest({ requested: 'swe-2-1', resolvedModel: 'swe-2-1', thoughtLevel: 'high', speed: 'standard' }), 'no-effort request matches same model at any thought level');
+ok(!sessionMatchesRequest({ requested: 'swe-2-flash-max', resolvedModel: 'swe-2-1-medium', thoughtLevel: 'max', speed: 'standard' }), 'a different base model is a mismatch');
 
 console.log(`\n${fail ? 'FAIL' : 'PASS'} ai-extract-guard — ${pass} checks, ${fail} failures`);
 process.exit(fail ? 1 : 0);

@@ -14,29 +14,37 @@ export function modelVariant(id) {
   return { base, effort: effort === 'default' ? null : effort, fast };
 }
 
-export function resolveConfigModel({ requested, configOptions, fallbackModel }) {
+export function resolveConfigModel({ requested, configOptions, fallbackModel, resolvedModel: flatModel, thoughtLevel: flatThought, speed: flatSpeed }) {
   const options = Array.isArray(configOptions) ? configOptions : [];
   const modelOption = options.find((option) => option?.id === 'model');
   const thoughtOption = options.find((option) => option?.id === 'thought_level');
   const speedOption = options.find((option) => option?.id === 'speed');
-  const resolvedModel = modelOption?.currentValue || fallbackModel || requested;
+  const resolvedModel = modelOption?.currentValue || flatModel || fallbackModel || requested;
   const req = modelVariant(requested);
   const res = modelVariant(resolvedModel);
-  const hasThoughtLevel = Boolean(thoughtOption);
-  const hasSpeed = Boolean(speedOption);
+  // Two input shapes: ACP configOptions entries (session creation) or flat
+  // fields (introspecting an existing session: model/thought_level/speed).
+  const hasThoughtLevel = Boolean(thoughtOption) || flatThought != null;
+  const hasSpeed = Boolean(speedOption) || flatSpeed != null;
+  const effortSource = thoughtOption ? thoughtOption.currentValue : flatThought;
   const effort = hasThoughtLevel
-    ? String(thoughtOption.currentValue || res.effort || '').toLowerCase() || null
+    ? String(effortSource || res.effort || '').toLowerCase() || null
     : res.effort;
-  const fast = hasSpeed ? speedOption.currentValue === 'ultrafast' : res.fast;
+  const fast = hasSpeed
+    ? (speedOption ? speedOption.currentValue === 'ultrafast' : /ultrafast|lightning/i.test(String(flatSpeed || '')))
+    : res.fast;
   const effectiveModel = `${res.base}${effort ? `-${effort}` : ''}${fast ? '-lightning' : ''}`;
+  // Effort is pinned only when the request carries a suffix — a bare model id
+  // accepts any thought level. Speed is strict both ways: lightning variants
+  // cost more, so an unpinned request must not silently reuse a fast session.
   const matches = hasThoughtLevel || hasSpeed
-    ? res.base === req.base && effort === req.effort && fast === req.fast
+    ? res.base === req.base && (req.effort == null || effort === req.effort) && fast === req.fast
     : resolvedModel === requested;
   return {
     resolvedModel,
     effectiveModel,
-    thoughtLevel: thoughtOption?.currentValue || null,
-    speed: speedOption?.currentValue || null,
+    thoughtLevel: thoughtOption?.currentValue || flatThought || null,
+    speed: speedOption?.currentValue || flatSpeed || null,
     matches,
   };
 }
