@@ -6,7 +6,7 @@ import { parentPort, workerData } from 'node:worker_threads';
 import { promisify } from 'node:util';
 import { buildProcessSnapshot } from './process-snapshot.mjs';
 import { countJsonlLines } from './bounded-files.mjs';
-import { mirrorGet } from './entity-mirror.mjs';
+import { getMirror, mirrorGet } from './entity-mirror.mjs';
 import { loadOfficeState } from './verify-office-state.mjs';
 import { buildReviewQueue } from './review-queue.mjs';
 
@@ -201,7 +201,7 @@ if (parentPort) {
     modelCache: path.join(auditDir, 'devin-models.json'),
     targets: path.join(auditDir, 'research-targets.json'),
   };
-  const state = { signatures: {}, refreshAt: 0, localityRows: [], reviewQueueAt: 0, metrics: { at: 0, coverageCounts: {}, auditCoverage: { done: 0, total: 0 }, heartbeats: {}, sessionHeartbeats: [], rssByPid: [], processes: [], processTotals: {}, processesAt: 0, tailEvents: [], aiAuditReverts: [], pendingResearchBoost: 0, pipelineDemand: null, reviewQueue: null } };
+  const state = { signatures: {}, refreshAt: 0, localityRows: [], reviewQueueAt: 0, profileLookup: { signature: '', byId: new Map() }, metrics: { at: 0, coverageCounts: {}, auditCoverage: { done: 0, total: 0 }, heartbeats: {}, sessionHeartbeats: [], rssByPid: [], processes: [], processTotals: {}, processesAt: 0, tailEvents: [], aiAuditReverts: [], pendingResearchBoost: 0, pipelineDemand: null, reviewQueue: null } };
   let previousProcessCpu = new Map();
   let researchRateCache = { at: 0, signature: '', value: null };
   let running = false;
@@ -293,11 +293,28 @@ if (parentPort) {
       // common case is cheap even with thousands of per-office state files.
       if (!metrics.reviewQueue || Date.now() - state.reviewQueueAt >= 15000) {
         try {
+          // Build the profile point lookup once per mirror revision. The JSON
+          // fallback in mirrorGet intentionally reads the whole mirror when
+          // SQLite is locked; doing that once per failed-review row can mean
+          // reparsing tens of gigabytes and starving every other metric.
+          const profileFiles = ['profiles-oh.slim', 'profiles-ky.slim'].map((name) => path.join(auditDir, 'mirrors', `${name}.json`));
+          const signature = profileFiles.map((file) => {
+            try { const stat = statSync(file); return `${Math.round(stat.mtimeMs)}:${stat.size}`; }
+            catch { return 'missing'; }
+          }).join('|');
+          if (signature !== state.profileLookup.signature) {
+            const byId = new Map();
+            for (const name of ['profiles-oh.slim', 'profiles-ky.slim']) {
+              for (const row of getMirror(name)?.rows || []) if (row?.id) byId.set(String(row.id), row);
+            }
+            state.profileLookup = { signature, byId };
+          }
           const profileForLocality = (loc) => {
             const id = loc?.jurisdiction_profile_id;
             if (!id) return null;
+            const key = String(id);
             const stateName = String(loc.state || '').toUpperCase() === 'KY' ? 'profiles-ky.slim' : 'profiles-oh.slim';
-            return mirrorGet(stateName, id) || mirrorGet(String(loc.state || '').toUpperCase() === 'KY' ? 'profiles-oh.slim' : 'profiles-ky.slim', id);
+            return state.profileLookup.byId.get(key) || mirrorGet(stateName, id) || mirrorGet(String(loc.state || '').toUpperCase() === 'KY' ? 'profiles-oh.slim' : 'profiles-ky.slim', id);
           };
           metrics.reviewQueue = buildReviewQueue({
             localities: state.localityRows,

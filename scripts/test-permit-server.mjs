@@ -13,6 +13,7 @@ const { readControl, waitWhilePaused, heartbeat, heartbeatFile, DEFAULT_CONTROL,
 const { activeSetFor, guardPausedNames, isEmergency, pressureDeficit, downScaleCount, spawnMarginsOk, maySpawnResearcher, spawnHoldReason, workAvailable, idleCullList, cpuAvg30, researcherCap, nextSliceIndex, memoryAllowance, admitResearcher, cullOrder, reserveBytesOf, fleetBudgetBytesOf, nextBackoff, lockStale, rotateIfBig, isCrashLoop, applyAuditReversal, parseTypeperfMemoryLine, parseWmiMemoryLine, memorySnapshot } = await import('./permit-server.mjs');
 const { COVERAGE_AREAS, defaultCoverageState, validateCoverageUpdate } = await import('./lib/coverage-areas.mjs');
 const { readEventTail } = await import('./lib/event-tail.mjs');
+const { createActivitySeriesRing, recordActivitySeriesEvent, activitySeriesSnapshot } = await import('./lib/controller-activity-series-worker.mjs');
 
 const ctl = path.join(tmp, 'server-control.json');
 const writeCtl = (o) => { writeFileSync(ctl, JSON.stringify({ ...DEFAULT_CONTROL, ...o, updated_at: new Date().toISOString() })); _resetCacheForTests(); };
@@ -59,6 +60,37 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   assert.equal(capped.truncated, true);
   assert.ok(capped.events.length < 50);
   assert.equal(capped.events.at(-1).t, 49);
+}
+
+// ── Overview completion series: fixed minute ring, totals, and cutoff ─────
+{
+  const minute = 60000;
+  const now = Date.UTC(2026, 0, 1, 12, 34, 30);
+  const nowMinute = Math.floor(now / minute) * minute;
+  const ring = createActivitySeriesRing();
+  assert.equal(recordActivitySeriesEvent(ring, 'research_outcomes', now - 2 * minute), true);
+  assert.equal(recordActivitySeriesEvent(ring, 'usable_evidence', now - 2 * minute), true);
+  assert.equal(recordActivitySeriesEvent(ring, 'ai_extractions_accepted', now - 5 * minute, 2), true);
+  assert.equal(recordActivitySeriesEvent(ring, 'offices_verified', now - 5 * minute), true);
+  assert.equal(recordActivitySeriesEvent(ring, 'recycling_settled', now - 5 * minute, 3), true);
+  assert.equal(recordActivitySeriesEvent(ring, 'not_a_series', now), false);
+  const snapshot = activitySeriesSnapshot(ring, now);
+  assert.equal(snapshot.bucket_minutes, 1);
+  assert.equal(snapshot.buckets.length, 60);
+  assert.equal(snapshot.buckets[0].t, nowMinute - 59 * minute);
+  assert.equal(snapshot.buckets.at(-1).t, nowMinute);
+  const researchBucket = snapshot.buckets.find((bucket) => bucket.t === nowMinute - 2 * minute);
+  assert.equal(researchBucket.research_outcomes, 1);
+  assert.equal(researchBucket.usable_evidence, 1);
+  const grouped = snapshot.buckets.find((bucket) => bucket.t === nowMinute - 5 * minute);
+  assert.equal(grouped.ai_extractions_accepted, 2);
+  assert.equal(grouped.offices_verified, 1);
+  assert.equal(grouped.recycling_settled, 3);
+  assert.equal(snapshot.totals.research_outcomes, 1);
+  assert.equal(snapshot.totals.ai_extractions_accepted, 2);
+  assert.equal(snapshot.totals.recycling_settled, 3);
+  assert.equal(recordActivitySeriesEvent(ring, 'research_outcomes', now + minute), true);
+  assert.equal(recordActivitySeriesEvent(ring, 'research_outcomes', now - 61 * minute), false); // outside the retained ring
 }
 
 // ── audit/adjudication reversal shape ────────────────────────────────────

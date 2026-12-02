@@ -80,6 +80,8 @@ const CRASH_LOOP_THRESHOLD = 3;        // 3 unexpected exits inside 5min quarant
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const GB = (b) => Math.round(b / 1024 ** 3 * 10) / 10;
 let metricsWorkerRuntime = null;
+let activitySeriesWorkerRuntime = null;
+let activitySeries = null;
 let backgroundMetrics = {
   at: 0,
   coverageCounts: {},
@@ -1513,6 +1515,15 @@ function startControllerMetrics() {
       onWarning: (message) => console.warn(`[metrics-worker] ${message}`),
     },
   );
+  activitySeriesWorkerRuntime = new RestartableWorker(
+    () => new Worker(new URL('./lib/controller-activity-series-worker.mjs', import.meta.url), {
+      workerData: { auditDir: AUDIT, eventsFile: EVENTS },
+    }),
+    {
+      onMessage: (series) => { activitySeries = series; },
+      onWarning: (message) => console.warn(`[activity-series-worker] ${message}`),
+    },
+  );
 }
 
 function startEventLoopMonitor() {
@@ -1575,6 +1586,11 @@ const server = http.createServer(async (req, res) => {
       const summary = backgroundMetrics.activitySummary;
       if (!summary) return json(res, 503, { error: 'activity summary is still assembling', retry_after_ms: 15000 });
       return json(res, 200, summary);
+    }
+    if (req.method === 'GET' && url.pathname === '/activity-series') {
+      const series = activitySeries;
+      if (!series) return json(res, 503, { error: 'activity series is still assembling', retry_after_ms: 5000 });
+      return json(res, 200, series);
     }
     if (req.method === 'POST' && url.pathname === '/debug/block-loop') {
       if (process.env.PERMIT_DEBUG_BLOCK_LOOP !== '1') return json(res, 404, { error: 'not_found' });
@@ -1775,7 +1791,7 @@ async function main() {
   setInterval(() => guardTick().catch(() => {}), GUARD_MS).unref();
   reconcile();
   guardTick().catch(() => {}); // heals a stale guard_paused list at boot, before workers read it
-  const bye = () => { shuttingDown = true; try { memProbe.proc?.kill(); } catch {} void metricsWorkerRuntime?.stop(); eventLoopHistogram.disable(); writeControl({ state: 'stopped' }, 'permit-server exit'); releaseLock(); process.exit(0); };
+  const bye = () => { shuttingDown = true; try { memProbe.proc?.kill(); } catch {} void metricsWorkerRuntime?.stop(); void activitySeriesWorkerRuntime?.stop(); eventLoopHistogram.disable(); writeControl({ state: 'stopped' }, 'permit-server exit'); releaseLock(); process.exit(0); };
   process.on('SIGINT', bye); process.on('SIGTERM', bye); process.on('exit', releaseLock);
 }
 
