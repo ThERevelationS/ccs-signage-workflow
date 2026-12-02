@@ -23,6 +23,7 @@ public sealed record ControllerStatus(
     string? AiModelName,
     AiModelMismatch? DevinModelMismatch,
     MemoryStatus? Memory,
+    MemoryLimits? Limits,
     VerificationProgress? VerificationProgress,
     WorkerStatus[]? Workers,
     AiModelSession[]? AiModelSessions,
@@ -237,6 +238,29 @@ public sealed record ActivitySummaryResponse(
     string? Error = null);
 
 public sealed record ActivityExplanations(string? Promotions, string? Recycling);
+
+public sealed record ActivitySeriesResponse(
+    string? At,
+    string? Window,
+    int? BucketMinutes,
+    ActivitySeriesBucket[]? Buckets,
+    ActivitySeriesTotals? Totals,
+    string? Error = null);
+
+public sealed record ActivitySeriesBucket(
+    long T,
+    int? ResearchOutcomes,
+    int? UsableEvidence,
+    int? AiExtractionsAccepted,
+    int? OfficesVerified,
+    int? RecyclingSettled);
+
+public sealed record ActivitySeriesTotals(
+    int? ResearchOutcomes,
+    int? UsableEvidence,
+    int? AiExtractionsAccepted,
+    int? OfficesVerified,
+    int? RecyclingSettled);
 
 public static class EventTimes
 {

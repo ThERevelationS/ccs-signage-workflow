@@ -64,6 +64,9 @@ public sealed class ApiClient : IDisposable
     public Task<ActivitySummaryResponse> GetActivitySummaryAsync(CancellationToken cancellationToken = default) =>
         GetAsync<ActivitySummaryResponse>("activity-summary", cancellationToken);
 
+    public Task<ActivitySeriesResponse> GetActivitySeriesAsync(CancellationToken cancellationToken = default) =>
+        GetAsync<ActivitySeriesResponse>("activity-series", cancellationToken);
+
     public Task<ApiResult> StartAsync(CancellationToken cancellationToken = default) =>
         PostAsync<object, ApiResult>("start", new { }, cancellationToken);
 
