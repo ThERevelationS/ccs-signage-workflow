@@ -61,7 +61,14 @@ export default function NewCustomerDialog({ open, onClose, onCreated }) {
       })
       .finally(() => active && setTierLoading(false));
     setExistingNames(new Set());
-    loadAllEntityRows({ entity: staffEntities.Customer, sort: "created_date", label: "New Customer existing customers" })
+    loadAllEntityRows({
+      entity: staffEntities.Customer,
+      sort: "created_date",
+      label: "New Customer existing customers",
+      // Only the names feed the duplicate check — the rest of each customer
+      // document stays on the server.
+      fields: ["id", "company_name"],
+    })
       .then((rows) => {
         if (!active) return;
         const names = new Set();
