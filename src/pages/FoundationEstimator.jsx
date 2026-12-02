@@ -127,6 +127,7 @@ function FoundationEstimator({ embedded = false, embeddedProjectId, embeddedEsti
   const [dirty, setDirty] = useState(false);
   const [autoSave, setAutoSave] = useState(false);
   const [mainTab, setMainTab] = useState("foundations");
+  const [aiOpenRequest, setAiOpenRequest] = useState(0);
   const [history, setHistory] = useState({ past: [], future: [] });
   const [templateMode, setTemplateMode] = useState(null);
   const [showHelp, setShowHelp] = useState(false);
@@ -629,6 +630,17 @@ function FoundationEstimator({ embedded = false, embeddedProjectId, embeddedEsti
   };
 
   const patch = (changes) => commit(() => changes);
+
+  const applyAiProposal = ({ foundations, poles }) => commit((prev) => {
+    const additions = foundations.map((item) => ({ ...item, component_id: newCreationRequestKey("foundation_item") }));
+    return {
+      items: [...(prev.items || []), ...additions],
+      poles: [...(prev.poles || []), ...poles.map(({ mounts_to, ...pole }) => ({
+        ...pole,
+        foundation_component_id: additions[Number(mounts_to) - 1]?.component_id ?? "",
+      }))],
+    };
+  });
 
   const patchItem = (index, changes) =>
     commit((prev) => ({
@@ -1727,13 +1739,13 @@ function FoundationEstimator({ embedded = false, embeddedProjectId, embeddedEsti
               <TabsContent value="foundations" className="space-y-3">
                 <AiEngineeringAssistant project={project} onResult={patch} />
                 <FoundationPhotoIntake project={project} onChange={patch} />
-                <FoundationAiIntake project={project} catalog={catalog} onApply={({ foundations: newItems, poles: newPoles }) => commit((prev) => ({ items: [...(prev.items || []), ...newItems], poles: [...(prev.poles || []), ...newPoles] }))} />
+                <FoundationAiIntake key={saveContext.sourceId} project={project} catalog={catalog} onApply={applyAiProposal} openRequest={aiOpenRequest} />
 
                 {calc.items.length === 0 ? (
                   <div className="bg-white rounded-sm border border-dashed border-gray-300 p-6">
                     <p className="text-[12px] font-semibold text-gray-700 mb-3">Start a foundation project</p>
                     <div className="flex flex-wrap gap-2">
-                      <button type="button" onClick={() => setMainTab("foundations")} className="px-3 py-1.5 rounded-sm bg-violet-600 text-white text-[11px] font-semibold hover:bg-violet-700" data-mode="ai">Start with AI</button>
+                      <button type="button" onClick={() => setAiOpenRequest((request) => request + 1)} className="px-3 py-1.5 rounded-sm bg-violet-600 text-white text-[11px] font-semibold hover:bg-violet-700" data-mode="ai">Start with AI</button>
                       <button type="button" onClick={() => { if (!draftSessionRef.current.pending) setTemplateMode("load"); }} className="px-3 py-1.5 rounded-sm border border-gray-300 text-gray-700 text-[11px] font-semibold hover:bg-gray-50" data-mode="template">Use a template</button>
                       <button type="button" className="px-3 py-1.5 rounded-sm border border-gray-200 text-gray-500 text-[11px] font-semibold" data-mode="manual" aria-disabled="true" title="Author items directly below">Build manually</button>
                     </div>
