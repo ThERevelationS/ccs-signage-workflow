@@ -85,10 +85,10 @@ const WRITE_OPS: Record<string, Set<string>> = {
 // unaffected). Prefix match against setting_key — covers fileBridge, every
 // smartsheet*/corebridge* integration row, backup config, SOP module
 // permissions (editor_emails self-grant), permitting pipeline/research
-// dispatch, jurisdiction monitoring, payroll rules and notification policy.
-// New sensitive settings keys must be added here — the staff-writable set is
-// the taxonomy/UI lists and stays deliberately broad.
-const STAFF_DENIED_SETTING_KEYS = /^(fileBridge|smartsheet|corebridge|backup|sopModuleSettings|permitting_research|permittingPipeline|jurisdiction_monitor|overtimeRules|holidayBlackout|taskAssignmentRules|notificationQuietHours|automations_paused)/i;
+// dispatch, jurisdiction monitoring, payroll rules, notification policy and
+// the estimator AI kill switch. New sensitive settings keys must be added
+// here — the staff-writable set is the taxonomy/UI lists and stays deliberately broad.
+const STAFF_DENIED_SETTING_KEYS = /^(fileBridge|smartsheet|corebridge|backup|sopModuleSettings|permitting_research|permittingPipeline|jurisdiction_monitor|overtimeRules|holidayBlackout|taskAssignmentRules|notificationQuietHours|automations_paused|estimatorAi)/i;
 
 const ADMIN_ONLY_WRITE = new Set([
   'FoundationInventory',
