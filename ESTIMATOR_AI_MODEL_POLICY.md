@@ -1,6 +1,17 @@
 # Estimator AI Model And Transport Policy
 
-## Binding Decision - 2026-11-06
+## Binding Decision - 2026-12-01 (supersedes the 2026-11-06 model pin)
+
+Per WS-X decision **D8** (ESTIMATOR_MASTERPLAN.md), the shared estimator flagship is **GPT-6.2 Sol**, exact Base44 preset **`gpt_6_2_sol`**, policy version **`2026-12-01.sol62.v2`**. This supersedes the `gpt_6_sol` pin below everywhere in the estimator; the rest of the 2026-11-06 transport/authority text still applies unchanged.
+
+Additional binding updates (WS-X X2-02/X2-03/X2-04, decisions D2/D3/D6):
+
+- **Gateway enforcement.** Every estimator AI call goes through the session-authenticated `estimatorDesignAction` gateway — browser-direct `InvokeLLM` is being migrated (X2-05). The browser integration endpoint currently answers **anonymously** (no Authorization header — probed 2026-12-01, X0-04a), so the gateway is the credit-exposure fix: session auth, server-pinned model (any client-supplied `model` is rejected), a GlobalSettings kill switch (`estimatorAi` — absent means ENABLED; `enabled:false` blocks all, `actions[action]:false` blocks one), and the `file_urls`/`add_context_from_internet` pairing rejected as `invalid_context_combination` before any model invocation.
+- **Usage logging, no caps (D6).** Every gateway call — success, model error, kill-switch block, validation block — writes one backend-only `EstimatorAiRun` row (run_id, user, action, module, sizes, latency, status, truncated output summary). `credits_estimated` stays NULL until calibrated against the Base44 usage page; it is never a guessed number. A Settings → AI Usage page lets Brett watch spend. The kill switch is a safety valve, not a cap.
+- **Price-evidence authority (D3).** AI may suggest prices only with evidence: Master Inventory/vendor-cost records and public vendor web pages, each carrying a link, quoted text, date and a server-side link verification (X2-07). Our own past estimates are NOT price evidence. Unverified evidence is shown greyed with its reason, never as a price basis.
+- **Module keys.** The policy module list is the canonical ten registry keys (`foundation, channel_letters, vinyl, cnc, laser, metal, brick_stone, maintenance, painting, custom_items`) plus `permitting` — see `base44/shared/estimatorModules.js`, enforced in sync by `scripts/test-estimator-ai-gateway.mjs`.
+
+## Binding Decision - 2026-11-06 (superseded model pin, transport rules still binding)
 
 Brett requires every Estimator module's AI to use Base44 InvokeLLM and delegates selection of a high-quality model. The selected shared flagship is **GPT-6.1 Sol**, exact Base44 preset **`gpt_6_sol`**.
 
