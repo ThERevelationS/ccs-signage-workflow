@@ -33,6 +33,10 @@
 //   next_questions        legacy lane — text only.
 //   propose               legacy lane — text only.
 //   revise                legacy lane — text only.
+//   module_draft          estimator/foundation/FoundationAiIntake.jsx —
+//                         free-text foundation/pole draft parse (text plus
+//                         structured scene/catalog/prior-draft context; no
+//                         files — reference photos remain inert evidence refs).
 //   artwork_extract       vinylEstimator/VinylArtworkUploadDialog.jsx —
 //                         UploadFile then InvokeLLM with file_urls:[file_url]
 //                         (artwork dimension extraction).
@@ -70,6 +74,7 @@ export type EstimatorAiActionName =
   | "next_questions"
   | "propose"
   | "revise"
+  | "module_draft"
   | "artwork_extract"
   | "photo_estimate"
   | "install_scope_write"
@@ -123,6 +128,13 @@ export const ESTIMATOR_AI_ACTIONS: readonly EstimatorAiActionDef[] = Object.free
     allowFileUrls: false,
     allowWebContext: false,
     description: "Revise a prior proposal against operator feedback. Same advisory/apply split as propose.",
+  }),
+  Object.freeze({
+    action: "module_draft",
+    moduleScoped: true, // foundation intake parse
+    allowFileUrls: false,
+    allowWebContext: false,
+    description: "Parse free-text foundation intake into a structured draft with contradictions, catalog-grounded suggestions, alternatives, and follow-up questions. Advisory only; the client apply path owns the merge.",
   }),
   Object.freeze({
     action: "artwork_extract",
@@ -236,6 +248,12 @@ export type EstimatorAiGatewayRequest = {
   module_key?: string;
   /** Structured action input — the client sends DATA ONLY; prompt text is
    *  server-owned. Per action:
+   *    module_draft:        { text: string, revision?: boolean,
+   *                         prior_draft?: { items?: unknown, poles?: unknown },
+   *                         scene_summary?: string,
+   *                         catalog_stock?: string[] | string } — foundation
+   *                         intake text plus structured context; server builds
+   *                         the parse prompt.
    *    artwork_extract:     {} (the artwork rides file_urls)
    *    photo_estimate:      {} (the photo rides file_urls)
    *    install_scope_write: { text?: string } — notes and/or mockup file_urls
