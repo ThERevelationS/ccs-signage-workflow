@@ -171,49 +171,56 @@ export default function Permitting() {
       ]);
       const missing = [];
       const degrade = (promise, fallback, name) => promise.catch(() => { missing.push(name); return fallback; });
-      const [locs, usersData, officeTypesSetting, taskDescSetting] = await Promise.all([
-        degrade(
-          batched?.PermitLocality
-            ? Promise.resolve(primeAndReturn(PermitLocality, null, null, batched.PermitLocality))
-            : loadAllEntityRows({ entity: PermitLocality, sort: null, label: "Permitting localities", cacheTtlMs: 15000 }),
-          [], "the saved offices list"),
-        degrade(
-          batched?.AuthorizedEmail
-            ? Promise.resolve(primeAndReturn(AuthorizedEmail, null, null, batched.AuthorizedEmail))
-            : loadAllEntityRows({ entity: AuthorizedEmail, sort: null, label: "Permitting authorized users", cacheTtlMs: 60000 }),
-          [], "the team list"),
-        degrade(
-          loadSingleGlobalSetting({
-            entity: staffEntities.GlobalSettings,
-            settingKey: "permitOfficeTypes",
-            label: "Permitting office types",
-          }),
-          null, "office type settings"),
-        degrade(
-          loadSingleGlobalSetting({
-            entity: staffEntities.GlobalSettings,
-            settingKey: "salesTaskDescriptions",
-            label: "Permitting sales task descriptions",
-          }),
-          null, "task settings"),
-      ]);
-      if (missing.length) setLoadError(`Some helper info could not be loaded (${missing.join(", ")}). The board still works — press Try again to fill it in.`);
-      setLocalities(locs);
-      setUsers(usersData);
+      // Helper catalogs load on the first pass and on explicit refreshes; the
+      // background poll keeps the already-loaded offices, team and settings.
+      let permittingTaskDescs = catalogsRef.current.taskDescs.permitting;
+      if (loadCatalogLists) {
+        const [locs, usersData, officeTypesSetting, taskDescSetting] = await Promise.all([
+          degrade(
+            batched?.PermitLocality
+              ? Promise.resolve(primeAndReturn(PermitLocality, null, null, batched.PermitLocality))
+              : loadAllEntityRows({ entity: PermitLocality, sort: null, label: "Permitting localities", cacheTtlMs: 15000 }),
+            [], "the saved offices list"),
+          degrade(
+            batched?.AuthorizedEmail
+              ? Promise.resolve(primeAndReturn(AuthorizedEmail, null, null, batched.AuthorizedEmail))
+              : loadAllEntityRows({ entity: AuthorizedEmail, sort: null, label: "Permitting authorized users", cacheTtlMs: 60000 }),
+            [], "the team list"),
+          degrade(
+            loadSingleGlobalSetting({
+              entity: staffEntities.GlobalSettings,
+              settingKey: "permitOfficeTypes",
+              label: "Permitting office types",
+            }),
+            null, "office type settings"),
+          degrade(
+            loadSingleGlobalSetting({
+              entity: staffEntities.GlobalSettings,
+              settingKey: "salesTaskDescriptions",
+              label: "Permitting sales task descriptions",
+            }),
+            null, "task settings"),
+        ]);
+        setLocalities(locs);
+        setUsers(usersData);
 
-      const currentOfficeTypes = officeTypesSetting?.setting_value?.items || ["Zoning", "Building", "Electrical Inspectors"];
-      setOfficeTypes(currentOfficeTypes);
+        const currentOfficeTypes = officeTypesSetting?.setting_value?.items || ["Zoning", "Building", "Electrical Inspectors"];
+        setOfficeTypes(currentOfficeTypes);
 
-      // Get task descriptions assigned to Permitting page
-      const permittingTaskDescs = [];
-      const allTaskDescs = [];
-      if (taskDescSetting?.setting_value?.items) {
-        taskDescSetting.setting_value.items.forEach(item => {
-          if (item.page === "Permitting") permittingTaskDescs.push(item.text);
-          if (item.text) allTaskDescs.push(item.text);
-        });
+        // Get task descriptions assigned to Permitting page
+        const permittingOnly = [];
+        const allTaskDescs = [];
+        if (taskDescSetting?.setting_value?.items) {
+          taskDescSetting.setting_value.items.forEach(item => {
+            if (item.page === "Permitting") permittingOnly.push(item.text);
+            if (item.text) allTaskDescs.push(item.text);
+          });
+        }
+        setTaskDescriptions(allTaskDescs);
+        permittingTaskDescs = permittingOnly;
+        catalogsRef.current = { loaded: true, taskDescs: { permitting: permittingOnly, all: allTaskDescs } };
       }
-      setTaskDescriptions(allTaskDescs);
+      if (missing.length) setLoadError(`Some helper info could not be loaded (${missing.join(", ")}). The board still works — press Try again to fill it in.`);
 
       // Prefer the explicit workflow stage, while preserving legacy/task-routed jobs.
       // A disagreement is surfaced in the UI instead of silently rewriting live data.
