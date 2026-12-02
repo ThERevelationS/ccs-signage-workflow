@@ -71,7 +71,9 @@ export default function AddressAutocomplete({ value, onChange, placeholder, clas
         // The places proxy stays primary; non-disable gateway failures keep the
         // historical silent-manual-entry fallback, while the kill switch is
         // surfaced calmly below the input.
-        if (isEstimatorAiDisabled(e)) setAiDisabled(true);
+        const disabled = isEstimatorAiDisabled(e);
+        setAiDisabled(disabled);
+        if (disabled) lastFetchedRef.current = "";
         list = [];
       }
     } else {
