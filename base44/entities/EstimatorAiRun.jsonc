@@ -1,7 +1,7 @@
 {
   "name": "EstimatorAiRun",
   "type": "object",
-  "description": "One row per estimator AI gateway call (estimatorDesignAction) \u2014 success, model error, kill-switch block and validation block are all logged. Backend-only: never exposed through staffDataRead/staffEntityWrite allowlists; read server-side for the Settings \u2192 AI Usage view. output_summary is truncated display text, never secrets or raw file bytes.",
+  "description": "One row per estimator AI gateway call (estimatorDesignAction) - success, model error, kill-switch block and validation block are all logged. Backend-only: never exposed through staffDataRead/staffEntityWrite allowlists; read server-side for the Settings -> AI Usage view. output_summary is truncated display text, never secrets or raw file bytes.",
   "properties": {
     "run_id": {
       "type": "string",
@@ -81,11 +81,11 @@
     },
     "output_summary": {
       "type": "string",
-      "description": "First ~4000 chars of the serialized model output for audit display. Truncated; never full fidelity \u2014 re-run or check the client apply path for the authoritative proposal."
+      "description": "First ~4000 chars of the serialized model output for audit display. Truncated; never full fidelity - re-run or check the client apply path for the authoritative proposal."
     },
     "credits_estimated": {
       "type": "number",
-      "description": "Estimated Base44 credit cost of the call. NULL until calibrated \u2014 no public per-call pricing exists (X0-04d probe unresolved); never a guessed number."
+      "description": "Estimated Base44 credit cost of the call. NULL until calibrated - no public per-call pricing exists (X0-04d probe unresolved); never a guessed number."
     },
     "created_at": {
       "type": "string",
