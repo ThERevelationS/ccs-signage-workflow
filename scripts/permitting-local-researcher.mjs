@@ -25,6 +25,7 @@ import { claim, releaseClaim, claimedIds, readCooldowns, readCooldown, writeCool
 import { pendingBoosts, markBoostDone, boostTargets, spliceBoosts } from './lib/research-boost.mjs';
 import { enqueueUnit } from './lib/devin-llm.mjs';
 import { keywordWindows } from './lib/ai-extract-guard.mjs';
+import { quoteEvidences } from './lib/evidence-shape.mjs';
 import { isOfficialSource } from './permitting-authority-verifier.mjs';
 import { proofTargetFor } from './lib/proof-target.mjs';
 import { newOutcomeId, appendResearchOutcome } from './lib/research-outcomes.mjs';
@@ -287,14 +288,19 @@ async function research(row, profile, profiles, opts = {}) {
   // countyFallback path produced zero research despite succeeding).
   const targetProfile = profile;
   const normalized = normalizeOfficeResearch({ roles }, { jurisdiction: { id: targetProfile?.id, name: row.jurisdiction_name, state: row.state, type: row.jurisdiction_type } });
-  let out = normalized, added = normalized.roles.length;
+  let out = normalized, added = normalized.roles.length, freshRoles = normalized.roles;
   if (opts.merge && targetProfile) {
     const prev = targetProfile.office_research?.roles || [];
     const seen = new Set(prev.map(roleKey));
     const fresh = normalized.roles.filter((r) => !seen.has(roleKey(r)));
     added = fresh.length;
+    freshRoles = fresh;
     out = { ...(targetProfile.office_research || {}), ...normalized, roles: [...prev, ...fresh] };
   }
+  // Roles that gained verifier-passing evidence this pass — the extract-feed
+  // decision keys on these, not the raw add count: a junk nav-quote "add"
+  // must never suppress the AI evidence hunt for the roles still unproven.
+  const rolesGained = [...new Set(freshRoles.filter((r) => quoteEvidences(String(r?.responsibility_quote || ''))).map((r) => r.role))];
   enqueueProfileResearch(targetProfile, row, out, `local research — ${label}`);
   const covered = roles.length;
   if (opts.queueClose !== false) {
@@ -302,7 +308,7 @@ async function research(row, profile, profiles, opts = {}) {
     mirrorApply('queue', { id: row.id, status: covered >= 3 ? 'sources_found' : 'partial_gaps' });
   }
   emit({ stage: 'office_res_done', address: label, ok: true, detail: `LOCAL research — ${covered}/7 roles${opts.merge ? ` (+${added} new)` : ''}${countyFallback ? ' (county-administered)' : ''} from ${site} → ${covered >= 3 ? 'sources_found' : 'partial_gaps'}` });
-  return { result: 'researched', added, pages: crawledPages };
+  return { result: 'researched', added, rolesGained, pages: crawledPages };
 }
 
 // ── Office fulfillment — when the research queue is dry, fill offices that
@@ -536,15 +542,16 @@ const readControl = () => readJSON('.audit-work/server-control.json', {});
 // Shared write tail for T3/T4 — normalize the extracted roles, union them
 // into the profile's existing office_research (never drop evidence), enqueue.
 function finishRoles(row, profile, roles, label, tag, pages = []) {
-  if (!roles.length) { emit({ stage: 'office_res_review', address: label, ok: false, detail: `${tag} — no office evidence` }); return { result: 'no_evidence', added: 0, pages }; }
+  if (!roles.length) { emit({ stage: 'office_res_review', address: label, ok: false, detail: `${tag} — no office evidence` }); return { result: 'no_evidence', added: 0, rolesGained: [], pages }; }
   const normalized = normalizeOfficeResearch({ roles }, { jurisdiction: { id: profile?.id, name: row.jurisdiction_name, state: row.state, type: row.jurisdiction_type } });
   const prev = profile.office_research?.roles || [];
   const seen = new Set(prev.map(roleKey));
   const fresh = normalized.roles.filter((r) => !seen.has(roleKey(r)));
+  const rolesGained = [...new Set(fresh.filter((r) => quoteEvidences(String(r?.responsibility_quote || ''))).map((r) => r.role))];
   const out = { ...(profile.office_research || {}), ...normalized, roles: [...prev, ...fresh] };
   enqueueProfileResearch(profile, row, out, `local research — ${label}`);
   emit({ stage: 'office_res_done', address: label, ok: true, detail: `${tag} — +${fresh.length} new role evidence (${normalized.roles.length} extracted)` });
-  return { result: 'researched', added: fresh.length, pages };
+  return { result: 'researched', added: fresh.length, rolesGained, pages };
 }
 
 // County-scope coverage statement — the verifier's county_scope guard reads
@@ -657,8 +664,13 @@ function feedExtractUnit(t, pages, profile, state, outcome = null) {
     const proofExpectation = String(t.finding?.missing_proof || '').trim();
     const pending = existsSync(`.audit-work/extract-queue/loc-${t.locality_id}.json`);
     // A proof-targeted boost is a different question even over the same pages —
-    // do not let an earlier generic extraction suppress it.
-    if (pending || (sent && JSON.stringify(sent.hashes) === JSON.stringify(hashes) && String(sent.proof_expectation || '') === proofExpectation)) return false;
+    // do not let an earlier generic extraction suppress it. Identical questions
+    // over identical pages get ONE retry after a miss (pages re-render, sessions
+    // vary) — a hit or the 2-attempt cap suppresses the repeat so hopeless
+    // page-sets don't burn sessions forever.
+    if (pending) return false;
+    const sameQuestion = sent && JSON.stringify(sent.hashes) === JSON.stringify(hashes) && String(sent.proof_expectation || '') === proofExpectation;
+    if (sameQuestion && (sent.last_result === 'hit' || (sent.attempts || 1) >= 2)) return false;
     const trim = official.slice(0, 12).map((p) => ({ url: p.url, text: keywordWindows(p.text, 12000 / Math.min(official.length, 12) | 0 || 12000), full_text: String(p.text || '').slice(0, 60000) }));
     const proofLine = proofExpectation ? ` PROOF EXPECTATION: ${proofExpectation} Search first for evidence satisfying that exact expectation; do not substitute a weaker or unrelated fact.` : '';
     const unit = {
@@ -669,7 +681,7 @@ function feedExtractUnit(t, pages, profile, state, outcome = null) {
     };
     enqueueUnit(unit);
     mkdirSync(SENT_DIR, { recursive: true });
-    writeFileSync(`${SENT_DIR}/${t.locality_id}.json`, JSON.stringify({ at: Date.now(), hashes, proof_expectation: proofExpectation || null }));
+    writeFileSync(`${SENT_DIR}/${t.locality_id}.json`, JSON.stringify({ at: Date.now(), hashes, proof_expectation: proofExpectation || null, attempts: (sameQuestion ? (sent.attempts || 1) : 0) + 1, last_result: sameQuestion ? sent.last_result || null : null }));
     emit({ stage: 'ai_extract_feed', address: `${t.loc.name}, ${t.loc.state}`, ok: true, detail: `T${t.tier} still missing → extract unit (${offices.length} office(s), ${trim.length} page(s))` });
     return true;
   } catch { return false; }
@@ -750,8 +762,15 @@ async function gapPass(profiles, cooldowns, claimed, budget = 8) {
         tier: t.tier, boost: Boolean(t.boost), boost_id: t.boost || null, boost_cls: t.boostCls || null,
         finding_type: t.finding?.type || null, roles: t.missing_roles || [], phase: 'crawl',
       };
-      const { result, added, pages } = await tierResearch(t, profile, profiles);
-      const extractQueued = added === 0 ? feedExtractUnit(t, pages, profile, state, outcome) : false;
+      const { result, added, rolesGained, pages } = await tierResearch(t, profile, profiles);
+      // Feed the AI evidence lane whenever wanted roles are still unproven —
+      // not only when nothing was added. Junk nav-quotes counted as "added"
+      // used to lock the lane out; what counts is verifier-passing evidence
+      // for the missing roles. The pages are already fetched either way.
+      const missingRoles = t.missing_roles || [];
+      const uncovered = missingRoles.filter((r) => !(rolesGained || []).includes(r));
+      const shouldFeed = missingRoles.length ? uncovered.length > 0 : added === 0;
+      const extractQueued = shouldFeed ? feedExtractUnit(t, pages, profile, state, outcome) : false;
       appendResearchOutcome({
         ...outcome, result, added, evidence_found: added > 0, proof_targeted: Boolean(t.proof_targeted),
         extract_queued: extractQueued, pending_extract: extractQueued,

@@ -6,7 +6,7 @@
 // the outbox. The verifier is unchanged — it still decides promotion.
 //
 //   node scripts/permitting-ai-extractor.mjs [--once]
-import { readdirSync, readFileSync, writeFileSync, openSync } from 'node:fs';
+import { readdirSync, readFileSync, writeFileSync, openSync, existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { drainQueue, outputFor, clearUnit, queueDepth, probeAuth, acpInfo, setSessionTarget } from './lib/devin-llm.mjs';
@@ -107,6 +107,16 @@ async function processOutputs(profById) {
       result: accepted.length ? 'extract_hit' : 'extract_miss', added: accepted.length, evidence_found: accepted.length > 0,
       proof_targeted: Boolean(meta.proof_expectation), extract_queued: true, pending_extract: false,
     });
+    // Teach the feed dedup what happened: a hit suppresses identical re-asks,
+    // a miss earns one retry before the attempt cap locks the page-set out.
+    try {
+      const sentPath = `.audit-work/extract-sent/${meta.locality_id}.json`;
+      if (meta.locality_id && existsSync(sentPath)) {
+        const sent = JSON.parse(readFileSync(sentPath, 'utf8'));
+        sent.last_result = accepted.length ? 'hit' : 'miss';
+        writeFileSync(sentPath, JSON.stringify(sent));
+      }
+    } catch {}
     stats.last_unit = id; stats.last_result = { answered: answers.length, accepted: accepted.length };
     clearUnit(id);
   }
