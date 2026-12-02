@@ -1016,7 +1016,6 @@ function updateOrchestrator({ now, mem, reserve, budget, fleetRss, devinRss, dev
   const verifierRss = verifierLive.reduce((sum, r) => sum + (rss.get(r.proc.pid) || 0), 0);
   const currentResearchUnits = researchLive.length || 1;
   const researchRate = Number(probes.research_outcomes_per_hour) > 0 ? Number(probes.research_outcomes_per_hour) / currentResearchUnits : null;
-  const verifierRate = Number(probes.verification_promotions_per_hour) > 0 && verifierLive.length ? Number(probes.verification_promotions_per_hour) / verifierLive.length : null;
   const xset = control.ai_extract_settings || {}, aset = control.ai_audit_settings || {};
   const prior = guard.orchestrator?.targets || {};
   const result = orchestrateAllocation({
@@ -1031,7 +1030,11 @@ function updateOrchestrator({ now, mem, reserve, budget, fleetRss, devinRss, dev
       adjudicate_queue: probes.adjudicate_queue,
       other_audit_queue: probes.other_audit_queue,
     },
-    throughput: { research: researchRate, verify: verifierRate },
+    // Promotions/hour is an outcome rate, not scan throughput — using it
+    // made a promote_hold backlog look like hundreds of needed verifier
+    // processes. Until scan latency is instrumented, verify uses the
+    // conservative default throughput in orchestrator.mjs.
+    throughput: { research: researchRate },
     memory: {
       availableBytes: mem.availableBytes,
       reserveBytes: reserve,
