@@ -848,7 +848,7 @@ Goal: make the estimator easy for anyone (Guided mode) while keeping full contro
 **X2 live smoke VERIFIED 2026-12-02 (post-X2-05 publish):** production call `address_lookup` with real session token → `ok:true`, run_id `88586322-45bf-4450-80b6-fefddcb209f3`, model `gpt_6_2_sol` confirmed server-pinned, correct Cincinnati address result, 3.8s latency. Full chain live: session auth → killswitch pass → validation → model → structured response. EstimatorAiRun read-back deferred to X2-04 admin read path (entity is backend-only). Smoke method: verifyLogin → estimatorDesignAction at the functions base URL — reusable.
 
 - [ ] `X2-06` **[OPEN]** Shared AI panel / ProposalPreview / apply-undo / revise.
-- [ ] `X2-07` **[OPEN]** Price-evidence model + server link verifier (+ fixture tests).
+- [~] `X2-07` **[SANDBOX]** Price-evidence model and verifier implemented with fixtures; not published or connected to price suggestions. Inventory price/unit must match the source record. Vendor verification requires configured public HTTPS origins and a quoted passage containing the claimed USD price. No live vendor or model call exercised.
 
 **X3 — Permitting product**
 - [ ] `X3-01` **[OPEN]** `PermitFeeProject` entity + PermitLineItem/Invoice/BuilderPart additive fields + boardFeed regen.
