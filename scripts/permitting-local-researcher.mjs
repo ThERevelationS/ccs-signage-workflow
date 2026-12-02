@@ -29,6 +29,7 @@ import { quoteEvidences } from './lib/evidence-shape.mjs';
 import { isOfficialSource } from './permitting-authority-verifier.mjs';
 import { proofTargetFor } from './lib/proof-target.mjs';
 import { newOutcomeId, appendResearchOutcome } from './lib/research-outcomes.mjs';
+import { loadOfficeState } from './lib/verify-office-state.mjs';
 
 const args = process.argv.slice(2);
 const arg = (n, d) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : d; };
@@ -644,7 +645,7 @@ async function altSiteResearch(row, profile, profiles, wanted, proofTarget = nul
 // fetched official-domain pages to the ai-extractor queue: the model hunts
 // verbatim proof sentences the regex pass missed. One pending unit per
 // locality; unchanged page sets aren't re-sent.
-const AI_FEED_REASONS = new Set(['no_quote', 'no_role_match', 'no_research', 'exists_unproven', 'provider_resolution', 'judge_unclear', 'needs_recheck']);
+const AI_FEED_REASONS = new Set(['no_quote', 'no_role_match', 'no_research', 'exists_unproven', 'provider_resolution', 'judge_unclear', 'needs_recheck', 'review_recycle']);
 const SENT_DIR = '.audit-work/extract-sent';
 const pageHash = (p) => { const s = `${p.url}|${(p.text || '').length}`; let h = 0; for (let i = 0; i < s.length; i++) h = ((h * 31) + s.charCodeAt(i)) | 0; return h; };
 function feedExtractUnit(t, pages, profile, state, outcome = null) {
@@ -653,11 +654,15 @@ function feedExtractUnit(t, pages, profile, state, outcome = null) {
     if (!(t.reasons || []).some((r) => AI_FEED_REASONS.has(r))) return false;
     const official = pages.filter((p) => isOfficialSource(p.url, profile));
     if (!official.length) return false;
-    const recs = Object.values(state?.offices || {}).filter((r) => r.locality_id === t.locality_id && (r.reasons || []).some((r2) => AI_FEED_REASONS.has(r2)));
+    const recs = Object.values(state?.offices || {}).filter((r) => r.locality_id === t.locality_id && (r.reasons || []).some((r2) => AI_FEED_REASONS.has(String(r2).split(':').pop())));
     const offices = recs.map((r) => {
-      const o = (t.loc.offices || []).find((x) => (x.id || x.name) === r.office_id);
+      const o = (t.loc.offices || []).find((x) => (x.id || x.name) === r.office_id || x.name === r.office_name);
       return { office_id: r.office_id, name: o?.name || r.office_name || r.office_id, roles_missing: r.missing_roles || o?.authority_roles || [] };
     });
+    for (const failure of t.finding?.office_failures || []) {
+      if (offices.some((o) => o.office_id === failure.office_id || o.name === failure.office)) continue;
+      offices.push({ office_id: failure.office_id || null, name: failure.office, roles_missing: failure.roles || [], failure_reasons: failure.reasons || [] });
+    }
     if (!offices.length) offices.push({ office_id: null, name: `${t.loc.name} offices`, roles_missing: t.missing_roles || [] });
     const sent = readJSON(`${SENT_DIR}/${t.locality_id}.json`, null);
     const hashes = official.map(pageHash).sort((a, b) => a - b);
@@ -706,7 +711,7 @@ async function tierResearch(t, profile, profiles) {
 
 async function gapPass(profiles, cooldowns, claimed, budget = 8) {
   if (readControl().verification === false) return 0;
-  const state = readJSON(OFFICE_STATE, { offices: {} });
+  const state = loadOfficeState();
   const scan = gapTargetScanWithLookup(state, (id) => mirrorGet('localities', id), cooldowns);
   let open = scan.targets.filter((t) => !claimed.has(`gap-${t.locality_id}`));
   let relaxed = false;
@@ -801,7 +806,7 @@ async function main() {
     const claimed = claimedIds();
     // Queue candidates the same order the fleet drains them — gap targets
     // first, then queue rows by demand, then office fulfillment.
-    const state = readJSON(OFFICE_STATE, { offices: {} });
+    const state = loadOfficeState();
     const gapScan = gapTargetScanWithLookup(state, (id) => mirrorGet('localities', id), cooldowns);
     // Cooling targets are still work — the no-idle fallback claims them —
     // so the controller's work gate counts targets + cooling, not just

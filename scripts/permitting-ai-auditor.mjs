@@ -25,6 +25,7 @@ import { waitWhilePaused, heartbeat } from './lib/server-control.mjs';
 import { permitCreds } from './lib/permit-creds.mjs';
 import { paceCall } from './lib/read-ledger.mjs';
 import { buildAdjudicationUnit, validateAdjudicationVerdict, buildResolutionPatch, validateResolutionPatch, adjudicationTargets, structuralFactsFor } from './lib/needs-review-adjudication.mjs';
+import { loadOfficeState } from './lib/verify-office-state.mjs';
 
 const HEARTBEAT_DIR = '.audit-work/heartbeats';
 
@@ -400,7 +401,7 @@ function feedAdjudicationUnits(localities, profById, ctrl) {
   const ledger = readJSON(NEEDS_LEDGER, null);
   const rows = ledger?.needs_review || [];
   if (!rows.length) return 0;
-  const officeState = readJSON(OFFICE_STATE, { offices: {} });
+  const officeState = loadOfficeState();
   const adj = adjudicationState();
   const profiles = [...profById.values()];
   let queueFiles = [];
@@ -615,7 +616,7 @@ async function processAdjudicationOutput(id) {
         type: 'exists_unproven', locality_id: meta.locality_id, jurisdiction: meta.jurisdiction, state: meta.state,
         finding: { type: 'exists_unproven', offices: [meta.office_id], roles: verdict.roles_resolved || meta.missing_roles || [], missing_proof: proof, reason: `Find exactly: ${proof}` },
       });
-      result = { verdict: 'exists_unproven', action: boost.already ? 'boost_already_pending' : 'boosted', errors: [], proof_expectation: proof };
+      result = { verdict: 'exists_unproven', action: boost.already ? 'boost_already_pending' : 'boosted', errors: [], proof_expectation: proof, boost_id: boost.bid || null };
     } else result.errors = check.errors;
   } else if (verdict.verdict === 'not_applicable' || verdict.verdict === 'covered_elsewhere') {
     const wr = await writeResolutionWithReadback(meta, verdict);
@@ -650,6 +651,7 @@ async function processAdjudicationOutput(id) {
     attempts: (priorEntry?.attempts || 0) + 1,
     roles_resolved: verdict.roles_resolved || [], office_name: meta.office_name,
     errors: result.errors || [], confirmed: result.action === 'write_confirmed' || result.action === 'boosted' || result.action === 'boost_already_pending', write_pending: result.action === 'write_queued',
+    proof_expectation: result.proof_expectation || null, boost_id: result.boost_id || null,
   };
   saveAdjudicationState(state);
   appendLine(ADJUDICATION_RESULTS, { locality_id: meta.locality_id, jurisdiction: meta.jurisdiction, state: meta.state, office_id: meta.office_id, office_name: meta.office_name, missing_roles: meta.missing_roles, verdict, result });

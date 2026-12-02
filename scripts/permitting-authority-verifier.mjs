@@ -39,6 +39,8 @@ import { appendCandidates, verdictMap, pendingCandidates, candHash, vkey, resolv
 import { addBoostOnce } from './lib/research-boost.mjs';
 import { buildResolutionPatch, validateResolutionPatch } from './lib/needs-review-adjudication.mjs';
 import { buildCountyOfficeIndex, countyProvidersFor, countyCoverageForOffice, coverageVerdicts } from './lib/county-cascade.mjs';
+import { loadOfficeState, flushOfficeStateRecords } from './lib/verify-office-state.mjs';
+import { runReviewRecyclePass, isFinalReviewFailure, recycleDisplayState } from './lib/review-recycling.mjs';
 
 const APP = '68dfcc5e57bbbc35387da97c';
 const FN = `https://base44.app/api/apps/${APP}/functions`;
@@ -136,45 +138,10 @@ const gapCat = (reason) => GAP_CATEGORY[reason] || 'other';
 const readControl = () => readJSON('.audit-work/server-control.json', {});
 const readJSON = (f, d) => { try { return JSON.parse(readFileSync(f, 'utf8')); } catch { return d; } };
 
-// Per-office state files. The pre-orchestrator verifier kept one monolithic
-// JSON document; parallel verifier processes cannot safely read-modify-write
-// that file without losing each other's attempt counters. Each locality is
-// claimed before evaluation and each office key is written as its own tiny
-// file, so concurrent instances never share a write unit. The legacy
-// monolithic file remains readable as migration input; newer per-key files
-// win when both exist.
-const OFFICE_STATE_DIR = '.audit-work/verify-office-state';
-const officeStateKeyPath = (key) => `${OFFICE_STATE_DIR}/${encodeURIComponent(key)}.json`;
-function newerOfficeRecord(a, b) {
-  if (!a) return b;
-  if (!b) return a;
-  const at = (r) => Date.parse(r?.last_at || '') || Date.parse(r?.last_attempt_at || '') || 0;
-  return at(b) >= at(a) ? b : a;
-}
-function loadOfficeState() {
-  const offices = { ...(readJSON(OFFICE_STATE_FILE, { offices: {} })?.offices || {}) };
-  try {
-    mkdirSync(OFFICE_STATE_DIR, { recursive: true });
-    for (const file of readdirSync(OFFICE_STATE_DIR)) {
-      if (!file.endsWith('.json')) continue;
-      const key = decodeURIComponent(file.slice(0, -5));
-      offices[key] = newerOfficeRecord(offices[key], readJSON(`${OFFICE_STATE_DIR}/${file}`, null));
-    }
-  } catch {}
-  return { offices };
-}
-function flushOfficeStateRecords(st, dirtyKeys) {
-  try { mkdirSync(OFFICE_STATE_DIR, { recursive: true }); } catch { return; }
-  for (const key of dirtyKeys || []) {
-    if (!st?.[key]) continue;
-    const file = officeStateKeyPath(key);
-    const tmp = `${file}.tmp`;
-    try {
-      writeFileSync(tmp, JSON.stringify(st[key]));
-      try { renameSync(tmp, file); } catch { writeFileSync(file, JSON.stringify(st[key])); }
-    } catch {}
-  }
-}
+// Per-office state is shared through lib/verify-office-state.mjs: legacy
+// monolith as migration input, per-office shards as the live write units.
+// Researchers, adjudication, the controller, and this verifier all read the
+// same merged view so recycling state can never strand in an invisible shard.
 
 // ── evidence guards (mirroring verifyEvidence's checks, adapted for
 //    research-extracted roles rather than staff-selected page quotes) ──
@@ -466,6 +433,9 @@ export function prioritizeVerifyFirstLocalities(localities, first) {
   });
 }
 
+let lastReviewRecycleAt = 0;
+const REVIEW_RECYCLE_PASS_MS = 5 * 60e3;
+
 async function pass(onlyNames = null) {
   const [idx, localityRows] = await Promise.all([loadProfiles(), loadLocalities()]);
   let localities = localityRows;
@@ -519,6 +489,7 @@ async function pass(onlyNames = null) {
     const prev = st[k] || { attempts: 0 };
     const earns = outcome.countAttempt && Date.now() - (prev.last_attempt_at || 0) >= ATTEMPT_SPACING_MS;
     st[k] = {
+      ...prev, // recycling rounds/history/user feedback survive rewrites
       locality_id: loc.id, jurisdiction: `${loc.name}, ${loc.state}`, office_id: o.id || null, office_name: o.name,
       status: outcome.status, reasons: outcome.reasons || [], missing_roles: outcome.missing || [],
       attempts: ['staff_verified', 'covered_elsewhere'].includes(outcome.status) ? 0 : (earns ? (prev.attempts || 0) + 1 : (prev.attempts || 0)),
@@ -885,6 +856,13 @@ async function pass(onlyNames = null) {
     if (loopCapped) emit({ stage: 'auth_verify_step', detail: `${loopCapped} ${type} boost(s) suppressed — loop cap reached (non-converging re-research)` });
   }
   flushOfficeStateRecords(st, dirtyOfficeKeys);
+  if (INSTANCE === 0 && !DRY && Date.now() - lastReviewRecycleAt >= REVIEW_RECYCLE_PASS_MS) {
+    lastReviewRecycleAt = Date.now();
+    const recycle = runReviewRecyclePass({ localities, emit });
+    if (recycle.queued || recycle.feedback || recycle.passed || recycle.failed || recycle.timeouts) {
+      emit({ stage: 'review_recycle_pass', ok: true, detail: `queued ${recycle.queued} boost(s)/${recycle.offices_queued} office(s) · feedback ${recycle.feedback} · passed ${recycle.passed} · failed ${recycle.failed} · final ${recycle.final_failures} · pending ${recycle.pending}` });
+    }
+  }
   if (INSTANCE === 0) writeVerificationLedger(localities, officeState, passStart, dirtyOfficeKeys);
   emit({ stage: 'auth_verify_done', detail: `pass ${Math.round((Date.now() - passStart) / 6000) / 10}m · scanned ${scanned} offices · promoted ${promoted} · cascaded ${cascadeOffices} offices/${cascadeRoles} roles · gapped ${gapped} · wrote ${wrote}` });
 }
@@ -902,7 +880,7 @@ function writeVerificationLedger(localities, officeState, passStart, dirtyOffice
     const st = loadOfficeState().offices || {};
     for (const key of dirtyOfficeKeys) if (officeState.offices?.[key]) st[key] = officeState.offices[key];
     const jur = { all_verified: 0, some_verified: 0, none_verified: 0, no_offices: 0 };
-    const offices = { total: 0, staff_verified: 0, needs_verification: 0, needs_review: 0, needs_recheck: 0, exists_unproven: 0, adjudicated_resolved: 0 };
+    const offices = { total: 0, staff_verified: 0, needs_verification: 0, needs_review: 0, needs_recheck: 0, exists_unproven: 0, adjudicated_resolved: 0, recycling: 0, review_failed: 0 };
     const gapReasons = {}, missingRoles = {};
     const tomb = new Set(localities.filter((l) => l?.duplicate_of).map((l) => l.id));
     // Needs-review adjudications move an office out of the person queue even
@@ -944,7 +922,10 @@ function writeVerificationLedger(localities, officeState, passStart, dirtyOffice
         if (adj?.verdict === 'exists_unproven') { offices.exists_unproven++; continue; }
         if (adj?.verdict === 'not_applicable' || adj?.verdict === 'covered_elsewhere') { offices.adjudicated_resolved++; continue; }
         const rec = st[`${l.id}:${o.id || o.name}`];
-        if ((rec?.attempts || 0) >= REVIEW_ATTEMPTS && exh(l.id, rec.attempts)) { offices.needs_review++; continue; }
+        if (rec?.recycle_active) offices.recycling++;
+        const adjudicationReadyFailure = (Number(rec?.recycle_count) || 0) === 1 && rec?.recycle_outcome === 'failed';
+        if (isFinalReviewFailure(rec) || adjudicationReadyFailure) { if (isFinalReviewFailure(rec)) offices.review_failed++; offices.needs_review++; continue; }
+        if ((rec?.attempts || 0) >= REVIEW_ATTEMPTS && exh(l.id, rec.attempts) && !rec?.recycle_active) { offices.needs_review++; continue; }
         offices.needs_verification++;
       }
     }
@@ -965,7 +946,9 @@ function writeVerificationLedger(localities, officeState, passStart, dirtyOffice
       const primary = (rec.reasons || [])[0] || 'other';
       gapReasons[primary] = (gapReasons[primary] || 0) + 1;
       for (const r of rec.missing_roles || []) missingRoles[r] = (missingRoles[r] || 0) + 1;
-      if ((rec.attempts || 0) >= REVIEW_ATTEMPTS && exh(rec.locality_id, rec.attempts)) held.push({ locality_id: rec.locality_id, jurisdiction: rec.jurisdiction, office: rec.office_name, reasons: rec.reasons, missing_roles: rec.missing_roles, attempts: rec.attempts, last_at: rec.last_at, tiers_tried: tried(rec.locality_id, rec.attempts) });
+      const strikeHeld = (rec.attempts || 0) >= REVIEW_ATTEMPTS && exh(rec.locality_id, rec.attempts) && !rec.recycle_active;
+      const adjudicationReadyFailure = (Number(rec.recycle_count) || 0) === 1 && rec.recycle_outcome === 'failed';
+      if (strikeHeld || adjudicationReadyFailure || isFinalReviewFailure(rec)) held.push({ locality_id: rec.locality_id, jurisdiction: rec.jurisdiction, office: rec.office_name, office_id: rec.office_id || null, reasons: rec.reasons, missing_roles: rec.missing_roles, attempts: rec.attempts, last_at: rec.last_at, tiers_tried: tried(rec.locality_id, rec.attempts), recycle_count: rec.recycle_count || 0, recycle_state: recycleDisplayState(rec), recycle_history: (rec.recycle_history || []).slice(-4), user_feedback: rec.user_feedback_pending?.text || null });
     }
     held.sort((a, b) => b.attempts - a.attempts || String(a.jurisdiction).localeCompare(b.jurisdiction));
     const hour = Date.now() - 3600e3, day = Date.now() - 86400e3;

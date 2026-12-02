@@ -15,13 +15,14 @@ const append = (f, o) => { try { writeFileSync(openSync(f, 'a'), JSON.stringify(
 // verification-producing fixes first (demote/reproof/missing-proof/provider),
 // jurisdiction corrections next, contact/duplicate hygiene last. The boost
 // lane as a whole still runs ahead of normal tier/gap work.
-export const BOOST_CLASS = { demote: 0, recheck: 1, exists_unproven: 2, provider_resolution: 3, judge_unclear: 4, jurisdiction: 5, contact: 6 };
+export const BOOST_CLASS = { demote: 0, user_review: 0.5, recheck: 1, exists_unproven: 2, review_recycle: 2.5, provider_resolution: 3, judge_unclear: 4, jurisdiction: 5, contact: 6 };
 export function boostClassFor(type) {
   if (type === 'demote') return 'demote';
   if (type === 'needs_recheck' || type === 'recheck') return 'recheck';
   if (type === 'exists_unproven') return 'exists_unproven';
   if (type === 'provider_resolution') return 'provider_resolution';
   if (type === 'judge_unclear') return 'judge_unclear';
+  if (type === 'review_recycle') return 'review_recycle';
   if (type === 'wrong_jurisdiction' || type === 'wrong_county_or_type') return 'jurisdiction';
   return 'contact'; // contact_mismatch, duplicate_office, anything else routed
 }
@@ -32,6 +33,7 @@ export function boostClassFor(type) {
 // existing 9k-row backlog is reordered without a migration.
 export function effectiveBoostClass(b) {
   const type = b?.finding?.type || b?.type;
+  if (type === 'review_recycle' && (b?.finding?.source === 'user' || b?.finding?.user_feedback)) return 'user_review';
   return type ? boostClassFor(type) : (b?.cls || 'contact');
 }
 
@@ -56,6 +58,10 @@ export function addBoost(rec) {
 export const BOOST_LOOP_CAP = { verification: 3, hygiene: 1 };
 const HYGIENE_TYPES = new Set(['contact_mismatch', 'duplicate_office', 'wrong_jurisdiction', 'wrong_county_or_type']);
 export function boostLoopCap(type) {
+  // Review recycling has its own per-office round cap; the generic
+  // locality-level cap must not reject user feedback because sibling offices
+  // in that jurisdiction already consumed boosts.
+  if (type === 'review_recycle') return Number.MAX_SAFE_INTEGER;
   return HYGIENE_TYPES.has(type) ? BOOST_LOOP_CAP.hygiene : BOOST_LOOP_CAP.verification;
 }
 export function boostRepetitionCount(localityId, type, gen = RESEARCH_GEN) {
@@ -78,6 +84,9 @@ const boostFingerprint = (b) => JSON.stringify({
   roles: [...(b.finding?.roles || [])].sort(),
   offices: [...(b.finding?.offices || [])].sort(),
   cand_hash: b.finding?.cand_hash || null,
+  // Review-recycle guidance is part of the work itself: user feedback must
+  // not dedupe into an older automatic round with different instructions.
+  proof: (b.finding?.type || b.type) === 'review_recycle' ? String(b.finding?.missing_proof || '') : null,
 });
 export function addBoostOnce(rec) {
   const fp = boostFingerprint(rec);
