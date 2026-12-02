@@ -240,6 +240,73 @@ async function handleLegacy(base44: any, llm: any, req: EstimatorDesignRequest) 
 // send structured inputs only). Schemas are the live client schemas.
 // ---------------------------------------------------------------------------
 
+// estimator/foundation/FoundationAiIntake.jsx — free-text foundation/pole
+// intake parse. This action was registered as `module_draft` in X2-05 because
+// the binding WS-X migration map names that action and the four legacy design
+// actions intentionally do not carry this parse contract.
+const MODULE_DRAFT_ITEM_TYPES = ["spread_foot", "drilled_pier", "continuous", "pillar"];
+const MODULE_DRAFT_SCHEMA = {
+  type: "object",
+  properties: {
+    items: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: {
+          foundation_type: { type: "string" },
+          quantity: { type: "number" },
+          length_inches: { type: "number" },
+          width_inches: { type: "number" },
+          diameter: { type: "number" },
+          depth_inches: { type: "number" },
+        },
+      },
+    },
+    poles: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: { height_inches: { type: "number" }, description: { type: "string" } },
+      },
+    },
+    notes: { type: "string" },
+    contradictions: { type: "string" },
+    suggestions: { type: "string" },
+    alternatives: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: {
+          label: { type: "string" },
+          cost_impact: { type: "string" },
+          sensitivity: { type: "string" },
+          sensitivity_pct: { type: "number" },
+        },
+      },
+    },
+    follow_ups: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: { topic: { type: "string" }, question: { type: "string" } },
+      },
+    },
+    concept_only: { type: "boolean" },
+  },
+};
+const moduleDraftPrompt = ({ text, revision, priorDraft, sceneSummary, stock }: {
+  text: string;
+  revision: boolean;
+  priorDraft: { items?: unknown; poles?: unknown } | null;
+  sceneSummary: string;
+  stock: string;
+}) => {
+  const prior = revision && priorDraft
+    ? `Current draft: ${JSON.stringify({ items: priorDraft.items || [], poles: priorDraft.poles || [] }).slice(0, 12000)}. Apply this revision, keep unmentioned rows; items with locked:true keep their position/dimensions unchanged: ${text}`
+    : `Description: ${text}`;
+  return `Parse this sign-foundation input into a structured draft. Return only the schema fields -- quantities/dimensions as finite inches, foundation_type one of ${MODULE_DRAFT_ITEM_TYPES.join("/")} (guess "spread_foot" if unstated). Never invent engineering values; omit fields the text does not state. The design currently has ${sceneSummary} -- flag any contradiction between the input and that design in "contradictions" (empty string if none). Available catalog stock: ${stock}. If a complete assembly can be proposed from that stock (concrete + pole + rebar + finish), put it in "suggestions" referencing only real stock names; empty string if none. List up to 4 structured alternatives in "alternatives" ({label, cost_impact, sensitivity}) -- a different stock/assembly choice with a brief cost-impact note and a sensitivity note (what uncertain input most changes its cost); empty array if none. List up to 6 grouped follow-up questions in "follow_ups" (topic + question) for missing facts the design still needs -- sign style/weight, mounting, site constraints, scope; empty array if fully described. ${prior}`;
+};
+
 // vinylEstimator/VinylArtworkUploadDialog.jsx — artwork dimension extraction.
 const ARTWORK_EXTRACT_SCHEMA = {
   type: "object",
@@ -463,6 +530,31 @@ const inputText = (input: any, key: string, max = 20000) => clean(input?.[key], 
 // input validation failures (caught by the runner, logged blocked_validation).
 async function handleGeneralized(llm: any, action: string, input: any, files: string[], useWeb: boolean) {
   const invalid = (msg: string) => Object.assign(new Error(msg), { status: 400, code: "invalid_input" });
+
+  if (action === "module_draft") {
+    const text = inputText(input, "text", 20000);
+    if (!text) throw invalid("module_draft requires input.text — the foundation intake description or revision.");
+    const rawPrior = input?.prior_draft;
+    const priorDraft = rawPrior && typeof rawPrior === "object" && !Array.isArray(rawPrior)
+      ? {
+          items: Array.isArray((rawPrior as any).items) ? (rawPrior as any).items.slice(0, 100) : [],
+          poles: Array.isArray((rawPrior as any).poles) ? (rawPrior as any).poles.slice(0, 100) : [],
+        }
+      : null;
+    const stock = Array.isArray(input?.catalog_stock)
+      ? input.catalog_stock.map((v: unknown) => clean(v, 200)).filter(Boolean).slice(0, 24).join(", ")
+      : inputText(input, "catalog_stock", 4000);
+    const res = await llm(moduleDraftPrompt({
+      text,
+      revision: input?.revision === true,
+      priorDraft,
+      sceneSummary: inputText(input, "scene_summary", 2000) || "the current design state is unavailable",
+      stock: stock || "none loaded",
+    }), MODULE_DRAFT_SCHEMA, files, useWeb);
+    // The pre-migration client consumed the parse object directly; keep the
+    // action result in that same shape instead of namespacing it.
+    return res;
+  }
 
   if (action === "artwork_extract") {
     if (!files.length) throw invalid("artwork_extract requires the artwork file in file_urls.");
