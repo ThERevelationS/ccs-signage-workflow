@@ -111,6 +111,7 @@ const REQUIRED_ACTIONS = [
   'scope_write',          // channelLetterInstall/AIScopeWriterModal
   'address_lookup',       // channelLetterInstall/AddressAutocomplete
   'engineering_assist',   // foundation/AiEngineeringAssistant
+  'module_draft',         // foundation/FoundationAiIntake
   // legacy design actions
   'reference_analysis',
   'next_questions',
@@ -139,6 +140,8 @@ assert.equal(caps.photo_estimate.allowFileUrls, true, 'photo_estimate allows fil
 assert.equal(caps.install_scope_write.allowFileUrls, true, 'install_scope_write allows mockup files');
 assert.equal(caps.engineering_assist.allowFileUrls, true, 'engineering_assist allows optional reference-photo files');
 assert.equal(caps.scope_write.allowFileUrls, false, 'scope_write is text-only');
+assert.equal(caps.module_draft.allowFileUrls, false, 'module_draft is structured text/context only');
+assert.equal(caps.module_draft.moduleScoped, true, 'module_draft is module-scoped');
 assert.equal(caps.address_lookup.allowFileUrls, false, 'address_lookup is text-only');
 assert.equal(caps.address_lookup.moduleScoped, false, 'address_lookup is module-agnostic');
 assert.equal(caps.scope_write.moduleScoped, true, 'scope_write is module-scoped');
