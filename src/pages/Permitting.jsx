@@ -125,13 +125,20 @@ export default function Permitting() {
   useEffect(() => {
     document.title = "Permitting - Workflow Manager";
     loadData();
-    const interval = setInterval(() => { if (!document.hidden && !isFleetCoolingDown()) loadData(false); }, 60000);
+    // The 60s poll refreshes the board (lines + work orders) only. Re-reading
+    // the full office catalog (thousands of locality documents) every minute
+    // dwarfed everything else and saturated the shared read budget; explicit
+    // refreshes and every save path still reload the catalogs.
+    const interval = setInterval(() => { if (!document.hidden && !isFleetCoolingDown()) loadData(false, { catalogs: false }); }, 60000);
     return () => clearInterval(interval);
   }, []);
 
-  const loadData = async (showLoading = true) => {
+  const loadData = async (showLoading = true, { catalogs = true } = {}) => {
     if (!showLoading && lineItemMutationCountRef.current > 0) return;
     if (showLoading) setIsLoading(true);
+    // Helper catalogs (offices, team, settings) load on the first pass and on
+    // any explicit refresh; the background poll reuses them.
+    const loadCatalogLists = catalogs || !catalogsRef.current.loaded;
     try {
       // Batch the four catalog reads into one gateway call, then prime the
       // short-TTL cache so these loaders return instantly on remount.
@@ -139,11 +146,11 @@ export default function Permitting() {
       // "more rows" flag. A full page means the list may be cut off, so only a
       // short page is trusted; otherwise the paged loader reads everything.
       const BATCH_LIMIT = 100;
-      const raw = await loadEntitiesBatch([
+      const raw = loadCatalogLists ? await loadEntitiesBatch([
         { entity: "PermitLineItem", sort: "-updated_date", limit: BATCH_LIMIT },
         { entity: "PermitLocality", limit: BATCH_LIMIT },
         { entity: "AuthorizedEmail", limit: BATCH_LIMIT },
-      ]).catch(() => null);
+      ]).catch(() => null) : null;
       const complete = (rows) => (Array.isArray(rows) && rows.length < BATCH_LIMIT ? rows : null);
       const batched = raw && {
         PermitLineItem: complete(raw.PermitLineItem),
