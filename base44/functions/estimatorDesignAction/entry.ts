@@ -3,8 +3,8 @@
 // estimatorAiGatewayWire action registry: the four legacy design actions keep
 // their exact pre-gateway InvokeLLM behavior (same prompts, same schemas,
 // same response shapes, same base-revision stamping), and the generalized
-// actions (artwork_extract/photo_estimate/install_scope_write/scope_write/
-// address_lookup/engineering_assist) serve the browser call sites X2-05
+// actions (module_draft/artwork_extract/photo_estimate/install_scope_write/
+// scope_write/address_lookup/engineering_assist) serve the browser call sites X2-05
 // migrates — with server-owned prompts, never client-supplied prompt text.
 //
 // Enforcement layers, in order, for every action (legacy + generalized):
