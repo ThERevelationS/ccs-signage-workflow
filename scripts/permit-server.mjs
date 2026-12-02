@@ -1014,8 +1014,6 @@ function updateOrchestrator({ now, mem, reserve, budget, fleetRss, devinRss, dev
   const ageOfNewest = (rows) => rows.length ? now - Math.max(...rows.map((r) => r.startedAt || 0)) : Infinity;
   const resRss = researchLive.reduce((sum, r) => sum + (rss.get(r.proc.pid) || 0), 0);
   const verifierRss = verifierLive.reduce((sum, r) => sum + (rss.get(r.proc.pid) || 0), 0);
-  const currentResearchUnits = researchLive.length || 1;
-  const researchRate = Number(probes.research_outcomes_per_hour) > 0 ? Number(probes.research_outcomes_per_hour) / currentResearchUnits : null;
   const xset = control.ai_extract_settings || {}, aset = control.ai_audit_settings || {};
   const prior = guard.orchestrator?.targets || {};
   const result = orchestrateAllocation({
@@ -1030,11 +1028,11 @@ function updateOrchestrator({ now, mem, reserve, budget, fleetRss, devinRss, dev
       adjudicate_queue: probes.adjudicate_queue,
       other_audit_queue: probes.other_audit_queue,
     },
-    // Promotions/hour is an outcome rate, not scan throughput — using it
-    // made a promote_hold backlog look like hundreds of needed verifier
-    // processes. Until scan latency is instrumented, verify uses the
-    // conservative default throughput in orchestrator.mjs.
-    throughput: { research: researchRate },
+    // Outcome counts are fleet-wide events, not per-process completion
+    // rates; dividing a rate earned by dozens of pre-restart researchers by
+    // today's smaller fleet overestimates throughput and starves research.
+    // Use the conservative defaults until per-unit latency is instrumented.
+    throughput: {},
     memory: {
       availableBytes: mem.availableBytes,
       reserveBytes: reserve,
