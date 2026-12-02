@@ -1,6 +1,6 @@
 // Artwork upload — Feature #19.
 // Hybrid pipeline: free metadata first (SVG viewBox / PDF MediaBox / image px+DPI),
-// AI vision (InvokeLLM) as fallback.
+// gateway AI vision as fallback.
 
 import { useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
@@ -9,7 +9,7 @@ import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { UploadCloud, FileImage, Wand2, Loader2 } from "lucide-react";
 import { base44 } from "@/api/base44Client";
-import { ESTIMATOR_AI_MODEL } from "../../../base44/shared/estimatorAiModelPolicy.js";
+import { estimatorAiErrorMessage, invokeEstimatorAiAction } from "../estimator/aiGatewayClient";
 
 const svgDims = async (file) => {
   const text = await file.text();
@@ -45,24 +45,13 @@ const pdfDims = async (file) => {
 
 const aiDims = async (file) => {
   const { file_url } = await base44.integrations.Core.UploadFile({ file });
-  const response = await base44.integrations.Core.InvokeLLM({
-    model: ESTIMATOR_AI_MODEL,
-    prompt:
-      "Look at this artwork file. Return the width and height of the printable artwork " +
-      "bounding box in INCHES. If the file shows real-world dimensions or has a known " +
-      "common size, use that. Otherwise estimate from proportions. Always positive numbers.",
+  const gateway = await invokeEstimatorAiAction({
+    action: "artwork_extract",
+    module_key: "vinyl",
+    input: {},
     file_urls: [file_url],
-    response_json_schema: {
-      type: "object",
-      properties: {
-        width_inches:  { type: "number" },
-        height_inches: { type: "number" },
-        confidence:    { type: "string", enum: ["low", "medium", "high"] },
-        reasoning:     { type: "string" },
-      },
-      required: ["width_inches", "height_inches"],
-    },
   });
+  const response = gateway?.result?.extraction;
   if (!response?.width_inches || !response?.height_inches) return null;
   return {
     w: parseFloat(response.width_inches),
@@ -109,7 +98,7 @@ export default function VinylArtworkUploadDialog({ open, onClose, onAdd }) {
       const dims = await aiDims(file);
       if (!dims) { setError("AI couldn't determine dimensions."); return; }
       setParsed({ name: file.name.replace(/\.[^.]+$/, ""), ...dims, source: `ai-${dims.confidence || ""}` });
-    } catch (e) { setError("AI lookup failed: " + (e.message || e)); }
+    } catch (e) { setError(estimatorAiErrorMessage(e, "AI lookup failed")); }
     setAiLoading(false);
   };
 
