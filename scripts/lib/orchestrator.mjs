@@ -1,4 +1,4 @@
-// Demand-driven fleet orchestration — pure allocation logic, intentionally
+﻿// Demand-driven fleet orchestration â€” pure allocation logic, intentionally
 // independent of process control so the policy is testable without a fleet.
 //
 // The controller owns actuation. This module answers three questions:
@@ -69,7 +69,12 @@ export function demandDepth(type, demand = {}) {
   const cfg = SCALE_TYPES[type];
   if (!cfg) return null;
   if (type === 'audit') return auditBacklog(demand);
-  return nonNegativeNumber(demand[cfg.demandKey]);
+  const raw = demand[cfg.demandKey];
+  // null/undefined means the probe is stale or unknown — NOT a valid zero.
+  // Number(null) coerces to 0, so nonNegativeNumber alone cannot tell the
+  // difference; a valid zero retires the lane via the zero-demand hold.
+  if (raw == null) return null;
+  return nonNegativeNumber(raw);
 }
 
 export function throughputFor(type, throughput = {}) {
@@ -79,7 +84,7 @@ export function throughputFor(type, throughput = {}) {
 // Convert queue depth to an unconstrained unit target. Depth / throughput is
 // the backlog in unit-hours; dividing by the lane's target completion horizon
 // gives the parallelism needed to drain inside that horizon. There is no lane
-// count ceiling here — memory is the only automatic limiter.
+// count ceiling here â€” memory is the only automatic limiter.
 export function demandTargetFor(type, depth, throughputPerHour = null) {
   const cfg = SCALE_TYPES[type];
   if (!cfg) return 0;
@@ -170,8 +175,8 @@ const cloneHysteresis = (state = {}) => ({
   lastReallocationCullAt: { ...(state.lastReallocationCullAt || {}) },
 });
 
-// Full target decision: demand → unconstrained units → competitive memory
-// allocation → anti-flap hysteresis. `manual` values replace demand-derived
+// Full target decision: demand â†’ unconstrained units â†’ competitive memory
+// allocation â†’ anti-flap hysteresis. `manual` values replace demand-derived
 // desired units but still compete inside the memory envelope, because the
 // guard's memory margins are supreme even over a pinned count.
 export function orchestrateAllocation({
