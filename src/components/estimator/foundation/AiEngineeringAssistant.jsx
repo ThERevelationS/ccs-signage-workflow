@@ -1,6 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import { base44 } from "@/api/base44Client";
 import { Cpu, Loader2 } from "lucide-react";
+import {
+  ESTIMATOR_AI_DISABLED_MESSAGE,
+  invokeEstimatorAiAction,
+  isEstimatorAiDisabled,
+} from "../aiGatewayClient";
 import ReactMarkdown from "react-markdown";
 import {
   prepareFoundationAiReview,
@@ -38,11 +42,16 @@ export default function AiEngineeringAssistant({ project, onResult }) {
     busyRef.current = true;
     const token = ++tokenRef.current;
     const capturedKey = prepared.key;
-    const request = prepared.request;
     setRunning(true);
     setError("");
     try {
-      const res = await base44.integrations.Core.InvokeLLM(request);
+      const gateway = await invokeEstimatorAiAction({
+        action: "engineering_assist",
+        module_key: "foundation",
+        input: { context: prepared.context },
+        project_id: typeof project?.id === "string" ? project.id : undefined,
+      });
+      const res = gateway?.result?.review;
       if (!mountedRef.current || token !== tokenRef.current) return;
       if (latestRef.current.key !== capturedKey) {
         setError("The design changed while this review was running. Run a fresh review.");
@@ -56,7 +65,8 @@ export default function AiEngineeringAssistant({ project, onResult }) {
       const msg = String(e?.message || "");
       // O-089 — classify the failure so the operator knows whether to wait,
       // retry, or fix connectivity rather than re-reading a raw error string.
-      const cls = /rate.?limit|429|too many/i.test(msg) ? "Rate limited -- wait a moment and retry."
+      const cls = isEstimatorAiDisabled(e) ? ESTIMATOR_AI_DISABLED_MESSAGE
+        : /rate.?limit|429|too many/i.test(msg) ? "Rate limited -- wait a moment and retry."
         : /network|fetch|ECONN|ENOTFOUND|offline|Failed to fetch/i.test(msg) ? "Network error -- check connectivity and retry."
         : /timeout|timed out|abort/i.test(msg) ? "The review timed out -- retry on a stable connection."
         : msg || "The preliminary review could not run.";
@@ -71,8 +81,8 @@ export default function AiEngineeringAssistant({ project, onResult }) {
 
   // O-089 — cancel invalidates the in-flight review: bumping tokenRef makes
   // the pending response hit the stale-token guard, so nothing lands. The
-  // server-side call still completes (InvokeLLM is not abortable) but its
-  // result is discarded. Retry re-runs the same prepared request.
+  // server-side call still completes (the gateway call is not abortable) but
+  // its result is discarded. Retry re-runs the same prepared context.
   const cancel = () => {
     tokenRef.current += 1;
     busyRef.current = false;
