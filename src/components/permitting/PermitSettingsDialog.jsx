@@ -226,6 +226,9 @@ export default function PermitSettingsDialog({ isOpen, onClose, localities: init
             entity: PermitLocality,
             sort: "name",
             label: "Permit locality create identity",
+            // Duplicate identity only needs name + state (and type for the
+            // returned record) — not every office setup document.
+            fields: ["id", "name", "state", "jurisdiction_type"],
           }),
           label: `Permit locality ${payload.name}`,
         });

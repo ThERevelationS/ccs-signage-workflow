@@ -217,8 +217,13 @@ export default function Permitting() {
           });
         }
         setTaskDescriptions(allTaskDescs);
-        permittingTaskDescs = permittingOnly;
-        catalogsRef.current = { loaded: true, taskDescs: { permitting: permittingOnly, all: allTaskDescs } };
+        // Only a complete catalog pass is cached — a degraded read keeps the
+        // previous values so the next poll retries instead of pinning an
+        // empty office list or task map.
+        if (!missing.length) {
+          permittingTaskDescs = permittingOnly;
+          catalogsRef.current = { loaded: true, taskDescs: { permitting: permittingOnly, all: allTaskDescs } };
+        }
       }
       if (missing.length) setLoadError(`Some helper info could not be loaded (${missing.join(", ")}). The board still works — press Try again to fill it in.`);
 
