@@ -366,30 +366,22 @@ function adjudicationLimit(ctrl) {
   if (Number.isFinite(ADJ_LIMIT_ARG)) return Math.max(0, ADJ_LIMIT_ARG);
   const c = ctrl.ai_adjudication || {};
   if (c.enabled === false) return 0;
-  return Number.isFinite(Number(c.limit)) ? Math.max(0, Number(c.limit)) : 20; // pilot-sized default
+  return Number.isFinite(Number(c.limit)) ? Math.max(0, Number(c.limit)) : 200; // rolling production lane — recycling feeds far more than the original 20-office pilot
 }
 function adjudicationState() { return readJSON(ADJUDICATION_STATE, { offices: {} }); }
 function saveAdjudicationState(state) { try { writeFileSync(ADJUDICATION_STATE, JSON.stringify(state, null, 1)); } catch {} }
 const ADJUDICATION_COHORT = '.audit-work/adjudication-pilot-cohort.json';
 function adjudicationCohort(ctrl, targets, limit) {
-  // The default 20 is a pilot cohort, not a rolling replacement window. An
-  // operator can scale later by setting ai_adjudication.limit explicitly.
-  const explicit = Number.isFinite(Number(ctrl?.ai_adjudication?.limit));
-  if (explicit || limit !== 20) return targets;
-  let cohort = readJSON(ADJUDICATION_COHORT, null);
-  if (!cohort?.keys?.length) {
-    cohort = { created_at: new Date().toISOString(), limit, keys: targets.slice(0, limit).map((t) => `${t.loc.id}:${t.office.id || t.office.name}`) };
-    try { writeFileSync(ADJUDICATION_COHORT, JSON.stringify(cohort, null, 1)); } catch {}
-    return targets.slice(0, limit);
-  }
-  const keys = new Set(cohort.keys);
-  return targets.filter((t) => keys.has(`${t.loc.id}:${t.office.id || t.office.name}`));
+  // The fixed 20-office pilot is retired: recycling now produces a rolling
+  // production queue, and `limit` is a rolling in-flight/feed cap rather than
+  // a permanent cohort. Deterministic target ordering in adjudicationTargets
+  // keeps the lane stable without freezing the first 20 offices forever.
+  return targets;
 }
 function inAdjudicationCohort(ctrl, key) {
-  if (Number.isFinite(Number(ctrl?.ai_adjudication?.limit))) return true;
-  const cohort = readJSON(ADJUDICATION_COHORT, null);
-  return !cohort?.keys?.length || cohort.keys.includes(key);
+  return true;
 }
+
 function countyProfileForAdjudication(loc, profiles) {
   const county = String(loc.county_name || loc.parent_county_name || '').replace(/\s+county$/i, '').toLowerCase();
   if (!county) return null;
