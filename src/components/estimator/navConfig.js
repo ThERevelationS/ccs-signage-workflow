@@ -91,6 +91,7 @@ export const ESTIMATOR_RIGHT_TABS = [
     to: "/EstimatorSettings",
     items: [
       { label: "Estimator Settings", to: "/EstimatorSettings" },
+      { label: "AI Usage", to: "/SettingsAiUsage" },
       { label: "Foundation Catalog", to: "/FoundationCatalog" },
       { label: "Foundation Settings", to: "/FoundationSettings" },
       { label: "Painting Settings", to: "/PaintingSettings" },
