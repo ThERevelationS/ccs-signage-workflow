@@ -137,6 +137,7 @@ function readArgs(sortOrOptions, limit, skip) {
       sort: sortOrOptions.sort,
       limit: sortOrOptions.limit,
       skip: sortOrOptions.skip ?? sortOrOptions.offset,
+      fields: sortOrOptions.fields,
     };
   }
   return { paged: false, sort: sortOrOptions, limit, skip };
@@ -267,15 +268,19 @@ const METHODS = {
       return items;
     });
   },
-  filter: (entity, query, sortOrOptions, limit, skip) => {
+  // Optional `fields` projection (5th positional, or `{fields}` in the options
+  // object) keeps heavy blobs off the wire for list views.
+  filter: (entity, query, sortOrOptions, limit, skip, fields) => {
     const args = readArgs(sortOrOptions, limit, skip);
     if (isDenied(entity)) return Promise.resolve(args.paged ? page([]) : []);
-    return listRead(entity, { query, sort: args.sort, limit: args.limit, skip: args.skip }, args.paged);
+    const projection = args.fields || fields;
+    return listRead(entity, { query, sort: args.sort, limit: args.limit, skip: args.skip, ...(projection ? { fields: projection } : {}) }, args.paged);
   },
-  list: (entity, sortOrOptions, limit, skip) => {
+  list: (entity, sortOrOptions, limit, skip, fields) => {
     const args = readArgs(sortOrOptions, limit, skip);
     if (isDenied(entity)) return Promise.resolve(args.paged ? page([]) : []);
-    return listRead(entity, { sort: args.sort, limit: args.limit, skip: args.skip }, args.paged);
+    const projection = args.fields || fields;
+    return listRead(entity, { sort: args.sort, limit: args.limit, skip: args.skip, ...(projection ? { fields: projection } : {}) }, args.paged);
   },
   // Single-record reads must be current: the CAS save helpers re-read by id to
   // get the live updated_date before every retry. The gateway's in-isolate read

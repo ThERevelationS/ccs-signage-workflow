@@ -214,7 +214,7 @@ export function projectCrmCustomer(row) {
 export const ESTIMATE_QUEUE_FIELDS = [
   'id', 'created_date', 'updated_date',
   // Identity / display
-  'estimate_number', 'project_name', 'job_name', 'client_name', 'contact_name',
+  'estimate_number', 'project_name', 'job_name', 'client_name', 'contact_name', 'customer_id',
   'project_address', 'site_address', 'source_module',
   // Status buckets + lifecycle
   'status', 'pipeline_sync_pending',

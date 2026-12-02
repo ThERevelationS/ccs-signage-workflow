@@ -7,7 +7,7 @@ import EstimateCard from "@/components/estimator/EstimateCard";
 import NewEstimateDialog from "@/components/estimator/NewEstimateDialog";
 import { runHistoricalBuilderBackfill } from "@/components/estimator/builder/historicalBackfill";
 import { runLegacyBomReconcile } from "@/components/estimator/builder/legacyBomReconcile";
-import { loadAllEntityRows } from "@/lib/loadAllEntityRows";
+import { fetchEstimateQueueBundle } from "@/components/queues/queueFeedClient";
 import { ListSkeleton } from "@/components/ui/list-skeleton";
 import { quoteExpirationDate } from "@/components/estimator/quoteLifecycle";
 import { staffEntities } from "@/components/staff/staffEntities";
@@ -66,11 +66,12 @@ export default function Estimator() {
 
   const load = async () => {
     try {
-      const rows = await loadAllEntityRows({
-        entity: staffEntities.AllInOneEstimate,
-        sort: "-created_date",
-        label: "Estimates",
-      });
+      // Composed estimate queue feed: the same projected rows the queues use
+      // (header columns + trimmed line-item search fields) instead of paging
+      // every full estimate document — that full scan moved tens of MB per
+      // visit and saturated the shared read budget for the whole app.
+      const bundle = await fetchEstimateQueueBundle();
+      const rows = bundle.estimates || [];
       setEstimates(rows);
 
       // The migration writes a server-side completion sentinel and is

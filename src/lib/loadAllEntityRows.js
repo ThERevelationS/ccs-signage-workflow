@@ -114,11 +114,15 @@ export async function loadAllEntityRows({
   // the bound is a normal truncation — unlike `maxRows`, which stays a
   // runaway-scan safety net and still throws when a full scan would pass it.
   limit = null,
+  // Optional server-side field projection for list views: heavy blobs (line
+  // items, notes, snapshots) stay on the server, which is the difference
+  // between a few hundred KB and tens of MB on the app's largest tables.
+  fields = null,
 } = {}) {
   const parsedLimit = limit == null ? null : Math.floor(Number(limit));
   const safeLimit = Number.isFinite(parsedLimit) && parsedLimit > 0 ? parsedLimit : null;
   const canShare = entity !== null && (typeof entity === "object" || typeof entity === "function");
-  const cacheKey = cacheTtlMs > 0 && canShare ? JSON.stringify([query, sort, pageSize, safeLimit ?? maxRows]) : null;
+  const cacheKey = cacheTtlMs > 0 && canShare ? JSON.stringify([query, sort, pageSize, safeLimit ?? maxRows, fields]) : null;
   if (cacheKey) {
     const hit = readCache.get(entity)?.get(cacheKey);
     if (hit && Date.now() - hit.at < Math.min(cacheTtlMs, CACHE_MAX_AGE_MS)) return [...hit.rows];
@@ -136,7 +140,7 @@ export async function loadAllEntityRows({
 
   // Join an identical read already in flight instead of starting a second
   // paged scan for the same data. Non-object entities skip sharing.
-  const flightKey = JSON.stringify([hasFilter ? "filter" : "list", query ?? null, sort ?? null, safePageSize, safeMaxRows]);
+  const flightKey = JSON.stringify([hasFilter ? "filter" : "list", query ?? null, sort ?? null, safePageSize, safeMaxRows, fields ?? null]);
   if (canShare) {
     const existing = inFlightReads.get(entity)?.get(flightKey);
     if (existing) return existing.then((rows) => [...rows]);
@@ -151,8 +155,8 @@ export async function loadAllEntityRows({
       const pageLimit = Math.min(safePageSize, safeMaxRows - skip);
       const page = await withRateLimitRetry(() =>
         hasFilter
-          ? entity.filter(query, sort || undefined, pageLimit, skip)
-          : entity.list(sort || undefined, pageLimit, skip)
+          ? entity.filter(query, sort || undefined, pageLimit, skip, fields || undefined)
+          : entity.list(sort || undefined, pageLimit, skip, fields || undefined)
       );
 
       if (!Array.isArray(page)) {
