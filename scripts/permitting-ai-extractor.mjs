@@ -134,7 +134,7 @@ async function main() {
     // Session count: manual pins 1–20; auto follows the guard's target file.
     const ctrl = readControl();
     const xset = ctrl.ai_extract_settings || {};
-    setSessionTarget(resolveTarget({ mode: xset.sessions_mode || 'auto', manual: xset.sessions ?? 2, auto: readJSON('.audit-work/ai-session-targets.json', {}).extract ?? 2 }));
+    setSessionTarget(resolveTarget({ mode: xset.sessions_mode || 'auto', manual: xset.sessions ?? 2, auto: readJSON('.audit-work/ai-session-targets.json', {}).extract ?? 2, max: Infinity }));
     const auth = await probeAuth();
     if (auth !== 'ok') { heartbeat(WORKER, 'idle', 'SWE-2.1 not signed in'); saveStats(); await sleep(60000); if (ONCE) return; continue; }
     const depth = queueDepth();

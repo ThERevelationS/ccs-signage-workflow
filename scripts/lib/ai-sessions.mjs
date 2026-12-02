@@ -30,10 +30,12 @@ export function growSession({ current, max = AI_SESSION_MAX, freeBytes, reserveB
   return current + 1;
 }
 
-// Resolve the session target: manual pins to the setting (1–20); auto uses
-// the grown/culled value the guard computed — 0 parks the lane under
-// pressure until the guard grows it back.
-export function resolveTarget({ mode = 'auto', manual = 1, auto = 1 }) {
-  if (mode === 'manual') return Math.max(1, Math.min(AI_SESSION_MAX, Math.floor(Number(manual) || 1)));
-  return Math.max(0, Math.min(AI_SESSION_MAX, Math.floor(Number(auto) || 0)));
+// Resolve the session target. The legacy default cap remains for the
+// pre-orchestrator path and its tests; callers passing max: Infinity opt into
+// demand-driven, memory-limited scaling with no fixed session count ceiling.
+// Auto zero parks the lane until the controller grows it back.
+export function resolveTarget({ mode = 'auto', manual = 1, auto = 1, max = AI_SESSION_MAX }) {
+  const cap = max === Infinity ? Infinity : Math.max(1, Math.floor(Number(max) || AI_SESSION_MAX));
+  if (mode === 'manual') return Math.max(1, Math.min(cap, Math.floor(Number(manual) || 1)));
+  return Math.max(0, Math.min(cap, Math.floor(Number(auto) || 0)));
 }

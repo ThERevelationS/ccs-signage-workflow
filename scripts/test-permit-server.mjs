@@ -131,7 +131,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   // the pause set: non-researcher workers only — flusher + dashboard exempt,
   // researchers are culled from the spawn set, never paused
   const l2 = guardPausedNames(2);
-  assert.equal(l2.length, 10); // mirror-sync + seed-scan + pipe-trigger + verifier + hygiene + profile-relink + ai-extractor + ai-auditor + recheck-relabel + judge-retro
+  assert.equal(l2.length, 73); // mirror-sync + seed-scan + pipe-trigger + 64 verifier instance slots + hygiene + profile-relink + ai-extractor + ai-auditor + recheck-relabel + judge-retro
   assert.ok(!l2.includes('write-flusher') && !l2.includes('dashboard') && !l2.includes('local-res-3') && !l2.includes('office-sweep-1'));
   assert.ok(l2.includes('mirror-sync') && l2.includes('authority-verifier'));
 }

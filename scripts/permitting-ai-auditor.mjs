@@ -107,7 +107,7 @@ const auditSettings = () => {
 // added slots join the batch wave after the normal spawn pacing gap.
 function refreshAuditSessionTarget() {
   const aset = readControl().ai_audit_settings || {};
-  const target = resolveTarget({ mode: aset.sessions_mode || 'auto', manual: aset.sessions ?? 3, auto: readJSON('.audit-work/ai-session-targets.json', {}).audit ?? 3 });
+  const target = resolveTarget({ mode: aset.sessions_mode || 'auto', manual: aset.sessions ?? 3, auto: readJSON('.audit-work/ai-session-targets.json', {}).audit ?? 3, max: Infinity });
   setSessionTarget(target);
   return target;
 }

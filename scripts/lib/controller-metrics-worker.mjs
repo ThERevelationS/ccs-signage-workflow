@@ -5,15 +5,23 @@ import path from 'node:path';
 import { parentPort, workerData } from 'node:worker_threads';
 import { promisify } from 'node:util';
 import { buildProcessSnapshot } from './process-snapshot.mjs';
+import { countJsonlLines } from './bounded-files.mjs';
 
 const execFile = promisify(execFileCb);
 
 export function computeLocalityMetrics(rows) {
   const counts = {};
+  const verification = { total: 0, staff_verified: 0, needs_verification: 0, needs_review: 0, needs_recheck: 0, exists_unproven: 0, other: 0 };
   let auditTotal = 0;
   for (const row of rows || []) {
     if (row.duplicate_of || /paper — no permitting authority/.test(row.name || '')) continue;
     auditTotal++;
+    for (const office of Array.isArray(row.offices) ? row.offices : []) {
+      verification.total++;
+      const status = office.authority_verification_status || 'needs_verification';
+      if (Object.hasOwn(verification, status)) verification[status]++;
+      else verification.other++;
+    }
     const state = String(row.state || '').toUpperCase();
     if (state !== 'OH' && state !== 'KY') continue;
     const key = `US-${state}`;
@@ -24,7 +32,7 @@ export function computeLocalityMetrics(rows) {
       if (office.authority_verification_status === 'staff_verified') countsForState.verified++;
     }
   }
-  return { counts, auditTotal };
+  return { counts, auditTotal, verification };
 }
 
 function signature(file) {
@@ -64,6 +72,57 @@ function parseEventTail(file) {
   return [...events.entries()];
 }
 
+// Queue-depth probes for the orchestrator. These are deliberately filesystem
+// reads only — the controller must never add remote reads just to decide how
+// much local work exists. Claimed files are reported separately; unclaimed
+// depth is the scaling signal because claimed units already have a session.
+function countUnitQueue(dir) {
+  const lanes = {};
+  let unclaimed = 0, claimed = 0;
+  try {
+    for (const file of readdirSync(dir)) {
+      const isClaim = /\.json\.claim-\d+$/.test(file);
+      const isUnit = file.endsWith('.json');
+      if (!isClaim && !isUnit) continue;
+      const base = file.replace(/\.json(?:\.claim-\d+)?$/, '');
+      const lane = base.startsWith('judge-') ? 'judge' : base.startsWith('audit-') ? 'audit' : base.startsWith('adjudicate-') ? 'adjudicate' : 'other';
+      if (isClaim) claimed++;
+      else {
+        unclaimed++;
+        lanes[lane] = (lanes[lane] || 0) + 1;
+      }
+    }
+  } catch {}
+  return { depth: unclaimed, claimed, lanes };
+}
+
+function countFiles(dir) {
+  try { return readdirSync(dir).filter((name) => name.endsWith('.json')).length; } catch { return 0; }
+}
+
+// Rate estimator for a bounded JSONL tail. If the tail covers only a few
+// minutes, extrapolate over that observed span (clamped to at least one
+// minute) instead of pretending sparse old data is a one-hour count.
+function jsonlRatePerHour(text, now = Date.now()) {
+  const stamps = [];
+  for (const line of String(text || '').split('\n')) {
+    if (!line.trim().startsWith('{')) continue;
+    try {
+      const row = JSON.parse(line);
+      const stamp = typeof row.at === 'number' ? row.at : Date.parse(row.at || row.t || '');
+      if (Number.isFinite(stamp) && stamp > 0) stamps.push(stamp);
+    } catch {}
+  }
+  if (!stamps.length) return { per_hour: null, count: 0, window_ms: null, newest_at: null };
+  stamps.sort((a, b) => a - b);
+  const newest = stamps.at(-1);
+  const oldest = stamps[0];
+  const observedMs = Math.min(3600e3, Math.max(60e3, newest - oldest || 60e3));
+  const cutoff = newest - observedMs;
+  const count = stamps.filter((stamp) => stamp >= cutoff).length;
+  return { per_hour: Math.round((count * 3600e3 / observedMs) * 100) / 100, count, window_ms: observedMs, newest_at: new Date(newest).toISOString(), age_ms: Math.max(0, now - newest) };
+}
+
 async function readProcessTable() {
   const command = "$ErrorActionPreference='Stop'; Get-WmiObject Win32_Process | Select-Object ProcessId,ParentProcessId,Name,ExecutablePath,CommandLine,@{Name='CreationDate';Expression={if($_.CreationDate){[System.Management.ManagementDateTimeConverter]::ToDateTime($_.CreationDate).ToUniversalTime().ToString('o')}else{$null}}},WorkingSetSize,PrivatePageCount,KernelModeTime,UserModeTime | ConvertTo-Json -Compress -Depth 2";
   const { stdout } = await execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', command], {
@@ -91,8 +150,9 @@ if (parentPort) {
     modelCache: path.join(auditDir, 'devin-models.json'),
     targets: path.join(auditDir, 'research-targets.json'),
   };
-  const state = { signatures: {}, refreshAt: 0, metrics: { at: 0, coverageCounts: {}, auditCoverage: { done: 0, total: 0 }, heartbeats: {}, sessionHeartbeats: [], rssByPid: [], processes: [], processTotals: {}, processesAt: 0, tailEvents: [], aiAuditReverts: [], pendingResearchBoost: 0 } };
+  const state = { signatures: {}, refreshAt: 0, metrics: { at: 0, coverageCounts: {}, auditCoverage: { done: 0, total: 0 }, heartbeats: {}, sessionHeartbeats: [], rssByPid: [], processes: [], processTotals: {}, processesAt: 0, tailEvents: [], aiAuditReverts: [], pendingResearchBoost: 0, pipelineDemand: null } };
   let previousProcessCpu = new Map();
+  let researchRateCache = { at: 0, signature: '', value: null };
   let running = false;
 
   async function refresh() {
@@ -107,6 +167,7 @@ if (parentPort) {
         const rows = JSON.parse(raw).rows || [];
         const counts = computeLocalityMetrics(rows);
         metrics.coverageCounts = counts.counts;
+        metrics.mirrorVerification = counts.verification;
         metrics.auditCoverage = { ...metrics.auditCoverage, total: counts.auditTotal };
       }
       const auditStateDir = path.join(auditDir, 'audit-state');
@@ -123,7 +184,7 @@ if (parentPort) {
           metrics[key] = readJson(file, fallback);
         }
       }
-      const heartbeatFiles = new Set([...workerNames, ...readdirSync(heartbeatDir).filter((name) => /^ai-(?:auditor|extractor)-s\d+\.json$/.test(name)).map((name) => name.slice(0, -5))]);
+      const heartbeatFiles = new Set([...workerNames, ...readdirSync(heartbeatDir).filter((name) => /^(?:ai-(?:auditor|extractor)-s\d+|authority-verifier-\d+|local-res-\d+)\.json$/.test(name)).map((name) => name.slice(0, -5))]);
       const heartbeats = {};
       const sessionHeartbeats = [];
       for (const name of heartbeatFiles) {
@@ -161,6 +222,62 @@ if (parentPort) {
         const done = new Set(readTail(doneFile, 4 * 1024 * 1024).split('\n').filter(Boolean).flatMap((line) => { try { return [JSON.parse(line).bid]; } catch { return []; } }));
         metrics.pendingResearchBoost = readTail(boostFile, 8 * 1024 * 1024).split('\n').filter(Boolean).flatMap((line) => { try { return [JSON.parse(line)]; } catch { return []; } }).filter((item) => item.bid && !done.has(item.bid)).length;
       }
+
+      // Local-only demand probes. The controller uses these as scaling signals;
+      // they are advisory depths, never correctness inputs. Outbox counting is
+      // forced into the bounded sampled path so even a multi-GB FIFO costs two
+      // small reads rather than a full scan every second.
+      const extractQueue = countUnitQueue(path.join(auditDir, 'extract-queue'));
+      const auditQueue = countUnitQueue(path.join(auditDir, 'audit-queue'));
+      const targets = metrics.targets || {};
+      const researchClaimable = Math.max(0, (Number(targets.gap) || 0) + (Number(targets.queue) || 0) + Math.min(Number(targets.fulfill) || 0, 4) + (Number(targets.audit_boost) || 0));
+      const verification = metrics.verificationProgress || null;
+      const mirrorVerification = metrics.mirrorVerification || null;
+      const offices = mirrorVerification || verification?.offices || {};
+      const outbox = countJsonlLines(path.join(auditDir, 'outbox.jsonl'), { exactBytes: 0 });
+      const outcomesFile = path.join(auditDir, 'research-outcomes.jsonl');
+      const outcomesSignature = signature(outcomesFile);
+      if (!researchRateCache.value || (outcomesSignature !== researchRateCache.signature && Date.now() - researchRateCache.at >= 30000)) {
+        researchRateCache = { at: Date.now(), signature: outcomesSignature, value: jsonlRatePerHour(readTail(outcomesFile, 4 * 1024 * 1024)) };
+      }
+      metrics.pipelineDemand = {
+        at: new Date().toISOString(),
+        research_claimable: researchClaimable,
+        research_targets_at: targets.at ? new Date(targets.at).toISOString() : null,
+        research_detail: {
+          gap: Number(targets.gap) || 0,
+          queue: Number(targets.queue) || 0,
+          fulfill: Number(targets.fulfill) || 0,
+          audit_boost: Number(targets.audit_boost) || 0,
+          cooling: Number(targets.cooling) || 0,
+          exhausted: Number(targets.exhausted) || 0,
+        },
+        research_outcomes_per_hour: researchRateCache.value?.per_hour ?? null,
+        research_outcomes_window_ms: researchRateCache.value?.window_ms ?? null,
+        verify_backlog: (Number(offices.needs_verification) || 0) + (Number(offices.needs_recheck) || 0),
+        verify_needs_verification: Number(offices.needs_verification) || 0,
+        verify_needs_recheck: Number(offices.needs_recheck) || 0,
+        verify_needs_review: Number(offices.needs_review) || 0,
+        verification_ledger_at: verification?.at || null,
+        verification_probe_source: mirrorVerification ? 'mirror' : 'ledger',
+        verification_promotions_per_hour: Number(verification?.promotions?.last_hour) || 0,
+        extract_queue: extractQueue.depth,
+        extract_claimed: extractQueue.claimed,
+        audit_queue: auditQueue.depth,
+        audit_claimed: auditQueue.claimed,
+        audit_lane_queue: auditQueue.lanes.audit || 0,
+        judge_queue: auditQueue.lanes.judge || 0,
+        adjudicate_queue: auditQueue.lanes.adjudicate || 0,
+        other_audit_queue: auditQueue.lanes.other || 0,
+        audit_unaudited: Math.max(0, (Number(metrics.auditCoverage?.total) || 0) - (Number(metrics.auditCoverage?.done) || 0)),
+        audit_coverage: metrics.auditCoverage || { done: 0, total: 0 },
+        outbox_depth: outbox.count,
+        outbox_depth_estimated: Boolean(outbox.estimated),
+        outbox_bytes: outbox.bytes,
+        seed_trigger_backlog: countFiles(path.join(auditDir, 'triggers', 'seed')),
+        verify_trigger_backlog: countFiles(path.join(auditDir, 'triggers', 'verify')),
+        pending_research_boost: metrics.pendingResearchBoost || 0,
+      };
       if (workerData.sampleRss !== false) {
         try {
           const processTable = await readProcessTable();

@@ -21,7 +21,7 @@
 // Usage: node scripts/permitting-authority-verifier.mjs [--once]
 //        [--slice i --slices n] [--delay-ms 900]
 // Emits auth_verify_* stages to .live-events.jsonl.
-import { openSync, writeFileSync, readFileSync, appendFileSync, statSync } from 'node:fs';
+import { openSync, writeFileSync, readFileSync, appendFileSync, statSync, mkdirSync, readdirSync, renameSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
 import { normalizePermitJurisdictionName } from '../src/components/permitting/jurisdictionPermitBridge.js';
@@ -33,7 +33,7 @@ import { ohioCertifiedDept, kyElectricalRoster } from './lib/rosters/certified-d
 import { paceCall, reportCallCost } from './lib/read-ledger.mjs';
 import { waitWhilePaused, heartbeat } from './lib/server-control.mjs';
 import { buildIdentityIndex, withUnionResearch } from './lib/profile-identity.mjs';
-import { readCooldowns, tierExhausted, tiersDone, RESEARCH_GEN } from './lib/research-claims.mjs';
+import { readCooldowns, tierExhausted, tiersDone, RESEARCH_GEN, claim, releaseClaim } from './lib/research-claims.mjs';
 import { cleanOfficeName, isGenericOfficeName, isNonPermitOfficeName, isPlaceholderOffice } from './lib/office-name-clean.mjs';
 import { appendCandidates, verdictMap, pendingCandidates, candHash, vkey, resolveJudged } from './lib/promote-judge.mjs';
 import { addBoostOnce } from './lib/research-boost.mjs';
@@ -52,6 +52,11 @@ const KNOWN_ROLE_SET = new Set(['sign_permit', 'zoning', 'building', 'electrical
 const ONCE = args.includes('--once');
 const SLICE = args.includes('--slice') ? Number(args[args.indexOf('--slice') + 1]) : 0;
 const SLICES = args.includes('--slices') ? Number(args[args.indexOf('--slices') + 1]) : 1;
+// Independent scaled instances share the whole candidate list and claim
+// localities atomically. --slice/--slices remains for manual partitioned runs;
+// --instance only names this process for events, heartbeats, and ledger duty.
+const INSTANCE = args.includes('--instance') ? Number(args[args.indexOf('--instance') + 1]) : SLICE;
+const WORKER_NAME = INSTANCE === 0 ? 'authority-verifier' : `authority-verifier-${INSTANCE}`;
 const DELAY = args.includes('--delay-ms') ? Number(args[args.indexOf('--delay-ms') + 1]) : 900;
 // Feedback throttle: the verifier is the largest priority-write producer.
 // When the write outbox is deep, slow production rather than letting an
@@ -96,7 +101,7 @@ async function call(fn, body, retried = false, serverRetry = 0) {
 }
 
 const evFd = openSync(EVENTS, 'a');
-const emit = (e) => { try { writeFileSync(evFd, JSON.stringify({ t: Date.now(), worker: `authverif${SLICE}`, ...e }) + '\n', { flag: 'a' }); } catch {} };
+const emit = (e) => { try { writeFileSync(evFd, JSON.stringify({ t: Date.now(), worker: `authverif${INSTANCE}`, ...e }) + '\n', { flag: 'a' }); } catch {} };
 
 // ── verification ledger (OPERATIONS_MASTERPLAN §1E) ─────────────────────
 // verification-ledger.json is rewritten at the end of every pass: the
@@ -130,6 +135,46 @@ const GAP_CATEGORY = {
 const gapCat = (reason) => GAP_CATEGORY[reason] || 'other';
 const readControl = () => readJSON('.audit-work/server-control.json', {});
 const readJSON = (f, d) => { try { return JSON.parse(readFileSync(f, 'utf8')); } catch { return d; } };
+
+// Per-office state files. The pre-orchestrator verifier kept one monolithic
+// JSON document; parallel verifier processes cannot safely read-modify-write
+// that file without losing each other's attempt counters. Each locality is
+// claimed before evaluation and each office key is written as its own tiny
+// file, so concurrent instances never share a write unit. The legacy
+// monolithic file remains readable as migration input; newer per-key files
+// win when both exist.
+const OFFICE_STATE_DIR = '.audit-work/verify-office-state';
+const officeStateKeyPath = (key) => `${OFFICE_STATE_DIR}/${encodeURIComponent(key)}.json`;
+function newerOfficeRecord(a, b) {
+  if (!a) return b;
+  if (!b) return a;
+  const at = (r) => Date.parse(r?.last_at || '') || Date.parse(r?.last_attempt_at || '') || 0;
+  return at(b) >= at(a) ? b : a;
+}
+function loadOfficeState() {
+  const offices = { ...(readJSON(OFFICE_STATE_FILE, { offices: {} })?.offices || {}) };
+  try {
+    mkdirSync(OFFICE_STATE_DIR, { recursive: true });
+    for (const file of readdirSync(OFFICE_STATE_DIR)) {
+      if (!file.endsWith('.json')) continue;
+      const key = decodeURIComponent(file.slice(0, -5));
+      offices[key] = newerOfficeRecord(offices[key], readJSON(`${OFFICE_STATE_DIR}/${file}`, null));
+    }
+  } catch {}
+  return { offices };
+}
+function flushOfficeStateRecords(st, dirtyKeys) {
+  try { mkdirSync(OFFICE_STATE_DIR, { recursive: true }); } catch { return; }
+  for (const key of dirtyKeys || []) {
+    if (!st?.[key]) continue;
+    const file = officeStateKeyPath(key);
+    const tmp = `${file}.tmp`;
+    try {
+      writeFileSync(tmp, JSON.stringify(st[key]));
+      try { renameSync(tmp, file); } catch { writeFileSync(file, JSON.stringify(st[key])); }
+    } catch {}
+  }
+}
 
 // ── evidence guards (mirroring verifyEvidence's checks, adapted for
 //    research-extracted roles rather than staff-selected page quotes) ──
@@ -465,10 +510,12 @@ async function pass(onlyNames = null) {
   const passStart = Date.now();
   // Office-state ledger: per-office failure state persists across passes so
   // attempt counts and the held-review list survive restarts.
-  const officeState = readJSON(OFFICE_STATE_FILE, { offices: {} });
+  const officeState = loadOfficeState();
   const st = officeState.offices;
+  const dirtyOfficeKeys = new Set();
   const recordOffice = (loc, o, outcome) => {
     const k = `${loc.id}:${o.id || o.name}`;
+    dirtyOfficeKeys.add(k);
     const prev = st[k] || { attempts: 0 };
     const earns = outcome.countAttempt && Date.now() - (prev.last_attempt_at || 0) >= ATTEMPT_SPACING_MS;
     st[k] = {
@@ -497,6 +544,12 @@ async function pass(onlyNames = null) {
     const offices = Array.isArray(loc.offices) ? loc.offices : [];
     const candidates = offices.filter((o) => (o?.authority_verification_status === 'needs_verification' || o?.authority_verification_status === 'needs_recheck') && Array.isArray(o?.authority_roles) && o.authority_roles.length);
     if (!candidates.length) return;
+    // Locality-wide atomic claim: verification mutates the locality's whole
+    // offices[] array, so locality (not individual office) is the correct
+    // no-overlap unit for independent verifier processes.
+    const verifyClaimKey = `verify-${loc.id}`;
+    if (!claim(verifyClaimKey, WORKER_NAME)) return;
+    try {
     const profile = profileFor(loc, idx);
     if (!profile) { for (const o of candidates) recordOffice(loc, o, { status: 'needs_verification', reasons: ['no_profile'], missing: o.authority_roles }); return; } // no repository identity — the sweep/research pipeline owns that gap
     // Research union: the linked profile's roles PLUS every identity-equal
@@ -765,13 +818,20 @@ async function pass(onlyNames = null) {
       await sleep(writeBacklogDelay(DELAY));
     }
     localityLatency.push({ locality_id: loc.id, ms: Date.now() - locStart });
+    } finally {
+      const prefix = `${loc.id}:`;
+      const keys = [...dirtyOfficeKeys].filter((key) => key.startsWith(prefix));
+      flushOfficeStateRecords(st, keys);
+      for (const key of keys) dirtyOfficeKeys.delete(key);
+      releaseClaim(verifyClaimKey);
+    }
   };
 
   // Mid-pass checkpoint every 90s. With concurrent localities the pass no
   // longer owns one serial loop, so checkpointing lives on a timer.
   const ledgerTimer = setInterval(() => {
-    writeVerificationLedger(localities, officeState, passStart);
-    heartbeat('authority-verifier', 'busy', `verify pass ${completedLocs}/${localities.length} x${VERIFY_CONCURRENCY}`);
+    if (INSTANCE === 0) writeVerificationLedger(localities, officeState, passStart, dirtyOfficeKeys);
+    heartbeat(WORKER_NAME, 'busy', `verify pass ${completedLocs}/${localities.length} x${VERIFY_CONCURRENCY}`);
   }, 90e3);
   ledgerTimer.unref?.();
   let cursor = 0, active = 0;
@@ -824,7 +884,8 @@ async function pass(onlyNames = null) {
     // adjudication path instead of re-crawling forever.
     if (loopCapped) emit({ stage: 'auth_verify_step', detail: `${loopCapped} ${type} boost(s) suppressed — loop cap reached (non-converging re-research)` });
   }
-  writeVerificationLedger(localities, officeState, passStart);
+  flushOfficeStateRecords(st, dirtyOfficeKeys);
+  if (INSTANCE === 0) writeVerificationLedger(localities, officeState, passStart, dirtyOfficeKeys);
   emit({ stage: 'auth_verify_done', detail: `pass ${Math.round((Date.now() - passStart) / 6000) / 10}m · scanned ${scanned} offices · promoted ${promoted} · cascaded ${cascadeOffices} offices/${cascadeRoles} roles · gapped ${gapped} · wrote ${wrote}` });
 }
 
@@ -832,9 +893,14 @@ async function pass(onlyNames = null) {
 // what this pass scanned. Gap reasons aggregate the primary failure per
 // failing office; held offices (>=REVIEW_ATTEMPTS failed evaluations)
 // surface on the dashboard instead of looping forever.
-function writeVerificationLedger(localities, officeState, passStart) {
+function writeVerificationLedger(localities, officeState, passStart, dirtyOfficeKeys = new Set()) {
   try {
-    const st = officeState.offices || {};
+    // Start from every shard's durable per-office records, then overlay only
+    // the keys this pass actually touched. Overlaying the whole pass snapshot
+    // would resurrect stale rows written by a sibling verifier after this
+    // pass started.
+    const st = loadOfficeState().offices || {};
+    for (const key of dirtyOfficeKeys) if (officeState.offices?.[key]) st[key] = officeState.offices[key];
     const jur = { all_verified: 0, some_verified: 0, none_verified: 0, no_offices: 0 };
     const offices = { total: 0, staff_verified: 0, needs_verification: 0, needs_review: 0, needs_recheck: 0, exists_unproven: 0, adjudicated_resolved: 0 };
     const gapReasons = {}, missingRoles = {};
@@ -925,8 +991,9 @@ function writeVerificationLedger(localities, officeState, passStart) {
       needs_review_total: held.length,
       adjudication: adjudicationCounts,
     };
-    writeFileSync(LEDGER_FILE, JSON.stringify(ledger, null, 1));
-    writeFileSync(OFFICE_STATE_FILE, JSON.stringify(officeState));
+    const ledgerTmp = `${LEDGER_FILE}.tmp`;
+    writeFileSync(ledgerTmp, JSON.stringify(ledger, null, 1));
+    try { renameSync(ledgerTmp, LEDGER_FILE); } catch { writeFileSync(LEDGER_FILE, JSON.stringify(ledger, null, 1)); }
   } catch (e) {
     emit({ stage: 'verify_ledger_error', ok: false, detail: String(e?.message || e).slice(0, 160) });
   }
@@ -1076,15 +1143,15 @@ async function idleVerifyWait(ms, initialStamp, runHinted) {
 }
 
 async function main() {
-  console.log(`[auth-verifier] slice ${SLICE}/${SLICES} ${ONCE ? 'once' : 'loop'} — evidence-based staff_verified promotion (x${VERIFY_CONCURRENCY})`);
+  console.log(`[auth-verifier] instance ${INSTANCE} slice ${SLICE}/${SLICES} ${ONCE ? 'once' : 'loop'} — evidence-based staff_verified promotion (x${VERIFY_CONCURRENCY})`);
   await freshToken();
   do {
-    await waitWhilePaused('authority-verifier', { item: 'verify pass' });
+    await waitWhilePaused(WORKER_NAME, { item: 'verify pass' });
     const passStamp = verifyFirstStamp();
     try { await pass(); } catch (e) { emit({ stage: 'auth_verify_error', detail: String(e?.message || e).slice(0, 200) }); console.error('[auth-verifier] pass error:', e?.message || e); }
     // Trigger-aware idle: backfilled offices wake a targeted scan within
     // ~20s; the full pass still runs on the 10-min schedule as backstop.
-    if (!ONCE) { heartbeat('authority-verifier', 'idle', 'between passes'); await idleVerifyWait(PASS_SLEEP, passStamp, async (hints) => {
+    if (!ONCE) { heartbeat(WORKER_NAME, 'idle', 'between passes'); await idleVerifyWait(PASS_SLEEP, passStamp, async (hints) => {
       emit({ stage: 'auth_verify_trigger', detail: `${hints.length} hint(s) — targeted verify now` });
       await pass(hints);
     }); }

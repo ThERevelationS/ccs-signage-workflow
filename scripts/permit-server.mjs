@@ -21,6 +21,7 @@ import { mirrorApply } from './lib/entity-mirror.mjs';
 import { permitCreds } from './lib/permit-creds.mjs';
 import { paceCall } from './lib/read-ledger.mjs';
 import { cullPlan, growSession, resolveTarget } from './lib/ai-sessions.mjs';
+import { orchestrateAllocation } from './lib/orchestrator.mjs';
 import { rotateAppendFileCopyTruncate } from './lib/bounded-files.mjs';
 import { listDevinModels, findModelInFamilies, validateModelSelection } from './lib/devin-models.mjs';
 import { COVERAGE_AREAS, defaultCoverageState, validateCoverageUpdate } from './lib/coverage-areas.mjs';
@@ -49,6 +50,11 @@ const COMMIT_PAUSE_BYTES = 1.5 * 1024 ** 3; // commit headroom <1.5GB → emerge
 // re-admits culled slices after 15s of clean margins (not the old 60–120s).
 const RES_DEFAULT_RSS = 500 * 1024 ** 2; // 500MB until live RSS is measured
 const RES_MAX = 64;                    // technical safety ceiling — auto mode is otherwise uncapped
+const VERIFIER_MAX = 64;               // authority-verifier instance safety ceiling; demand/memory normally decide far lower
+const VERIFIER_DEFAULT_RSS = 350 * 1024 ** 2;
+const ALLOC_TICK_MS = 10000;           // orchestrator decisions are decisecond-paced, not per guard tick
+const REALLOC_MIN_AGE_MS = 10 * 60 * 1000;
+const REALLOC_COOLDOWN_MS = 15 * 60 * 1000;
 const RES_SPAWN_MS = 10000;            // ≤1 researcher spawn per 10s
 const RES_SETTLE_MS = 10000;           // previous spawn must be alive ≥10s
 const RES_ROTATE_MS = 10 * 60 * 1000;  // fairness — cycle slices through runtime
@@ -112,7 +118,7 @@ function catalog() {
     // Tiny event→trigger bridge: research completion wakes seed/verify in
     // seconds instead of waiting for their ten-minute fallback sleeps.
     { name: 'pipe-trigger', group: 'verification', script: 'scripts/permitting-pipeline-trigger.mjs', events: ['pipe-trigger'] },
-    { name: 'authority-verifier', group: 'verification', script: 'scripts/permitting-authority-verifier.mjs', args: ['--delay-ms', '600'], env: { PERMIT_VERIFY_CONCURRENCY: '8' }, events: ['authverif0', 'authority-verifier'] },
+    { name: 'authority-verifier', group: 'verification', script: 'scripts/permitting-authority-verifier.mjs', args: ['--delay-ms', '600', '--instance', '0'], env: { PERMIT_VERIFY_CONCURRENCY: '8' }, events: ['authverif0', 'authority-verifier'], verifyInstance: 0, scalable: 'instances', demand: 'verify_backlog' },
     { name: 'queue-hygiene', group: 'verification', script: 'scripts/permitting-queue-hygiene.mjs', events: ['queuehyg', 'queue-hygiene'] },
     // One-shot profile relink — re-arms every 6h so newly-historical links
     // get re-pointed without a human (§1E). --apply is safe: it re-validates
@@ -122,15 +128,16 @@ function catalog() {
     // researcher-fed units; the auditor reviews every locality record (1
     // session, yields when the extract queue is deep). Both idle (not die)
     // when their flag is off, so the dashboard can show why.
-    { name: 'ai-extractor', group: 'verification', script: 'scripts/permitting-ai-extractor.mjs', env: { DEVIN_LLM_QUEUE: 'extract', DEVIN_LLM_SESSIONS: '2', DEVIN_LLM_BATCH: '5' }, events: ['ai-extractor'], flag: 'ai_extract', acp_sessions: true },
-    { name: 'ai-auditor', group: 'verification', script: 'scripts/permitting-ai-auditor.mjs', env: { DEVIN_LLM_QUEUE: 'audit', DEVIN_LLM_SESSIONS: '1', DEVIN_LLM_BATCH: '8' }, events: ['ai-auditor'], flag: 'ai_audit', acp_sessions: true },
+    { name: 'ai-extractor', group: 'verification', script: 'scripts/permitting-ai-extractor.mjs', env: { DEVIN_LLM_QUEUE: 'extract', DEVIN_LLM_SESSIONS: '2', DEVIN_LLM_BATCH: '5' }, events: ['ai-extractor'], flag: 'ai_extract', acp_sessions: true, scalable: 'sessions', demand: 'extract_queue' },
+    { name: 'ai-auditor', group: 'verification', script: 'scripts/permitting-ai-auditor.mjs', env: { DEVIN_LLM_QUEUE: 'audit', DEVIN_LLM_SESSIONS: '1', DEVIN_LLM_BATCH: '8' }, events: ['ai-auditor'], flag: 'ai_audit', acp_sessions: true, scalable: 'sessions', demand: 'audit_backlog' },
     // Strict relabel + retro judge — dormant until the needs_recheck flag is flipped on.
     { name: 'recheck-relabel', group: 'verification', script: 'scripts/permitting-recheck-relabel.mjs', events: ['recheck-relabel'], flag: 'needs_recheck' },
     { name: 'judge-retro', group: 'verification', script: 'scripts/permitting-judge-retro.mjs', events: ['judge-retro'], flag: 'needs_recheck' },
   ];
   // 64 interchangeable researcher slots — dynamic claims share work, so the
   // live count is whatever the gates allow (auto) or the user asked (manual).
-  for (let i = 0; i < RES_MAX; i++) w.push({ name: `local-res-${i}`, group: 'verification', script: 'scripts/permitting-local-researcher.mjs', args: ['--id', String(i)], events: [`local-res-${i}`], researcher: true });
+  for (let i = 0; i < RES_MAX; i++) w.push({ name: `local-res-${i}`, group: 'verification', script: 'scripts/permitting-local-researcher.mjs', args: ['--id', String(i)], events: [`local-res-${i}`], researcher: true, scalable: 'instances', demand: 'research_claimable' });
+  for (let i = 1; i < VERIFIER_MAX; i++) w.push({ name: `authority-verifier-${i}`, group: 'verification', script: 'scripts/permitting-authority-verifier.mjs', args: ['--delay-ms', '600', '--instance', String(i)], env: { PERMIT_VERIFY_CONCURRENCY: '8' }, events: [`authverif${i}`, `authority-verifier-${i}`], verifyInstance: i, scalable: 'instances', demand: 'verify_backlog' });
   for (let i = 0; i < 4; i++) w.push({ name: `office-sweep-${i}`, group: 'expansion', script: 'scripts/permitting-office-sweep.mjs', args: ['--slice', String(i), '--slices', '4', '--delay-ms', '800'], events: [`sweep${i}`], researcher: true, once: true });
   w.push({ name: 'forever-runner', group: 'expansion', script: 'scripts/permitting-forever-runner.mjs', args: ['--workers', '8', '--delay-ms', '300'], events: ['forever', 'forever-runner'], researcher: true });
   w.push({ name: 'parcel-resolver', group: 'expansion', script: 'scripts/permitting-parcel-resolver.mjs', events: ['parcelres', 'parcel-resolver'], researcher: true });
@@ -142,7 +149,7 @@ function catalog() {
 const CATALOG = catalog();
 
 // Pure helpers — exported for scripts/test-permit-server.mjs.
-export function activeSetFor(control, catalog = CATALOG, researcherAllowed = null) {
+export function activeSetFor(control, catalog = CATALOG, researcherAllowed = null, verifierAllowed = null) {
   const set = new Set(['dashboard']);
   if (!control || control.state === 'stopped') return [...set];
   for (const w of catalog) {
@@ -155,7 +162,11 @@ export function activeSetFor(control, catalog = CATALOG, researcherAllowed = nul
   // adaptive window — they leave the active set entirely so reconcile stops
   // them (clean stop, not a crash) and the memory pressure actually drops.
   const stopped = new Set(control.stopped_workers || []);
-  const out = [...set].filter((n) => !stopped.has(n));
+  const out = [...set].filter((n) => !stopped.has(n)).filter((n) => {
+    const spec = catalog.find((w) => w.name === n);
+    if (!spec || spec.verifyInstance == null) return true;
+    return verifierAllowed == null ? spec.verifyInstance === 0 : verifierAllowed.includes(n);
+  });
   if (researcherAllowed != null) return out.filter((n) => !/^local-res-\d+$/.test(n) || researcherAllowed.includes(n));
   return out;
 }
@@ -504,7 +515,7 @@ let shuttingDown = false;
 // resWanted = the slice membership the controller aims for. It fills toward
 // the user's cap instantly, but actual spawns are gated 1/10s by
 // maySpawnResearcher; pressure culls remove members the same tick.
-let guard = { level: 0, paused: false, pressureAt: 0, since: null, avgRss: 0, fleetRss: 0, lastSpawn: null, resNext: 0, lastRotate: 0, memProbeDegraded: false, commitDegraded: false };
+let guard = { level: 0, paused: false, pressureAt: 0, since: null, avgRss: 0, avgVerifierRss: 0, fleetRss: 0, lastSpawn: null, lastVerifySpawn: null, resNext: 0, lastRotate: 0, memProbeDegraded: false, commitDegraded: false, orchestrator: null, orchestratorState: {}, allocationAt: 0 };
 const resWanted = new Set();
 const guardActions = [];
 const controllerStartedAt = Date.now();
@@ -700,7 +711,7 @@ function reconcile() {
     control = writeControl({ expansion_locked: false }, 'verification-gate');
   }
   syncResMembership();
-  const want = new Set(activeSetFor(control, CATALOG, researcherRunSet()));
+  const want = new Set(activeSetFor(control, CATALOG, researcherRunSet(), verifierRunSet()));
   const isSlice = (n) => /^local-res-\d+$/.test(n);
   let spawned = 0;
   for (const spec of CATALOG) {
@@ -742,6 +753,29 @@ function reconcile() {
         admitBlocked.delete(spec.name);
         spawnWorker(spec);
         guard.lastSpawn = { name: spec.name, at: Date.now() };
+        continue;
+      }
+      // Authority-verifier instances use the same memory/CPU/pacing shape as
+      // researchers, but their parallelism target comes from the orchestrator
+      // rather than the workAvailable probe (verifiable-office depth is a
+      // different unit domain). Instance zero remains the bootstrap worker.
+      if (spec.verifyInstance != null) {
+        const last = guard.lastVerifySpawn && procs.get(guard.lastVerifySpawn.name);
+        const lastSpawnAliveMs = isAlive(last) ? Date.now() - last.startedAt : null;
+        const mem = memorySnapshot();
+        const margins = { availableBytes: mem.availableBytes, reserveBytes: reserveBytesOf(control), commitHeadroomBytes: mem.commitHeadroomBytes, fleetRssBytes: guard.fleetRss, budgetBytes: fleetBudgetBytesOf(control), avgRssBytes: guard.avgVerifierRss || VERIFIER_DEFAULT_RSS };
+        const cpu = cpuAvg30();
+        const hold = spawnMarginsOk(margins) ? (cpu != null && cpu > CPU_SPAWN_MAX ? 'cpu' : (!spawnPacingOk({ now: Date.now(), lastSpawnAt: guard.lastVerifySpawn?.at ?? null, lastSpawnAliveMs }) ? 'pace' : null)) : 'memory';
+        if (hold) {
+          if (spawnHold.get(spec.name) !== hold) {
+            spawnHold.set(spec.name, hold);
+            emit({ stage: 'guard', detail: `spawn blocked ${spec.name} — verifier ${hold}` });
+          }
+          continue;
+        }
+        spawnHold.delete(spec.name);
+        spawnWorker(spec);
+        guard.lastVerifySpawn = { name: spec.name, at: Date.now() };
         continue;
       }
       // Other researcher-flagged workers (expansion, dormant) keep the
@@ -881,18 +915,48 @@ const memHistory = [];          // {t, free, fleet, headroom} per tick, 30min ri
 const isAlive = (r) => Boolean(r?.proc && !r.proc.killed && r.proc.exitCode === null);
 const liveRes = () => [...procs.values()].filter((r) => /^local-res-\d+$/.test(r.spec.name) && isAlive(r));
 
+const liveVerifiers = () => [...procs.values()].filter((r) => r.spec.verifyInstance != null && isAlive(r));
+const verifierName = (i) => (i === 0 ? 'authority-verifier' : `authority-verifier-${i}`);
+const orchestratorOn = () => control?.orchestrator !== false;
+// Demand-culled slices/instances stay out for the reallocation cooldown. The
+// map value is the cull time; entries expire rather than being manually cleared.
+const allocBlocked = new Map();
+function allocBlockedNames(now = Date.now()) {
+  const out = new Set();
+  for (const [name, at] of allocBlocked) {
+    if (now - at < REALLOC_COOLDOWN_MS) out.add(name);
+    else allocBlocked.delete(name);
+  }
+  return out;
+}
+function verifierRunSet() {
+  const target = orchestratorOn() ? (guard.orchestrator?.targets?.verify ?? 1) : 1;
+  const blocked = allocBlockedNames();
+  const names = [];
+  for (let i = 0; i < Math.min(VERIFIER_MAX, target); i++) {
+    const name = verifierName(i);
+    if (!blocked.has(name)) names.push(name);
+  }
+  return names;
+}
+function orchestratorResearchCap(fallback) {
+  if (!orchestratorOn() || resCfg(control).mode === 'manual' || resCfg(control).killall) return fallback;
+  return Math.max(0, Math.min(RES_MAX, Math.floor(guard.orchestrator?.targets?.research ?? 1)));
+}
+
 // Which slices may be spawned right now: the wanted membership minus
 // user-disabled and memory-culled names.
 function researcherRunSet() {
   const disabled = new Set(resCfg(control).disabled);
-  return [...resWanted].filter((n) => !disabled.has(n) && !memBlocked.has(n) && !cpuBlocked.has(n) && !workBlocked.has(n));
+  const realloc = allocBlockedNames();
+  return [...resWanted].filter((n) => !disabled.has(n) && !memBlocked.has(n) && !cpuBlocked.has(n) && !workBlocked.has(n) && !realloc.has(n));
 }
 // Membership maintenance, run every reconcile: shrink to the user's cap
 // (pending spawns first, then newest live), rotate the longest-running
 // slice for a fresh one every 10min (fairness), then grow toward the cap.
 // Growing only adjusts membership — the spawn gate paces actual starts.
 function syncResMembership() {
-  const cap = researcherCap(control);
+  const cap = orchestratorResearchCap(researcherCap(control));
   const disabled = new Set(resCfg(control).disabled);
   // The work gate caps membership too — no point wanting 40 researchers
   // when 6 pieces of work exist. Live workers are never trimmed here (the
@@ -923,7 +987,7 @@ function syncResMembership() {
     resWanted.add(`local-res-${idx}`);
   }
 }
-const allBlocked = () => new Set([...memBlocked, ...cpuBlocked, ...workBlocked]);
+const allBlocked = () => new Set([...memBlocked, ...cpuBlocked, ...workBlocked, ...allocBlockedNames()]);
 
 // Plain description of which margins are breached, for the action log.
 function pressureReasons(availableBytes, reserveBytes, commitHeadroomBytes, fleetRssBytes, budgetBytes) {
@@ -932,6 +996,88 @@ function pressureReasons(availableBytes, reserveBytes, commitHeadroomBytes, flee
   if (commitHeadroomBytes != null && commitHeadroomBytes < COMMIT_CULL_BYTES) parts.push(`Windows memory headroom ${GB(commitHeadroomBytes)}GB < ${GB(COMMIT_CULL_BYTES)}GB`);
   if (fleetRssBytes > budgetBytes) parts.push(`server using ${GB(fleetRssBytes)}GB > ${GB(budgetBytes)}GB limit`);
   return parts.join(' + ');
+}
+
+// Build the orchestrator's pure inputs from controller-local measurements and
+// run the allocation state machine. No remote reads happen here: every probe
+// is assembled by the metrics worker from queues, the mirror, the ledger, or
+// bounded JSONL tails. Unknown bootstrap probes receive the lane defaults in
+// orchestrator.mjs; valid zero probes really do drive targets to zero.
+function updateOrchestrator({ now, mem, reserve, budget, fleetRss, devinRss, devinCount, rss, aiT }) {
+  if (!orchestratorOn()) return null;
+  if (guard.allocationAt && now - guard.allocationAt < ALLOC_TICK_MS) return guard.orchestrator;
+  const probes = backgroundMetrics.pipelineDemand || {};
+  const targetAtMs = probes.research_targets_at ? Date.parse(probes.research_targets_at) : NaN;
+  const researchStale = !Number.isFinite(targetAtMs) || now - targetAtMs > 60000;
+  const researchLive = liveRes();
+  const verifierLive = liveVerifiers();
+  const ageOfNewest = (rows) => rows.length ? now - Math.max(...rows.map((r) => r.startedAt || 0)) : Infinity;
+  const resRss = researchLive.reduce((sum, r) => sum + (rss.get(r.proc.pid) || 0), 0);
+  const verifierRss = verifierLive.reduce((sum, r) => sum + (rss.get(r.proc.pid) || 0), 0);
+  const currentResearchUnits = researchLive.length || 1;
+  const researchRate = Number(probes.research_outcomes_per_hour) > 0 ? Number(probes.research_outcomes_per_hour) / currentResearchUnits : null;
+  const verifierRate = Number(probes.verification_promotions_per_hour) > 0 && verifierLive.length ? Number(probes.verification_promotions_per_hour) / verifierLive.length : null;
+  const xset = control.ai_extract_settings || {}, aset = control.ai_audit_settings || {};
+  const prior = guard.orchestrator?.targets || {};
+  const result = orchestrateAllocation({
+    now,
+    demand: {
+      research_claimable: researchStale ? null : probes.research_claimable,
+      verify_backlog: probes.verify_backlog,
+      extract_queue: probes.extract_queue,
+      audit_unaudited: probes.audit_unaudited,
+      audit_lane_queue: probes.audit_lane_queue,
+      judge_queue: probes.judge_queue,
+      adjudicate_queue: probes.adjudicate_queue,
+      other_audit_queue: probes.other_audit_queue,
+    },
+    throughput: { research: researchRate, verify: verifierRate },
+    memory: {
+      availableBytes: mem.availableBytes,
+      reserveBytes: reserve,
+      commitHeadroomBytes: mem.commitHeadroomBytes,
+      fleetRssBytes: fleetRss,
+      budgetBytes: budget,
+      // The ai-extractor/auditor supervisor processes stay alive even at
+      // zero sessions, so their base RSS is a non-scalable constant already
+      // reflected in free/budget headroom. Only ACP session RSS is scalable.
+      scalableRssBytes: resRss + verifierRss + devinRss,
+    },
+    live: {
+      research: { unitRssBytes: guard.avgRss, newestUnitAgeMs: ageOfNewest(researchLive) },
+      verify: { unitRssBytes: guard.avgVerifierRss, newestUnitAgeMs: ageOfNewest(verifierLive) },
+      extract: { unitRssBytes: devinCount ? devinRss / devinCount : null, newestUnitAgeMs: Infinity },
+      audit: { unitRssBytes: devinCount ? devinRss / devinCount : null, newestUnitAgeMs: Infinity },
+    },
+    currentTargets: {
+      research: prior.research ?? Math.max(researchLive.length, resWanted.size),
+      verify: prior.verify ?? verifierLive.length,
+      extract: prior.extract ?? aiT.extract ?? 0,
+      audit: prior.audit ?? aiT.audit ?? 0,
+    },
+    manual: {
+      research: resCfg(control).mode === 'manual' ? researcherCap(control) : (resCfg(control).killall ? 0 : null),
+      extract: xset.sessions_mode === 'manual' ? resolveTarget({ mode: 'manual', manual: xset.sessions ?? 2 }) : null,
+      audit: aset.sessions_mode === 'manual' ? resolveTarget({ mode: 'manual', manual: aset.sessions ?? 3 }) : null,
+    },
+    enabled: {
+      research: control.state !== 'stopped' && control.verification !== false,
+      verify: control.state !== 'stopped' && control.verification !== false,
+      extract: control.state !== 'stopped' && control.ai_extract !== false,
+      audit: control.state !== 'stopped' && control.ai_audit !== false && control.ai_audit_paused !== true,
+    },
+    state: guard.orchestratorState,
+  });
+  guard.orchestratorState = result.state;
+  guard.orchestrator = result;
+  guard.allocationAt = now;
+  guard.orchestratorActions = [...(guard.orchestratorActions || []), ...(result.decisions || []).map((d) => ({ at: new Date(now).toISOString(), ...d }))].slice(-100);
+  for (const d of result.decisions || []) {
+    if (['grow', 'retire', 'shrink-demand', 'reallocate-cull', 'grow-manual', 'shrink-manual'].includes(d.action)) {
+      emit({ stage: 'orchestrator', detail: `${d.type} ${d.action} → ${d.target} (${d.reason || 'allocation'}; depth ${d.depth ?? '?'})` });
+    }
+  }
+  return result;
 }
 
 // Guard tick (every 3s): sense → cull on any breached margin → pause
@@ -971,6 +1117,8 @@ async function guardTick() {
   // Measured average researcher RSS feeds admission + the cull count.
   const resRsses = liveRes().map((r) => rss.get(r.proc.pid)).filter(Boolean);
   if (resRsses.length) guard.avgRss = resRsses.reduce((a, b) => a + b, 0) / resRsses.length;
+  const verifierRsses = liveVerifiers().map((r) => rss.get(r.proc.pid)).filter(Boolean);
+  if (verifierRsses.length) guard.avgVerifierRss = verifierRsses.reduce((a, b) => a + b, 0) / verifierRsses.length;
   // Fleet RSS + 30-min history for the dashboard memory panel.
   let fleetRss = 0, devinRss = 0, devinCount = 0;
   for (const r of procs.values()) if (isAlive(r)) fleetRss += rss.get(r.proc.pid) || 0;
@@ -995,20 +1143,31 @@ async function guardTick() {
     }
     let n = downScaleCount(Math.max(deficit, 0), guard.avgRss);
     const why = pressureReasons(free, reserve, headroom, fleetRss, budget) || 'low memory';
-    const n0 = n;
+    let culledBytes = 0;
     for (const r of cullOrder(liveRes().filter((x) => !memBlocked.has(x.spec.name)))) {
       if (n <= 0) break;
       n--;
       memBlocked.add(r.spec.name);
       resWanted.delete(r.spec.name);
+      culledBytes += rss.get(r.proc.pid) || avgRssOr(guard.avgRss);
       stopWorker(r.spec.name);
       act(`${emergency ? 'emergency' : 'pressure'} cull ${r.spec.name} — ${why}`);
     }
-    // Researchers first — if pressure remains, cut ai-extractor sessions,
-    // then ai-auditor sessions (their workers only pause at emergency,
-    // alongside other non-flusher workers).
-    const credited = (n0 - n) * avgRssOr(guard.avgRss);
-    const rest = Math.max(deficit, 0) - credited;
+    // Verifier instances are the next instance-level cull after researchers;
+    // locality claims make their shutdown safe and the singleton ledger writer
+    // is not privileged when memory safety is at stake.
+    for (const r of cullOrder(liveVerifiers())) {
+      if (n <= 0) break;
+      n--;
+      allocBlocked.set(r.spec.name, now);
+      culledBytes += rss.get(r.proc.pid) || (guard.avgVerifierRss || VERIFIER_DEFAULT_RSS);
+      stopWorker(r.spec.name);
+      act(`${emergency ? 'emergency' : 'pressure'} cull ${r.spec.name} — ${why}`);
+    }
+    // Researchers/verifiers first — if pressure remains, cut ai-extractor
+    // sessions, then ai-auditor sessions (their workers only pause at
+    // emergency, alongside other non-flusher workers).
+    const rest = Math.max(deficit, 0) - culledBytes;
     if (rest > 0) {
       const aiT = readJSON(`${AUDIT}/ai-session-targets.json`, null) || { extract: 2, audit: 3 };
       const plan = cullPlan({ deficitBytes: rest, researchers: 0, extractSessions: aiT.extract || 0, auditSessions: aiT.audit || 0, avgDevinRssBytes: devinCount ? devinRss / devinCount : null });
@@ -1029,13 +1188,22 @@ async function guardTick() {
     const xset = control.ai_extract_settings || {}, aset = control.ai_audit_settings || {};
     const devAvg = devinCount ? devinRss / devinCount : 400 * 1024 ** 2;
     let next = { ...aiT };
-    if (xset.sessions_mode === 'manual') next.extract = resolveTarget({ mode: 'manual', manual: xset.sessions ?? 2 });
-    if (aset.sessions_mode === 'manual') next.audit = resolveTarget({ mode: 'manual', manual: aset.sessions ?? 3 });
-    if (deficit <= 0 && !emergency && (!guard.aiGrowAt || now - guard.aiGrowAt >= 15000)) {
-      const gates = { freeBytes: free, reserveBytes: reserve, commitHeadroomBytes: headroom, fleetRssBytes: fleetRss, budgetBytes: budget, avgDevinRssBytes: devAvg, cpuPct: cpuAvg30(), cpuMaxPct: CPU_SPAWN_MAX };
-      if (xset.sessions_mode !== 'manual') next.extract = growSession({ current: aiT.extract ?? 2, max: 8, ...gates });
-      if (aset.sessions_mode !== 'manual') next.audit = growSession({ current: aiT.audit ?? 3, max: 8, ...gates });
-      guard.aiGrowAt = now;
+    const allocation = updateOrchestrator({ now, mem, reserve, budget, fleetRss, devinRss, devinCount, rss, aiT });
+    if (allocation) {
+      // Demand-driven mode: depth decides direction, competitive memory
+      // decides how far, and orchestrator hysteresis decides when. There is
+      // no fixed lane ceiling; resolveTarget(Infinity) is deliberate.
+      next.extract = resolveTarget({ mode: xset.sessions_mode === 'manual' ? 'manual' : 'auto', manual: xset.sessions ?? 2, auto: allocation.targets.extract ?? 0, max: Infinity });
+      next.audit = resolveTarget({ mode: aset.sessions_mode === 'manual' ? 'manual' : 'auto', manual: aset.sessions ?? 3, auto: allocation.targets.audit ?? 0, max: Infinity });
+    } else {
+      if (xset.sessions_mode === 'manual') next.extract = resolveTarget({ mode: 'manual', manual: xset.sessions ?? 2 });
+      if (aset.sessions_mode === 'manual') next.audit = resolveTarget({ mode: 'manual', manual: aset.sessions ?? 3 });
+      if (deficit <= 0 && !emergency && (!guard.aiGrowAt || now - guard.aiGrowAt >= 15000)) {
+        const gates = { freeBytes: free, reserveBytes: reserve, commitHeadroomBytes: headroom, fleetRssBytes: fleetRss, budgetBytes: budget, avgDevinRssBytes: devAvg, cpuPct: cpuAvg30(), cpuMaxPct: CPU_SPAWN_MAX };
+        if (xset.sessions_mode !== 'manual') next.extract = growSession({ current: aiT.extract ?? 2, max: 8, ...gates });
+        if (aset.sessions_mode !== 'manual') next.audit = growSession({ current: aiT.audit ?? 3, max: 8, ...gates });
+        guard.aiGrowAt = now;
+      }
     }
     if (next.extract !== aiT.extract || next.audit !== aiT.audit) {
       next.at = now;
@@ -1043,6 +1211,38 @@ async function guardTick() {
       if (next.extract > aiT.extract || next.audit > aiT.audit) emit({ stage: 'guard', detail: `AI sessions grow — extractor ${next.extract}, auditor ${next.audit}` });
     }
     guard.aiTargets = next;
+  }
+  // ── orchestrator downscale actuation ─────────────────────────────────
+  // Membership shrinks pending slots first, so live researchers need an
+  // explicit drain when depth or competitive memory allocation moves down.
+  // Demand-zero retirements may drain immediately (there is no claimable work
+  // to interrupt); nonzero reallocation culls only take units old enough to
+  // have earned their startup cost, newest first, one per orchestrator tick.
+  if (orchestratorOn() && guard.orchestrator) {
+    const allocation = guard.orchestrator;
+    const targetResearch = Math.max(0, Math.floor(allocation.targets?.research ?? liveRes().length));
+    const excess = liveRes().length - targetResearch;
+    if (excess > 0 && (!guard.lastAllocResearchCull || now - guard.lastAllocResearchCull >= ALLOC_TICK_MS)) {
+      const zeroDemand = allocation.demandDepths?.research === 0;
+      const victim = cullOrder(liveRes()).find((r) => zeroDemand || now - r.startedAt >= REALLOC_MIN_AGE_MS);
+      if (victim) {
+        guard.lastAllocResearchCull = now;
+        allocBlocked.set(victim.spec.name, now);
+        resWanted.delete(victim.spec.name);
+        stopWorker(victim.spec.name);
+        act(`orchestrator cull ${victim.spec.name} — research target ${targetResearch}, live ${liveRes().length}`);
+      }
+    }
+    const verifyDecision = (allocation.decisions || []).find((d) => d.type === 'verify' && d.action === 'reallocate-cull');
+    if (verifyDecision) {
+      const keep = new Set(verifierRunSet());
+      const victim = cullOrder(liveVerifiers()).find((r) => !keep.has(r.spec.name)) || cullOrder(liveVerifiers())[0];
+      if (victim) {
+        allocBlocked.set(victim.spec.name, now);
+        stopWorker(victim.spec.name);
+        act(`orchestrator cull ${victim.spec.name} — verifier memory reallocation`);
+      }
+    }
   }
   // ── CPU cull: sustained >95% → shed one researcher per 10s ───────────
   const cpu = cpuAvg30(now);
@@ -1201,7 +1401,14 @@ function statusJSON() {
   ].flatMap(([worker, stats]) => (stats.acp?.detail || [])
     .filter((session) => session.model || session.model_name)
     .map((session) => ({ worker, session: session.i, model: session.model || null, model_name: session.model_name || null, alive: Boolean(session.alive) })));
-  return { state: control.state, verification: Boolean(control.verification), expansion: Boolean(control.expansion), expansion_locked: Boolean(control.expansion_locked), keep_awake: Boolean(control.state !== 'stopped' && keepAwakePid()), promote_hold: control.promote_hold !== false, guard: { level: guard.level, since: guard.since, paused: control.guard_paused || [], actions: guardActions.slice(-10), researchers: { allowed: resWanted.size, requested: res.mode === 'manual' ? res.max : null, memory_allows: memoryAllowance(mem.availableBytes, guard.avgRss, reserveBytesOf(control)), mode: res.mode, max: res.max, disabled: res.disabled, mem_blocked: [...memBlocked], total: RES_MAX, ceiling: RES_MAX, killall: Boolean(res.killall), work_available: workAvailable(), work_detail: (() => { const p = workProbe(); return p ? { cooling: Number(p.cooling) || 0, exhausted: Number(p.exhausted) || 0, next_release: p.next_release || null, tiers: p.tiers || {} } : null; })(), cpu_pct: cpuAvg30() != null ? Math.round(cpuAvg30()) : null, next_slice: guard.resNext, hold_reason: holdReason, avg_rss_mb: guard.avgRss ? Math.round(guard.avgRss / 1048576) : null } }, limits: { reserve_gb: Number(control.limits?.reserve_gb) || RESERVE_DEFAULT_GB, fleet_budget_gb: Number(control.limits?.fleet_budget_gb) || FLEET_BUDGET_DEFAULT_GB }, memory: {
+  const allocation = guard.orchestrator;
+  const scalableUnits = {
+    research: { target: allocation?.targets?.research ?? null, live: liveRes().length, wanted: resWanted.size, kind: 'instances' },
+    verify: { target: allocation?.targets?.verify ?? null, live: liveVerifiers().length, kind: 'instances', max_instances: VERIFIER_MAX },
+    extract: { target: guard.aiTargets?.extract ?? null, live: extractStats.acp?.sessions_alive ?? extractStats.acp?.sessions ?? null, kind: 'sessions' },
+    audit: { target: guard.aiTargets?.audit ?? null, live: auditStats.acp?.sessions_alive ?? auditStats.acp?.sessions ?? null, kind: 'sessions' },
+  };
+  return { state: control.state, verification: Boolean(control.verification), expansion: Boolean(control.expansion), expansion_locked: Boolean(control.expansion_locked), orchestrator: { enabled: orchestratorOn(), targets: allocation?.targets || null, ideal_targets: allocation?.idealTargets || null, demand_targets: allocation?.demandTargets || null, depths: allocation?.demandDepths || null, unit_hours: allocation?.unitHours || null, capacity_gb: allocation?.capacityBytes != null ? GB(allocation.capacityBytes) : null, desired_cost_gb: allocation?.desiredCostBytes != null ? GB(allocation.desiredCostBytes) : null, allocated_cost_gb: allocation?.allocatedCostBytes != null ? GB(allocation.allocatedCostBytes) : null, ample: allocation?.ample ?? null, decisions: (guard.orchestratorActions || []).slice(-25), units: scalableUnits }, pipeline_demand: backgroundMetrics.pipelineDemand || null, keep_awake: Boolean(control.state !== 'stopped' && keepAwakePid()), promote_hold: control.promote_hold !== false, guard: { level: guard.level, since: guard.since, paused: control.guard_paused || [], actions: guardActions.slice(-10), researchers: { allowed: resWanted.size, requested: res.mode === 'manual' ? res.max : null, memory_allows: memoryAllowance(mem.availableBytes, guard.avgRss, reserveBytesOf(control)), mode: res.mode, max: res.max, disabled: res.disabled, mem_blocked: [...memBlocked], total: RES_MAX, ceiling: RES_MAX, killall: Boolean(res.killall), work_available: workAvailable(), work_detail: (() => { const p = workProbe(); return p ? { cooling: Number(p.cooling) || 0, exhausted: Number(p.exhausted) || 0, next_release: p.next_release || null, tiers: p.tiers || {} } : null; })(), cpu_pct: cpuAvg30() != null ? Math.round(cpuAvg30()) : null, next_slice: guard.resNext, hold_reason: holdReason, avg_rss_mb: guard.avgRss ? Math.round(guard.avgRss / 1048576) : null } }, limits: { reserve_gb: Number(control.limits?.reserve_gb) || RESERVE_DEFAULT_GB, fleet_budget_gb: Number(control.limits?.fleet_budget_gb) || FLEET_BUDGET_DEFAULT_GB }, memory: {
       // `free_gb` is the legacy dashboard key; it now means Windows-AVAILABLE
       // memory (free+zero+standby). `free_zero_gb` is the much smaller truly-free list.
       free_gb: GB(mem.availableBytes),
@@ -1430,6 +1637,12 @@ const server = http.createServer(async (req, res) => {
         if (!apiToken && !(await apiLogin())) return json(res, 503, { error: 'live read unavailable — login failed' });
         const r = await revertAuditEntry(String(body.entry_id || ''));
         return json(res, r.error ? 404 : 200, r);
+      }
+      if (url.pathname === '/orchestrator') {
+        control = writeControl({ orchestrator: body.enabled == null ? body.on == null ? true : Boolean(body.on) : Boolean(body.enabled) }, 'api');
+        guard.allocationAt = 0; // recompute on the next guard tick
+        reconcile();
+        return json(res, 200, { ok: true, orchestrator: control.orchestrator !== false });
       }
       if (url.pathname === '/expansion') {
         const cur = { ...DEFAULT_CONTROL, ...readJSON(CONTROL_FILE, {}) };
