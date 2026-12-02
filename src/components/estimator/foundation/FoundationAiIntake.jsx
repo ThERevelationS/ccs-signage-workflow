@@ -4,7 +4,10 @@
 // project on Apply. The parse is an intake proposal only -- the operator
 // reviews every parsed field before it lands; nothing applies silently.
 import { useRef, useState } from "react";
-import { Cpu, Loader2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
+import AiPanel from "../experience/ai/AiPanel";
+import ProposalPreview from "../experience/ai/ProposalPreview";
+import { hasFoundationGeometry, selectFoundationProposal } from "./foundationProposalSelection";
 import { validateFoundationProposal, stripCertification } from "./foundationModuleProposal";
 import { estimatorAiErrorMessage, invokeEstimatorAiAction } from "../aiGatewayClient";
 
@@ -67,7 +70,7 @@ const TOPIC_IMPLICATIONS = Object.freeze({
   budget: "budget constrains the assembly choice",
 });
 
-export default function FoundationAiIntake({ project, catalog, onApply, disabled }) {
+export default function FoundationAiIntake({ project, catalog, onApply, disabled, openRequest }) {
   const [text, setText] = useState("");
   const [running, setRunning] = useState(false);
   const [error, setError] = useState("");
@@ -80,6 +83,9 @@ export default function FoundationAiIntake({ project, catalog, onApply, disabled
   // operator confirms before applying.
   const [staleBase, setStaleBase] = useState(false);
   const [revisionText, setRevisionText] = useState("");
+  const [excluded, setExcluded] = useState(() => new Set());
+  const baseProjectRef = useRef(null);
+  const appliedReceiptRef = useRef(null);
   // W-019 -- a token invalidates in-flight parse responses: a superseded or
   // cancelled request can't overwrite a newer proposal. The gateway call isn't
   // abortable; the server call completes but its result is discarded.
@@ -99,7 +105,7 @@ export default function FoundationAiIntake({ project, catalog, onApply, disabled
     // React click handlers pass an event; only a string is a revision.
     const revisionTextInput = typeof revision === "string" ? revision : null;
     const t = (revisionTextInput ?? text).trim();
-    if (!t || running) return;
+    if (!t || running || disabled) return;
     // W-019 (AI-08) -- request-rate limit: a `parse` call inside the minimum
     // interval is skipped -- the gateway call isn't free; a skip surfaces
     // as an error, never a silent drop.
@@ -131,6 +137,10 @@ export default function FoundationAiIntake({ project, catalog, onApply, disabled
       const res = gateway?.result;
       if (token !== tokenRef.current) return; // superseded -- discard
       const parsed = typeof res === "string" ? JSON.parse(res) : (res || {});
+      baseProjectRef.current = project;
+      setExcluded(new Set());
+      setStaleBase(false);
+      setRevisionText("");
       setProposal({
         items: (parsed.items || []).filter(i => i && typeof i === "object").map(i => ({
           foundation_type: ITEM_TYPES.includes(i.foundation_type) ? i.foundation_type : "spread_foot",
@@ -197,9 +207,9 @@ export default function FoundationAiIntake({ project, catalog, onApply, disabled
       // capped trail (last 10), so the operator sees the revision path.
       setParseHistory((h) => [...h, { description: t.slice(0, 120), at: Date.now(), revision: !!revisionTextInput }].slice(-10));
     } catch (e) {
-      setError(estimatorAiErrorMessage(e, "The description could not be parsed"));
+      if (token === tokenRef.current) setError(estimatorAiErrorMessage(e, "The description could not be parsed"));
     } finally {
-      setRunning(false);
+      if (token === tokenRef.current) setRunning(false);
     }
   };
 
@@ -211,11 +221,21 @@ export default function FoundationAiIntake({ project, catalog, onApply, disabled
   };
 
   const apply = (force = false) => {
-    if (!proposal || typeof onApply !== "function") return;
+    if (!proposal || running || disabled || typeof onApply !== "function") return;
+    if (baseProjectRef.current?.id !== project?.id) {
+      return setError("This proposal belongs to a different design. Generate a new draft.");
+    }
+    const apply_receipt_id = `receipt_${proposal.proposal_id}`;
+    if (appliedReceiptRef.current === apply_receipt_id) return;
+    setError("");
+    const selected = selectFoundationProposal(proposal, excluded);
+    if (selected.error) return setError(selected.error);
+    const { items, poles } = selected;
+    if (!items.length && !poles.length) return setError("Select at least one usable change to apply.");
     // W-017 -- validate before apply: field/object issues block the merge and
     // surface to the operator; a valid proposal then merges through commit
     // (which carries the schema-valid + undo contract).
-    const { valid, issues } = validateFoundationProposal(proposal);
+    const { valid, issues } = validateFoundationProposal({ ...proposal, items, poles });
     if (!valid) {
       setError(issues[0]?.message || "The proposal cannot be applied.");
       return;
@@ -224,7 +244,7 @@ export default function FoundationAiIntake({ project, catalog, onApply, disabled
     // `schema_version` must match the record's `assembly_schema_version`
     // when both are present -- a proposal drafted against a different schema
     // version can't merge (a structural mismatch, not a stale timestamp).
-    if (!force && proposal.schema_version != null && project?.assembly_schema_version != null
+    if (proposal.schema_version != null && project?.assembly_schema_version != null
       && Number(proposal.schema_version) !== Number(project.assembly_schema_version)) {
       setError(`Proposal schema version ${proposal.schema_version} doesn't match the record's assembly schema ${project.assembly_schema_version} -- re-parse against the current record.`);
       return;
@@ -235,44 +255,24 @@ export default function FoundationAiIntake({ project, catalog, onApply, disabled
     // gate: a proposal carrying NO recorded base revision can't prove it
     // matches the current design -- it flags the same operator-confirmed path
     // (labeled "unverifiable"), never a silent pass.
-    if (!force && project?.updated_date != null
-      && (proposal.base_project_revision == null
-        || proposal.base_project_revision !== project.updated_date)) {
-      setStaleBase(proposal.base_project_revision == null ? "unverifiable" : "stale");
+    if (!force && (baseProjectRef.current !== project
+      || (project?.updated_date != null && proposal.base_project_revision !== project.updated_date))) {
+      setStaleBase(proposal.base_project_revision == null && project?.updated_date != null ? "unverifiable" : "stale");
       return;
     }
     setStaleBase(false);
-    const items = proposal.items
-      .map(i => ({ ...i, quantity: Number(i.quantity) || 1 }))
-      .filter(i => Number(i.length_inches) || Number(i.diameter) || Number(i.depth_inches));
-    const poles = proposal.poles.filter(p => Number(p.height_inches));
-    // O-087 (CMP-G10) -- referential validity: a proposed pole's `mounts_to`
-    // (a 1-based item index) must reference an item that lands in the merge
-    // (a bound pole to a non-existent item is a referential error, blocked
-    // before the merge -- never a silent drop to a default mount).
-    const badRef = poles.findIndex((p) => {
-      const ref = Number(p.mounts_to);
-      return p.mounts_to != null && p.mounts_to !== "" && (!Number.isInteger(ref) || ref < 1 || ref > items.length);
-    });
-    if (badRef >= 0) {
-      setError(`Pole ${badRef + 1} mounts to item ${poles[badRef].mounts_to} -- no item lands at that index (only ${items.length} land). Fix the mount reference or remove it.`);
+    if (onApply({ foundations: items, poles, apply_receipt_id }) === false) {
+      setError("The design could not be updated. Your proposal is still available.");
       return;
     }
-    // W-019 (AI-08) -- idempotent apply receipt: `apply_receipt_id` records a
-    // keyed receipt on the apply payload -- a consumer records the receipt so
-    // a duplicate apply (a double-click/retry) doesn't double-land.
-    const apply_receipt_id = `receipt_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
-    onApply({ foundations: items, poles, apply_receipt_id });
+    appliedReceiptRef.current = apply_receipt_id;
     setProposal(null);
     setText("");
+    setRevisionText("");
   };
 
   return (
-    <div className="rounded-md border border-violet-200 bg-violet-50/40 p-3" data-ai-intake="true">
-      <div className="flex items-center gap-1.5 text-[12px] font-semibold text-violet-800">
-        <Cpu className="w-3.5 h-3.5" /> Describe your design
-      </div>
-      <p className="mt-0.5 text-[11px] text-gray-500">Free text parsed into a draft -- review every field before applying; nothing lands silently.</p>
+    <AiPanel title="Describe your design" openRequest={openRequest} description="Review the draft before applying. You can keep working manually at any time.">
       <div className="mt-1.5 flex gap-1.5">
         <textarea value={text} disabled={disabled || running} rows={2}
           onChange={(e) => setText(e.target.value)}
@@ -287,7 +287,7 @@ export default function FoundationAiIntake({ project, catalog, onApply, disabled
             className="h-auto px-2 rounded-sm border border-gray-300 text-[11px] text-gray-600">Cancel</button>
         )}
       </div>
-      {error && <p className="mt-1 text-[11px] text-red-600">{error}</p>}
+      {error && <p role="alert" className="mt-1 text-[11px] text-red-600">{error}</p>}
       {proposal && (
         <div className="mt-2 rounded-sm border border-gray-200 bg-white p-2" data-ai-proposal="true">
           {proposal.items.map((it, i) => (
@@ -432,25 +432,36 @@ export default function FoundationAiIntake({ project, catalog, onApply, disabled
           {/* O-086 -- apply preview: what lands + what drops, before the
               operator commits. Rows with no dimension are dropped; the
               proposal APPENDS to the existing design, never replaces. */}
-          {(() => {
-            const validItems = proposal.items.filter(i => Number(i.length_inches) || Number(i.diameter) || Number(i.depth_inches)).length;
-            const dropped = proposal.items.length - validItems;
-            const validPoles = proposal.poles.filter(p => Number(p.height_inches)).length;
-            return (
-              <p className="text-[9px] text-gray-500 mt-1">
-                Applies {validItems} foundation{validItems === 1 ? "" : "s"} + {validPoles} pole{validPoles === 1 ? "" : "s"} (appends to the current design)
-                {dropped > 0 ? ` -- drops ${dropped} dimensionless row${dropped === 1 ? "" : "s"}` : ""}.
-              </p>
-            );
-          })()}
+          <ProposalPreview disabled={running || disabled} excluded={excluded}
+            onToggle={(id, accepted) => setExcluded((previous) => {
+              const next = new Set(previous);
+              if (accepted) next.delete(id);
+              else next.add(id);
+              return next;
+            })}
+            rows={[
+              ...proposal.items.flatMap((item, i) => hasFoundationGeometry(item) ? [{
+                id: `item-${i}`, label: `Foundation ${i + 1}`, before: "Not in design",
+                after: `${Number(item.quantity) || 1} x ${item.foundation_type.replace(/_/g, " ")}`
+                  + [item.length_inches && `length ${item.length_inches} in`, item.width_inches && `width ${item.width_inches} in`,
+                    item.diameter && `diameter ${item.diameter} in`, item.depth_inches && `depth ${item.depth_inches} in`]
+                    .filter(Boolean).map((value) => `, ${value}`).join(""),
+              }] : []),
+              ...proposal.poles.flatMap((pole, i) => Number(pole.height_inches) ? [{
+                id: `pole-${i}`, label: `Pole ${i + 1}`, before: "Not in design",
+                after: `${pole.height_inches} in high${pole.description ? `, ${pole.description}` : ""}`
+                  + (pole.mounts_to ? `, mounted to foundation ${pole.mounts_to}` : ""),
+              }] : []),
+            ]} />
+          <p className="text-xs text-slate-600">Only selected rows with dimensions are added. Apply is one design edit you can undo.</p>
           <div className="flex gap-1.5 items-center mt-1">
-            <input value={revisionText} onChange={(e) => setRevisionText(e.target.value)} disabled={running}
+            <input aria-label="Feedback for revision" value={revisionText} onChange={(e) => setRevisionText(e.target.value)} disabled={running || disabled}
               placeholder="Revise: 'add a pole', 'wider base'..."
               className="flex-1 h-6 px-1.5 text-[10px] border border-gray-200 rounded-sm bg-white" />
-            <button type="button" onClick={() => { parse(revisionText); setRevisionText(""); }} disabled={running || !revisionText.trim()}
+            <button type="button" onClick={() => parse(revisionText)} disabled={running || disabled || !revisionText.trim()}
               className="h-6 px-2 text-[10px] border border-gray-300 rounded-sm disabled:opacity-50">Revise</button>
-            <button type="button" onClick={() => setProposal(null)} className="h-6 px-2 text-[10px] border border-gray-300 rounded-sm">Discard</button>
-            <button type="button" onClick={apply} className="h-6 px-2 text-[10px] bg-violet-600 text-white rounded-sm font-semibold">Apply to design</button>
+            <button type="button" onClick={() => { cancel(); setProposal(null); setRevisionText(""); setError(""); setStaleBase(false); }} className="h-6 px-2 text-[10px] border border-gray-300 rounded-sm">Discard</button>
+            <button type="button" onClick={() => apply()} disabled={running || disabled} className="h-6 px-2 text-[10px] bg-teal-700 text-white rounded-sm font-semibold disabled:opacity-50">Apply to design</button>
           </div>
           {/* O-083 (CMP-G06) -- a `concept_only` flag surfaces the draft's
               partial state -- a concept (fields still missing) vs a
@@ -469,6 +480,7 @@ export default function FoundationAiIntake({ project, catalog, onApply, disabled
                 : "Draft is stale - the design changed since this proposal. Review the current design, then apply anyway or regenerate."}
               <button
                 type="button"
+                disabled={running || disabled}
                 onClick={() => { setStaleBase(false); apply(true); }}
                 className="ml-auto h-5 px-1.5 rounded-sm border border-amber-300 text-amber-800 hover:bg-amber-100"
               >Apply anyway</button>
@@ -489,6 +501,6 @@ export default function FoundationAiIntake({ project, catalog, onApply, disabled
           ))}
         </div>
       )}
-    </div>
+    </AiPanel>
   );
 }
