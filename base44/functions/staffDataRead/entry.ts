@@ -150,6 +150,9 @@ const ADMIN_READABLE = new Set<string>([
   'EmailNotificationSettings',
   'FailedAdminAttempt',
   'FeatureReport',
+  // Estimator AI run metadata is prompt-adjacent operational telemetry; only
+  // admins may inspect it. It is deliberately absent from STAFF_READABLE.
+  'EstimatorAiRun',
   'SyncConflict',
   'TimeClockPunchException',
   'UserSession',
