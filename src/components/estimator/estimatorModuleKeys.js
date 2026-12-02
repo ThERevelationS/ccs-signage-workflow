@@ -41,8 +41,8 @@ export function estimatorIntakeShellStatus(key) {
 // `INTAKE_SHELL_CONTRACT` — the shared intake shell's contract, the canonical
 // reference the queued modules adopt on rollout. The foundation shell
 // (`FoundationAiIntake`) is the reference implementation; a queued module's
-// intake shell MUST carry the same shape: free-text -> InvokeLLM parse ->
-// scene-fed contradiction check -> catalog-fed assembly proposal -> grouped
+// intake shell MUST carry the same shape: free-text -> estimatorDesignAction
+// gateway parse -> scene-fed contradiction check -> catalog-fed assembly proposal -> grouped
 // follow-ups -> editable proposal -> apply-preview -> schema-valid
 // commit-merge -> revision language; the empty-state mode chooser keeps "Use a
 // template" + "Build manually" always available alongside "Start with AI".
