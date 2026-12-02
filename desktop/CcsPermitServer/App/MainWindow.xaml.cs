@@ -89,6 +89,7 @@ public partial class MainWindow : Window
         BuildModels();
         BuildCoverage();
         BuildActivity();
+        BuildReview();
         BuildSettings();
         _pollTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
         _pollTimer.Tick += async (_, _) => await RefreshAsync();
@@ -162,6 +163,7 @@ public partial class MainWindow : Window
 
         var progress = Card();
         progress.Children.Add(Heading("Verification progress"));
+        progress.Children.Add(Muted("A promotion means an office advanced to VERIFIED after official-source evidence and quote checks passed — proven correct, not just found."));
         ProgressText = new TextBlock { FontSize = 15, Margin = new Thickness(0, 4, 0, 2) };
         progress.Children.Add(ProgressText);
         OverviewPanel.Children.Add(progress);
@@ -348,8 +350,10 @@ public partial class MainWindow : Window
     private void BuildActivity()
     {
         ActivityPanel.Children.Clear();
+        ActivityPanel.Children.Add(BuildActivityRollupCard());
         var card = Card();
         card.Children.Add(Heading("Recent activity"));
+        card.Children.Add(Muted("Raw worker events newest-first. Use the rollup above for meaning; this table is the diagnostic trail."));
         ActivityGrid = new DataGrid { Height = 590, AutoGenerateColumns = false, IsReadOnly = true };
         AddColumn(ActivityGrid, "Time", nameof(EventRow.Time), 170);
         AddColumn(ActivityGrid, "Worker", nameof(EventRow.Worker), 130);
@@ -965,6 +969,10 @@ public partial class MainWindow : Window
             if (_events is null || force || DateTime.UtcNow - _lastEventsRefresh >= TimeSpan.FromSeconds(10))
                 await RefreshEventsAsync();
         }
+        else if (MainTabs.SelectedIndex == 5)
+        {
+            await RefreshReviewAsync(force);
+        }
     }
 
     private async Task RefreshProcessesAsync(bool force = false)
@@ -1183,6 +1191,8 @@ public partial class MainWindow : Window
         try
         {
             _events = await _api.GetEventsAsync(200);
+            try { _activitySummary = await _api.GetActivitySummaryAsync(); } catch { _activitySummary = null; }
+            RenderActivitySummary();
             _lastEventsRefresh = DateTime.UtcNow;
             ActivityGrid.ItemsSource = (_events.Events ?? []).Reverse().Select(e => new EventRow(
                 EventTimes.EventTime(e.T) is DateTimeOffset time ? time.ToLocalTime().ToString("g") : "",

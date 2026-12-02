@@ -55,6 +55,15 @@ public sealed class ApiClient : IDisposable
     public Task<EventsResponse> GetEventsAsync(int limit = 200, CancellationToken cancellationToken = default) =>
         GetAsync<EventsResponse>($"events?limit={Math.Clamp(limit, 1, 500)}", cancellationToken);
 
+    public Task<ReviewQueueResponse> GetReviewQueueAsync(int limit = 200, int offset = 0, CancellationToken cancellationToken = default) =>
+        GetAsync<ReviewQueueResponse>($"review-queue?limit={Math.Clamp(limit, 1, 500)}&offset={Math.Max(0, offset)}", cancellationToken);
+
+    public Task<ReviewFeedbackResponse> PostReviewFeedbackAsync(ReviewFeedbackRequest request, CancellationToken cancellationToken = default) =>
+        PostAsync<ReviewFeedbackRequest, ReviewFeedbackResponse>("review-feedback", request, cancellationToken);
+
+    public Task<ActivitySummaryResponse> GetActivitySummaryAsync(CancellationToken cancellationToken = default) =>
+        GetAsync<ActivitySummaryResponse>("activity-summary", cancellationToken);
+
     public Task<ApiResult> StartAsync(CancellationToken cancellationToken = default) =>
         PostAsync<object, ApiResult>("start", new { }, cancellationToken);
 

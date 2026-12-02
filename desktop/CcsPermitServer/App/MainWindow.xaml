@@ -56,6 +56,10 @@
                 <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto"><StackPanel x:Name="ActivityPanel" Margin="14"/></ScrollViewer>
             </TabItem>
             <TabItem>
+                <TabItem.Header><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8FD;" FontFamily="Segoe Fluent Icons" Margin="0,0,10,0"/><TextBlock Text="Review"/></StackPanel></TabItem.Header>
+                <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto"><StackPanel x:Name="ReviewPanel" Margin="14"/></ScrollViewer>
+            </TabItem>
+            <TabItem>
                 <TabItem.Header><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE713;" FontFamily="Segoe Fluent Icons" Margin="0,0,10,0"/><TextBlock Text="Settings"/></StackPanel></TabItem.Header>
                 <Grid x:Name="SettingsPanel" Margin="14"/>
             </TabItem>

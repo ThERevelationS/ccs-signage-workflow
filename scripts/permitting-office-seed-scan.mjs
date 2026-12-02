@@ -293,7 +293,7 @@ async function sweep(onlyNames = null) {
           const data = { offices, archived_offices: archivedOffices };
           enqueue({ entity: 'PermitLocality', op: 'update', id: loc.id, data, mirror: 'localities', note: `office backfill — ${label}` });
           mirrorApply('localities', { id: loc.id, ...data });
-          emit({ stage: 'seed_office_backfilled', address: label, ok: true, detail: `${added} office(s) added, ${filled} filled from ${profile.name} research${removedArchived ? `, ${removedArchived} archived office(s) kept out of active` : ''} — needs staff verification` });
+          emit({ stage: 'seed_office_backfilled', address: label, ok: true, detail: `${added} office(s) added, ${filled} filled from ${profile.name} research${removedArchived ? `, ${removedArchived} archived office(s) kept out of active` : ''} — awaiting AI verification` });
         } else {
           emit({ stage: 'seed_office_ok', address: label, ok: true, detail: 'research present but no new fields to fill' });
         }

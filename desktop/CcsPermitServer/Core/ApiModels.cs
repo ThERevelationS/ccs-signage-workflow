@@ -74,7 +74,7 @@ public sealed record VerificationProgress(
 
 public sealed record JurisdictionCounts(int? AllVerified, int? SomeVerified, int? NoneVerified, int? NoOffices);
 public sealed record OfficeCounts(int? Total, int? StaffVerified, int? NeedsVerification, int? NeedsReview, int? NeedsRecheck, int? ExistsUnproven);
-public sealed record PromotionCounts(int? LastHour, int? Last24h);
+public sealed record PromotionCounts(int? LastHour, [property: JsonPropertyName("last_24h")] int? Last24h);
 public sealed record EtaCounts(int? NeedsVerification, double? PromotionsPerHour, double? Hours);
 
 public sealed record ModelCatalog(
@@ -132,6 +132,111 @@ public sealed record ProcessInfo(
     string? Status);
 public sealed record ProcessTotals(int ProcessCount, long WorkingSetBytes, long PrivateBytes, double CpuPercent);
 public sealed record ServerEvent(JsonElement? T, string? Worker, string? Stage, bool? Ok, string? Detail, string? Address);
+
+
+public sealed record ReviewQueueResponse(
+    string? At,
+    int Total,
+    int Offset,
+    int Limit,
+    ReviewQueueCounts? Counts,
+    string? EmptyMessage,
+    ReviewQueueItem[]? Items,
+    string? Error = null);
+
+public sealed record ReviewQueueCounts(
+    int? FailedReview,
+    int? Recycling,
+    int? AwaitingAdjudication,
+    int? AwaitingRecycle,
+    int? StrikeLimited,
+    int? Tracked);
+
+public sealed record ReviewQueueItem(
+    string Id,
+    string? OfficeKey,
+    string? LocalityId,
+    ReviewJurisdiction? Jurisdiction,
+    ReviewOffice? Office,
+    ReviewStateInfo? Review,
+    ReviewResearch? Research,
+    ReviewAdjudication? Adjudication,
+    ReviewOffice[]? SiblingOffices);
+
+public sealed record ReviewJurisdiction(string? Name, string? State, string? County, string? Type);
+public sealed record ReviewOffice(
+    string? Id,
+    string? Name,
+    string[]? Roles,
+    string? Status,
+    string? Phone,
+    string? Email,
+    string? Address,
+    string? WebsiteUrl,
+    string? PermittingUrl,
+    string[]? UnprovenRoles,
+    string[]? AutoVerificationGaps);
+
+public sealed record ReviewStateInfo(
+    string? State,
+    string? PlainReason,
+    string[]? FailureReasons,
+    string[]? MissingRoles,
+    int? VerificationAttempts,
+    int? RecycleCount,
+    string? RecycleOutcome,
+    string? LastFailedAt,
+    string? LastEvaluatedAt,
+    ReviewHistoryItem[]? History);
+
+public sealed record ReviewHistoryItem(string? At, string? Event, int? Round, string? Source, string? BoostId, string? Text);
+
+public sealed record ReviewResearch(string? ProfileId, string? ProfileName, string[]? OfficialUrls, ReviewEvidence[]? Entries);
+public sealed record ReviewEvidence(
+    string? Role,
+    string? OfficeName,
+    string? Label,
+    string? VerificationStatus,
+    string? OfficialSourceUrl,
+    string? ResponsibilityQuote,
+    string? DelegationQuote,
+    string? ServiceArea,
+    string? Applicability,
+    string? Notes);
+
+public sealed record ReviewAdjudication(
+    string? Verdict,
+    string? Action,
+    bool Confirmed,
+    int? Attempts,
+    string[]? RolesResolved,
+    string? ProofExpectation,
+    string[]? Errors,
+    string? At);
+
+public sealed record ReviewFeedbackRequest(string LocalityId, string? OfficeId, string? OfficeName, string? OfficeKey, string Text);
+public sealed record ReviewFeedbackResponse(bool Ok, string? Id, string? State, string? Message, string? Error);
+
+public sealed record ActivitySummaryResponse(
+    string? At,
+    string? Window,
+    int? ResearchAttempts,
+    int? UsableEvidenceFound,
+    int? AiExtractionsAccepted,
+    int? OfficesVerified,
+    [property: JsonPropertyName("promotions_last_24h")] int? PromotionsLast24h,
+    int? ItemsRecycled,
+    int? ItemsRecyclingNow,
+    int? ItemsHeldCurrent,
+    int? ReviewFailedCurrent,
+    int? WorkerActions,
+    int? Errors,
+    int? EventCount,
+    Dictionary<string, int>? TopStages,
+    ActivityExplanations? Explanations,
+    string? Error = null);
+
+public sealed record ActivityExplanations(string? Promotions, string? Recycling);
 
 public static class EventTimes
 {
