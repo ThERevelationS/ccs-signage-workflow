@@ -15,18 +15,18 @@ var ESTIMATOR_MODULES = [
 // src/components/estimator/navConfig.js
 var ESTIMATOR_TABS = [
   {
-    label: "Sales Home",
+    label: "Home",
     to: "/SalesHome",
     items: [
-      { label: "Notifications & Activity", to: "/SalesHome" },
-      { label: "Estimate Queues", to: "/EstimatorQueues" },
-      { label: "New Estimate", to: "/NewAllInOneEstimate" }
+      { label: "My work", to: "/SalesHome" },
+      { label: "Notifications & Activity", to: "/SalesHome" }
     ]
   },
   {
-    label: "Queues",
+    label: "Estimates",
     to: "/EstimatorQueues",
     items: [
+      { label: "New Estimate", to: "/NewAllInOneEstimate" },
       { label: "All Estimates", to: "/EstimatorQueues" },
       { label: "In Draft", to: "/EstimatorQueues?status=draft" },
       { label: "Awaiting Approval", to: "/EstimatorQueues?status=sent" },
@@ -34,14 +34,13 @@ var ESTIMATOR_TABS = [
       { label: "Archived", to: "/EstimatorQueues?status=archived" },
       { label: "Cancelled", to: "/EstimatorQueues?status=cancelled" },
       { label: "Sync Issues", to: "/EstimatorQueues?status=sync_issues" },
-      { label: "Design Products", to: "/ProductQueues?queue=design" },
-      { label: "Production Products", to: "/ProductQueues?queue=production" },
-      { label: "Fulfillment Products", to: "/ProductQueues?queue=fulfillment" },
-      { label: "Job Workspace", to: "/JobWorkspace" },
-      { label: "Ops Reports", to: "/OpsReports" },
-      { label: "Reconciliation", to: "/Reconciliation" },
-      { label: "Imports", to: "/Imports" },
-      { label: "CB Migration", to: "/CbMigration" }
+      { label: "Card view", to: "/Estimator" },
+      { label: "Quick Price", to: "/QuickPrice" },
+      { label: "QUICK ESTIMATORS", header: true },
+      ...ESTIMATOR_MODULES.map((m) => ({
+        label: m.label,
+        to: `/QuickPrice?module=${m.key}`
+      }))
     ]
   },
   {
@@ -58,27 +57,7 @@ var ESTIMATOR_TABS = [
     ]
   },
   {
-    label: "Quick Price",
-    to: "/QuickPrice",
-    items: [
-      { label: "Full Estimate", to: "/NewAllInOneEstimate" },
-      { label: "QUICK ESTIMATORS", header: true },
-      ...ESTIMATOR_MODULES.map((m) => ({
-        label: m.label,
-        to: `/QuickPrice?module=${m.key}`
-      }))
-    ]
-  },
-  {
-    label: "Estimates",
-    to: "/Estimator",
-    items: [
-      { label: "All Estimates", to: "/Estimator" },
-      { label: "New Estimate", to: "/NewAllInOneEstimate" }
-    ]
-  },
-  {
-    label: "Products",
+    label: "Products & Parts",
     to: "/EstimatorProducts",
     items: [
       { label: "Product Library", to: "/EstimatorProducts" },
@@ -87,23 +66,40 @@ var ESTIMATOR_TABS = [
       ...ESTIMATOR_MODULES.map((m) => ({
         label: m.label,
         to: `/EstimatorProducts?module=${m.key}`
-      }))
-    ]
-  },
-  {
-    label: "Parts",
-    to: "/EstimatorParts",
-    items: [
+      })),
+      { label: "PARTS", header: true },
       { label: "Part Library", to: "/EstimatorParts" }
     ]
   }
 ];
 var ESTIMATOR_RIGHT_TABS = [
   {
+    label: "Tools",
+    to: "/EstimatorTools",
+    items: [
+      { label: "Tools Home", to: "/EstimatorTools" },
+      { label: "Walk-in Sale", to: "/WalkIn" },
+      { label: "Sales Pipeline", to: "/SalesPipeline" },
+      { label: "Main Workflow", to: "/MainWorkflow" },
+      { label: "Reports", to: "/FeatureReports" },
+      { label: "WORK QUEUES", header: true },
+      { label: "Design Products", to: "/ProductQueues?queue=design" },
+      { label: "Production Products", to: "/ProductQueues?queue=production" },
+      { label: "Fulfillment Products", to: "/ProductQueues?queue=fulfillment" },
+      { label: "Job Workspace", to: "/JobWorkspace" },
+      { label: "ADMIN", header: true },
+      { label: "Ops Reports", to: "/OpsReports" },
+      { label: "Reconciliation", to: "/Reconciliation" },
+      { label: "Imports", to: "/Imports" },
+      { label: "CB Migration", to: "/CbMigration" }
+    ]
+  },
+  {
     label: "Settings",
     to: "/EstimatorSettings",
     items: [
       { label: "Estimator Settings", to: "/EstimatorSettings" },
+      { label: "AI Usage", to: "/SettingsAiUsage" },
       { label: "Foundation Catalog", to: "/FoundationCatalog" },
       { label: "Foundation Settings", to: "/FoundationSettings" },
       { label: "Painting Settings", to: "/PaintingSettings" },
@@ -118,18 +114,6 @@ var ESTIMATOR_RIGHT_TABS = [
       { label: "Vinyl Settings", to: "/VinylSettings" },
       { label: "Admin Settings", to: "/AdminSettings" },
       { label: "My Info", to: "/UserSettings" }
-    ]
-  },
-  {
-    label: "Tools",
-    to: "/EstimatorTools",
-    items: [
-      { label: "Tools Home", to: "/EstimatorTools" },
-      { label: "Quick Price", to: "/QuickPrice" },
-      { label: "Walk-in Sale", to: "/WalkIn" },
-      { label: "Main Workflow", to: "/MainWorkflow" },
-      { label: "Sales Pipeline", to: "/SalesPipeline" },
-      { label: "Reports", to: "/FeatureReports" }
     ]
   }
 ];
