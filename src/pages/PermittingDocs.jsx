@@ -62,6 +62,9 @@ function SavedPhysicalTextAcceptance() {
       entity: staffEntities.JurisdictionProfile,
       sort: null,
       label: "Permitting text reader jurisdiction catalog",
+      // The reader only lists and labels jurisdictions — pulling every
+      // profile's research/documents payload (tens of MB) bought nothing.
+      fields: ["id", "name", "state"],
     }).then(rows => {
       if (active) setJurisdictions({ rows, loading: false, error: "" });
     }).catch(() => {

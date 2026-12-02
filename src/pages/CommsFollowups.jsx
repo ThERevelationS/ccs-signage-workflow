@@ -146,6 +146,14 @@ export default function CommsFollowups() {
         sort: "-updated_date",
         cacheTtlMs: 30000,
         label: "Follow-up estimates",
+        // Follow-up math only reads quote header fields — sending whole
+        // estimate documents (line items, notes, sections) dominated the load.
+        fields: [
+          "id", "status", "client_name", "company_name", "contact_name", "contact_email",
+          "customer_id", "opportunity_id", "work_order_id", "estimate_number", "quote_total",
+          "quote_issue_date", "quote_expiration_date", "quote_valid_days",
+          "sent_date", "sent_at", "accepted_at", "updated_date",
+        ],
       }),
   });
 

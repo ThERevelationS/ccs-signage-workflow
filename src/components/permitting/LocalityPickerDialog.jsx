@@ -506,7 +506,10 @@ function LocalityPickerSession({
       await runPickerDraftAction({pending:pendingDraft,isCurrent:()=>openRef.current&&draftVersion===searchVersion.current,
       prepare:async()=>requireReviewedRepositoryProfile({
         reviewed:draftCandidate,
-        rows:await loadAllEntityRows({entity:staffEntities.JurisdictionProfile,sort:"name",label:"Repository draft source recheck",cacheTtlMs:15000}),
+        rows:await loadAllEntityRows({entity:staffEntities.JurisdictionProfile,sort:"name",label:"Repository draft source recheck",cacheTtlMs:15000,
+          // Identity + contact only — the draft builder never reads the heavy
+          // documents / research / scan-state payloads.
+          fields:["id","name","state","type","parent_county","duplicate_of","contact_info","permitting_url","website_url"]}),
         hasDuplicate:hasDuplicateRepositoryIdentity,
         toDraft:jurisdictionToDraftPermitLocality,
         allowDuplicate:true,
@@ -518,6 +521,7 @@ function LocalityPickerSession({
           sort: "name",
           label: "Permit locality repository bridge identity",
           cacheTtlMs: 15000,
+          fields: ["id", "name", "state", "jurisdiction_type"],
         }),
         label: `Permit locality draft ${payload.name}`,
       }),apply:locality=>{
