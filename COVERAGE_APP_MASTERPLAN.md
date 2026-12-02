@@ -624,3 +624,80 @@ as the throughput metric.
 ### Order (combined with Phase 7)
 W1 (UI, in progress) â†’ **E10, E1, E2 (researchers first), E4** â†’ E3 â†’ E9 +
 Phase 7 W2 (background safety) â†’ E5â€“E8 â†’ W3 models â†’ W4 polish.
+
+## Phase 9 — throughput + orchestration program (2026-12-02)
+
+Program context: the E1/E2 SQLite migration saved only ~1–2% per researcher.
+Brett directive: memory efficiency is mandatory (no new hardware), no fixed
+quantity caps on any worker type, and the pipeline must not take until
+mid-next-year. Results and landed work:
+
+### Landed
+
+1. **PDF isolation (`8ab5a9790`) — the real memory win.** PDF parsing moved
+   to short-lived child processes. Measured live across 32 researchers:
+   **293 MB ? 198 MB avg per researcher (-32%)**, ~3 GB fleet-wide. Combined
+   with the reserve drop (5?3 GB) the fleet reached 33 concurrent
+   researchers, the most it has ever run. Researchers no longer accumulate
+   pdfjs buffers; the V8 native-crash signature is gone since deploy.
+2. **Extraction-lane starvation fix (`2db404c3d`).** Root cause of the
+   no_quote bottleneck (3.2k offices): regex extraction writes junk
+   nav/title fragments as responsibility_quote — of 55,854 research entries
+   only 18,551 pass the verifier's quote shape. The AI hunt lane (70%
+   success on already-fetched pages) was starved because junk counted as
+   "added" and a one-shot dedup allowed exactly one attempt per page-set
+   ever. Fix: feeding is driven by roles still unproven (verifier's own
+   shape bar), misses earn one retry (cap 2 attempts), extractor writes
+   hit/miss back into the sent record. Extract queue began filling within
+   minutes of deploy (19 ? 31).
+3. **Demand-driven orchestrator (`b589d035a`, `0886e470a`, `f452605eb`).**
+   `scripts/lib/orchestrator.mjs` pure allocator + controller integration.
+   No fixed per-lane caps in orchestrator mode (AI session targets pass
+   `max: Infinity`); memory reserve/commit/budget margins are the resource
+   constraint. Priority: researchers+verifier, then extractor sessions,
+   then auditor sessions. Growth paced one unit per 10s tick; zero-demand
+   lanes retire after 2-minute hold; reallocation respects 10–15 minute
+   unit-age cooldowns. Authority verifier is now multi-instance (atomic
+   whole-locality claims, per-office state shards, instance 0 writes the
+   fleet ledger). Live evidence: targets research=25 verify=5 extract=2
+   audit=7 shifting with demand; singletons (write-flusher, mirror-sync,
+   queue-hygiene, seed-scan, pipe-trigger) deliberately not multiplied.
+4. **Model-variant guard fix (`6b41516a4`).** sessionMatchesRequest ignored
+   flat introspection params — wrong-model/effort/speed sessions would
+   never be flagged. Fixed; 53/53 guard checks pass.
+5. **permitbot rebuild.** The service account was entirely absent from the
+   app's Authorized Users (only Brett's admin row exists) — cause unknown,
+   worth watching. Recreated via Base44 CLI exec with owner credentials,
+   fresh 40-char bcrypt-hashed password in `.permit-creds.json`. Verification
+   resumed; promotions recovered to 14/hour (from 1.71/hr baseline).
+
+### Verification semantics established (data-driven)
+
+- needs_review is NOT a small extreme-case bucket: 1,496/12,704 offices
+  (11.8%) and growing — offices hit the 20-strike limit faster than any
+  recycling exists. The strict verifier is correct to reject junk evidence;
+  do not relax gates.
+- "Fully verified jurisdictions = 12" is technically accurate but
+  misleadingly strict (every office must verify). Office-level numbers are
+  the honest metric (3,054 verified of 12,704).
+- Activity-feed "needs staff verification" wording is wrong — offices enter
+  AI verification, they are not parked for humans.
+
+### In flight / pending
+
+- **Review pipeline + WPF Review page** (subagent c1cd48c3): automatic
+  recycling of needs_review offices carrying failure reasons back into
+  research (cap 2 rounds), genuine-failure queue with full context +
+  machine-generated reason statements, user feedback field routing guidance
+  back to the researcher, /review-queue + /review-feedback endpoints.
+  Includes Activity-section cleanup: plain-language promotion explanation,
+  last-hour rollup, fix the "0 promotions in 24h" mis-mapping (ledger
+  showed 41).
+- **WPF Settings Apply bug**: server /limits endpoint verified working;
+  the app's confirmation dialog is ownerless (can hide behind windows on
+  multi-monitor) and silently resets inputs on failure. Reserve was set to
+  3 GB directly via API. Fix belongs to the every-button audit.
+- **Mass re-drive** of ~792 "exhausted" localities through the fixed
+  research+extract loop once the orchestrator steady-state is observed.
+- seed-scan exits occasionally mid-sweep (suspected collateral of deploy
+  restarts); watch recurrence before treating as a real bug.
