@@ -115,14 +115,7 @@ export default function NewAllInOneEstimate() {
       } catch {}
     }).catch((err) => setError(err?.message || "Customers could not be loaded."));
     loadAllEntityRows({ entity: staffEntities.TaxGroup, sort: null, label: "New Estimate tax groups" }).then((r) => setTaxGroups(r || [])).catch((err) => setError(err?.message || "Tax groups could not be loaded."));
-    // Duplicate detection only reads identity columns — projecting them keeps
-    // the full estimate documents (and their line items) on the server.
-    loadAllEntityRows({
-      entity: staffEntities.AllInOneEstimate,
-      sort: "-created_date",
-      label: "New Estimate duplicate sources",
-      fields: ["id", "deleted", "estimate_number", "client_name", "project_name", "status", "is_template", "created_date", "updated_date"],
-    }).then((r) => setDupSources(r || [])).catch(() => {});
+    loadAllEntityRows({ entity: staffEntities.AllInOneEstimate, sort: "-created_date", label: "New Estimate duplicate sources" }).then((r) => setDupSources(r || [])).catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -454,6 +447,7 @@ export default function NewAllInOneEstimate() {
             saveSiteAsLocation={saveSiteAsLocation}
             onSaveSiteAsLocationChange={setSaveSiteAsLocation}
             essentialsOnly={isGuided}
+            onNext={handleSave}
           />
           <div className="flex justify-end mt-3">
             <button type="button"
