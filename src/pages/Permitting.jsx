@@ -115,6 +115,9 @@ export default function Permitting() {
   const lineItemMutationQueuesRef = useRef(new Map());
   const lineItemMutationCountRef = useRef(0);
   const localityCreateInFlightRef = useRef(new Set());
+  // Helper catalogs (offices, team, task settings) survive the 60s board poll —
+  // reloaded on explicit refresh and every save path, never on the tick.
+  const catalogsRef = useRef({ loaded: false, taskDescs: { permitting: [], all: [] } });
   const workScrollRef = useRef(null);
   const workScrollTopRef = useRef(0);
   const highlightScrolledRef = useRef(false);
