@@ -1,0 +1,124 @@
+{
+  "name": "EstimatorAiRun",
+  "type": "object",
+  "description": "One row per estimator AI gateway call (estimatorDesignAction) \u2014 success, model error, kill-switch block and validation block are all logged. Backend-only: never exposed through staffDataRead/staffEntityWrite allowlists; read server-side for the Settings \u2192 AI Usage view. output_summary is truncated display text, never secrets or raw file bytes.",
+  "properties": {
+    "run_id": {
+      "type": "string",
+      "description": "Server-minted uuid for the run (crypto.randomUUID); rides the response so client-side apply/revise paths can reference the exact logged call."
+    },
+    "user_email": {
+      "type": "string",
+      "description": "Authenticated staff session email (lowercase)."
+    },
+    "user_id": {
+      "type": "string",
+      "description": "AuthorizedEmail row id of the caller."
+    },
+    "action": {
+      "type": "string",
+      "description": "Gateway action name (reference_analysis/next_questions/propose/revise/artwork_extract/photo_estimate/install_scope_write/scope_write/address_lookup/engineering_assist), or the raw rejected action string for blocked_validation rows."
+    },
+    "module_key": {
+      "type": "string",
+      "description": "Canonical estimator module key when one resolved (foundation/channel_letters/vinyl/cnc/laser/metal/brick_stone/maintenance/painting/custom_items/permitting); empty for non-module actions or unresolved input."
+    },
+    "estimate_id": {
+      "type": "string",
+      "description": "AllInOneEstimate id the call was scoped to, when supplied."
+    },
+    "project_id": {
+      "type": "string",
+      "description": "Module project id (e.g. FoundationProject) the call was scoped to, when supplied."
+    },
+    "related_ids": {
+      "type": "object",
+      "additionalProperties": true,
+      "description": "Optional bag of related ids ({opportunity_id, work_order_id, customer_id, line_id, ...}) for cross-surface tracing."
+    },
+    "model": {
+      "type": "string",
+      "description": "Server-pinned requested model preset (ESTIMATOR_AI_MODEL). A requested preset is not proof of the served model (Base44 may remap retired presets); this is the policy pin, per the model policy doc."
+    },
+    "policy_version": {
+      "type": "string",
+      "description": "ESTIMATOR_AI_POLICY_VERSION the call ran under."
+    },
+    "input_chars": {
+      "type": "number",
+      "description": "Character count of the final server-built prompt sent to the model (0 when blocked before prompt construction)."
+    },
+    "file_count": {
+      "type": "number",
+      "description": "Number of file_urls passed to the model."
+    },
+    "used_web_context": {
+      "type": "boolean",
+      "default": false,
+      "description": "True when add_context_from_internet was passed to the model. Never combined with file urls in one call (validation blocks that pairing)."
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "success",
+        "error",
+        "blocked_killswitch",
+        "blocked_validation"
+      ],
+      "description": "success = model returned; error = model invocation failed; blocked_killswitch = estimatorAi kill switch stopped the call before invocation; blocked_validation = request validation stopped the call before invocation."
+    },
+    "error_message": {
+      "type": "string",
+      "description": "Truncated error/detail string for error and blocked rows."
+    },
+    "latency_ms": {
+      "type": "number",
+      "description": "Milliseconds inside the model invocation for success/error rows; total post-auth handling time for blocked rows."
+    },
+    "output_chars": {
+      "type": "number",
+      "description": "Serialized character count of the model output (0 when blocked/failed before output)."
+    },
+    "output_summary": {
+      "type": "string",
+      "description": "First ~4000 chars of the serialized model output for audit display. Truncated; never full fidelity \u2014 re-run or check the client apply path for the authoritative proposal."
+    },
+    "credits_estimated": {
+      "type": "number",
+      "description": "Estimated Base44 credit cost of the call. NULL until calibrated \u2014 no public per-call pricing exists (X0-04d probe unresolved); never a guessed number."
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Server timestamp when the run row was written (the platform created_date also exists; this explicit field survives projection/exports)."
+    }
+  },
+  "required": [
+    "run_id",
+    "action",
+    "status",
+    "created_at"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "__estimatorairun_backend_only__"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "__estimatorairun_backend_only__"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "__estimatorairun_backend_only__"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "__estimatorairun_backend_only__"
+      }
+    }
+  }
+}
