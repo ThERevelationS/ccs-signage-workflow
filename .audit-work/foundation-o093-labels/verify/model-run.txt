@@ -1,2 +1,0 @@
-122/122 model assertions passed
-PASS o093-model

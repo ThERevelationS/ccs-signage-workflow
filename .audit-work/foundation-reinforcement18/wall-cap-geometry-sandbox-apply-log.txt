@@ -1,3 +1,0 @@
-Applied 3 whole-file edits; verify remains required.
-
-exit=0
