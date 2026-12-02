@@ -1,41 +1,12 @@
 // O-082--O-085 -- conversational AI intake: a "Describe your design" text
-// intake that `InvokeLLM` parses into a STRUCTURED foundation/pole draft,
-// shows a proposal preview for operator review, then merges into the
+// intake that the estimator AI gateway parses into a STRUCTURED foundation/pole
+// draft, shows a proposal preview for operator review, then merges into the
 // project on Apply. The parse is an intake proposal only -- the operator
 // reviews every parsed field before it lands; nothing applies silently.
 import { useRef, useState } from "react";
-import { base44 } from "@/api/base44Client";
 import { Cpu, Loader2 } from "lucide-react";
 import { validateFoundationProposal, stripCertification } from "./foundationModuleProposal";
-import { ESTIMATOR_AI_MODEL } from "../../../../base44/shared/estimatorAiModelPolicy.js";
-
-const PARSE_SCHEMA = {
-  type: "object",
-  properties: {
-    items: {
-      type: "array",
-      items: {
-        type: "object",
-        properties: {
-          foundation_type: { type: "string" },
-          quantity: { type: "number" },
-          length_inches: { type: "number" },
-          width_inches: { type: "number" },
-          diameter: { type: "number" },
-          depth_inches: { type: "number" },
-        },
-      },
-    },
-    poles: {
-      type: "array",
-      items: {
-        type: "object",
-        properties: { height_inches: { type: "number" }, description: { type: "string" } },
-      },
-    },
-    notes: { type: "string" },
-  },
-};
+import { estimatorAiErrorMessage, invokeEstimatorAiAction } from "../aiGatewayClient";
 
 const ITEM_TYPES = ["spread_foot", "drilled_pier", "continuous", "pillar"];
 
@@ -110,12 +81,12 @@ export default function FoundationAiIntake({ project, catalog, onApply, disabled
   const [staleBase, setStaleBase] = useState(false);
   const [revisionText, setRevisionText] = useState("");
   // W-019 -- a token invalidates in-flight parse responses: a superseded or
-  // cancelled request can't overwrite a newer proposal. InvokeLLM isn't
+  // cancelled request can't overwrite a newer proposal. The gateway call isn't
   // abortable; the server call completes but its result is discarded.
   const tokenRef = useRef(0);
   const cancel = () => { tokenRef.current += 1; setRunning(false); };
   // W-019 (AI-08) -- request-rate limit: a `parse` call inside the minimum
-  // interval is skipped -- the InvokeLLM call isn't free; a rate limit bounds
+  // interval is skipped -- the gateway call isn't free; a rate limit bounds
   // the request cadence (never a silent drop -- a skip surfaces as an error).
   const lastParseRef = useRef(0);
   const PARSE_MIN_INTERVAL_MS = 2000;
@@ -125,10 +96,12 @@ export default function FoundationAiIntake({ project, catalog, onApply, disabled
   // in-flight draft instead of discarding it. Fresh text (no proposal)
   // parses the whole description.
   const parse = async (revision = null) => {
-    const t = (revision ?? text).trim();
+    // React click handlers pass an event; only a string is a revision.
+    const revisionTextInput = typeof revision === "string" ? revision : null;
+    const t = (revisionTextInput ?? text).trim();
     if (!t || running) return;
     // W-019 (AI-08) -- request-rate limit: a `parse` call inside the minimum
-    // interval is skipped -- the InvokeLLM call isn't free; a skip surfaces
+    // interval is skipped -- the gateway call isn't free; a skip surfaces
     // as an error, never a silent drop.
     const now = Date.now();
     if (now - lastParseRef.current < PARSE_MIN_INTERVAL_MS) {
@@ -140,36 +113,24 @@ export default function FoundationAiIntake({ project, catalog, onApply, disabled
     setRunning(true);
     setError("");
     try {
-      // O-088 (CMP-G11) -- locked items carry `locked: true` in the prior-draft
-      // JSON; the revision prompt tells the LLM to preserve locked rows'
-      // positions/dimensions so a manual placement survives a revision.
-      const prior = revision && proposal ? `Current draft: ${JSON.stringify({ items: proposal.items, poles: proposal.poles })}. Apply this revision, keep unmentioned rows; items with locked:true keep their position/dimensions unchanged: ${t}` : `Description: ${t}`;
-      // O-084 -- the current scene feeds the parse so the LLM can flag where
-      // the description contradicts the design ("says 2 poles but 3 exist").
-      // O-085 -- the real catalog feeds the parse so any assembly proposal
-      // references actual stock names, never invented materials.
-      const stock = catalogNames(catalog).join(", ") || "none loaded";
-      const res = await base44.integrations.Core.InvokeLLM({
-        model: ESTIMATOR_AI_MODEL, // W-024 -- the pinned shared flagship
-        prompt: `Parse this sign-foundation input into a structured draft. Return only the schema fields -- quantities/dimensions as finite inches, foundation_type one of ${ITEM_TYPES.join("/")} (guess "spread_foot" if unstated). Never invent engineering values; omit fields the text does not state. The design currently has ${sceneSummary(project)} -- flag any contradiction between the input and that design in "contradictions" (empty string if none). Available catalog stock: ${stock}. If a complete assembly can be proposed from that stock (concrete + pole + rebar + finish), put it in "suggestions" referencing only real stock names; empty string if none. List up to 4 structured alternatives in "alternatives" ({label, cost_impact, sensitivity}) -- a different stock/assembly choice with a brief cost-impact note and a sensitivity note (what uncertain input most changes its cost); empty array if none. List up to 6 grouped follow-up questions in "follow_ups" (topic + question) for missing facts the design still needs -- sign style/weight, mounting, site constraints, scope; empty array if fully described. ${prior}`,
-        response_json_schema: {
-          type: "object",
-          properties: { ...PARSE_SCHEMA.properties, contradictions: { type: "string" }, suggestions: { type: "string" },
-            alternatives: { type: "array", items: { type: "object", properties: { label: { type: "string" }, cost_impact: { type: "string" }, sensitivity: { type: "string" },
-              // O-117 (CMP-I16) -- numeric sensitivity bound: `sensitivity_pct`
-              // carries the ±% swing on the alternative's cost for the named
-              // uncertain input -- a numeric bound, not just a text note.
-              sensitivity_pct: { type: "number" } } } },
-            follow_ups: { type: "array", items: { type: "object", properties: { topic: { type: "string" }, question: { type: "string" } } } },
-            // O-083 (CMP-G06) -- a `concept_only` flag on the proposal
-            // records whether the draft is a concept (fields still missing)
-            // vs a complete spec -- the concept-only progress carries the
-            // flag to the review so it isn't presented as verified data.
-            concept_only: { type: "boolean" } },
+      // O-084/O-085/O-088 -- scene, catalog and prior-draft context ride as
+      // structured input. The server-owned module_draft prompt performs the
+      // same contradiction/catalog/locked-row reasoning the inline prompt did.
+      const gateway = await invokeEstimatorAiAction({
+        action: "module_draft",
+        module_key: "foundation",
+        input: {
+          text: t,
+          revision: !!revisionTextInput,
+          prior_draft: revisionTextInput && proposal ? { items: proposal.items, poles: proposal.poles } : undefined,
+          scene_summary: sceneSummary(project),
+          catalog_stock: catalogNames(catalog),
         },
+        project_id: typeof project?.id === "string" ? project.id : undefined,
       });
+      const res = gateway?.result;
       if (token !== tokenRef.current) return; // superseded -- discard
-      const parsed = typeof res === "string" ? JSON.parse(res) : res;
+      const parsed = typeof res === "string" ? JSON.parse(res) : (res || {});
       setProposal({
         items: (parsed.items || []).filter(i => i && typeof i === "object").map(i => ({
           foundation_type: ITEM_TYPES.includes(i.foundation_type) ? i.foundation_type : "spread_foot",
@@ -234,9 +195,9 @@ export default function FoundationAiIntake({ project, catalog, onApply, disabled
       });
       // W-019 -- bounded parse history: the committed parse appends to the
       // capped trail (last 10), so the operator sees the revision path.
-      setParseHistory((h) => [...h, { description: t.slice(0, 120), at: Date.now(), revision: !!revision }].slice(-10));
+      setParseHistory((h) => [...h, { description: t.slice(0, 120), at: Date.now(), revision: !!revisionTextInput }].slice(-10));
     } catch (e) {
-      setError(e?.message || "The description could not be parsed.");
+      setError(estimatorAiErrorMessage(e, "The description could not be parsed"));
     } finally {
       setRunning(false);
     }
@@ -317,7 +278,7 @@ export default function FoundationAiIntake({ project, catalog, onApply, disabled
           onChange={(e) => setText(e.target.value)}
           placeholder="e.g. two 4x4x3 spread footings and a 20ft pole"
           className="flex-1 px-2 py-1 text-[11px] border border-gray-200 rounded-sm bg-white" />
-        <button type="button" onClick={parse} disabled={disabled || running || !text.trim()}
+        <button type="button" onClick={() => parse()} disabled={disabled || running || !text.trim()}
           className="h-auto px-2.5 rounded-sm bg-violet-600 text-white text-[11px] font-semibold hover:bg-violet-700 disabled:opacity-50 flex items-center gap-1">
           {running ? <Loader2 className="w-3 h-3 animate-spin" /> : null}Parse
         </button>
