@@ -27,6 +27,7 @@ import { listDevinModels, findModelInFamilies, validateModelSelection } from './
 import { COVERAGE_AREAS, defaultCoverageState, validateCoverageUpdate } from './lib/coverage-areas.mjs';
 import { readEventTail } from './lib/event-tail.mjs';
 import { curateModels, validateCuratedModelSelection } from './lib/model-catalog.mjs';
+import { writeReviewFeedback } from './lib/review-recycling.mjs';
 
 process.stdout.on('error', () => {});
 process.stderr.on('error', () => {});
@@ -1558,6 +1559,23 @@ const server = http.createServer(async (req, res) => {
       const limit = Number.isFinite(parsed) ? Math.max(1, Math.min(500, Math.floor(parsed))) : 200;
       return json(res, 200, readEventTail(EVENTS, limit));
     }
+    // User-facing failed-review queue. Assembly is done in the metrics worker
+    // thread; this endpoint only pages the cached read-model.
+    if (req.method === 'GET' && url.pathname === '/review-queue') {
+      const queue = backgroundMetrics.reviewQueue;
+      if (!queue) return json(res, 503, { error: 'review queue is still assembling', retry_after_ms: 15000 });
+      const parsedLimit = Number(url.searchParams.get('limit') || queue.limit || 200);
+      const parsedOffset = Number(url.searchParams.get('offset') || 0);
+      const limit = Number.isFinite(parsedLimit) ? Math.max(1, Math.min(500, Math.floor(parsedLimit))) : 200;
+      const offset = Number.isFinite(parsedOffset) ? Math.max(0, Math.floor(parsedOffset)) : 0;
+      const items = Array.isArray(queue.items) ? queue.items.slice(offset, offset + limit) : [];
+      return json(res, 200, { ...queue, offset, limit, items });
+    }
+    if (req.method === 'GET' && url.pathname === '/activity-summary') {
+      const summary = backgroundMetrics.activitySummary;
+      if (!summary) return json(res, 503, { error: 'activity summary is still assembling', retry_after_ms: 15000 });
+      return json(res, 200, summary);
+    }
     if (req.method === 'POST' && url.pathname === '/debug/block-loop') {
       if (process.env.PERMIT_DEBUG_BLOCK_LOOP !== '1') return json(res, 404, { error: 'not_found' });
       const ms = Math.max(1000, Math.min(90000, Math.floor(Number(url.searchParams.get('ms')) || 90000)));
@@ -1569,6 +1587,22 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && url.pathname === '/coverage') return json(res, 200, coverageJSON());
     if (req.method === 'POST') {
       const body = await new Promise((r) => { let d = ''; req.on('data', (c) => { d += c; }); req.on('end', () => { try { r(JSON.parse(d || '{}')); } catch { r({}); } }); });
+      // Human guidance for one failed-review office. The verifier ingest pass
+      // turns this inbox row into a fresh proof-guided research boost; writing
+      // the inbox file is deliberately the only work done on the HTTP loop.
+      if (url.pathname === '/review-feedback') {
+        const localityId = String(body.locality_id || '').trim();
+        const officeId = String(body.office_id || '').trim();
+        const officeName = String(body.office_name || '').trim();
+        const text = String(body.text || body.feedback || body.guidance || '').trim();
+        if (!localityId) return json(res, 400, { error: 'locality_id is required' });
+        if (!officeId && !officeName && !body.office_key) return json(res, 400, { error: 'office_id or office_name is required' });
+        if (text.length < 3) return json(res, 400, { error: 'feedback text is required' });
+        if (text.length > 2000) return json(res, 400, { error: 'feedback text must be 2000 characters or fewer' });
+        const rec = writeReviewFeedback({ locality_id: localityId, office_id: officeId || null, office_name: officeName || null, office_key: body.office_key || null, jurisdiction: body.jurisdiction || null, text, source: 'desktop-review' });
+        emit({ stage: 'review_feedback', ok: true, detail: `${officeName || officeId || body.office_key || localityId} — user guidance queued for research` });
+        return json(res, 200, { ok: true, id: rec.id, state: 'queued_for_research', message: 'Sent back to research with your guidance.' });
+      }
       if (url.pathname === '/models/refresh') return json(res, 200, await modelsJSON(true, url.searchParams.get('view') === 'all' ? 'all' : 'curated'));
       if (url.pathname === '/ai-model') {
         const catalog = await listDevinModels();

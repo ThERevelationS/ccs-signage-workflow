@@ -6,6 +6,9 @@ import { parentPort, workerData } from 'node:worker_threads';
 import { promisify } from 'node:util';
 import { buildProcessSnapshot } from './process-snapshot.mjs';
 import { countJsonlLines } from './bounded-files.mjs';
+import { mirrorGet } from './entity-mirror.mjs';
+import { loadOfficeState } from './verify-office-state.mjs';
+import { buildReviewQueue } from './review-queue.mjs';
 
 const execFile = promisify(execFileCb);
 
@@ -123,6 +126,49 @@ function jsonlRatePerHour(text, now = Date.now()) {
   return { per_hour: Math.round((count * 3600e3 / observedMs) * 100) / 100, count, window_ms: observedMs, newest_at: new Date(newest).toISOString(), age_ms: Math.max(0, now - newest) };
 }
 
+
+// One-hour, plain-language operational rollup. It is intentionally derived
+// from bounded local event tails plus the verification ledger — no remote or
+// database work belongs in the controller path.
+export function computeActivitySummary(events, { verification = null, now = Date.now() } = {}) {
+  const cutoff = now - 3600e3;
+  const rows = [];
+  for (const event of events || []) {
+    const stamp = typeof event?.t === 'number' ? event.t : Date.parse(event?.t || event?.at || '');
+    if (!Number.isFinite(stamp) || stamp < cutoff) continue;
+    rows.push({ ...event, stamp });
+  }
+  const countStage = (...stages) => rows.filter((e) => stages.includes(e.stage)).length;
+  const evidenceHits = rows.filter((e) => e.stage === 'gap_target_done' || e.stage === 'office_res_done')
+    .reduce((n, e) => n + (Number(/[+] (\d+) role evidence/.exec(String(e.detail || '').replace('+', '+ '))?.[1]) || (/[+] \d+ role evidence/.test(String(e.detail || '')) ? 1 : 0)), 0);
+  const recycleEvents = rows.filter((e) => e.stage === 'review_recycle_pass');
+  const recycledOffices = recycleEvents.reduce((n, e) => n + (Number(/queued \d+ boost\(s\)\/(\d+) office/.exec(String(e.detail || ''))?.[1]) || 0), 0);
+  const errors = rows.filter((e) => e.ok === false || /error|failed|crash/i.test(String(e.stage || ''))).length;
+  const stageCounts = {};
+  for (const e of rows) if (e.stage) stageCounts[e.stage] = (stageCounts[e.stage] || 0) + 1;
+  return {
+    at: new Date(now).toISOString(),
+    window: 'last_hour',
+    research_attempts: countStage('gap_target_done', 'office_res_done'),
+    usable_evidence_found: evidenceHits,
+    ai_extractions_accepted: countStage('ai_extract_accepted'),
+    offices_verified: Number(verification?.promotions?.last_hour) || 0,
+    promotions_last_24h: Number(verification?.promotions?.last_24h) || 0,
+    items_recycled: recycledOffices,
+    items_recycling_now: Number(verification?.offices?.recycling) || 0,
+    items_held_current: Number(verification?.offices?.needs_review) || 0,
+    review_failed_current: Number(verification?.offices?.review_failed) || 0,
+    worker_actions: countStage('guard', 'orchestrator', 'worker_spawn', 'worker_exit', 'worker_rss_restart'),
+    errors,
+    event_count: rows.length,
+    top_stages: Object.fromEntries(Object.entries(stageCounts).sort((a, b) => b[1] - a[1]).slice(0, 10)),
+    explanations: {
+      promotions: 'A promotion means an office advanced to VERIFIED after official-source evidence and quote checks passed — it was proven correct, not merely found.',
+      recycling: 'Recycled items were sent back to research with the exact reasons prior verification failed.',
+    },
+  };
+}
+
 async function readProcessTable() {
   const command = "$ErrorActionPreference='Stop'; Get-WmiObject Win32_Process | Select-Object ProcessId,ParentProcessId,Name,ExecutablePath,CommandLine,@{Name='CreationDate';Expression={if($_.CreationDate){[System.Management.ManagementDateTimeConverter]::ToDateTime($_.CreationDate).ToUniversalTime().ToString('o')}else{$null}}},WorkingSetSize,PrivatePageCount,KernelModeTime,UserModeTime | ConvertTo-Json -Compress -Depth 2";
   const { stdout } = await execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', command], {
@@ -150,7 +196,7 @@ if (parentPort) {
     modelCache: path.join(auditDir, 'devin-models.json'),
     targets: path.join(auditDir, 'research-targets.json'),
   };
-  const state = { signatures: {}, refreshAt: 0, metrics: { at: 0, coverageCounts: {}, auditCoverage: { done: 0, total: 0 }, heartbeats: {}, sessionHeartbeats: [], rssByPid: [], processes: [], processTotals: {}, processesAt: 0, tailEvents: [], aiAuditReverts: [], pendingResearchBoost: 0, pipelineDemand: null } };
+  const state = { signatures: {}, refreshAt: 0, localityRows: [], reviewQueueAt: 0, metrics: { at: 0, coverageCounts: {}, auditCoverage: { done: 0, total: 0 }, heartbeats: {}, sessionHeartbeats: [], rssByPid: [], processes: [], processTotals: {}, processesAt: 0, tailEvents: [], aiAuditReverts: [], pendingResearchBoost: 0, pipelineDemand: null, reviewQueue: null } };
   let previousProcessCpu = new Map();
   let researchRateCache = { at: 0, signature: '', value: null };
   let running = false;
@@ -165,6 +211,18 @@ if (parentPort) {
         state.signatures.localities = mirrorSignature;
         const raw = readFileSync(mirrorFile, 'utf8');
         const rows = JSON.parse(raw).rows || [];
+        // Retain only the fields the review read-model needs. The full mirror
+        // object graph is large; caching this slim shape avoids re-parsing it
+        // every second without keeping the heavyweight entity rows alive.
+        state.localityRows = rows.map((loc) => ({
+          id: loc.id, name: loc.name, state: loc.state, county_name: loc.county_name, parent_county_name: loc.parent_county_name,
+          jurisdiction_type: loc.jurisdiction_type, duplicate_of: loc.duplicate_of, jurisdiction_profile_id: loc.jurisdiction_profile_id,
+          offices: (Array.isArray(loc.offices) ? loc.offices : []).map((o) => ({
+            id: o.id, name: o.name, authority_roles: o.authority_roles, authority_verification_status: o.authority_verification_status,
+            contact_phone: o.contact_phone, contact_email: o.contact_email, address: o.address, website_url: o.website_url,
+            permitting_url: o.permitting_url, unproven_roles: o.unproven_roles, auto_verification_gaps: o.auto_verification_gaps,
+          })),
+        }));
         const counts = computeLocalityMetrics(rows);
         metrics.coverageCounts = counts.counts;
         metrics.mirrorVerification = counts.verification;
@@ -221,6 +279,34 @@ if (parentPort) {
         state.signatures.boost = boostSignature;
         const done = new Set(readTail(doneFile, 4 * 1024 * 1024).split('\n').filter(Boolean).flatMap((line) => { try { return [JSON.parse(line).bid]; } catch { return []; } }));
         metrics.pendingResearchBoost = readTail(boostFile, 8 * 1024 * 1024).split('\n').filter(Boolean).flatMap((line) => { try { return [JSON.parse(line)]; } catch { return []; } }).filter((item) => item.bid && !done.has(item.bid)).length;
+      }
+
+
+      // Cached user-facing review queue. Assembly happens in this worker
+      // thread (never the HTTP event loop) and at most every 15 seconds. The
+      // office-state reader itself incrementally scans shard mtimes, so the
+      // common case is cheap even with thousands of per-office state files.
+      if (!metrics.reviewQueue || Date.now() - state.reviewQueueAt >= 15000) {
+        try {
+          const profileForLocality = (loc) => {
+            const id = loc?.jurisdiction_profile_id;
+            if (!id) return null;
+            const stateName = String(loc.state || '').toUpperCase() === 'KY' ? 'profiles-ky.slim' : 'profiles-oh.slim';
+            return mirrorGet(stateName, id) || mirrorGet(String(loc.state || '').toUpperCase() === 'KY' ? 'profiles-oh.slim' : 'profiles-ky.slim', id);
+          };
+          metrics.reviewQueue = buildReviewQueue({
+            localities: state.localityRows,
+            officeState: loadOfficeState().offices || {},
+            profileForLocality,
+            adjudication: readJson(path.join(auditDir, 'adjudication-state.json'), { offices: {} })?.offices || {},
+            limit: 500,
+          });
+          const eventRows = readTail(eventsFile, 2 * 1024 * 1024).split('\n').filter(Boolean).flatMap((line) => { try { return [JSON.parse(line)]; } catch { return []; } });
+          metrics.activitySummary = computeActivitySummary(eventRows, { verification: metrics.verificationProgress });
+          state.reviewQueueAt = Date.now();
+        } catch (error) {
+          metrics.reviewQueue = { ...(metrics.reviewQueue || {}), at: new Date().toISOString(), error: String(error?.message || error), items: metrics.reviewQueue?.items || [], total: metrics.reviewQueue?.total || 0 };
+        }
       }
 
       // Local-only demand probes. The controller uses these as scaling signals;
