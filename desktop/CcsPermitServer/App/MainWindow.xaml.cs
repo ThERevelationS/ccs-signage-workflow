@@ -111,63 +111,161 @@ public partial class MainWindow : Window
 
     private void BuildOverview()
     {
+        OverviewPanel.Children.Clear();
         _overviewCards.Clear();
-        var activity = Card();
-        ActivityCard = activity;
-        activity.Children.Add(Heading("What's happening now"));
-        ActivitySummaryText = Muted("");
-        ActivitySummaryText.Margin = new Thickness(0, 0, 0, 8);
-        activity.Children.Add(ActivitySummaryText);
-        ActivityBubbles = new WrapPanel();
-        activity.Children.Add(ActivityBubbles);
-        activity.Children.Add(new TextBlock { Text = "Latest actions", Foreground = DimBrush(), FontWeight = FontWeights.SemiBold, FontSize = 12, Margin = new Thickness(0, 10, 0, 4) });
-        ActivityFeedPanel = new StackPanel();
-        activity.Children.Add(ActivityFeedPanel);
-        OverviewPanel.Children.Add(activity);
 
-        var controls = Card();
-        var actions = new WrapPanel();
-        AddAction(actions, "Start", async () => await RunActionAsync(_api.StartAsync));
-        AddAction(actions, "Pause", async () => await RunActionAsync(_api.PauseAsync));
-        AddAction(actions, "Resume", async () => await RunActionAsync(_api.ResumeAsync));
-        AddAction(actions, "Stop workers", async () => await RunActionAsync(_api.StopAsync));
-        AddAction(actions, "Restart server", RequestServerRestart);
-        var verification = new CheckBox { Content = "Verification mode", Margin = new Thickness(12, 9, 4, 4), VerticalAlignment = VerticalAlignment.Center };
+        var root = new Grid();
+        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1.34, GridUnitType.Star) });
+        root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(0.86, GridUnitType.Star) });
+        OverviewPanel.Children.Add(root);
+
+        // Command strip: state, the four numbers Brett scans most often, and
+        // fleet controls. It is intentionally compact because everything below
+        // must share the same non-scrolling surface.
+        var command = DashboardCard(out var commandContent, new Thickness(4, 2, 4, 6));
+        commandContent.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(168) });
+        commandContent.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        commandContent.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(246) });
+        CommandStateColumn = commandContent.ColumnDefinitions[0];
+        CommandControlsColumn = commandContent.ColumnDefinitions[2];
+
+        var statePanel = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };
+        FleetStateText = new TextBlock { Text = "Connecting…", FontSize = 21, FontWeight = FontWeights.Bold, TextTrimming = TextTrimming.CharacterEllipsis };
+        statePanel.Children.Add(FleetStateText);
+        FleetStateDetailText = Muted("Waiting for controller");
+        FleetStateDetailText.FontSize = 11;
+        FleetStateDetailText.TextWrapping = TextWrapping.NoWrap;
+        FleetStateDetailText.TextTrimming = TextTrimming.CharacterEllipsis;
+        statePanel.Children.Add(FleetStateDetailText);
+        var verification = new CheckBox { Content = "Verification mode", Margin = new Thickness(0, 5, 0, 0), VerticalAlignment = VerticalAlignment.Center };
         verification.Checked += VerificationChecked;
         verification.Unchecked += VerificationUnchecked;
-        actions.Children.Add(verification);
-        controls.Children.Add(actions);
-        OverviewPanel.Children.Add(controls);
-        _overviewCards.Add(controls);
+        statePanel.Children.Add(verification);
+        Grid.SetColumn(statePanel, 0);
+        commandContent.Children.Add(statePanel);
         VerificationToggle = verification;
 
-        var memory = Card();
-        memory.Children.Add(Heading("Memory"));
-        memory.Children.Add(new TextBlock { Text = "Available memory", Foreground = DimBrush(), Margin = new Thickness(0, 3, 0, 0) });
-        AvailableBar = new ProgressBar { Height = 18, Maximum = 32, Margin = new Thickness(0, 5, 0, 8) };
-        memory.Children.Add(AvailableBar);
-        AvailableText = Muted("");
-        memory.Children.Add(AvailableText);
-        memory.Children.Add(new TextBlock { Text = "Commit headroom", Foreground = DimBrush(), Margin = new Thickness(0, 10, 0, 0) });
-        CommitBar = new ProgressBar { Height = 18, Maximum = 32, Margin = new Thickness(0, 5, 0, 8) };
-        memory.Children.Add(CommitBar);
-        CommitText = Muted("");
-        memory.Children.Add(CommitText);
-        memory.Children.Add(Heading("Available memory · last 30 minutes"));
-        Sparkline = new Canvas { Height = 85, Margin = new Thickness(0, 2, 0, 4) };
-        SparklineLine = new Shapes.Polyline { Stroke = AccentBrush(), StrokeThickness = 2 };
-        Sparkline.Children.Add(SparklineLine);
-        memory.Children.Add(Sparkline);
-        OverviewPanel.Children.Add(memory);
-        _overviewCards.Add(memory);
+        var stats = new UniformGrid { Columns = 4, Rows = 1, VerticalAlignment = VerticalAlignment.Center };
+        ResearchRateTile = CreateOverviewTile("Research / hr", "Research outcomes completed in the rolling last 60 minutes.");
+        VerifiedRateTile = CreateOverviewTile("Verified / hr", "Offices promoted to VERIFIED in the rolling last 60 minutes.");
+        FleetMemoryTile = CreateOverviewTile("Fleet memory", "Memory used by the permit fleet compared with its live budget.");
+        FreeMemoryTile = CreateOverviewTile("Windows available", "Windows-available memory. The fleet is slowed before this reaches the reserve floor.");
+        foreach (var tile in new[] { ResearchRateTile, VerifiedRateTile, FleetMemoryTile, FreeMemoryTile }) stats.Children.Add(tile.Root);
+        Grid.SetColumn(stats, 1);
+        commandContent.Children.Add(stats);
 
-        var progress = Card();
-        progress.Children.Add(Heading("Verification progress"));
-        progress.Children.Add(Muted("A promotion means an office advanced to VERIFIED after official-source evidence and quote checks passed — proven correct, not just found."));
-        ProgressText = new TextBlock { FontSize = 15, Margin = new Thickness(0, 4, 0, 2) };
-        progress.Children.Add(ProgressText);
-        OverviewPanel.Children.Add(progress);
-        _overviewCards.Add(progress);
+        var controls = new UniformGrid { Columns = 3, Rows = 2, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0) };
+        AddCompactAction(controls, "Start", async () => await RunActionAsync(_api.StartAsync));
+        AddCompactAction(controls, "Pause", async () => await RunActionAsync(_api.PauseAsync));
+        AddCompactAction(controls, "Resume", async () => await RunActionAsync(_api.ResumeAsync));
+        AddCompactAction(controls, "Stop", async () => await RunActionAsync(_api.StopAsync));
+        AddCompactAction(controls, "Restart", RequestServerRestart);
+        Grid.SetColumn(controls, 2);
+        commandContent.Children.Add(controls);
+        Grid.SetRow(command, 0);
+        root.Children.Add(command);
+
+        var middle = new Grid();
+        middle.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.36, GridUnitType.Star) });
+        middle.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        Grid.SetRow(middle, 1);
+        root.Children.Add(middle);
+
+        var throughput = DashboardCard(out var throughputContent, new Thickness(4, 6, 4, 6));
+        throughputContent.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        throughputContent.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        throughputContent.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+        var throughputHeader = new DockPanel();
+        ThroughputSummaryText = Muted("Waiting for activity…");
+        ThroughputSummaryText.TextWrapping = TextWrapping.NoWrap;
+        ThroughputSummaryText.TextTrimming = TextTrimming.CharacterEllipsis;
+        ThroughputSummaryText.Margin = new Thickness(10, 4, 0, 0);
+        DockPanel.SetDock(ThroughputSummaryText, Dock.Right);
+        throughputHeader.Children.Add(ThroughputSummaryText);
+        throughputHeader.Children.Add(Heading("Completed work · last hour"));
+        throughputContent.Children.Add(throughputHeader);
+        var throughputNote = Muted("Minute-by-minute completions. Each lane has its own scale so small but important verification wins are not flattened by high-volume research.");
+        throughputNote.FontSize = 11;
+        throughputNote.Margin = new Thickness(0, 0, 0, 5);
+        Grid.SetRow(throughputNote, 1);
+        throughputContent.Children.Add(throughputNote);
+        ThroughputNoteText = throughputNote;
+        ThroughputChart = new ThroughputChartControl();
+        Grid.SetRow(ThroughputChart, 2);
+        throughputContent.Children.Add(ThroughputChart);
+        Grid.SetColumn(throughput, 0);
+        middle.Children.Add(throughput);
+
+        var memory = DashboardCard(out var memoryContent, new Thickness(4, 6, 4, 6));
+        memoryContent.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        memoryContent.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        memoryContent.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        memoryContent.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+        memoryContent.Children.Add(Heading("Memory pressure · 30 minutes"));
+        MemoryNowText = new TextBlock { FontSize = 15, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 2) };
+        Grid.SetRow(MemoryNowText, 1);
+        memoryContent.Children.Add(MemoryNowText);
+        MemoryDetailText = Muted("Waiting for memory telemetry…");
+        MemoryDetailText.FontSize = 11;
+        MemoryDetailText.Margin = new Thickness(0, 0, 0, 5);
+        Grid.SetRow(MemoryDetailText, 2);
+        memoryContent.Children.Add(MemoryDetailText);
+        MemoryChart = new MemoryChartControl();
+        Grid.SetRow(MemoryChart, 3);
+        memoryContent.Children.Add(MemoryChart);
+        Grid.SetColumn(memory, 1);
+        middle.Children.Add(memory);
+
+        var bottom = new Grid();
+        bottom.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.28, GridUnitType.Star) });
+        bottom.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        Grid.SetRow(bottom, 2);
+        root.Children.Add(bottom);
+
+        var fleet = DashboardCard(out var fleetContent, new Thickness(4, 6, 4, 4));
+        fleetContent.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        fleetContent.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        fleetContent.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+        fleetContent.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        fleetContent.Children.Add(Heading("Fleet right now"));
+        ActivitySummaryText = Muted("Waiting for workers…");
+        ActivitySummaryText.FontSize = 11;
+        Grid.SetRow(ActivitySummaryText, 1);
+        fleetContent.Children.Add(ActivitySummaryText);
+        ActivityBubbles = new WrapPanel { Margin = new Thickness(0, 3, 0, 0) };
+        Grid.SetRow(ActivityBubbles, 2);
+        fleetContent.Children.Add(ActivityBubbles);
+        BubbleOverflowText = Muted("Full per-worker detail is on the Workers tab.");
+        BubbleOverflowText.FontSize = 10.5;
+        BubbleOverflowText.Margin = new Thickness(2, 2, 0, 0);
+        Grid.SetRow(BubbleOverflowText, 3);
+        fleetContent.Children.Add(BubbleOverflowText);
+        Grid.SetColumn(fleet, 0);
+        bottom.Children.Add(fleet);
+
+        var progress = DashboardCard(out var progressContent, new Thickness(4, 6, 4, 4));
+        progressContent.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        progressContent.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        progressContent.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+        progressContent.Children.Add(Heading("Verification progress"));
+        var verificationStats = new UniformGrid { Columns = 2, Rows = 2 };
+        OfficesVerifiedTile = CreateOverviewTile("Offices verified", "Verified offices out of all known offices.");
+        NeedsVerificationTile = CreateOverviewTile("Need verification", "Offices still waiting for evidence and checks.");
+        Promotions24Tile = CreateOverviewTile("Promotions · 24h", "Offices promoted to VERIFIED in the last 24 hours.");
+        EtaTile = CreateOverviewTile("Rough ETA", "Very rough hours remaining at the recent promotion rate.");
+        foreach (var tile in new[] { OfficesVerifiedTile, NeedsVerificationTile, Promotions24Tile, EtaTile }) verificationStats.Children.Add(tile.Root);
+        Grid.SetRow(verificationStats, 1);
+        progressContent.Children.Add(verificationStats);
+        ProgressText = Muted("A promotion means an office advanced to VERIFIED after official-source evidence and quote checks passed — proven correct, not just found.");
+        ProgressText.FontSize = 11;
+        ProgressText.Margin = new Thickness(1, 5, 0, 0);
+        ProgressText.VerticalAlignment = VerticalAlignment.Bottom;
+        Grid.SetRow(ProgressText, 2);
+        progressContent.Children.Add(ProgressText);
+        Grid.SetColumn(progress, 1);
+        bottom.Children.Add(progress);
+
         UpdateResponsiveLayout();
     }
 
@@ -188,19 +286,29 @@ public partial class MainWindow : Window
     }
 
     private CheckBox? VerificationToggle { get; set; }
-    private CardBorder? ActivityCard { get; set; }
     private TextBlock? ActivitySummaryText { get; set; }
     private WrapPanel? ActivityBubbles { get; set; }
-    private StackPanel? ActivityFeedPanel { get; set; }
+    private TextBlock? BubbleOverflowText { get; set; }
     private readonly Dictionary<string, WorkerBubble> _bubbles = new(StringComparer.OrdinalIgnoreCase);
-    private EventsResponse? _overviewEvents;
-    private ProgressBar? AvailableBar { get; set; }
-    private ProgressBar? CommitBar { get; set; }
-    private TextBlock? AvailableText { get; set; }
-    private TextBlock? CommitText { get; set; }
     private TextBlock? ProgressText { get; set; }
-    private Canvas? Sparkline { get; set; }
-    private Shapes.Polyline? SparklineLine { get; set; }
+    private TextBlock? FleetStateText { get; set; }
+    private TextBlock? FleetStateDetailText { get; set; }
+    private TextBlock? ThroughputSummaryText { get; set; }
+    private TextBlock? ThroughputNoteText { get; set; }
+    private TextBlock? MemoryNowText { get; set; }
+    private TextBlock? MemoryDetailText { get; set; }
+    private ThroughputChartControl? ThroughputChart { get; set; }
+    private MemoryChartControl? MemoryChart { get; set; }
+    private ColumnDefinition? CommandStateColumn { get; set; }
+    private ColumnDefinition? CommandControlsColumn { get; set; }
+    private OverviewStatTile? ResearchRateTile { get; set; }
+    private OverviewStatTile? VerifiedRateTile { get; set; }
+    private OverviewStatTile? FleetMemoryTile { get; set; }
+    private OverviewStatTile? FreeMemoryTile { get; set; }
+    private OverviewStatTile? OfficesVerifiedTile { get; set; }
+    private OverviewStatTile? NeedsVerificationTile { get; set; }
+    private OverviewStatTile? Promotions24Tile { get; set; }
+    private OverviewStatTile? EtaTile { get; set; }
 
     private void BuildWorkers()
     {
@@ -1204,63 +1312,26 @@ public partial class MainWindow : Window
     private async Task RefreshOverviewEventsAsync()
     {
         if (!_online) return;
+        var haveSeries = false;
         try
         {
-            _overviewEvents = await _api.GetEventsAsync(40);
-            RenderActivityFeed();
+            _activitySeries = await _api.GetActivitySeriesAsync();
+            haveSeries = true;
         }
-        catch (Exception ex) { FooterText.Text = $"Activity feed unavailable: {ex.Message}"; }
-    }
-
-    private void RenderActivityFeed()
-    {
-        if (ActivityFeedPanel is null) return;
-        var now = DateTimeOffset.UtcNow;
-        var rows = (_overviewEvents?.Events ?? [])
-            .Where(e => !string.IsNullOrWhiteSpace(e.Detail))
-            .OrderByDescending(e => EventTimes.EventTime(e.T) ?? DateTimeOffset.MinValue)
-            .Take(12);
-        ActivityFeedPanel.Children.Clear();
-        foreach (var e in rows)
+        catch
         {
-            var accent = e.Ok == true ? HealthyBrush() : e.Ok == false ? DangerBrush() : LineBrush();
-            var inner = new Grid();
-            inner.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(3) });
-            inner.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            inner.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            inner.Children.Add(new Border { Background = accent, CornerRadius = new CornerRadius(2), Margin = new Thickness(0, 0, 8, 0) });
-            var text = new TextBlock
-            {
-                Text = $"{FriendlyWorkerName(e.Worker)} — {e.Detail}",
-                Foreground = SecondaryBrush(),
-                FontSize = 12,
-                TextTrimming = TextTrimming.CharacterEllipsis,
-                VerticalAlignment = VerticalAlignment.Center,
-                ToolTip = e.Detail,
-            };
-            Grid.SetColumn(text, 1);
-            inner.Children.Add(text);
-            var age = new TextBlock
-            {
-                Text = AgeText(EventTimes.EventTime(e.T), now),
-                Foreground = DimBrush(),
-                FontSize = 11,
-                Margin = new Thickness(8, 0, 0, 0),
-                VerticalAlignment = VerticalAlignment.Center,
-            };
-            Grid.SetColumn(age, 2);
-            inner.Children.Add(age);
-            ActivityFeedPanel.Children.Add(new Border
-            {
-                Background = PanelRaisedBrush(),
-                BorderBrush = LineBrush(),
-                BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(8),
-                Padding = new Thickness(10, 5, 10, 5),
-                Margin = new Thickness(0, 2, 0, 2),
-                Child = inner,
-            });
+            _activitySeries = null;
         }
+        // Older controllers have the rollup but not the minute series. Keep the
+        // headline tiles useful in that mixed-version state; the chart itself
+        // shows its waiting message until the new endpoint is present.
+        if (!haveSeries)
+        {
+            try { _activitySummary = await _api.GetActivitySummaryAsync(); } catch { }
+        }
+        if (ThroughputChart is not null)
+            ThroughputChart.Buckets = _activitySeries?.Buckets ?? Array.Empty<ActivitySeriesBucket>();
+        UpdateOverviewMetrics();
     }
 
     private void RenderActivityBubbles()
@@ -1298,6 +1369,19 @@ public partial class MainWindow : Window
             wanted.Add(("#waiting", SummaryBubble("#waiting", $"{waiting.Length} {(waiting.All(w => w.Name.StartsWith("local-res-", StringComparison.OrdinalIgnoreCase)) ? "researchers" : "workers")} waiting for memory")));
         if (finished.Length > 0)
             wanted.Add(("#finished", SummaryBubble("#finished", $"{finished.Length} finished/stopped")));
+
+        // The Overview is a fixed-size dashboard, not the full worker table.
+        // Keep only the highest-priority live bubbles here; the complete fleet
+        // remains one click away on the Workers tab.
+        var bubbleLimit = ActualHeight < 680 || ActualWidth < 980 ? 2 : 4;
+        var hiddenCount = Math.Max(0, wanted.Count - bubbleLimit);
+        wanted = wanted.Take(bubbleLimit).ToList();
+        if (BubbleOverflowText is not null)
+        {
+            BubbleOverflowText.Text = hiddenCount > 0
+                ? $"+{hiddenCount} more live workers/groups — full detail on the Workers tab"
+                : "Full per-worker detail is on the Workers tab.";
+        }
 
         var wantedKeys = wanted.Select(item => item.Key).ToArray();
         var wantedSet = wantedKeys.ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -1434,7 +1518,7 @@ public partial class MainWindow : Window
                 FontSize = 12,
                 TextWrapping = TextWrapping.Wrap,
                 TextTrimming = TextTrimming.CharacterEllipsis,
-                MaxHeight = 34,
+                MaxHeight = 30,
             };
             var header = new DockPanel();
             DockPanel.SetDock(_age, Dock.Right);
@@ -1447,9 +1531,9 @@ public partial class MainWindow : Window
             Root = new Border
             {
                 CornerRadius = new CornerRadius(14),
-                Padding = new Thickness(12, 8, 12, 8),
-                Width = 270,
-                Margin = new Thickness(5),
+                Padding = new Thickness(10, 6, 10, 6),
+                Width = 212,
+                Margin = new Thickness(4),
                 Background = PanelRaisedBrush(),
                 BorderBrush = _borderBrush,
                 BorderThickness = new Thickness(1),
@@ -1505,38 +1589,98 @@ public partial class MainWindow : Window
     private void RenderOverview()
     {
         if (_status is null) return;
-        var memory = _status.Memory;
-        var total = Math.Max(1, memory?.TotalGb ?? 32);
-        AvailableBar!.Maximum = total;
-        AvailableBar.Value = Math.Clamp(memory?.AvailableGb ?? 0, 0, total);
-        AvailableText!.Text = $"{memory?.AvailableGb ?? 0:0.0} GB available of {total:0.0} GB";
-        CommitBar!.Maximum = total;
-        CommitBar.Value = Math.Clamp(memory?.CommitHeadroomGb ?? 0, 0, total);
-        CommitText!.Text = $"{memory?.CommitHeadroomGb ?? 0:0.0} GB commit headroom · {memory?.CommitUsedGb ?? 0:0.0} / {memory?.CommitLimitGb ?? 0:0.0} GB committed";
-        DrawSparkline(memory?.History ?? []);
+        UpdateOverviewMetrics();
+
         var vp = _status.VerificationProgress;
-        ProgressText!.Text = vp is null
-            ? "Verification progress is not available yet."
-            : $"{vp.Jurisdictions?.AllVerified ?? 0:N0} fully verified · {vp.Jurisdictions?.SomeVerified ?? 0:N0} partly verified · {vp.Jurisdictions?.NoneVerified ?? 0:N0} not verified · {vp.Jurisdictions?.NoOffices ?? 0:N0} no offices\n" +
-              $"{vp.Offices?.StaffVerified ?? 0:N0} of {vp.Offices?.Total ?? 0:N0} offices verified · {vp.Offices?.NeedsVerification ?? 0:N0} need verification · {vp.Promotions?.Last24h ?? 0:N0} promotions in 24h · ETA {vp.Eta?.Hours ?? 0:N0} h";
+        var officeTotal = vp?.Offices?.Total ?? 0;
+        var officesVerified = vp?.Offices?.StaffVerified ?? 0;
+        var needsVerification = (vp?.Offices?.NeedsVerification ?? 0) + (vp?.Offices?.NeedsRecheck ?? 0);
+        OfficesVerifiedTile?.Set($"{officesVerified:N0}/{officeTotal:N0}", officesVerified > 0 ? HealthyBrush() : SecondaryBrush());
+        NeedsVerificationTile?.Set(needsVerification.ToString("N0"), needsVerification > 0 ? WarnBrush() : HealthyBrush());
+        Promotions24Tile?.Set((vp?.Promotions?.Last24h ?? 0).ToString("N0"), (vp?.Promotions?.Last24h ?? 0) > 0 ? HealthyBrush() : SecondaryBrush());
+        EtaTile?.Set(vp?.Eta?.Hours is double eta && eta > 0 ? $"{eta:0} h" : "—", SecondaryBrush());
+        if (ProgressText is not null)
+        {
+            ProgressText.Text = vp is null
+                ? "Verification progress is not available yet. A promotion means an office advanced to VERIFIED after official-source evidence and quote checks passed."
+                : $"{vp.Jurisdictions?.AllVerified ?? 0:N0} fully verified jurisdictions · {vp.Jurisdictions?.SomeVerified ?? 0:N0} partly verified. A promotion means proven correct, not just found.";
+        }
         RenderActivityBubbles();
     }
 
-    private void DrawSparkline(MemoryHistory[] history)
+    private void UpdateOverviewMetrics()
     {
-        SparklineLine!.Points.Clear();
-        var points = history.Where(h => h.T > DateTimeOffset.UtcNow.AddMinutes(-30).ToUnixTimeMilliseconds() && h.AvailableGb.HasValue).ToArray();
-        if (points.Length < 2) return;
-        var width = Math.Max(10, Sparkline!.ActualWidth);
-        var height = Math.Max(10, Sparkline.ActualHeight);
-        var values = points.Select(p => p.AvailableGb!.Value).ToArray();
-        var min = Math.Min(0, values.Min());
-        var max = Math.Max(1, values.Max());
-        for (var i = 0; i < points.Length; i++)
+        if (_status is null) return;
+        var memory = _status.Memory;
+        var limits = _status.Limits;
+        var state = _status.State ?? "Unknown";
+        if (FleetStateText is not null)
         {
-            var x = (width - 4) * i / (points.Length - 1) + 2;
-            var y = height - 4 - (height - 8) * (values[i] - min) / Math.Max(1, max - min);
-            SparklineLine!.Points.Add(new Point(x, y));
+            FleetStateText.Text = state;
+            FleetStateText.Foreground = state switch
+            {
+                "running" => HealthyBrush(),
+                "paused" => WarnBrush(),
+                "stopped" => DangerBrush(),
+                _ => PausedBrush(),
+            };
+        }
+        if (FleetStateDetailText is not null)
+        {
+            var liveWorkers = (_status.Workers ?? []).Count(worker => worker.Alive);
+            FleetStateDetailText.Text = $"{liveWorkers} live workers · guard L{_status.Guard?.Level ?? 0} · {_status.AiModelName ?? _status.AiModel}";
+        }
+
+        var totals = _activitySeries?.Totals;
+        var research = totals?.ResearchOutcomes ?? _activitySummary?.ResearchAttempts ?? 0;
+        var verified = totals?.OfficesVerified ?? _activitySummary?.OfficesVerified ?? 0;
+        ResearchRateTile?.Set(research.ToString("N0"), research > 0 ? HealthyBrush() : SecondaryBrush());
+        VerifiedRateTile?.Set(verified.ToString("N0"), verified > 0 ? HealthyBrush() : SecondaryBrush());
+
+        var fleet = memory?.FleetRssGb ?? 0;
+        var budget = limits?.FleetBudgetGb ?? 0;
+        var free = memory?.AvailableGb ?? 0;
+        var reserve = limits?.ReserveGb ?? 0;
+        var totalRam = memory?.TotalGb ?? 0;
+        var fleetBrush = budget > 0 && fleet >= budget ? DangerBrush() : budget > 0 && fleet >= budget * 0.85 ? WarnBrush() : HealthyBrush();
+        var freeBrush = reserve > 0 && free < reserve ? DangerBrush() : reserve > 0 && free < reserve + 1 ? WarnBrush() : HealthyBrush();
+        FleetMemoryTile?.Set(budget > 0 ? $"{fleet:0.#}/{budget:0.#} GB" : $"{fleet:0.#} GB", fleetBrush);
+        FreeMemoryTile?.Set($"{free:0.0} GB", freeBrush);
+
+        if (MemoryNowText is not null)
+        {
+            MemoryNowText.Text = budget > 0
+                ? $"Fleet {fleet:0.#}/{budget:0.#} GB · Windows free {free:0.#} GB · floor {reserve:0.#} GB"
+                : $"Fleet {fleet:0.#} GB · Windows free {free:0.#} GB · floor {reserve:0.#} GB";
+            MemoryNowText.Foreground = freeBrush == DangerBrush() || fleetBrush == DangerBrush() ? DangerBrush()
+                : freeBrush == WarnBrush() || fleetBrush == WarnBrush() ? WarnBrush()
+                : SecondaryBrush();
+        }
+        if (MemoryDetailText is not null)
+        {
+            var fleetHeadroom = budget > 0 ? budget - fleet : 0;
+            var aboveReserve = free - reserve;
+            MemoryDetailText.Text = $"{fleetHeadroom:0.0} GB fleet headroom · {aboveReserve:0.0} GB above floor · commit headroom {memory?.CommitHeadroomGb ?? 0:0.0} GB · total RAM {totalRam:0.0} GB";
+        }
+        if (MemoryChart is not null)
+        {
+            MemoryChart.History = memory?.History ?? Array.Empty<MemoryHistory>();
+            MemoryChart.ReserveGb = reserve;
+            MemoryChart.FleetBudgetGb = budget;
+            MemoryChart.TotalGb = totalRam;
+        }
+
+        if (ThroughputSummaryText is not null)
+        {
+            if (totals is not null)
+            {
+                ThroughputSummaryText.Text = $"last hour: {totals.ResearchOutcomes ?? 0:N0} research · {totals.OfficesVerified ?? 0:N0} verified · {totals.AiExtractionsAccepted ?? 0:N0} AI · {totals.RecyclingSettled ?? 0:N0} recycling";
+            }
+            else if (_activitySummary is not null)
+            {
+                ThroughputSummaryText.Text = $"last hour: {_activitySummary.ResearchAttempts ?? 0:N0} research · {_activitySummary.OfficesVerified ?? 0:N0} verified · {_activitySummary.AiExtractionsAccepted ?? 0:N0} AI · {_activitySummary.ItemsRecycled ?? 0:N0} recycled";
+            }
+            else ThroughputSummaryText.Text = "Waiting for activity…";
         }
     }
 
@@ -1668,11 +1812,18 @@ public partial class MainWindow : Window
                 header.HorizontalAlignment = compact ? HorizontalAlignment.Center : HorizontalAlignment.Left;
             }
         }
+        if (CommandStateColumn is not null && CommandControlsColumn is not null)
+        {
+            var tight = ActualWidth < 1050;
+            CommandStateColumn.Width = new GridLength(tight ? 128 : 168);
+            CommandControlsColumn.Width = new GridLength(tight ? 208 : 246);
+        }
+        var compactCharts = ActualWidth < 1050 || ActualHeight < 740;
+        if (ThroughputSummaryText is not null)
+            ThroughputSummaryText.Visibility = compactCharts ? Visibility.Collapsed : Visibility.Visible;
+        if (ThroughputNoteText is not null)
+            ThroughputNoteText.Visibility = compactCharts ? Visibility.Collapsed : Visibility.Visible;
         if (OverviewPanel.ActualWidth <= 0) return;
-        var columns = ActualWidth >= 1600 ? 3 : ActualWidth >= 1100 ? 2 : 1;
-        var cardWidth = Math.Max(220, (OverviewPanel.ActualWidth - 20 * (columns - 1)) / columns);
-        foreach (var card in _overviewCards) card.Width = cardWidth;
-        if (ActivityCard is not null) ActivityCard.Width = OverviewPanel.ActualWidth;
         var workerWidths = ActualWidth < 1100 ? new[] { true, false, true, false, true, false, false } : null;
         for (var i = 0; i < WorkersGrid.Columns.Count; i++)
             WorkersGrid.Columns[i].Visibility = workerWidths is null || i >= workerWidths.Length || workerWidths[i] ? Visibility.Visible : Visibility.Collapsed;
@@ -1733,7 +1884,7 @@ public partial class MainWindow : Window
         if (_screenshotDone || App.ScreenshotDirectory is null) return;
         _screenshotDone = true;
         Directory.CreateDirectory(App.ScreenshotDirectory);
-        var names = new[] { "overview", "workers", "ai-model", "coverage", "activity", "settings" };
+        var names = new[] { "overview", "workers", "ai-model", "coverage", "activity", "review", "settings" };
         for (var i = 0; i < MainTabs.Items.Count; i++)
         {
             MainTabs.SelectedIndex = i;
@@ -1778,6 +1929,17 @@ public partial class MainWindow : Window
             Child = new StackPanel(),
         };
         return AttachCardMotion(card);
+    }
+
+    private static CardBorder DashboardCard(out Grid content, Thickness margin)
+    {
+        var card = Card();
+        card.Margin = margin;
+        card.Padding = new Thickness(12);
+        card.ClipToBounds = true;
+        content = new Grid();
+        card.Child = content;
+        return card;
     }
 
     private static CardBorder AttachCardMotion(CardBorder card)
@@ -1826,6 +1988,25 @@ public partial class MainWindow : Window
         };
         panel.Children.Add(button);
     }
+
+    private static void AddCompactAction(Panel panel, string label, Func<Task> action)
+    {
+        var button = NewButton(label);
+        button.MinWidth = 0;
+        button.Padding = new Thickness(6, 4, 6, 4);
+        button.Margin = new Thickness(2);
+        button.FontSize = 12;
+        button.Click += async (_, _) =>
+        {
+            button.IsEnabled = false;
+            button.Content = "Working…";
+            try { await action(); }
+            finally { button.Content = label; button.IsEnabled = true; }
+        };
+        panel.Children.Add(button);
+    }
+
+    private static OverviewStatTile CreateOverviewTile(string label, string tooltip) => new(label, tooltip);
 
     private static void AddColumn(DataGrid grid, string header, string binding, double width, string? tooltip = null, string? format = null) =>
         grid.Columns.Add(new DataGridTextColumn
@@ -1884,6 +2065,53 @@ public partial class MainWindow : Window
         public string Cached { get; } = model.Free ? "Free" : Price(model.Pricing?.CachedInput);
         public string Output { get; } = model.Free ? "Free" : Price(model.Pricing?.Output);
         public bool Free { get; } = model.Free;
+    }
+
+    private sealed class OverviewStatTile
+    {
+        private readonly TextBlock _value;
+        public Border Root { get; }
+
+        public OverviewStatTile(string label, string tooltip)
+        {
+            _value = new TextBlock
+            {
+                Text = "—",
+                FontSize = 16,
+                FontWeight = FontWeights.SemiBold,
+                Foreground = SecondaryBrush(),
+                TextTrimming = TextTrimming.CharacterEllipsis,
+            };
+            var labelText = new TextBlock
+            {
+                Text = label,
+                FontSize = 10.5,
+                Foreground = DimBrush(),
+                TextWrapping = TextWrapping.Wrap,
+                TextTrimming = TextTrimming.CharacterEllipsis,
+            };
+            var stack = new StackPanel();
+            stack.Children.Add(_value);
+            stack.Children.Add(labelText);
+            Root = new Border
+            {
+                Background = PanelRaisedBrush(),
+                BorderBrush = LineBrush(),
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(8),
+                Padding = new Thickness(9, 5, 9, 5),
+                Margin = new Thickness(3),
+                MinHeight = 50,
+                ToolTip = tooltip,
+                Child = stack,
+            };
+        }
+
+        public void Set(string value, Brush? foreground = null)
+        {
+            _value.Text = value;
+            _value.Foreground = foreground ?? SecondaryBrush();
+        }
     }
 
     private sealed class WorkerRow : INotifyPropertyChanged

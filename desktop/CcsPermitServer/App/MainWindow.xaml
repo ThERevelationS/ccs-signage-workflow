@@ -37,7 +37,7 @@
         <TabControl x:Name="MainTabs" Grid.Row="1" TabStripPlacement="Left" Margin="8,8,8,10" SelectionChanged="OnSelectionChanged">
             <TabItem>
                 <TabItem.Header><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE80F;" FontFamily="Segoe Fluent Icons" Margin="0,0,10,0"/><TextBlock Text="Overview"/></StackPanel></TabItem.Header>
-                <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto"><WrapPanel x:Name="OverviewPanel" Margin="14"/></ScrollViewer>
+                <Grid x:Name="OverviewPanel" Margin="10"/>
             </TabItem>
             <TabItem>
                 <TabItem.Header><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE716;" FontFamily="Segoe Fluent Icons" Margin="0,0,10,0"/><TextBlock Text="Workers"/></StackPanel></TabItem.Header>

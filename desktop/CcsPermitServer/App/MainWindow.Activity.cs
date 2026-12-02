@@ -8,6 +8,7 @@ namespace CcsPermitServer.App;
 public partial class MainWindow
 {
     private ActivitySummaryResponse? _activitySummary;
+    private ActivitySeriesResponse? _activitySeries;
     private WrapPanel? ActivityRollupPanel { get; set; }
     private TextBlock? ActivityRollupNote { get; set; }
 
