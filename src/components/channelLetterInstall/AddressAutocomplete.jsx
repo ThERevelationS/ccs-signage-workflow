@@ -2,30 +2,18 @@ import { useState, useEffect, useRef } from "react";
 import { Input } from "@/components/ui/input";
 import { MapPin, Loader2 } from "lucide-react";
 import { base44 } from "@/api/base44Client";
-import { ESTIMATOR_AI_MODEL } from "../../../base44/shared/estimatorAiModelPolicy.js";
 import { getSessionToken } from "@/components/auth/EmailGate";
-
-const SCHEMA = {
-  type: "object",
-  properties: {
-    suggestions: {
-      type: "array",
-      items: {
-        type: "object",
-        properties: {
-          full_address: { type: "string", description: "Complete formatted address: street, city, state, zip" },
-          label: { type: "string", description: "Short display label (street + city)" }
-        },
-        required: ["full_address"]
-      }
-    }
-  }
-};
+import {
+  ESTIMATOR_AI_DISABLED_MESSAGE,
+  invokeEstimatorAiAction,
+  isEstimatorAiDisabled,
+} from "../estimator/aiGatewayClient";
 
 export default function AddressAutocomplete({ value, onChange, placeholder, className, id }) {
   const [query, setQuery] = useState(value || "");
   const [suggestions, setSuggestions] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [aiDisabled, setAiDisabled] = useState(false);
   const [open, setOpen] = useState(false);
   const [highlight, setHighlight] = useState(-1);
   const debounceRef = useRef(null);
@@ -51,20 +39,18 @@ export default function AddressAutocomplete({ value, onChange, placeholder, clas
   const fetchSuggestions = async (q) => {
     if (!q || q.trim().length < 4) {
       setSuggestions([]);
+      setAiDisabled(false);
       return;
     }
     if (lastFetchedRef.current === q) return;
     lastFetchedRef.current = q;
     setLoading(true);
     const llmFallback = async () => {
-      const llm = await base44.integrations.Core.InvokeLLM({
-        prompt: `Return up to 5 plausible US street-address autocomplete completions for: "${q}".
-Each must look like a real mailing address (street number + street, city, state abbr, ZIP).
-Prefer well-known streets/cities. Be FAST — do not search the web. JSON only.`,
-        response_json_schema: SCHEMA,
-        model: ESTIMATOR_AI_MODEL
+      const gateway = await invokeEstimatorAiAction({
+        action: "address_lookup",
+        input: { query: q },
       });
-      return llm?.suggestions || [];
+      return gateway?.result?.suggestions || [];
     };
     let list = null;
     try {
@@ -77,7 +63,20 @@ Prefer well-known streets/cities. Be FAST — do not search the web. JSON only.`
     } catch (e) {
       list = null;
     }
-    if (!list) list = await llmFallback().catch(() => []);
+    if (!list) {
+      try {
+        list = await llmFallback();
+        setAiDisabled(false);
+      } catch (e) {
+        // The places proxy stays primary; non-disable gateway failures keep the
+        // historical silent-manual-entry fallback, while the kill switch is
+        // surfaced calmly below the input.
+        if (isEstimatorAiDisabled(e)) setAiDisabled(true);
+        list = [];
+      }
+    } else {
+      setAiDisabled(false);
+    }
     setSuggestions(list);
     setOpen(true);
     setHighlight(-1);
@@ -130,6 +129,9 @@ Prefer well-known streets/cities. Be FAST — do not search the web. JSON only.`
       />
       {loading && (
         <Loader2 className="absolute right-2 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400 animate-spin" />
+      )}
+      {aiDisabled && (
+        <div className="mt-1 text-[11px] text-slate-500">{ESTIMATOR_AI_DISABLED_MESSAGE}</div>
       )}
       {open && suggestions.length > 0 && (
         <div className="absolute left-0 right-0 top-full mt-1 z-50 bg-white border border-slate-200 rounded-lg shadow-lg overflow-hidden max-h-72 overflow-y-auto">
