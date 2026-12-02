@@ -11,6 +11,17 @@ Additional binding updates (WS-X X2-02/X2-03/X2-04, decisions D2/D3/D6):
 - **Price-evidence authority (D3).** AI may suggest prices only with evidence: Master Inventory/vendor-cost records and public vendor web pages, each carrying a link, quoted text, date and a server-side link verification (X2-07). Our own past estimates are NOT price evidence. Unverified evidence is shown greyed with its reason, never as a price basis.
 - **Module keys.** The policy module list is the canonical ten registry keys (`foundation, channel_letters, vinyl, cnc, laser, metal, brick_stone, maintenance, painting, custom_items`) plus `permitting` — see `base44/shared/estimatorModules.js`, enforced in sync by `scripts/test-estimator-ai-gateway.mjs`.
 
+## Price-Evidence Model And Server Verifier (additive X2-07, 2026-12-02)
+
+This section operationalizes D3; it does not broaden it. **No estimator AI price suggestion may be backed by a past CCS estimate.** Acceptable evidence is exactly:
+
+1. **`inventory_record` evidence** — a row linked to an active Master Inventory `Inventory` record. The submitted amount and unit must match the record's current cost and unit; verification rechecks both. Other inventory entities are not supported until their cost and unit mappings are defined.
+2. **`vendor_page` evidence** — a public vendor URL plus vendor name, exact `quoted_text` (≤2,000 chars), `captured_at`, unit cost, unit label and currency. Creation starts `unverified`; the server then attempts inline verification before returning.
+
+Vendor evidence is USD-only. The verifier fetches public HTTPS origins explicitly configured by the operator in the comma-separated `ESTIMATOR_VENDOR_ORIGINS` setting. With no configured origins, no outbound requests are made. Redirects must also pass the origin and public-address checks. The verifier caps the chain at 5 redirects / 6 seconds / 1 MB, accepts HTML only, never executes JavaScript or follows meta refreshes, and requires a contiguous normalized quoted passage containing the exact claimed amount. A price elsewhere on the page does not count. A fetch failure is `unreachable`; a quote or price mismatch is `mismatch`. A CAS reservation enforces the 15-minute per-row recheck interval; at most 5 rows can be checked per call. `stale` plus `is_active:false` marks retired evidence.
+
+For X5 price suggestions: active, verified evidence only. Recheck current inventory cost and unit before use; vendor evidence still needs human review for the applicable SKU, pack size, units, and freshness. `unverified`, `unreachable`, `mismatch`, `stale`, and retired rows may be displayed greyed with their reason but are never a price basis.
+
 ## Binding Decision - 2026-11-06 (superseded model pin, transport rules still binding)
 
 Brett requires every Estimator module's AI to use Base44 InvokeLLM and delegates selection of a high-quality model. The selected shared flagship is **GPT-6.1 Sol**, exact Base44 preset **`gpt_6_sol`**.
