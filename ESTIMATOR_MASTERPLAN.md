@@ -1063,6 +1063,8 @@ Each phase ends with a publish and a live verification on EST-00009/EST-00010 (t
   - First-run 5-stop tour in Guided only, dismissible and stored in prefs.
 - **X1-11 Accessibility/consistency pass:** focus order, labels, contrast, and consistent money formatting (`money()` everywhere).
 
+**X1 PUBLISHED 2026-12-02T08:03:43Z** — deploy of checkpoint `6b0fcf917d1c0d1408ee6f80` (`wsx-x1-final`, commit `831ebb3d910a90d3cbd5c5db7b623005ffab31ae`). Live bundle `index--hoKXIrA.js` → `index-Ddz9VxhQ.js`. Deploy-API note: explicit `checkpoint_id` body 422s `checkpoint_too_large` on this app (tree carries ~2.5GB debris: .audit-work 913MB, node_modules 561MB, dist 176MB, .git 496MB — the default current-version deploy path works and resolved to the same checkpoint; tree cleanup is a future Brett-decision). test-estimate-lifecycle unparked 2026-12-02 (stub isRetryableFunction + window banner) — baseline is now 38 PASS / 3 parked.
+
 **X1 acceptance:**
 - A new user can create an estimate, add 2 products, and send a quote without opening "More details" or the ⋯ menu.
 - Pro mode shows every field available today.
