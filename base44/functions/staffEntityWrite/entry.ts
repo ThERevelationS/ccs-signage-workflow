@@ -294,6 +294,16 @@ Deno.serve(async (req) => {
     // smartsheet*, corebridge*).
     if (entityName === 'GlobalSettings' && user.role !== 'admin') {
       const settingKey = String((current as any)?.setting_key || '').trim();
+      const patch = body?.update?.$set && typeof body.update.$set === 'object' && !Array.isArray(body.update.$set)
+        ? body.update.$set
+        : {};
+      // setting_key is the row's identity, not editable settings data. Without
+      // this guard a staff session could re-key any writable row to a denied
+      // key (including estimatorAi) and bypass the denylist entirely.
+      if (Object.prototype.hasOwnProperty.call(data as object, 'setting_key')
+        || Object.prototype.hasOwnProperty.call(patch, 'setting_key')) {
+        return Response.json({ error: 'Only administrators can change a setting key.' }, { status: 403 });
+      }
       if (STAFF_DENIED_SETTING_KEYS.test(settingKey)) {
         return Response.json({ error: 'Only administrators can manage this setting.' }, { status: 403 });
       }
