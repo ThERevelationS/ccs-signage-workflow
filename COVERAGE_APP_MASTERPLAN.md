@@ -701,3 +701,26 @@ mid-next-year. Results and landed work:
   research+extract loop once the orchestrator steady-state is observed.
 - seed-scan exits occasionally mid-sweep (suspected collateral of deploy
   restarts); watch recurrence before treating as a real bug.
+
+### Phase 9 tail — model adoption + orchestrator hardening (2026-12-02 evening)
+
+- **Fleet model is now `swe-2-1-low`** (set via POST /ai-model, verified live).
+  Benchmark evidence in `.audit-work/swe21-low-bench/REPORT.md`: judging
+  2.51x faster by median (3.7s vs 10.6s), MORE exact on hand-labeled
+  calibration (94.7% vs 78.9%), zero false-yes both models; extraction
+  11.2x faster median, 3/3 parseable vs flash malformed once. Effort
+  variants resolve as base+thought_level (swe-2-1-low ? swe-2-1-medium +
+  thought_level low) — model-guard comparisons must use
+  sessionMatchesRequest, never raw equality.
+- **Orchestrator null-coercion fix (`8d7fc50f8`)**: stale research probe
+  passed null meaning "unknown" but Number(null)=0 became valid zero demand
+  and retired all researchers with 2,238 rows claimable. demandDepth now
+  keeps null as unknown ? conservative fallback of 1 unit. OPEN QUESTION:
+  why research_targets_at stalled 16 minutes on 2026-12-02 ~11:30Z. Probe
+  recovered after controller restart; watch recurrence. If it recurs,
+  inspect the metrics worker's research-target scan for mirror-lock stalls.
+- Steady state after all deploys: 49 workers, 0 crash-looping, research
+  target 44 on fresh demand, extract queue draining, promotions ~15/hr.
+- Remaining backlog items: mass re-drive of ~792 exhausted localities
+  (demand detail `exhausted` count in pipeline_demand.research_detail);
+  WPF Settings Apply ownerless-dialog fix; every-button audit.
