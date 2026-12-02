@@ -143,7 +143,11 @@ export function computeActivitySummary(events, { verification = null, now = Date
     .reduce((n, e) => n + (Number(/[+] (\d+) role evidence/.exec(String(e.detail || '').replace('+', '+ '))?.[1]) || (/[+] \d+ role evidence/.test(String(e.detail || '')) ? 1 : 0)), 0);
   const recycleEvents = rows.filter((e) => e.stage === 'review_recycle_pass');
   const recycledOffices = recycleEvents.reduce((n, e) => n + (Number(/queued \d+ boost\(s\)\/(\d+) office/.exec(String(e.detail || ''))?.[1]) || 0), 0);
-  const errors = rows.filter((e) => e.ok === false || /error|failed|crash/i.test(String(e.stage || ''))).length;
+  // Normal research misses are expected outcomes (ok:false simply means no
+  // evidence), not operational errors. Count explicit error/crash stages and
+  // unexpected worker exits instead of painting ordinary negative research
+  // results as fleet failures.
+  const errors = rows.filter((e) => /(?:^|_)(?:error|crash)(?:_|$)|crash_loop/i.test(String(e.stage || '')) || (e.stage === 'worker_exit' && e.ok === false)).length;
   const stageCounts = {};
   for (const e of rows) if (e.stage) stageCounts[e.stage] = (stageCounts[e.stage] || 0) + 1;
   return {
@@ -158,7 +162,8 @@ export function computeActivitySummary(events, { verification = null, now = Date
     items_recycling_now: Number(verification?.offices?.recycling) || 0,
     items_held_current: Number(verification?.offices?.needs_review) || 0,
     review_failed_current: Number(verification?.offices?.review_failed) || 0,
-    worker_actions: countStage('guard', 'orchestrator', 'worker_spawn', 'worker_exit', 'worker_rss_restart'),
+    worker_actions: countStage('orchestrator', 'worker_spawn', 'worker_exit', 'worker_rss_restart'),
+    scheduler_actions: countStage('guard'),
     errors,
     event_count: rows.length,
     top_stages: Object.fromEntries(Object.entries(stageCounts).sort((a, b) => b[1] - a[1]).slice(0, 10)),
