@@ -11,7 +11,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { addBoostOnce, pendingBoosts } from './research-boost.mjs';
-import { readCooldowns, tierExhausted } from './research-claims.mjs';
+import { readCooldowns, tierExhausted, RESEARCH_GEN } from './research-claims.mjs';
 import { collapseOutcomes } from './research-outcomes.mjs';
 import { mirrorGet } from './entity-mirror.mjs';
 import { loadOfficeState, writeOfficeStateRecord, officeKeyFor } from './verify-office-state.mjs';
@@ -81,7 +81,7 @@ export function proofExpectationForOffices(rows, jurisdiction = 'this jurisdicti
 
 export function isReviewAttemptsExhausted(rec, cooldowns = {}) {
   const attempts = Number(rec?.attempts) || 0;
-  return attempts >= REVIEW_RECYCLE_STRIKES && tierExhausted(cooldowns[`gap-${rec?.locality_id}`], true);
+  return attempts >= REVIEW_RECYCLE_STRIKES && tierExhausted(cooldowns[`gap-${rec?.locality_id}`], true, RESEARCH_GEN);
 }
 
 export function isFinalReviewFailure(rec) {
