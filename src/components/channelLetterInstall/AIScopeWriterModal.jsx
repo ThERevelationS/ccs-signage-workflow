@@ -4,33 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Sparkles, Loader2, Wand2 } from "lucide-react";
-import { base44 } from "@/api/base44Client";
-import { ESTIMATOR_AI_MODEL } from "../../../base44/shared/estimatorAiModelPolicy.js";
-
-const SCHEMA = {
-  type: "object",
-  properties: {
-    letter_purchases: {
-      type: "array",
-      items: {
-        type: "object",
-        properties: {
-          letter_type: {
-            type: "string",
-            enum: ["raceway", "channel_raceway_mounted", "channel_flush_mounted", "channel_halo_lit", "capsule_logo_pillbox", "dimensional_letters"]
-          },
-          description: { type: "string" },
-          qty: { type: "number" },
-          size_value: { type: "number", description: "Vertical inches for channel letters, linear feet for raceway, sq ft for capsule/dimensional" },
-          install_height_feet: { type: "number" },
-          wall_material: { type: "string", enum: ["eifs", "stucco", "brick", "concrete", "metal", "wood", "glass", "drywall"] }
-        },
-        required: ["letter_type", "qty"]
-      }
-    },
-    notes: { type: "string", description: "Brief summary of what was inferred and any assumptions made" }
-  }
-};
+import { estimatorAiErrorMessage, invokeEstimatorAiAction } from "../estimator/aiGatewayClient";
 
 export default function AIScopeWriterModal({ open, onClose, onApply }) {
   const [rawText, setRawText] = useState("");
@@ -45,28 +19,14 @@ export default function AIScopeWriterModal({ open, onClose, onApply }) {
     setError(null);
     setResult(null);
     try {
-      const res = await base44.integrations.Core.InvokeLLM({
-        model: ESTIMATOR_AI_MODEL,
-        prompt: `You are a sign-shop estimator. Parse the following rough client request into structured channel letter purchase line items.
-
-Map letter types as follows:
-- "flush mount" or "face-lit" → channel_flush_mounted
-- "halo lit" or "backlit" or "reverse channel" → channel_halo_lit
-- "raceway mounted" → channel_raceway_mounted
-- just "raceway" (no letters) → raceway
-- "dimensional" or "flat cut" or "pvc letters" → dimensional_letters
-- "logo" or "capsule" or "pillbox" → capsule_logo_pillbox
-
-For size_value: use vertical inches for channel letters (e.g. "24 inch letters" → 24), linear feet for raceway, square feet for capsule/dimensional.
-Default install_height_feet to 12 if not mentioned. Default wall_material to "eifs" if not mentioned.
-
-CLIENT REQUEST:
-${rawText}`,
-        response_json_schema: SCHEMA
+      const gateway = await invokeEstimatorAiAction({
+        action: "scope_write",
+        module_key: "channel_letters",
+        input: { text: rawText },
       });
-      setResult(res);
+      setResult(gateway?.result?.scope || null);
     } catch (e) {
-      setError(e.message || "Generation failed");
+      setError(estimatorAiErrorMessage(e, "Generation failed"));
     }
     setLoading(false);
   };
