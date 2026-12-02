@@ -58,6 +58,7 @@ export default function Step1EstimateDetails({
   enteredBy,
   onCustomerCreated,
   essentialsOnly = false,
+  onNext,
 }) {
   const [searchOpen, setSearchOpen] = useState(false);
   const [newOpen, setNewOpen] = useState(false);
@@ -537,7 +538,7 @@ export default function Step1EstimateDetails({
     <div className="flex-1 min-w-0">
       <div className="bg-white border border-gray-200 rounded-md px-4 py-2 flex items-center justify-between mb-1">
         <h2 className="text-[13px] font-bold text-gray-800">Step 1: Estimate Details</h2>
-        <button type="button" className="h-[26px] px-3 rounded bg-lime-200 border border-lime-300 text-[12px] font-semibold text-gray-800">
+        <button type="button" onClick={onNext} className="h-[26px] px-3 rounded bg-lime-200 border border-lime-300 text-[12px] font-semibold text-gray-800">
           Next Step →
         </button>
       </div>
