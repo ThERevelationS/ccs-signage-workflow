@@ -1,6 +1,7 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 import { withEntityRateLimitRetry } from '../../shared/entityRateLimitRetry.ts';
 import { authenticateSignShopSession } from '../../shared/signShopSession.ts';
+import { copyPermitFeeProject } from '../../shared/permitFeeCopy.mjs';
 
 const ESTIMATE_REFERENCE_ENTITIES = [
   'BuilderPriceRevision',
@@ -100,6 +101,7 @@ const COPY_MODULE_ENTITIES: Record<string, string> = {
   maintenance: 'MaintenanceProject',
   painting: 'Project',
   custom_items: 'CustomItemsProject',
+  permitting: 'PermitFeeProject',
   sign_hardware: 'SignHardwareProject',
   digital_print: 'DigitalPrintProject',
 };
@@ -180,6 +182,9 @@ async function completeEstimateCopy(base44: any, { record, sourceId, isSplit, in
       // Self-heal: a clone from a failed/older attempt that never got ownership
       // must be claimed before the copy can rely on it.
       const prior = found[0];
+      if (entityName === 'PermitFeeProject' && clean(prior.estimate_id) !== newEstId) {
+        throw Object.assign(new Error('The copied permit project has an unexpected owner.'), { statusCode: 409 });
+      }
       if (clean(prior.estimate_id) !== newEstId && service.updateMany) {
         await service.updateMany(
           { id: clean(prior.id), updated_date: clean(prior.updated_date) },
@@ -190,16 +195,20 @@ async function completeEstimateCopy(base44: any, { record, sourceId, isSplit, in
     }
     const src = await service.get(srcId).catch(() => null);
     if (!src?.id) return { id: '', missing: `source project ${srcId}` };
-    const data: any = {};
-    for (const [k, v] of Object.entries(src)) {
-      if (!COPY_PROJECT_STRIP.has(k) && !k.startsWith('_')) data[k] = v;
+    const isPermit = entityName === 'PermitFeeProject';
+    if (isPermit && clean(src.estimate_id) !== sourceId) return { id: '', missing: 'permit project ownership' };
+    const data: any = isPermit ? copyPermitFeeProject(src) : {};
+    if (!isPermit) {
+      for (const [k, v] of Object.entries(src)) {
+        if (!COPY_PROJECT_STRIP.has(k) && !k.startsWith('_')) data[k] = v;
+      }
     }
     // Ownership re-anchors unconditionally — a module entity lacking these
     // fields drops them harmlessly; the source may itself carry an unset or
     // sanitized estimate_id (staffEntityWrite strips identity fields), so the
     // presence check cannot decide whether the clone needs ownership.
     data.estimate_id = newEstId;
-    if ('estimate_number' in src || newNumber) data.estimate_number = newNumber;
+    if (!isPermit && ('estimate_number' in src || newNumber)) data.estimate_number = newNumber;
     data.creation_request_key = key;
     const created = await service.create(data);
     return { id: clean(created?.id) };
@@ -262,12 +271,17 @@ async function completeEstimateCopy(base44: any, { record, sourceId, isSplit, in
   const projectMap = new Map<string, string>();
   for (const line of carried) {
     const next: any = { ...line };
+    const isPermit = clean(line?.module_key) === 'permitting';
+    if (isPermit) delete next.permit_actuals_snapshot;
     const srcProjectId = clean(line?.project_id);
     if (srcProjectId) {
       const entityName = COPY_MODULE_ENTITIES[clean(line?.module_key)] || '';
       const cloned = entityName ? await cloneProject(entityName, srcProjectId) : { id: '', missing: 'module entity' };
       if (cloned.id) projectMap.set(srcProjectId, cloned.id);
+      else if (isPermit) throw Object.assign(new Error('The linked permit project could not be copied. Retry after verifying the source project.'), { statusCode: 409 });
       else warnings.push(`project ${srcProjectId} could not be cloned${cloned.missing ? ` (${cloned.missing})` : ''}`);
+    } else if (isPermit) {
+      throw Object.assign(new Error('The permit product has no linked source project.'), { statusCode: 409 });
     }
     newLines.push(next);
   }
@@ -289,7 +303,7 @@ async function completeEstimateCopy(base44: any, { record, sourceId, isSplit, in
 
   const totalCost = newLines.reduce((sum, l) => sum + copyNum(l?.total_cost), 0);
   const fields: any = { line_items: newLines, total_cost: totalCost };
-  if (!isSplit && copyNum(source?.quote_total) > 0) {
+  if (!isSplit && !newLines.some((line) => line.module_key === 'permitting') && copyNum(source?.quote_total) > 0) {
     fields.quote_total = copyNum(source.quote_total);
   } else {
     fields.pricing_stale = true;
