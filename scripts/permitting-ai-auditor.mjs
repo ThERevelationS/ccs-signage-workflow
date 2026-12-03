@@ -413,6 +413,11 @@ function feedAdjudicationUnits(localities, profById, ctrl) {
     const key = `${t.loc.id}:${unit.meta.office_id}`;
     const prior = adj.offices?.[key];
     if (prior?.hash === unit.meta.hash && (prior.confirmed || (prior.attempts || 1) >= 3)) continue;
+    // Hopelessness cap: an office already adjudicated five times has consumed
+    // its machine budget. Weak-evidence churn otherwise re-adjudicates forever
+    // (one office reached 12 multi-minute prompts) — the recycling round cap
+    // is what surfaces these to human review, not endless re-adjudication.
+    if (!prior?.confirmed && (prior?.attempts || 0) >= 5) continue;
     if (unitPending(unit.id) || existsSync(`.audit-work/audit-out/${unit.id}.json`)) continue;
     enqueueUnit(unit);
     queueFiles.push(`${unit.id}.json`); // do not re-feed inside this same pass

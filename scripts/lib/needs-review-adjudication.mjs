@@ -406,6 +406,9 @@ export function adjudicationTargets({ ledgerRows = [], localities = [], officeSt
     // exhausted retries. A rejected verdict is a prompt-compliance failure, not
     // an answer — those offices must be re-tried or they never leave the list.
     if (prior?.hash === hash && (prior.confirmed || (prior.attempts || 1) >= 3)) continue;
+    // Mirror of the auditor feed gate's hopelessness cap: five adjudications
+    // is the per-office machine budget regardless of evidence-hash churn.
+    if (!prior?.confirmed && (prior?.attempts || 0) >= 5) continue;
     out.push({ row, loc, office, key, hash, prior });
   }
   return out;
