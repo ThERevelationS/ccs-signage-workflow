@@ -19,6 +19,7 @@ import PermitJobDocuments from "./PermitJobDocuments";
 import InlineEditField from "./InlineEditField";
 import LocalityPickerDialog from "./LocalityPickerDialog";
 import PermitSetupWizard from "./PermitSetupWizard";
+import InlineStepConfirmDialog from "./InlineStepConfirmDialog";
 import { useJobSiteAddress } from "./jobSiteAddress";
 import { getPermitGroupProgress, isPermitLineEffectivelyComplete, PERMIT_QUEUE_META } from "./permitQueue";
 import { summarizePermitGroupAuthorityCoverage, summarizePermitLineOfficeAuthority, legacyOfficeLinkOptions, officeResearchStatusLine } from "@/shared/permittingAddressLocality.js";
@@ -33,10 +34,10 @@ const SECTION_ACTIONS = {
 // One-tap next-step actions on the card itself — the exact patches the step
 // dialog saves, so the queue advances without opening the job or a permit row.
 const INLINE_STEP_ACTIONS = {
-  checkbox: { label: "Mark done", patch: () => ({ checked: true }) },
-  submitted_date: { label: "Submitted today", patch: (todayKey) => ({ value: todayKey }) },
-  permit_received_date: { label: "Received today", patch: (todayKey) => ({ value: todayKey }) },
-  followup_date: { label: "Log follow-up today", patch: (todayKey) => ({ value: todayKey }) },
+  checkbox: { label: "Mark done", patch: (dateKey) => ({ checked: true, checked_date: dateKey }) },
+  submitted_date: { label: "Record submission", patch: (dateKey) => ({ value: dateKey }) },
+  permit_received_date: { label: "Record received date", patch: (dateKey) => ({ value: dateKey }) },
+  followup_date: { label: "Set follow-up date", patch: (dateKey) => ({ value: dateKey }) },
 };
 
 const LIFECYCLE_PROGRESS_TONES = {
@@ -189,15 +190,18 @@ export default function PermitClientGroup({
     : null;
   const inlineStepAction = nextStep ? INLINE_STEP_ACTIONS[nextStep.type] : null;
   const [inlineStep, setInlineStep] = useState({ busy: false, error: "" });
-  useEffect(() => { setInlineStep({ busy: false, error: "" }); }, [nextStep?.id]);
-  const recordInlineStep = async () => {
+  const [confirmStep, setConfirmStep] = useState(false);
+  useEffect(() => { setInlineStep({ busy: false, error: "" }); setConfirmStep(false); }, [nextStep?.id]);
+  // The card action only opens the confirm dialog — the step is saved with the
+  // date the staff member picked, and only after they confirm.
+  const recordInlineStep = async (dateKey) => {
     if (!inlineStepAction || !nextStepLine || !nextStep || !isRegistered || inlineStep.busy) return;
-    const todayKey = /^\d{4}-\d{2}-\d{2}$/.test(String(today || "")) ? String(today) : new Date().toISOString().slice(0, 10);
     setInlineStep({ busy: true, error: "" });
     try {
-      const saved = await onStepSave?.(nextStepLine, nextStep, inlineStepAction.patch(todayKey));
+      const saved = await onStepSave?.(nextStepLine, nextStep, inlineStepAction.patch(dateKey));
       if (!saved?.id) throw new Error("Not saved — open the permit and check the latest step.");
       setInlineStep({ busy: false, error: "" });
+      setConfirmStep(false);
     } catch (error) {
       setInlineStep({ busy: false, error: error?.message || "That step could not be recorded." });
     }
@@ -249,9 +253,9 @@ export default function PermitClientGroup({
           {(inlineStepAction || queueState.nextLineId) && (
             <div className="mt-2 flex flex-wrap items-center gap-2">
               {inlineStepAction && (
-                <Button type="button" size="sm" disabled={!isRegistered || inlineStep.busy} onClick={recordInlineStep}
-                  title={`Records "${nextStep.name}" with today's date — the job stays closed.`}>
-                  {inlineStep.busy ? <Loader2 className="mr-1 h-3 w-3 animate-spin" /> : <Check className="mr-1 h-3 w-3" />}
+                <Button type="button" size="sm" disabled={!isRegistered} onClick={() => { setInlineStep({ busy: false, error: "" }); setConfirmStep(true); }}
+                  title={`Opens a confirmation with the date for "${nextStep.name}" — the job stays closed.`}>
+                  <Check className="mr-1 h-3 w-3" />
                   {inlineStepAction.label}
                 </Button>
               )}
@@ -260,8 +264,18 @@ export default function PermitClientGroup({
               }}>{SECTION_ACTIONS[queueState.nextSection] || "Open permit"}</button>}
             </div>
           )}
-          {inlineStep.error && <p role="alert" className="mt-1 text-xs font-semibold text-red-700">{inlineStep.error}</p>}
         </div>}
+        {confirmStep && nextStepLine && nextStep && (
+          <InlineStepConfirmDialog
+            line={nextStepLine}
+            step={nextStep}
+            today={today}
+            busy={inlineStep.busy}
+            error={inlineStep.error}
+            onConfirm={recordInlineStep}
+            onClose={() => { if (!inlineStep.busy) setConfirmStep(false); }}
+          />
+        )}
       </div>
       {expanded && <div className="flex flex-wrap items-center gap-2 px-4 text-xs">{wo?._permittingRoutingMismatch && (
             <>

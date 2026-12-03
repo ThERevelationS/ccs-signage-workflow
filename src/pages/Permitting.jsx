@@ -394,7 +394,8 @@ export default function Permitting() {
     const updatedStep = newSteps.find(s => s.id === step.id);
 
     if (updatedStep?.type === 'checkbox' && updates.checked === true) {
-      updatedStep.checked_date = new Date().toISOString().split('T')[0];
+      // A caller may pass the completion date it collected; otherwise it is today.
+      updatedStep.checked_date = updates.checked_date || new Date().toISOString().split('T')[0];
     }
     if (updatedStep?.type === 'checkbox' && updates.checked === false) {
       updatedStep.checked_date = null;
