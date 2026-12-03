@@ -1,0 +1,97 @@
+# Fleet Efficiency Masterplan
+
+**Program goal (per Brett, 2026-12-03):** make the permitting fleet better, more efficient, burn fewer AI credits **while retaining quality outputs**, gain more throughput, and never crash the host machine. Even small improvements matter — they multiply across thousands of offices.
+
+Scope: the local fleet pipeline (`scripts/permit-server.mjs`, `scripts/lib/devin-llm.mjs`, `scripts/lib/promote-judge.mjs`, `scripts/lib/needs-review-adjudication.mjs`, `scripts/permitting-ai-auditor.mjs`, `scripts/permitting-local-researcher.mjs`, `scripts/lib/controller-metrics-worker.mjs`) plus the desktop app's fleet surfaces. All work is local-first; nothing pushes without Brett's say.
+
+---
+
+## Incident postmortem — the silent judge-lane burn (2026-12-03)
+
+**What happened:** the batch-hoisting restructure (`b406dd399`) rebuilt `judgeUnit`'s return object and dropped its `meta` field entirely — no `prompt_version`, no `roles`/`cand_hash`, no `office_id`. Every verdict produced after that deploy read as stale to the consumer (`meta.prompt_version !== JUDGE_PROMPT_VERSION`) and was discarded. The judge lane — the deepest backlog at ~10k offices — burned full batch cost for **zero recorded verdicts** for roughly a day. Verdict-starved offices stayed candidates and cycled back for re-feeding, compounding the burn.
+
+**Why it hid:** batch-level metrics all looked healthy — batches succeeded (96%), outputs were produced, sizes were small. The waste was at the **consumption** layer, which had no instrumentation. Verification rate dropping 96/hr → 4/hr was visible on the dashboard but not attributed. Fixed in `bcc5ba823`; prevention items are E1-01/E1-09 below.
+
+**Lesson that shapes this whole program:** measure credits-per-recorded-outcome, not credits-per-batch. A batch that produces a discarded output is pure waste no matter how efficient the prompt is.
+
+---
+
+## WS-E1 — Credit efficiency (burn less, retain quality)
+
+### Done this campaign (deployed, verified — kept for the record)
+
+- [x] Judge instruction hoisting — rulebook sent once per batch instead of per office; **5.3× smaller judge batches**, byte-exact prompt preservation proven by golden test (`scripts/test-batch-hoist.mjs`)
+- [x] Adjudication instruction + schema hoisting — **2.1× smaller adjudication batches** on the highest-volume lane
+- [x] Meta stripped from batch prompt transport — **8.8× smaller extraction batches** (meta rides the unit file, never the prompt)
+- [x] Rate-limit backoff — batch failure rate **77% → 4%**; the hot-loop death spiral broken (`92a6769a1`)
+- [x] Hopelessness cap — repeat-adjudication tail capped; evidence-based tightening 5 → 3 after measuring that 96% of resolutions land on attempt one and attempts 4-5 produced two resolutions ever (`491b30533`)
+- [x] Schema dedup in legacy batch mode (~2%, zero-risk)
+- [x] Lane-specific batch sizes — judge 20, adjudicate 16, extraction stays 10 (output-truncation risk); amortizes hoisted instructions further (`fea250a5f`)
+- [x] **Judge meta restored** — the incident fix (`bcc5ba823`)
+- [x] Debunked: session-history accumulation (batch durations flat by ordinal: 32s/14s/28s/20s — no growth, no fix needed)
+- [x] Debunked: output-side rejection waste (100% valid outputs at measurement time)
+- [x] Model runs `swe-2-1-low` per Brett's config — confirmed live in session events (`thought_level low`, zero mismatches)
+
+### Open items
+
+- [ ] `E1-01` **[HIGH — prevention]** Regression test for the unit-meta contract: every lane's unit builder must produce the meta its consumer requires (prompt_version, roles, office_id for judge; locality/office ids for adjudication; locality_id for extraction). Wire into the existing test suites so a restructure can never again silently drop consumption-critical fields. Effort: small. Value: prevents the most expensive bug class we have ever shipped.
+- [ ] `E1-02` **[HIGH — measurement]** Post-fix verdict-recovery verification: confirm stale-output discards collapse to ~0, verdicts are written, and verification rate recovers toward ~96/hr. If it does not, something else is broken in the consumption path and everything else in this plan is noise by comparison.
+- [ ] `E1-03` **[HIGH — observability]** Consumption-side instrumentation: first-class events + dashboard tiles for verdicts written/hr, extraction accepts/hr, stale discards/hr, credits-per-verified-office. The incident proved batch health is not outcome health. Effort: small-medium. This is the highest-value observability gap in the system.
+- [ ] `E1-04` **[MED]** Extraction instruction hoisting: measured fixed framing is only ~4% prefix/suffix of extraction prompts, but the middle hunt guidance is also fixed text interleaved with variable content. Requires restructuring `feedExtractUnit` into instructions+data form. Estimated 4-8% of extraction-lane input. Risk: medium — prompt shape changes; the answer validator is the safety net (rejection spikes would be visible). Do after E1-03 lands so the effect is measurable.
+- [ ] `E1-05` **[MED]** Batch fill measurement: batch-start events now carry input sizes. Measure actual fill per lane (are judge batches reaching 20?) and tune sizes with data. Shallow queues mean partial batches; if fill is low the amortization win is smaller than designed.
+- [ ] `E1-06` **[MED]** Adjudication context trimming: sibling offices carry `contact` + `verified_at` (~4% of context) that the classification rules never use — pure noise, zero-risk removal. Larger prize: role-overlap filtering of siblings, but that carries real quality risk (a sibling with no proven roles can still be the true provider) — needs careful evaluation, not a blind cut.
+- [ ] `E1-07` **[MED]** Session churn: ~155 boots/hr were observed pre-backoff against a 15-min design rotation. Each boot pays harness init. Measure post-backoff churn and per-boot cost; if sessions still die early, find what kills them.
+- [ ] `E1-08` **[MED]** Low-thought quality monitoring: fleet runs `swe-2-1-low` (Brett's choice, confirmed live). Watch invalid-output rates, verdict-mix shifts, and extraction null-rates versus the medium era. If quality degrades measurably, report to Brett with data — the revert is one config key (`ai_model` in server-control.json).
+- [ ] `E1-09` **[LOW]** Judge unclear-rate analysis: verdicts of "unclear" burn input but produce no promotion and no resolution. If the unclear share is high, examine whether candidates are being fed with weak evidence (upstream quality) rather than judge failure.
+- [ ] `E1-10` **[LOW]** Junk-evidence upstream tightening: weak extraction quotes are what re-trigger adjudication rounds. Tighter acceptance upstream reduces volume across every downstream lane. Quality-positive as well as cost-positive, but touches the extraction validator — measure first.
+- [ ] `E1-11` **[WATCH]** Credit burn-rate estimate: derive approximate credits/hour from batch input sizes × thought-level output multipliers; surface as a dashboard tile (E4-05) so Brett sees the meter without leaving the app.
+
+## WS-E2 — Throughput (more verified offices per hour)
+
+- [ ] `E2-01` **[HIGH]** Verification-rate recovery check post meta-fix (paired with E1-02 — same measurement, throughput lens). Baseline before incident: ~96/hr. During incident: 4/hr.
+- [ ] `E2-02` **[HIGH]** Lane starvation analysis: judge verdicts are latency-critical but share ACP sessions with multi-minute adjudication prompts. `adjudicationReservedSessions` exists — measure whether judge units wait behind adjudication batches in practice. If starved, consider a dedicated judge session or stricter lane prioritization at claim time.
+- [ ] `E2-03` **[MED]** Research funnel analysis: ~956 research outcomes/hr but evidence yield is the multiplier for everything downstream. Measure the funnel: gap targets → pages fetched → quotes extracted → verdicts → promotions. The worst conversion stage is the throughput bottleneck.
+- [ ] `E2-04` **[MED — carried]** `no_quote` evidence diagnosis: 3,323 offices blocked because research lacks quotable passages. Why — thin pages, js-rendered content, or extraction windows missing the text?
+- [ ] `E2-05` **[MED — carried]** Orchestrator demand-driven scaling: no hard caps, fills bottleneck lanes, respects the memory budget. The strip on Overview now shows live-vs-target per lane — close the loop so targets respond to backlog depth automatically.
+- [ ] `E2-06` **[LOW]** ETA honesty: the 609h rough ETA assumes current rates hold. Make ETA reflect backlog composition (judge-ready vs research-blocked vs hopeless-capped) so it means something.
+
+## WS-E3 — Stability (never crash the host)
+
+- [ ] `E3-01` **[HIGH]** Memory-guard validation under the new batch sizes: bigger batches mean bigger prompt buffers per session. Confirm fleet RSS per session hasn't grown meaningfully and the guard's cull math still tracks reality. Fleet is at 9.7/24 GB as of the incident window — healthy, but the batch-size change postdates that reading.
+- [ ] `E3-02` **[MED — carried]** PDF pipeline memory deep-dive: measure, find leaks/cleanup misses, fix.
+- [ ] `E3-03` **[MED — carried]** Memory-reserve Apply silent-failure UX: ownerless dialog, input reset — the apply path must confirm or error visibly.
+- [ ] `E3-04` **[LOW]** Per-session RSS measurement: each ACP session carries node/electron overhead. Measure real per-session cost and right-size `AI_SESSION_MAX` against the 24 GB budget with data rather than estimates.
+- [ ] `E3-05` **[LOW]** Events-path confusion cleanup: `.live-events.jsonl` lives at repo root but a same-named file exists in `.audit-work` (empty) — cost diagnostic time during the incident. Either consolidate or document; also confirm the 20 MB rotation engages.
+
+## WS-E4 — App & dashboard
+
+- [ ] `E4-01` **[HIGH]** Consumption metrics tiles (E1-03's UI half): verdicts written, extraction accepts, stale discards, credits-per-verified estimate on Overview. If this had existed, the incident would have been a same-hour catch.
+- [ ] `E4-02` **[MED — carried]** Failed-review pipeline + app page: reason statements + user feedback field routing back to the researcher.
+- [ ] `E4-03` **[MED — carried]** Activity section cleanup: plain-language explanations (what promotions are), last-hour rollup.
+- [ ] `E4-04` **[LOW]** Jurisdiction per-hour completion rate: bubbles show XXXX/XXXX but the rate reads 0 — verify `jurisdiction_completions` snapshot tracking is feeding `/status` (the positive-steps-only counter needs >5 min span; confirm it's wired end-to-end).
+- [ ] `E4-05` **[LOW]** Credit-burn estimate tile (E1-11's UI half).
+
+## WS-E5 — Quality retention guardrails
+
+- [ ] `E5-01` **[MED]** Verdict quality sampling: periodic human-readable digest of yes-verdicts (office, role, quote, url) for Brett spot-checks. Quality retention is a program goal — it needs a feedback loop, not just a hope.
+- [ ] `E5-02` **[MED]** Byte-exactness harness extension: the golden-test approach that protected the prompt restructure extended to cover meta contract (companion to E1-01).
+- [ ] `E5-03` **[LOW]** Adjudication verdict audit trail: sampled covered_elsewhere verdicts re-checked against their cited evidence quotes — confirms the adjudicator's citations are real, not hallucinated.
+
+---
+
+## Execution ordering (ROI-first)
+
+1. **E1-01 + E5-02** — regression prevention for the bug class that cost a day of judge-lane burn. Small effort, huge insurance.
+2. **E1-02/E2-01** — free measurement; confirms the fleet is actually healthy again before building on it.
+3. **E1-03 + E4-01** — consumption observability; the gap that let the incident hide.
+4. **E2-02** — lane starvation; throughput ceiling if real.
+5. **E1-04** — extraction hoisting; largest surviving concrete credit item, done after observability so its effect is measurable.
+6. Everything else by size and risk as capacity allows.
+
+## Rules of engagement
+
+- **Quality is not negotiable.** No change that degrades verdict quality for savings. The verification pipeline's entire value is that it never says yes without proof.
+- **Measure before and after** every change; the events stream + consumption metrics are the scoreboard.
+- **Zero-risk noise removal** (dead fields, duplicated text) needs no quality review. **Judgment-input changes** (evidence trimming, context filtering) need explicit quality-risk evaluation documented in the commit.
+- Fleet restarts deploy backend changes via the Host `--restart`; verify `state=running` after every deploy.
+- All commits local unless Brett says push.
