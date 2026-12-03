@@ -1011,7 +1011,13 @@ function updateOrchestrator({ now, mem, reserve, budget, fleetRss, devinRss, dev
   if (guard.allocationAt && now - guard.allocationAt < ALLOC_TICK_MS) return guard.orchestrator;
   const probes = backgroundMetrics.pipelineDemand || {};
   const targetAtMs = probes.research_targets_at ? Date.parse(probes.research_targets_at) : NaN;
-  const researchStale = !Number.isFinite(targetAtMs) || now - targetAtMs > 60000;
+  // research-targets.json is written BY researchers at the end of full scans.
+  // A 60s staleness window created a death spiral: stale probe → fallback of 1
+  // researcher → scans take 20+ minutes → probe permanently stale → fleet
+  // pinned at 1 with thousands of rows claimable. The queue drains over hours,
+  // not minutes, so a demand measurement up to 30 minutes old is still a far
+  // better scaling signal than the collapse-to-one fallback.
+  const researchStale = !Number.isFinite(targetAtMs) || now - targetAtMs > 30 * 60 * 1000;
   const researchLive = liveRes();
   const verifierLive = liveVerifiers();
   const ageOfNewest = (rows) => rows.length ? now - Math.max(...rows.map((r) => r.startedAt || 0)) : Infinity;

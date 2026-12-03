@@ -18,8 +18,14 @@ const GB = 1024 ** 3;
 const MB = 1024 ** 2;
 // Same cushions as the controller spawn gate. They are part of the total
 // envelope here so a target plan cannot consume the hysteresis band in advance.
-export const ALLOCATOR_SCALE_UP_MARGIN_BYTES = 1 * GB;
-export const ALLOCATOR_COMMIT_MARGIN_BYTES = 4 * GB;
+// Hidden margins on top of the user's own reserve. Owner directive 2026-12-02:
+// "it should use whatever it needs" — the reserve_gb setting is the user's
+// floor, not these. Scale-up only needs cover for spawn-time measurement lag;
+// commit headroom is genuine Windows OOM protection (committed memory, not
+// RSS, is what kills processes) so a modest floor stays — everything else was
+// invisible capacity the machine had but the fleet refused to use.
+export const ALLOCATOR_SCALE_UP_MARGIN_BYTES = 256 * MB;
+export const ALLOCATOR_COMMIT_MARGIN_BYTES = 1250 * MB;
 
 export const SCALE_TYPES = {
   research: {

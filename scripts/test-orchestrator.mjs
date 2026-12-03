@@ -72,7 +72,11 @@ assert.equal(demandTargetFor('research', 0, 12), 0);
 {
   // Memory reallocation hysteresis: a too-new unit is not culled; after it is
   // old enough one unit is culled and the cooldown is stamped.
-  const memory = { availableBytes: 8 * GB, reserveBytes: 5 * GB, commitHeadroomBytes: 20 * GB, fleetRssBytes: 0, budgetBytes: 28 * GB, scalableRssBytes: 0 };
+  // Fixture sized so the scale-up/commit margins leave room for exactly 4 of
+  // 7 desired researchers — reallocation culling must engage. With the
+  // unleashed margins (256MB scale-up, 1.25GB commit) 7.5GB free reproduces
+  // the constraint the old 1GB/4GB margins had at 8GB.
+  const memory = { availableBytes: 7.5 * GB, reserveBytes: 5 * GB, commitHeadroomBytes: 20 * GB, fleetRssBytes: 0, budgetBytes: 28 * GB, scalableRssBytes: 0 };
   const base = { demand: { research_claimable: 300, verify_backlog: 0, extract_queue: 0, audit_unaudited: 0 }, memory, currentTargets: { research: 6, verify: 0, extract: 0, audit: 0 } };
   const young = orchestrateAllocation({ ...base, now: 100000, live: { research: { newestUnitAgeMs: 5 * 60000 } } });
   assert.equal(young.targets.research, 6);
