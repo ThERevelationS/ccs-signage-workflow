@@ -18,6 +18,8 @@ import { customItemsEngineEconomics } from "./customItems/customItemsSellPricing
 
 import { maintenanceEngineEconomics } from "./maintenance/maintenanceSellPricing";
 
+import { pricePermitFeeProject } from "../../../base44/shared/permitFeeModel.mjs";
+
 const num = (value, fallback = 0) => Number.isFinite(Number(value)) ? Number(value) : fallback;
 
 export function hasNumericValue(value) {
@@ -53,6 +55,11 @@ export function manualCustomerPriceState({ detached = false, recalcRequired = fa
 // customer-facing sell-price calculation. Keep those concepts separate without
 // changing the Builder's own established formulas.
 export function sourceProjectEconomics(moduleKey, record, fallbackTotal = 0, pricingContext = null) {
+  if (moduleKey === "permitting" && record) {
+    // Keep jurisdiction actuals out of both project price snapshots.
+    const { quoteCost } = pricePermitFeeProject(record);
+    return { internalCost: quoteCost, customerPrice: quoteCost };
+  }
   const fallback = num(fallbackTotal);
   if (!record) return { internalCost: fallback, customerPrice: fallback };
 
