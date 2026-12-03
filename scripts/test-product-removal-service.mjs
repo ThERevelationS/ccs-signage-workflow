@@ -3,6 +3,8 @@ import { build } from "esbuild";
 import { resolve } from "node:path";
 
 const stubs = {
+  "@/api/base44Client": "export const base44 = { functions: { invoke: (...args) => globalThis.__permitRemoval(...args) } };",
+  "@/components/auth/EmailGate": "export const getSessionToken = () => 'staff';",
   "@/components/staff/staffEntities": "export const staffEntities = globalThis.__removalEntities;",
   "@/components/estimator/builder/builderMutationRecovery": `
     export const builderMutationHash = () => "test-hash";
@@ -22,6 +24,7 @@ const localModules = {
   "@/components/estimator/builder/builderEntityPersistence": "src/components/estimator/builder/builderEntityPersistence.js",
 };
 globalThis.__removalEntities = {};
+globalThis.__permitRemoval = () => { throw new Error("Unexpected permit removal"); };
 const bundle = await build({
   entryPoints: ["src/components/estimator/products/productRemovalService.js"],
   bundle: true,
@@ -119,6 +122,28 @@ function fixture() {
     assert.equal(call.limit, 500);
     assert.equal(call.sort, call.name === "BuilderPriceRevision" ? "revision_number" : "sort_order");
   }
+}
+
+{
+  const f = fixture();
+  const estimate = f.stores.AllInOneEstimate.get("estimate");
+  Object.assign(f.line, { module_key: "permitting" });
+  Object.assign(estimate.line_items[0], f.line);
+  const calls = [];
+  let blocked = true;
+  globalThis.__permitRemoval = async (name, payload) => {
+    assert.equal(name, "permitFeeAction");
+    calls.push(payload);
+    return { data: blocked ? { error: "fee history" } : { success: true, project_updated_date: "permit-v1" } };
+  };
+  await assert.rejects(f.remove(), /fee history/);
+  assert.equal(f.deletes.length, 0);
+  assert.equal(estimate.line_items[0].price_acceptance_pending, undefined);
+  blocked = false;
+  assert.deepEqual(await f.remove(), { removed: true, lineId: "line" });
+  assert.deepEqual(f.deletes.map((row) => row.name), ["BuilderPart", "BuilderPartGroup", "BuilderPriceRevision", "BuilderProduct"]);
+  assert.equal(estimate.line_items.length, 0);
+  assert.deepEqual(calls.map((call) => call.expected_project_updated_date), [undefined, undefined, "permit-v1", "permit-v1"]);
 }
 
 {
