@@ -137,6 +137,18 @@
       "format": "date",
       "description": "Expiration date for this individual permit/office line, when provided by the issuing authority."
     },
+    "estimate_id": {
+      "type": "string",
+      "description": "Estimate associated with this permit fee link, when present."
+    },
+    "permit_fee_project_id": {
+      "type": "string",
+      "description": "Linked PermitFeeProject for this permit line, when present."
+    },
+    "permit_fee_section_id": {
+      "type": "string",
+      "description": "Stable section ID inside the linked PermitFeeProject."
+    },
     "jurisdiction_fee_amount": {
       "type": "number",
       "description": "Actual known jurisdiction/permit-office fee for this individual line, entered or reconciled by staff. Never auto-filled from repository fee guidance or estimator permit_fee."
@@ -349,9 +361,25 @@
     "work_order_id"
   ],
   "rls": {
-    "create": { "user_condition": { "role": "__permitlineitem_backend_only__" } },
-    "read": { "user_condition": { "role": "__permitlineitem_backend_only__" } },
-    "update": { "user_condition": { "role": "__permitlineitem_backend_only__" } },
-    "delete": { "user_condition": { "role": "__permitlineitem_backend_only__" } }
+    "create": {
+      "user_condition": {
+        "role": "__permitlineitem_backend_only__"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "__permitlineitem_backend_only__"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "__permitlineitem_backend_only__"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "__permitlineitem_backend_only__"
+      }
+    }
   }
 }
