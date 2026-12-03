@@ -10,6 +10,7 @@
 // #474 (job-costing breakdown CSV).
 
 import { downloadCsv } from "@/components/shared/exportCsv";
+import { hasPermitFeeQuoteNotice, PERMIT_FEE_QUOTE_NOTICE } from "../../../base44/shared/permitFeeModel.mjs";
 
 const safeFilePart = (value, fallback) => {
   const cleaned = String(value || "")
@@ -406,6 +407,7 @@ export function buildStandaloneQuoteHtml({ estimate = {}, pricing = {}, quoteRow
   ${show("show_notes_on_quote", false) ? block("Notes", estimate.notes) : ""}
   ${show("show_terms_block") ? block("Terms & Conditions", [estimate.payment_terms, estimate.quote_terms_conditions].filter(Boolean).join("\n\n")) : ""}
 
+  ${hasPermitFeeQuoteNotice(estimate) ? `<p style="margin-top:20px;font-size:10px;color:#374151">${PERMIT_FEE_QUOTE_NOTICE}</p>` : ""}
   ${show("show_signature_block") ? `<div style="display:flex;gap:32px;margin-top:36px;padding-top:24px;border-top:1px solid #e5e7eb;font-size:9px;color:#6b7280"><div style="flex:1;border-top:1px solid #6b7280;padding-top:4px">Customer acceptance / signature</div><div style="flex:1;border-top:1px solid #6b7280;padding-top:4px">Date</div></div>` : ""}
 
   <footer style="margin-top:32px;padding-top:16px;border-top:1px solid #e5e7eb;font-size:9px;color:#6b7280;text-align:center">
