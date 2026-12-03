@@ -32,12 +32,16 @@ Deno.serve(async (req: Request) => {
     if (project?.id !== projectId || project.estimate_id !== estimateId) {
       return fail(404, "Linked permit fee project not found.");
     }
-    if (action === "get_project") return Response.json({ success: true, project });
+    const editable = editableStatuses.has(estimate.status ?? "draft") && !estimate.work_order_id && !project.work_order_id;
+    const pending = lines.some((line: any) => line?.price_acceptance_pending?.key);
+    if (action === "get_project") return Response.json({
+      success: true, project, can_edit_service: editable && !pending, estimate_updated_date: estimate.updated_date,
+    });
 
-    if (!editableStatuses.has(estimate.status ?? "draft") || estimate.work_order_id || project.work_order_id) {
+    if (!editable) {
       return fail(409, "Permit service edits require an unconverted draft or calculated estimate.");
     }
-    if (lines.some((line: any) => line?.price_acceptance_pending?.key)) {
+    if (pending) {
       return fail(409, "Resume the pending Builder change before editing permit service.");
     }
     const estimateVersion = id(body.expected_estimate_updated_date);
