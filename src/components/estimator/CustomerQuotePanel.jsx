@@ -4,6 +4,7 @@ import { ExportQuoteHtmlButton } from "@/components/importer/ImportExportButtons
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { buildCustomerQuoteRows } from "./customerQuote";
+import { hasPermitFeeQuoteNotice, PERMIT_FEE_QUOTE_NOTICE } from "../../../base44/shared/permitFeeModel.mjs";
 import { computeEstimateProfitability, DEFAULT_MARGIN_FLOOR_PERCENT } from "./profitability";
 import { estimateQuoteExpiration, formatQuoteIssueDate, localDateStamp, resolveQuoteIssueMetadata } from "./quoteLifecycle";
 import { generateCustomerQuotePdf } from "./quotePdf";
@@ -571,6 +572,10 @@ export default function CustomerQuotePanel({
             {defaultBool(estimate, "show_warranty_block") && estimate.warranty_text && <TextBlock title="Warranty" text={estimate.warranty_text} />}
             {defaultBool(estimate, "show_notes_on_quote", false) && estimate.notes && <TextBlock title="Notes" text={estimate.notes} />}
             {defaultBool(estimate, "show_terms_block") && (estimate.payment_terms || estimate.quote_terms_conditions) && <TextBlock title="Terms & Conditions" text={[estimate.payment_terms, estimate.quote_terms_conditions].filter(Boolean).join("\n\n")} />}
+
+            {hasPermitFeeQuoteNotice(estimate) && (
+              <p className="mt-5 text-[10px] font-medium text-gray-700">{PERMIT_FEE_QUOTE_NOTICE}</p>
+            )}
 
             {defaultBool(estimate, "show_signature_block") && (
               <div className="grid grid-cols-2 gap-8 mt-9 pt-6 border-t border-gray-200 text-[9px] text-gray-500">
