@@ -859,7 +859,7 @@ Goal: make the estimator easy for anyone (Guided mode) while keeping full contro
 - [~] `X3-05` **[SANDBOX — WORK ORDER HANDOFF]** Single and combined conversion call the protected handoff after linking the job. Handoff errors preserve the conversion result and surface a warning; the linked estimate can verify or retry permit setup. Estimates with Permitting skip the generic site-permit seed. Live actuals and end-to-end conversion acceptance remain open; Add Product stays hidden.
 - [ ] `X3-06` **[OPEN]** Invoicing: uninvoiced permit lines taxed per client, `permit_fees` mode, deltas, void release.
 - [ ] `X3-07` **[OPEN]** WO panel + attention category + My-work count.
-- [ ] `X3-08` **[OPEN]** Edge-case tests + live ZZ loop.
+- [~] `X3-08` **[SANDBOX — SYNTHETIC CONVERSION RECOVERY]** The conversion service and permit handler were exercised together with in-memory entities. A lost create receipt and failed permit-project CAS leave one linked Work Order; retry reuses the permit rows and preserves the approved quote. This does not prove concurrent first-handoff uniqueness or the live Base44 persistence and browser flow. Add Product remains hidden pending those checks.
 
 **X4 — Integrations**
 - [ ] `X4-01` **[OPEN]** Customer context panel.
