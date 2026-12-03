@@ -516,7 +516,7 @@ async function runBatchClaimed(w) {
       if (seenIds.has(f.slice(0, -5))) { try { unlinkSync(join(QUEUE, `${f}.claim-${widx}`)); } catch {} }
       else { try { renameSync(join(QUEUE, `${f}.claim-${widx}`), join(QUEUE, f)); } catch {} }
     }
-    emit({ stage: 'devin_batch_done', ok: r.ok && produced > 0, detail: `s${widx} sid=${String(w.sessionId || '?').slice(-8)} in=${Math.round(batchText.length / 1000)}k ${r.error ? `err:${String(r.error).slice(0, 70)}` : r.stopReason || 'done'} — ${produced}/${units.length} outputs` });
+    emit({ stage: 'devin_batch_done', ok: r.ok && produced > 0, detail: `s${widx} ${lane} sid=${String(w.sessionId || '?').slice(-8)} in=${Math.round(batchText.length / 1000)}k ${r.error ? `err:${String(r.error).slice(0, 70)}` : r.stopReason || 'done'} — ${produced}/${units.length} outputs` });
     return { lane: 'devin', claimedLane: lane, spawned: true, ok: r.ok, produced, error: r.error, session: widx };
   } finally { w.busy = false; w.currentUnits = null; w.claimedLane = null; }
 }
