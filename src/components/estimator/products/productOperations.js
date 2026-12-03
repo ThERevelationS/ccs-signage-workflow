@@ -1,4 +1,5 @@
 import { cloneSnapshot } from "@/components/estimator/products/snapshotUtils";
+import { addBlankProduct } from "@/components/estimator/products/blankProductService";
 import { instantiateProductSnapshot } from "@/components/estimator/products/quickProductService";
 import { acceptedCustomerUnitPrice, liveCustomerUnitPrice, manualCustomerPriceState } from "@/components/estimator/customerPricing";
 import { assertEstimateProductMutationAllowed } from "@/components/estimator/estimateMutationGuard";
@@ -65,14 +66,27 @@ export async function cloneProductInEstimate({ estimateId, sourceEstimateId = es
     throw new Error("This Product's Parts or Part Groups changed ownership. Reload before cloning it.");
   }
 
+  const originalName = currentLine.client_product_name || builder.client_product_name || currentLine.project_name || "Product";
+  const copyName = crossEstimate ? originalName : `${originalName} — Copy`;
+  if (currentLine.module_key === "permitting") {
+    assertNoPendingLinesForCopy([currentLine], "copying this Product");
+    if (estimate.deleted === true || currentLine.builder_product_id !== builder.id || builder.estimate_id !== sourceEstimateId ||
+        builder.source_entity !== "PermitFeeProject" || !currentLine.project_id || currentLine.project_id !== builder.source_project_id) {
+      throw new Error("The source Permit Fee Project link could not be verified.");
+    }
+    return addBlankProduct({
+      estimateId, moduleKey: "permitting", sourceEntity: "PermitFeeProject", productName: copyName,
+      builderName: "Permits & Fees", expectedEstimateUpdatedAt,
+      permitCopySource: { estimate_id: sourceEstimateId, line_id: currentLine.line_id, project_id: currentLine.project_id },
+    });
+  }
+
   let sourceProject = null;
   if (builder.source_entity && builder.source_project_id && currentLine.module_key !== "custom") {
     sourceProject = await staffEntities[builder.source_entity].get(builder.source_project_id);
     if (!sourceProject) throw new Error("The source Builder record could not be verified for this Product clone.");
   }
 
-  const originalName = currentLine.client_product_name || builder.client_product_name || currentLine.project_name || "Product";
-  const copyName = crossEstimate ? originalName : `${originalName} — Copy`;
   const activeParts = parts.filter((part) => part.is_active !== false).sort((a, b) => num(a.sort_order) - num(b.sort_order));
   const activeGroups = groups.filter((group) => group.is_active !== false).sort((a, b) => num(a.sort_order) - num(b.sort_order));
   const frozenTotal = num(builder.frozen_cost, num(currentLine.total_snapshot));
