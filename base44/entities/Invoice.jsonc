@@ -111,6 +111,11 @@
       },
       "description": "Billing lines; server recomputes extended totals."
     },
+    "has_permit_fee_lines": {
+      "type": "boolean",
+      "default": false,
+      "description": "True when any line carries permit fee section links. Lets the attention feed query only permit-bearing invoices instead of scanning all invoices."
+    },
     "quote_billed_amount": {
       "type": "number",
       "default": 0,
