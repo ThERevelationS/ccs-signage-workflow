@@ -852,7 +852,7 @@ Goal: make the estimator easy for anyone (Guided mode) while keeping full contro
 
 **X3 — Permitting product**
 - [~] `X3-01` **[SANDBOX — SCHEMA ONLY]** Backend-only `PermitFeeProject` and optional PermitLineItem/Invoice links. Project access and link validation are not wired yet. BuilderPart evidence storage belongs to X5-03; WorkOrder/Order board projections are unchanged by these schemas.
-- [~] `X3-02` **[SANDBOX — MODEL ONLY]** Pure `permitFeeModel.mjs` and synthetic tests separate flat/per-office CCS service pricing from jurisdiction fee actuals, TBDs, and unbilled balances. Existing quote, deposit, tax, invoice, and legacy `permit_fee` paths are unchanged. Wiring and acceptance pending.
+- [~] `X3-02` **[SANDBOX — PROJECT PRICING]** `permitFeeModel.mjs` separates CCS service from jurisdiction actuals, TBDs and unbilled balances. The estimator project pricing adapter returns service-only snapshots; synthetic quote and deposit checks exclude actuals and preserve legacy `permit_fee`. Builder wiring, separate fee snapshot, service tax treatment and acceptance remain open.
 - [ ] `X3-03` **[OPEN]** PermittingEstimator builder (jurisdictions, office picker w/ fee toggle, sections, service section) + registry/copy-strip wiring.
 - [ ] `X3-04` **[OPEN]** Customer-facing single "Permit fees — TBD" line (quote, PDF, portal, email).
 - [ ] `X3-05` **[OPEN]** `permitFeeAction` + two-way live sync (estimate ↔ Permitting), WO conversion links, no duplicate generic permit line, guard allowlist for post-acceptance actuals.
