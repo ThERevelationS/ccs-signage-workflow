@@ -52,12 +52,15 @@ assert.deepEqual(reads, []);
 assert.equal((await call({ project_id: "unlinked" })).status, 404);
 assert.deepEqual(reads, ["estimate"]);
 assert.equal((await call({}, "record_fee")).status, 400);
-assert.equal((await call({}, "get_project")).status, 200);
+const loaded = await call({}, "get_project");
+assert.equal(loaded.status, 200);
+assert.equal((await loaded.json()).can_edit_service, true);
 project.estimate_id = "other";
 assert.equal((await call({}, "get_project")).status, 404);
 project.estimate_id = "estimate";
 for (const status of ["sent", "approved", "archived", "cancelled", "unexpected"]) {
   estimate.status = status;
+  assert.equal((await (await call({}, "get_project")).json()).can_edit_service, false);
   assert.equal((await call({})).status, 409);
 }
 estimate.status = "draft";
