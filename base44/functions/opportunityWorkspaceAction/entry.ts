@@ -3,6 +3,7 @@ import { authenticateSignShopSession } from "../../shared/signShopSession.ts";
 import { withEntityRateLimitRetry } from "../../shared/entityRateLimitRetry.ts";
 import { processWorkflowTriggerEvent } from "../../shared/workflowTriggerEngine.ts";
 import { loadAllEntityRows } from "../../shared/pagedEntityRows.ts";
+import { billedBySectionFromInvoices, uninvoicedPermitFeeRows } from "../../shared/permitFeeModel.mjs";
 import {
   createFoundationRecordWithRecovery,
   expectedFoundationFields,
@@ -684,6 +685,11 @@ Deno.serve(async (req) => {
         feedRead(Inventory, { reorder_point: { $gt: 0 } }, "-updated_date", 300, "Feed inventory").catch(afFail),
         feedRead(WorkOrder, { current_stage: { $ne: "completed" }, due_date: { $lt: today } }, "-updated_date", 300, "Feed work orders").catch(afFail),
         feedRead(PermitLineItem, { status: { $ne: "completed" }, $or: [{ expiration_date: { $lte: soon30 } }, { jurisdiction_fee_status: "due" }] }, "-updated_date", 300, "Feed permit lines").catch(afFail),
+        // §6.7: uninvoiced-fee candidates are any lines with a recorded fee
+        // (paid or due — payment to the jurisdiction is separate from billing
+        // the customer), matched against invoices carrying permit lines.
+        feedRead(PermitLineItem, { jurisdiction_fee_amount: { $gt: 0 } }, "-updated_date", 300, "Feed fee-bearing permit lines").catch(afFail),
+        feedRead(Invoice, { has_permit_fee_lines: true, status: { $ne: "void" } }, "-updated_date", 300, "Feed permit-fee invoices").catch(afFail),
         // (#401/#406) One Estimate scan feeds all three estimate-derived
         // sections (sent, expiring/expired, sync-pending) — the fan-out used
         // to issue a second Estimate query for sync-pending rows. The merged
@@ -692,7 +698,7 @@ Deno.serve(async (req) => {
         feedRead(BuilderPart, { needs_recalc: true }, "-updated_date", 150, "Feed needs-recalc parts").catch(afFail),
       ]);
       if (!afCacheHit) attentionFeedRowsCache = { rows: feedRows, expires: Date.now() + (afFailed ? ATTENTION_FEED_PARTIAL_CACHE_MS : ATTENTION_FEED_CACHE_MS), today, failed: afFailed };
-      const [messages, invoices, pos, cos, opps, requests, stock, workOrders, permits, estimateRows, needsRecalcRows] = feedRows;
+      const [messages, invoices, pos, cos, opps, requests, stock, workOrders, permits, feeBearingPermits, permitFeeInvoices, estimateRows, needsRecalcRows] = feedRows;
       const sentEstimates = list(estimateRows).filter((e: any) => clean(e?.status) === "sent");
       const syncPendingRows = list(estimateRows).filter((e: any) => e?.pipeline_sync_pending === true);
       // Response arrays stay display-capped at the historic per-section
@@ -909,6 +915,22 @@ Deno.serve(async (req) => {
             work_order_title: clean(p?.work_order_title),
             fee_amount: money(num(p?.jurisdiction_fee_amount)),
           })), 300),
+        // §6.7: recorded jurisdiction fees not yet billed to the customer.
+        // Positive uninvoiced is billable; negative is a credit owed. Lines
+        // never linked to a PermitFeeProject section are invisible here — the
+        // reconcile phase owns them.
+        permit_fees_uninvoiced: section("permit_fees_uninvoiced", uninvoicedPermitFeeRows(
+          list(feeBearingPermits),
+          billedBySectionFromInvoices(list(permitFeeInvoices)),
+        ).map((row: any) => ({
+          id: clean(row.line?.id),
+          row_name: clean(row.line?.row_name),
+          locality_name: clean(row.line?.locality_name),
+          work_order_id: clean(row.line?.work_order_id),
+          work_order_title: clean(row.line?.work_order_title),
+          fee_amount: row.fee,
+          uninvoiced_amount: row.uninvoiced,
+        })), 300),
       });
     }
 
