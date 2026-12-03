@@ -326,6 +326,16 @@ export const batchPrompt = (units) => {
       JSON.stringify(slim),
     ].join('\n');
   }
+  // Legacy inline path — slim units to exactly what the wrapper describes.
+  // The queue files carry meta for local output processing (extraction meta
+  // alone holds full page copies averaging 46k chars per unit); inlining it
+  // here multiplied every extraction batch prompt by ~7x for zero benefit —
+  // the model only ever needed id/prompt/schema.
+  const slim = units.map((u) => ({
+    id: u.id,
+    prompt: u.prompt || [u.instructions || '', 'DATA:', JSON.stringify(u.data || {})].join('\n'),
+    schema: u.schema,
+  }));
   return [
     'You are a batch extraction worker. UNITS is a JSON array; each unit has {id, prompt, schema}.',
     'For EACH unit, in order: perform the task described by its "prompt", producing an "output" object that matches its "schema".',
@@ -333,7 +343,7 @@ export const batchPrompt = (units) => {
     '{"results":[{"id":"<unit id>","output":{...}}]}',
     'If a unit is impossible, set its output to {"error":"<reason>"}.',
     'UNITS:',
-    JSON.stringify(units),
+    JSON.stringify(slim),
   ].join('\n');
 };
 
