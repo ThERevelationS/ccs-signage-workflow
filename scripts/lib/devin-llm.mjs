@@ -307,16 +307,21 @@ export const batchPrompt = (units) => {
     && units.every((u) => typeof u.instructions === 'string' && u.instructions && u.data != null)
     && units.every((u) => u.instructions === units[0].instructions);
   if (hoistable) {
-    const slim = units.map((u) => ({ id: u.id, data: u.data, schema: u.schema }));
+    const schemaKey = JSON.stringify(units[0].schema || null);
+    const sharedSchema = units.every((u) => JSON.stringify(u.schema || null) === schemaKey);
+    const slim = units.map((u) => sharedSchema ? { id: u.id, data: u.data } : { id: u.id, data: u.data, schema: u.schema });
     return [
       'You are a batch extraction worker. The SHARED INSTRUCTIONS below apply to EVERY unit in UNITS, each one independently of the others.',
-      'UNITS is a JSON array; each unit has {id, data, schema}. Apply the SHARED INSTRUCTIONS to that unit\'s own data: where the instructions mention a jurisdiction, an office, or numbered roles, they mean THAT unit\'s data.',
-      'For EACH unit, in order: produce an "output" object that matches its "schema".',
+      sharedSchema
+        ? 'UNITS is a JSON array; each unit has {id, data}. Apply the SHARED INSTRUCTIONS to that unit\'s own data: where the instructions mention a jurisdiction, an office, or numbered roles, they mean THAT unit\'s data. Every unit\'s output matches the SHARED SCHEMA.'
+        : 'UNITS is a JSON array; each unit has {id, data, schema}. Apply the SHARED INSTRUCTIONS to that unit\'s own data: where the instructions mention a jurisdiction, an office, or numbered roles, they mean THAT unit\'s data.',
+      'For EACH unit, in order: produce an "output" object that matches its schema.',
       'Respond with ONLY this JSON — no markdown fences, no commentary:',
       '{"results":[{"id":"<unit id>","output":{...}}]}',
       'If a unit is impossible, set its output to {"error":"<reason>"}.',
       'SHARED INSTRUCTIONS:',
       units[0].instructions,
+      ...(sharedSchema ? ['SHARED SCHEMA:', schemaKey] : []),
       'UNITS:',
       JSON.stringify(slim),
     ].join('\n');

@@ -131,9 +131,23 @@ export function buildAdjudicationUnit(row, loc, office, officeState, profile = n
     'Return JSON matching the schema exactly.',
     `CONTEXT: ${JSON.stringify(context)}`,
   ].join('\n');
+  // Batch-hoistable form: the fixed rule lines are the middle of the prompt —
+  // everything between the jurisdiction-specific first line and the CONTEXT
+  // trailer — so they are derived from the prompt's own bytes and can never
+  // drift. Adjudication is the fleet's highest-volume AI lane; a 10-unit batch
+  // was paying the full rulebook ten times over.
+  const promptLines = prompt.split('\n');
+  const fixedRules = promptLines.slice(1, -1);
+  const instructions = [
+    'Classify whether each needs_review permit office is real for the jurisdiction named in that unit\'s CONTEXT. Adjudge every unit entirely independently of any other unit in the batch.',
+    ...fixedRules,
+    'The CONTEXT for each unit is in its data — jurisdiction, target office, sibling offices, and structural facts.',
+  ].join('\n');
   return {
     id,
     prompt,
+    instructions,
+    data: { context },
     schema: {
       verdict: 'not_applicable|covered_elsewhere|exists_unproven',
       confidence: 'number 0..1',
