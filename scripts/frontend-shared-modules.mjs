@@ -28,7 +28,7 @@ const names = new Set([
   'crmSuggestionModel.ts', 'auditLogModel.ts', 'dataExportModel.ts',
   'vendorCostModel.ts', 'reportCatalogModel.ts', 'contactRolesModel.ts',
   'integrationsStatusModel.ts', 'marginModel.ts',
-  'estimatorAiGatewayWire.ts',
+  'estimatorAiGatewayWire.ts', 'estimatorModules.js', 'estimatorAiModelPolicy.js',
   'channelPricingWire.ts', 'vinylPricingWire.ts', 'pricingTemplateModel.ts',
   'cncPricingWire.ts', 'brickPricingWire.ts',
   'laserPricingWire.ts', 'metalPricingWire.ts',
