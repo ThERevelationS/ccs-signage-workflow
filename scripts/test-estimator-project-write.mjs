@@ -659,9 +659,26 @@ function fixture() {
     module: proxyModule, exports: proxyModule.exports, console, setTimeout, setInterval, clearInterval,
   });
   const { staffEntities } = proxyModule.exports;
+  let failPermitBuilderOnce = true;
+  const permitInvocations = [];
   const serviceImports = {
-    '@/components/estimator/builder/builderService': { ensureBuilderProductForLine: async ({ line }) =>
-      ({ builderProduct: { id: 'builder-1' }, line: { ...line, builder_product_id: 'builder-1' } }) },
+    '@/api/base44Client': { base44: { functions: { invoke: async (name, payload) => {
+      assert.equal(name, 'permitFeeAction');
+      permitInvocations.push(copy(payload));
+      return { data: { success: true, project: { id: 'permit-1', estimate_id: estimate.id, total_cost: 0 } } };
+    } } } },
+    '@/components/auth/EmailGate': { getSessionToken: () => 'staff' },
+    '@/components/estimator/builder/builderService': { ensureBuilderProductForLine: async ({ line, sourceProjectOverride }) => {
+      if (line.module_key === 'permitting') {
+        assert.equal(sourceProjectOverride.id, 'permit-1');
+        assert.equal(estimate.line_items.find((row) => row.line_id === line.line_id).project_id, 'permit-1');
+        if (failPermitBuilderOnce) {
+          failPermitBuilderOnce = false;
+          throw new Error('Simulated interrupted Builder setup');
+        }
+      }
+      return { builderProduct: { id: 'builder-1' }, line: { ...line, builder_product_id: 'builder-1' } };
+    } },
     '@/components/estimator/builder/builderMutationRecovery': {
       builderMutationHash: () => 'hash', pendingBuilderMutation: (line) => line?.price_acceptance_pending?.key ? line.price_acceptance_pending : null,
       recoveryPatchDiffers: () => false,
@@ -695,6 +712,28 @@ function fixture() {
   assert.equal(result.line.project_id, result.sourceProject.id);
   assert.equal(result.line.builder_product_id, 'builder-1');
   assert.deepEqual(calls.filter((call) => call.name === 'estimatorProjectWrite').map((call) => call.payload.op), ['filter', 'create', 'filter', 'updateMany']);
+
+  const addPermit = () => serviceModule.exports.addBlankProduct({
+    estimateId: estimate.id, moduleKey: 'permitting', sourceEntity: 'PermitFeeProject',
+    productName: 'Synthetic permits', builderName: 'Permits & Fees', expectedEstimateUpdatedAt: 'e1',
+  });
+  estimate.status = 'sent';
+  await assert.rejects(addPermit(), /unconverted draft or calculated/);
+  assert.equal(estimate.line_items.length, 1);
+  estimate.status = 'draft';
+  await assert.rejects(addPermit(), /Simulated interrupted Builder setup/);
+  const permitLine = estimate.line_items.find((row) => row.module_key === 'permitting');
+  assert.equal(permitLine.price_acceptance_pending.source_project_id, 'permit-1');
+  const resumed = await serviceModule.exports.resumeBlankProductInsertion({ estimateId: estimate.id, lineId: permitLine.line_id });
+  assert.equal(resumed.line.project_id, 'permit-1');
+  assert.equal(resumed.line.builder_product_id, 'builder-1');
+  assert.equal(resumed.line.price_acceptance_pending.key, undefined);
+  assert.equal(permitInvocations.length, 2);
+  for (const payload of permitInvocations) assert.deepEqual(payload, {
+    action: 'provision_project', session_token: 'staff', estimate_id: estimate.id,
+    line_id: permitLine.line_id, expected_estimate_updated_date: 'e1',
+  });
+  assert.equal(calls.some(({ payload }) => payload.entity === 'PermitFeeProject'), false);
 }
 
 {
