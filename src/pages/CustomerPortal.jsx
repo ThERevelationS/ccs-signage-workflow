@@ -5,6 +5,7 @@ import { buildStatement } from "@/components/statements/statementModel";
 import StatementView from "@/components/statements/StatementView";
 import ProductStatusPanel from "@/components/portal/ProductStatusPanel";
 import LinkHelpPanel from "@/components/portal/LinkHelpPanel";
+import { PERMIT_FEE_QUOTE_NOTICE } from "../../base44/shared/permitFeeModel.mjs";
 import {
   Receipt,
   ShieldCheck,
@@ -321,6 +322,9 @@ function QuoteCard({ quote, onRespond, onCounter, busy }) {
             </div>
           )}
         </div>
+      )}
+      {quote.show_permit_fee_notice === true && (
+        <p className="mt-3 text-sm text-slate-700">{PERMIT_FEE_QUOTE_NOTICE}</p>
       )}
       {respondable && !mode && (
         <div className="mt-4 flex flex-wrap gap-2">
@@ -958,6 +962,9 @@ export default function CustomerPortal() {
                         </div>
                       ))}
                     </div>
+                  )}
+                  {data.estimate.show_permit_fee_notice === true && (
+                    <p className="mt-3 text-sm text-slate-700">{PERMIT_FEE_QUOTE_NOTICE}</p>
                   )}
                 </div>
                 <div className="flex items-center justify-between text-xs text-slate-400">
