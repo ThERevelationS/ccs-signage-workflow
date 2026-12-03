@@ -8,6 +8,9 @@ const fail = (status: number, error: string) => Response.json({ error }, { statu
 const id = (value: unknown) => typeof value === "string" && value.length <= 128 ? value.trim() : "";
 const editableStatuses = new Set(["draft", "calculated"]);
 const serviceKeys = new Set(["enabled", "mode", "rate", "taxable"]);
+const isUnusedPlaceholder = (section: any) => section?.status === "placeholder" &&
+  section.actual_amount == null && !section.amount_source && !section.entered_at && !section.entered_by &&
+  !section.paid_date && !section.permit_line_item_id && !section.invoiced_invoice_id && section.invoiced_amount == null;
 
 Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return fail(405, "Method not allowed.");
@@ -19,7 +22,7 @@ Deno.serve(async (req: Request) => {
     if (!actor?.email) return fail(401, "Authentication required.");
 
     const { action } = body;
-    if (!["get_project", "save_service", "save_offices", "provision_project"].includes(action)) return fail(400, "Unknown permit fee action.");
+    if (!["get_project", "save_service", "save_offices", "provision_project", "check_removal"].includes(action)) return fail(400, "Unknown permit fee action.");
     const estimateId = id(body.estimate_id);
     const projectId = id(body.project_id);
     if (!estimateId || (action !== "provision_project" && !projectId)) return fail(400, "Estimate and project IDs are required.");
@@ -107,6 +110,30 @@ Deno.serve(async (req: Request) => {
       return fail(404, "Linked permit fee project not found.");
     }
     const editable = editableStatuses.has(estimate.status ?? "draft") && !estimate.work_order_id && !project.work_order_id;
+    if (action === "check_removal") {
+      const linked = lines.filter((line: any) => line?.project_id === projectId);
+      const line = linked[0];
+      if (!editable || linked.length !== 1 || line.line_id !== id(body.line_id) || line.owned !== true) {
+        return fail(409, "Only an owned, unshared Permit Fee Project on an unconverted draft or calculated estimate can be removed.");
+      }
+      const marker = line.price_acceptance_pending;
+      if (marker?.key && (marker.kind !== "builder_product_remove" || marker.key !== body.removal_key ||
+          marker.estimate_id !== estimateId || marker.estimate_line_id !== line.line_id || marker.project_id !== projectId)) {
+        return fail(409, "Another Builder change is pending for this Permit Fee Project.");
+      }
+      if (!project.updated_date || (body.expected_project_updated_date && body.expected_project_updated_date !== project.updated_date)) {
+        return fail(409, "The Permit Fee Project changed. Reload before removing it.");
+      }
+      const sections = project.fee_sections ?? [];
+      if (!Array.isArray(sections) || !sections.every(isUnusedPlaceholder) ||
+          (project.actual_fees_total != null && project.actual_fees_total !== 0)) {
+        return fail(409, "This project has permit fee history. Keep it attached and review it in Permitting.");
+      }
+      const links = await base44.asServiceRole.entities.PermitLineItem.filter({ permit_fee_project_id: projectId }, "-created_date", 1);
+      if (!Array.isArray(links)) return fail(503, "Permit line links could not be checked.");
+      if (links.length) return fail(409, "This project has linked permit work. Keep it attached and review it in Permitting.");
+      return Response.json({ success: true, project_updated_date: project.updated_date });
+    }
     const pending = lines.some((line: any) => line?.price_acceptance_pending?.key);
     if (action === "get_project") return Response.json({
       success: true, project, can_edit_service: editable && !pending, estimate_updated_date: estimate.updated_date,
@@ -142,9 +169,7 @@ Deno.serve(async (req: Request) => {
       if (selectionsByLocality.size > 10) return fail(400, "Select offices from up to 10 localities.");
 
       const existing = Array.isArray(project.fee_sections) ? project.fee_sections : [];
-      const isDraft = (section: any) => section.status === "placeholder" &&
-        section.actual_amount == null && !section.amount_source && !section.entered_at && !section.entered_by &&
-        !section.paid_date && !section.permit_line_item_id && !section.invoiced_invoice_id && section.invoiced_amount == null;
+      const isDraft = isUnusedPlaceholder;
       // Office setup may replace only unused TBDs. Keep all recorded, linked, and removed sections.
       const feeSections = existing.filter((section: any) => !isDraft(section));
       const jurisdictions = [];
