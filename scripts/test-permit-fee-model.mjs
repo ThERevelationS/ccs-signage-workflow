@@ -61,4 +61,23 @@ assert.equal(quote.quoteTotal, 100, "quote includes CCS service and the existing
 assert.equal(quote.deposit, 25, "deposit excludes jurisdiction actuals");
 assert.equal(sourceProjectEconomics("permitting", { ...project, service_section: { enabled: false } }, 580).customerPrice, 0);
 
+const permit = {
+  module_key: "permitting", customer_price_snapshot: 80, adjustment_percent: 25,
+  permit_service_taxable_snapshot: false,
+  permit_actuals_snapshot: { placeholderCount: 2, actualTotal: 500.01, uninvoicedTotal: -10.01 },
+};
+const estimate = {
+  line_items: [permit, { module_key: "vinyl", customer_price_snapshot: 100, permit_service_taxable_snapshot: false }],
+  discount_percent: 20, contingency_percent: 25, permit_fee: 20, tax_percent: 10, deposit_percent: 25,
+};
+const mixed = computePricing(estimate);
+assert.equal(mixed.tax, 12, "only the ordinary line and legacy fee are taxed");
+assert.equal(mixed.quoteTotal, 232, "nontaxable service still contributes to the quote");
+assert.equal(mixed.deposit, 58);
+assert.deepEqual(mixed.permitFees, permit.permit_actuals_snapshot);
+assert.equal(computePricing({ ...estimate, line_items: [{ ...permit, permit_actuals_snapshot: null }, estimate.line_items[1]] }).quoteTotal, mixed.quoteTotal);
+for (const taxable of [undefined, true]) {
+  assert.equal(computePricing({ ...estimate, line_items: [{ ...permit, permit_service_taxable_snapshot: taxable }, estimate.line_items[1]] }).tax, 22);
+}
+
 console.log("PASS permit-fee-model and estimator pricing handoff");
