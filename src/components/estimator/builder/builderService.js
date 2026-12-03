@@ -285,7 +285,7 @@ export async function ensureBuilderProductForLine({ estimate, line, isNew = fals
   const acceptedTotal = num(line.total_snapshot);
   const acceptedCustomerPrice = acceptedCustomerUnitPrice(line);
   const { builderName, clientName } = productIdentity(line);
-  const sourceEntity = getModule(line.module_key)?.entity || "";
+  const sourceEntity = line.module_key === "permitting" ? "PermitFeeProject" : getModule(line.module_key)?.entity || "";
   const timestamp = nowIso();
   let builderProduct = await findBuilderProduct(line, estimateId);
   if (!isNew && canReuseReconciledLegacyBuilder({
