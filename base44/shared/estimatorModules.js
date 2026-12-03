@@ -275,6 +275,7 @@ export const PERMITTING_MODULE = Object.freeze({
 });
 
 export const MODULE_KEYS = Object.freeze(ESTIMATOR_MODULES.map((m) => m.key));
+export const KNOWN_ESTIMATOR_MODULE_KEYS = Object.freeze([...MODULE_KEYS, PERMITTING_MODULE.key]);
 
 const normalizeModuleInput = (input) => {
   if (typeof input !== "string") return "";
