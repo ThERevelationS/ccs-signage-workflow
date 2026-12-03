@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
-import { buildSync, transformSync } from "esbuild";
+import { build, buildSync, transformSync } from "esbuild";
+import { resolve } from "node:path";
 import { pricePermitFeeProject } from "../base44/shared/permitFeeModel.mjs";
 import { copyPermitFeeProject } from "../base44/shared/permitFeeCopy.mjs";
 
@@ -290,13 +291,76 @@ project.fee_sections = [
   { id: "removed", status: "removed", locality_id: "city", locality_office_id: "sign" },
 ];
 const approved = structuredClone(estimate);
+delete estimate.work_order_id;
+workOrder = null;
+let jobCreates = 0;
+let conversionRevisions = 0;
+globalThis.__permitConversionFixture = {
+  createJob: async ({ data }) => {
+    jobCreates++;
+    workOrder = { ...structuredClone(data), id: "job" };
+    return workOrder;
+  },
+  saveEstimate: async ({ estimateId, guardFields, nextFields }) => {
+    assert.equal(estimateId, estimate.id);
+    assert.equal(guardFields.updated_date, estimate.updated_date);
+    Object.assign(estimate, structuredClone(nextFields), { updated_date: "e-converted" });
+    return structuredClone(estimate);
+  },
+  recordRevision: async ({ workOrderId }) => {
+    assert.equal(workOrderId, estimate.work_order_id);
+    conversionRevisions++;
+  },
+  invoke: async (name, payload) => {
+    assert.equal(name, "permitFeeAction");
+    const response = await handler(new Request("https://example.test", {
+      method: "POST", body: JSON.stringify(payload),
+    }));
+    return { data: await response.json() };
+  },
+};
+const conversionStubs = {
+  "@/api/base44Client": "export const base44 = { functions: { invoke: globalThis.__permitConversionFixture.invoke } };",
+  "@/components/staff/staffEntities": "export const staffEntities = {};",
+  "./estimateRevisionService": "export const ensureEstimateLifecycleRevision = globalThis.__permitConversionFixture.recordRevision;",
+  "./estimateMutationGuard": "export const getPendingEstimatePriceAcceptance = () => null;",
+  "./loadAllEntityRows": "export const loadAllEntityRows = async () => [];",
+  "./customerSync": "export const convergeCreatedEstimateWorkOrder = null, loadAllCustomers = null, resolveCustomerForEstimate = null;",
+  "./workOrderSyncPersistence": "export const createEstimateLinkedWorkOrderWithRecovery = globalThis.__permitConversionFixture.createJob, expectedWorkOrderFields = null;",
+  "./estimatePersistence": "export const replaceEstimateFieldsIfUnchanged = globalThis.__permitConversionFixture.saveEstimate, expectedEstimateFields = () => ({});",
+  "@/components/workflow/NotificationService": "export const NotificationTriggers = {};",
+  "../workflow/workOrderPersistence": "export const mutateWorkOrderArrayField = null;",
+  "@/components/workflow/workOrderPersistence": "export const replaceWorkOrderFieldsIfUnchanged = null;",
+};
+const { outputFiles: [{ text: conversionBundle }] } = await build({
+  entryPoints: ["src/components/estimator/estimateConversionService.js"], bundle: true, write: false, format: "esm",
+  plugins: [{
+    name: "permit-conversion-fixture",
+    setup(build) {
+      build.onResolve({ filter: /.*/ }, ({ path }) => {
+        if (Object.hasOwn(conversionStubs, path)) return { path, namespace: "fixture" };
+        if (path.startsWith("@/")) return build.resolve(resolve("src", path.slice(2)), { kind: "import-statement" });
+      });
+      build.onLoad({ filter: /.*/, namespace: "fixture" }, ({ path }) => ({ contents: conversionStubs[path] }));
+    },
+  }],
+});
+const { commitEstimateConversion, linkConvertedPermitProjects } = await import(`data:text/javascript;base64,${Buffer.from(conversionBundle).toString("base64")}`);
 losePermitReceipt = true;
 casCount = 0;
-assert.equal((await handoff()).status, 409, "the permit rows survive a failed project CAS");
+const converted = await commitEstimateConversion({
+  estimate: structuredClone(estimate), sessionToken: "staff", entities: { Estimate: {}, WorkOrder: {} },
+});
+assert.equal(converted.workOrder.id, "job");
+assert.equal(estimate.work_order_id, "job");
+assert.match(converted.permitHandoffWarning, /Work Order linked, but permit setup is incomplete/);
 assert.equal(permitCreates, 2);
 assert.equal(project.work_order_id, undefined);
+const convertedEstimate = structuredClone(estimate);
 casCount = 1;
-assert.deepEqual(await (await handoff()).json(), { success: true, linked_sections: 2 });
+await linkConvertedPermitProjects({ estimate: convertedEstimate, sessionToken: "staff" });
+assert.equal(jobCreates, 1, "retry never recreates the Work Order");
+assert.equal(conversionRevisions, 1, "retry never creates a conversion revision");
 assert.equal(project.work_order_id, "job");
 assert.equal(project.fee_sections[0].permit_line_item_id, permitLinks[0].id);
 assert.equal(project.fee_sections[2].permit_line_item_id, undefined);
@@ -305,5 +369,6 @@ assert.equal((await handoff()).status, 200);
 assert.equal(permitCreates, 2);
 permitLinks.push({ ...permitLinks[0], id: "duplicate" });
 assert.equal((await handoff()).status, 409, "an ambiguous link is never selected");
-assert.deepEqual(estimate, approved, "handoff leaves accepted pricing and lifecycle untouched");
+assert.deepEqual(estimate, convertedEstimate, "handoff leaves the converted estimate untouched");
+assert.equal(estimate.quote_total, approved.quote_total);
 console.log("PASS permit-fee-action: authorization, linked records, office preservation, CAS and project provisioning");
