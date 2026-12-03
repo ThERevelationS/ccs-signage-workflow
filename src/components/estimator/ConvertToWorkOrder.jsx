@@ -4,7 +4,7 @@ import { staffEntities } from "@/components/staff/staffEntities";
 import { useAuth } from "@/components/auth/EmailGate";
 import { Button } from "@/components/ui/button";
 import { Briefcase, CheckCircle2 } from "lucide-react";
-import { convertEstimateToWorkOrder } from "./estimateConversionService";
+import { convertEstimateToWorkOrder, linkConvertedPermitProjects } from "./estimateConversionService";
 
 // Turns an approved estimate into a job in the main workflow, carrying the
 // shared Customer link, the estimate link and the section list across. The
@@ -16,6 +16,8 @@ export default function ConvertToWorkOrder({ estimate, pricing, onConverted, dis
   const { currentUser } = useAuth();
   const [workOrderId, setWorkOrderId] = useState(estimate.work_order_id || "");
   const [woLinkFailed, setWoLinkFailed] = useState(false);
+  const [permitMessage, setPermitMessage] = useState("");
+  const hasPermitting = (estimate.line_items || []).some((line) => line?.module_key === "permitting");
 
   useEffect(() => {
     let active = true;
@@ -79,6 +81,7 @@ export default function ConvertToWorkOrder({ estimate, pricing, onConverted, dis
         return;
       }
       setWorkOrderId(result.workOrder.id);
+      setPermitMessage(result.permitHandoffWarning);
       onConverted?.(result.workOrder.id);
     } catch (error) {
       // The Work Order may already be committed (a later step failed after
@@ -87,6 +90,23 @@ export default function ConvertToWorkOrder({ estimate, pricing, onConverted, dis
       const post = await staffEntities.AllInOneEstimate.get(estimate.id).catch(() => null);
       const suffix = post?.work_order_id ? "\n\nA Work Order may already be linked to this estimate — reload before retrying." : "";
       window.alert(`${error?.message || "The Work Order could not be created."}${suffix}`);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const retryPermitSetup = async () => {
+    setBusy(true);
+    setPermitMessage("");
+    try {
+      const current = await staffEntities.AllInOneEstimate.get(estimate.id);
+      if (current?.work_order_id !== workOrderId || !(current.line_items || []).some((line) => line?.module_key === "permitting")) {
+        throw new Error("The permit products or job link changed. Reload the estimate.");
+      }
+      await linkConvertedPermitProjects({ estimate: current, sessionToken });
+      setPermitMessage("Permit setup verified.");
+    } catch (error) {
+      setPermitMessage(error?.response?.data?.error || error?.message || "Permit setup could not be verified.");
     } finally {
       setBusy(false);
     }
@@ -107,6 +127,14 @@ export default function ConvertToWorkOrder({ estimate, pricing, onConverted, dis
         >
           Open Sales Pipeline →
         </Link>
+        {hasPermitting && (
+          <div className="mt-3">
+            <Button type="button" variant="outline" onClick={retryPermitSetup} disabled={busy || disabled || woLinkFailed}>
+              {busy ? "Checking permit setup..." : "Verify or retry permit setup"}
+            </Button>
+            {permitMessage && <p role="status" className="mt-2 text-xs text-gray-700">{permitMessage}</p>}
+          </div>
+        )}
       </div>
     );
   }
