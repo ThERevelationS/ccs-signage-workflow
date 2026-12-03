@@ -5,6 +5,7 @@ import { base44 } from "@/api/base44Client";
 import { getSessionToken } from "@/components/auth/EmailGate";
 import { generateDocNumber } from "@/functions/generateDocNumber";
 import AioEstimateHeader from "@/components/estimator/aio/AioEstimateHeader";
+import CustomerContextPanel from "@/components/estimator/workspace/CustomerContextPanel";
 import AioStepRail from "@/components/estimator/aio/AioStepRail";
 import AddProductGrid from "@/components/estimator/aio/AddProductGrid";
 import { addKitToEstimate } from "@/components/estimator/products/kitService";
@@ -1686,6 +1687,8 @@ export default function EstimateDetail() {
 
         <div className="flex-1 min-w-0 space-y-3">
           <WorkspaceNav />
+
+          <CustomerContextPanel customerId={estimate.customer_id} />
 
           {reconciliationWarnings.length > 0 && (
             <div role="alert" className="rounded border border-amber-300 bg-amber-50 px-3 py-2 text-[10px] text-amber-900">
