@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { copyEstimateSections, copyComparableEstimate, estimateNumberLookups } from '../src/components/estimator/aio/copyFromEstimateService.js';
 
 const stubs = {
+  '@/components/estimator/products/blankProductService': 'export const addBlankProduct = (args) => globalThis.__copyTest.addPermit(args);',
   '@/components/estimator/products/snapshotUtils': 'export const cloneSnapshot = (value) => structuredClone(value);',
   '@/components/estimator/products/quickProductService': 'export const instantiateProductSnapshot = (...args) => globalThis.__copyTest.instantiate(...args);',
   '@/components/estimator/customerPricing': 'export const acceptedCustomerUnitPrice = () => 10; export const liveCustomerUnitPrice = () => 12; export const manualCustomerPriceState = () => ({});',
@@ -27,6 +28,7 @@ const builder = { id: 'source-builder', estimate_id: 'source', source_entity: 'V
 const estimates = { source: { id: 'source', line_items: [sourceLine] }, target: { id: 'target', line_items: [] } };
 const reads = [], calls = [];
 globalThis.__copyTest = {
+  addPermit: async (args) => ({ line: args }),
   entities: {
     AllInOneEstimate: { get: async (id) => { reads.push(id); return estimates[id]; } },
     BuilderProduct: { get: async (id) => id === builder.id ? builder : { ...builder, id } },
@@ -63,6 +65,17 @@ await assert.rejects(cloneProductInEstimate({ estimateId: 'target', sourceEstima
 delete estimates.source.deleted;
 builder.source_project_id = '';
 await assert.rejects(cloneProductInEstimate({ estimateId: 'target', sourceEstimateId: 'source', line: sourceLine }), /source project cannot be verified/);
+
+{
+  Object.assign(builder, { source_entity: 'PermitFeeProject', source_project_id: sourceLine.project_id, estimate_id: 'source' });
+  sourceLine.module_key = 'permitting';
+  const result = await cloneProductInEstimate({ estimateId: 'target', sourceEstimateId: 'source', line: sourceLine, expectedEstimateUpdatedAt: 'target-v1' });
+  assert.equal(result.line.expectedEstimateUpdatedAt, 'target-v1');
+  assert.deepEqual(result.line.permitCopySource, { estimate_id: 'source', line_id: sourceLine.line_id, project_id: sourceLine.project_id });
+  const sameEstimate = await cloneProductInEstimate({ estimateId: 'source', line: sourceLine });
+  assert.equal(sameEstimate.line.productName, 'Fresh source name — Copy');
+  assert.equal(calls.length, 2, 'Permitting does not use generic snapshot insertion');
+}
 
 assert.deepEqual(estimateNumberLookups('10'), ['EST-00010', '10']);
 assert.deepEqual(estimateNumberLookups('EST-10'), ['EST-00010', 'EST-10']);
