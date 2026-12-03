@@ -21,6 +21,7 @@ let handler;
 let casCount = 1;
 const provisioned = [];
 let loseCreateReceipt = false;
+let permitLinks = [];
 runInNewContext(source, {
   Deno: { serve: (fn) => { handler = fn; } },
   Response, console, crypto,
@@ -29,6 +30,10 @@ runInNewContext(source, {
       asServiceRole: { entities: {
         AllInOneEstimate: { get: async () => { reads.push("estimate"); return estimate; } },
         PermitLocality: { get: async () => locality },
+        PermitLineItem: { filter: async (query) => {
+          assert.equal(query.permit_fee_project_id, project.id);
+          return permitLinks;
+        } },
         PermitFeeProject: {
           filter: async ({ creation_request_key }) => provisioned.filter((row) => row.creation_request_key === creation_request_key),
           create: async (data) => {
@@ -173,4 +178,21 @@ assert.equal(cleanCopy.fee_sections[0].invoiced_invoice_id, undefined);
 assert.equal(cleanCopy.total_cost, 75);
 assert.equal((await provision()).status, 200);
 assert.equal(provisioned.length, 3);
+const sourceLine = estimate.line_items[0];
+sourceLine.owned = true;
+const checkRemoval = (extra) => call({ line_id: sourceLine.line_id, ...extra }, "check_removal");
+assert.equal((await checkRemoval()).status, 409, "history blocks removal");
+project.fee_sections = [{ status: "placeholder" }];
+permitLinks = [{ id: "permit-line" }];
+assert.equal((await checkRemoval()).status, 409, "reverse permit link blocks removal");
+permitLinks = [];
+assert.equal((await checkRemoval({ expected_project_updated_date: "stale" })).status, 409);
+sourceLine.price_acceptance_pending = {
+  kind: "builder_product_remove", key: "remove-key", estimate_id: estimate.id,
+  estimate_line_id: sourceLine.line_id, project_id: project.id,
+};
+assert.equal((await checkRemoval()).status, 409);
+assert.deepEqual(await (await checkRemoval({ removal_key: "remove-key" })).json(), { success: true, project_updated_date: "p1" });
+estimate.status = "approved";
+assert.equal((await checkRemoval({ removal_key: "remove-key" })).status, 409);
 console.log("PASS permit-fee-action: authorization, linked records, office preservation, CAS and project provisioning");
