@@ -8,6 +8,7 @@ import {
 } from "../../shared/opportunityFoundationPersistence.mjs";
 import { loadAllEntityRows } from "../../shared/pagedEntityRows.ts";
 import { buildDeliveryPlan } from "../../shared/delivery.ts";
+import { hasPermitFeeQuoteNotice } from "../../shared/permitFeeModel.mjs";
 
 // Resolve a stored "salesperson"/"assigned_to" display name to a staff email —
 // the same contract notificationAction.resolveStaffEmail uses.
@@ -172,6 +173,7 @@ async function estimatePortalView(estimate: any, base44: any) {
     contact_name: clean(estimate?.contact_name),
     po_number: clean(estimate?.po_number),
     quote_total: num(estimate?.quote_total),
+    ...(hasPermitFeeQuoteNotice(estimate) ? { show_permit_fee_notice: true } : {}),
     company_name: clean(estimate?.company_name),
     company_logo_url: clean(estimate?.company_logo_url),
     quote_valid_days: num(estimate?.quote_valid_days),
@@ -615,7 +617,7 @@ Deno.serve(async (req) => {
           label: clean(link.label),
           expires_at: clean(link.expires_at),
           view_only: true,
-          estimate: estimatePortalView(estimate, base44),
+          estimate: await estimatePortalView(estimate, base44),
         });
       }
 
