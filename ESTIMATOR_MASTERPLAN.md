@@ -851,7 +851,7 @@ Goal: make the estimator easy for anyone (Guided mode) while keeping full contro
 - [~] `X2-07` **[SANDBOX]** Price-evidence model and verifier implemented with fixtures; not published or connected to price suggestions. Inventory price/unit must match the source record. Vendor verification requires configured public HTTPS origins and a quoted passage containing the claimed USD price. No live vendor or model call exercised.
 
 **X3 — Permitting product**
-- [ ] `X3-01` **[OPEN]** `PermitFeeProject` entity + PermitLineItem/Invoice/BuilderPart additive fields + boardFeed regen.
+- [~] `X3-01` **[SANDBOX — SCHEMA ONLY]** Backend-only `PermitFeeProject` and optional PermitLineItem/Invoice links. Project access and link validation are not wired yet. BuilderPart evidence storage belongs to X5-03; WorkOrder/Order board projections are unchanged by these schemas.
 - [~] `X3-02` **[SANDBOX — MODEL ONLY]** Pure `permitFeeModel.mjs` and synthetic tests separate flat/per-office CCS service pricing from jurisdiction fee actuals, TBDs, and unbilled balances. Existing quote, deposit, tax, invoice, and legacy `permit_fee` paths are unchanged. Wiring and acceptance pending.
 - [ ] `X3-03` **[OPEN]** PermittingEstimator builder (jurisdictions, office picker w/ fee toggle, sections, service section) + registry/copy-strip wiring.
 - [ ] `X3-04` **[OPEN]** Customer-facing single "Permit fees — TBD" line (quote, PDF, portal, email).
