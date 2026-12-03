@@ -400,7 +400,8 @@ export const syncEstimateToPipeline = async (estimate, customer, { previousEstim
   // Permit line auto-seed: a brand-new job with a site address gets one open
   // PermitLineItem so permitting work has a tracked home; jurisdiction
   // resolution stays in the review tools. Never blocks the sync.
-  if (workOrder?.id && !existing && String(estimate.site_address || "").trim()) {
+  if (workOrder?.id && !existing && String(estimate.site_address || "").trim() &&
+      !(estimate.line_items || []).some((line) => line?.module_key === "permitting")) {
     try {
       const parts = String(estimate.site_address).split(",").map((s) => s.trim()).filter(Boolean);
       const city = parts.length >= 2 ? parts[parts.length - 2] : parts[0] || "";
