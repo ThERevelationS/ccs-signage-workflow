@@ -4,6 +4,7 @@ import { base44 } from "@/api/base44Client";
 import { RefreshCw, Check, AlertTriangle, GitBranch, X } from "lucide-react";
 import { interpretSmartsheetSyncStatus } from "./smartsheetSyncStatusModel.js";
 import SmartsheetSyncResultDetails from "@/components/admin/SmartsheetSyncResultDetails";
+import { syncReviewItems, syncReviewCount } from "./smartsheetReviewSummary";
 import { orderSyncToastState } from "@/components/orders/orderSyncToastModel";
 import { orderSyncLiveProgress } from "@/components/orders/orderSyncLiveProgress.mjs";
 import { recoverStalledOrderSync } from "@/components/orders/orderSyncRecovery";
@@ -154,6 +155,8 @@ export default function SmartsheetSyncWidget({ compactOrderForm = false, session
     (status?.status === 'failed' && Number(status?.order_pull_batch_evidence?.attempted_batches || 0) > 0);
   const hasMissingOrderPermanentRows = results.some(r =>
     r?.dataset === 'orders' && Number(r?.missing_permanent_row_links) > 0);
+  // The exact reasons behind a "needs review" run, so the card can name them.
+  const reviewItems = syncReviewItems(results);
   const orderScheduledPullEnabled = config?.observation_mode !== true &&
     config?.orders?.mirror_enabled === true && config?.orders?.pull_enabled === true;
   const totalCreated = results.reduce((sum, r) => sum + (r.created || 0), 0);
@@ -425,7 +428,10 @@ export default function SmartsheetSyncWidget({ compactOrderForm = false, session
                       {r.dataset === 'orders' && Number(r.missing_permanent_row_links) > 0 && (
                         <span className="font-medium text-red-700 dark:text-red-300">Link review</span>
                       )}
-                      {!r.created && !r.updated && !r.errors &&
+                      {syncReviewCount(r) > 0 && (
+                        <span className="font-medium text-amber-700 dark:text-amber-300">Review {syncReviewCount(r)}</span>
+                      )}
+                      {!r.created && !r.updated && !r.errors && !syncReviewCount(r) &&
                         !(r.dataset === 'orders' && Number(r.missing_permanent_row_links) > 0) &&
                         <span>No changes</span>}
                     </span>
@@ -448,10 +454,22 @@ export default function SmartsheetSyncWidget({ compactOrderForm = false, session
               </div>
             )}
             {hasReviewNeeded && (
-              <div className="text-[11px] text-amber-700 pt-1" role={hasMissingOrderPermanentRows ? "alert" : "status"}>
+              <div className="pt-1 text-[11px] text-amber-700" role={hasMissingOrderPermanentRows ? "alert" : "status"}>
                 {hasMissingOrderPermanentRows
                   ? "A permanent Smartsheet row link is missing. The Base44 Order and original link were preserved. Retry Sync cannot choose a replacement row; ask an admin to use Order Form diagnostics → Review links."
-                  : "A requested sync stage was blocked or reported errors, conflicts or incomplete verification. Review the stage results before treating this run as complete."}
+                  : reviewItems.length > 0
+                    ? <div className="space-y-0.5">
+                        <p className="font-semibold">Nothing was overwritten — these need a decision:</p>
+                        <ul className="space-y-0.5">
+                          {reviewItems.map(item => (
+                            <li key={item.label}>• {item.count} × {item.label}</li>
+                          ))}
+                        </ul>
+                        <Link to="/AdminSettings?tab=sync_conflicts" className="inline-block font-medium text-blue-600 hover:underline">
+                          Choose which value to keep →
+                        </Link>
+                      </div>
+                    : "A requested sync stage was blocked or reported errors, conflicts or incomplete verification. Review the stage results before treating this run as complete."}
               </div>
             )}
             {orderBatchEvidenceDetails}
