@@ -236,7 +236,10 @@ export function CcsTimeField({
       format="12h"
       minutesStep={5}
       withDropdown
-      maxDropdownContentHeight={360}
+      // Tall enough for all 12 hours at the default row height: a shorter list
+      // scrolled, leaving the first and last rows flush against the edges and
+      // looking clipped.
+      maxDropdownContentHeight={420}
       // withinPortal: false keeps the dropdown inside the field's own DOM —
       // portaled to body it lands outside Radix dialogs, whose modal barrier
       // swallows the option clicks so selections never apply.
@@ -267,4 +270,4 @@ export function CcsDateRangeField({
       {...rest}
     />
   );
-}
+}

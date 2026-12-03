@@ -10,6 +10,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { format } from "date-fns";
 import { fetchAllWorkOrders } from "@/lib/workOrderCache";
 import CurrentWorkCard from "@/components/timeclock/CurrentWorkCard";
+import { TimeClockPrimaryButton, TimeClockSecondaryButton } from "@/components/timeclock/TimeClockDialogKit";
 
 const WorkOrder = base44.entities.WorkOrder;
 
@@ -477,18 +478,22 @@ export default function ClockOutDialog({
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose} onPointerDownOutside={(e) => e.preventDefault()} onInteractOutside={(e) => e.preventDefault()}>
-      <DialogContent className="clay-card border-none max-w-2xl max-h-[90vh] overflow-y-auto">
+      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto rounded-3xl border border-amber-200/80 bg-gradient-to-b from-amber-50/90 via-white to-white shadow-2xl dark:border-amber-800 dark:from-amber-950/40 dark:via-slate-950 dark:to-slate-950">
         <DialogHeader>
-          <DialogTitle className="text-xl font-bold flex items-center gap-2">
-            <Clock className="w-5 h-5 text-orange-600" />
-            Clock Out
-          </DialogTitle>
-          <DialogDescription className="sr-only">Review your shift summary and confirm your clock-out time.</DialogDescription>
+          <div className="flex items-center gap-3">
+            <div className="rounded-2xl bg-gradient-to-br from-amber-400 to-orange-500 p-3 text-white shadow-lg shadow-amber-500/30">
+              <Clock className="h-6 w-6" />
+            </div>
+            <div>
+              <DialogTitle className="text-xl">Clock Out</DialogTitle>
+              <DialogDescription className="mt-0.5">Review your shift summary and confirm your clock-out time.</DialogDescription>
+            </div>
+          </div>
         </DialogHeader>
 
         <div className="space-y-6">
           {/* Time Summary */}
-          <div className="clay-card p-4 bg-blue-50">
+          <div className="rounded-2xl border border-amber-200/70 bg-white/80 p-4 shadow-sm dark:border-amber-800/60 dark:bg-slate-900/60">
             <h3 className="font-semibold mb-3">Time Summary</h3>
             <div className="grid grid-cols-3 gap-4 text-center">
               <div>
@@ -517,7 +522,7 @@ export default function ClockOutDialog({
           />
 
           {/* Break / Lunch Tracking */}
-          <div className={`clay-card p-4 ${onBreak ? 'border-2 border-amber-400 bg-amber-50' : !lunchEntered ? 'border-2 border-red-400' : ''}`}>
+          <div className={`rounded-2xl border border-slate-200 bg-white/80 p-4 shadow-sm dark:border-slate-700 dark:bg-slate-900/60 ${onBreak ? 'border-2 border-amber-400 bg-amber-50' : !lunchEntered ? 'border-2 border-red-400' : ''}`}>
             <div className="flex items-center justify-between gap-3 mb-3">
               <div className="flex items-center gap-2">
                 <Coffee className="w-4 h-4 text-amber-600" />
@@ -613,7 +618,7 @@ export default function ClockOutDialog({
           </div>
 
           {/* Job Allocations */}
-          <div className={`clay-card p-4 ${!jobsEntered ? 'border-2 border-red-400' : ''}`}>
+          <div className={`rounded-2xl border border-slate-200 bg-white/80 p-4 shadow-sm dark:border-slate-700 dark:bg-slate-900/60 ${!jobsEntered ? 'border-2 border-red-400' : ''}`}>
             <div className="flex items-center justify-between mb-3 gap-3 flex-wrap">
               <div className="flex items-center gap-2">
                 <Briefcase className="w-4 h-4 text-purple-600" />
@@ -855,7 +860,7 @@ export default function ClockOutDialog({
           </div>
 
           {/* Notes for Admin */}
-          <div className="clay-card p-4">
+          <div className="rounded-2xl border border-slate-200 bg-white/80 p-4 shadow-sm dark:border-slate-700 dark:bg-slate-900/60">
             <div className="flex items-center gap-2 mb-3">
               <FileText className="w-4 h-4 text-blue-600" />
               <Label className="font-semibold">Notes for Admin (Optional)</Label>
@@ -894,13 +899,18 @@ export default function ClockOutDialog({
 
           {/* Actions */}
           <div className="flex gap-3">
-            <Button variant="outline" onClick={onClose} disabled={isSubmitting || breakActionBusy} className="flex-1">
+            <TimeClockSecondaryButton onClick={onClose} disabled={isSubmitting || breakActionBusy} className="flex-1">
               Cancel
-            </Button>
-            <Button onClick={handleClockOut} disabled={isSubmitting || breakActionBusy || onBreak} className="flex-1 bg-red-600 hover:bg-red-700 text-white">
-              {isSubmitting ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Clock className="w-4 h-4 mr-2" />}
-              {isSubmitting ? "Confirming..." : onBreak ? "End Break First" : pendingClockOutRecovery?.entryId === String(timeEntry?.id) ? "Retry Original Clock Out" : "Clock Out"}
-            </Button>
+            </TimeClockSecondaryButton>
+            <TimeClockPrimaryButton
+              icon={Clock}
+              busy={isSubmitting}
+              onClick={handleClockOut}
+              disabled={breakActionBusy || onBreak}
+              className="flex-1"
+            >
+              {onBreak ? "End Break First" : pendingClockOutRecovery?.entryId === String(timeEntry?.id) ? "Retry Original Clock Out" : "Clock Out"}
+            </TimeClockPrimaryButton>
           </div>
         </div>
       </DialogContent>

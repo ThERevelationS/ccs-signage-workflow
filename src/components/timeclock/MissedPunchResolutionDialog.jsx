@@ -1,20 +1,21 @@
 import { useEffect, useState } from "react";
-import { AlertTriangle, Clock3, Loader2, ShieldCheck } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { AlertTriangle, Clock3, ShieldCheck } from "lucide-react";
+import { Dialog } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import {
   TIME_CLOCK_COMPANY_TIME_LABEL,
   formatCompanyDateTime,
   parseCompanyDateTimeInput,
 } from "@/components/timeclock/timeClockCompanyTime";
 import { CcsDateTimeField } from "@/components/ui/ccs-date-field";
+import {
+  TimeClockCard,
+  TimeClockDialogFrame,
+  TimeClockDialogHeading,
+  TimeClockNote,
+  TimeClockPrimaryButton,
+  TimeClockSecondaryButton,
+} from "@/components/timeclock/TimeClockDialogKit";
 
 export default function MissedPunchResolutionDialog({
   open,
@@ -55,27 +56,21 @@ export default function MissedPunchResolutionDialog({
 
   return (
     <Dialog open={open} onOpenChange={(next) => { if (!next) onCancel?.(); }}>
-      <DialogContent
-        className="max-w-xl border-2 border-amber-300 bg-white shadow-2xl dark:border-amber-700 dark:bg-slate-950"
+      <TimeClockDialogFrame
+        className="max-w-xl"
         onPointerDownOutside={(event) => event.preventDefault()}
         onInteractOutside={(event) => event.preventDefault()}
       >
-        <DialogHeader>
-          <div className="mb-2 flex items-center gap-3">
-            <div className="rounded-2xl bg-amber-100 p-3 text-amber-700 dark:bg-amber-950 dark:text-amber-300">
-              <AlertTriangle className="h-6 w-6" />
-            </div>
-            <div>
-              <DialogTitle className="text-xl">Previous shift is still open</DialogTitle>
-              <DialogDescription className="mt-1">
-                Before starting a new shift, tell us what happened so none of your worked time is silently lost.
-              </DialogDescription>
-            </div>
-          </div>
-        </DialogHeader>
+        <div className="mb-5">
+          <TimeClockDialogHeading
+            icon={AlertTriangle}
+            title="Previous shift is still open"
+            description="Before starting a new shift, tell us what happened so none of your worked time is silently lost."
+          />
+        </div>
 
         <div className="space-y-5">
-          <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-700 dark:bg-slate-900">
+          <TimeClockCard className="bg-white/90 dark:bg-slate-900/70">
             <div className="flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-slate-100">
               <Clock3 className="h-4 w-4" />
               {userName || "Employee"}
@@ -86,19 +81,19 @@ export default function MissedPunchResolutionDialog({
             <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
               This window does not invent a clock-out time. Your response is recorded with a server timestamp and audit history.
             </p>
-          </div>
+          </TimeClockCard>
 
           {resolution?.self_service_blocked && (
-            <div className="rounded-xl border border-red-300 bg-red-50 p-3 text-sm text-red-900 dark:border-red-800 dark:bg-red-950/40 dark:text-red-200">
+            <div className="rounded-2xl border border-red-300 bg-red-50 p-4 text-sm text-red-900 dark:border-red-800 dark:bg-red-950/40 dark:text-red-200">
               <div className="font-semibold">Missed Clock Out needs manager help</div>
               <div className="mt-1 text-xs">{resolution.self_service_blocked_reason}</div>
               <div className="mt-2 text-xs">If you are actually still working this same continuous shift, you can still confirm that below.</div>
             </div>
           )}
 
-          <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-4 dark:border-amber-800 dark:bg-amber-950/20">
+          <TimeClockCard>
             <Label htmlFor="missed-clock-out-time" className="font-semibold text-slate-900 dark:text-slate-100">
-              I forgot to Clock Out ??? when did you actually stop working? ({TIME_CLOCK_COMPANY_TIME_LABEL})
+              I forgot to Clock Out — when did you actually stop working? ({TIME_CLOCK_COMPANY_TIME_LABEL})
             </Label>
             <CcsDateTimeField
               value={claimedClockOut}
@@ -107,55 +102,57 @@ export default function MissedPunchResolutionDialog({
               min={entry?.clock_in ? new Date(entry.clock_in) : undefined}
               max={new Date()}
               id="missed-clock-out-time"
+              className="mt-2"
             />
             <p className="mt-2 text-xs text-slate-600 dark:text-slate-300">
               Enter the actual shop/company time in {TIME_CLOCK_COMPANY_TIME_LABEL}. This closes the old shift operationally and creates a manager-review correction for the time you enter.
             </p>
-            <Button
-              type="button"
-              onClick={() => submitMissedClockOut(false)}
-              disabled={busy || !claimedClockOut || resolution?.self_service_blocked}
-              className="mt-3 w-full bg-amber-600 text-white hover:bg-amber-700"
-            >
-              {busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <ShieldCheck className="mr-2 h-4 w-4" />}
-              Save missed Clock Out & Clock In now
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => submitMissedClockOut(true)}
-              disabled={busy || !claimedClockOut || resolution?.self_service_blocked}
-              className="mt-2 w-full border-amber-300 bg-white text-amber-800 hover:bg-amber-50 dark:bg-slate-900 dark:text-amber-200"
-            >
-              {busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-              Save missed Clock Out only — I'm done for now
-            </Button>
-          </div>
+            <div className="mt-4 space-y-2">
+              <TimeClockPrimaryButton
+                icon={ShieldCheck}
+                busy={busy}
+                onClick={() => submitMissedClockOut(false)}
+                disabled={!claimedClockOut || resolution?.self_service_blocked}
+              >
+                Save missed Clock Out &amp; Clock In now
+              </TimeClockPrimaryButton>
+              <TimeClockSecondaryButton
+                tone="amber"
+                busy={busy}
+                onClick={() => submitMissedClockOut(true)}
+                disabled={!claimedClockOut || resolution?.self_service_blocked}
+              >
+                Save missed Clock Out only — I'm done for now
+              </TimeClockSecondaryButton>
+            </div>
+          </TimeClockCard>
 
-          <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-4 dark:border-emerald-800 dark:bg-emerald-950/20">
-            <div className="font-semibold text-emerald-900 dark:text-emerald-100">No ??? I actually worked this whole time</div>
+          <TimeClockCard className="border-emerald-200/70 dark:border-emerald-800/60">
+            <div className="font-semibold text-emerald-900 dark:text-emerald-100">No — I actually worked this whole time</div>
             <p className="mt-1 text-xs text-emerald-800 dark:text-emerald-200">
               Keep the original shift continuously open. No clock-out or replacement shift will be created.
             </p>
-            <Button
-              type="button"
-              variant="outline"
+            <TimeClockSecondaryButton
+              tone="emerald"
+              busy={busy}
               onClick={onWorkedThrough}
-              disabled={busy}
-              className="mt-3 w-full border-emerald-400 bg-white text-emerald-800 hover:bg-emerald-50 dark:bg-slate-900 dark:text-emerald-200"
+              className="mt-4"
             >
-              {busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               Keep my existing shift open
-            </Button>
-          </div>
+            </TimeClockSecondaryButton>
+          </TimeClockCard>
+
+          <TimeClockNote>
+            Nothing is written as approved time. Your answer is saved with a server timestamp and a full audit trail for a manager to review.
+          </TimeClockNote>
 
           {(localError || error) && (
-            <div className="rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-800 dark:border-red-800 dark:bg-red-950/40 dark:text-red-200">
+            <div className="rounded-xl border border-red-300 bg-red-50 p-3 text-sm text-red-800 dark:border-red-800 dark:bg-red-950/40 dark:text-red-200">
               {localError || error}
             </div>
           )}
         </div>
-      </DialogContent>
+      </TimeClockDialogFrame>
     </Dialog>
   );
 }

@@ -112,8 +112,10 @@ export default function MissedClockInDialog({
 
   return (
     <Dialog open={open} onOpenChange={(next) => { if (!next && !busy) onCancel?.(); }}>
-      <DialogContent className="max-w-md overflow-hidden rounded-3xl border border-amber-200/80 bg-gradient-to-b from-amber-50/90 via-white to-white p-0 shadow-2xl dark:border-amber-800 dark:from-amber-950/40 dark:via-slate-950 dark:to-slate-950">
-        <div className="h-1.5 bg-gradient-to-r from-amber-400 via-orange-400 to-amber-500" />
+      {/* overflow-visible: the time dropdown renders inside the field's DOM, and
+          overflow-hidden clipped its top and bottom against the dialog edges. */}
+      <DialogContent className="max-w-md overflow-visible rounded-3xl border border-amber-200/80 bg-gradient-to-b from-amber-50/90 via-white to-white p-0 shadow-2xl dark:border-amber-800 dark:from-amber-950/40 dark:via-slate-950 dark:to-slate-950">
+        <div className="h-1.5 rounded-t-3xl bg-gradient-to-r from-amber-400 via-orange-400 to-amber-500" />
         <div className="p-6">
           <DialogHeader>
             <div className="flex items-center gap-3">
@@ -169,7 +171,7 @@ export default function MissedClockInDialog({
               type="button"
               onClick={submit}
               disabled={busy || !arrivalIso}
-              className="w-full rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 py-5 text-base font-bold text-white shadow-lg shadow-amber-500/30 transition-[box-shadow,transform] duration-200 hover:from-amber-600 hover:to-orange-600 hover:shadow-xl motion-safe:active:scale-[0.98]"
+              className="h-auto w-full rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 py-5 text-base font-bold text-white shadow-lg shadow-amber-500/30 transition-[box-shadow,transform] duration-200 hover:from-amber-600 hover:to-orange-600 hover:shadow-xl motion-safe:active:scale-[0.98]"
             >
               {busy ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : <ShieldCheck className="mr-2 h-5 w-5" />}
               Start my shift from {arrivalLabel}
@@ -192,7 +194,7 @@ export default function MissedClockInDialog({
               variant="outline"
               onClick={onCancel}
               disabled={busy}
-              className="w-full rounded-xl border-slate-300 bg-white py-4 font-semibold text-slate-600 shadow-sm transition-[background-color,color,transform] duration-150 hover:bg-slate-50 hover:text-slate-800 motion-safe:active:scale-[0.98] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
+              className="h-auto w-full rounded-xl border-slate-300 bg-white py-4 font-semibold text-slate-600 shadow-sm transition-[background-color,color,transform] duration-150 hover:bg-slate-50 hover:text-slate-800 motion-safe:active:scale-[0.98] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
             >
               <ArrowLeft className="mr-2 h-4 w-4" />
               Never mind - back to Clock In
