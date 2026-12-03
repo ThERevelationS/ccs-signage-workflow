@@ -718,6 +718,7 @@ function FromEstimateDialog({ sessionToken, onClose, onSaved }) {
     ["full", "Full invoice", "Bill the entire approved total in one invoice."],
     ["deposit", "Deposit", "Bill a percentage or flat amount now; remainder later."],
     ["final", "Final / remainder", "Bill whatever is left after prior invoices."],
+    ["permit_fees", "Permit fees only", "Bill actual jurisdiction permit fees recorded after the quote — never part of the quote total."],
   ];
 
   return (
@@ -795,6 +796,11 @@ function FromEstimateDialog({ sessionToken, onClose, onSaved }) {
             {mode === "full" && (
               <div className="mt-3 rounded-xl bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">
                 Invoice: {usd(selected.quote_total)}
+              </div>
+            )}
+            {mode === "permit_fees" && (
+              <div className="mt-3 rounded-xl bg-sky-50 px-3 py-2 text-sm text-sky-800 dark:bg-sky-950/40 dark:text-sky-300">
+                Bills uninvoiced actual permit fees recorded in Permitting. The server computes the amounts from live permit lines; fee changes since prior invoices bill or credit the difference.
               </div>
             )}
 
