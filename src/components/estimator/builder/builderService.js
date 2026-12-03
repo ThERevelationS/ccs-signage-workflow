@@ -571,6 +571,12 @@ async function ensureEstimateBuilderProductsOnce(estimate, { strictReconciliatio
       continue;
     }
     try {
+      if (line?.module_key === "permitting") {
+        // Permit Fee Editor accepts service-only pricing via its protected action.
+        // The generic Builder/Part reconciliation has no permit source read.
+        lineItems.push(line);
+        continue;
+      }
       if (line?.price_acceptance_pending?.kind === "builder_product_remove") {
         // Product removal may already have deleted its owned source and/or Builder.
         // Preserve the exact durable line without reconciliation warnings or writes
