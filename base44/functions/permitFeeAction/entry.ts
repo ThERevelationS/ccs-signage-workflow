@@ -12,20 +12,71 @@ Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return fail(405, "Method not allowed.");
   try {
     const body = await req.json().catch(() => null);
-    const base44 = withEntityRateLimitRetry(createClientFromRequest(req), { maxRetries: 1 });
+    const client = createClientFromRequest(req);
+    const base44 = withEntityRateLimitRetry(client, { maxRetries: 1 });
     const actor = await authenticateSignShopSession(base44, body?.session_token);
     if (!actor?.email) return fail(401, "Authentication required.");
 
     const { action } = body;
-    if (!["get_project", "save_service", "save_offices"].includes(action)) return fail(400, "Unknown permit fee action.");
+    if (!["get_project", "save_service", "save_offices", "provision_project"].includes(action)) return fail(400, "Unknown permit fee action.");
     const estimateId = id(body.estimate_id);
     const projectId = id(body.project_id);
-    if (!estimateId || !projectId) return fail(400, "Estimate and project IDs are required.");
+    if (!estimateId || (action !== "provision_project" && !projectId)) return fail(400, "Estimate and project IDs are required.");
 
     const { AllInOneEstimate, PermitFeeProject, PermitLocality } = base44.asServiceRole.entities;
     const estimate = await AllInOneEstimate.get(estimateId);
     const lines = Array.isArray(estimate?.line_items) ? estimate.line_items : [];
-    if (estimate?.id !== estimateId || estimate.deleted === true || !lines.some(
+    if (estimate?.id !== estimateId || estimate.deleted === true) return fail(404, "Estimate not found.");
+    if (action === "provision_project") {
+      const lineId = id(body.line_id);
+      const version = id(body.expected_estimate_updated_date);
+      if (!lineId || !version) return fail(400, "A pending line ID and estimate version are required.");
+      if (version !== estimate.updated_date || !editableStatuses.has(estimate.status ?? "draft") || estimate.work_order_id) {
+        return fail(409, "Reload an unconverted draft or calculated estimate before provisioning a permit project.");
+      }
+      const matches = lines.filter((row: any) => row?.line_id === lineId);
+      const line = matches[0];
+      const pending = line?.price_acceptance_pending;
+      if (matches.length !== 1 || line.module_key !== "permitting" || line.owned !== true ||
+          pending?.kind !== "builder_blank_product_insert" || pending.estimate_id !== estimateId ||
+          pending.estimate_line_id !== lineId || pending.module_key !== "permitting" ||
+          pending.source_entity !== "PermitFeeProject" || pending.is_custom !== false ||
+          !id(pending.key) || !id(pending.product_name) || line.project_id !== pending.source_project_id) {
+        return fail(409, "No matching pending Permitting product insertion was found.");
+      }
+      const key = `permit-add:${estimateId}:${lineId}:${pending.key}`;
+      const lookup = () => PermitFeeProject.filter({ creation_request_key: key }, "-created_date", 2);
+      let rows = await lookup();
+      if (!Array.isArray(rows)) return fail(503, "Permit project recovery lookup was unavailable.");
+      if (!rows.length && !line.project_id) {
+        // Issue one create per attempt; verify the recovery key even if the receipt is lost.
+        let created;
+        let createError;
+        try {
+          created = await client.asServiceRole.entities.PermitFeeProject.create({
+            creation_request_key: key, estimate_id: estimateId, project_name: pending.product_name.trim(),
+            site_address: estimate.site_address || "", jurisdictions: [], fee_sections: [],
+            service_section: { enabled: false, mode: "flat", rate: 0, quantity: 0, total: 0, taxable: false },
+            total_cost: 0, actual_fees_total: 0,
+          });
+        } catch (error) {
+          createError = error;
+        }
+        rows = await lookup();
+        if (!Array.isArray(rows)) return fail(503, "Reload before retrying permit project creation.");
+        if (!rows.length && createError) throw createError;
+        if (created?.id && rows.length === 1 && rows[0]?.id !== created.id) {
+          return fail(409, "Permit project creation receipt conflicts with the recovery lookup.");
+        }
+      }
+      if (rows.length !== 1 || !rows[0]?.id || rows[0].estimate_id !== estimateId || rows[0].work_order_id ||
+          (line.project_id && rows[0].id !== line.project_id)) {
+        return fail(409, "The pending permit project could not be uniquely verified. Reload before retrying.");
+      }
+      return Response.json({ success: true, project: rows[0] });
+    }
+
+    if (!lines.some(
       (line: any) => line?.module_key === "permitting" && line.project_id === projectId,
     )) return fail(404, "Linked permit fee project not found.");
     const project = await PermitFeeProject.get(projectId);
