@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
 import { transformSync } from "esbuild";
 import { pricePermitFeeProject } from "../base44/shared/permitFeeModel.mjs";
+import { copyPermitFeeProject } from "../base44/shared/permitFeeCopy.mjs";
 
 const source = transformSync(readFileSync("base44/functions/permitFeeAction/entry.ts", "utf8"), {
   loader: "ts", format: "cjs",
@@ -47,6 +48,7 @@ runInNewContext(source, {
     if (name.endsWith("signShopSession.ts")) return { authenticateSignShopSession: async (_, token) => token === "staff" ? { email: "staff@example.test" } : null };
     if (name.endsWith("entityRateLimitRetry.ts")) return { withEntityRateLimitRetry: (client) => client };
     if (name.endsWith("permitFeeModel.mjs")) return { pricePermitFeeProject };
+    if (name.endsWith("permitFeeCopy.mjs")) return { copyPermitFeeProject };
     throw new Error(`Unexpected import: ${name}`);
   },
 });
@@ -154,4 +156,21 @@ line.project_id = pending.source_project_id = created.id;
 assert.equal((await provision()).status, 200);
 provisioned.push({ ...created, id: "ambiguous" });
 assert.equal((await provision()).status, 409);
+line.project_id = pending.source_project_id = "";
+pending.key = "copy-operation";
+estimate.line_items[0].line_id = "source-line";
+project.fee_sections = fees;
+pending.permit_copy_source = { estimate_id: estimate.id, line_id: "source-line", project_id: "wrong-project" };
+assert.equal((await provision()).status, 409);
+assert.equal(provisioned.length, 2);
+pending.permit_copy_source.project_id = project.id;
+const copied = await provision();
+assert.equal(copied.status, 200);
+const { project: cleanCopy } = await copied.json();
+assert.equal(cleanCopy.fee_sections[0].status, "placeholder");
+assert.equal(cleanCopy.fee_sections[0].actual_amount, undefined);
+assert.equal(cleanCopy.fee_sections[0].invoiced_invoice_id, undefined);
+assert.equal(cleanCopy.total_cost, 75);
+assert.equal((await provision()).status, 200);
+assert.equal(provisioned.length, 3);
 console.log("PASS permit-fee-action: authorization, linked records, office preservation, CAS and project provisioning");
