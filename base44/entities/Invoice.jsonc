@@ -88,12 +88,33 @@
             },
             "description": "Permit fee section IDs billed by this invoice line."
           },
+          "permit_fee_breakdown": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "section_id": {
+                  "type": "string"
+                },
+                "amount": {
+                  "type": "number",
+                  "description": "Signed cents-as-dollars delta billed for this section on this line; negative is a credit adjustment."
+                }
+              }
+            },
+            "description": "Per-section amounts behind a permit fee line. The uninvoiced ledger derives from live PermitLineItem fees minus non-void breakdown entries."
+          },
           "taxable": {
             "type": "boolean"
           }
         }
       },
       "description": "Billing lines; server recomputes extended totals."
+    },
+    "quote_billed_amount": {
+      "type": "number",
+      "default": 0,
+      "description": "Amount of this invoice counting toward the estimate quote ledger. Permit fees are a separate ledger and never counted here. Absent on legacy invoices, where total == quote amount."
     },
     "subtotal": {
       "type": "number",
