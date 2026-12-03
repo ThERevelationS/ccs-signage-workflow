@@ -4,6 +4,7 @@ import { getSessionToken } from "@/components/auth/EmailGate";
 import { money } from "@/components/estimator/aioPricing";
 import { useBuilderBridge } from "@/components/estimator/experience/builderBridge";
 import { pricePermitFeeProject } from "../../../../base44/shared/permitFeeModel.mjs";
+import PermitOfficePicker, { draftOfficeSelections } from "./PermitOfficePicker";
 
 const statusLabels = {
   placeholder: "TBD", amount_entered: "Recorded", paid: "Paid", waived: "Waived", removed: "Removed",
@@ -28,17 +29,21 @@ const message = (error) => error?.response?.data?.error || error?.message || "So
 export default function PermitFeeEditor({ embeddedEstimateId, embeddedProjectId, onClose, onSaved }) {
   const [loaded, setLoaded] = useState(null);
   const [draft, setDraft] = useState(null);
+  const [offices, setOffices] = useState([]);
   const [loadError, setLoadError] = useState("");
   const [saveError, setSaveError] = useState("");
   const [saving, setSaving] = useState(false);
   const [retry, setRetry] = useState(0);
   const flight = useRef(null);
   const project = loaded?.project;
-  const dirty = !!project && JSON.stringify(draft) !== JSON.stringify(serviceFields(project));
+  const officeIds = (rows) => rows.map(({ locality_id, locality_office_id }) => ({ locality_id, locality_office_id }));
+  const officesDirty = !!project && JSON.stringify(officeIds(offices)) !== JSON.stringify(officeIds(draftOfficeSelections(project.fee_sections)));
+  const serviceDirty = !!project && JSON.stringify(draft) !== JSON.stringify(serviceFields(project));
+  const dirty = serviceDirty || officesDirty;
   const canEdit = loaded?.can_edit_service === true;
   const rate = Number(draft?.rate);
   const validRate = !!draft?.rate.trim() && Number.isFinite(rate) && rate >= 0 && Number.isSafeInteger(Math.round(rate * 100));
-  const total = project && validRate ? pricePermitFeeProject({
+  const total = project && validRate && !officesDirty ? pricePermitFeeProject({
     ...project, service_section: { ...draft, rate },
   }).quoteCost : null;
 
@@ -49,6 +54,7 @@ export default function PermitFeeEditor({ embeddedEstimateId, embeddedProjectId,
       if (!active) return;
       setLoaded(next);
       setDraft(serviceFields(next.project));
+      setOffices(draftOfficeSelections(next.project.fee_sections));
     }).catch((error) => { if (active) setLoadError(message(error)); });
     return () => { active = false; };
   }, [embeddedEstimateId, embeddedProjectId, retry]);
@@ -66,19 +72,30 @@ export default function PermitFeeEditor({ embeddedEstimateId, embeddedProjectId,
     const work = (async () => {
       let saved = false;
       try {
-        await invoke("save_service", embeddedEstimateId, embeddedProjectId, {
+        let current = loaded;
+        const version = () => ({
           expected_estimate_updated_date: loaded.estimate_updated_date,
-          expected_project_updated_date: project.updated_date,
-          service_section: { ...draft, rate },
+          expected_project_updated_date: current.project.updated_date,
         });
-        saved = true;
+        if (officesDirty) {
+          await invoke("save_offices", embeddedEstimateId, embeddedProjectId, { ...version(), offices: officeIds(offices) });
+          saved = true;
+        }
+        if (serviceDirty) {
+          if (saved) current = await invoke("get_project", embeddedEstimateId, embeddedProjectId);
+          await invoke("save_service", embeddedEstimateId, embeddedProjectId, {
+            ...version(), service_section: { ...draft, rate },
+          });
+          saved = true;
+        }
         await onSaved?.();
         const latest = await invoke("get_project", embeddedEstimateId, embeddedProjectId);
         setLoaded(latest);
         setDraft(serviceFields(latest.project));
+        setOffices(draftOfficeSelections(latest.project.fee_sections));
         return true;
       } catch (error) {
-        setSaveError(saved ? `Service saved, but the editor could not refresh: ${message(error)}` : message(error));
+        setSaveError(saved ? `Some changes were saved. Reload saved settings before retrying: ${message(error)}` : message(error));
         if (saved) setLoaded({ ...loaded, can_edit_service: false });
         return false;
       } finally {
@@ -95,7 +112,7 @@ export default function PermitFeeEditor({ embeddedEstimateId, embeddedProjectId,
     totalLabel: "CCS permit service",
     lastSavedAt: dirty ? "" : project?.updated_date,
     back: () => {
-      if (!saving && (!dirty || window.confirm("Discard unsaved permit service changes?"))) onClose?.();
+      if (!saving && (!dirty || window.confirm("Discard unsaved permit setup changes?"))) onClose?.();
     },
   });
 
@@ -119,6 +136,8 @@ export default function PermitFeeEditor({ embeddedEstimateId, embeddedProjectId,
             ))}
           </ul>
         ) : <p className="mt-3 text-slate-500">No offices are linked to this project yet.</p>}
+        {canEdit && <PermitOfficePicker sections={project.fee_sections || []} selected={offices} onChange={setOffices} disabled={saving} />}
+        {officesDirty && <p className="mt-2 text-slate-600">Save to update TBD offices and recalculate any per-office service charge.</p>}
       </section>
       <section className="rounded-md border border-slate-200 bg-white p-4">
         <h2 className="font-bold text-slate-900">CCS permit service</h2>
