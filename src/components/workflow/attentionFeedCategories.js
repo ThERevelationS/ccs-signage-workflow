@@ -44,6 +44,7 @@ export const FEED_SECTION_KEYS = [
   "overdue_jobs",
   "expiring_permits",
   "permit_fees_due",
+  "permit_fees_uninvoiced",
 ];
 
 // The prefs popover lists these keys — the LEGACY toggles ("follow", "sent")
@@ -54,6 +55,7 @@ export const FEED_SECTION_KEYS = [
 export const PREF_SECTION_KEYS = [
   "alerts", "portal", "invoices", "pos", "cos", "follow", "sent", "requests",
   "estimate_requests", "unassigned", "stock", "jobs", "permits", "fees",
+  "feesUninvoiced",
   "recalc", "syncPending", "quotesExpiringSoon", "quotesExpired",
   "overdue_products", "crm_events_due", "comms_followups_due", "recon_variance_batches",
 ];
@@ -274,6 +276,22 @@ export function buildAttentionCategories({ feed, computed, overdueProductRows = 
         id: p.id,
         primary: `${p.row_name || "Permit fee"}${p.locality_name ? ` · ${p.locality_name}` : ""}`,
         secondary: `${p.fee_amount ? feedMoney(p.fee_amount) : "fee"} due${p.work_order_title ? ` · ${p.work_order_title}` : ""}`,
+        href: p.work_order_id ? `/MainWorkflow?wo=${p.work_order_id}` : "/Permitting",
+      })),
+    },
+    {
+      key: "feesUninvoiced",
+      prefKey: "feesUninvoiced",
+      label: "permit fees to bill",
+      count: (feed.permit_fees_uninvoiced || []).length,
+      icon: DollarSign,
+      tone: "text-emerald-700 bg-emerald-50 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800",
+      items: (feed.permit_fees_uninvoiced || []).slice(0, 6).map((p) => ({
+        id: p.id,
+        primary: `${p.row_name || "Permit fee"}${p.locality_name ? ` · ${p.locality_name}` : ""}`,
+        secondary: p.uninvoiced_amount < 0
+          ? `credit ${feedMoney(Math.abs(p.uninvoiced_amount))} owed back${p.work_order_title ? ` · ${p.work_order_title}` : ""}`
+          : `${feedMoney(p.uninvoiced_amount)} not yet billed${p.work_order_title ? ` · ${p.work_order_title}` : ""}`,
         href: p.work_order_id ? `/MainWorkflow?wo=${p.work_order_id}` : "/Permitting",
       })),
     },
