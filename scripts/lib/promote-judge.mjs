@@ -292,6 +292,16 @@ export function judgeUnit(officeId, meta, roles) {
     id: judgeUnitId(officeId),
     instructions,
     data: { jurisdiction: meta.jurisdiction, office_name: meta.office_name, roles_text: lines.join('\n') },
+    // meta rides the unit into the out file — the verdict consumer keys on
+    // prompt_version and needs roles+cand_hash to record verdicts. Dropping it
+    // makes every output read as stale and silently wastes the whole lane.
+    meta: {
+      ...meta,
+      office_id: officeId,
+      kind: 'judge',
+      prompt_version: JUDGE_PROMPT_VERSION,
+      roles: roles.map((r) => ({ role: r.role, entry_office_name: r.entry_office_name, url: r.url, quote: r.quote, cand_hash: r.cand_hash || candHash({ office_id: officeId, role: r.role, quote: r.quote }), at: r.at || null, evidence_at: r.evidence_at || null })),
+    },
     prompt: promptParts.join('\n'),
     schema: { results: [{ role: 'string', verdict: 'yes|no|unclear', provider: 'string', same_jurisdiction: 'boolean', reason: 'string' }] },
   };
