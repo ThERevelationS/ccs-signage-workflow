@@ -75,13 +75,15 @@ export function structuralFactsFor(loc, profile, countyProfile = null) {
 }
 
 function slimOffice(o) {
+  // contact and verified_at were dropped: nothing in the instructions, verdict
+  // schema, or resolution logic reads them — they were context noise billed on
+  // every adjudication. The hash is computed from raw office inputs, not this
+  // serialization, so slimming never re-opens adjudication states.
   return {
     office_id: o.id || o.name,
     name: o.name,
     roles: o.authority_roles || [],
     status: o.authority_verification_status || null,
-    verified_at: o.authority_verified_at || o.verified_at || null,
-    contact: [o.contact_phone, o.contact_email, o.website_url || o.permitting_url].filter(Boolean).join(' | ') || null,
     evidence: (o.authority_evidence || []).slice(0, 5).map((e) => ({
       role: e.role || null,
       quote: e.quote || e.responsibility_quote || null,
