@@ -1,3 +1,10 @@
+export const PERMIT_FEE_QUOTE_NOTICE = "Permit fees \u2014 to be determined at filing (billed at actual cost).";
+
+export function hasPermitFeeQuoteNotice(estimate) {
+  return Array.isArray(estimate?.line_items) &&
+    estimate.line_items.some((line) => line?.module_key === "permitting" && !!line.project_id);
+}
+
 function cents(value) {
   if (typeof value !== "number" || !Number.isFinite(value) || value < 0) return null;
   const rounded = Math.round((value + Number.EPSILON) * 100);
