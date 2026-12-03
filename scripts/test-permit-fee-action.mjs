@@ -18,6 +18,8 @@ const reads = [];
 const writes = [];
 let handler;
 let casCount = 1;
+const provisioned = [];
+let loseCreateReceipt = false;
 runInNewContext(source, {
   Deno: { serve: (fn) => { handler = fn; } },
   Response, console, crypto,
@@ -27,6 +29,13 @@ runInNewContext(source, {
         AllInOneEstimate: { get: async () => { reads.push("estimate"); return estimate; } },
         PermitLocality: { get: async () => locality },
         PermitFeeProject: {
+          filter: async ({ creation_request_key }) => provisioned.filter((row) => row.creation_request_key === creation_request_key),
+          create: async (data) => {
+            const row = { ...data, id: "provisioned" };
+            provisioned.push(row);
+            if (loseCreateReceipt) throw new Error("Create receipt lost");
+            return row;
+          },
           get: async () => { reads.push("project"); return project; },
           updateMany: async (query, patch) => {
             writes.push(structuredClone({ query, patch }));
@@ -111,4 +120,38 @@ assert.equal((await saveOffices([building])).status, 200);
 assert.equal(writes.at(-1).patch.$set.fee_sections[1].id, patch.fee_sections[1].id);
 assert.equal((await saveOffices([])).status, 200);
 assert.deepEqual(writes.at(-1).patch.$set.fee_sections, fees);
-console.log("PASS permit-fee-action: authentication, linked records, office identity and preservation, protected fields, and CAS");
+const pending = {
+  key: "operation", kind: "builder_blank_product_insert", estimate_id: estimate.id, estimate_line_id: "new-line",
+  module_key: "permitting", source_entity: "PermitFeeProject", is_custom: false, product_name: "Permits & Fees",
+  source_project_id: "",
+};
+const line = { line_id: "new-line", module_key: "permitting", project_id: "", owned: true, price_acceptance_pending: pending };
+const provision = (extra) => call({ line_id: "new-line", ...extra }, "provision_project");
+assert.equal((await provision()).status, 409, "no creation without a matching pending line");
+estimate.line_items.push(line);
+assert.equal((await provision({ expected_estimate_updated_date: "stale" })).status, 409);
+estimate.status = "sent";
+assert.equal((await provision()).status, 409);
+estimate.status = "draft";
+pending.estimate_id = "other";
+assert.equal((await provision()).status, 409);
+assert.equal(provisioned.length, 0);
+pending.estimate_id = estimate.id;
+estimate.site_address = "Estimate address";
+loseCreateReceipt = true;
+const response = await provision({ site_address: "Ignored", fee_sections: fees });
+assert.equal(response.status, 200, "a lost receipt recovers via the deterministic key");
+const { project: created } = await response.json();
+assert.deepEqual(created.fee_sections, []);
+assert.equal(created.total_cost, 0);
+assert.equal(created.site_address, "Estimate address");
+assert.equal(created.estimate_id, estimate.id);
+assert.equal((await provision()).status, 200);
+assert.equal(provisioned.length, 1);
+line.project_id = pending.source_project_id = "wrong-anchor";
+assert.equal((await provision()).status, 409);
+line.project_id = pending.source_project_id = created.id;
+assert.equal((await provision()).status, 200);
+provisioned.push({ ...created, id: "ambiguous" });
+assert.equal((await provision()).status, 409);
+console.log("PASS permit-fee-action: authorization, linked records, office preservation, CAS and project provisioning");
