@@ -7305,10 +7305,9 @@ Deno.serve(async (req) => {
       if (resumedMs > nowMs + 60000) {
         return Response.json({ success: false, error: 'The missed Work Pause cannot end in the future.' }, { status: 400 });
       }
-      const entryDay = dateKeyInCompanyTime(entry.clock_in);
-      if (dateKeyInCompanyTime(startedIso) !== entryDay || dateKeyInCompanyTime(resumedIso) !== entryDay) {
-        return Response.json({ success: false, error: 'The missed Work Pause must stay on the same company day as this shift.' }, { status: 400 });
-      }
+      // A shift may cross midnight, so the attested pause only has to sit inside
+      // it — the Clock In floor and the "not in the future" ceiling above bind it.
+
       const durationMinutes = Math.max(1, Math.floor((resumedMs - startedMs) / 60000));
       if (durationMinutes > 12 * 60) {
         return Response.json({ success: false, error: 'A missed Work Pause cannot exceed 12 hours. Contact a manager for a correction.' }, { status: 400 });

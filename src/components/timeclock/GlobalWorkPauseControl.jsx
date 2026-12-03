@@ -288,7 +288,9 @@ export default function GlobalWorkPauseControl({ className = "", fullWidth = fal
       if (!retrySame) clearRequestId(action, email, requestId);
       const message = err?.response?.data?.error || err?.message || "The missed Work Pause was not confirmed.";
       setReportError(message);
-      throw err;
+      // Rethrow the resolved reason so the dialog shows why the server refused
+      // it instead of the raw "Request failed with status code 400".
+      throw new Error(message);
     } finally {
       // Clear on mount+scope only — never on the transition guard. This
       // action's own signalPauseChanged → loadStatus bumps the transition
