@@ -29,6 +29,7 @@ const names = new Set([
   'vendorCostModel.ts', 'reportCatalogModel.ts', 'contactRolesModel.ts',
   'integrationsStatusModel.ts', 'marginModel.ts',
   'estimatorAiGatewayWire.ts', 'estimatorModules.js', 'estimatorAiModelPolicy.js',
+  'permitFeeModel.mjs',
   'channelPricingWire.ts', 'vinylPricingWire.ts', 'pricingTemplateModel.ts',
   'cncPricingWire.ts', 'brickPricingWire.ts',
   'laserPricingWire.ts', 'metalPricingWire.ts',
