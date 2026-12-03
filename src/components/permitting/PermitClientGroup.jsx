@@ -19,7 +19,8 @@ import PermitJobDocuments from "./PermitJobDocuments";
 import InlineEditField from "./InlineEditField";
 import LocalityPickerDialog from "./LocalityPickerDialog";
 import PermitSetupWizard from "./PermitSetupWizard";
-import InlineStepConfirmDialog from "./InlineStepConfirmDialog";
+import PermitStepWalkthrough from "./PermitStepWalkthrough";
+import { createGeneralTaskWithRecovery } from "@/components/workflow/generalTaskPersistence";
 import { useJobSiteAddress } from "./jobSiteAddress";
 import { getPermitGroupProgress, isPermitLineEffectivelyComplete, PERMIT_QUEUE_META } from "./permitQueue";
 import { summarizePermitGroupAuthorityCoverage, summarizePermitLineOfficeAuthority, legacyOfficeLinkOptions, officeResearchStatusLine } from "@/shared/permittingAddressLocality.js";
@@ -189,22 +190,47 @@ export default function PermitClientGroup({
     ? (nextStepLine.steps || []).find(step => step.id === queueState.nextStepId) || null
     : null;
   const inlineStepAction = nextStep ? INLINE_STEP_ACTIONS[nextStep.type] : null;
+  // Permit ownership is per line — show it so "who owns this" is never guessed.
+  const ownerLabels = [...new Set((group.lines || []).map(line => String(line.assigned_to || "").trim()).filter(Boolean))];
+  const permitOwnerLabel = ownerLabels.length === 0 ? "" : ownerLabels.length === 1 ? ownerLabels[0] : `${ownerLabels.length} people`;
   const [inlineStep, setInlineStep] = useState({ busy: false, error: "" });
-  const [confirmStep, setConfirmStep] = useState(false);
-  useEffect(() => { setInlineStep({ busy: false, error: "" }); setConfirmStep(false); }, [nextStep?.id]);
-  // The card action only opens the confirm dialog — the step is saved with the
-  // date the staff member picked, and only after they confirm.
-  const recordInlineStep = async (dateKey) => {
-    if (!inlineStepAction || !nextStepLine || !nextStep || !isRegistered || inlineStep.busy) return;
+  // Held at open time so the walkthrough keeps its step even after the queue advances.
+  const [walkthrough, setWalkthrough] = useState(null);
+  useEffect(() => { setInlineStep({ busy: false, error: "" }); }, [nextStep?.id]);
+  // Nothing is written until the walkthrough's final confirm: one durable save
+  // for the step + the permit details, then the optional assigned task.
+  const recordInlineStep = async ({ date, lineFields, task }) => {
+    const action = walkthrough ? INLINE_STEP_ACTIONS[walkthrough.step.type] : null;
+    if (!action || !walkthrough || !isRegistered || inlineStep.busy) return null;
     setInlineStep({ busy: true, error: "" });
     try {
-      const saved = await onStepSave?.(nextStepLine, nextStep, inlineStepAction.patch(dateKey));
+      const saved = await onStepSave?.(walkthrough.line, walkthrough.step, action.patch(date), lineFields);
       if (!saved?.id) throw new Error("Not saved — open the permit and check the latest step.");
-      setInlineStep({ busy: false, error: "" });
-      setConfirmStep(false);
     } catch (error) {
       setInlineStep({ busy: false, error: error?.message || "That step could not be recorded." });
+      return null;
     }
+    let taskError = "";
+    if (task?.text) {
+      try {
+        await createGeneralTaskWithRecovery({
+          entity: staffEntities.GeneralTask,
+          data: {
+            text: task.text,
+            stage: "permitting",
+            assigned_to: task.assignee ? [task.assignee] : [],
+            due_date: task.dueDate || undefined,
+            completed: false,
+            created_by_name: currentUser?.full_name || currentUser?.email || "",
+          },
+          label: `Permit task ${task.text}`,
+        });
+      } catch (error) {
+        taskError = `The step was recorded, but the task could not be created: ${error?.message || "unknown error"}`;
+      }
+    }
+    setInlineStep({ busy: false, error: "" });
+    return { taskError };
   };
   const authorityCoverage = summarizePermitGroupAuthorityCoverage(group.lines, localities);
   const authorityNeedsCheck = authorityCoverage.some(
@@ -247,14 +273,17 @@ export default function PermitClientGroup({
           </div>
           <div className="mt-1 break-words text-sm font-medium text-slate-900">{awaitingOffice ? <span role="status">{pendStatus || `Setup will continue automatically when ${pendingLocalityName || "the selected jurisdiction"} is verified.`}</span>
               : <><strong>{queueState.key === "waiting" || queueState.key === "completed" ? "" : "Next: "}</strong>{hasLines ? queueState.nextAction : "Confirm the job site and choose the permit offices."}</>}</div>
+          {hasLines && (
+            <p className="mt-1 text-xs text-slate-600">Permit owner: <strong className={permitOwnerLabel ? "text-slate-800" : "text-red-700"}>{permitOwnerLabel || "Unassigned"}</strong></p>
+          )}
           {!hasLines && !awaitingOffice && wo && isRegistered && (
             <Button type="button" size="sm" className="mt-2" onClick={startSetup}>Set up permit</Button>
           )}
           {(inlineStepAction || queueState.nextLineId) && (
             <div className="mt-2 flex flex-wrap items-center gap-2">
               {inlineStepAction && (
-                <Button type="button" size="sm" disabled={!isRegistered} onClick={() => { setInlineStep({ busy: false, error: "" }); setConfirmStep(true); }}
-                  title={`Opens a confirmation with the date for "${nextStep.name}" — the job stays closed.`}>
+                <Button type="button" size="sm" disabled={!isRegistered} onClick={() => { setInlineStep({ busy: false, error: "" }); setWalkthrough({ line: nextStepLine, step: nextStep }); }}
+                  title={`Opens a guided walkthrough for "${nextStep.name}" — the job stays closed.`}>
                   <Check className="mr-1 h-3 w-3" />
                   {inlineStepAction.label}
                 </Button>
@@ -265,15 +294,16 @@ export default function PermitClientGroup({
             </div>
           )}
         </div>}
-        {confirmStep && nextStepLine && nextStep && (
-          <InlineStepConfirmDialog
-            line={nextStepLine}
-            step={nextStep}
+        {walkthrough && (
+          <PermitStepWalkthrough
+            line={walkthrough.line}
+            step={walkthrough.step}
             today={today}
+            users={users}
             busy={inlineStep.busy}
             error={inlineStep.error}
-            onConfirm={recordInlineStep}
-            onClose={() => { if (!inlineStep.busy) setConfirmStep(false); }}
+            onSave={recordInlineStep}
+            onClose={() => { if (!inlineStep.busy) setWalkthrough(null); }}
           />
         )}
       </div>

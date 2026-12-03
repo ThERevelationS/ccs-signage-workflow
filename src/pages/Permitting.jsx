@@ -383,7 +383,9 @@ export default function Permitting() {
     });
   }, [workOrders, lineItems]);
 
-  const updateStep = useCallback(async (opened, step, updates) => {
+  // `extraFields` lets a caller (the card walkthrough) save the step together
+  // with the permit details it collected, in the same durable write.
+  const updateStep = useCallback(async (opened, step, updates, extraFields = null) => {
     const lineItemId = opened.id;
     const item = lineItemBaselinesRef.current.get(lineItemId);
     if (!isRegistered || !item || item.updated_date !== opened.updated_date ||
@@ -427,7 +429,13 @@ export default function Permitting() {
     // Recording a received permit is not the same as completing the permit line.
     // Preserve status here so staff can review any recorded fee/inspection/closeout
     // obligations and explicitly use the audited "Mark line complete" action.
-    const lineUpdate = { steps: newSteps, next_followup_date: nextFollowup, permit_received_date: permitReceived, submitted_date: submittedDate };
+    const lineUpdate = {
+      ...(extraFields && typeof extraFields === 'object' ? extraFields : {}),
+      steps: newSteps,
+      next_followup_date: nextFollowup,
+      permit_received_date: permitReceived,
+      submitted_date: submittedDate,
+    };
     const savedLine = await persistPermitLineItemFields(lineItemId, lineUpdate, "Permit workflow step update");
     if (!savedLine) return null;
 
