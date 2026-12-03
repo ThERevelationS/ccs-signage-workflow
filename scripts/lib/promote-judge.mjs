@@ -250,24 +250,24 @@ export function judgeUnitId(officeId, promptTag = JUDGE_PROMPT_TAG) {
   return `judge-${promptTag}-${String(officeId).replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 60)}`;
 }
 
+// Static judge prompt parts — defined once so the legacy per-unit prompt and
+// the batch-hoisted SHARED INSTRUCTIONS can never drift apart. The batch
+// wrapper hoists `instructions` when every unit in a batch carries the same
+// text, so a 10-office batch pays the rule text once instead of ten times.
+const JUDGE_LEAD = `You are the permit-authority evidence judge (${JUDGE_PROMPT_VERSION}). Judge ONLY what each quote itself proves; never infer authority from a page title, a department name, or what an office plausibly does.`;
+const JUDGE_BINDING = 'UNIT DATA: each unit carries its own jurisdiction, office_name, and roles_text (the numbered roles) in its data. Every rule below that mentions "this jurisdiction", "the jurisdiction", "the office record", or "THIS jurisdiction" means THAT unit\'s own values — judge each unit entirely independently of any other unit in the batch.';
+const JUDGE_ASK = 'For EACH numbered role below, decide whether the QUOTE itself says the PROVIDER issues, reviews, administers, enforces, or inspects that permit type for THIS jurisdiction — or for an area that includes it. Use the URL as context: a quote on the jurisdiction\'s own official site or municipal code is evidence presented as that jurisdiction\'s permitting instruction.';
+const JUDGE_RETURN = 'For EACH role return {"role","verdict","provider","same_jurisdiction","reason"}:';
+
 export function judgeUnit(officeId, meta, roles) {
   const lines = roles.map((r, i) => `  ${i + 1}. ROLE "${r.role}" — PROVIDER: ${JSON.stringify(r.entry_office_name || r.office_name)}\n     QUOTE: ${JSON.stringify((r.quote || '').slice(0, 500))}\n     URL: ${r.url || 'none'}`);
-  return {
-    id: judgeUnitId(officeId),
-    meta: {
-      ...meta,
-      office_id: officeId,
-      kind: 'judge',
-      prompt_version: JUDGE_PROMPT_VERSION,
-      roles: roles.map((r) => ({ role: r.role, entry_office_name: r.entry_office_name, url: r.url, quote: r.quote, cand_hash: r.cand_hash || candHash({ office_id: officeId, role: r.role, quote: r.quote }), at: r.at || null, evidence_at: r.evidence_at || null })),
-    },
-    prompt: [
-      `You are the permit-authority evidence judge (${JUDGE_PROMPT_VERSION}). Judge ONLY what each quote itself proves; never infer authority from a page title, a department name, or what an office plausibly does.`,
-      `JURISDICTION: ${JSON.stringify(meta.jurisdiction)}`,
-      `OFFICE NAME IN RECORD: ${JSON.stringify(meta.office_name)}`,
-      'For EACH numbered role below, decide whether the QUOTE itself says the PROVIDER issues, reviews, administers, enforces, or inspects that permit type for THIS jurisdiction — or for an area that includes it. Use the URL as context: a quote on the jurisdiction\'s own official site or municipal code is evidence presented as that jurisdiction\'s permitting instruction.',
-      ...lines,
-      'For EACH role return {"role","verdict","provider","same_jurisdiction","reason"}:',
+  const promptParts = [
+    JUDGE_LEAD,
+    `JURISDICTION: ${JSON.stringify(meta.jurisdiction)}`,
+    `OFFICE NAME IN RECORD: ${JSON.stringify(meta.office_name)}`,
+    JUDGE_ASK,
+    ...lines,
+    JUDGE_RETURN,
       '- verdict "yes" requires ALL THREE: (1) the quote states the provider performs the duty with language such as issues, reviews, administers, enforces, inspects, approves, provides services related to issuance, or is responsible for that duty; (2) the duty matches this role; (3) the quote or provider scope covers this jurisdiction. Coverage may be inferred when the evidence is presented on this jurisdiction\'s own official page or municipal code as the instruction for its residents/properties, but never when the quote contains a caveat/exclusion or leaves county-versus-municipal scope unresolved.',
       '- County provider nuance: when a city/village page directs its residents to a SAME-county county building department or says permits are obtained through that county, that is an affirmative assignment for this jurisdiction and can be yes. A SAME-county official county page is also countywide instruction: broad statements such as enforcing building codes throughout most/majority of the county, county permit requirements, or county road right-of-way permits count as coverage. Contract/regional permit bureaus named on that county page count as the county\'s designated provider. This is different from a provider in a DIFFERENT county, and different from narrow bare territory language such as only "within the borders of the County" with no broader countywide/service or road-right-of-way meaning.',
       '- A responsibility fragment can count when the quote tightly binds the provider to the role (for example, a "Building Permits & Inspections" heading immediately followed by "The Zoning Inspector is responsible for:"). A bare navigation/link list or a provider name with no responsibility tie still cannot.',
@@ -281,7 +281,18 @@ export function judgeUnit(officeId, meta, roles) {
       '- verdict "unclear" = the quote is on-topic but does not establish WHO performs the duty, is conditional/aspirational, is truncated before the responsibility is stated, or leaves county/municipal scope unresolved. Do not guess yes.',
       '- provider = the body the quote says does the work (quote verbatim if possible), not the office record you wish were supported.',
       '- same_jurisdiction = true when the quote names this jurisdiction, states coverage that includes it, or is presented on this jurisdiction\'s own official page as its permitting instruction under the coverage rule above. Do not infer coverage merely because two places are in the same county, and do not use this inference for caveats/exclusions or unresolved county-boundary scope.',
-    ].join('\n'),
+    ];
+  // instructions = the batch-hoistable form: identical bytes for every unit
+  // (the lead, the unit-data binding, the ask, the return format, then every
+  // rule). promptParts layout: 0 lead, 1 jurisdiction, 2 office, 3 ask,
+  // 4..(3+lines.length) roles, 4+lines.length return-format, rest rules.
+  const ruleStart = 5 + lines.length;
+  const instructions = [JUDGE_LEAD, JUDGE_BINDING, JUDGE_ASK, JUDGE_RETURN, ...promptParts.slice(ruleStart)].join('\n');
+  return {
+    id: judgeUnitId(officeId),
+    instructions,
+    data: { jurisdiction: meta.jurisdiction, office_name: meta.office_name, roles_text: lines.join('\n') },
+    prompt: promptParts.join('\n'),
     schema: { results: [{ role: 'string', verdict: 'yes|no|unclear', provider: 'string', same_jurisdiction: 'boolean', reason: 'string' }] },
   };
 }

@@ -83,7 +83,7 @@ export function enqueueUnit(unit) {
   if (!id) throw new Error('devin-llm unit needs an id');
   const path = join(QUEUE, `${id}.json`);
   if (existsSync(join(OUT, `${id}.json`))) return { id, already: true };
-  writeFileSync(path, JSON.stringify({ id, prompt: unit.prompt, schema: unit.schema, kind: unit.kind || 'generic', meta: unit.meta || null }));
+  writeFileSync(path, JSON.stringify({ id, prompt: unit.prompt, instructions: unit.instructions || null, data: unit.data ?? null, schema: unit.schema, kind: unit.kind || 'generic', meta: unit.meta || null }));
   return { id, queued: true };
 }
 
@@ -296,15 +296,41 @@ function probeAuthState() {
 }
 export async function probeAuth() { return probeAuthState(); }
 
-const BATCH_PROMPT = (units) => [
-  'You are a batch extraction worker. UNITS is a JSON array; each unit has {id, prompt, schema}.',
-  'For EACH unit, in order: perform the task described by its "prompt", producing an "output" object that matches its "schema".',
-  'Respond with ONLY this JSON — no markdown fences, no commentary:',
-  '{"results":[{"id":"<unit id>","output":{...}}]}',
-  'If a unit is impossible, set its output to {"error":"<reason>"}.',
-  'UNITS:',
-  JSON.stringify(units),
-].join('\n');
+// When every unit in the batch carries the same hoisted instructions (the
+// judge lane: one fixed rulebook, only the per-office data varies), the rules
+// are sent ONCE and the units shrink to their data. A full 10-office judge
+// batch drops from ~56k chars of mostly-repeated rule text to ~12k — same
+// instructions, same per-office data, same output contract, a fraction of
+// the input tokens. Mixed or legacy batches fall back to inline prompts.
+export const batchPrompt = (units) => {
+  const hoistable = units.length > 0
+    && units.every((u) => typeof u.instructions === 'string' && u.instructions && u.data != null)
+    && units.every((u) => u.instructions === units[0].instructions);
+  if (hoistable) {
+    const slim = units.map((u) => ({ id: u.id, data: u.data, schema: u.schema }));
+    return [
+      'You are a batch extraction worker. The SHARED INSTRUCTIONS below apply to EVERY unit in UNITS, each one independently of the others.',
+      'UNITS is a JSON array; each unit has {id, data, schema}. Apply the SHARED INSTRUCTIONS to that unit\'s own data: where the instructions mention a jurisdiction, an office, or numbered roles, they mean THAT unit\'s data.',
+      'For EACH unit, in order: produce an "output" object that matches its "schema".',
+      'Respond with ONLY this JSON — no markdown fences, no commentary:',
+      '{"results":[{"id":"<unit id>","output":{...}}]}',
+      'If a unit is impossible, set its output to {"error":"<reason>"}.',
+      'SHARED INSTRUCTIONS:',
+      units[0].instructions,
+      'UNITS:',
+      JSON.stringify(slim),
+    ].join('\n');
+  }
+  return [
+    'You are a batch extraction worker. UNITS is a JSON array; each unit has {id, prompt, schema}.',
+    'For EACH unit, in order: perform the task described by its "prompt", producing an "output" object that matches its "schema".',
+    'Respond with ONLY this JSON — no markdown fences, no commentary:',
+    '{"results":[{"id":"<unit id>","output":{...}}]}',
+    'If a unit is impossible, set its output to {"error":"<reason>"}.',
+    'UNITS:',
+    JSON.stringify(units),
+  ].join('\n');
+};
 
 function extractJson(text) {
   const s = String(text || '');
@@ -409,7 +435,7 @@ async function runBatchClaimed(w) {
     // transport death) must not kill the worker — the claimed units go back
     // to the queue and a respawned session retries them next batch.
     let r;
-    try { r = await w.prompt(BATCH_PROMPT(units)); }
+    try { r = await w.prompt(batchPrompt(units)); }
     catch (e) { r = { ok: false, error: String(e?.message || e).slice(0, 150), reply: '' }; }
     const parsed = extractJson(r.reply);
     let produced = 0;
