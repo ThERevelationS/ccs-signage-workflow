@@ -17,12 +17,12 @@ Deno.serve(async (req: Request) => {
     if (!actor?.email) return fail(401, "Authentication required.");
 
     const { action } = body;
-    if (action !== "get_project" && action !== "save_service") return fail(400, "Unknown permit fee action.");
+    if (!["get_project", "save_service", "save_offices"].includes(action)) return fail(400, "Unknown permit fee action.");
     const estimateId = id(body.estimate_id);
     const projectId = id(body.project_id);
     if (!estimateId || !projectId) return fail(400, "Estimate and project IDs are required.");
 
-    const { AllInOneEstimate, PermitFeeProject } = base44.asServiceRole.entities;
+    const { AllInOneEstimate, PermitFeeProject, PermitLocality } = base44.asServiceRole.entities;
     const estimate = await AllInOneEstimate.get(estimateId);
     const lines = Array.isArray(estimate?.line_items) ? estimate.line_items : [];
     if (estimate?.id !== estimateId || estimate.deleted === true || !lines.some(
@@ -39,16 +39,79 @@ Deno.serve(async (req: Request) => {
     });
 
     if (!editable) {
-      return fail(409, "Permit service edits require an unconverted draft or calculated estimate.");
+      return fail(409, "Permit setup edits require an unconverted draft or calculated estimate.");
     }
     if (pending) {
-      return fail(409, "Resume the pending Builder change before editing permit service.");
+      return fail(409, "Resume the pending Builder change before editing permit setup.");
     }
     const estimateVersion = id(body.expected_estimate_updated_date);
     const projectVersion = id(body.expected_project_updated_date);
     if (!estimateVersion || !projectVersion) return fail(400, "Both record versions are required.");
     if (estimateVersion !== estimate.updated_date || projectVersion !== project.updated_date) {
       return fail(409, "The estimate or project changed. Reload before saving.");
+    }
+
+    const compare = { id: projectId, estimate_id: estimateId, updated_date: projectVersion };
+    if (action === "save_offices") {
+      const selections = body.offices;
+      if (!Array.isArray(selections) || selections.length > 50) return fail(400, "Select up to 50 permit offices.");
+      const selectionsByLocality = new Map<string, Set<string>>();
+      for (const row of selections) {
+        const localityId = id(row?.locality_id);
+        const officeId = id(row?.locality_office_id);
+        if (!localityId || !officeId) return fail(400, "Locality and office IDs are required.");
+        const offices = selectionsByLocality.get(localityId) ?? new Set<string>();
+        if (offices.has(officeId)) return fail(400, "An office can only be selected once per locality.");
+        offices.add(officeId);
+        selectionsByLocality.set(localityId, offices);
+      }
+      if (selectionsByLocality.size > 10) return fail(400, "Select offices from up to 10 localities.");
+
+      const existing = Array.isArray(project.fee_sections) ? project.fee_sections : [];
+      const isDraft = (section: any) => section.status === "placeholder" &&
+        section.actual_amount == null && !section.amount_source && !section.entered_at && !section.entered_by &&
+        !section.paid_date && !section.permit_line_item_id && !section.invoiced_invoice_id && section.invoiced_amount == null;
+      // Office setup may replace only unused TBDs. Keep all recorded, linked, and removed sections.
+      const feeSections = existing.filter((section: any) => !isDraft(section));
+      const jurisdictions = [];
+      for (const [localityId, officeIds] of selectionsByLocality) {
+        const locality = await PermitLocality.get(localityId);
+        if (locality?.id !== localityId || locality.deleted === true) return fail(400, "Select an active permit locality.");
+        const localityName = locality.name || "";
+        jurisdictions.push({ locality_id: localityId, locality_name: localityName });
+        for (const officeId of officeIds) {
+          const matches = (Array.isArray(locality.offices) ? locality.offices : []).filter((office: any) => office?.id === officeId);
+          if (matches.length !== 1) return fail(400, "A selected office is no longer available in its locality.");
+          const previous = existing.filter((section: any) => section.locality_id === localityId && section.locality_office_id === officeId);
+          if (previous.some((section: any) => section.status === "removed")) {
+            return fail(409, "A removed office needs review in Permitting before it can be selected again.");
+          }
+          if (previous.some((section: any) => !isDraft(section))) continue;
+          const office = matches[0];
+          feeSections.push({
+            id: previous[0]?.id ?? crypto.randomUUID(),
+            locality_id: localityId, locality_name: localityName, locality_office_id: officeId,
+            office_name: office.name || "", office_type: office.office_types?.[0] || office.office_type || "",
+            status: "placeholder",
+            ...(previous[0]?.notes ? { notes: previous[0].notes } : {}),
+          });
+        }
+      }
+      const retainedLocalities = new Set(jurisdictions.map((row) => row.locality_id));
+      for (const section of feeSections) {
+        if (!section.locality_id || retainedLocalities.has(section.locality_id)) continue;
+        retainedLocalities.add(section.locality_id);
+        jurisdictions.push({ locality_id: section.locality_id, locality_name: section.locality_name || "" });
+      }
+      const { quoteCost, serviceQuantity } = pricePermitFeeProject({ ...project, fee_sections: feeSections });
+      const result = await PermitFeeProject.updateMany(compare, { $set: {
+        fee_sections: feeSections, jurisdictions, total_cost: quoteCost,
+        ...(project.service_section ? {
+          service_section: { ...project.service_section, quantity: serviceQuantity, total: quoteCost },
+        } : {}),
+      } });
+      if (result?.updated !== 1) return fail(409, "The project changed. Reload before saving.");
+      return Response.json({ success: true, total_cost: quoteCost });
     }
 
     const service = body.service_section;
@@ -64,7 +127,7 @@ Deno.serve(async (req: Request) => {
     const serviceSection = { enabled, mode, rate, taxable };
     const { serviceQuantity, quoteCost } = pricePermitFeeProject({ ...project, service_section: serviceSection });
     const result = await PermitFeeProject.updateMany(
-      { id: projectId, estimate_id: estimateId, updated_date: projectVersion },
+      compare,
       { $set: { service_section: { ...serviceSection, quantity: serviceQuantity, total: quoteCost }, total_cost: quoteCost } },
     );
     if (result?.updated !== 1) return fail(409, "The project changed. Reload before saving.");
