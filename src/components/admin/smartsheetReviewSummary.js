@@ -15,6 +15,11 @@ const REVIEW_COUNTERS = [
   ["conflicts", "conflicting record"],
 ];
 
+// Only these reasons have a "choose which value to keep" decision on the Sync
+// Conflict Review page. Every other reason is a mapping or row-link problem
+// that page cannot resolve, so it must not sit under that link.
+const FIELD_CONFLICT_KEYS = new Set(["local_pending_preserved", "conflicts"]);
+
 const countOf = (result, key) => Math.max(0, Number(result?.[key]) || 0);
 
 export function syncReviewCount(result) {
@@ -24,8 +29,19 @@ export function syncReviewCount(result) {
 export function syncReviewItems(results = []) {
   return REVIEW_COUNTERS
     .map(([key, label]) => ({
+      key,
       label,
       count: results.reduce((sum, result) => sum + countOf(result, key), 0),
     }))
     .filter((item) => item.count > 0);
+}
+
+// Splits the reasons into the ones a value decision can settle and the ones
+// that need a different fix, so the card never promises a choice it can't show.
+export function syncReviewGroups(results = []) {
+  const items = syncReviewItems(results);
+  return {
+    conflicts: items.filter((item) => FIELD_CONFLICT_KEYS.has(item.key)),
+    other: items.filter((item) => !FIELD_CONFLICT_KEYS.has(item.key)),
+  };
 }

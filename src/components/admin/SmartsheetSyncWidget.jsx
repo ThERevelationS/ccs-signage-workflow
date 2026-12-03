@@ -4,7 +4,7 @@ import { base44 } from "@/api/base44Client";
 import { RefreshCw, Check, AlertTriangle, GitBranch, X } from "lucide-react";
 import { interpretSmartsheetSyncStatus } from "./smartsheetSyncStatusModel.js";
 import SmartsheetSyncResultDetails from "@/components/admin/SmartsheetSyncResultDetails";
-import { syncReviewItems, syncReviewCount } from "./smartsheetReviewSummary";
+import { syncReviewGroups, syncReviewCount } from "./smartsheetReviewSummary";
 import { orderSyncToastState } from "@/components/orders/orderSyncToastModel";
 import { orderSyncLiveProgress } from "@/components/orders/orderSyncLiveProgress.mjs";
 import { recoverStalledOrderSync } from "@/components/orders/orderSyncRecovery";
@@ -156,7 +156,7 @@ export default function SmartsheetSyncWidget({ compactOrderForm = false, session
   const hasMissingOrderPermanentRows = results.some(r =>
     r?.dataset === 'orders' && Number(r?.missing_permanent_row_links) > 0);
   // The exact reasons behind a "needs review" run, so the card can name them.
-  const reviewItems = syncReviewItems(results);
+  const reviewGroups = syncReviewGroups(results);
   const orderScheduledPullEnabled = config?.observation_mode !== true &&
     config?.orders?.mirror_enabled === true && config?.orders?.pull_enabled === true;
   const totalCreated = results.reduce((sum, r) => sum + (r.created || 0), 0);
@@ -308,7 +308,7 @@ export default function SmartsheetSyncWidget({ compactOrderForm = false, session
 
   return (
     <div className="fixed right-3 z-50 bottom-20 md:bottom-3" style={compactOrderForm ? { width: 'min(440px, calc(100vw - 24px))' } : { maxWidth: '360px', minWidth: '280px' }}>
-      <div className="clay-card overflow-hidden">
+      <div className="clay-card overflow-hidden bg-white dark:bg-slate-900">
         {/* Header */}
         <div className="flex items-center justify-between gap-2 px-3 py-2 border-b border-gray-100">
           <div className="flex items-center gap-2 min-w-0">
@@ -454,20 +454,34 @@ export default function SmartsheetSyncWidget({ compactOrderForm = false, session
               </div>
             )}
             {hasReviewNeeded && (
-              <div className="pt-1 text-[11px] text-amber-700" role={hasMissingOrderPermanentRows ? "alert" : "status"}>
+              <div className="pt-1 text-[11px] text-amber-800 dark:text-amber-300" role={hasMissingOrderPermanentRows ? "alert" : "status"}>
                 {hasMissingOrderPermanentRows
                   ? "A permanent Smartsheet row link is missing. The Base44 Order and original link were preserved. Retry Sync cannot choose a replacement row; ask an admin to use Order Form diagnostics → Review links."
-                  : reviewItems.length > 0
-                    ? <div className="space-y-0.5">
-                        <p className="font-semibold">Nothing was overwritten — these need a decision:</p>
-                        <ul className="space-y-0.5">
-                          {reviewItems.map(item => (
-                            <li key={item.label}>• {item.count} × {item.label}</li>
-                          ))}
-                        </ul>
-                        <Link to="/AdminSettings?tab=sync_conflicts" className="inline-block font-medium text-blue-600 hover:underline">
-                          Choose which value to keep →
-                        </Link>
+                  : reviewGroups.conflicts.length || reviewGroups.other.length
+                    ? <div className="space-y-1.5">
+                        {reviewGroups.conflicts.length > 0 && (
+                          <div className="space-y-0.5">
+                            <p className="font-semibold">Nothing was overwritten. These need a value decision:</p>
+                            <ul className="space-y-0.5">
+                              {reviewGroups.conflicts.map(item => (
+                                <li key={item.key}>• {item.count} × {item.label}</li>
+                              ))}
+                            </ul>
+                            <Link to="/AdminSettings?tab=sync_conflicts" className="inline-block font-medium text-blue-600 hover:underline">
+                              Choose which value to keep →
+                            </Link>
+                          </div>
+                        )}
+                        {reviewGroups.other.length > 0 && (
+                          <div className="space-y-0.5">
+                            <p className="font-semibold">Also needs attention — no value was changed:</p>
+                            <ul className="space-y-0.5">
+                              {reviewGroups.other.map(item => (
+                                <li key={item.key}>• {item.count} × {item.label}</li>
+                              ))}
+                            </ul>
+                          </div>
+                        )}
                       </div>
                     : "A requested sync stage was blocked or reported errors, conflicts or incomplete verification. Review the stage results before treating this run as complete."}
               </div>
