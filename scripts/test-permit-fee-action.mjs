@@ -25,6 +25,7 @@ let loseCreateReceipt = false;
 let permitLinks = [];
 let workOrder = null;
 let losePermitReceipt = false;
+let loseStampCas = false;
 let permitCreates = 0;
 const estimateWrites = [];
 let estimateCasCount = 1;
@@ -67,9 +68,10 @@ runInNewContext(source, {
             if (loseCreateReceipt) throw new Error("Create receipt lost");
             return row;
           },
-          get: async () => { reads.push("project"); return project; },
+          get: async () => { reads.push("project"); return structuredClone(project); },
           updateMany: async (query, patch) => {
             writes.push(structuredClone({ query, patch }));
+            if (loseStampCas && patch?.$set?.fee_sections) return { updated: 0 };
             if (persistProjectChanges) {
               if (casCount !== 1 || query.updated_date !== project.updated_date) return { updated: 0 };
               Object.assign(project, structuredClone(patch.$set), { updated_date: `${project.updated_date}-next` });
@@ -347,7 +349,7 @@ const { outputFiles: [{ text: conversionBundle }] } = await build({
 });
 const { commitEstimateConversion, linkConvertedPermitProjects } = await import(`data:text/javascript;base64,${Buffer.from(conversionBundle).toString("base64")}`);
 losePermitReceipt = true;
-casCount = 0;
+loseStampCas = true;
 const converted = await commitEstimateConversion({
   estimate: structuredClone(estimate), sessionToken: "staff", entities: { Estimate: {}, WorkOrder: {} },
 });
@@ -355,9 +357,10 @@ assert.equal(converted.workOrder.id, "job");
 assert.equal(estimate.work_order_id, "job");
 assert.match(converted.permitHandoffWarning, /Work Order linked, but permit setup is incomplete/);
 assert.equal(permitCreates, 2);
-assert.equal(project.work_order_id, undefined);
+assert.equal(project.work_order_id, "job", "the claim survives even when the final stamp fails");
+assert.equal(project.fee_sections[0].permit_line_item_id, undefined, "sections stay unstamped until the final CAS");
 const convertedEstimate = structuredClone(estimate);
-casCount = 1;
+loseStampCas = false;
 await linkConvertedPermitProjects({ estimate: convertedEstimate, sessionToken: "staff" });
 assert.equal(jobCreates, 1, "retry never recreates the Work Order");
 assert.equal(conversionRevisions, 1, "retry never creates a conversion revision");
@@ -367,6 +370,27 @@ assert.equal(project.fee_sections[2].permit_line_item_id, undefined);
 assert.ok(permitLinks.every((row) => row.jurisdiction_fee_amount === undefined && row.estimate_id === estimate.id));
 assert.equal((await handoff()).status, 200);
 assert.equal(permitCreates, 2);
+
+// Concurrent first handoff: both callers pass validation before either
+// claims; the CAS claim admits exactly one writer.
+for (const key of Object.keys(project)) delete project[key];
+Object.assign(project, {
+  id: "project", estimate_id: estimate.id, updated_date: "pc1",
+  fee_sections: [
+    { id: "planning", status: "placeholder", locality_id: "city", locality_office_id: "planning" },
+    { id: "building", status: "placeholder", locality_id: "city", locality_office_id: "building" },
+  ],
+});
+permitLinks = [];
+permitCreates = 0;
+losePermitReceipt = false;
+const outcomes = await Promise.all([handoff(), handoff()]);
+assert.deepEqual(outcomes.map((response) => response.status).sort(), [200, 409], "exactly one concurrent first handoff wins the claim");
+assert.equal(permitCreates, 2, "the racing loser creates no duplicate rows");
+assert.equal(new Set(permitLinks.map((row) => row.permit_fee_section_id)).size, 2);
+assert.equal((await handoff()).status, 200, "the loser recovers on retry without duplicating rows");
+assert.equal(permitCreates, 2);
+
 permitLinks.push({ ...permitLinks[0], id: "duplicate" });
 assert.equal((await handoff()).status, 409, "an ambiguous link is never selected");
 assert.deepEqual(estimate, convertedEstimate, "handoff leaves the converted estimate untouched");
