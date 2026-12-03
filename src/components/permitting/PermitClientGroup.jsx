@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { ChevronDown, ChevronRight, ExternalLink, Briefcase, User, Clipboard, MapPin, Clock, AlertTriangle, Trash2, Loader2 } from "lucide-react";
+import { ChevronDown, ChevronRight, ExternalLink, Briefcase, User, Clipboard, MapPin, Clock, AlertTriangle, Trash2, Loader2, Check } from "lucide-react";
 import { staffEntities } from "@/components/staff/staffEntities";
 import { Button } from "@/components/ui/button";
 import {
@@ -30,6 +30,15 @@ const SECTION_ACTIONS = {
   handoff: "Review closeout",
 };
 
+// One-tap next-step actions on the card itself — the exact patches the step
+// dialog saves, so the queue advances without opening the job or a permit row.
+const INLINE_STEP_ACTIONS = {
+  checkbox: { label: "Mark done", patch: () => ({ checked: true }) },
+  submitted_date: { label: "Submitted today", patch: (todayKey) => ({ value: todayKey }) },
+  permit_received_date: { label: "Received today", patch: (todayKey) => ({ value: todayKey }) },
+  followup_date: { label: "Log follow-up today", patch: (todayKey) => ({ value: todayKey }) },
+};
+
 const LIFECYCLE_PROGRESS_TONES = {
   neutral: "border-slate-200 bg-white text-slate-600",
   info: "border-blue-200 bg-blue-50 text-blue-700",
@@ -41,6 +50,7 @@ const LIFECYCLE_PROGRESS_TONES = {
 export default function PermitClientGroup({
   group,
   onOpenStep,
+  onStepSave,
   onUpdateField,
   onUpdateNotes,
   onUpdateLocality,
@@ -169,6 +179,29 @@ export default function PermitClientGroup({
   }, [pendingLocalityId, group?.work_order_id, isRegistered]);
   const readiness = group.readiness || { blockers: [], reviews: [], issueCount: 0, hasBlockers: false, hasIssues: false };
   const progress = getPermitGroupProgress(group, today);
+  // When the queue points at a specific step, that step is recordable right
+  // here on the card — no expanding the job, no permit row, no menu.
+  const nextStepLine = queueState?.nextStepId
+    ? group.lines.find(line => line.id === queueState.nextLineId) || null
+    : null;
+  const nextStep = nextStepLine
+    ? (nextStepLine.steps || []).find(step => step.id === queueState.nextStepId) || null
+    : null;
+  const inlineStepAction = nextStep ? INLINE_STEP_ACTIONS[nextStep.type] : null;
+  const [inlineStep, setInlineStep] = useState({ busy: false, error: "" });
+  useEffect(() => { setInlineStep({ busy: false, error: "" }); }, [nextStep?.id]);
+  const recordInlineStep = async () => {
+    if (!inlineStepAction || !nextStepLine || !nextStep || !isRegistered || inlineStep.busy) return;
+    const todayKey = /^\d{4}-\d{2}-\d{2}$/.test(String(today || "")) ? String(today) : new Date().toISOString().slice(0, 10);
+    setInlineStep({ busy: true, error: "" });
+    try {
+      const saved = await onStepSave?.(nextStepLine, nextStep, inlineStepAction.patch(todayKey));
+      if (!saved?.id) throw new Error("Not saved — open the permit and check the latest step.");
+      setInlineStep({ busy: false, error: "" });
+    } catch (error) {
+      setInlineStep({ busy: false, error: error?.message || "That step could not be recorded." });
+    }
+  };
   const authorityCoverage = summarizePermitGroupAuthorityCoverage(group.lines, localities);
   const authorityNeedsCheck = authorityCoverage.some(
     ({ authority }) => authority?.coverage_status && authority.coverage_status !== 'configured_offices_reviewed'
@@ -213,9 +246,21 @@ export default function PermitClientGroup({
           {!hasLines && !awaitingOffice && wo && isRegistered && (
             <Button type="button" size="sm" className="mt-2" onClick={startSetup}>Set up permit</Button>
           )}
-          {queueState.nextLineId && <button type="button" className="mt-1 rounded py-1 text-xs font-semibold text-purple-800 underline" onClick={() => {
-            setExpanded(true); setOpenLines(new Set([queueState.nextLineId])); setFocusLine({ id: queueState.nextLineId, section: queueState.nextSection });
-          }}>{SECTION_ACTIONS[queueState.nextSection] || "Open permit"}</button>}
+          {(inlineStepAction || queueState.nextLineId) && (
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              {inlineStepAction && (
+                <Button type="button" size="sm" disabled={!isRegistered || inlineStep.busy} onClick={recordInlineStep}
+                  title={`Records "${nextStep.name}" with today's date — the job stays closed.`}>
+                  {inlineStep.busy ? <Loader2 className="mr-1 h-3 w-3 animate-spin" /> : <Check className="mr-1 h-3 w-3" />}
+                  {inlineStepAction.label}
+                </Button>
+              )}
+              {queueState.nextLineId && <button type="button" className="rounded py-1 text-xs font-semibold text-purple-800 underline" onClick={() => {
+                setExpanded(true); setOpenLines(new Set([queueState.nextLineId])); setFocusLine({ id: queueState.nextLineId, section: queueState.nextSection });
+              }}>{SECTION_ACTIONS[queueState.nextSection] || "Open permit"}</button>}
+            </div>
+          )}
+          {inlineStep.error && <p role="alert" className="mt-1 text-xs font-semibold text-red-700">{inlineStep.error}</p>}
         </div>}
       </div>
       {expanded && <div className="flex flex-wrap items-center gap-2 px-4 text-xs">{wo?._permittingRoutingMismatch && (

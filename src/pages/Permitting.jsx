@@ -1188,6 +1188,7 @@ export default function Permitting() {
                   group={group}
                   queueState={group.queueState}
                   onOpenStep={(line, step) => setHandoff({ line, step })}
+                  onStepSave={updateStep}
                   onUpdateField={updateField}
                   onUpdateNotes={updateNotesAndSync}
                   onUpdateLocality={updateLocality}
