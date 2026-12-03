@@ -1,17 +1,11 @@
-// estimatorDesignAction dispatch wire
-// (ESTIMATOR_MASTERPLAN W-020 / AI-09) — pure TS, ZERO imports, NO IO. Bundles
+// Legacy estimator design actions. The live gateway dispatch registry is
+// estimatorAiGatewayWire.ts; this file describes the original Foundation lane.
+// (ESTIMATOR_MASTERPLAN W-020 / AI-09) — pure, no I/O. Bundles
 // clean for Deno base44 functions and the Vite frontend (frontend-shared-modules
 // allowlist).
 //
-// What this does: the session-authenticated `estimatorDesignAction` function
-// (NEEDS-OPERATOR deploy grant — never deployed from this session) dispatches
-// module/action handlers for the AI assistant lanes: reference analysis,
-// next_questions, propose, revise. This wire is the DISPATCH REGISTRY the
-// function imports — it names the actions, their input/output contracts, and
-// the session/auth gate each handler requires, so the function's entry stays a
-// thin switch over this table. It never invents engineering values, never
-// emits certification/approval language, and never applies a proposal — the
-// client's explicit apply path owns that.
+// The legacy contract covers reference analysis, next questions, propose and
+// revise. None implicitly applies a proposal; the editor owns explicit apply.
 //
 // ---------------------------------------------------------------------------
 // Contract — one authoritative assistant
@@ -30,6 +24,8 @@
 // { ok:false, error:"unknown_action"|"unknown_module", known:[...] } — the
 // function never guesses a handler for a misspelled action.
 
+import { canonicalModuleKey, KNOWN_ESTIMATOR_MODULE_KEYS } from "./estimatorModules.js";
+
 export type EstimatorDesignAction =
   | "reference_analysis" // analyze reference_photos/notes -> advisory observations
   | "next_questions"     // bounded follow-up questions for the intake lane
@@ -43,24 +39,8 @@ export const ESTIMATOR_DESIGN_ACTIONS: readonly EstimatorDesignAction[] = [
   "revise",
 ] as const;
 
-export type EstimatorDesignModuleKey =
-  | "foundation"   // the landed module — FoundationEstimator + foundationCalc
-  | "brick_stone"  // queued modules — the intake-shell contract names them;
-  | "channel"      // the dispatch accepts the key but the handler returns
-  | "cabinet"      // { ok:false, error:"module_not_implemented" } until the
-  | "monument"     // module's intake lane lands (never a silent foundation
-  | "pylon"        // fallback).
-  | "custom";
-
-export const ESTIMATOR_DESIGN_MODULE_KEYS: readonly EstimatorDesignModuleKey[] = [
-  "foundation",
-  "brick_stone",
-  "channel",
-  "cabinet",
-  "monument",
-  "pylon",
-  "custom",
-] as const;
+export const ESTIMATOR_DESIGN_MODULE_KEYS = KNOWN_ESTIMATOR_MODULE_KEYS;
+export type EstimatorDesignModuleKey = typeof ESTIMATOR_DESIGN_MODULE_KEYS[number];
 
 export type EstimatorDesignRequest = {
   action: EstimatorDesignAction;
@@ -94,15 +74,14 @@ export const ESTIMATOR_DESIGN_IMPLEMENTED_MODULES: readonly EstimatorDesignModul
   "foundation",
 ] as const;
 
-/** Validate + classify a request — the function's entry calls this before
- *  dispatching; a `false` result is the response verbatim (fail-closed). */
+/** Validate the legacy contract. The live gateway authenticates and dispatches separately. */
 export function classifyEstimatorDesignRequest(body: unknown): { ok: true; request: EstimatorDesignRequest } | EstimatorDesignResponse {
   const b = (body && typeof body === "object" ? body : {}) as Record<string, unknown>;
   const action = typeof b.action === "string" ? (b.action as EstimatorDesignAction) : null;
   if (!action || !ESTIMATOR_DESIGN_ACTIONS.includes(action))
     return { ok: false, error: "unknown_action", known: ESTIMATOR_DESIGN_ACTIONS };
-  const moduleKey = typeof b.module_key === "string" ? (b.module_key as EstimatorDesignModuleKey) : null;
-  if (!moduleKey || !ESTIMATOR_DESIGN_MODULE_KEYS.includes(moduleKey))
+  const moduleKey = canonicalModuleKey(b.module_key);
+  if (!moduleKey)
     return { ok: false, error: "unknown_module", known: ESTIMATOR_DESIGN_MODULE_KEYS };
   if (!ESTIMATOR_DESIGN_IMPLEMENTED_MODULES.includes(moduleKey))
     return { ok: false, error: "module_not_implemented", known: ESTIMATOR_DESIGN_IMPLEMENTED_MODULES };
