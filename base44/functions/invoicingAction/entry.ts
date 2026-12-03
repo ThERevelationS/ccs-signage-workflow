@@ -670,6 +670,7 @@ Deno.serve(async (req) => {
           estimate_id: estimateId,
           work_order_id: clean(estimate.work_order_id),
           line_items: lineItems,
+          has_permit_fee_lines: permitLines.length > 0,
           quote_billed_amount: mode === "permit_fees" ? 0 : amount,
           ...totals,
           amount_paid: 0,
@@ -743,6 +744,7 @@ Deno.serve(async (req) => {
           contact_id: clean(fields.contact_id),
           location_id: clean(fields.location_id),
           line_items: lineItems,
+          has_permit_fee_lines: lineItems.some((row: any) => Array.isArray(row?.permit_fee_section_ids) && row.permit_fee_section_ids.length > 0),
           ...totals,
           amount_paid: 0,
           balance_due: totals.total,
@@ -774,6 +776,7 @@ Deno.serve(async (req) => {
       if (Object.keys(desired).length === 0) throw bad("No editable fields supplied.");
       if (Object.prototype.hasOwnProperty.call(desired, "line_items")) {
         desired.line_items = sanitizeLineItems(desired.line_items) || [];
+        desired.has_permit_fee_lines = desired.line_items.some((row: any) => Array.isArray(row?.permit_fee_section_ids) && row.permit_fee_section_ids.length > 0);
       }
       if (Object.prototype.hasOwnProperty.call(desired, "customer_id")) {
         const cid = clean(desired.customer_id);
