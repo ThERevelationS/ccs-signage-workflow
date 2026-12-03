@@ -1,6 +1,7 @@
 import { createClientFromRequest } from "npm:@base44/sdk@0.8.25";
 import { withEntityRateLimitRetry } from "../../shared/entityRateLimitRetry.ts";
 import { pricePermitFeeProject } from "../../shared/permitFeeModel.mjs";
+import { copyPermitFeeProject } from "../../shared/permitFeeCopy.mjs";
 import { authenticateSignShopSession } from "../../shared/signShopSession.ts";
 
 const fail = (status: number, error: string) => Response.json({ error }, { status });
@@ -49,15 +50,37 @@ Deno.serve(async (req: Request) => {
       let rows = await lookup();
       if (!Array.isArray(rows)) return fail(503, "Permit project recovery lookup was unavailable.");
       if (!rows.length && !line.project_id) {
+        let setup: Record<string, unknown> = {
+          jurisdictions: [], fee_sections: [],
+          service_section: { enabled: false, mode: "flat", rate: 0, quantity: 0, total: 0, taxable: false },
+          total_cost: 0, actual_fees_total: 0,
+        };
+        if (pending.permit_copy_source != null) {
+          const sourceEstimateId = id(pending.permit_copy_source.estimate_id);
+          const sourceLineId = id(pending.permit_copy_source.line_id);
+          const sourceProjectId = id(pending.permit_copy_source.project_id);
+          if (!sourceEstimateId || !sourceLineId || !sourceProjectId) return fail(400, "Invalid permit copy source.");
+          const sourceEstimate = sourceEstimateId === estimateId ? estimate : await AllInOneEstimate.get(sourceEstimateId);
+          const sourceLines = (Array.isArray(sourceEstimate?.line_items) ? sourceEstimate.line_items : [])
+            .filter((row: any) => row?.line_id === sourceLineId);
+          const sourceLine = sourceLines?.[0];
+          if (sourceEstimate?.id !== sourceEstimateId || sourceEstimate.deleted === true || sourceLines?.length !== 1 ||
+              sourceLine.module_key !== "permitting" || sourceLine.project_id !== sourceProjectId || sourceLine.price_acceptance_pending?.key) {
+            return fail(409, "The permit copy source no longer matches a completed Product.");
+          }
+          const source = await PermitFeeProject.get(sourceProjectId);
+          if (source?.id !== sourceProjectId || source.estimate_id !== sourceEstimateId) {
+            return fail(409, "The permit copy source is not owned by its estimate.");
+          }
+          setup = copyPermitFeeProject(source);
+        }
         // Issue one create per attempt; verify the recovery key even if the receipt is lost.
         let created;
         let createError;
         try {
           created = await client.asServiceRole.entities.PermitFeeProject.create({
-            creation_request_key: key, estimate_id: estimateId, project_name: pending.product_name.trim(),
-            site_address: estimate.site_address || "", jurisdictions: [], fee_sections: [],
-            service_section: { enabled: false, mode: "flat", rate: 0, quantity: 0, total: 0, taxable: false },
-            total_cost: 0, actual_fees_total: 0,
+            ...setup, creation_request_key: key, estimate_id: estimateId, project_name: pending.product_name.trim(),
+            site_address: estimate.site_address || "",
           });
         } catch (error) {
           createError = error;
