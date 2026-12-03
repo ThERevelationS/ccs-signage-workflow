@@ -9,6 +9,7 @@ import BrickStoneEstimator from "@/pages/BrickStoneEstimator";
 import MaintenanceEstimator from "@/pages/MaintenanceEstimator";
 import PaintingEstimator from "@/pages/PaintingEstimator";
 import CustomItemsEstimator from "@/pages/CustomItemsEstimator";
+import PermitFeeEditor from "@/components/estimator/permitting/PermitFeeEditor";
 import ReattachPartsModal from "@/components/estimator/builder/ReattachPartsModal";
 import { getDetachedBuilderParts, reattachBuilderParts } from "@/components/estimator/builder/partSync";
 import { BuilderBridgeProvider } from "@/components/estimator/experience/builderBridge";
@@ -25,6 +26,7 @@ const EDITORS = {
   maintenance: MaintenanceEstimator,
   painting: PaintingEstimator,
   custom_items: CustomItemsEstimator,
+  permitting: PermitFeeEditor,
 };
 
 export default function InlineProductEditor({ line, estimateId, expectedEstimateUpdatedAt = "", onClose, onSaved }) {
