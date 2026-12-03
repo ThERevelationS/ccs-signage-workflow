@@ -21,6 +21,7 @@ import { readFileSync, rmSync } from 'node:fs';
 import { build, transformSync } from 'esbuild';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { dirname, resolve } from 'node:path';
+import { runInNewContext } from 'node:vm';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, '..');
@@ -62,6 +63,8 @@ const stubImports = {
       // product builder calls — bundle the real code, not stubs.
       if (args.path.includes('customerPricing')) return null;
       if (args.path.includes('moduleRegistry')) return null;
+      if (args.path.includes('estimatorModules')) return null;
+      if (args.path.includes('permitFeeModel')) return null;
       if (/workOrderConversion(\.js)?$/.test(args.path)) return null;
       return { path: args.path, namespace: 'w54-stub' };
     });
@@ -369,6 +372,33 @@ eq(events[0].details.source, 'estimate_conversion', 'details tag the source');
   eq(bare.length, 1, 'order-level fallback event emitted');
   eq(bare[0].product_id, '', 'fallback event is order-scoped');
   eq(bare[0].label, 'Estimate Converted to Order - via product status (APPROVED)', 'fallback keeps the spec label');
+}
+
+{
+  const source = readFileSync(resolve(root, 'src/components/estimator/estimateConversionService.js'), 'utf8');
+  const module = { exports: {} };
+  runInNewContext(transformSync(source, { format: 'cjs' }).code, { module, require: () => ({}) });
+  const { linkConvertedPermitProjects } = module.exports;
+  const calls = [];
+  const invoke = async (name, payload) => {
+    calls.push(JSON.parse(JSON.stringify([name, payload])));
+    return { data: { success: payload.project_id !== 'second', error: 'Retry needed' } };
+  };
+  const input = {
+    estimate: {
+      id: 'secondary-estimate', work_order_id: 'shared-job',
+      line_items: [{ module_key: 'vinyl', project_id: 'sign' }, { module_key: 'permitting', project_id: 'first' }, { module_key: 'permitting', project_id: 'second' }],
+    },
+    sessionToken: 'staff',
+    invoke,
+  };
+  await linkConvertedPermitProjects({ estimate: { line_items: [input.estimate.line_items[0]] }, invoke });
+  eq(calls.length, 0, 'non-permitting estimates need no handoff');
+  await assert.rejects(linkConvertedPermitProjects(input), /Retry needed/);
+  assert.deepEqual(calls.map(([name, payload]) => [name, payload.action, payload.estimate_id, payload.work_order_id, payload.project_id, payload.session_token]), [
+    ['permitFeeAction', 'link_work_order', 'secondary-estimate', 'shared-job', 'first', 'staff'],
+    ['permitFeeAction', 'link_work_order', 'secondary-estimate', 'shared-job', 'second', 'staff'],
+  ]);
 }
 
 rmSync(convOut, { force: true });
