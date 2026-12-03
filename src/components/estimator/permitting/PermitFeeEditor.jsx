@@ -1,0 +1,153 @@
+import { useEffect, useRef, useState } from "react";
+import { base44 } from "@/api/base44Client";
+import { getSessionToken } from "@/components/auth/EmailGate";
+import { money } from "@/components/estimator/aioPricing";
+import { useBuilderBridge } from "@/components/estimator/experience/builderBridge";
+import { pricePermitFeeProject } from "../../../../base44/shared/permitFeeModel.mjs";
+
+const statusLabels = {
+  placeholder: "TBD", amount_entered: "Recorded", paid: "Paid", waived: "Waived", removed: "Removed",
+};
+const serviceFields = (project) => ({
+  enabled: project.service_section?.enabled === true,
+  mode: project.service_section?.mode === "per_office" ? "per_office" : "flat",
+  rate: String(project.service_section?.rate ?? 0),
+  taxable: project.service_section?.taxable === true,
+});
+
+async function invoke(action, estimateId, projectId, extra) {
+  const { data } = await base44.functions.invoke("permitFeeAction", {
+    action, session_token: getSessionToken(), estimate_id: estimateId, project_id: projectId, ...extra,
+  });
+  if (!data?.success) throw new Error(data?.error || "Could not load or save permit service.");
+  return data;
+}
+
+const message = (error) => error?.response?.data?.error || error?.message || "Something went wrong.";
+
+export default function PermitFeeEditor({ embeddedEstimateId, embeddedProjectId, onClose, onSaved }) {
+  const [loaded, setLoaded] = useState(null);
+  const [draft, setDraft] = useState(null);
+  const [loadError, setLoadError] = useState("");
+  const [saveError, setSaveError] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [retry, setRetry] = useState(0);
+  const flight = useRef(null);
+  const project = loaded?.project;
+  const dirty = !!project && JSON.stringify(draft) !== JSON.stringify(serviceFields(project));
+  const canEdit = loaded?.can_edit_service === true;
+  const rate = Number(draft?.rate);
+  const validRate = !!draft?.rate.trim() && Number.isFinite(rate) && rate >= 0 && Number.isSafeInteger(Math.round(rate * 100));
+  const total = project && validRate ? pricePermitFeeProject({
+    ...project, service_section: { ...draft, rate },
+  }).quoteCost : null;
+
+  useEffect(() => {
+    let active = true;
+    setLoadError("");
+    invoke("get_project", embeddedEstimateId, embeddedProjectId).then((next) => {
+      if (!active) return;
+      setLoaded(next);
+      setDraft(serviceFields(next.project));
+    }).catch((error) => { if (active) setLoadError(message(error)); });
+    return () => { active = false; };
+  }, [embeddedEstimateId, embeddedProjectId, retry]);
+
+  const save = async () => {
+    if (flight.current) return flight.current;
+    if (!project) return false;
+    if (!dirty) return true;
+    if (!canEdit || !validRate) {
+      setSaveError("Enter a valid nonnegative service rate before saving.");
+      return false;
+    }
+    setSaving(true);
+    setSaveError("");
+    const work = (async () => {
+      let saved = false;
+      try {
+        await invoke("save_service", embeddedEstimateId, embeddedProjectId, {
+          expected_estimate_updated_date: loaded.estimate_updated_date,
+          expected_project_updated_date: project.updated_date,
+          service_section: { ...draft, rate },
+        });
+        saved = true;
+        await onSaved?.();
+        const latest = await invoke("get_project", embeddedEstimateId, embeddedProjectId);
+        setLoaded(latest);
+        setDraft(serviceFields(latest.project));
+        return true;
+      } catch (error) {
+        setSaveError(saved ? `Service saved, but the editor could not refresh: ${message(error)}` : message(error));
+        if (saved) setLoaded({ ...loaded, can_edit_service: false });
+        return false;
+      } finally {
+        flight.current = null;
+        setSaving(false);
+      }
+    })();
+    flight.current = work;
+    return work;
+  };
+
+  useBuilderBridge({
+    save, saving, saveError, total,
+    totalLabel: "CCS permit service",
+    lastSavedAt: dirty ? "" : project?.updated_date,
+    back: () => {
+      if (!saving && (!dirty || window.confirm("Discard unsaved permit service changes?"))) onClose?.();
+    },
+  });
+
+  if (loadError) return <div role="alert" className="p-4 text-sm text-red-700">
+    {loadError} <button type="button" className="underline" onClick={() => setRetry((n) => n + 1)}>Retry</button>
+  </div>;
+  if (!project || !draft) return <div role="status" className="p-4 text-sm text-slate-500">Loading permit fees...</div>;
+  const set = (field, value) => setDraft((previous) => ({ ...previous, [field]: value }));
+  return (
+    <div className="space-y-4 p-4 text-sm text-slate-800">
+      <section className="rounded-md border border-slate-200 bg-white p-4">
+        <h2 className="font-bold text-slate-900">Jurisdiction fees</h2>
+        <p className="mt-1 text-slate-600">Billed at actual cost. These amounts are not included in the quote or deposit.</p>
+        {project.fee_sections?.length ? (
+          <ul className="mt-3 divide-y divide-slate-100">
+            {project.fee_sections.map((fee) => (
+              <li key={fee.id} className="flex flex-wrap justify-between gap-2 py-2">
+                <span>{[fee.locality_name, fee.office_name, fee.permit_type].filter(Boolean).join(" / ") || "Permit office"}</span>
+                <span>{statusLabels[fee.status] || "Unknown"}{["amount_entered", "paid"].includes(fee.status) && typeof fee.actual_amount === "number" ? ` · ${money(fee.actual_amount)}` : ""}</span>
+              </li>
+            ))}
+          </ul>
+        ) : <p className="mt-3 text-slate-500">No offices are linked to this project yet.</p>}
+      </section>
+      <section className="rounded-md border border-slate-200 bg-white p-4">
+        <h2 className="font-bold text-slate-900">CCS permit service</h2>
+        <p className="mt-1 text-slate-600">Optional charge for CCS handling. This is separate from what the jurisdiction charges.</p>
+        {!canEdit && <p className="mt-2 text-slate-600">Service settings are read-only for this estimate.</p>}
+        {saveError && <p role="alert" className="mt-2 text-red-700">{saveError}</p>}
+        {saveError && <button type="button" className="mt-2 underline" onClick={() => {
+          setSaveError("");
+          setRetry((n) => n + 1);
+        }}>Reload saved settings</button>}
+        <fieldset disabled={!canEdit || saving} className="mt-3 space-y-3 disabled:opacity-70">
+          <label className="flex items-center gap-2">
+            <input type="checkbox" checked={draft.enabled} onChange={(event) => set("enabled", event.target.checked)} /> Include CCS permit service
+          </label>
+          {draft.enabled && <div className="flex flex-wrap items-end gap-3">
+            <label className="grid gap-1">Charge method
+              <select className="rounded border border-slate-300 p-2" value={draft.mode} onChange={(event) => set("mode", event.target.value)}>
+                <option value="flat">Flat charge</option><option value="per_office">Per office</option>
+              </select>
+            </label>
+            <label className="grid gap-1">Service rate ($)
+              <input className="w-36 rounded border border-slate-300 p-2" type="number" min="0" step="0.01" value={draft.rate} onChange={(event) => set("rate", event.target.value)} />
+            </label>
+            <label className="flex items-center gap-2 pb-2">
+              <input type="checkbox" checked={draft.taxable} onChange={(event) => set("taxable", event.target.checked)} /> Taxable service
+            </label>
+          </div>}
+        </fieldset>
+      </section>
+    </div>
+  );
+}
