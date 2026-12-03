@@ -22,13 +22,22 @@ let casCount = 1;
 const provisioned = [];
 let loseCreateReceipt = false;
 let permitLinks = [];
+const estimateWrites = [];
+let estimateCasCount = 1;
 runInNewContext(source, {
   Deno: { serve: (fn) => { handler = fn; } },
   Response, console, crypto,
   require: (name) => {
     if (name.startsWith("npm:")) return { createClientFromRequest: () => ({
       asServiceRole: { entities: {
-        AllInOneEstimate: { get: async () => { reads.push("estimate"); return estimate; } },
+        AllInOneEstimate: {
+          get: async () => { reads.push("estimate"); return estimate; },
+          updateMany: async (query, { $set }) => {
+            estimateWrites.push(structuredClone({ query, patch: $set }));
+            if (estimateCasCount === 1) Object.assign(estimate, structuredClone($set));
+            return { updated: estimateCasCount };
+          },
+        },
         PermitLocality: { get: async () => locality },
         PermitLineItem: { filter: async (query) => {
           assert.equal(query.permit_fee_project_id, project.id);
@@ -195,4 +204,30 @@ assert.equal((await checkRemoval()).status, 409);
 assert.deepEqual(await (await checkRemoval({ removal_key: "remove-key" })).json(), { success: true, project_updated_date: "p1" });
 estimate.status = "approved";
 assert.equal((await checkRemoval({ removal_key: "remove-key" })).status, 409);
+const accept = (extra) => call(extra, "accept_price");
+assert.equal((await accept()).status, 409, "protected estimates cannot accept pricing");
+estimate.status = "draft";
+assert.equal((await accept()).status, 409, "pending work blocks acceptance");
+delete sourceLine.price_acceptance_pending;
+estimate.line_items.pop();
+project.fee_sections = [...fees, { status: "placeholder", locality_id: "city", locality_office_id: "building" }];
+project.service_section = { enabled: true, mode: "flat", rate: 75, taxable: false };
+estimate.quote_total = 100;
+assert.equal((await (await call({}, "get_project")).json()).price_needs_acceptance, true);
+assert.equal((await accept({ expected_project_updated_date: "stale" })).status, 409);
+assert.equal(estimateWrites.length, 0);
+estimateCasCount = 0;
+assert.equal((await accept()).status, 409);
+assert.equal(estimate.line_items[0].customer_price_snapshot, undefined);
+estimateCasCount = 1;
+assert.equal((await accept({ total_cost: 5000 })).status, 200);
+assert.deepEqual(estimateWrites.at(-1).query, { id: estimate.id, updated_date: "e1" });
+assert.equal(estimate.line_items[0].customer_price_snapshot, 75);
+assert.equal(estimate.line_items[0].permit_service_taxable_snapshot, false);
+assert.deepEqual(estimate.line_items[0].permit_actuals_snapshot, { placeholderCount: 1, actualTotal: 500, uninvoicedTotal: 0 });
+assert.equal(estimate.quote_total, 100);
+assert.equal(estimate.pricing_stale, true);
+assert.equal((await (await call({}, "get_project")).json()).price_needs_acceptance, false);
+assert.equal((await accept()).status, 200);
+assert.equal(estimateWrites.length, 2, "unchanged retry does not write again");
 console.log("PASS permit-fee-action: authorization, linked records, office preservation, CAS and project provisioning");
