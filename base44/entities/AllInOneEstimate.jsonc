@@ -530,6 +530,27 @@
             "default": 0,
             "description": "Most recently detected/recalculated live cost used only for price-change comparison."
           },
+          "permit_service_taxable_snapshot": {
+            "type": "boolean",
+            "description": "Accepted CCS permit service tax treatment. Missing preserves the existing quote tax behavior."
+          },
+          "permit_actuals_snapshot": {
+            "type": "object",
+            "description": "Jurisdiction fee summary, excluded from quote and deposit totals.",
+            "properties": {
+              "placeholderCount": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "actualTotal": {
+                "type": "number",
+                "minimum": 0
+              },
+              "uninvoicedTotal": {
+                "type": "number"
+              }
+            }
+          },
           "price_state": {
             "type": "string",
             "enum": [
