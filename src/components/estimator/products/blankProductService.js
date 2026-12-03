@@ -19,7 +19,7 @@ function findLine(estimate, lineId) {
   return (estimate?.line_items || []).find((line) => line.line_id === lineId) || null;
 }
 
-function insertionIdentity({ estimateId, moduleKey, sourceEntity, productName, builderName, isCustom, expectedEstimateUpdatedAt }) {
+function insertionIdentity({ estimateId, moduleKey, sourceEntity, productName, builderName, isCustom, expectedEstimateUpdatedAt, permitCopySource }) {
   const key = `builder_blank_product_insert:${builderMutationHash({
     estimate_id: estimateId,
     module_key: moduleKey,
@@ -27,6 +27,7 @@ function insertionIdentity({ estimateId, moduleKey, sourceEntity, productName, b
     product_name: productName,
     builder_name: builderName,
     is_custom: !!isCustom,
+    ...(permitCopySource ? { permit_copy_source: permitCopySource } : {}),
     expected_estimate_updated_at: expectedEstimateUpdatedAt || "",
   })}`;
   return {
@@ -314,8 +315,12 @@ export async function addBlankProduct({
   builderName,
   isCustom = false,
   expectedEstimateUpdatedAt = "",
+  permitCopySource = null,
 }) {
   if (!estimateId || !moduleKey || !productName || !builderName) throw new Error("Estimate, Product type, and Product name are required.");
+  if (permitCopySource && (moduleKey !== "permitting" || !permitCopySource.estimate_id || !permitCopySource.line_id || !permitCopySource.project_id)) {
+    throw new Error("A Permit Fee Project copy requires a verified source line.");
+  }
   const current = await staffEntities.AllInOneEstimate.get(estimateId);
   if (!current) throw new Error("Estimate could not be loaded.");
   const requestVersion = expectedEstimateUpdatedAt || current.updated_date || "";
@@ -327,6 +332,7 @@ export async function addBlankProduct({
     builderName,
     isCustom,
     expectedEstimateUpdatedAt: requestVersion,
+    permitCopySource,
   });
   const existingLine = findLine(current, identity.lineId);
   if (existingLine) {
@@ -360,6 +366,7 @@ export async function addBlankProduct({
     source_entity: isCustom ? "" : sourceEntity,
     source_project_id: "",
     source_recovery_tag: identity.sourceTag,
+    ...(permitCopySource ? { permit_copy_source: permitCopySource } : {}),
     source_original_notes: "",
     source_create_data: isCustom ? {} : {
       project_name: productName,
