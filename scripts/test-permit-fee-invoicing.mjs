@@ -1,0 +1,228 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { runInNewContext } from "node:vm";
+import { transformSync } from "esbuild";
+
+const source = transformSync(readFileSync("base44/functions/invoicingAction/entry.ts", "utf8"), {
+  loader: "ts", format: "cjs",
+}).code;
+
+// --- in-memory store ---------------------------------------------------------
+let invoices;
+let estimate;
+let customer;
+let project;
+let permitLines;
+let invoiceSeq;
+let created;
+
+const reset = () => {
+  invoices = [];
+  invoiceSeq = 0;
+  created = [];
+  estimate = {
+    id: "est", status: "approved", quote_total: 1000, tax_percent: 10,
+    project_name: "Sign job", estimate_number: "EST-1", customer_id: "cust",
+    client_name: "Acme", line_items: [{ module_key: "permitting", project_id: "proj" }],
+  };
+  customer = { id: "cust", company_name: "Acme" };
+  project = {
+    id: "proj", estimate_id: "est",
+    fee_sections: [
+      { id: "sec-a", office_name: "Planning", locality_name: "City", permit_line_item_id: "pli-a", status: "amount_entered" },
+      { id: "sec-b", office_name: "Building", locality_name: "City", permit_line_item_id: "pli-b", status: "amount_entered" },
+    ],
+  };
+  permitLines = {
+    "pli-a": { id: "pli-a", jurisdiction_fee_amount: 300, jurisdiction_fee_status: "due" },
+    "pli-b": { id: "pli-b", jurisdiction_fee_amount: 150, jurisdiction_fee_status: "paid" },
+  };
+};
+reset();
+
+const invoiceEntity = {
+  filter: async (query) => invoices.filter((inv) => inv.estimate_id === query.estimate_id),
+  create: async (data) => {
+    const row = structuredClone(data);
+    row.id = `inv-${++invoiceSeq}`;
+    invoices.push(row);
+    created.push(row);
+    return row;
+  },
+};
+
+let handler;
+runInNewContext(source, {
+  Deno: { serve: (fn) => { handler = fn; } },
+  Response, console, crypto,
+  require: (name) => {
+    if (name.startsWith("npm:")) return { createClientFromRequest: () => ({
+      asServiceRole: { entities: {
+        Invoice: invoiceEntity,
+        Payment: { filter: async () => [] },
+        Customer: { get: async () => customer },
+        CustomerContact: { filter: async () => [] },
+        AllInOneEstimate: { get: async () => estimate },
+        WorkOrder: { get: async () => null },
+        Opportunity: { get: async () => null },
+        PermitFeeProject: { get: async () => project },
+        PermitLineItem: { get: async (id) => permitLines[id] || null },
+      } },
+    }) };
+    if (name.endsWith("signShopSession.ts")) return { authenticateSignShopSession: async (_, token) => token === "staff" ? { email: "staff@example.test" } : null };
+    if (name.endsWith("entityRateLimitRetry.ts")) return { withEntityRateLimitRetry: (client) => client };
+    if (name.endsWith("docNumberAllocation.ts")) return { allocateDocNumber: async () => `INV-${invoiceSeq + 1}` };
+    if (name.endsWith("opportunityFoundationPersistence.mjs")) return {
+      createFoundationRecordWithRecovery: async ({ entity, data }) => ({ record: await entity.create(data) }),
+      expectedFoundationFields: () => ({}),
+      replaceFoundationFieldsIfUnchanged: async () => ({}),
+    };
+    if (name.endsWith("pagedEntityRows.ts")) return { loadAllEntityRows: async () => [] };
+    if (name.endsWith("creditMemoModel.ts")) return { creditMemoLedgerRow: () => ({}), creditBalanceCents: () => 0, creditMemoNotificationDraft: () => ({}) };
+    if (name.endsWith("contactRolesModel.ts")) return { contactMailable: () => false, resolveBillingContact: () => null };
+    if (name.endsWith("templateRender.ts")) return { renderTemplate: (x) => x };
+    throw new Error(`Unexpected import: ${name}`);
+  },
+});
+
+const call = (patch, action = "create_from_estimate") => handler(new Request("https://example.test", {
+  method: "POST",
+  body: JSON.stringify({ session_token: "staff", action, estimate_id: "est", ...patch }),
+}));
+
+// --- full mode: lump + summary permit line, taxed correctly -------------------
+{
+  const res = await call({ billing_mode: "full" });
+  assert.equal(res.status, 200, "full create");
+  const { invoice, billing, permit_fees } = await res.json();
+  assert.equal(invoice.line_items.length, 2, "lump plus one summary permit line");
+  const [lump, permit] = invoice.line_items;
+  assert.equal(lump.unit_price, 1000);
+  assert.equal(lump.taxable, false, "existing lump stays untaxed");
+  assert.equal(permit.unit_price, 450);
+  assert.equal(permit.taxable, true);
+  assert.deepEqual(permit.permit_fee_section_ids, ["sec-a", "sec-b"]);
+  assert.deepEqual(permit.permit_fee_breakdown, [{ section_id: "sec-a", amount: 300 }, { section_id: "sec-b", amount: 150 }]);
+  assert.match(permit.description, /Permit fees \(actual\)/);
+  assert.match(permit.description, /Planning: \$300\.00/);
+  assert.equal(invoice.tax_rate, 0.1, "tax_rate is the estimate percent as a fraction");
+  assert.equal(invoice.tax_amount, 45, "tax applies to permit lines only");
+  assert.equal(invoice.total, 1495);
+  assert.equal(invoice.quote_billed_amount, 1000);
+  assert.equal(billing.remaining_after, 0);
+  assert.equal(permit_fees.total, 450);
+
+  // The quote ledger ignores the permit fees: a second full invoice is blocked
+  // by the quote amount already billed, not by the 1495 total.
+  assert.equal((await call({ billing_mode: "full" })).status, 409);
+
+  // Nothing left permit-wise either.
+  const res2 = await call({ billing_mode: "permit_fees" });
+  assert.equal(res2.status, 409);
+  assert.match((await res2.json()).error, /No uninvoiced permit fees/);
+}
+
+// --- deposit then final: quote ledger math ------------------------------------
+{
+  reset();
+  const dep = await (await call({ billing_mode: "deposit", deposit_percent: 50 })).json();
+  assert.equal(dep.invoice.quote_billed_amount, 500);
+  assert.equal(dep.invoice.total, 500 + 450 + 45, "deposit invoice carries permit fees and their tax");
+  const fin = await (await call({ billing_mode: "final" })).json();
+  assert.equal(fin.invoice.line_items[0].unit_price, 500, "final bills only the quote remainder");
+  assert.equal(fin.invoice.line_items.length, 1, "no permit lines left to bill");
+  assert.equal(fin.invoice.total, 500);
+}
+
+// --- itemized detail -----------------------------------------------------------
+{
+  reset();
+  const { invoice } = await (await call({ billing_mode: "full", permit_invoice_detail: "itemized" })).json();
+  assert.equal(invoice.line_items.length, 3);
+  assert.match(invoice.line_items[1].description, /^Permit fee \(actual\) — Planning$/);
+  assert.equal(invoice.line_items[1].unit_price, 300);
+  assert.equal(invoice.line_items[2].unit_price, 150);
+}
+
+// --- permit_fees mode: delta billing and credit --------------------------------
+{
+  reset();
+  await call({ billing_mode: "full" });
+  permitLines["pli-a"].jurisdiction_fee_amount = 400;
+  const up = await (await call({ billing_mode: "permit_fees" })).json();
+  assert.equal(up.invoice.line_items.length, 1, "only the changed section bills");
+  assert.equal(up.invoice.line_items[0].unit_price, 100);
+  assert.match(up.invoice.line_items[0].description, /adjustment — Planning \(actual fee \$400\.00 vs \$300\.00 already invoiced\)/);
+  assert.equal(up.invoice.quote_billed_amount, 0, "permit_fees mode never touches the quote ledger");
+  assert.equal(up.invoice.tax_amount, 10);
+  assert.equal(up.invoice.billing_type, "permit_fees");
+
+  // Fee reduced below what was billed: a negative credit adjustment line.
+  permitLines["pli-a"].jurisdiction_fee_amount = 250;
+  const down = await (await call({ billing_mode: "permit_fees" })).json();
+  assert.equal(down.invoice.line_items[0].unit_price, -150, "credit adjustment for the reduction");
+  assert.equal(down.invoice.line_items[0].permit_fee_breakdown[0].amount, -150);
+}
+
+// --- void release: a voided invoice's fees become billable again ---------------
+{
+  reset();
+  const first = await (await call({ billing_mode: "full" })).json();
+  assert.equal((await call({ billing_mode: "permit_fees" })).status, 409, "billed fees do not double-bill");
+  invoices.find((inv) => inv.id === first.invoice.id).status = "void";
+  // Voiding also releases the quote amount — but permit_fees only re-bills fees.
+  const rebill = await (await call({ billing_mode: "permit_fees" })).json();
+  assert.equal(rebill.invoice.line_items.length, 1);
+  assert.equal(rebill.invoice.line_items[0].unit_price, 450, "void releases the full fee amounts");
+}
+
+// --- tax-exempt customer -------------------------------------------------------
+{
+  reset();
+  customer = { id: "cust", company_name: "Acme", tax_exemption: { expires_on: "" } };
+  const res = await call({ billing_mode: "full" });
+  const { invoice, warnings } = await res.json();
+  assert.equal(invoice.tax_rate, 0);
+  assert.equal(invoice.tax_amount, 0, "exempt customer pays no tax on fees");
+  assert.ok(warnings.some((w) => /tax-exempt/.test(w)), "warning explains the exemption");
+  customer = { id: "cust", company_name: "Acme", tax_exemption: { expires_on: "2020-01-01" } };
+  reset();
+  customer.tax_exemption = { expires_on: "2020-01-01" };
+  const expired = await (await call({ billing_mode: "full" })).json();
+  assert.equal(expired.invoice.tax_amount, 45, "expired certificate does not exempt");
+}
+
+// --- waived fees excluded -------------------------------------------------------
+{
+  reset();
+  permitLines["pli-b"].jurisdiction_fee_status = "waived";
+  const { invoice } = await (await call({ billing_mode: "full" })).json();
+  const permit = invoice.line_items[1];
+  assert.equal(permit.unit_price, 300, "waived office excluded");
+  assert.deepEqual(permit.permit_fee_section_ids, ["sec-a"]);
+}
+
+// --- no permitting product: behavior identical to before ------------------------
+{
+  reset();
+  estimate.line_items = [{ module_key: "vinyl", project_id: "sign" }];
+  const { invoice, permit_fees } = await (await call({ billing_mode: "full" })).json();
+  assert.equal(invoice.line_items.length, 1);
+  assert.equal(invoice.tax_rate, 0);
+  assert.equal(invoice.total, 1000);
+  assert.equal(permit_fees.line_count, 0);
+}
+
+// --- zero-fee sections and unlinked sections never bill -------------------------
+{
+  reset();
+  permitLines["pli-a"].jurisdiction_fee_amount = 0;
+  permitLines["pli-b"].jurisdiction_fee_amount = 0;
+  assert.equal((await call({ billing_mode: "permit_fees" })).status, 409);
+  project.fee_sections.push({ id: "sec-c", office_name: "Fire", status: "placeholder" });
+  permitLines["pli-a"].jurisdiction_fee_amount = 300;
+  const { invoice } = await (await call({ billing_mode: "permit_fees" })).json();
+  assert.deepEqual(invoice.line_items[0].permit_fee_section_ids, ["sec-a"], "unlinked section skipped");
+}
+
+console.log("PASS permit-fee-invoicing: summary/itemized, permit_fees mode, deltas, credits, void release, exemption");
