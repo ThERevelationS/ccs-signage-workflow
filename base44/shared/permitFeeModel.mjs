@@ -55,3 +55,40 @@ export function pricePermitFeeProject(project) {
     permitFees: summarizePermitFees(sections),
   };
 }
+
+// Invoicing/attention-feed ledger helpers (§6.4b). `billedBySectionFromInvoices`
+// folds every non-void invoice line breakdown into a per-section billed map;
+// `uninvoicedPermitFeeRows` then compares live PermitLineItem fees against it.
+// Positive `uninvoiced` is billable to the customer; negative is a credit owed.
+export function billedBySectionFromInvoices(invoices = []) {
+  const map = new Map();
+  for (const inv of invoices) {
+    if (!inv || inv.status === "void") continue;
+    for (const item of Array.isArray(inv.line_items) ? inv.line_items : []) {
+      if (!Array.isArray(item?.permit_fee_breakdown)) continue;
+      for (const entry of item.permit_fee_breakdown) {
+        const sid = String(entry?.section_id || "").trim();
+        const amount = cents(entry?.amount);
+        if (!sid || amount === null) continue;
+        map.set(sid, (map.get(sid) || 0) + amount);
+      }
+    }
+  }
+  return map;
+}
+
+export function uninvoicedPermitFeeRows(permitLineItems = [], billedBySection = new Map()) {
+  const rows = [];
+  for (const line of permitLineItems) {
+    if (!line?.id || line.jurisdiction_fee_status === "waived") continue;
+    const fee = cents(line.jurisdiction_fee_amount);
+    if (fee === null || fee <= 0) continue;
+    const sectionId = String(line.permit_fee_section_id || "").trim();
+    if (!sectionId) continue;
+    const billed = billedBySection.get(sectionId) || 0;
+    const uninvoiced = fee - billed;
+    if (uninvoiced === 0) continue;
+    rows.push({ line, sectionId, fee: fee / 100, billed: billed / 100, uninvoiced: uninvoiced / 100 });
+  }
+  return rows;
+}
