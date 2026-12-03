@@ -160,7 +160,24 @@ export default function MissedClockInDialog({
                 onChange={(event) => { setTimeText(event.target.value); setLocalError(""); }}
                 disabled={busy}
                 aria-label={`Exact arrival time in ${TIME_CLOCK_COMPANY_TIME_LABEL}`}
-                className="mt-2 h-14 bg-white text-center text-3xl font-black tracking-widest dark:bg-slate-900"
+                className="mt-2 bg-white dark:bg-slate-900"
+                // The field's own height/line-height are set inline: the
+                // shared date fields size themselves from Mantine's input
+                // height, so a big font inherited a 34px line box and the
+                // digit tops were clipped by the border.
+                styles={{
+                  input: {
+                    height: 64,
+                    minHeight: 64,
+                    fontSize: 30,
+                    lineHeight: "40px",
+                    paddingTop: 0,
+                    paddingBottom: 0,
+                    textAlign: "center",
+                    fontWeight: 900,
+                    letterSpacing: "0.06em",
+                  },
+                }}
               />
               {timeError && (
                 <p className="mt-2 text-xs font-medium text-red-700 dark:text-red-300">{timeError}</p>
