@@ -1,0 +1,185 @@
+{
+  "name": "PermitFeeProject",
+  "type": "object",
+  "description": "Permits & Fees estimate product. Only the CCS service contributes to quoted cost; jurisdiction fees are tracked separately.",
+  "properties": {
+    "project_name": {
+      "type": "string"
+    },
+    "estimate_id": {
+      "type": "string"
+    },
+    "work_order_id": {
+      "type": "string"
+    },
+    "creation_request_key": {
+      "type": "string"
+    },
+    "site_address": {
+      "type": "string"
+    },
+    "jurisdictions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "locality_id": {
+            "type": "string"
+          },
+          "locality_name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "locality_id"
+        ]
+      }
+    },
+    "fee_sections": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "locality_id": {
+            "type": "string"
+          },
+          "locality_name": {
+            "type": "string"
+          },
+          "locality_office_id": {
+            "type": "string"
+          },
+          "office_name": {
+            "type": "string"
+          },
+          "office_type": {
+            "type": "string"
+          },
+          "permit_type": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "placeholder",
+              "amount_entered",
+              "paid",
+              "waived",
+              "removed"
+            ]
+          },
+          "actual_amount": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Omit until the amount is known. Zero is an actual waived fee, not TBD."
+          },
+          "amount_source": {
+            "type": "string",
+            "enum": [
+              "permitting",
+              "manual"
+            ]
+          },
+          "permit_line_item_id": {
+            "type": "string"
+          },
+          "entered_by": {
+            "type": "string"
+          },
+          "entered_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "paid_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "invoiced_invoice_id": {
+            "type": "string"
+          },
+          "invoiced_amount": {
+            "type": "number",
+            "minimum": 0
+          },
+          "notes": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "locality_id",
+          "locality_office_id",
+          "status"
+        ]
+      }
+    },
+    "service_section": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "flat",
+            "per_office"
+          ]
+        },
+        "rate": {
+          "type": "number",
+          "minimum": 0
+        },
+        "quantity": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "total": {
+          "type": "number",
+          "minimum": 0
+        },
+        "taxable": {
+          "type": "boolean"
+        }
+      }
+    },
+    "total_cost": {
+      "type": "number",
+      "minimum": 0,
+      "description": "CCS service total only."
+    },
+    "actual_fees_total": {
+      "type": "number",
+      "minimum": 0
+    },
+    "last_synced_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "__permitfeeproject_backend_only__"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "__permitfeeproject_backend_only__"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "__permitfeeproject_backend_only__"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "__permitfeeproject_backend_only__"
+      }
+    }
+  }
+}
