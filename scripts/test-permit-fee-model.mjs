@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { buildSync } from "esbuild";
-import { pricePermitFeeProject, summarizePermitFees } from "../base44/shared/permitFeeModel.mjs";
+import { hasPermitFeeQuoteNotice, PERMIT_FEE_QUOTE_NOTICE, pricePermitFeeProject, summarizePermitFees } from "../base44/shared/permitFeeModel.mjs";
 
 const sections = [
   { locality_id: "a", locality_office_id: "planning", status: "placeholder", actual_amount: 5000 },
@@ -37,12 +37,14 @@ const { text } = buildSync({
     contents: `
       export { sourceProjectEconomics } from "./src/components/estimator/customerPricing.js";
       export { computePricing } from "./src/components/estimator/aioPricing.js";
+      export { buildStandaloneQuoteHtml } from "./src/components/estimator/exportEstimates.js";
     `,
     resolveDir: process.cwd(),
   },
   bundle: true, write: false, format: "esm",
+  alias: { "@/components/shared/exportCsv": "./src/components/shared/exportCsv.js" },
 }).outputFiles[0];
-const { sourceProjectEconomics, computePricing } = await import(`data:text/javascript;base64,${Buffer.from(text).toString("base64")}`);
+const { sourceProjectEconomics, computePricing, buildStandaloneQuoteHtml } = await import(`data:text/javascript;base64,${Buffer.from(text).toString("base64")}`);
 const project = {
   fee_sections: [{ status: "paid", actual_amount: 500 }],
   actual_fees_total: 500,
@@ -80,4 +82,15 @@ for (const taxable of [undefined, true]) {
   assert.equal(computePricing({ ...estimate, line_items: [{ ...permit, permit_service_taxable_snapshot: taxable }, estimate.line_items[1]] }).tax, 22);
 }
 
-console.log("PASS permit-fee-model and estimator pricing handoff");
+const linked = { module_key: "permitting", project_id: "permit-project", include_in_customer: false };
+const legacy = { permit_fee: 20, line_items: [{ module_key: "permit_fee", project_id: "legacy" }, { module_key: "permitting" }] };
+assert.equal(hasPermitFeeQuoteNotice(legacy), false);
+assert.ok(!buildStandaloneQuoteHtml({ estimate: legacy }).includes(PERMIT_FEE_QUOTE_NOTICE));
+const html = buildStandaloneQuoteHtml({
+  estimate: { hide_section_prices: true, line_items: [linked, { ...linked, project_id: "another" }] },
+  pricing: { quoteTotal: 102 },
+});
+assert.equal(html.split(PERMIT_FEE_QUOTE_NOTICE).length - 1, 1, "bundling never hides or duplicates the permit notice");
+assert.ok(html.indexOf(PERMIT_FEE_QUOTE_NOTICE) < html.indexOf("Customer acceptance / signature"));
+
+console.log("PASS permit-fee-model, estimator pricing handoff and quote notice");
