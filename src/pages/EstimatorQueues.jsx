@@ -269,7 +269,7 @@ export default function EstimatorQueues() {
               estimate_number: e.estimate_number || e.project_name || e.id.slice(0, 8),
               status: r.status,
               work_order_id: r.workOrder?.id || "",
-              reason: r.reason || "",
+              reason: r.permitHandoffWarning || r.reason || "",
             });
           } catch (err) {
             out.push({
