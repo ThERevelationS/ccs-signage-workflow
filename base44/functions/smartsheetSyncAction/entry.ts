@@ -518,26 +518,23 @@ async function pullDataset(
       salesTaskAdoption = plan.taskAdoption
         ? { ...plan.taskAdoption, lostReason: remoteCandidate.lost_reason }
         : null;
-      const stillHeld: string[] = [];
+      const stillHeld: string[] = [], heldTimes: any = {}, heldReasons: any = {};
       const localWinsBindings: string[] = [...(plan.localWins || [])];
       if (plan.held.length) {
-        // Both sides moved on these fields since the verified baseline. Newest
-        // wins: a committed local app-edit newer than the remote row keeps the
-        // local value silently; a remote row newer than (or unopposed by) local
-        // edit evidence takes the remote value. Only missing or equal evidence
-        // queues a human review.
+        // Both sides moved since the verified baseline: the newest side wins, and
+        // only missing or equal edit evidence queues a human review.
         const remoteAt = Date.parse(String(row?.modified_at || ''));
         for (const binding of plan.held) {
           const column = String(bindings[binding] || '');
           const field = binding === 'notes_serialized' ? 'work_notes' : binding;
-          // A push-blocked task is held because remote never changed — only the
-          // local task/stage inconsistency needs review. Timestamp arbitration
-          // must not adopt an unchanged remote baseline over a local edit.
+          // A push-blocked task is held because remote never changed; timestamp
+          // arbitration must not adopt an unchanged baseline over a local edit.
           if (binding === 'current_task_description' && plan.pushBlockedTask) {
             stillHeld.push(binding);
             continue;
           }
           const localAt = await verifiedLocalFieldTime(base44, 'WorkOrder', existing, binding).catch(() => '');
+          heldTimes[binding] = localAt || '';
           const localMs = Date.parse(String(localAt || ''));
           if (Number.isFinite(remoteAt) && (!Number.isFinite(localMs) || remoteAt > localMs)) {
             // Remote newer or local intent unproven: apply the remote value.
@@ -545,6 +542,7 @@ async function pullDataset(
               const mode = planSalesRemoteTaskApplication(existing, remoteCandidate.current_task_description);
               if (mode.mode === 'held') {
                 stillHeld.push(binding);
+                heldReasons[binding] = "Smartsheet's task implies a different stage or outcome than Base44's saved Sales Status. Nothing was changed automatically; choose the task to keep.";
               } else {
                 fieldValues.current_task_description = remoteCandidate.current_task_description;
                 if (column) salesRemoteSnapshot[column] = fullRemoteSnapshot?.[column];
@@ -574,8 +572,7 @@ async function pullDataset(
       if (localWinsBindings.length) salesLocalWinsSilent.push(existing.id);
       if (stillHeld.length) {
         salesLocalPendingPreserved.push(existing.id);
-        salesPullReviews.push(...await buildSalesPullReviews(existing,
-          Object.fromEntries(stillHeld.map(field => [field, bindings[field]])), row));
+        salesPullReviews.push(...await buildSalesPullReviews(existing, Object.fromEntries(stillHeld.map(field => [field, bindings[field]])), row, heldTimes, heldReasons));
       }
     }
     if (dataset === 'orders' && existing?.smartsheet_pending_local_sync === true) {
@@ -2516,12 +2513,9 @@ async function pushDataset(
         if (dataset === 'sales') {
           fieldPlan = guardSalesPushTaskPlan(record, fieldPlan, bindings);
           if (fieldPlan.taskStageHeld) {
-            const taskReviews = await buildSalesPullReviews(record,
-              { current_task_description: bindings.current_task_description }, currentRows[0]);
-            queuedSalesReviews.push(...taskReviews.map((review: any) => ({
-              ...review,
-              reason: 'Task Description conflicts with the saved Sales Status. No automatic stage or terminal outcome was created; review this task and classification before syncing.',
-            })));
+            const taskEditAt = await verifiedLocalFieldTime(base44, 'WorkOrder', record, 'current_task_description').catch(() => '');
+            const taskReviews = await buildSalesPullReviews(record, { current_task_description: bindings.current_task_description }, currentRows[0], { current_task_description: taskEditAt || '' });
+            queuedSalesReviews.push(...taskReviews.map((review: any) => ({ ...review, reason: 'Task Description conflicts with the saved Sales Status. No automatic stage or terminal outcome was created; review this task and classification before syncing.' })));
           }
         }
         // A prior Keep App task approval may already have been written remotely

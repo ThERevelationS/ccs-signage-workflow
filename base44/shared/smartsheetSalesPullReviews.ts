@@ -3,7 +3,9 @@ import { valueHash, preview } from './fieldAudit.ts';
 
 // Build review evidence without one database/history lookup per field. A large
 // legacy sheet must not exhaust the request budget before safe fields can pull.
-export async function buildSalesPullReviews(record, bindings, remoteRow) {
+// `times` carries the verified local field-edit time already resolved during
+// arbitration, so the review shows when each side actually changed.
+export async function buildSalesPullReviews(record, bindings, remoteRow, times = {}, reasons = {}) {
   const local = buildSnapshot(record, bindings, 'sales');
   const remote = buildSalesPullSnapshot(remoteRow, bindings);
   const prior = record.smartsheet_sync_snapshot || {};
@@ -17,9 +19,11 @@ export async function buildSalesPullReviews(record, bindings, remoteRow) {
       row_id: record.smartsheet_row_id, column_id: column,
       local_value: preview(a ?? ''), remote_value: preview(b ?? ''),
       baseline_value: known ? preview(prior[column] ?? '') : 'Unknown',
-      local_modified_at: '', remote_modified_at: '', local_version: record.updated_date,
+      local_modified_at: times[field] || record.updated_date || '',
+      remote_modified_at: remoteRow.modified_at || '',
+      local_version: record.updated_date,
       remote_version: remoteRow.modified_at || '',
-      reason: 'This field differs without an unchanged local baseline. Both versions were preserved; choose a version in Admin.',
+      reason: reasons[field] || 'This field differs without an unchanged local baseline. Both versions were preserved; choose a version in Admin.',
       status: 'open',
     };
   }));
