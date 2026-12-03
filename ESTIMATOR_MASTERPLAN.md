@@ -852,7 +852,7 @@ Goal: make the estimator easy for anyone (Guided mode) while keeping full contro
 
 **X3 — Permitting product**
 - [ ] `X3-01` **[OPEN]** `PermitFeeProject` entity + PermitLineItem/Invoice/BuilderPart additive fields + boardFeed regen.
-- [ ] `X3-02` **[OPEN]** Pricing rules (fees excluded from quote total/deposit; service section priced; legacy permit_fee kept) + `permitFeeModel` test.
+- [~] `X3-02` **[SANDBOX — MODEL ONLY]** Pure `permitFeeModel.mjs` and synthetic tests separate flat/per-office CCS service pricing from jurisdiction fee actuals, TBDs, and unbilled balances. Existing quote, deposit, tax, invoice, and legacy `permit_fee` paths are unchanged. Wiring and acceptance pending.
 - [ ] `X3-03` **[OPEN]** PermittingEstimator builder (jurisdictions, office picker w/ fee toggle, sections, service section) + registry/copy-strip wiring.
 - [ ] `X3-04` **[OPEN]** Customer-facing single "Permit fees — TBD" line (quote, PDF, portal, email).
 - [ ] `X3-05` **[OPEN]** `permitFeeAction` + two-way live sync (estimate ↔ Permitting), WO conversion links, no duplicate generic permit line, guard allowlist for post-acceptance actuals.
