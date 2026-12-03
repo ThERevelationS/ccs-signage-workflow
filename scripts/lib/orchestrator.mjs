@@ -30,7 +30,12 @@ export const ALLOCATOR_COMMIT_MARGIN_BYTES = 1250 * MB;
 export const SCALE_TYPES = {
   research: {
     scalable: 'instances', tier: 0, priority: 100,
-    demandKey: 'research_claimable', unknownDesired: 1,
+    // unknownDesired must be large enough to break the measurement bootstrap
+    // deadlock: research-targets.json is written at scan end, and with too
+    // few researchers a scan never completes, so the probe never refreshes
+    // and the fleet starves itself. 8 researchers complete scans fast enough
+    // to restore real demand data; a VALID zero depth still retires the lane.
+    demandKey: 'research_claimable', unknownDesired: 8,
     unitRssBytes: 500 * MB, throughputPerHour: 12, horizonHours: 4,
   },
   verify: {

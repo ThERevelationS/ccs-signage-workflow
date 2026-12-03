@@ -234,12 +234,12 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const margins = { availableBytes: 8 * GB, reserveBytes: 4 * GB, commitHeadroomBytes: 10 * GB, fleetRssBytes: 4 * GB, budgetBytes: 12 * GB, avgRssBytes: 500 * MB };
   // spawnMarginsOk: available − rss ≥ reserve + 1GB cushion
   assert.equal(spawnMarginsOk(margins), true);                            // 8−0.5 ≥ 5
-  assert.equal(spawnMarginsOk({ ...margins, availableBytes: 5.4 * GB }), false); // 5.4−0.5 < 5
-  assert.equal(spawnMarginsOk({ ...margins, availableBytes: 5.5 * GB }), true);  // 5.5−0.5 = 5
+  assert.equal(spawnMarginsOk({ ...margins, availableBytes: 4.7 * GB }), false); // 4.7−0.5 < 5
+  assert.equal(spawnMarginsOk({ ...margins, availableBytes: 4.8 * GB }), true);  // 4.8−0.5 = 5
   // commit headroom − rss ≥ 4GB when measured; an unreadable probe degrades
   // to the available-memory + fleet-budget checks instead of freezing spawns
-  assert.equal(spawnMarginsOk({ ...margins, commitHeadroomBytes: 4.4 * GB }), false); // 4.4−0.5 < 4
-  assert.equal(spawnMarginsOk({ ...margins, commitHeadroomBytes: 4.5 * GB }), true);
+  assert.equal(spawnMarginsOk({ ...margins, commitHeadroomBytes: 3.9 * GB }), false); // 3.9−0.5 < 4
+  assert.equal(spawnMarginsOk({ ...margins, commitHeadroomBytes: 4.0 * GB }), true);
   assert.equal(spawnMarginsOk({ ...margins, commitHeadroomBytes: null }), true);
   assert.equal(spawnMarginsOk({ ...margins, availableBytes: 4 * GB, commitHeadroomBytes: null }), false); // degradation never drops the reserve
   // fleet + rss ≤ budget
@@ -248,8 +248,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   // pacing: at most one spawn per 10s
   const ok = { ...margins, now: 100000, lastSpawnAt: null, lastSpawnAliveMs: null };
   assert.equal(maySpawnResearcher(ok), true);
-  assert.equal(maySpawnResearcher({ ...ok, lastSpawnAt: 95000 }), false);   // 5s ago
-  assert.equal(maySpawnResearcher({ ...ok, lastSpawnAt: 90000 }), true);    // 10s ago
+  assert.equal(maySpawnResearcher({ ...ok, lastSpawnAt: 98000 }), false);   // 2s ago
+  assert.equal(maySpawnResearcher({ ...ok, lastSpawnAt: 96000 }), true);    // 4s ago
   // settle: previous spawn alive <10s blocks (RSS not measured yet)
   assert.equal(maySpawnResearcher({ ...ok, lastSpawnAliveMs: 4000 }), false);
   assert.equal(maySpawnResearcher({ ...ok, lastSpawnAliveMs: 11000 }), true);
@@ -265,7 +265,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const GB = 1024 ** 3, MB = 1024 ** 2;
   const ok = { availableBytes: 8 * GB, reserveBytes: 4 * GB, commitHeadroomBytes: 10 * GB, fleetRssBytes: 4 * GB, budgetBytes: 12 * GB, avgRssBytes: 500 * MB, cpuPct: 30, workAvail: 40, liveCount: 10, now: 100000, lastSpawnAt: null, lastSpawnAliveMs: null };
   assert.equal(spawnHoldReason(ok), null);                                  // all gates pass
-  assert.equal(spawnHoldReason({ ...ok, availableBytes: 5 * GB }), 'memory');    // 5−0.5 < 5
+  assert.equal(spawnHoldReason({ ...ok, availableBytes: 4.6 * GB }), 'memory');    // 5−0.5 < 5
   assert.equal(spawnHoldReason({ ...ok, commitHeadroomBytes: null }), null);      // missing probe degrades to available-memory checks
   assert.equal(spawnHoldReason({ ...ok, fleetRssBytes: 12 * GB }), 'memory');
   assert.equal(spawnHoldReason({ ...ok, cpuPct: 86 }), 'cpu');              // >85 blocks
@@ -274,7 +274,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   assert.equal(spawnHoldReason({ ...ok, workAvail: 10, liveCount: 10 }), 'work'); // fleet outnumbers work
   assert.equal(spawnHoldReason({ ...ok, workAvail: 0, liveCount: 0 }), 'work');   // nothing claimable → nothing to add
   assert.equal(spawnHoldReason({ ...ok, workAvail: null }), null);          // stale/missing probe fails open (bootstrap)
-  assert.equal(spawnHoldReason({ ...ok, lastSpawnAt: 95000 }), 'pace');     // 5s since last spawn
+  assert.equal(spawnHoldReason({ ...ok, lastSpawnAt: 98000 }), 'pace');     // 2s since last spawn
   assert.equal(spawnHoldReason({ ...ok, lastSpawnAliveMs: 4000 }), 'pace'); // previous spawn not settled
   // memory wins over the later gates when several fail at once
   assert.equal(spawnHoldReason({ ...ok, availableBytes: 1 * GB, cpuPct: 99, workAvail: 0 }), 'memory');

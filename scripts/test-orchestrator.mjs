@@ -19,7 +19,7 @@ assert.ok(demandTargetFor('audit', 5000, 30) > 20);
 assert.ok(demandTargetFor('research', 5000, 12) > 20);
 
 // Unknown research probe bootstraps one researcher; a valid zero probe does not.
-assert.equal(demandTargetFor('research', null, 12), 1);
+assert.equal(demandTargetFor('research', null, 12), 8);
 assert.equal(demandTargetFor('research', 0, 12), 0);
 
 {
