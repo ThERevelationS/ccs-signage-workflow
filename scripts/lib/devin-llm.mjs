@@ -331,17 +331,22 @@ export const batchPrompt = (units) => {
   // alone holds full page copies averaging 46k chars per unit); inlining it
   // here multiplied every extraction batch prompt by ~7x for zero benefit —
   // the model only ever needed id/prompt/schema.
+  const schemaKey = JSON.stringify(units[0]?.schema || null);
+  const sharedSchema = units.length > 0 && units.every((u) => JSON.stringify(u.schema || null) === schemaKey);
   const slim = units.map((u) => ({
     id: u.id,
     prompt: u.prompt || [u.instructions || '', 'DATA:', JSON.stringify(u.data || {})].join('\n'),
-    schema: u.schema,
+    ...(sharedSchema ? {} : { schema: u.schema }),
   }));
   return [
-    'You are a batch extraction worker. UNITS is a JSON array; each unit has {id, prompt, schema}.',
-    'For EACH unit, in order: perform the task described by its "prompt", producing an "output" object that matches its "schema".',
+    sharedSchema
+      ? 'You are a batch extraction worker. UNITS is a JSON array; each unit has {id, prompt}. Every unit\'s output matches the SHARED SCHEMA below.'
+      : 'You are a batch extraction worker. UNITS is a JSON array; each unit has {id, prompt, schema}.',
+    'For EACH unit, in order: perform the task described by its "prompt", producing an "output" object that matches its schema.',
     'Respond with ONLY this JSON — no markdown fences, no commentary:',
     '{"results":[{"id":"<unit id>","output":{...}}]}',
     'If a unit is impossible, set its output to {"error":"<reason>"}.',
+    ...(sharedSchema ? ['SHARED SCHEMA:', schemaKey] : []),
     'UNITS:',
     JSON.stringify(slim),
   ].join('\n');
