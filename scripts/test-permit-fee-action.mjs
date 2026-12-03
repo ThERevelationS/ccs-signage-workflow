@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
-import { transformSync } from "esbuild";
+import { buildSync, transformSync } from "esbuild";
 import { pricePermitFeeProject } from "../base44/shared/permitFeeModel.mjs";
 import { copyPermitFeeProject } from "../base44/shared/permitFeeCopy.mjs";
 
@@ -24,6 +24,7 @@ let loseCreateReceipt = false;
 let permitLinks = [];
 const estimateWrites = [];
 let estimateCasCount = 1;
+let persistProjectChanges = false;
 runInNewContext(source, {
   Deno: { serve: (fn) => { handler = fn; } },
   Response, console, crypto,
@@ -54,6 +55,10 @@ runInNewContext(source, {
           get: async () => { reads.push("project"); return project; },
           updateMany: async (query, patch) => {
             writes.push(structuredClone({ query, patch }));
+            if (persistProjectChanges) {
+              if (query.updated_date !== project.updated_date) return { updated: 0 };
+              Object.assign(project, structuredClone(patch.$set), { updated_date: `${project.updated_date}-next` });
+            }
             return { updated: casCount };
           },
         },
@@ -230,4 +235,32 @@ assert.equal(estimate.pricing_stale, true);
 assert.equal((await (await call({}, "get_project")).json()).price_needs_acceptance, false);
 assert.equal((await accept()).status, 200);
 assert.equal(estimateWrites.length, 2, "unchanged retry does not write again");
+
+// Exercise the real handler and quote calculator against the same saved draft.
+const { outputFiles: [{ text: pricingBundle }] } = buildSync({
+  entryPoints: ["src/components/estimator/aioPricing.js"], bundle: true, write: false, format: "esm",
+});
+const { computePricing } = await import(`data:text/javascript;base64,${Buffer.from(pricingBundle).toString("base64")}`);
+persistProjectChanges = true;
+const version = () => ({ expected_project_updated_date: project.updated_date, expected_estimate_updated_date: estimate.updated_date });
+assert.equal((await call({
+  ...version(), offices: [{ locality_id: "city", locality_office_id: "building" }],
+}, "save_offices")).status, 200);
+assert.equal((await call({
+  ...version(), service_section: { enabled: true, mode: "per_office", rate: 40, taxable: false },
+})).status, 200);
+assert.equal(computePricing(estimate).quoteTotal, 75, "saving setup alone does not change the accepted price");
+assert.equal((await accept(version())).status, 200);
+const calculated = computePricing({ ...estimate, permit_fee: 20, tax_percent: 10, deposit_percent: 25 });
+assert.equal(calculated.quoteTotal, 102, "quote contains two office service charges plus the taxed legacy fee");
+assert.equal(calculated.deposit, 25.5);
+assert.equal(calculated.permitFees.actualTotal, 500);
+assert.equal(calculated.permitFees.placeholderCount, 1);
+for (const status of ["sent", "approved"]) {
+  estimate.status = status;
+  const frozen = structuredClone(estimate);
+  assert.equal((await accept(version())).status, 409);
+  assert.equal((await call(version())).status, 409);
+  assert.deepEqual(estimate, frozen);
+}
 console.log("PASS permit-fee-action: authorization, linked records, office preservation, CAS and project provisioning");
