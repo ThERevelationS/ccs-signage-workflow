@@ -22,7 +22,7 @@ Deno.serve(async (req: Request) => {
     if (!actor?.email) return fail(401, "Authentication required.");
 
     const { action } = body;
-    if (!["get_project", "save_service", "save_offices", "provision_project", "check_removal"].includes(action)) return fail(400, "Unknown permit fee action.");
+    if (!["get_project", "save_service", "save_offices", "provision_project", "check_removal", "accept_price"].includes(action)) return fail(400, "Unknown permit fee action.");
     const estimateId = id(body.estimate_id);
     const projectId = id(body.project_id);
     if (!estimateId || (action !== "provision_project" && !projectId)) return fail(400, "Estimate and project IDs are required.");
@@ -135,8 +135,12 @@ Deno.serve(async (req: Request) => {
       return Response.json({ success: true, project_updated_date: project.updated_date });
     }
     const pending = lines.some((line: any) => line?.price_acceptance_pending?.key);
+    const permitLines = lines.filter((line: any) => line?.module_key === "permitting" && line.project_id === projectId);
     if (action === "get_project") return Response.json({
       success: true, project, can_edit_service: editable && !pending, estimate_updated_date: estimate.updated_date,
+      price_needs_acceptance: permitLines.length === 1 &&
+        (permitLines[0].updated_date_snapshot !== project.updated_date ||
+          typeof permitLines[0].permit_service_taxable_snapshot !== "boolean" || !permitLines[0].permit_actuals_snapshot),
     });
 
     if (!editable) {
@@ -150,6 +154,40 @@ Deno.serve(async (req: Request) => {
     if (!estimateVersion || !projectVersion) return fail(400, "Both record versions are required.");
     if (estimateVersion !== estimate.updated_date || projectVersion !== project.updated_date) {
       return fail(409, "The estimate or project changed. Reload before saving.");
+    }
+
+    if (action === "accept_price") {
+      const line = permitLines[0];
+      if (permitLines.length !== 1 || !line?.line_id || line.owned !== true) {
+        return fail(409, "A single owned Permits & Fees product is required to accept pricing.");
+      }
+      const { quoteCost, serviceTaxable, permitFees } = pricePermitFeeProject(project);
+      const snapshot = {
+        total_snapshot: quoteCost,
+        live_total_snapshot: quoteCost,
+        customer_price_snapshot: quoteCost,
+        live_customer_price_snapshot: quoteCost,
+        permit_service_taxable_snapshot: serviceTaxable,
+        permit_actuals_snapshot: permitFees,
+        updated_date_snapshot: projectVersion,
+        price_state: "current",
+      };
+      if (Object.entries(snapshot).every(([key, value]) =>
+        key === "permit_actuals_snapshot"
+          ? Object.entries(permitFees).every(([field, count]) => line[key]?.[field] === count)
+          : line[key] === value
+      )) return Response.json({ success: true, total_cost: quoteCost });
+
+      const result = await AllInOneEstimate.updateMany(
+        { id: estimateId, updated_date: estimateVersion },
+        { $set: {
+          line_items: lines.map((row: any) => row === line ? { ...row, ...snapshot } : row),
+          pricing_stale: true,
+          pricing_stale_reason: estimate.pricing_stale_reason || "Permit service pricing changed. Save the estimate before sending.",
+        } },
+      );
+      if (result?.updated !== 1) return fail(409, "The estimate changed before accepting permit pricing. Reload before retrying.");
+      return Response.json({ success: true, total_cost: quoteCost });
     }
 
     const compare = { id: projectId, estimate_id: estimateId, updated_date: projectVersion };
