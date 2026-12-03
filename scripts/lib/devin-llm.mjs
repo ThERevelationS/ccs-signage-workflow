@@ -453,8 +453,19 @@ async function runBatchClaimed(w) {
   }
   if (laneRank == null) { w.spawnPacedUntil = Date.now() + 1000; return { lane: 'adjudicate-capped', capped: true, spawned: false }; }
   const lane = queueLaneName(laneRank === 2 ? 'adjudicate-x' : laneRank === 1 ? 'audit-x' : laneRank === 0 ? 'judge-x' : 'other-x');
+  // Lane-specific batch sizes: the hoisted instructions/schema amortize across
+  // every unit in a batch, so bigger batches cost fewer input tokens per unit.
+  // Judge and adjudication verdicts are tiny outputs (~200 chars each) — safe
+  // at 20/16 per batch. Extraction outputs are large (multiple roles carrying
+  // verbatim quotes each), so that lane keeps the smaller size: a truncated
+  // response fails the whole batch and re-queues every unit in it.
+  const laneBatch = laneRank === 0
+    ? Number(process.env.DEVIN_LLM_BATCH_JUDGE || 20)
+    : laneRank === 2
+      ? Number(process.env.DEVIN_LLM_BATCH_ADJUDICATE || 16)
+      : BATCH;
   for (const f of qfiles) {
-    if (claimed.length >= BATCH) break;
+    if (claimed.length >= laneBatch) break;
     if (queueLaneRank(f) !== laneRank) continue; // never dilute a fast lane with slower work
     try { renameSync(join(QUEUE, f), join(QUEUE, `${f}.claim-${widx}`)); claimed.push(f); } catch {}
   }
