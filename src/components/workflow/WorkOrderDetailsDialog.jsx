@@ -57,6 +57,7 @@ import { createPageUrl } from "@/utils";
 import { UploadFile } from "@/integrations/Core";
 import { ActivityActions } from "./ActivityLogger";
 import WorkOrderOrders from "../orders/WorkOrderOrders";
+import WorkOrderPermitFeesPanel from "./WorkOrderPermitFeesPanel";
 import GoogleDriveFileBrowser from "./GoogleDriveFileBrowser";
 
 import { List } from "lucide-react";
@@ -1637,6 +1638,8 @@ export default function WorkOrderDetailsDialog({
                 }
               </div>
             </div>
+
+            <WorkOrderPermitFeesPanel workOrderId={workOrder.id} />
 
             {/* Material Orders - Full Width Section */}
             <div className="clay-card p-4 mb-6">
