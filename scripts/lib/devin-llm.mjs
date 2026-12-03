@@ -395,6 +395,23 @@ export function adjudicationClaimAllowed(target = sessionTarget) {
 // lane-isolated: judge units never wait behind lower-priority unit text in
 // the same model response, and multiple judge offices still share one SWE
 // round-trip when the lane has depth.
+//
+// Rate-limit backoff — the single biggest credit lever in the fleet. Live
+// measurement showed 77% of batches failing with "Reached free model rate
+// limit": every failure burns the full batch input for zero outputs, the
+// units re-queue, and dozens of sessions immediately retry — keeping the
+// limiter saturated forever. Backing off lets the limiter drain so the next
+// attempt succeeds: less credit burned AND more real throughput.
+let rateLimitedUntil = 0;
+let rateLimitDelay = 30000;
+export function rateLimitState() { return { limited_until: rateLimitedUntil || null, delay_ms: rateLimitDelay }; }
+function noteRateLimit() {
+  const now = Date.now();
+  if (now < rateLimitedUntil) rateLimitDelay = Math.min(rateLimitDelay * 2, 10 * 60e3);
+  rateLimitedUntil = now + rateLimitDelay;
+  emit({ stage: 'devin_rate_limited', ok: false, detail: `rate limit hit — backing off ${Math.round((rateLimitedUntil - now) / 1000)}s before the next batch` });
+}
+function noteBatchSuccess() { if (rateLimitDelay !== 30000 || rateLimitedUntil) { rateLimitDelay = 30000; rateLimitedUntil = 0; } }
 export async function runBatch(w) {
   if (!w) { w = workers.find((x) => !x.busy); if (!w) return { lane: 'busy', spawned: false }; }
   // Mark synchronously, before any async work. Without this the drain loop
@@ -412,6 +429,7 @@ async function runBatchClaimed(w) {
   // or the parallel drain loop can over-claim the slow lane in one wave.
   const auth = probeAuthState();
   if (auth !== 'ok') return { lane: 'auth', spawned: false };
+  if (Date.now() < rateLimitedUntil) return { lane: 'rate-limited', spawned: false };
   if (!w) { w = workers.find((x) => !x.busy); if (!w) return { lane: 'busy', spawned: false }; }
   const widx = workers.indexOf(w);
   const claimed = [];
@@ -453,6 +471,8 @@ async function runBatchClaimed(w) {
     let r;
     try { r = await w.prompt(batchText); }
     catch (e) { r = { ok: false, error: String(e?.message || e).slice(0, 150), reply: '' }; }
+    if (/rate.?limit/i.test(String(r.error || ''))) noteRateLimit();
+    else if (r.ok) noteBatchSuccess();
     const parsed = extractJson(r.reply);
     let produced = 0;
     const seenIds = new Set();
