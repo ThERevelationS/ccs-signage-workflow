@@ -105,7 +105,7 @@ Deno.serve(async (req: Request) => {
     if (!lines.some(
       (line: any) => line?.module_key === "permitting" && line.project_id === projectId,
     )) return fail(404, "Linked permit fee project not found.");
-    const project = await PermitFeeProject.get(projectId);
+    let project = await PermitFeeProject.get(projectId);
     if (project?.id !== projectId || project.estimate_id !== estimateId) {
       return fail(404, "Linked permit fee project not found.");
     }
@@ -122,6 +122,26 @@ Deno.serve(async (req: Request) => {
       if (workOrder?.id !== workOrderId || workOrder.deleted === true ||
           (workOrder.estimate_id !== estimateId && !(Array.isArray(workOrder.estimate_ids) && workOrder.estimate_ids.includes(estimateId)))) {
         return fail(409, "The Work Order does not link back to this estimate.");
+      }
+
+      // Claim the project before creating any rows. The CAS on updated_date
+      // admits exactly one concurrent first-handoff writer; a loser retries
+      // and recovers through the project/section lookup below. Sections are
+      // frozen once the estimate is approved and converted, so the claim
+      // cannot race office setup.
+      if (project.work_order_id !== workOrderId) {
+        const claim = await PermitFeeProject.updateMany(
+          { id: projectId, estimate_id: estimateId, updated_date: project.updated_date },
+          { $set: { work_order_id: workOrderId } },
+        );
+        if (claim?.updated !== 1) {
+          return fail(409, "Permit handoff is already in progress or the project changed. Retry to recover its permit lines.");
+        }
+        const claimed = await PermitFeeProject.get(projectId);
+        if (claimed?.id !== projectId || claimed.work_order_id !== workOrderId || !claimed.updated_date) {
+          return fail(409, "The permit project claim could not be verified. Retry the handoff.");
+        }
+        project = claimed;
       }
 
       const sections = project.fee_sections ?? [];
@@ -170,11 +190,10 @@ Deno.serve(async (req: Request) => {
         }
         links.set(section.id, row.id);
       }
-      if (project.work_order_id !== workOrderId || active.some((section: any) => section.permit_line_item_id !== links.get(section.id))) {
+      if (active.some((section: any) => section.permit_line_item_id !== links.get(section.id))) {
         const result = await PermitFeeProject.updateMany(
           { id: projectId, estimate_id: estimateId, updated_date: project.updated_date },
           { $set: {
-            work_order_id: workOrderId,
             fee_sections: sections.map((section: any) => section.status === "removed"
               ? section : { ...section, permit_line_item_id: links.get(section.id) }),
           } },
