@@ -10,17 +10,22 @@ const source = transformSync(readFileSync("base44/functions/permitFeeAction/entr
 const estimate = { id: "estimate", updated_date: "e1", status: "draft", line_items: [{ module_key: "permitting", project_id: "project" }] };
 const fees = [{ status: "paid", locality_id: "city", locality_office_id: "planning", actual_amount: 500, invoiced_invoice_id: "invoice" }];
 const project = { id: "project", estimate_id: estimate.id, updated_date: "p1", fee_sections: fees };
+const locality = { id: "city", name: "City", offices: [
+  { id: "planning", name: "Planning" },
+  { id: "building", name: "Building", office_types: ["Building"], fee_structured: { flat: 300 } },
+] };
 const reads = [];
 const writes = [];
 let handler;
 let casCount = 1;
 runInNewContext(source, {
   Deno: { serve: (fn) => { handler = fn; } },
-  Response, console,
+  Response, console, crypto,
   require: (name) => {
     if (name.startsWith("npm:")) return { createClientFromRequest: () => ({
       asServiceRole: { entities: {
         AllInOneEstimate: { get: async () => { reads.push("estimate"); return estimate; } },
+        PermitLocality: { get: async () => locality },
         PermitFeeProject: {
           get: async () => { reads.push("project"); return project; },
           updateMany: async (query, patch) => {
@@ -83,4 +88,27 @@ assert.deepEqual(writes[0], {
 });
 casCount = 0;
 assert.equal((await call({})).status, 409);
-console.log("PASS permit-fee-action: authentication, linked records, draft guard, protected fields, and CAS");
+casCount = 1;
+project.service_section = { enabled: true, mode: "per_office", rate: 75, taxable: false };
+const building = { locality_id: "city", locality_office_id: "building", actual_amount: 300, invoiced_invoice_id: "fake" };
+const saveOffices = (offices, extra) => call({ offices, ...extra }, "save_offices");
+const priorWrites = writes.length;
+assert.equal((await saveOffices([building, building])).status, 400);
+assert.equal((await saveOffices([{ ...building, locality_office_id: "not-in-catalog" }])).status, 400);
+assert.equal((await saveOffices([building], { expected_project_updated_date: "stale" })).status, 409);
+assert.equal(writes.length, priorWrites);
+assert.equal((await saveOffices([building])).status, 200);
+const patch = writes.at(-1).patch.$set;
+assert.equal(patch.total_cost, 150);
+assert.deepEqual(patch.fee_sections[0], fees[0], "recorded section stays even if omitted");
+assert.deepEqual(patch.fee_sections[1], {
+  id: patch.fee_sections[1].id, locality_id: "city", locality_name: "City",
+  locality_office_id: "building", office_name: "Building", office_type: "Building", status: "placeholder",
+});
+assert.ok(patch.fee_sections[1].id);
+project.fee_sections = patch.fee_sections;
+assert.equal((await saveOffices([building])).status, 200);
+assert.equal(writes.at(-1).patch.$set.fee_sections[1].id, patch.fee_sections[1].id);
+assert.equal((await saveOffices([])).status, 200);
+assert.deepEqual(writes.at(-1).patch.$set.fee_sections, fees);
+console.log("PASS permit-fee-action: authentication, linked records, office identity and preservation, protected fields, and CAS");
