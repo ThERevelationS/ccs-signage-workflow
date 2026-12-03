@@ -1753,6 +1753,19 @@ public partial class MainWindow : Window
                 ThroughputSummaryText.Text = $"last hour: {_activitySummary.ResearchAttempts ?? 0:N0} research · {_activitySummary.OfficesVerified ?? 0:N0} verified · {_activitySummary.AiExtractionsAccepted ?? 0:N0} AI · {_activitySummary.ItemsRecycled ?? 0:N0} recycled";
             }
             else ThroughputSummaryText.Text = "Waiting for activity…";
+
+            // Consumption yield — verdicts actually recorded, not just batches
+            // completed. Stale discards should ride at zero; anything above it
+            // is AI spend being thrown away at the consumption layer (the
+            // 2026-12-03 incident signature), so it earns a warning color.
+            if (_activitySummary is not null && ThroughputSummaryText.Text != "Waiting for activity…")
+            {
+                var verdicts = _activitySummary.JudgeVerdictsAnswered ?? 0;
+                var stale = _activitySummary.JudgeStaleDiscards ?? 0;
+                var adjudicated = _activitySummary.AdjudicationsDone ?? 0;
+                ThroughputSummaryText.Text += $" · {verdicts:N0} verdicts · {adjudicated:N0} adjudicated · {stale:N0} stale";
+                if (stale > 0) ThroughputSummaryText.Foreground = WarnBrush();
+            }
         }
     }
 

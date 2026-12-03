@@ -156,6 +156,15 @@ export function computeActivitySummary(events, { verification = null, now = Date
     research_attempts: countStage('gap_target_done', 'office_res_done'),
     usable_evidence_found: evidenceHits,
     ai_extractions_accepted: countStage('ai_extract_accepted'),
+    // Consumption-side yield — the 2026-12-03 incident proved batch success is
+    // not outcome success: judge verdicts were produced and then discarded at
+    // consumption for a day while batch metrics looked healthy. These counters
+    // are the waste alarm: stale discards should ride at zero, and verdicts
+    // answered should track verdicts fed.
+    judge_verdicts_answered: countStage('ai_judge_answered'),
+    judge_stale_discards: countStage('ai_judge_stale_output'),
+    adjudications_done: countStage('ai_adjudicate_done'),
+    adjudications_reconciled: countStage('ai_adjudicate_reconciled'),
     offices_verified: Number(verification?.promotions?.last_hour) || 0,
     promotions_last_24h: Number(verification?.promotions?.last_24h) || 0,
     items_recycled: recycledOffices,
