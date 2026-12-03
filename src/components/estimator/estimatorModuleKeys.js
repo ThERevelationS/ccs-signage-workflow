@@ -1,26 +1,13 @@
-// W-012 (AI-01) — estimator module-key registry.
-// The shared intake shell's module registry — every estimator module carries a
-// `module_key` + an intake-shell status. The foundation module is the reference
-// implementation; the seven OTHER modules are queued (NEEDS-OPERATOR — a
-// module-rollout decision is required before their intake shells ship).
-//
-// The registry is the canonical `module_key` list — a proposal's `module_key`
-// MUST be one of these values; `foundationModuleProposal` validates the
-// foundation module's key (`module_key !== "foundation"` fails the proposal).
-// A queued module's `intake_shell` is `queued` — its intake shell is not
-// implemented; the foundation shell is the reference contract the queued
-// modules adopt on rollout.
+import { ESTIMATOR_MODULES, PERMITTING_MODULE } from "../../../base44/shared/estimatorModules.js";
 
-export const ESTIMATOR_MODULE_KEYS = [
-  { module_key: "foundation", label: "Concrete | Masonry | Pole", intake_shell: "implemented", reference: "FoundationAiIntake" },
-  { module_key: "channel_letters", label: "Channel Letters", intake_shell: "queued", reference: null },
-  { module_key: "maintenance", label: "Maintenance", intake_shell: "queued", reference: null },
-  { module_key: "painting", label: "Painting", intake_shell: "queued", reference: null },
-  { module_key: "laser", label: "Laser", intake_shell: "queued", reference: null },
-  { module_key: "cnc", label: "CNC", intake_shell: "queued", reference: null },
-  { module_key: "neon", label: "Neon", intake_shell: "queued", reference: null },
-  { module_key: "vinyl", label: "Vinyl", intake_shell: "queued", reference: null },
-];
+// Only Foundation implements this proposal contract. Being a known estimator
+// module does not enable every AI action for that module.
+export const ESTIMATOR_MODULE_KEYS = [...ESTIMATOR_MODULES, PERMITTING_MODULE].map(({ key, label }) => ({
+  module_key: key,
+  label,
+  intake_shell: key === "foundation" ? "implemented" : "queued",
+  reference: key === "foundation" ? "FoundationAiIntake" : null,
+}));
 
 export const ESTIMATOR_MODULE_KEY_SET = new Set(ESTIMATOR_MODULE_KEYS.map((m) => m.module_key));
 
@@ -56,14 +43,7 @@ export const INTAKE_SHELL_CONTRACT = {
   contract_version: "1.0.0",
 };
 
-// W-024 (AI-12) — per-module model-pin doc: every estimator module's AI path
-// pins the shared flagship `ESTIMATOR_AI_MODEL` (base44/shared/
-// estimatorAiModelPolicy.js) — a module NEVER picks its own model. Queued
-// modules adopt the same pin on rollout. NOTE: the shared policy's
-// `ESTIMATOR_AI_MODULE_KEYS` list (`metal`) and this registry (`neon`/`cnc`)
-// disagree on one key — `estimatorAiModelFor("neon")` throws today; the
-// module-key gate is the registry, and the drift is documented rather than
-// silently harmonized (a wrong key MUST keep throwing).
+// W-024 (AI-12): all module AI paths use the same server-pinned model.
 export const MODULE_MODEL_PINS = Object.freeze(
   Object.fromEntries(ESTIMATOR_MODULE_KEYS.map((m) => [m.module_key, "ESTIMATOR_AI_MODEL (pinned shared flagship)"]))
 );
@@ -147,6 +127,5 @@ export const MODULE_QUESTION_MAP = {
   painting: ["surface area", "prep level", "coating type", "site access", "budget"],
   laser: ["material", "thickness", "detail level", "quantity", "budget"],
   cnc: ["material", "thickness", "detail level", "quantity", "budget"],
-  neon: ["letter height", "tube color", "mounting type", "site access", "budget"],
   vinyl: ["surface area", "vinyl type", "print vs cut", "site access", "budget"],
 };
