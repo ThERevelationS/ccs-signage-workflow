@@ -1,6 +1,7 @@
 import { base44 } from "@/api/base44Client";
 import { sendGmail } from "@/functions/sendGmail";
 import { quoteExpirationDate, quoteIssueKey } from "./quoteLifecycle";
+import { hasPermitFeeQuoteNotice, PERMIT_FEE_QUOTE_NOTICE } from "../../../base44/shared/permitFeeModel.mjs";
 
 const escapeHtml = (value) => String(value || "")
   .replace(/&/g, "&amp;")
@@ -47,10 +48,11 @@ export function defaultQuoteEmailMessage(estimate = {}) {
   return `${greeting}\n\nPlease find the attached estimate for ${estimate.project_name || "your project"}. Please let us know if you have any questions or if there is anything you would like us to review.\n\nThank you,\n${company}`;
 }
 
-export function quoteEmailBodyHtml(message, signature = "") {
+export function quoteEmailBodyHtml(message, signature = "", estimate = null) {
   const sig = String(signature || "").trim();
   const sigHtml = sig ? `<div style="font-family:Arial,sans-serif;font-size:13px;line-height:1.55;color:#555;white-space:pre-line;border-top:1px solid #ddd;margin-top:16px;padding-top:12px;">${escapeHtml(sig)}</div>` : "";
-  return `<div style="font-family:Arial,sans-serif;font-size:14px;line-height:1.55;color:#222;white-space:pre-line;">${escapeHtml(message)}</div>${sigHtml}`;
+  const notice = hasPermitFeeQuoteNotice(estimate) ? `<p style="font-family:Arial,sans-serif;font-size:14px;color:#222">${PERMIT_FEE_QUOTE_NOTICE}</p>` : "";
+  return `<div style="font-family:Arial,sans-serif;font-size:14px;line-height:1.55;color:#222;white-space:pre-line;">${escapeHtml(message)}</div>${notice}${sigHtml}`;
 }
 
 
@@ -184,7 +186,7 @@ export async function deliverEstimateQuote({
       cc: ccEmails || "",
       bcc: bccEmails || "",
       subject,
-      body: quoteEmailBodyHtml(message, emailSignature),
+      body: quoteEmailBodyHtml(message, emailSignature, estimate),
       attachments: [attachment],
     });
   } catch (sendError) {
