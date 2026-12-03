@@ -41,6 +41,7 @@ export default function PermitFeeEditor({ embeddedEstimateId, embeddedProjectId,
   const serviceDirty = !!project && JSON.stringify(draft) !== JSON.stringify(serviceFields(project));
   const dirty = serviceDirty || officesDirty;
   const canEdit = loaded?.can_edit_service === true;
+  const needsAcceptance = canEdit && loaded?.price_needs_acceptance === true;
   const rate = Number(draft?.rate);
   const validRate = !!draft?.rate.trim() && Number.isFinite(rate) && rate >= 0 && Number.isSafeInteger(Math.round(rate * 100));
   const total = project && validRate && !officesDirty ? pricePermitFeeProject({
@@ -62,7 +63,7 @@ export default function PermitFeeEditor({ embeddedEstimateId, embeddedProjectId,
   const save = async () => {
     if (flight.current) return flight.current;
     if (!project) return false;
-    if (!dirty) return true;
+    if (!dirty && !needsAcceptance) return true;
     if (!canEdit || !validRate) {
       setSaveError("Enter a valid nonnegative service rate before saving.");
       return false;
@@ -88,6 +89,9 @@ export default function PermitFeeEditor({ embeddedEstimateId, embeddedProjectId,
           });
           saved = true;
         }
+        if (saved) current = await invoke("get_project", embeddedEstimateId, embeddedProjectId);
+        await invoke("accept_price", embeddedEstimateId, embeddedProjectId, version());
+        saved = true;
         await onSaved?.();
         const latest = await invoke("get_project", embeddedEstimateId, embeddedProjectId);
         setLoaded(latest);
@@ -110,7 +114,7 @@ export default function PermitFeeEditor({ embeddedEstimateId, embeddedProjectId,
   useBuilderBridge({
     save, saving, saveError, total,
     totalLabel: "CCS permit service",
-    lastSavedAt: dirty ? "" : project?.updated_date,
+    lastSavedAt: dirty || needsAcceptance ? "" : project?.updated_date,
     back: () => {
       if (!saving && (!dirty || window.confirm("Discard unsaved permit setup changes?"))) onClose?.();
     },
@@ -143,6 +147,7 @@ export default function PermitFeeEditor({ embeddedEstimateId, embeddedProjectId,
         <h2 className="font-bold text-slate-900">CCS permit service</h2>
         <p className="mt-1 text-slate-600">Optional charge for CCS handling. This is separate from what the jurisdiction charges.</p>
         {!canEdit && <p className="mt-2 text-slate-600">Service settings are read-only for this estimate.</p>}
+        {needsAcceptance && <p className="mt-2 text-slate-600">Save to apply the saved service settings to the estimate.</p>}
         {saveError && <p role="alert" className="mt-2 text-red-700">{saveError}</p>}
         {saveError && <button type="button" className="mt-2 underline" onClick={() => {
           setSaveError("");
