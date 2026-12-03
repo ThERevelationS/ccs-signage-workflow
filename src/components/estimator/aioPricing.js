@@ -23,10 +23,27 @@ export function computePricing(estimate) {
   const afterDiscount = subtotal - discount;
   const contingency = afterDiscount * (Number(estimate.contingency_percent || 0) / 100);
   const fees = Number(estimate.shipping_fee || 0) + Number(estimate.permit_fee || 0);
-  const taxableBase = afterDiscount + contingency + fees;
+  const preTaxTotal = afterDiscount + contingency + fees;
+  const permitSections = sections.filter((line) => line.module_key === "permitting");
+  const nonTaxableService = permitSections.reduce((sum, line) =>
+    sum + (line.permit_service_taxable_snapshot === false ? line.adjusted : 0), 0);
+  // Discount and contingency apply proportionally to the nontaxable service.
+  const taxableBase = nonTaxableService === 0 ? preTaxTotal : preTaxTotal -
+    nonTaxableService * (1 - Number(estimate.discount_percent || 0) / 100) *
+    (1 + Number(estimate.contingency_percent || 0) / 100);
   const tax = taxableBase * (Number(estimate.tax_percent || 0) / 100);
-  const quoteTotal = estimate.round_quote_total ? Math.round(taxableBase + tax) : taxableBase + tax;
+  const quoteTotal = estimate.round_quote_total ? Math.round(preTaxTotal + tax) : preTaxTotal + tax;
   const deposit = quoteTotal * (Number(estimate.deposit_percent || 0) / 100);
+  const amount = (value) => Number.isFinite(value) ? value : 0;
+  const permitFees = permitSections.reduce((summary, line) => {
+    const snapshot = line.permit_actuals_snapshot;
+    summary.placeholderCount += amount(snapshot?.placeholderCount);
+    summary.actualTotal += Math.round(amount(snapshot?.actualTotal) * 100);
+    summary.uninvoicedTotal += Math.round(amount(snapshot?.uninvoicedTotal) * 100);
+    return summary;
+  }, { placeholderCount: 0, actualTotal: 0, uninvoicedTotal: 0 });
+  permitFees.actualTotal /= 100;
+  permitFees.uninvoicedTotal /= 100;
 
   return {
     sections,
@@ -35,6 +52,7 @@ export function computePricing(estimate) {
     discount,
     contingency,
     fees,
+    permitFees,
     tax,
     quoteTotal,
     deposit,
