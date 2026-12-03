@@ -612,9 +612,19 @@ async function altSiteResearch(row, profile, profiles, wanted, proofTarget = nul
   if (!profile?.id) return { result: 'no_site', added: 0 };
   const host = (u) => { try { return new URL(u).host.toLowerCase().replace(/^www\./, ''); } catch { return null; } };
   const base = (n) => String(n || '').toLowerCase().replace(/\s+(city|village|township|county|of)$/i, '').replace(/^(city|village|township)\s+(of\s+)?/i, '').trim();
-  const eq = Array.isArray(profiles)
+  const eq0 = Array.isArray(profiles)
     ? profiles.filter((p) => p.id !== profile.id && base(p.name) === base(row.jurisdiction_name) && String(p.state || '').toUpperCase() === String(row.state || '').toUpperCase())
     : profiles.findEquivalent(profile, row, base);
+  // Identity-equal means same ENTITY. Ohio/Kentucky reuse township names
+  // across counties constantly, so name+state equality alone treats a rural
+  // township and a distant same-named city as one entity — and sharing their
+  // sites stamps the wrong municipality's evidence onto the profile (the
+  // Mason Township (Lawrence) ← City of Mason (Warren) contamination). Same
+  // name in a DIFFERENT county is never the same entity; unknown counties
+  // cannot prove a difference and stay shareable.
+  const countyOf = (x) => String(x?.parent_county_name || x?.parent_county?.name || '').toLowerCase().replace(/\s*county$/i, '').trim();
+  const rowCounty = countyOf(row);
+  const eq = (eq0 || []).filter((p) => { const pc = countyOf(p); return !pc || !rowCounty || pc === rowCounty; });
   const tried = new Set();
   for (const p of [profile, ...eq]) {
     for (const u of [p?.website_url, p?._manual_website_url, p?.permitting_url, p?._manual_permitting_url]) { const h = host(u); if (h) tried.add(h); }
@@ -622,7 +632,7 @@ async function altSiteResearch(row, profile, profiles, wanted, proofTarget = nul
   const candidates = new Map();
   const add = (u) => { const h = host(u); if (h && !tried.has(h) && !candidates.has(h)) { try { const o = new URL(/^https?:\/\//i.test(u) ? u : `https://${u}`); candidates.set(h, `${o.protocol}//${o.host}`); } catch {} } };
   for (const p of [profile, ...eq]) for (const r of p?.office_research?.roles || []) add(r?.official_source_url);
-  add(await wikidataSite(`${row.jurisdiction_name} ${row.jurisdiction_type === 'county' ? 'County' : ''}`.trim(), row.state === 'OH' ? 'Ohio' : 'Kentucky').catch(() => null));
+  add(await wikidataSite(`${row.jurisdiction_name} ${row.jurisdiction_type === 'county' ? 'County' : ''}`.trim(), row.state === 'OH' ? 'Ohio' : 'Kentucky', row.parent_county_name).catch(() => null));
   for (const g of domainGuesses(row.jurisdiction_name, row.state, row.jurisdiction_type, row.parent_county_name)) add(g);
   const roles = [];
   for (const [h, u] of [...candidates].slice(0, 3)) {

@@ -96,11 +96,20 @@ export const EXPIRY_RE = /permit[^.\n]{0,60}(?:valid for|expires?|expiration|voi
 export const HOURS_RE = /(?:hours?[^.\n]{0,25}(?:mon|tue|wed|thu|fri|am|pm|\d{1,2}:\d{2}|\d{1,2}\s*[–\-]\s*\d{1,2}))|(?:mon(?:day)?\s*[–\-]?\s*(?:fri(?:day)?)?[^.\n]{0,40}\d{1,2}(?::\d{2})?\s*(?:a\.?m\.?|am)[^.\n]{0,20}\d{1,2}(?::\d{2})?\s*(?:p\.?m\.?|pm))/i;
 
 // ── Official-site discovery ──────────────────────────────────────────────
-export async function wikidataSite(name, state) {
+export async function wikidataSite(name, state, county = '') {
   try {
     const q = await fetch(`https://www.wikidata.org/w/api.php?action=wbsearchentities&search=${encodeURIComponent(name + ' ' + state)}&language=en&format=json&limit=3`, { headers: UA, signal: AbortSignal.timeout(12000) }).then((r) => r.json());
+    // County disambiguation: states reuse municipality names across counties
+    // (Ohio alone has several Mason Townships), so a name+state search can
+    // surface the WRONG same-named entity — and adopting its P856 official
+    // site stamps one municipality's evidence onto another's profile. When
+    // the caller knows the county, only trust hits whose label or description
+    // confirms it ("township in Lawrence County, Ohio"). No adoption always
+    // beats a wrong adoption: other discovery channels remain.
+    const cn = String(county || '').toLowerCase().replace(/\s*county$/i, '').trim();
     for (const hit of q?.search || []) {
       if (!/^Q\d+$/.test(hit.id)) continue;
+      if (cn && !`${hit.label || ''} ${hit.description || ''}`.toLowerCase().includes(cn)) continue;
       const ent = await fetch(`https://www.wikidata.org/wiki/Special:EntityData/${hit.id}.json`, { headers: UA, signal: AbortSignal.timeout(12000) }).then((r) => r.json()).catch(() => null);
       const url = ent?.entities?.[hit.id]?.claims?.P856?.[0]?.mainsnak?.datavalue?.value;
       if (url && /^https?:\/\//.test(url)) return url;
@@ -114,7 +123,13 @@ export function domainGuesses(name, state, type, county) {
   const st = String(state).toLowerCase();
   const out = [];
   if (type === 'county' && cslug) out.push(`https://${cslug}county${st}.gov`, `https://co.${cslug}.${st}.us`, `https://www.${cslug}county.com`);
-  out.push(`https://${slug}${st}.gov`, `https://cityof${slug}.com`, `https://www.${slug}${st}.us`, `https://${slug}.gov`, `https://villageof${slug}.com`, `https://www.${slug}${st === 'oh' ? 'ohio' : 'ky'}.com`);
+  // Type-inappropriate prefixes are contamination vectors: a "cityofX" domain
+  // is by construction a city's site, never a township's — guessing it for a
+  // township adopts the wrong same-named municipality when one exists (and it
+  // usually does). Unknown types keep every guess; only provably-wrong
+  // prefixes are dropped.
+  const isTwp = /township|county/.test(String(type || '').toLowerCase());
+  out.push(`https://${slug}${st}.gov`, ...(isTwp ? [] : [`https://cityof${slug}.com`]), `https://www.${slug}${st}.us`, `https://${slug}.gov`, ...(isTwp ? [] : [`https://villageof${slug}.com`]), `https://www.${slug}${st === 'oh' ? 'ohio' : 'ky'}.com`);
   return out;
 }
 
@@ -514,11 +529,16 @@ export function mergeRoles(existing, incoming) {
 // key. Only accept hosts that contain the jurisdiction slug — a directory
 // link (yelp/mapquest) never qualifies as an official site.
 const SEARCH_DENY = /facebook|twitter|youtube|instagram|linkedin|wikipedia|yelp|mapquest|whitepages|yellowpages|bing\.|google\.|duckduckgo|nextdoor|reddit|pinterest|tiktok|apple\.com|amazon\.|reddit|patch\.com|apartments\.|realtor|zillow|trulia|homefacts|city-data|datacommons|ballotpedia|usnews|niche|bestplaces|areavibes|weather|tripadvisor|eventbrite/i;
-export async function searchEngineSite(name, state, type) {
+export async function searchEngineSite(name, state, type, county = '') {
   try {
     const slug = String(name).toLowerCase().replace(/[^a-z0-9]+/g, '');
     if (slug.length < 3) return null;
-    const q = `${name} ${type === 'county' ? 'County ' : ''}${state === 'OH' ? 'Ohio' : 'Kentucky'} official website government`;
+    // The county name is the only thing that disambiguates same-named
+    // municipalities in search results — without it "Mason Ohio" finds the
+    // big city in Warren County for every rural Mason Township in the state,
+    // and the slug filter passes because "imaginemason" contains "mason".
+    const cscope = county ? `${String(county).replace(/\s+county$/i, '')} County ` : '';
+    const q = `${name} ${type === 'county' ? 'County ' : ''}${cscope}${state === 'OH' ? 'Ohio' : 'Kentucky'} official website government`;
     const r = await fetchText(`https://html.duckduckgo.com/html/?q=${encodeURIComponent(q)}`, 12000);
     if (!r) return null;
     for (const m of r.html.matchAll(/href="([^"]+)"[^>]*class="[^"]*result__a|class="[^"]*result__a[^"]*"[^>]*href="([^"]+)"/gi)) {
@@ -555,9 +575,9 @@ export async function discoverSite({ name, state, type, county, profile, profile
   }
   if (!site) {
     await sleep(800);
-    site = await wikidataSite(`${name} ${type === 'county' ? 'County' : ''}`.trim(), state === 'OH' ? 'Ohio' : 'Kentucky');
+    site = await wikidataSite(`${name} ${type === 'county' ? 'County' : ''}`.trim(), state === 'OH' ? 'Ohio' : 'Kentucky', county);
   }
-  if (!site) site = await searchEngineSite(name, state, type);
+  if (!site) site = await searchEngineSite(name, state, type, county);
   let countyFallback = null;
   // MP-4.6/4.7 — a jurisdiction with no official site still HAS contacts in
   // the state association rosters (OTA/OML/KLC/KACO). Roster pages are
