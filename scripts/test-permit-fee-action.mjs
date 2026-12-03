@@ -22,6 +22,9 @@ let casCount = 1;
 const provisioned = [];
 let loseCreateReceipt = false;
 let permitLinks = [];
+let workOrder = null;
+let losePermitReceipt = false;
+let permitCreates = 0;
 const estimateWrites = [];
 let estimateCasCount = 1;
 let persistProjectChanges = false;
@@ -40,10 +43,21 @@ runInNewContext(source, {
           },
         },
         PermitLocality: { get: async () => locality },
-        PermitLineItem: { filter: async (query) => {
-          assert.equal(query.permit_fee_project_id, project.id);
-          return permitLinks;
-        } },
+        WorkOrder: { get: async () => workOrder },
+        PermitLineItem: {
+          filter: async (query) => {
+            assert.equal(query.permit_fee_project_id, project.id);
+            return query.permit_fee_section_id
+              ? permitLinks.filter((row) => row.permit_fee_section_id === query.permit_fee_section_id)
+              : permitLinks;
+          },
+          create: async (payload) => {
+            const row = { ...payload, id: `permit-line-${++permitCreates}` };
+            permitLinks.push(row);
+            if (losePermitReceipt) throw new Error("Permit create receipt lost");
+            return row;
+          },
+        },
         PermitFeeProject: {
           filter: async ({ creation_request_key }) => provisioned.filter((row) => row.creation_request_key === creation_request_key),
           create: async (data) => {
@@ -56,7 +70,7 @@ runInNewContext(source, {
           updateMany: async (query, patch) => {
             writes.push(structuredClone({ query, patch }));
             if (persistProjectChanges) {
-              if (query.updated_date !== project.updated_date) return { updated: 0 };
+              if (casCount !== 1 || query.updated_date !== project.updated_date) return { updated: 0 };
               Object.assign(project, structuredClone(patch.$set), { updated_date: `${project.updated_date}-next` });
             }
             return { updated: casCount };
@@ -263,4 +277,33 @@ for (const status of ["sent", "approved"]) {
   assert.equal((await call(version())).status, 409);
   assert.deepEqual(estimate, frozen);
 }
+
+const handoff = () => call({ work_order_id: "job" }, "link_work_order");
+workOrder = { id: "job", title: "Synthetic job", estimate_id: "other-estimate" };
+assert.equal((await handoff()).status, 409, "the estimate must link to the Work Order");
+estimate.work_order_id = "job";
+assert.equal((await handoff()).status, 409, "the Work Order must link back to the estimate");
+workOrder.estimate_ids = [estimate.id];
+project.fee_sections = [
+  { id: "planning", status: "placeholder", locality_id: "city", locality_office_id: "planning" },
+  { id: "building", status: "placeholder", locality_id: "city", locality_office_id: "building" },
+  { id: "removed", status: "removed", locality_id: "city", locality_office_id: "sign" },
+];
+const approved = structuredClone(estimate);
+losePermitReceipt = true;
+casCount = 0;
+assert.equal((await handoff()).status, 409, "the permit rows survive a failed project CAS");
+assert.equal(permitCreates, 2);
+assert.equal(project.work_order_id, undefined);
+casCount = 1;
+assert.deepEqual(await (await handoff()).json(), { success: true, linked_sections: 2 });
+assert.equal(project.work_order_id, "job");
+assert.equal(project.fee_sections[0].permit_line_item_id, permitLinks[0].id);
+assert.equal(project.fee_sections[2].permit_line_item_id, undefined);
+assert.ok(permitLinks.every((row) => row.jurisdiction_fee_amount === undefined && row.estimate_id === estimate.id));
+assert.equal((await handoff()).status, 200);
+assert.equal(permitCreates, 2);
+permitLinks.push({ ...permitLinks[0], id: "duplicate" });
+assert.equal((await handoff()).status, 409, "an ambiguous link is never selected");
+assert.deepEqual(estimate, approved, "handoff leaves accepted pricing and lifecycle untouched");
 console.log("PASS permit-fee-action: authorization, linked records, office preservation, CAS and project provisioning");
