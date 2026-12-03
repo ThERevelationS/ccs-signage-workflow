@@ -1,5 +1,5 @@
 import { execFile as execFileCb } from 'node:child_process';
-import { closeSync, existsSync, fstatSync, openSync, readFileSync, readSync, readdirSync, statSync } from 'node:fs';
+import { closeSync, existsSync, fstatSync, openSync, readFileSync, readSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { parentPort, workerData } from 'node:worker_threads';
@@ -246,6 +246,29 @@ if (parentPort) {
           const fallback = key === 'modelCache' ? { families: [] } : null;
           metrics[key] = readJson(file, fallback);
         }
+      }
+      // Jurisdiction-completion rate: snapshot the all-verified count so the
+      // dashboard can show completions per hour, not just a static total.
+      // Positive steps only — the count also drops when seeding adds offices
+      // to a previously-complete jurisdiction, which is not lost work.
+      if (metrics.verificationProgress?.jurisdictions) {
+        try {
+          const histFile = path.join(auditDir, 'jurisdiction-verified-history.json');
+          const hist = readJson(histFile, { snapshots: [] }) || { snapshots: [] };
+          const count = Number(metrics.verificationProgress.jurisdictions.all_verified) || 0;
+          const nowMs = Date.now();
+          const snaps = Array.isArray(hist.snapshots) ? hist.snapshots : [];
+          if (!snaps.length || nowMs - snaps[snaps.length - 1].at >= 60000) {
+            snaps.push({ at: nowMs, count });
+            writeFileSync(histFile, JSON.stringify({ snapshots: snaps.slice(-200) }));
+          }
+          const inWindow = snaps.filter((s) => nowMs - s.at <= 3600000);
+          let gained = 0;
+          for (let i = 1; i < inWindow.length; i++) gained += Math.max(0, inWindow[i].count - inWindow[i - 1].count);
+          const spanMs = inWindow.length > 1 ? inWindow[inWindow.length - 1].at - inWindow[0].at : 0;
+          const perHour = spanMs > 5 * 60000 ? gained / (spanMs / 3600000) : 0;
+          metrics.verificationProgress.jurisdiction_completions = { per_hour: Math.round(perHour * 10) / 10, gained_last_hour: gained, at: new Date(nowMs).toISOString() };
+        } catch {}
       }
       const heartbeatFiles = new Set([...workerNames, ...readdirSync(heartbeatDir).filter((name) => /^(?:ai-(?:auditor|extractor)-s\d+|authority-verifier-\d+|local-res-\d+)\.json$/.test(name)).map((name) => name.slice(0, -5))]);
       const heartbeats = {};

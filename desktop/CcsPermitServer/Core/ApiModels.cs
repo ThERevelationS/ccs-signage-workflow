@@ -25,6 +25,7 @@ public sealed record ControllerStatus(
     MemoryStatus? Memory,
     MemoryLimits? Limits,
     VerificationProgress? VerificationProgress,
+    OrchestratorStatus? Orchestrator,
     WorkerStatus[]? Workers,
     AiModelSession[]? AiModelSessions,
     string? UpdatedAt,
@@ -71,7 +72,20 @@ public sealed record VerificationProgress(
     JurisdictionCounts? Jurisdictions,
     OfficeCounts? Offices,
     PromotionCounts? Promotions,
-    EtaCounts? Eta);
+    EtaCounts? Eta,
+    [property: JsonPropertyName("jurisdiction_completions")] JurisdictionCompletions? JurisdictionCompletions = null);
+
+public sealed record JurisdictionCompletions(
+    [property: JsonPropertyName("per_hour")] double? PerHour,
+    [property: JsonPropertyName("gained_last_hour")] int? GainedLastHour);
+
+public sealed record OrchestratorStatus(
+    bool? Enabled,
+    Dictionary<string, double>? Targets,
+    Dictionary<string, double>? Depths,
+    Dictionary<string, OrchestratorUnit>? Units);
+
+public sealed record OrchestratorUnit(double? Target, double? Live, double? Wanted, string? Kind);
 
 public sealed record JurisdictionCounts(int? AllVerified, int? SomeVerified, int? NoneVerified, int? NoOffices);
 public sealed record OfficeCounts(int? Total, int? StaffVerified, int? NeedsVerification, int? NeedsReview, int? NeedsRecheck, int? ExistsUnproven);

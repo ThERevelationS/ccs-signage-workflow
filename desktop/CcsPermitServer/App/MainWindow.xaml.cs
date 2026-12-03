@@ -116,6 +116,7 @@ public partial class MainWindow : Window
 
         var root = new Grid();
         root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1.34, GridUnitType.Star) });
         root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(0.86, GridUnitType.Star) });
         OverviewPanel.Children.Add(root);
@@ -166,10 +167,29 @@ public partial class MainWindow : Window
         Grid.SetRow(command, 0);
         root.Children.Add(command);
 
+        // Orchestrator strip: one live cell per scalable lane — backlog depth
+        // driving the decision, then live/target units. This is the answer to
+        // "what is the scheduler doing right now" without opening Workers.
+        var orch = DashboardCard(out var orchContent, new Thickness(4, 0, 4, 0));
+        orchContent.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        orchContent.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        var orchLabel = new TextBlock { Text = "Orchestrator", FontSize = 12, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(2, 2, 12, 2) };
+        Grid.SetColumn(orchLabel, 0);
+        orchContent.Children.Add(orchLabel);
+        var lanes = new UniformGrid { Columns = 4, Rows = 1, VerticalAlignment = VerticalAlignment.Center };
+        OrchResearchText = OrchestratorLaneCell(lanes);
+        OrchVerifyText = OrchestratorLaneCell(lanes);
+        OrchExtractText = OrchestratorLaneCell(lanes);
+        OrchAuditText = OrchestratorLaneCell(lanes);
+        Grid.SetColumn(lanes, 1);
+        orchContent.Children.Add(lanes);
+        Grid.SetRow(orch, 1);
+        root.Children.Add(orch);
+
         var middle = new Grid();
         middle.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.36, GridUnitType.Star) });
         middle.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        Grid.SetRow(middle, 1);
+        Grid.SetRow(middle, 2);
         root.Children.Add(middle);
 
         var throughput = DashboardCard(out var throughputContent, new Thickness(4, 6, 4, 6));
@@ -220,7 +240,7 @@ public partial class MainWindow : Window
         var bottom = new Grid();
         bottom.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.28, GridUnitType.Star) });
         bottom.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        Grid.SetRow(bottom, 2);
+        Grid.SetRow(bottom, 3);
         root.Children.Add(bottom);
 
         var fleet = DashboardCard(out var fleetContent, new Thickness(4, 6, 4, 4));
@@ -249,12 +269,14 @@ public partial class MainWindow : Window
         progressContent.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         progressContent.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
         progressContent.Children.Add(Heading("Verification progress"));
-        var verificationStats = new UniformGrid { Columns = 2, Rows = 2 };
+        var verificationStats = new UniformGrid { Columns = 3, Rows = 2 };
         OfficesVerifiedTile = CreateOverviewTile("Offices verified", "Verified offices out of all known offices.");
+        JurisdictionsVerifiedTile = CreateOverviewTile("Jurisdictions fully verified", "Cities/townships/counties where EVERY known office is verified — the strictest measure.");
         NeedsVerificationTile = CreateOverviewTile("Need verification", "Offices still waiting for evidence and checks.");
         Promotions24Tile = CreateOverviewTile("Promotions · 24h", "Offices promoted to VERIFIED in the last 24 hours.");
+        JurisdictionsHourTile = CreateOverviewTile("Jurisdictions · per hour", "Jurisdictions becoming fully verified per hour, rolling last 60 minutes.");
         EtaTile = CreateOverviewTile("Rough ETA", "Very rough hours remaining at the recent promotion rate.");
-        foreach (var tile in new[] { OfficesVerifiedTile, NeedsVerificationTile, Promotions24Tile, EtaTile }) verificationStats.Children.Add(tile.Root);
+        foreach (var tile in new[] { OfficesVerifiedTile, JurisdictionsVerifiedTile, NeedsVerificationTile, Promotions24Tile, JurisdictionsHourTile, EtaTile }) verificationStats.Children.Add(tile.Root);
         Grid.SetRow(verificationStats, 1);
         progressContent.Children.Add(verificationStats);
         ProgressText = Muted("A promotion means an office advanced to VERIFIED after official-source evidence and quote checks passed — proven correct, not just found.");
@@ -309,6 +331,50 @@ public partial class MainWindow : Window
     private OverviewStatTile? NeedsVerificationTile { get; set; }
     private OverviewStatTile? Promotions24Tile { get; set; }
     private OverviewStatTile? EtaTile { get; set; }
+    private OverviewStatTile? JurisdictionsVerifiedTile { get; set; }
+    private OverviewStatTile? JurisdictionsHourTile { get; set; }
+    private TextBlock? OrchResearchText { get; set; }
+    private TextBlock? OrchVerifyText { get; set; }
+    private TextBlock? OrchExtractText { get; set; }
+    private TextBlock? OrchAuditText { get; set; }
+
+    private TextBlock OrchestratorLaneCell(UniformGrid parent)
+    {
+        var text = new TextBlock { FontSize = 11.5, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(6, 2, 6, 2), VerticalAlignment = VerticalAlignment.Center, Text = "—" };
+        parent.Children.Add(text);
+        return text;
+    }
+
+    private void UpdateOrchestratorStrip()
+    {
+        var orch = _status?.Orchestrator;
+        if (orch?.Enabled != true)
+        {
+            foreach (var cell in new[] { OrchResearchText, OrchVerifyText, OrchExtractText, OrchAuditText })
+                if (cell is not null) cell.Text = orch is null ? "connecting…" : "orchestrator off";
+            return;
+        }
+        SetOrchestratorLane(OrchResearchText, "Research", "research");
+        SetOrchestratorLane(OrchVerifyText, "Verify", "verify");
+        SetOrchestratorLane(OrchExtractText, "AI extract", "extract");
+        SetOrchestratorLane(OrchAuditText, "AI audit", "audit");
+    }
+
+    private void SetOrchestratorLane(TextBlock? cell, string label, string lane)
+    {
+        if (cell is null) return;
+        var orch = _status?.Orchestrator;
+        var depth = orch?.Depths is not null && orch.Depths.TryGetValue(lane, out var d) ? d : (double?)null;
+        OrchestratorUnit? unit = null;
+        orch?.Units?.TryGetValue(lane, out unit);
+        var target = unit?.Target ?? 0;
+        var live = unit?.Live ?? 0;
+        var depthText = depth is null or 0 ? "no backlog" : $"{depth:N0} waiting";
+        cell.Text = $"{label}: {live:0}/{target:0} · {depthText}";
+        cell.Foreground = depth > 0 && live >= target && target > 0 ? HealthyBrush()
+            : depth > 0 && live < target ? WarnBrush()
+            : SecondaryBrush();
+    }
 
     private void BuildWorkers()
     {
@@ -1596,9 +1662,15 @@ public partial class MainWindow : Window
         var officesVerified = vp?.Offices?.StaffVerified ?? 0;
         var needsVerification = (vp?.Offices?.NeedsVerification ?? 0) + (vp?.Offices?.NeedsRecheck ?? 0);
         OfficesVerifiedTile?.Set($"{officesVerified:N0}/{officeTotal:N0}", officesVerified > 0 ? HealthyBrush() : SecondaryBrush());
+        var allVerified = vp?.Jurisdictions?.AllVerified ?? 0;
+        var jurisdictionTotal = (vp?.Jurisdictions?.AllVerified ?? 0) + (vp?.Jurisdictions?.SomeVerified ?? 0) + (vp?.Jurisdictions?.NoneVerified ?? 0) + (vp?.Jurisdictions?.NoOffices ?? 0);
+        JurisdictionsVerifiedTile?.Set($"{allVerified:N0}/{jurisdictionTotal:N0}", allVerified > 0 ? HealthyBrush() : SecondaryBrush());
         NeedsVerificationTile?.Set(needsVerification.ToString("N0"), needsVerification > 0 ? WarnBrush() : HealthyBrush());
         Promotions24Tile?.Set((vp?.Promotions?.Last24h ?? 0).ToString("N0"), (vp?.Promotions?.Last24h ?? 0) > 0 ? HealthyBrush() : SecondaryBrush());
+        var perHour = vp?.JurisdictionCompletions?.PerHour ?? 0;
+        JurisdictionsHourTile?.Set(perHour > 0 ? $"{perHour:0.0}" : "0", perHour > 0 ? HealthyBrush() : SecondaryBrush());
         EtaTile?.Set(vp?.Eta?.Hours is double eta && eta > 0 ? $"{eta:0} h" : "—", SecondaryBrush());
+        UpdateOrchestratorStrip();
         if (ProgressText is not null)
         {
             ProgressText.Text = vp is null
