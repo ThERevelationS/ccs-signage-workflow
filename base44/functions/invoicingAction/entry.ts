@@ -61,15 +61,131 @@ function sanitizeLineItems(raw: any) {
     const unit_price = num(row?.unit_price, NaN);
     if (!description) throw bad(`Line ${i + 1} needs a description.`);
     if (!(quantity > 0)) throw bad(`Line ${i + 1} needs a positive quantity.`);
-    if (!(unit_price >= 0)) throw bad(`Line ${i + 1} needs a non-negative unit price.`);
+    const sectionIds = Array.isArray(row?.permit_fee_section_ids)
+      ? row.permit_fee_section_ids.map((sid: any) => clean(sid)).filter(Boolean) : [];
+    if (!(unit_price >= 0) && !sectionIds.length) throw bad(`Line ${i + 1} needs a non-negative unit price.`);
+    // Negative amounts are reserved for permit fee credit adjustments; the
+    // section link is what makes the credit land in the right ledger.
+    const breakdown = Array.isArray(row?.permit_fee_breakdown)
+      ? row.permit_fee_breakdown
+          .map((entry: any) => ({ section_id: clean(entry?.section_id), amount: money(num(entry?.amount)) }))
+          .filter((entry: any) => entry.section_id) : [];
     return {
       description,
       quantity: money(quantity),
       unit_price: money(unit_price),
       taxable: row?.taxable === true,
       line_total: money(quantity * unit_price),
+      ...(sectionIds.length ? { permit_fee_section_ids: sectionIds } : {}),
+      ...(breakdown.length ? { permit_fee_breakdown: breakdown } : {}),
     };
   });
+}
+
+// §6.2/§6.4b: exemption follows the customer at invoice time. The canonical
+// registry record wins; the legacy flat alias is honored with its expiry.
+const customerTaxExempt = (customer: any, onDate: string): boolean => {
+  if (!customer || typeof customer !== "object") return false;
+  const registry = customer.tax_exemption;
+  if (registry && typeof registry === "object") {
+    const expires = clean(registry.expires_on);
+    if (!expires || expires >= onDate) return true;
+  }
+  if (customer.tax_exempt === true) {
+    const expires = clean(customer.tax_exempt_expiration || customer.tax_exempt_expires);
+    if (!expires || expires >= onDate) return true;
+  }
+  return false;
+};
+
+// Uninvoiced math per §6.4b: live PermitLineItem fee minus every non-void
+// invoice line breakdown carrying that section. No stamping on sections, so a
+// void invoice releases its fees automatically.
+async function collectPermitFeeCharges({ estimate, liveInvoices, PermitFeeProject, PermitLineItem }: any) {
+  const lines = (Array.isArray(estimate?.line_items) ? estimate.line_items : [])
+    .filter((line: any) => line?.module_key === "permitting" && clean(line.project_id));
+  if (!lines.length) return [];
+  const priorBySectionId = new Map<string, number>();
+  for (const inv of liveInvoices) {
+    for (const item of Array.isArray(inv?.line_items) ? inv.line_items : []) {
+      const ids = Array.isArray(item?.permit_fee_section_ids) ? item.permit_fee_section_ids : [];
+      if (!ids.length) continue;
+      if (!Array.isArray(item?.permit_fee_breakdown)) {
+        throw bad(`Invoice ${clean(inv?.invoice_number) || clean(inv?.id)} has a permit fee line without a section breakdown — reconcile it manually before billing more permit fees.`, 409);
+      }
+      for (const entry of item.permit_fee_breakdown) {
+        const sid = clean(entry?.section_id);
+        if (!sid) continue;
+        priorBySectionId.set(sid, money((priorBySectionId.get(sid) || 0) + num(entry?.amount)));
+      }
+    }
+  }
+  const charges: any[] = [];
+  for (const line of lines) {
+    const project = await PermitFeeProject.get(clean(line.project_id)).catch(() => null);
+    if (!project?.id) throw bad("A linked Permit Fee Project could not be loaded. Resolve the estimate link before invoicing.", 409);
+    for (const section of Array.isArray(project.fee_sections) ? project.fee_sections : []) {
+      if (section?.status === "removed" || !clean(section?.permit_line_item_id)) continue;
+      const permitLine = await PermitLineItem.get(clean(section.permit_line_item_id)).catch(() => null);
+      if (!permitLine?.id) throw bad("A linked permit line could not be loaded. Resolve the permit handoff before invoicing.", 409);
+      const waived = clean(permitLine.jurisdiction_fee_status) === "waived";
+      const rawFee = num(permitLine.jurisdiction_fee_amount);
+      const fee = !waived && rawFee > 0 ? money(rawFee) : 0;
+      const prior = priorBySectionId.get(clean(section.id)) || 0;
+      const delta = money(fee - prior);
+      if (delta === 0) continue;
+      charges.push({
+        section_id: clean(section.id),
+        office: clean(section.office_name) || clean(section.locality_name) || "Permit office",
+        amount: delta,
+        fee,
+        prior,
+        adjustment: prior !== 0,
+      });
+    }
+  }
+  return charges;
+}
+
+function buildPermitFeeLines(charges: any[], detail: string) {
+  const lines: any[] = [];
+  const fresh = charges.filter((c) => !c.adjustment);
+  const adjustments = charges.filter((c) => c.adjustment);
+  const dollars = (value: number) => `$${Math.abs(value).toFixed(2)}`;
+  if (detail === "summary" && fresh.length) {
+    lines.push({
+      description: `Permit fees (actual) — ${fresh.map((c) => `${c.office}: ${dollars(c.amount)}`).join("; ")}`,
+      quantity: 1,
+      unit_price: money(fresh.reduce((s, c) => s + c.amount, 0)),
+      taxable: true,
+      permit_fee_section_ids: fresh.map((c) => c.section_id),
+      permit_fee_breakdown: fresh.map((c) => ({ section_id: c.section_id, amount: c.amount })),
+    });
+  } else {
+    for (const c of fresh) {
+      lines.push({
+        description: `Permit fee (actual) — ${c.office}`,
+        quantity: 1,
+        unit_price: c.amount,
+        taxable: true,
+        permit_fee_section_ids: [c.section_id],
+        permit_fee_breakdown: [{ section_id: c.section_id, amount: c.amount }],
+      });
+    }
+  }
+  // Adjustments always stay itemized, even in summary mode, so a credit never
+  // hides inside a netted lump.
+  for (const c of adjustments) {
+    lines.push({
+      description: `Permit fee adjustment — ${c.office} (actual fee ${dollars(c.fee)} vs ${dollars(c.prior)} already invoiced)`,
+      quantity: 1,
+      unit_price: c.amount,
+      taxable: true,
+      permit_fee_section_ids: [c.section_id],
+      permit_fee_breakdown: [{ section_id: c.section_id, amount: c.amount }],
+    });
+  }
+  return lines;
 }
 
 function computeTotals(fields: any) {
@@ -408,7 +524,10 @@ Deno.serve(async (req) => {
       for (const inv of invoices) {
         const eid = clean(inv?.estimate_id);
         if (!eid || clean(inv?.status) === "void") continue;
-        billedByEstimate.set(eid, money((billedByEstimate.get(eid) || 0) + num(inv?.total)));
+        // Quote ledger only — permit fee amounts on the same invoice are a
+        // separate ledger (see create_from_estimate).
+        const qba = Number(inv?.quote_billed_amount);
+        billedByEstimate.set(eid, money((billedByEstimate.get(eid) || 0) + (Number.isFinite(qba) ? qba : num(inv?.total))));
       }
       const limit = Math.max(1, Math.min(500, Math.floor(Number(body?.limit) || 50)));
       const matchedEstimates = rows
@@ -450,12 +569,19 @@ Deno.serve(async (req) => {
       if (!estimate?.id) throw bad("Estimate not found.", 404);
       if (clean(estimate.status) !== "approved") throw bad("Only approved estimates can be invoiced.", 409);
       const quoteTotal = num(estimate.quote_total);
-      if (!(quoteTotal > 0)) throw bad("The approved estimate has no billable total.", 409);
 
       const prior = await Invoice.filter({ estimate_id: estimateId }, undefined, 500);
       if (!Array.isArray(prior)) throw bad("Prior invoice lookup failed.", 500);
       const live = prior.filter((inv: any) => clean(inv?.status) !== "void");
-      const billed = money(live.reduce((s: number, inv: any) => s + num(inv?.total), 0));
+      // The quote ledger counts only quote amounts. Permit fees ride the same
+      // invoices but are a separate ledger, so inv.total is no longer a safe
+      // measure once a permit line exists — quote_billed_amount is stamped on
+      // new invoices and legacy invoices fall back to their total (they predate
+      // permit lines, so total == quote amount).
+      const billed = money(live.reduce((s: number, inv: any) => {
+        const qba = Number(inv?.quote_billed_amount);
+        return s + (Number.isFinite(qba) ? qba : num(inv?.total));
+      }, 0));
       const remaining = money(quoteTotal - billed);
 
       const mode = clean(body?.billing_mode) || "full";
@@ -465,7 +591,20 @@ Deno.serve(async (req) => {
       let billingType = "standard";
       let lineDescription = `${ref} — ${projectName}`;
 
-      if (mode === "full") {
+      // Permit fee ledger (§6.4b): collected for every mode, billed as separate
+      // taxable lines. Void invoices are already excluded from `live`, so a
+      // voided fee line becomes billable again automatically.
+      const PermitFeeProject = base44.asServiceRole.entities.PermitFeeProject;
+      const PermitLineItem = base44.asServiceRole.entities.PermitLineItem;
+      const permitCharges = await collectPermitFeeCharges({ estimate, liveInvoices: live, PermitFeeProject, PermitLineItem });
+      const permitDetail = clean(body?.permit_invoice_detail) === "itemized" ? "itemized" : "summary";
+      const permitLines = sanitizeLineItems(buildPermitFeeLines(permitCharges, permitDetail)) || [];
+      const permitFeesTotal = money(permitCharges.reduce((sum: number, c: any) => sum + c.amount, 0));
+
+      if (mode === "permit_fees") {
+        if (!permitLines.length) throw bad("No uninvoiced permit fees — every recorded fee is already billed.", 409);
+        billingType = "permit_fees";
+      } else if (mode === "full") {
         if (billed > 0) throw bad(`This estimate already has ${money(billed)} invoiced — use the final billing mode for the remainder.`, 409);
         amount = quoteTotal;
         billingType = "standard";
@@ -485,21 +624,37 @@ Deno.serve(async (req) => {
         billingType = "final";
         lineDescription = `Final billing — ${ref} — ${projectName}`;
       } else {
-        throw bad("billing_mode must be full, deposit, or final.");
+        throw bad("billing_mode must be full, deposit, final, or permit_fees.");
       }
+
+      if (mode !== "permit_fees" && !(quoteTotal > 0)) throw bad("The approved estimate has no billable total.", 409);
 
       const customerId = clean(estimate.customer_id);
       let customerDisplayName = clean(estimate.client_name);
+      let customerRecord: any = null;
       if (customerId) {
-        const customer = await Customer.get(customerId).catch(() => null);
-        if (customer?.id) customerDisplayName = clean(customer.company_name) || customerDisplayName;
+        customerRecord = await Customer.get(customerId).catch(() => null);
+        if (customerRecord?.id) customerDisplayName = clean(customerRecord.company_name) || customerDisplayName;
+      }
+      // §6.2: permit fee lines follow the customer's tax status at invoice time.
+      const warnings: string[] = [];
+      let permitTaxRate = 0;
+      if (permitLines.length) {
+        const pct = num(estimate.tax_percent);
+        if (customerTaxExempt(customerRecord, today())) {
+          if (pct > 0) warnings.push("Customer is tax-exempt at invoice time — no tax charged on permit fees even though the estimate carries a tax rate.");
+        } else if (pct > 0) {
+          permitTaxRate = pct / 100;
+        }
       }
       const invoiceNumber = await nextInvoiceNumber(Invoice, base44.asServiceRole);
       const invoiceKey = clean(body?.creation_request_key)
         || `invoice-from-estimate:${estimateId}:${mode}:${Date.now()}`;
+      const lumpLines = mode === "permit_fees" ? [] : [{ description: lineDescription, quantity: 1, unit_price: amount, taxable: false }];
+      const lineItems = sanitizeLineItems([...lumpLines, ...permitLines]) || [];
       const totals = computeTotals({
-        line_items: [{ description: lineDescription, quantity: 1, unit_price: amount, taxable: false }],
-        discount_amount: 0, tax_rate: 0, deposit_applied: 0,
+        line_items: lineItems,
+        discount_amount: 0, tax_rate: permitTaxRate, deposit_applied: 0,
       });
       const createdResult = await createFoundationRecordWithRecovery({
         entity: Invoice,
@@ -514,7 +669,8 @@ Deno.serve(async (req) => {
           estimating_request_id: clean(estimate.estimating_request_id),
           estimate_id: estimateId,
           work_order_id: clean(estimate.work_order_id),
-          line_items: sanitizeLineItems([{ description: lineDescription, quantity: 1, unit_price: amount, taxable: false }]),
+          line_items: lineItems,
+          quote_billed_amount: mode === "permit_fees" ? 0 : amount,
           ...totals,
           amount_paid: 0,
           balance_due: totals.total,
@@ -542,6 +698,8 @@ Deno.serve(async (req) => {
         action,
         invoice: createdResult.record,
         billing: { mode, amount, quote_total: quoteTotal, previously_billed: billed, remaining_after: money(remaining - amount) },
+        permit_fees: { line_count: permitLines.length, total: permitFeesTotal, detail: permitDetail },
+        warnings,
       });
     }
 
