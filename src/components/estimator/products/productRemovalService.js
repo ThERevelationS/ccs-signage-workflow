@@ -1,3 +1,5 @@
+import { base44 } from "@/api/base44Client";
+import { getSessionToken } from "@/components/auth/EmailGate";
 import { getModule } from "@/components/estimator/moduleRegistry";
 import { builderMutationHash, pendingBuilderMutation } from "@/components/estimator/builder/builderMutationRecovery";
 import { assertEstimateProductMutationAllowed } from "@/components/estimator/estimateMutationGuard";
@@ -62,9 +64,21 @@ async function freshChildRows(entityName, builderProductId) {
   return rows;
 }
 
-async function loadRemovalPlan(line) {
+async function checkPermitRemoval({ estimateId, line, removalKey, expectedVersion }) {
+  const { data } = await base44.functions.invoke("permitFeeAction", {
+    action: "check_removal", session_token: getSessionToken(),
+    estimate_id: estimateId, line_id: line.line_id, project_id: line.project_id,
+    removal_key: removalKey, expected_project_updated_date: expectedVersion,
+  });
+  if (!data?.success || !data.project_updated_date) throw new Error(data?.error || "Permit Fee Project removal could not be verified.");
+  return data.project_updated_date;
+}
+
+async function loadRemovalPlan(line, estimateId, removalKey) {
   const builderProductId = String(line?.builder_product_id || "").trim();
-  const mod = getModule(line?.module_key);
+  const permitting = line?.module_key === "permitting";
+  const permitVersion = permitting ? await checkPermitRemoval({ estimateId, line, removalKey }) : "";
+  const mod = permitting ? null : getModule(line?.module_key);
   let source = null;
   if (line?.owned && mod?.entity && line?.project_id) {
     source = await getOrNull(staffEntities[mod.entity], line.project_id);
@@ -90,6 +104,7 @@ async function loadRemovalPlan(line) {
   }
 
   return {
+    ...(permitting ? { permit_project_updated_date: permitVersion } : {}),
     source: line?.owned && mod?.entity && line?.project_id
       ? { entity: mod.entity, id: line.project_id, expected_updated_date: source ? rowVersion(source) : "", expected_missing: !source }
       : null,
@@ -208,7 +223,16 @@ export async function resumeProductRemoval({ estimateId, lineId = "" }) {
     throw new Error("The Product removal recovery marker no longer matches this Estimate line.");
   }
   await assertEstimateProductMutationAllowed(estimate, { allowPriceAcceptanceKey: pending.key });
-  await applyRemovalPlan(pending.delete_plan || {});
+  const plan = pending.delete_plan || {};
+  const verifyPermit = async (currentLine) => {
+    if (currentLine.module_key !== "permitting") return;
+    if (!plan.permit_project_updated_date || plan.source || currentLine.project_id !== pending.project_id) {
+      throw new Error("The Permit Fee Project removal plan could not be verified.");
+    }
+    await checkPermitRemoval({ estimateId, line: currentLine, removalKey: pending.key, expectedVersion: plan.permit_project_updated_date });
+  };
+  await verifyPermit(line);
+  await applyRemovalPlan(plan);
 
   estimate = await staffEntities.AllInOneEstimate.get(estimateId);
   if (!estimate) throw new Error("Estimate could not be verified while completing Product removal.");
@@ -222,6 +246,7 @@ export async function resumeProductRemoval({ estimateId, lineId = "" }) {
   const latestPending = pendingBuilderMutation(line);
   if (!latestPending || latestPending.key !== pending.key) throw new Error("The Product removal marker changed before the final Estimate update.");
   await assertEstimateProductMutationAllowed(estimate, { allowPriceAcceptanceKey: pending.key });
+  await verifyPermit(line);
 
   const lineItems = (estimate.line_items || []).filter((item) => item.line_id !== pending.estimate_line_id);
   const nextFields = {
@@ -265,7 +290,7 @@ export async function removeProductFromEstimate({ estimateId, line, expectedEsti
   }
 
   await assertEstimateProductMutationAllowed(estimate, { expectedUpdatedAt: expectedEstimateUpdatedAt });
-  const deletePlan = await loadRemovalPlan(currentLine);
+  const deletePlan = await loadRemovalPlan(normalizedLine, estimateId, key);
   const pending = {
     key,
     kind: "builder_product_remove",
