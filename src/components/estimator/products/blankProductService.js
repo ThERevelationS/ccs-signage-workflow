@@ -1,3 +1,5 @@
+import { base44 } from "@/api/base44Client";
+import { getSessionToken } from "@/components/auth/EmailGate";
 import { ensureBuilderProductForLine } from "@/components/estimator/builder/builderService";
 import { builderMutationHash, pendingBuilderMutation, recoveryPatchDiffers } from "@/components/estimator/builder/builderMutationRecovery";
 import { assertEstimateProductMutationAllowed } from "@/components/estimator/estimateMutationGuard";
@@ -6,6 +8,12 @@ import { expectedBuilderEntityFields, expectedEntityFields, replaceBuilderEntity
 import { staffEntities } from "@/components/staff/staffEntities";
 
 const nowIso = () => new Date().toISOString();
+
+function assertPermitInsertionAllowed(estimate) {
+  if (!["draft", "calculated"].includes(estimate.status ?? "draft") || estimate.work_order_id) {
+    throw new Error("Permits & Fees can only be added to an unconverted draft or calculated estimate.");
+  }
+}
 
 function findLine(estimate, lineId) {
   return (estimate?.line_items || []).find((line) => line.line_id === lineId) || null;
@@ -41,6 +49,13 @@ async function persistSourceAnchor({ estimateId, lineId, pending, sourceId }) {
     throw new Error("The new Product recovery marker changed before its source could be anchored.");
   }
   await assertEstimateProductMutationAllowed(estimate, { allowPriceAcceptanceKey: pending.key });
+  if (pending.module_key === "permitting") {
+    assertPermitInsertionAllowed(estimate);
+    if ((line.project_id && line.project_id !== sourceId) ||
+        (currentPending.source_project_id && currentPending.source_project_id !== sourceId)) {
+      throw new Error("A different Permit Fee Project is already anchored to this Product.");
+    }
+  }
   if (currentPending.source_project_id === sourceId && line.project_id === sourceId) return { estimate, line, pending: currentPending };
 
   const promotedPending = { ...currentPending, source_project_id: sourceId };
@@ -65,10 +80,25 @@ async function persistSourceAnchor({ estimateId, lineId, pending, sourceId }) {
   return { estimate: anchored, line: anchoredLine, pending: anchoredPending };
 }
 
-async function resolveSourceProject({ estimateId, lineId, pending }) {
+async function resolveSourceProject({ estimate, estimateId, lineId, pending }) {
   if (pending.is_custom) return { source: null, estimate: await staffEntities.AllInOneEstimate.get(estimateId), line: null, pending };
   const entityName = String(pending.source_entity || "").trim();
   if (!entityName) throw new Error("The Builder source entity is missing from the new Product recovery marker.");
+  if (pending.module_key === "permitting" || entityName === "PermitFeeProject") {
+    const { data } = await base44.functions.invoke("permitFeeAction", {
+      action: "provision_project",
+      session_token: getSessionToken(),
+      estimate_id: estimateId,
+      line_id: lineId,
+      expected_estimate_updated_date: estimate.updated_date,
+    });
+    const source = data?.project;
+    if (!data?.success || !source?.id || source.estimate_id !== estimateId) {
+      throw new Error(data?.error || "The pending Permit Fee Project could not be verified.");
+    }
+    const anchored = await persistSourceAnchor({ estimateId, lineId, pending, sourceId: source.id });
+    return { source, ...anchored };
+  }
   const entity = staffEntities[entityName];
   if (!entity?.get || !entity?.filter || !entity?.create || !entity?.update) {
     throw new Error("The Builder source entity needed to recover this Product is unavailable.");
@@ -174,7 +204,7 @@ export async function resumeBlankProductInsertion({ estimateId, lineId = "" }) {
 
   let source = null;
   if (!pending.is_custom) {
-    const resolved = await resolveSourceProject({ estimateId, lineId: line.line_id, pending });
+    const resolved = await resolveSourceProject({ estimate, estimateId, lineId: line.line_id, pending });
     source = resolved.source;
     estimate = resolved.estimate;
     line = resolved.line || findLine(estimate, line.line_id);
@@ -244,6 +274,12 @@ export async function resumeBlankProductInsertion({ estimateId, lineId = "" }) {
   }
   if (latestPending.key !== pending.key) throw new Error("A different Product creation recovery marker is now active on this line.");
   await assertEstimateProductMutationAllowed(latestEstimate, { allowPriceAcceptanceKey: pending.key });
+  if (pending.module_key === "permitting") {
+    assertPermitInsertionAllowed(latestEstimate);
+    if (latestLine.project_id !== source?.id || latestPending.source_project_id !== source?.id) {
+      throw new Error("The Permit Fee Project anchor changed before Product creation completed.");
+    }
+  }
 
   const finalLine = {
     ...latestLine,
@@ -309,6 +345,10 @@ export async function addBlankProduct({
   }
 
   await assertEstimateProductMutationAllowed(current, { expectedUpdatedAt: expectedEstimateUpdatedAt });
+  if (moduleKey === "permitting") {
+    assertPermitInsertionAllowed(current);
+    if (isCustom || sourceEntity !== "PermitFeeProject") throw new Error("Permits & Fees requires a Permit Fee Project.");
+  }
   const startedAt = nowIso();
   const pending = {
     key: identity.key,
