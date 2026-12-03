@@ -1764,6 +1764,8 @@ public partial class MainWindow : Window
                 var stale = _activitySummary.JudgeStaleDiscards ?? 0;
                 var adjudicated = _activitySummary.AdjudicationsDone ?? 0;
                 ThroughputSummaryText.Text += $" · {verdicts:N0} verdicts · {adjudicated:N0} adjudicated · {stale:N0} stale";
+                var inputTokens = _activitySummary.AiInputTokensEstLastHour ?? 0;
+                if (inputTokens > 0) ThroughputSummaryText.Text += $" · ~{inputTokens / 1000.0:0.#}k AI tokens in";
                 if (stale > 0) ThroughputSummaryText.Foreground = WarnBrush();
             }
         }

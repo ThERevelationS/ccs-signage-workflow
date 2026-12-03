@@ -139,6 +139,14 @@ export function computeActivitySummary(events, { verification = null, now = Date
     rows.push({ ...event, stamp });
   }
   const countStage = (...stages) => rows.filter((e) => stages.includes(e.stage)).length;
+  // Input-token burn — the credit meter. batch_start details carry the exact
+  // batch input size (in=Nk chars); summing them gives the true input spend
+  // rate. ~4 chars per token is the standard rough conversion. Output tokens
+  // scale with input for these batch workloads, so this tracks total credits
+  // proportionally even though it only measures the input side.
+  const batchInputChars = rows.filter((e) => e.stage === 'devin_batch_start')
+    .reduce((n, e) => n + (Number(/in=(\d+)k/.exec(String(e.detail || ''))?.[1]) || 0) * 1000, 0);
+  const batchCount = rows.filter((e) => e.stage === 'devin_batch_start').length;
   const evidenceHits = rows.filter((e) => e.stage === 'gap_target_done' || e.stage === 'office_res_done')
     .reduce((n, e) => n + (Number(/[+] (\d+) role evidence/.exec(String(e.detail || '').replace('+', '+ '))?.[1]) || (/[+] \d+ role evidence/.test(String(e.detail || '')) ? 1 : 0)), 0);
   const recycleEvents = rows.filter((e) => e.stage === 'review_recycle_pass');
@@ -165,6 +173,9 @@ export function computeActivitySummary(events, { verification = null, now = Date
     judge_stale_discards: countStage('ai_judge_stale_output'),
     adjudications_done: countStage('ai_adjudicate_done'),
     adjudications_reconciled: countStage('ai_adjudicate_reconciled'),
+    ai_input_chars_last_hour: batchInputChars,
+    ai_input_tokens_est_last_hour: Math.round(batchInputChars / 4),
+    ai_batches_last_hour: batchCount,
     offices_verified: Number(verification?.promotions?.last_hour) || 0,
     promotions_last_24h: Number(verification?.promotions?.last_24h) || 0,
     items_recycled: recycledOffices,
