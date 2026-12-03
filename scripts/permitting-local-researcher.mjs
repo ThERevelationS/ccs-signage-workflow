@@ -676,7 +676,20 @@ function feedExtractUnit(t, pages, profile, state, outcome = null) {
     if (pending) return false;
     const sameQuestion = sent && JSON.stringify(sent.hashes) === JSON.stringify(hashes) && String(sent.proof_expectation || '') === proofExpectation;
     if (sameQuestion && (sent.last_result === 'hit' || (sent.attempts || 1) >= 2)) return false;
-    const trim = official.slice(0, 12).map((p) => ({ url: p.url, text: keywordWindows(p.text, 12000 / Math.min(official.length, 12) | 0 || 12000), full_text: String(p.text || '').slice(0, 60000) }));
+    const trimAll = official.slice(0, 12).map((p) => ({ url: p.url, text: keywordWindows(p.text, 12000 / Math.min(official.length, 12) | 0 || 12000), full_text: String(p.text || '').slice(0, 60000) }));
+    // Pages with no role-keyword window are dead weight: keywordWindows returns
+    // empty text for them, so the model can never quote them verbatim. Dropping
+    // them costs nothing. When NO page retains any windowed text the unit is a
+    // guaranteed-null burn — the validator requires a verbatim quote the model
+    // cannot possibly see. Skip the feed and record the skip so the identical
+    // hopeless page-set does not re-evaluate every cycle; changed pages alter
+    // the hash set and re-open the question on their own.
+    const trim = trimAll.filter((p) => p.text && p.text.length > 0);
+    if (!trim.length) {
+      mkdirSync(SENT_DIR, { recursive: true });
+      writeFileSync(`${SENT_DIR}/${t.locality_id}.json`, JSON.stringify({ at: Date.now(), hashes, proof_expectation: proofExpectation || null, attempts: (sameQuestion ? (sent.attempts || 1) : 0) + 1, last_result: 'no_windowed_text' }));
+      return false;
+    }
     const proofLine = proofExpectation ? ` PROOF EXPECTATION: ${proofExpectation} Search first for evidence satisfying that exact expectation; do not substitute a weaker or unrelated fact.` : '';
     const unit = {
       id: `loc-${t.locality_id}`,
