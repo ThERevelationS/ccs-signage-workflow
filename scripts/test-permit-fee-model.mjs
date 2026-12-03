@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { buildSync } from "esbuild";
 import { pricePermitFeeProject, summarizePermitFees } from "../base44/shared/permitFeeModel.mjs";
 
 const sections = [
@@ -31,4 +32,33 @@ assert.deepEqual(summarizePermitFees([
   { status: "paid", actual_amount: "100" },
 ]), { placeholderCount: 0, actualTotal: 109, uninvoicedTotal: -25 });
 
-console.log("PASS permit-fee-model");
+const { text } = buildSync({
+  stdin: {
+    contents: `
+      export { sourceProjectEconomics } from "./src/components/estimator/customerPricing.js";
+      export { computePricing } from "./src/components/estimator/aioPricing.js";
+    `,
+    resolveDir: process.cwd(),
+  },
+  bundle: true, write: false, format: "esm",
+}).outputFiles[0];
+const { sourceProjectEconomics, computePricing } = await import(`data:text/javascript;base64,${Buffer.from(text).toString("base64")}`);
+const project = {
+  fee_sections: [{ status: "paid", actual_amount: 500 }],
+  actual_fees_total: 500,
+  total_cost: 580,
+  customer_pricing: { applied: true, total: 999 },
+  service_section: { enabled: true, mode: "flat", rate: 80 },
+};
+const price = sourceProjectEconomics("permitting", project, 580);
+assert.deepEqual(price, { internalCost: 80, customerPrice: 80 });
+const quote = computePricing({
+  line_items: [{ module_key: "permitting", total_snapshot: price.internalCost, customer_price_snapshot: price.customerPrice }],
+  permit_fee: 20,
+  deposit_percent: 25,
+});
+assert.equal(quote.quoteTotal, 100, "quote includes CCS service and the existing legacy fee, not actuals");
+assert.equal(quote.deposit, 25, "deposit excludes jurisdiction actuals");
+assert.equal(sourceProjectEconomics("permitting", { ...project, service_section: { enabled: false } }, 580).customerPrice, 0);
+
+console.log("PASS permit-fee-model and estimator pricing handoff");
