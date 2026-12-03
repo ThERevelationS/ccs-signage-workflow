@@ -109,6 +109,22 @@ const OfficeSelectionRow = ({ office, on, onToggle }) => {
   </div>;
 };
 
+// Reference-only rendering for unverified research offices — no checkbox,
+// because picking one either files on faith or feeds a selection ceremony
+// the verification-gated apply cannot honor.
+const OfficeReferenceRow = ({ office }) => {
+  const [open, setOpen] = useState(false);
+  return <div className="px-3 py-2 text-xs">
+    <div className="flex flex-wrap items-center gap-2">
+      <span className="min-w-0 flex-1 font-medium capitalize text-slate-500">{office.name}</span>
+      <span className="rounded-full bg-amber-100 px-2 py-px text-[10px] font-bold uppercase tracking-wide text-amber-800">Unverified</span>
+      <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} aria-label={`Office Contact Information: ${office.name}`} className="rounded border border-slate-400 bg-white px-2 py-1 text-xs">Office Contact Information</button>
+    </div>
+    <p className="text-slate-500">{office.roles.map(role => ROLE_LABELS[role] || role).join(" / ") || office.label}</p>
+    {open && <OfficeContactDetails office={office} />}
+  </div>;
+};
+
 const normalizeAddress = (raw) => {
   let a = String(raw || "").replace(/\s+/g, " ").trim();
   a = a.replace(/\b(unit|suite|ste|apt|apartment|#)\s*[A-Za-z0-9-]+\b/ig, "");
@@ -443,6 +459,7 @@ export default function PermitSetupWizard({
   const [candidateMatchNote, setCandidateMatchNote] = useState("");
   const [excludeElectrical, setExcludeElectrical] = useState(false);
   const [deselectedOffices, setDeselectedOffices] = useState(new Set());
+  const [unverifiedOpen, setUnverifiedOpen] = useState(false);
   const [confirmRemoveLines, setConfirmRemoveLines] = useState(false);
   const [planSteps, setPlanSteps] = useState([]);
   const [expandedSteps, setExpandedSteps] = useState(new Set());
@@ -597,7 +614,7 @@ export default function PermitSetupWizard({
     }
     if (isEdit && String(localityId) === String(appliedLocalityId)) return;
     manualOffice.current.clear();
-    setDeselectedOffices(new Set(officePreviewRef.current.filter(o => o.speculative).map(o => o.key)));
+    setDeselectedOffices(new Set(officePreviewRef.current.filter(o => o.speculative || !o.verified).map(o => o.key)));
     setConfirmRemoveLines(false);
   }, [localityId, isEdit, appliedLocalityId]);
 
@@ -621,10 +638,19 @@ export default function PermitSetupWizard({
 
   useEffect(() => {
     if (isEdit) return;
-    setDeselectedOffices(prev => new Set(officePreview.filter(o => manualOffice.current.has(o.key) ? prev.has(o.key) : o.speculative).map(o => o.key)));
+    setDeselectedOffices(prev => new Set(officePreview.filter(o => manualOffice.current.has(o.key) ? prev.has(o.key) : (o.speculative || !o.verified)).map(o => o.key)));
   }, [officePreview, isEdit]);
   const visibleOffices = officePreview.filter(o => !o.electrical || !excludeElectrical);
   const chosenOffices = visibleOffices.filter(o => !deselectedOffices.has(o.key));
+  // Unverified offices are reference-only. Selecting one either files on
+  // faith (when some other office is verified) or joins a selection ceremony
+  // whose office keys the post-verification apply cannot even match (when the
+  // apply queues). Verified offices keep the full selection UI; unverified
+  // ones collapse into a single disclosure row so a wall of same-looking
+  // auto-built rows never masquerades as a confirmed office list.
+  const verifiedVisible = visibleOffices.filter(o => o.verified);
+  const unverifiedVisible = visibleOffices.filter(o => !o.verified);
+  const hasVerifiedOffices = officePreview.some(o => o.verified);
 
   const authority = useMemo(() => (locality ? summarizeMatchedLocalityAuthority(locality) : null), [locality]);
   const verifiedCount = authority?.verified_office_count || 0;
@@ -1044,7 +1070,7 @@ export default function PermitSetupWizard({
   const localityChanged = isEdit && localityId && localityId !== appliedLocalityId;
 
   const finish = async () => {
-    if (!locality || creating || (!isEdit && officePreview.length && !chosenOffices.length)) return;
+    if (!locality || creating || (!isEdit && officePreview.length && hasVerifiedOffices && !chosenOffices.length)) return;
     setCreating(true);
     try {
       if (pickedCandidate?.name && normalizePlaceName(locality.name) === normalizePlaceName(pickedCandidate.name)) {
@@ -1094,7 +1120,7 @@ export default function PermitSetupWizard({
   };
 
   const canNext = step === 0 ? address.trim().length > 3
-    : step === 1 ? Boolean(locality && (!officePreview.length || chosenOffices.length || isEdit))
+    : step === 1 ? Boolean(locality && (!officePreview.length || chosenOffices.length || isEdit || !hasVerifiedOffices))
     : true;
 
   return (
@@ -1343,13 +1369,13 @@ export default function PermitSetupWizard({
             {locality && officePreview.length > 0 && (
               <div className="divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
                 <div className="flex items-center justify-between bg-slate-50 px-3 py-1.5 text-[11px] font-bold uppercase tracking-wide text-slate-600">
-                  <span>Permit Lines — {chosenOffices.length} of {visibleOffices.length} selected</span>
+                  <span>Permit Lines — {hasVerifiedOffices ? `${chosenOffices.length} of ${verifiedVisible.length} selected` : "no verified offices yet"}</span>
                   <span className="rounded-full bg-purple-100 px-2 py-px text-[11px] font-bold text-purple-700">
                     {chosenOffices.length} line{chosenOffices.length === 1 ? "" : "s"}
                   </span>
                 </div>
-                {visibleOffices.some(o => !o.speculative) && <p className="bg-emerald-50/70 px-3 py-1 text-xs font-bold text-emerald-900">Suggested For This Estimate</p>}
-                {visibleOffices.filter(o => !o.speculative).map(o => {
+                {verifiedVisible.some(o => !o.speculative) && <p className="bg-emerald-50/70 px-3 py-1 text-xs font-bold text-emerald-900">Suggested For This Estimate</p>}
+                {verifiedVisible.filter(o => !o.speculative).map(o => {
                   const on = !deselectedOffices.has(o.key);
                   return (
                     <OfficeSelectionRow key={o.key} office={o} on={on} onToggle={() => setDeselectedOffices(prev => {
@@ -1359,12 +1385,12 @@ export default function PermitSetupWizard({
                     })} />
                   );
                 })}
-                {visibleOffices.some(o => o.speculative) && (
+                {verifiedVisible.some(o => o.speculative) && (
                   <>
                     <div className="bg-amber-50 px-3 py-1.5 text-[11px] font-semibold text-amber-900">
                       Available Offices — Select Only If Needed
                     </div>
-                    {visibleOffices.filter(o => o.speculative).map(o => {
+                    {verifiedVisible.filter(o => o.speculative).map(o => {
                       const on = !deselectedOffices.has(o.key);
                       return (
                         <OfficeSelectionRow key={o.key} office={o} on={on} onToggle={() => setDeselectedOffices(prev => {
@@ -1375,6 +1401,33 @@ export default function PermitSetupWizard({
                       );
                     })}
                   </>
+                )}
+                {unverifiedVisible.length > 0 && (
+                  <div className="border-t border-amber-200">
+                    <button type="button" onClick={() => setUnverifiedOpen(!unverifiedOpen)} aria-expanded={unverifiedOpen}
+                      className="flex w-full flex-wrap items-center gap-2 bg-amber-50/80 px-3 py-2 text-left">
+                      <span className={`inline-block transition-transform ${unverifiedOpen ? "rotate-90" : ""}`}>▸</span>
+                      <span className="min-w-0 flex-1 text-[11px] font-semibold text-amber-900">
+                        Unverified research — {unverifiedVisible.length} possible office{unverifiedVisible.length === 1 ? "" : "s"} found, none confirmed yet
+                      </span>
+                      <span className="rounded-full bg-amber-100 px-2 py-px text-[10px] font-bold uppercase tracking-wide text-amber-800">Confirm before filing</span>
+                    </button>
+                    {!unverifiedOpen && !hasVerifiedOffices && (
+                      <p className="bg-amber-50/40 px-3 pb-2 text-[11px] text-amber-900">
+                        This setup will queue and offices will be applied once verification completes — there is nothing to pick here yet.
+                      </p>
+                    )}
+                    {unverifiedOpen && (
+                      <>
+                        <p className="bg-amber-50/40 px-3 py-1.5 text-[11px] leading-snug text-amber-900">
+                          These rows come from automated research that staff have not confirmed — contact details may be wrong
+                          or belong to a different municipality. They are not selectable here: confirm them with the local
+                          authorities and mark them verified in the office editor first{!hasVerifiedOffices ? "; this setup will queue and apply once verification completes" : ""}.
+                        </p>
+                        {unverifiedVisible.map(o => <OfficeReferenceRow key={o.key} office={o} />)}
+                      </>
+                    )}
+                  </div>
                 )}
               </div>
             )}
