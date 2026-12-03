@@ -23,6 +23,22 @@ import {
 const num = (value, fallback = 0) => (Number.isFinite(Number(value)) ? Number(value) : fallback);
 const str = (value) => String(value ?? "").trim();
 
+export async function linkConvertedPermitProjects({ estimate, sessionToken, invoke = (name, payload) => base44.functions.invoke(name, payload) }) {
+  const lines = (estimate?.line_items || []).filter((line) => line?.module_key === "permitting");
+  if (!lines.length) return;
+  if (!estimate.id || !estimate.work_order_id || !sessionToken) {
+    throw new Error("The linked Work Order and staff session are required.");
+  }
+  for (const line of lines) {
+    if (!line.project_id) throw new Error("A Permits & Fees product has no linked project.");
+    const { data } = await invoke("permitFeeAction", {
+      action: "link_work_order", session_token: sessionToken,
+      estimate_id: estimate.id, work_order_id: estimate.work_order_id, project_id: line.project_id,
+    });
+    if (data?.success !== true) throw new Error(data?.error || "Permit handoff could not be verified.");
+  }
+}
+
 // Staff sessions cannot satisfy entity RLS, so the defaults read through the
 // staffEntity gateways; callers may still pass their own clients.
 const defaultEntities = () => ({
@@ -453,7 +469,14 @@ export async function commitEstimateConversion({
     internalCostAfter: internalCost,
     workOrderId: workOrder.id,
   });
-  return { workOrder, estimateSaved };
+  let permitHandoffWarning = "";
+  try {
+    await linkConvertedPermitProjects({ estimate: { ...estimateAfter, ...estimateSaved }, sessionToken });
+  } catch (error) {
+    const detail = error?.response?.data?.error || error?.message || "Permit handoff failed.";
+    permitHandoffWarning = `Work Order linked, but permit setup is incomplete. Open the estimate to retry. ${detail}`;
+  }
+  return { workOrder, estimateSaved, permitHandoffWarning };
 }
 
 /**
@@ -617,7 +640,7 @@ export async function convertEstimatesToSharedWorkOrder({
         reason: `Combined ${prepared.length} approved estimates (${estimateNumbers.join(", ")}) into one Work Order`,
       });
       workOrder = committed.workOrder;
-      results.push({ estimate_id: src.id, estimate_number: src.estimate_number || "", status: "linked", work_order_id: workOrder.id });
+      results.push({ estimate_id: src.id, estimate_number: src.estimate_number || "", status: "linked", work_order_id: workOrder.id, reason: committed.permitHandoffWarning });
     } catch (error) {
       results.push({ estimate_id: src.id, estimate_number: src.estimate_number || "", status: "failed", reason: error?.message || "Conversion failed." });
     }
