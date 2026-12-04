@@ -9,6 +9,8 @@ import { canApplyCncDraft, prepareCncDraft } from "../src/components/estimator/e
 import { calcCncPricing } from "../src/components/estimator/cnc/cncPricingAvailability.js";
 import { canApplyLaserDraft, prepareLaserDraft } from "../src/components/estimator/experience/ai/adapters/laser.js";
 import { deriveLaserItem } from "../src/components/estimator/laser/laserItemDerivation.js";
+import { canApplyMetalDraft, prepareMetalDraft } from "../src/components/estimator/experience/ai/adapters/metal.js";
+import { calcMetalProject, deriveMetalItemCosts } from "../src/components/estimator/metal/metalPricingAvailability.js";
 import { build } from "esbuild";
 
 const { outputFiles } = await build({
@@ -31,6 +33,35 @@ const panel = {
 
 const cncPanel = { item_type: "panel", perimeter_only: true, length: 24, width: 12,
   quantity: 2, material_type: "plywood", material_thickness: "3/4" };
+
+const metalItem = { item_type: "frame assembly", quantity: 3, description: "Sign frames", material_length_ft: 24 };
+
+test("Metal captures fabrication scope only — labor, inventory links and prices stay with the estimator", () => {
+  const result = prepareMetalDraft({ items: [{ ...metalItem, fabrication_hours: 4, supplies_cost: 50, inventory_item_id: "spoof" }] });
+  assert.deepEqual(result.issues, []);
+  const [item] = result.edit.items;
+  assert.deepEqual(item, { item_type: "frame_assembly", description: "Sign frames", quantity: 3, material_length_ft: 24 });
+  const derived = deriveMetalItemCosts({ fabrication_hours: 0, welding_hours: 0, finishing_hours: 0, ...item },
+    { fabrication_rate: 65, welding_rate: 75, finishing_rate: 55 }, []);
+  assert.equal(derived.fabrication_cost, 0);
+  assert.ok(!("material_cost" in item));
+  // A stated stock length without an inventory link holds the save — by design.
+  const issues = calcMetalProject({ items: [{ ...item, fabrication_hours: 0 }], fabrication_rate: 65, welding_rate: 75, finishing_rate: 55 },
+    { inventory: [] }).issues;
+  assert.ok(issues.some(({ code }) => code === "metal_inventory_item_unavailable"));
+  assert.ok(result.preview[0].fields.every(({ safeDefault }) => safeDefault === false));
+});
+
+test("Metal rejects unknown types, bad quantities and stock length guesses, and protects existing drafts", () => {
+  for (const patch of [{ item_type: "rocket" }, { quantity: 0 }, { quantity: 2.5 }, { material_length_ft: -3 }, { material_length_ft: "lots" }]) {
+    assert.equal(prepareMetalDraft({ items: [metalItem, { ...metalItem, ...patch }] }).edit, null);
+  }
+  const blank = { id: "metal", status: "draft", items: [] };
+  assert.equal(canApplyMetalDraft(blank, "metal"), true);
+  assert.equal(canApplyMetalDraft(blank, "other"), false);
+  assert.equal(canApplyMetalDraft({ ...blank, items: [metalItem] }, "metal"), false);
+  assert.equal(canApplyMetalDraft({ ...blank, status: "calculated" }, "metal"), false);
+});
 
 const laserPanel = { ...cncPanel, material_type: "acrylic", material_thickness: "1/4" };
 
