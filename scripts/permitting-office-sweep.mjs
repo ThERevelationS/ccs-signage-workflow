@@ -23,6 +23,7 @@ import { enqueue } from './lib/outbox.mjs';
 import { permitCreds } from './lib/permit-creds.mjs';
 import { paceCall, reportCallCost } from './lib/read-ledger.mjs';
 import { waitWhilePaused } from './lib/server-control.mjs';
+import { makeProfileCreateGuard } from './lib/profile-create-guard.mjs';
 
 const APP = '68dfcc5e57bbbc35387da97c';
 const FN = `https://base44.app/api/apps/${APP}/functions`;
@@ -88,6 +89,7 @@ async function call(fn, body, retried = false, serverRetry = 0) {
 
 const evFd = openSync(EVENTS, 'a');
 const emit = (e) => { try { writeFileSync(evFd, JSON.stringify({ t: Date.now(), worker: `sweep${SLICE}`, ...e }) + '\n', { flag: 'a' }); } catch {} };
+const createGuard = makeProfileCreateGuard({ call });
 
 // ── identity rules (mirror the picker's isDetectedCandidate exactly) ──
 const TYPE_MAP = { municipality: ['city', 'village', 'municipality'], township: ['township'], county: ['county'] };
@@ -95,7 +97,7 @@ const countyOf = (v) => String(v || '').toLowerCase().replace(/\s*county$/u, '')
 function identityOk(profile, target) {
   if (!profile || !target) return false;
   if (String(profile.duplicate_of || '').trim()) return false;
-  if (String(profile.verification_status || '').toLowerCase() === 'historical') return false;
+  if (['historical', 'duplicate', 'superseded_duplicate'].includes(String(profile.verification_status || '').toLowerCase())) return false;
   return (TYPE_MAP[target.type] || [target.type]).includes(String(profile.type || '').toLowerCase())
     && normalizePermitJurisdictionName(profile.name) === normalizePermitJurisdictionName(target.name)
     && normalizeAddressState(profile.state) === normalizeAddressState(target.state)
@@ -234,20 +236,31 @@ async function processTarget(target) {
         return;
       }
       if (pending[key]?.profile) { delete pending[key].profile; savePending(); emit({ stage: 'profile_pending_stale', address: label, ok: false, detail: 'buffered profile never landed (24h) — re-enqueueing' }); }
-      await ensureQueueRow(target);
-      emit({ stage: 'research_queued', address: label, ok: true, detail: 'queued for office research (sweep)' });
-      const pdata = {
-        name: target.name, state: target.state,
-        type: target.type === 'municipality' ? 'city' : target.type,
-        auto_refresh: true, verification_status: 'needs_verification',
-        ...(target.county ? { parent_county: { name: target.county } } : {}),
-        activity_log: [{ id: crypto.randomUUID(), action: 'created', description: 'Created automatically by the statewide office sweep; office research queued.', user: 'system:permittingOfficeSweep', timestamp: new Date().toISOString() }],
-        notes: `Auto-created by the statewide office sweep (${target.state} GIS enumeration${target.geoid ? ', geoid ' + target.geoid : ''}). Office research queued.`,
-      };
-      enqueue({ entity: 'JurisdictionProfile', op: 'create', data: pdata, mirror: `profiles-${String(target.state || '').toLowerCase()}`, note: `sweep profile — ${label}` });
-      pending[key] = { ...(pending[key] || {}), profile: true, at: new Date().toISOString() }; savePending();
-      emit({ stage: 'profile_created', address: label, ok: true, detail: 'repository profile create buffered — locality waits for the real id' });
-      return; // no real profile.id yet — the locality needs it; next pass creates it
+      // Create guard (2026-12-04): mirror lag + buffered-create expiry is how the
+      // 46×/42× duplicate clusters were born — before creating, do a LIVE read.
+      // A live match (or a tombstoned row's canonical) is adopted, never duplicated.
+      const found = await createGuard.findExistingLive({ name: target.name, state: target.state, type: target.type === 'municipality' ? 'city' : target.type, county: target.county }).catch(() => null);
+      if (found?.profile?.id) {
+        profile = found.profile;
+        if (pending[key]?.profile) { delete pending[key].profile; savePending(); }
+        emit({ stage: 'dedupe_guard_adopt', address: label, ok: true, detail: `live ${found.via} match ${profile.id} adopted — create suppressed` });
+        await ensureQueueRow(target);
+      } else {
+        await ensureQueueRow(target);
+        emit({ stage: 'research_queued', address: label, ok: true, detail: 'queued for office research (sweep)' });
+        const pdata = {
+          name: target.name, state: target.state,
+          type: target.type === 'municipality' ? 'city' : target.type,
+          auto_refresh: true, verification_status: 'needs_verification',
+          ...(target.county ? { parent_county: { name: target.county } } : {}),
+          activity_log: [{ id: crypto.randomUUID(), action: 'created', description: 'Created automatically by the statewide office sweep; office research queued.', user: 'system:permittingOfficeSweep', timestamp: new Date().toISOString() }],
+          notes: `Auto-created by the statewide office sweep (${target.state} GIS enumeration${target.geoid ? ', geoid ' + target.geoid : ''}). Office research queued.`,
+        };
+        enqueue({ entity: 'JurisdictionProfile', op: 'create', data: pdata, mirror: `profiles-${String(target.state || '').toLowerCase()}`, note: `sweep profile — ${label}` });
+        pending[key] = { ...(pending[key] || {}), profile: true, at: new Date().toISOString() }; savePending();
+        emit({ stage: 'profile_created', address: label, ok: true, detail: 'repository profile create buffered — locality waits for the real id' });
+        return; // no real profile.id yet — the locality needs it; next pass creates it
+      }
     } else {
       // Same-name collision — same deterministic collapse as the generator.
       const parents = new Set(cands.map((p) => countyOf(p.parent_county?.name || '')).filter(Boolean));

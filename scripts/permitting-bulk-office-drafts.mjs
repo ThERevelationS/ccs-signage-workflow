@@ -17,6 +17,7 @@ import { jurisdictionToPermitLocality, normalizePermitJurisdictionName } from '.
 import { normalizeAddressState } from '../src/shared/permittingAddressState.js';
 import { permitCreds } from './lib/permit-creds.mjs';
 import { paceCall, reportCallCost } from './lib/read-ledger.mjs';
+import { makeProfileCreateGuard } from './lib/profile-create-guard.mjs';
 
 const APP = '68dfcc5e57bbbc35387da97c';
 const FN = `https://base44.app/api/apps/${APP}/functions`;
@@ -79,7 +80,7 @@ function identityOk(profile, target) {
   // Records explicitly marked as superseded duplicates or historical are dead
   // identity — never match or count them.
   if (String(profile.duplicate_of || '').trim()) return false;
-  if (String(profile.verification_status || '').toLowerCase() === 'historical') return false;
+  if (['historical', 'duplicate', 'superseded_duplicate'].includes(String(profile.verification_status || '').toLowerCase())) return false;
   return (TYPE_MAP[target.type] || [target.type]).includes(String(profile.type || '').toLowerCase())
     && normalizePermitJurisdictionName(profile.name) === normalizePermitJurisdictionName(target.name)
     && normalizeAddressState(profile.state) === normalizeAddressState(target.state)
@@ -122,6 +123,17 @@ async function processTarget(target) {
   let profile = null;
   if (cands.length === 1) profile = cands[0];
   else if (cands.length === 0) {
+    // Create guard (2026-12-04): the exact-name query above misses variant-named
+    // rows ("Jackson" vs "Jackson Township"). One variant-aware live check before
+    // creating — adopts a live match or a tombstone's canonical instead of duplicating.
+    const qtype = { municipality: 'city', township: 'township', county: 'county' }[target.type] || 'city';
+    const found = await makeProfileCreateGuard({ call }).findExistingLive({ name: target.name, state: target.state, type: qtype, county: target.county || '' }).catch(() => null);
+    if (found?.profile?.id) {
+      profile = found.profile;
+      emit({ stage: 'dedupe_guard_adopt', address: label, ok: true, detail: `live ${found.via} match ${profile.id} adopted — create suppressed` });
+    }
+  }
+  if (!profile && cands.length === 0) {
     // The boundary verified this jurisdiction exists — create its repository
     // profile in the app's own shape. Research-driven: enqueue the row FIRST, then create the
     // profile in the exact shape the app's own backlog dispatch builds

@@ -37,9 +37,24 @@ async function call(fn, body) {
 }
 
 const JX_RE = /^(.+?),\s*(OH|KY)\s*\((\w+)\)/;
-function existing(name, state, locs) {
-  const n = name.toLowerCase();
-  return locs.some(l => String(l.name || '').toLowerCase() === n && String(l.state || '').toUpperCase() === state);
+// Dedupe guard (2026-12-04): exact-name matching is how "Beachwood city" vs
+// "Beachwood" duplicate localities were born — compare type-word-normalized
+// base names with type compatibility, so formatting variants can't duplicate.
+// Losers already tombstoned (duplicate_of) count as existing — the canonical
+// row serves the jurisdiction.
+const normBase = (s) => String(s || '').toLowerCase().replace(/[.,]/g, ' ').replace(/\s+/g, ' ')
+  .replace(/^(city|village|town|borough|municipality) of /, '')
+  .replace(/ (city|village|township|borough|municipality)$/, '').trim();
+const typeCompat = (a, b) => {
+  const na = String(a || '').toLowerCase() === 'municipality' ? 'city' : String(a || '').toLowerCase();
+  const nb = String(b || '').toLowerCase() === 'municipality' ? 'city' : String(b || '').toLowerCase();
+  return na === nb || (['city', 'village'].includes(na) && ['city', 'village'].includes(nb));
+};
+function existing(name, state, locs, type) {
+  const want = normBase(name);
+  return locs.some(l => normBase(l.name) === want
+    && String(l.state || '').toUpperCase() === state
+    && (!type || !l.jurisdiction_type || typeCompat(type, l.jurisdiction_type)));
 }
 
 async function pass() {
@@ -61,9 +76,9 @@ async function pass() {
   let created = 0, queued = 0, skipped = 0;
   for (const [key, jx] of wanted) {
     if (seen[key]) { skipped++; continue; }
-    if (existing(jx.name, jx.state, locs)) { seen[key] = 1; skipped++; continue; } // already seeded — mark resolved
-    // find the profile row for the join
-    const prof = profiles.find(p => String(p.name || '').toLowerCase() === jx.name.toLowerCase() && String(p.state || '').toUpperCase() === jx.state);
+    if (existing(jx.name, jx.state, locs, jx.type)) { seen[key] = 1; skipped++; continue; } // already seeded — mark resolved
+    // find the profile row for the join — normalized: "City of Mason" IS "Mason"
+    const prof = profiles.find(p => normBase(p.name) === normBase(jx.name) && String(p.state || '').toUpperCase() === jx.state && typeCompat(p.type, jx.type));
     // Minimal create — the schema has required/typed fields that reject
     // wrong-shaped extras (observed_outcomes wants object|null not [], etc).
     const row = {

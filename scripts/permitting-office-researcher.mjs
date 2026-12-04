@@ -15,6 +15,7 @@ import { readFileSync, writeFileSync, appendFileSync, existsSync } from 'node:fs
 import { mirrorRead, mirrorApply } from './lib/entity-mirror.mjs';
 import { permitCreds } from './lib/permit-creds.mjs';
 import { paceCall, reportCallCost } from './lib/read-ledger.mjs';
+import { makeProfileCreateGuard } from './lib/profile-create-guard.mjs';
 
 const APP = '68dfcc5e57bbbc35387da97c';
 const FN = `https://base44.app/api/apps/${APP}/functions`;
@@ -184,12 +185,23 @@ async function researchRow(row) {
     return 'done';
   }
   if (!profile) {
-    step(label, 'no repository profile — creating one…');
-    const created = await call('staffEntityWrite', { entity: 'JurisdictionProfile', op: 'create', data: { name: row.jurisdiction_name, state: row.state, type: row.jurisdiction_type || 'city', ...(row.parent_county_name ? { parent_county: { name: row.parent_county_name } } : {}), verification_status: 'needs_verification', auto_refresh: true, notes: 'Auto-created by the office research worker; research queued on the research backlog.', activity_log: [{ id: crypto.randomUUID(), action: 'created', description: 'Created automatically by the office research worker before research ran.', user: 'system:permittingOfficeResearcher', timestamp: new Date().toISOString() }] } });
-    profile = created?.record || created?.jurisdiction || created?.data || null;
-    if (!profile?.id) return fail('profile create failed — sweep/dispatch will retry');
-    if (profileCache) profileCache.push(profile);
-    mirrorApply(`profiles-${String(row.state || '').toLowerCase()}`, profile); // write-through — every worker sees it before the next daemon sync
+    // Create guard (2026-12-04): the mirror+exact-name point read above misses
+    // variant-named rows ("Jackson" vs "Jackson Township") and rows created
+    // seconds ago by a peer — a live variant-aware check before creating.
+    step(label, 'no repository profile — live create-guard check…');
+    const found = await makeProfileCreateGuard({ call }).findExistingLive({ name: row.jurisdiction_name, state: row.state, type: row.jurisdiction_type || 'city', county: row.parent_county_name || '' }).catch(() => null);
+    if (found?.profile?.id) {
+      profile = found.profile;
+      if (profileCache) profileCache.push(profile);
+      emit({ stage: 'dedupe_guard_adopt', address: label, ok: true, detail: `live ${found.via} match ${profile.id} adopted — create suppressed` });
+    } else {
+      step(label, 'no repository profile — creating one…');
+      const created = await call('staffEntityWrite', { entity: 'JurisdictionProfile', op: 'create', data: { name: row.jurisdiction_name, state: row.state, type: row.jurisdiction_type || 'city', ...(row.parent_county_name ? { parent_county: { name: row.parent_county_name } } : {}), verification_status: 'needs_verification', auto_refresh: true, notes: 'Auto-created by the office research worker; research queued on the research backlog.', activity_log: [{ id: crypto.randomUUID(), action: 'created', description: 'Created automatically by the office research worker before research ran.', user: 'system:permittingOfficeResearcher', timestamp: new Date().toISOString() }] } });
+      profile = created?.record || created?.jurisdiction || created?.data || null;
+      if (!profile?.id) return fail('profile create failed — sweep/dispatch will retry');
+      if (profileCache) profileCache.push(profile);
+      mirrorApply(`profiles-${String(row.state || '').toLowerCase()}`, profile); // write-through — every worker sees it before the next daemon sync
+    }
   }
 
   // 3) Research via the deployed engine — refreshJurisdiction persists
