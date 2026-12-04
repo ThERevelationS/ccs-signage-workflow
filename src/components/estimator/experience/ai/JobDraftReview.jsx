@@ -20,7 +20,7 @@ export function JobDraftFields({ rows }) {
   );
 }
 
-export default function JobDraftReview({ draft, disabled, onApply }) {
+export default function JobDraftReview({ draft, disabled, onApply, disabledMessage = "Turn off Auto-save and resolve any pending builder work before applying." }) {
   const applied = useRef(false);
   const [status, setStatus] = useState("");
   return (
@@ -28,6 +28,11 @@ export default function JobDraftReview({ draft, disabled, onApply }) {
       <h3 className="font-semibold">Review the job intake draft</h3>
       <p className="text-xs text-slate-700">Check the proposed measurements before applying. This is not engineering approval.</p>
       <JobDraftFields rows={draft.preview} />
+      {!!draft.warnings?.length && (
+        <ul className="list-disc space-y-1 pl-5 text-xs text-slate-700">
+          {draft.warnings.map((warning) => <li key={warning}>{warning}</li>)}
+        </ul>
+      )}
       <button type="button" className="rounded bg-teal-800 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-900 disabled:opacity-50"
         disabled={disabled || applied.current} onClick={() => {
         if (applied.current || disabled) return;
@@ -38,7 +43,7 @@ export default function JobDraftReview({ draft, disabled, onApply }) {
         applied.current = true;
         setStatus("Draft applied to the builder. Use Save to keep these changes.");
       }}>Apply as unsaved edits</button>
-      {disabled && !applied.current && <p className="text-xs">Turn off Auto-save and resolve any pending builder work before applying.</p>}
+      {disabled && !applied.current && <p className="text-xs">{disabledMessage}</p>}
       {status && <p role="status">{status}</p>}
     </section>
   );
