@@ -24,6 +24,8 @@ import { newBuilderItemId, seedBuilderItemIds } from "@/components/estimator/bui
 import { ensureIdempotentEntityCreate, newCreationRequestKey } from "@/components/estimator/idempotentEntityCreate";
 import ModuleActionBar from "@/components/estimator/moduleShared/ModuleActionBar";
 import { useBuilderBridge } from "@/components/estimator/experience/builderBridge";
+import JobDraftReview from "@/components/estimator/experience/ai/JobDraftReview";
+import { canApplyCncDraft } from "@/components/estimator/experience/ai/adapters/cnc";
 import { useEstimatorMode } from "@/components/estimator/experience/useEstimatorMode";
 import ModuleTemplateDialog from "@/components/estimator/moduleShared/ModuleTemplateDialog";
 import { saveModuleProjectCopy } from "@/components/estimator/moduleShared/moduleProjectActions";
@@ -62,7 +64,7 @@ const heldMoney = (v) => (Number.isFinite(v) ? `$${v.toFixed(2)}` : "—");
 const heldNum = (v, digits = 1, suffix = "") => (Number.isFinite(v) ? `${v.toFixed(digits)}${suffix}` : "—");
 
 export default withStandaloneBuilderRedirect(CNCEstimator, "cnc", "CNCProject");
-function CNCEstimator({ embedded = false, embeddedProjectId = null, embeddedEstimateId = null, onClose, onSaved }) {
+function CNCEstimator({ embedded = false, embeddedProjectId = null, embeddedEstimateId = null, onClose, onSaved, jobDraft }) {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   // Embedded All-In-One context wins over standalone query parameters.
@@ -1319,6 +1321,7 @@ function CNCEstimator({ embedded = false, embeddedProjectId = null, embeddedEsti
     ],
   });
   const { isPro } = useEstimatorMode();
+  const jobDraftBlocked = isSaving || !canApplyCncDraft(project, editId);
 
   if (isLoading) return <div className="p-8">Loading...</div>;
   if (loadError) return (
@@ -1349,6 +1352,20 @@ function CNCEstimator({ embedded = false, embeddedProjectId = null, embeddedEsti
             <p className="text-slate-600">Estimate costs for CNC routing and carving jobs</p>
           </div>
         </div>
+        {jobDraft && (
+          <div className="mb-4">
+            <JobDraftReview draft={jobDraft} disabled={jobDraftBlocked}
+              disabledMessage="Apply requires a loaded draft product with no CNC items."
+              onApply={({ items }) => {
+                if (jobDraftBlocked) return false;
+                setProject((prev) => ({
+                  ...prev,
+                  items: items.map((item) => ({ ...item, builder_item_id: newBuilderItemId("cnc-item") })),
+                }));
+                setActiveTab("items");
+              }} />
+          </div>
+        )}
         {/* Pricing-availability banner — visible on every state so a blocked
             save always shows why. */}
         {allIssues.length > 0 && (
