@@ -1058,7 +1058,9 @@ function renderVerification(){
  setH('tab-verification',
  '<div class="card"><h2>Jurisdictions</h2>'
  +'<div class="bar" style="height:18px">'+seg(j.all_verified||0,'var(--green)')+seg(j.some_verified||0,'#86efac')+seg(j.none_verified||0,'var(--amber)')+seg(j.no_offices||0,'#3b4a6b')+'</div>'
- +'<div class="legend" style="margin-top:8px">'+legend.map(l=>'<span><i style="background:'+l[2]+'"></i>'+l[0]+' <b class="num" style="color:var(--txt)">'+num(l[1]||0)+'</b></span>').join('')+'</div></div>'
+ +'<div class="legend" style="margin-top:8px">'+legend.map(l=>'<span><i style="background:'+l[2]+'"></i>'+l[0]+' <b class="num" style="color:var(--txt)">'+num(l[1]||0)+'</b></span>').join('')+'</div>'
+ +(()=>{const jc=v&&v.jurisdiction_completions;if(!jc)return '';const rate=jc.per_hour||0;const gained=jc.gained_last_hour||0;
+  return '<div class="dim small" style="margin-top:6px">Completion pace: <b class="num" style="color:var(--txt)">'+rate+'</b> jurisdiction'+(rate===1?'':'s')+' fully verified per hour'+(gained?' · '+num(gained)+' finished in the last hour':'')+(rate===0&&!gained?' — measured over the trailing hour; a jurisdiction counts only when every office in it is verified':'')+'</div>';})()+'</div>'
  +funnelCard
  +'<div class="card"><h2>Research depth</h2><div class="dim small" style="margin-bottom:8px">Researchers work each jurisdiction in deeper passes until it verifies: a standard crawl, then a deep crawl, then county &amp; regional sites, then alternate official sites.</div>'
  +'<table><tr><td>Pass 1 — standard crawl</td><td class="num" style="width:90px">'+tierN(1)+'</td><td class="dim small" rowspan="4" style="vertical-align:middle">'+num(wd.exhausted||0)+' ran every pass and need a person'+(wd.next_release?'<br>Next cooldown lifts '+esc(new Date(wd.next_release).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})):'')+'</td></tr>'

@@ -69,7 +69,7 @@ Scope: the local fleet pipeline (`scripts/permit-server.mjs`, `scripts/lib/devin
 - [x] `E4-01` **[DONE ? throughput line carries verdicts/adjudicated/stale]** **[HIGH]** Consumption metrics tiles (E1-03's UI half): verdicts written, extraction accepts, stale discards, credits-per-verified estimate on Overview. If this had existed, the incident would have been a same-hour catch.
 - [ ] `E4-02` **[MED — carried]** Failed-review pipeline + app page: reason statements + user feedback field routing back to the researcher.
 - [ ] `E4-03` **[MED — carried]** Activity section cleanup: plain-language explanations (what promotions are), last-hour rollup.
-- [ ] `E4-04` **[LOW]** Jurisdiction per-hour completion rate: bubbles show XXXX/XXXX but the rate reads 0 — verify `jurisdiction_completions` snapshot tracking is feeding `/status` (the positive-steps-only counter needs >5 min span; confirm it's wired end-to-end).
+- [x] `E4-04` **[VERIFIED+FIXED 2026-12-04]** Plumbing was wired end-to-end: metrics worker snapshots `all_verified` count minutely into `.audit-work/jurisdiction-verified-history.json` (positive-steps-only, rolling 1h window, >5min span guard), `/status` forwards `jurisdiction_completions` — but the dashboard never consumed the field. The 0-rate was also genuinely correct in the stopped-fleet window (count static at 8). Dashboard now shows the measured completion pace under the jurisdictions bar with an explanation when the rate is zero.
 - [x] `E4-05` **[DONE 2026-12-03 — shipped with E1-11 in 75e77a5e9]** Credit-burn estimate tile (E1-11's UI half).
 
 ## WS-E5 — Quality retention guardrails
