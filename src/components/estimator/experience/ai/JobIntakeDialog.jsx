@@ -6,6 +6,7 @@ import { fbCall, waitForCommand } from "@/components/files/fileBridgeClient";
 import { estimatorAiErrorMessage, invokeEstimatorAiAction } from "../../aiGatewayClient";
 import { getModule } from "../../moduleRegistry";
 import { prepareFoundationDraft } from "./adapters/foundation";
+import { prepareChannelLettersDraft } from "./adapters/channelLetters";
 import { JobDraftFields } from "./JobDraftReview";
 import {
   JOB_PHOTO_TYPES, MAX_JOB_ANSWER_LENGTH, MAX_JOB_ANSWERS, MAX_JOB_PHOTOS,
@@ -38,7 +39,7 @@ async function resolveJobPhoto(photo) {
   return url;
 }
 
-const adapters = { foundation: prepareFoundationDraft };
+const adapters = { foundation: prepareFoundationDraft, channel_letters: prepareChannelLettersDraft };
 const photoKey = (row, root) => JSON.stringify([root, row.path]);
 
 function Notes({ title, items }) {
@@ -233,6 +234,7 @@ export default function JobIntakeDialog({ open, onOpenChange, estimateId, custom
                       {module && <p className="text-xs text-slate-600">{module.label}</p>}
                       <Notes title="Assumptions to verify" items={row.assumptions} />
                       {prepared?.edit && <JobDraftFields rows={prepared.preview} />}
+                      <Notes title="Installation details to verify" items={prepared?.warnings} />
                       {prepared ? <Notes title="Needs review before adding" items={prepared.issues} />
                         : <p className="text-slate-600">No intake adapter is available yet. Add this product manually if needed.</p>}
                       {decision === "added" && <p role="status">Product added. Review and save the draft in its builder.</p>}
