@@ -2,6 +2,7 @@ import { createClientFromRequest } from "npm:@base44/sdk@0.8.53";
 import { withEntityRateLimitRetry } from '../../shared/entityRateLimitRetry.ts';
 import { authenticateSignShopSession } from "../../shared/signShopSession.ts";
 import { loadAllEntityRows } from "../../shared/pagedEntityRows.ts";
+import { aggregateModuleAccuracy } from "../../shared/moduleAccuracy.mjs";
 
 const clean = (value: any) => String(value ?? "").trim();
 const num = (value: any, fallback = 0) => {
@@ -181,6 +182,45 @@ Deno.serve(async (req) => {
             issued_cost: money(-num(m?.delta) * num(m?.unit_cost)),
             note: clean(m?.note), created_by: clean(m?.created_by), created_date: clean(m?.created_date),
           })),
+      });
+    }
+
+    if (action === "module_accuracy_report") {
+      // X4-06: per-module estimated-vs-committed accuracy across every job
+      // that carries a conversion materials manifest. Reporting-only — per
+      // D3 this output never feeds AI price evidence.
+      const rows = await loadAllEntityRows({
+        entity: WorkOrder,
+        sort: "-created_date",
+        label: "Module accuracy work orders",
+      });
+      if (!Array.isArray(rows)) throw bad("Work order lookup failed.", 500);
+      const purchaseOrders = await loadAllEntityRows({
+        entity: PurchaseOrder,
+        label: "Module accuracy purchase orders",
+      });
+      if (!Array.isArray(purchaseOrders)) throw bad("Purchase order lookup failed.", 500);
+      const posByWo = new Map<string, any[]>();
+      for (const po of purchaseOrders) {
+        if (clean(po?.status) === "cancelled") continue;
+        const wo = clean(po?.work_order_id);
+        if (!wo) continue;
+        if (!posByWo.has(wo)) posByWo.set(wo, []);
+        posByWo.get(wo)!.push(po);
+      }
+      const jobs = rows
+        .filter((w: any) => w?.deleted !== true && Array.isArray(w?.materials) && w.materials.length > 0)
+        .map((w: any) => ({
+          materials: w.materials,
+          po_lines: (posByWo.get(clean(w?.id)) || []).flatMap((po: any) =>
+            (Array.isArray(po?.line_items) ? po.line_items : [])),
+        }));
+      const modules = aggregateModuleAccuracy(jobs);
+      return Response.json({
+        success: true,
+        action,
+        modules,
+        jobs_with_manifest: jobs.length,
       });
     }
 
