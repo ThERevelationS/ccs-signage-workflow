@@ -11,6 +11,7 @@ import { generateCustomerQuotePdf } from "./quotePdf";
 import { approveEstimateQuote, defaultQuoteEmailMessage, defaultQuoteEmailSubject, deliverEstimateQuote } from "./quoteDeliveryService";
 import { quoteSendEventCompletion, quoteSendEventNotes } from "./quoteCrmLoop";
 import { createCrmEvent } from "@/components/crm/crmActivityPersistence";
+import { fbCall } from "@/components/files/fileBridgeClient";
 import { loadQuoteDefaults, quoteDefaultsPayload } from "./quoteDefaults";
 import { loadAllEntityRows } from "./loadAllEntityRows";
 import { staffEntities } from "@/components/staff/staffEntities";
@@ -385,6 +386,35 @@ export default function CustomerQuotePanel({
       } catch (crmError) {
         crmEventWarning = `Email sent, but the CRM event could not be logged: ${crmError?.message || "unknown error"}`;
       }
+      // X4-03: file the exact quote PDF in the customer's server folder.
+      // The delivery archive already uploaded the bytes and hashed them, so
+      // this is a queue_upload against that same file_url — no second upload.
+      // Best-effort: customers without a linked folder skip quietly, real
+      // failures surface as a warning and never walk back the send.
+      let fileSaveWarning = "";
+      if (estimate.customer_id && deliveryResult.archive?.fileUrl) {
+        try {
+          const linksResult = await fbCall("get_customer_files", { customer_id: estimate.customer_id, limit: 1 });
+          const links = (linksResult?.data ?? linksResult)?.links || [];
+          const folder = links[0]?.link;
+          if (folder?.root_key && folder?.folder_path) {
+            const uploadResult = await fbCall("queue_upload", {
+              root_key: folder.root_key,
+              dest_dir: folder.folder_path,
+              name: attachment.filename,
+              file_url: deliveryResult.archive.fileUrl,
+              size: Number(deliveryResult.archive.sizeBytes || 0),
+              sha256: deliveryResult.archive.sha256,
+              customer_id: estimate.customer_id,
+              mode: "new",
+            });
+            const uploadPayload = uploadResult?.data ?? uploadResult;
+            if (uploadPayload?.error) throw new Error(uploadPayload.error);
+          }
+        } catch (fileError) {
+          fileSaveWarning = `Email sent, but the quote PDF could not be filed to the customer folder: ${fileError?.message || "unknown error"}`;
+        }
+      }
       if (!deliveryResult.deliveryLogWarning) setCurrentVersionDelivered(true);
       onDeliveryLogged?.(deliveryResult);
       const trackingResult = issuingNewQuote
@@ -410,7 +440,7 @@ export default function CustomerQuotePanel({
           })
         : {};
       setSendOpen(false);
-      const warnings = [deliveryResult.deliveryLogWarning, crmEventWarning, trackingResult?.warning, evidenceResult?.warning].filter(Boolean);
+      const warnings = [deliveryResult.deliveryLogWarning, crmEventWarning, fileSaveWarning, trackingResult?.warning, evidenceResult?.warning].filter(Boolean);
       window.alert(warnings.length ? `Quote emailed successfully.\n\n${warnings.join("\n")}` : "Quote emailed successfully.");
     } catch (error) {
       const detail = error?.message || "Quote could not be emailed.";
