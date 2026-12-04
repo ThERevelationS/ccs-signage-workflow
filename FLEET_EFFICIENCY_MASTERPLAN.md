@@ -74,7 +74,7 @@ Scope: the local fleet pipeline (`scripts/permit-server.mjs`, `scripts/lib/devin
 
 ## WS-E5 — Quality retention guardrails
 
-- [ ] `E5-01` **[MED]** Verdict quality sampling: periodic human-readable digest of yes-verdicts (office, role, quote, url) for Brett spot-checks. Quality retention is a program goal — it needs a feedback loop, not just a hope.
+- [x] `E5-01` **[FIRST PASS 2026-12-04]** (scripts/permitting-verdict-digest.mjs → .audit-work/verdict-digest.md): renders the last N promotions with exact evidence (office, role, quote, source URL) for spot-check. First-pass quality screen over 300 recent promotions / 320 role-verdicts: **294 strong (91.9%), 20 weak (6.3%), 6 no-evidence**. Weak class = title/nav fragments passing as quotes ("Dominic Fritz Zoning Inspector", "Zoning Commission Zoning Administrator", "Fire Departments Roads Department") — name-mentions that pass ROLE_FUNC fallback without stating responsibility. Feeds the E2-04 evidence-quality thread: the shape validator needs a title-only-fragment rejection. Follow-up: wire digest generation into the verifier pass cadence so it refreshes while the fleet runs.
 - [ ] `E5-02` **[MED]** Byte-exactness harness extension: the golden-test approach that protected the prompt restructure extended to cover meta contract (companion to E1-01).
 - [ ] `E5-03` **[LOW]** Adjudication verdict audit trail: sampled covered_elsewhere verdicts re-checked against their cited evidence quotes — confirms the adjudicator's citations are real, not hallucinated.
 
