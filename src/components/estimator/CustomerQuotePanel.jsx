@@ -9,6 +9,8 @@ import { computeEstimateProfitability, DEFAULT_MARGIN_FLOOR_PERCENT } from "./pr
 import { estimateQuoteExpiration, formatQuoteIssueDate, localDateStamp, resolveQuoteIssueMetadata } from "./quoteLifecycle";
 import { generateCustomerQuotePdf } from "./quotePdf";
 import { approveEstimateQuote, defaultQuoteEmailMessage, defaultQuoteEmailSubject, deliverEstimateQuote } from "./quoteDeliveryService";
+import { quoteSendEventCompletion, quoteSendEventNotes } from "./quoteCrmLoop";
+import { createCrmEvent } from "@/components/crm/crmActivityPersistence";
 import { loadQuoteDefaults, quoteDefaultsPayload } from "./quoteDefaults";
 import { loadAllEntityRows } from "./loadAllEntityRows";
 import { staffEntities } from "@/components/staff/staffEntities";
@@ -356,6 +358,33 @@ export default function CustomerQuotePanel({
         sessionToken,
       });
       emailWasSent = true;
+      // X4-02 CRM loop: every successful send — initial or resend — logs a
+      // completed "E-Mail: Estimate" contact event on the pipeline. Best-effort:
+      // a failure here never walks back the delivery, it surfaces as a warning.
+      let crmEventWarning = "";
+      try {
+        const actor = String(getSessionUser()?.email || getSessionUser()?.name || "").trim();
+        await createCrmEvent({
+          eventType: "E-Mail: Estimate",
+          subject: `Estimate #${estimate.estimate_number || "—"} emailed`,
+          contactName: estimate.order_contact || estimate.contact_name || "",
+          companyName: estimate.client_name || "",
+          customerId: estimate.customer_id || "",
+          opportunityId: estimate.opportunity_id || "",
+          workOrderId: estimate.work_order_id || "",
+          assignedTo: estimate.salesperson || actor,
+          notes: quoteSendEventNotes({
+            estimateNumber: estimate.estimate_number,
+            recipientEmail: recipient,
+            projectName: estimate.project_name,
+          }),
+          source: "quote_send",
+          actor,
+          ...quoteSendEventCompletion({ sentAt: deliveryResult.sentAt }),
+        });
+      } catch (crmError) {
+        crmEventWarning = `Email sent, but the CRM event could not be logged: ${crmError?.message || "unknown error"}`;
+      }
       if (!deliveryResult.deliveryLogWarning) setCurrentVersionDelivered(true);
       onDeliveryLogged?.(deliveryResult);
       const trackingResult = issuingNewQuote
@@ -381,7 +410,7 @@ export default function CustomerQuotePanel({
           })
         : {};
       setSendOpen(false);
-      const warnings = [deliveryResult.deliveryLogWarning, trackingResult?.warning, evidenceResult?.warning].filter(Boolean);
+      const warnings = [deliveryResult.deliveryLogWarning, crmEventWarning, trackingResult?.warning, evidenceResult?.warning].filter(Boolean);
       window.alert(warnings.length ? `Quote emailed successfully.\n\n${warnings.join("\n")}` : "Quote emailed successfully.");
     } catch (error) {
       const detail = error?.message || "Quote could not be emailed.";
