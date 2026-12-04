@@ -23,6 +23,8 @@ import { newBuilderItemId, seedBuilderItemIds } from "@/components/estimator/bui
 import { ensureIdempotentEntityCreate, newCreationRequestKey } from "@/components/estimator/idempotentEntityCreate";
 import ModuleActionBar from "@/components/estimator/moduleShared/ModuleActionBar";
 import { useBuilderBridge } from "@/components/estimator/experience/builderBridge";
+import JobDraftReview from "@/components/estimator/experience/ai/JobDraftReview";
+import { canApplyLaserDraft } from "@/components/estimator/experience/ai/adapters/laser";
 import { useEstimatorMode } from "@/components/estimator/experience/useEstimatorMode";
 import ModuleTemplateDialog from "@/components/estimator/moduleShared/ModuleTemplateDialog";
 import { saveModuleProjectCopy } from "@/components/estimator/moduleShared/moduleProjectActions";
@@ -73,7 +75,7 @@ const exportMoney = (v) => (Number.isFinite(v) ? "$" + v.toFixed(2) : "—");
 const exportHours = (v) => (Number.isFinite(v) ? v.toFixed(3) : "—");
 
 export default withStandaloneBuilderRedirect(LaserEstimator, "laser", "LaserProject");
-function LaserEstimator({ embedded = false, embeddedProjectId = null, embeddedEstimateId = null, onClose, onSaved }) {
+function LaserEstimator({ embedded = false, embeddedProjectId = null, embeddedEstimateId = null, onClose, onSaved, jobDraft }) {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const editId = embeddedProjectId || searchParams.get('edit') || searchParams.get('id');
@@ -1499,6 +1501,7 @@ Best regards`;
     ],
   });
   const { isPro } = useEstimatorMode();
+  const jobDraftBlocked = isSaving || !canApplyLaserDraft(project, editId);
 
   if (isLoading) {
     return (
@@ -1545,6 +1548,20 @@ Best regards`;
           </div>
         </div>
 
+        {jobDraft && (
+          <div className="mb-4">
+            <JobDraftReview draft={jobDraft} disabled={jobDraftBlocked}
+              disabledMessage="Apply requires a loaded draft product with no laser items."
+              onApply={({ items }) => {
+                if (jobDraftBlocked) return false;
+                const rows = items.map((item) => deriveLaserItem({
+                  ...item, builder_item_id: newBuilderItemId("laser-item"), engrave_area_sqin: 0,
+                }, "item_type", globalSettings));
+                setProject((prev) => ({ ...prev, items: rows }));
+                setActiveTab("items");
+              }} />
+          </div>
+        )}
         {saveError && (
           <div role="alert" className="mb-3 px-3 py-2 text-[12px] text-red-700 bg-red-50 border border-red-200 rounded">
             {saveError}
