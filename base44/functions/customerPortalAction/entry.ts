@@ -117,6 +117,9 @@ function invoicePortalView(invoice: any) {
       quantity: num(item?.quantity),
       unit_price: num(item?.unit_price),
       amount: num(item?.line_total ?? item?.amount),
+      // X4-07: pass-through permit actuals are tagged so the portal can
+      // label them as jurisdiction cost, not a CCS charge.
+      permit_fee: Array.isArray(item?.permit_fee_section_ids) && item.permit_fee_section_ids.length > 0,
     })),
     subtotal: num(invoice?.subtotal),
     tax: num(invoice?.tax_amount ?? invoice?.tax),
