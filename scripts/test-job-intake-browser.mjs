@@ -1,0 +1,148 @@
+// Runs against the real intake and preview components with all external IO stubbed.
+import assert from "node:assert/strict";
+import { createServer } from "node:http";
+import path from "node:path";
+import { build } from "esbuild";
+
+const { chromium } = await import(process.env.JOB_INTAKE_PLAYWRIGHT_PATH || "playwright-core");
+const bundle = await build({
+  stdin: { resolveDir: process.cwd(), loader: "jsx", contents: `
+    import { useState } from "react";
+    import { createRoot } from "react-dom/client";
+    import JobIntakeDialog from "./src/components/estimator/experience/ai/JobIntakeDialog.jsx";
+    import JobDraftReview from "./src/components/estimator/experience/ai/JobDraftReview.jsx";
+    window.calls = [];
+    function Fixture() {
+      const [open, setOpen] = useState(true);
+      const [draft, setDraft] = useState(null);
+      return <>
+        <button onClick={() => setOpen(true)}>Open intake</button>
+        <JobIntakeDialog open={open} onOpenChange={setOpen} estimateId="fixture" customerId="fixture-customer"
+          onApprove={async (module, proposal) => {
+            window.calls.push({ action: "add", key: module.key });
+            if (location.hash === "#conflict") throw Error("Conflicting estimate");
+            setDraft(proposal); setOpen(false);
+          }} />
+        {draft && <JobDraftReview draft={draft} onApply={(edit) => window.calls.push({ action: "apply", edit })} />}
+      </>;
+    }
+    createRoot(document.querySelector("#root")).render(<Fixture />);
+  ` },
+  bundle: true, write: false, jsx: "automatic",
+  alias: { "@": path.resolve("src") },
+  plugins: [{
+    name: "isolate-estimator-io",
+    setup(b) {
+      b.onResolve({ filter: /(?:base44Client|EmailGate|fileBridgeClient)$/ }, ({ path }) =>
+        ({ path: path.split("/").pop(), namespace: "fixture" }));
+      b.onLoad({ filter: /.*/, namespace: "fixture" }, ({ path }) => ({
+        contents: {
+          EmailGate: 'export const getSessionToken = () => "fixture-session";',
+          base44Client: `
+            export const base44 = {
+              integrations: { Core: { UploadFile: async ({file}) => {
+                window.calls.push({ action: 'upload', name: file.name });
+                return {file_url:'https://fixture.invalid/site.png'};
+              } } },
+              functions: { invoke: async (name, payload) => {
+                if (name !== 'estimatorDesignAction') throw Error('Unexpected function');
+                window.calls.push(payload);
+                return { data: { ok: true, result: payload.action === 'job_brief'
+                  ? { brief: {observations:['Wall on site'], facts:['New sign'], unknowns:['Pole height'], questions:['Pole height?']} }
+                  : {products:[
+                      {module_key:'foundation',label:'Sign footing',draft:{items:[{foundation_type:'spread_foot',length_inches:48,width_inches:48,depth_inches:36,price:42}]}},
+                      {module_key:'channel_letters',label:'Storefront letters',draft:{}},
+                    ],rejected_products:[{module_key:'phantom'}],questions_remaining:['Mounting method?']} } };
+              } }
+            };`,
+          fileBridgeClient: `
+            export async function fbCall(action) {
+              window.calls.push({ action });
+              if (action === "get_customer_files") return {
+                ok:true, links:[{link:{root_key:'server',folder_path:'linked'},files:[{ext:'jpg',name:'server.jpg',size:42,path:'linked/server.jpg'}]}]
+              };
+              if (action === "queue_fetch") return {command_id:'mock-delivery'};
+              throw Error('Unexpected FileBridge action');
+            }
+            export async function waitForCommand() {
+              return location.hash === "#restricted"
+                ? {status:'completed',result:{secure_download:true,bytes:42}}
+                : {status:'completed',result:{file_url:'https://fixture.invalid/server.jpg',bytes:42}};
+            }`,
+        }[path],
+      }));
+    },
+  }],
+});
+const server = createServer((req, res) => {
+  if (req.url === "/fixture.js") {
+    res.setHeader("Content-Type", "text/javascript");
+    return res.end(bundle.outputFiles[0].text);
+  }
+  res.setHeader("Content-Type", "text/html");
+  res.end('<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1"><div id="root"></div><script src="/fixture.js"></script>');
+});
+await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+const origin = `http://127.0.0.1:${server.address().port}`;
+let browser;
+try {
+  browser = await chromium.launch({ executablePath: process.env.JOB_INTAKE_CHROMIUM || undefined });
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.route("**/*", (route) => route.request().url().startsWith(origin) ? route.continue() : route.abort());
+  const click = (name) => page.getByRole("button", { name, exact: true }).click();
+  const actions = () => page.evaluate(() => window.calls.map(({ action }) => action));
+
+  await page.goto(origin);
+  assert.equal(await page.getByRole("button", { name: "Analyze job" }).isDisabled(), true);
+  await page.locator("input[type=file]").setInputFiles({ name: "site.png", mimeType: "image/png", buffer: Buffer.from("mock photo") });
+  await click("Browse FileBridge photos");
+  await click("server.jpg (linked)");
+  await click("Analyze job");
+  await page.getByLabel("Pole height?", { exact: true }).fill("20 feet");
+  await click("Draft product plan");
+  await page.getByLabel("Mounting method?", { exact: true }).fill("Ground mount");
+  await click("Revise plan with answers");
+  const footing = page.locator("article").filter({ hasText: "Sign footing" });
+  await footing.getByText("Quantity").waitFor();
+  assert.equal(await page.locator("article").filter({ hasText: "Storefront letters" }).getByRole("button", { name: "Approve and open builder" }).isDisabled(), true);
+  await page.getByText("phantom: unknown module").waitFor();
+  const calls = await page.evaluate(() => window.calls);
+  assert.deepEqual(calls.map(({ action }) => action), ["get_customer_files", "upload", "queue_fetch", "job_brief", "job_plan", "job_plan"]);
+  assert.deepEqual(calls[3].file_urls, ["https://fixture.invalid/site.png", "https://fixture.invalid/server.jpg"]);
+  assert.equal(calls[3].estimate_id, "fixture");
+  assert.equal(calls[3].session_token, "fixture-session");
+  assert.deepEqual(calls[5].input.answers.map(({ answer }) => answer), ["20 feet", "Ground mount"]);
+  assert.equal(calls[5].file_urls, undefined);
+  await footing.getByRole("button", { name: "Approve and open builder" }).click();
+  await page.getByRole("heading", { name: "Review the job intake draft" }).waitFor();
+  assert.equal((await actions()).at(-1), "add");
+  await click("Apply as unsaved edits");
+  await page.getByText("Draft applied to the builder.", { exact: false }).waitFor();
+  assert.equal(await page.getByRole("button", { name: "Apply as unsaved edits" }).isDisabled(), true);
+  await click("Open intake");
+  await page.getByText("Product added.", { exact: false }).waitFor();
+  assert.deepEqual((await actions()).slice(-2), ["add", "apply"]);
+
+  await page.goto(`${origin}/?case=restricted#restricted`);
+  await click("Browse FileBridge photos");
+  await click("server.jpg (linked)");
+  await click("Analyze job");
+  await page.getByRole("alert").filter({ hasText: "restricted and cannot be sent" }).waitFor();
+  assert.deepEqual(await actions(), ["get_customer_files", "queue_fetch"]);
+
+  await page.goto(`${origin}/?case=conflict#conflict`);
+  await page.getByLabel("Job description").fill("Customer request");
+  await click("Analyze job");
+  await click("Draft product plan");
+  await footing.getByRole("button", { name: "Approve and open builder" }).click();
+  await footing.getByRole("alert").filter({ hasText: "Resume Product Add" }).waitFor();
+  assert.equal(await footing.getByRole("button", { name: "Approve and open builder" }).count(), 0);
+  assert.deepEqual(await actions(), ["job_brief", "job_plan", "add"]);
+  assert.deepEqual(errors, []);
+  console.log("PASS mocked mobile intake, Foundation review, restricted photo refusal, and add recovery.");
+} finally {
+  await browser?.close();
+  server.close();
+}
