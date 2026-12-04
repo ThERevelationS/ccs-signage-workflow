@@ -36,6 +36,7 @@ import FoundationSectionBanner from "@/components/estimator/foundation/Foundatio
 import AiEngineeringAssistant from "@/components/estimator/foundation/AiEngineeringAssistant";
 import FoundationPhotoIntake from "@/components/estimator/foundation/FoundationPhotoIntake";
 import FoundationAiIntake from "@/components/estimator/foundation/FoundationAiIntake";
+import JobDraftReview from "@/components/estimator/experience/ai/JobDraftReview";
 import Foundation3DPreview from "@/components/estimator/foundation/Foundation3DPreview";
 import FoundationTemplateDialog from "@/components/estimator/foundation/FoundationTemplateDialog";
 import FoundationSyncConflictDialog, { FoundationSyncRetryAction, useFoundationBuilderSyncRetry, useFoundationSyncConflict } from "@/components/estimator/foundation/FoundationSyncConflictDialog";
@@ -110,7 +111,7 @@ const TAB_CLASS =
   "gap-1.5 text-[12px] data-[state=active]:bg-red-600 data-[state=active]:text-white rounded-sm";
 
 export default withStandaloneBuilderRedirect(FoundationEstimator, "foundation", "FoundationProject");
-function FoundationEstimator({ embedded = false, embeddedProjectId, embeddedEstimateId, onClose, onSaved }) {
+function FoundationEstimator({ embedded = false, embeddedProjectId, embeddedEstimateId, onClose, onSaved, jobDraft }) {
   const params = new URLSearchParams(window.location.search);
   const id = embeddedProjectId || params.get("id") || params.get("edit");
   const estimateId = embeddedEstimateId || params.get("estimateId");
@@ -1737,6 +1738,8 @@ function FoundationEstimator({ embedded = false, embeddedProjectId, embeddedEsti
               </TabsList>
 
               <TabsContent value="foundations" className="space-y-3">
+                {jobDraft && <JobDraftReview draft={jobDraft} onApply={applyAiProposal}
+                  disabled={autoSave || saving || dirty || recoveryRequired || !saveContext.loaded || draftSessionRef.current.pending} />}
                 <AiEngineeringAssistant project={project} onResult={patch} />
                 <FoundationPhotoIntake project={project} onChange={patch} />
                 <FoundationAiIntake key={saveContext.sourceId} project={project} catalog={catalog} onApply={applyAiProposal} openRequest={aiOpenRequest} />
