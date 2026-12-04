@@ -7,6 +7,8 @@ import { canApplyPaintingDraft, preparePaintingDraft } from "../src/components/e
 import { calculatePaintingItem } from "../src/components/estimator/paint/paintCalc.js";
 import { canApplyCncDraft, prepareCncDraft } from "../src/components/estimator/experience/ai/adapters/cnc.js";
 import { calcCncPricing } from "../src/components/estimator/cnc/cncPricingAvailability.js";
+import { canApplyLaserDraft, prepareLaserDraft } from "../src/components/estimator/experience/ai/adapters/laser.js";
+import { deriveLaserItem } from "../src/components/estimator/laser/laserItemDerivation.js";
 import { build } from "esbuild";
 
 const { outputFiles } = await build({
@@ -29,6 +31,33 @@ const panel = {
 
 const cncPanel = { item_type: "panel", perimeter_only: true, length: 24, width: 12,
   quantity: 2, material_type: "plywood", material_thickness: "3/4" };
+
+const laserPanel = { ...cncPanel, material_type: "acrylic", material_thickness: "1/4" };
+
+test("Laser passes measured geometry to the existing deriver, not AI-supplied machine inputs", () => {
+  const result = prepareLaserDraft({ items: [{ ...laserPanel, cut_speed_ipm: 999, engrave_area_sqin: 20, total_cut_length_inches: 42 }] });
+  assert.deepEqual(result.issues, []);
+  const [item] = result.edit.items;
+  assert.deepEqual(item, { item_type: "panel", description: "", length: 24, width: 12,
+    quantity: 2, material_type: "Acrylic", material_thickness: "1/4" });
+  const derived = deriveLaserItem({ ...item, engrave_area_sqin: 0 }, "item_type", { cut_speed_1_4: 6, acrylic_cut_multiplier: 2 });
+  assert.equal(derived.total_cut_length_inches, 144);
+  assert.equal(derived.cut_speed_ipm, 12);
+  assert.equal(derived.engrave_area_sqin, 0);
+  assert.ok(result.preview[0].fields.every(({ safeDefault }) => safeDefault === false));
+});
+
+test("Laser rejects unsupported operations, material and thickness, and protects existing drafts", () => {
+  for (const patch of [{ perimeter_only: false }, { item_type: "engrave_and_cut" }, { width: true },
+    { quantity: 0 }, { material_type: "PVC" }, { material_thickness: "1" }]) {
+    assert.equal(prepareLaserDraft({ items: [laserPanel, { ...laserPanel, ...patch }] }).edit, null);
+  }
+  const blank = { id: "laser", status: "draft", items: [] };
+  assert.equal(canApplyLaserDraft(blank, "laser"), true);
+  assert.equal(canApplyLaserDraft(blank, "other"), false);
+  assert.equal(canApplyLaserDraft({ ...blank, items: [laserPanel] }, "laser"), false);
+  assert.equal(canApplyLaserDraft({ ...blank, status: "calculated" }, "laser"), false);
+});
 
 test("CNC ignores fabricated fabrication settings and holds pricing until a cut speed is supplied", () => {
   const result = prepareCncDraft({ items: [{ ...cncPanel, cut_speed_ipm: 50, workholding_method: "spoof", machine_cost: 20 }] });
