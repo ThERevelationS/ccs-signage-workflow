@@ -34,7 +34,7 @@ import { paceCall, reportCallCost } from './lib/read-ledger.mjs';
 import { waitWhilePaused, heartbeat } from './lib/server-control.mjs';
 import { buildIdentityIndex, withUnionResearch } from './lib/profile-identity.mjs';
 import { readCooldowns, tierExhausted, tiersDone, RESEARCH_GEN, claim, releaseClaim } from './lib/research-claims.mjs';
-import { cleanOfficeName, isGenericOfficeName, isNonPermitOfficeName, isPlaceholderOffice } from './lib/office-name-clean.mjs';
+import { cleanOfficeName, isGenericOfficeName, isNonPermitOfficeName, isPlaceholderOffice, isConcatenatedOfficeName } from './lib/office-name-clean.mjs';
 import { appendCandidates, verdictMap, pendingCandidates, candHash, vkey, resolveJudged } from './lib/promote-judge.mjs';
 import { addBoostOnce } from './lib/research-boost.mjs';
 import { buildResolutionPatch, validateResolutionPatch } from './lib/needs-review-adjudication.mjs';
@@ -317,9 +317,10 @@ export function strictRoleEvidence(role, entry, officeName, locName, profile) {
   }
   if (!kwOk) gaps.push(`${role}:role_keyword_missing`);
   const cname = cleanOfficeName(officeName).clean;
-  if (isNonPermitOfficeName(officeName)) {
-    // Wrong-body junk (nav glue that names a real non-permit body) can never
-    // absorb permitting evidence — no rename path exists for it.
+  if (isNonPermitOfficeName(officeName) || isConcatenatedOfficeName(officeName, locName)) {
+    // Wrong-body junk (nav glue that names a real non-permit body, or a
+    // fabricated concatenation composite) can never absorb permitting
+    // evidence — no rename path exists for it.
     gaps.push(`${role}:office_name_junk`);
   } else if (!cname || isGenericOfficeName(cname) || isPlaceholderOffice(officeName, locName)) {
     // Stub/placeholder records ("Sign permit issuer", "X County Zoning
@@ -333,7 +334,7 @@ export function strictRoleEvidence(role, entry, officeName, locName, profile) {
     // scope, judge yes, live re-fetch) applies unchanged.
     const rawProvider = clean(entry?.office_name || entry?.label);
     const provider = cleanOfficeName(rawProvider).clean;
-    const providerSolid = provider && !isGenericOfficeName(provider) && !isPlaceholderOffice(provider, locName) && !isNonPermitOfficeName(rawProvider);
+    const providerSolid = provider && !isGenericOfficeName(provider) && !isPlaceholderOffice(provider, locName) && !isNonPermitOfficeName(rawProvider) && !isConcatenatedOfficeName(rawProvider, locName);
     if (!providerSolid) gaps.push(`${role}:office_name_junk`);
     // No token-binding check here — unlike the named-office path there is no
     // fixed record identity to bind against (the rename IS the design), the

@@ -115,6 +115,38 @@ export function isNonPermitOfficeName(name) {
   return NON_PERMIT_RE.test(clean) && !PERMIT_TOKEN_RE.test(clean);
 }
 
+// ── Concatenation artifacts ──────────────────────────────────────────────
+// Extraction glue: a non-permitting division/entity name fused onto the
+// front of a permitting body — measured in production research at scale:
+//   "Pond Management Commercial Building Department"  (19 jurisdictions)
+//   "Park District Planning Commission"               (26)
+//   "Storm Water Management Planning Commission"      (10)
+//   "Cemetery News Zoning Inspector"                  (12)
+//   "Recreation Commission Planning Commission"        (5)
+// No such office exists — the composite is fabricated, so it can never be
+// verified against reality. Distinct from isNonPermitOfficeName: that
+// retires REAL bodies outside permitting scope; this retires names that are
+// not offices at all. Detection shape: starts with a non-permitting division
+// starter, then a permitting anchor appears later in the name. The locality
+// strip first is what protects real place names — "Brook Park Building
+// Department" in Brook Park reduces to "Building Department", no starter.
+const CONCAT_STARTER_RE = /^(pond|stormwater|storm\s+water|cemetery|recreation|trash|refuse|mosquito|swimming|golf|arena|sledding|concessions?|park\s+(district|board|rentals)|parks\s+(district|board)|water\s+(treatment|billing)|utility\s+billing|sanitation)\b/i;
+const CONCAT_ANCHOR_RE = /\b(commission|department|dept|board|authority|office|division|inspector|zoning|building|planning|permits?|electrical|historic|clerk)\b/i;
+export function isConcatenatedOfficeName(name, locName) {
+  const { clean } = cleanOfficeName(name);
+  if (!clean) return false;
+  let words = clean.split(' ');
+  if (locName) {
+    const locWords = new Set(norm(locName).split(' ').filter((w) => w && !/^(city|village|township|of|the)$/i.test(w)));
+    while (words.length && (locWords.has(words[0].toLowerCase()) || /^(city|village|township|of|the)$/i.test(words[0]))) words = words.slice(1);
+  }
+  const rest = words.join(' ');
+  const starter = rest.match(CONCAT_STARTER_RE);
+  if (!starter) return false;
+  const tail = rest.slice(starter[0].length);
+  return CONCAT_ANCHOR_RE.test(tail);
+}
+
 // ── Merge receivers ──────────────────────────────────────────────────────
 // A placeholder may only merge into an office whose name actually matches
 // the role it would absorb — a clerk or police dept can never carry

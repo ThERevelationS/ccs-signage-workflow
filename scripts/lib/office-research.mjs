@@ -8,7 +8,7 @@
 import { paceHost } from './host-pace.mjs';
 import { scoreProofTarget } from './proof-target.mjs';
 import { quoteShapeScore } from './evidence-shape.mjs';
-import { cleanOfficeName } from './office-name-clean.mjs';
+import { cleanOfficeName, isConcatenatedOfficeName } from './office-name-clean.mjs';
 
 export const UA = { 'User-Agent': 'ccs-signage-office-research/1.0 (municipal permitting contact research)' };
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -294,6 +294,13 @@ export function extract(pages, wanted = null, opts = {}) {
           // nav glue before it can poison the record ("Engineer Engineer",
           // "Building Dept FAQ Building Department").
           .map((o) => cleanOfficeName(o).clean || o)
+          // Concatenation composites ("Pond Management Commercial Building
+          // Department") are fabrication, not offices — drop them at source
+          // so they never enter research, consume judge rounds, or reach a
+          // wizard. The starter vocabulary deliberately excludes bare 'park'
+          // so place names (Park Hills KY, Terrace Park OH) stay intact even
+          // without locality context at this layer.
+          .filter((o) => !isConcatenatedOfficeName(o))
           .filter((o) => o.length > 8 && o.length < 120);
         const office = offices.find((o) => rule.office.test(o)) || offices[0] || null;
         const score = hit + (office ? (rule.office.test(office) ? 2 : 1) : 0);
