@@ -3,6 +3,8 @@ import test from "node:test";
 import { prepareFoundationDraft } from "../src/components/estimator/experience/ai/adapters/foundation.js";
 import { prepareChannelLettersDraft } from "../src/components/estimator/experience/ai/adapters/channelLetters.js";
 import { canApplyVinylDraft, prepareVinylDraft } from "../src/components/estimator/experience/ai/adapters/vinyl.js";
+import { canApplyPaintingDraft, preparePaintingDraft } from "../src/components/estimator/experience/ai/adapters/painting.js";
+import { calculatePaintingItem } from "../src/components/estimator/paint/paintCalc.js";
 import { build } from "esbuild";
 
 const { outputFiles } = await build({
@@ -17,6 +19,33 @@ const serviceItem = {
   sign_type: "monument_sign", size: "cab_small", qty: 1,
   installation_height_feet: 0, actions: ["clean", "reseal"],
 };
+
+const panel = {
+  item_type: "panel", length: 48, width: 24, thickness: "1/2",
+  quantity: 2, paint_sides: "both_sides", paint_colors: ["Blue"],
+};
+
+test("Painting maps confirmed panel geometry into the existing face-and-edge calculation", () => {
+  const result = preparePaintingDraft({ items: [{ ...panel, paint_cost: 900, paint_mask_sqft: 100, builder_item_id: "spoof" }] });
+  assert.deepEqual(result.issues, []);
+  const [item] = result.edit.items;
+  assert.deepEqual(item, { ...panel, description: "" });
+  assert.equal(calculatePaintingItem(item).paintable_sqft, 16.5);
+  assert.ok(result.preview[0].fields.every(({ safeDefault }) => safeDefault === false));
+});
+
+test("Painting requires supported panel scope and cannot overwrite existing work", () => {
+  for (const patch of [{ item_type: "lettering" }, { length: true }, { width: 0 },
+    { thickness: "0.49" }, { quantity: 2.5 }, { paint_sides: undefined },
+    { paint_colors: ["Blue", "White"] }, { paint_colors: ["TBD"] }]) {
+    assert.equal(preparePaintingDraft({ items: [panel, { ...panel, ...patch }] }).edit, null);
+  }
+  const blank = { id: "panel", status: "draft", items: [] };
+  assert.equal(canApplyPaintingDraft(blank, "panel"), true);
+  assert.equal(canApplyPaintingDraft(blank, "stale"), false);
+  assert.equal(canApplyPaintingDraft({ ...blank, items: [panel] }, "panel"), false);
+  assert.equal(canApplyPaintingDraft({ ...blank, status: "calculated" }, "panel"), false);
+});
 const maintenance = (row) => prepareMaintenanceDraft({ install_environment: "exterior", items: [row] });
 
 test("Maintenance maps measured scope without accepting AI pricing, materials or defaults", () => {
