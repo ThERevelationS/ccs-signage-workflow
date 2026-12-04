@@ -30,6 +30,8 @@ import { preflightBuilderSourceMutation, updateBuilderSourceProject } from "@/co
 import { ensureIdempotentEntityCreate, newCreationRequestKey } from "@/components/estimator/idempotentEntityCreate";
 import ModuleActionBar from "@/components/estimator/moduleShared/ModuleActionBar";
 import { useBuilderBridge } from "@/components/estimator/experience/builderBridge";
+import JobDraftReview from "@/components/estimator/experience/ai/JobDraftReview";
+import { canApplyMaintenanceDraft } from "@/components/estimator/experience/ai/adapters/maintenance";
 import { useEstimatorMode } from "@/components/estimator/experience/useEstimatorMode";
 import ModuleTemplateDialog from "@/components/estimator/moduleShared/ModuleTemplateDialog";
 import { saveModuleProjectCopy } from "@/components/estimator/moduleShared/moduleProjectActions";
@@ -68,7 +70,7 @@ const blankProject = () => ({
 });
 
 export default withStandaloneBuilderRedirect(MaintenanceEstimator, "maintenance", "MaintenanceProject");
-function MaintenanceEstimator({ embedded = false, embeddedProjectId = null, embeddedEstimateId = null, onClose, onSaved }) {
+function MaintenanceEstimator({ embedded = false, embeddedProjectId = null, embeddedEstimateId = null, onClose, onSaved, jobDraft }) {
   const [searchParams] = useSearchParams();
   const editId = embeddedProjectId || searchParams.get("edit") || searchParams.get("id");
   const estimateId = embeddedEstimateId || searchParams.get("estimateId");
@@ -382,6 +384,7 @@ function MaintenanceEstimator({ embedded = false, embeddedProjectId = null, embe
     ],
   });
   const { isPro } = useEstimatorMode();
+  const jobDraftBlocked = saving || !canApplyMaintenanceDraft(project, editId);
 
   if (loading) {
     return (
@@ -426,6 +429,19 @@ function MaintenanceEstimator({ embedded = false, embeddedProjectId = null, embe
           </div>
         </div>
 
+        {jobDraft && (
+          <div className="mb-4">
+            <JobDraftReview draft={jobDraft} disabled={jobDraftBlocked}
+              disabledMessage="Apply requires a loaded draft product with no service items."
+              onApply={({ install_environment, items }) => {
+                if (jobDraftBlocked) return false;
+                updateProject({ install_environment, items: items.map((item) => ({
+                  ...item, materials: defaultMaterialsForItem(item, inventory),
+                })) });
+                setActiveTab("items");
+              }} />
+          </div>
+        )}
         {pricingBlocked && (
           <div id="maintenance-pricing-issues" role="status" className="mb-4 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
             <div className="font-semibold">Pricing unavailable — save is paused</div>
