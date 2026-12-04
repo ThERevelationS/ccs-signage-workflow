@@ -9,6 +9,9 @@ import { countJsonlLines } from './bounded-files.mjs';
 import { getMirror, mirrorGet } from './entity-mirror.mjs';
 import { loadOfficeState } from './verify-office-state.mjs';
 import { buildReviewQueue } from './review-queue.mjs';
+import { createTail } from './event-tail.mjs';
+import { createThroughputState, reduceThroughputEvent, pruneThroughputState, measureThroughput } from './throughput-probe.mjs';
+import { SCALE_TYPES } from './orchestrator.mjs';
 
 const execFile = promisify(execFileCb);
 
@@ -224,6 +227,12 @@ if (parentPort) {
   const state = { signatures: {}, refreshAt: 0, localityRows: [], reviewQueueAt: 0, profileLookup: { signature: '', byId: new Map() }, metrics: { at: 0, coverageCounts: {}, auditCoverage: { done: 0, total: 0 }, heartbeats: {}, sessionHeartbeats: [], rssByPid: [], processes: [], processTotals: {}, processesAt: 0, tailEvents: [], aiAuditReverts: [], pendingResearchBoost: 0, pipelineDemand: null, reviewQueue: null } };
   let previousProcessCpu = new Map();
   let researchRateCache = { at: 0, signature: '', value: null };
+  // E2-05 measured-throughput probe: incremental events consumer, per-unit
+  // by construction. State persists so a worker restart keeps the window.
+  const readThroughputTail = createTail(eventsFile, path.join(auditDir, 'throughput-tail-cursor.json'));
+  const throughputStateFile = path.join(auditDir, 'throughput-probe-state.json');
+  let throughputState = readJson(throughputStateFile, null) || createThroughputState();
+  let throughputSavedAt = 0;
   let running = false;
 
   async function refresh() {
@@ -457,6 +466,19 @@ if (parentPort) {
       }
       metrics.at = Date.now();
       state.metrics = metrics;
+      try {
+        for (const e of readThroughputTail()) reduceThroughputEvent(throughputState, e);
+        const nowMs = Date.now();
+        pruneThroughputState(throughputState, nowMs);
+        metrics.throughputMeasured = measureThroughput(throughputState, {
+          now: nowMs,
+          defaults: Object.fromEntries(Object.entries(SCALE_TYPES).map(([k, v]) => [k, v.throughputPerHour])),
+        });
+        if (nowMs - throughputSavedAt > 30000) {
+          throughputSavedAt = nowMs;
+          writeFileSync(throughputStateFile, JSON.stringify(throughputState));
+        }
+      } catch {}
       parentPort.postMessage(metrics);
     } catch (error) {
       parentPort.postMessage({ ...state.metrics, at: Date.now(), error: String(error?.message || error) });

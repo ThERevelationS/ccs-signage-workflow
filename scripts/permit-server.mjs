@@ -1037,11 +1037,26 @@ function updateOrchestrator({ now, mem, reserve, budget, fleetRss, devinRss, dev
       adjudicate_queue: probes.adjudicate_queue,
       other_audit_queue: probes.other_audit_queue,
     },
-    // Outcome counts are fleet-wide events, not per-process completion
-    // rates; dividing a rate earned by dozens of pre-restart researchers by
-    // today's smaller fleet overestimates throughput and starves research.
-    // Use the conservative defaults until per-unit latency is instrumented.
-    throughput: {},
+    // E2-05 measured throughput: the metrics worker's probe is per-unit by
+    // construction (outcomes attributed to the emitting unit ÷ unit-hours
+    // actually observed), so fleet resizes inside the window cannot skew it —
+    // the failure mode that kept this {} before. Rates are blended toward the
+    // static defaults when observations are sparse and clamped to [0.25×, 4×]
+    // the default; lanes without enough observation simply fall back to the
+    // SCALE_TYPES defaults inside throughputFor. verify stays unmeasured
+    // (scan counts are cheap re-checks, not drain units — see throughput-probe).
+    // A stale metrics worker (5min) drops all feedback rather than scaling on
+    // fossil rates.
+    throughput: (() => {
+      const fresh = backgroundMetrics.at && now - backgroundMetrics.at < 5 * 60 * 1000;
+      if (!fresh) return {};
+      const tm = backgroundMetrics.throughputMeasured || {};
+      const out = {};
+      for (const lane of ['research', 'extract', 'audit']) {
+        if (Number.isFinite(tm[lane]?.rate) && tm[lane].rate > 0) out[lane] = tm[lane].rate;
+      }
+      return out;
+    })(),
     memory: {
       availableBytes: mem.availableBytes,
       reserveBytes: reserve,
