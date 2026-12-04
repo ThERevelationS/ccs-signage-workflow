@@ -6,6 +6,11 @@ import { getSessionToken } from "@/components/auth/EmailGate";
 import { generateDocNumber } from "@/functions/generateDocNumber";
 import AioEstimateHeader from "@/components/estimator/aio/AioEstimateHeader";
 import CustomerContextPanel from "@/components/estimator/workspace/CustomerContextPanel";
+import EstimatingRequestBrief from "@/components/estimator/workspace/EstimatingRequestBrief";
+import { computeEstimateFollowUpDate } from "@/components/estimator/quoteCrmLoop";
+import { normalizeFollowupRules } from "@/components/comms/followupModel";
+import { loadSingleGlobalSetting } from "@/components/shared/globalSettingsPersistence";
+import { GlobalSettings } from "@/api/gatedEntities";
 import AioStepRail from "@/components/estimator/aio/AioStepRail";
 import AddProductGrid from "@/components/estimator/aio/AddProductGrid";
 import { addKitToEstimate } from "@/components/estimator/products/kitService";
@@ -988,10 +993,24 @@ export default function EstimateDetail() {
 
     const { id: _id, created_date: _created_date, updated_date: _updated_date, created_by_id: _created_by_id, created_by: _created_by, estimate_number: _estimate_number, ...data } = estimate;
     const internalCost = acceptedInternalEstimateCost(estimate.line_items || []);
+    // X4-02: the first send schedules the sales follow-up — quote issue date
+    // plus the first-nudge cadence from Settings (followupAutomationRules,
+    // default +3 days). Fail-soft: no rules row just means the default.
+    let followUpDate = "";
+    try {
+      const rulesRecord = await loadSingleGlobalSetting({
+        entity: GlobalSettings,
+        settingKey: "followupAutomationRules",
+        label: "Follow-up rules",
+      });
+      followUpDate = computeEstimateFollowUpDate(expectedMetadata.quote_issue_date, normalizeFollowupRules(rulesRecord?.setting_value).quote1);
+    } catch { /* default below */ }
+    if (!followUpDate) followUpDate = computeEstimateFollowUpDate(expectedMetadata.quote_issue_date, 3);
     const persistedData = {
       ...data,
       status: "sent",
       ...expectedMetadata,
+      ...(followUpDate ? { follow_up_date: followUpDate } : {}),
       edit_reason: "",
       total_cost: internalCost,
       quote_total: pricing.quoteTotal,
@@ -1723,6 +1742,9 @@ export default function EstimateDetail() {
             </div>
           )}
 
+          {step === 1 && estimate.estimating_request_id && (
+            <EstimatingRequestBrief estimatingRequestId={estimate.estimating_request_id} estimateId={estimate.id} />
+          )}
           {step === 1 && <EstimateHeaderForm estimate={estimate} onChange={patch} readOnly={readOnly} />}
           {step === 1 && <div className="mt-3"><EstimateNotesTimeline estimate={estimate} onChange={patch} readOnly={readOnly} /></div>}
 
