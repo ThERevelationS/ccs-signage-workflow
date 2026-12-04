@@ -22,6 +22,7 @@ import {
   ArrowUp,
   ArrowUpDown,
   BarChart3,
+  ChevronDown,
   ChevronRight,
   Clock,
   Loader2,
@@ -35,6 +36,89 @@ const usd = (n) => {
   return `${v < 0 ? "-" : ""}$${Math.abs(v).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 };
 const hrs = (n) => `${Number(n || 0).toFixed(1)}h`;
+
+// X4-06: per-module estimate-accuracy report. Committed PO cost attributes
+// back to modules through inventory links in the conversion manifest; spend
+// the estimate never planned shows as its own explicit bucket. Reporting-only
+// — per program decision D3 this never feeds AI price evidence. Labor stays
+// in the job rollup above because labor segments are not module-attributed.
+function ModuleAccuracyReport({ sessionToken }) {
+  const [open, setOpen] = useState(false);
+  const [rows, setRows] = useState(null);
+  const [jobsCount, setJobsCount] = useState(0);
+  const [loading, setLoading] = useState(false);
+  useEffect(() => {
+    if (!open || rows !== null) return;
+    let cancelled = false;
+    setLoading(true);
+    invokeAction(sessionToken, { action: "module_accuracy_report" })
+      .then((data) => {
+        if (cancelled) return;
+        setRows(Array.isArray(data?.modules) ? data.modules : []);
+        setJobsCount(Number(data?.jobs_with_manifest) || 0);
+      })
+      .catch(() => { if (!cancelled) setRows([]); })
+      .finally(() => { if (!cancelled) setLoading(false); });
+    return () => { cancelled = true; };
+  }, [open, rows, sessionToken]);
+  const label = (key) => key === "__unplanned__" ? "Unplanned purchases" : key === "unknown" ? "No module key" : key;
+  return (
+    <div className="mt-4 rounded-2xl border border-slate-200 dark:border-slate-700">
+      <button type="button" onClick={() => setOpen((v) => !v)} className="flex w-full items-center gap-2 px-4 py-3 text-sm font-semibold text-slate-700 dark:text-slate-200">
+        {open ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
+        Estimate accuracy by module
+        <span className="text-xs font-normal text-slate-400">estimated materials vs committed POs across converted jobs</span>
+      </button>
+      {open && (
+        <div className="border-t border-slate-100 px-4 py-3 dark:border-slate-800">
+          {loading && <p className="text-xs text-slate-400">Loading…</p>}
+          {!loading && rows !== null && rows.length === 0 && (
+            <p className="text-xs text-slate-400">No converted jobs with a materials manifest yet.</p>
+          )}
+          {!loading && rows !== null && rows.length > 0 && (
+            <>
+              <table className="w-full text-xs">
+                <thead>
+                  <tr className="text-left text-slate-400">
+                    <th className="py-1 pr-3 font-medium">Module</th>
+                    <th className="py-1 pr-3 font-medium text-right">Jobs</th>
+                    <th className="py-1 pr-3 font-medium text-right">Estimated</th>
+                    <th className="py-1 pr-3 font-medium text-right">Committed</th>
+                    <th className="py-1 pr-3 font-medium text-right">Variance</th>
+                    <th className="py-1 font-medium text-right">Accuracy</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((r) => (
+                    <tr key={r.module_key} className="border-t border-slate-50 dark:border-slate-800">
+                      <td className="py-1.5 pr-3 font-medium text-slate-600 dark:text-slate-300">{label(r.module_key)}</td>
+                      <td className="py-1.5 pr-3 text-right">{r.jobs}</td>
+                      <td className="py-1.5 pr-3 text-right">{usd(r.estimated_cost)}</td>
+                      <td className="py-1.5 pr-3 text-right">{usd(r.committed_cost)}</td>
+                      <td className={`py-1.5 pr-3 text-right ${r.variance > 0 ? "text-red-600" : r.variance < 0 ? "text-emerald-600" : ""}`}>
+                        {r.variance > 0 ? "+" : ""}{usd(r.variance)}{r.variance_pct !== null ? ` (${r.variance_pct > 0 ? "+" : ""}${r.variance_pct}%)` : ""}
+                      </td>
+                      <td className="py-1.5 text-right">
+                        {r.accuracy_pct === null ? <span className="text-slate-300">—</span> : (
+                          <span className={`inline-block rounded-full px-2 py-0.5 font-semibold ${r.accuracy_pct >= 90 ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300" : r.accuracy_pct >= 70 ? "bg-amber-100 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300" : "bg-red-100 text-red-700 dark:bg-red-950/50 dark:text-red-300"}`}>
+                            {r.accuracy_pct}%
+                          </span>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <p className="mt-2 text-[11px] text-slate-400">
+                Based on {jobsCount} job{jobsCount === 1 ? "" : "s"} with a conversion materials manifest. Committed cost splits across modules in proportion to planned quantities when several modules share an item. Labor is excluded — labor segments are not module-attributed. Reporting-only; never used as AI price evidence.
+              </p>
+            </>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
 
 const invokeAction = async (sessionToken, body) => {
   const r = await base44.functions.invoke("jobCostingAction", { session_token: sessionToken, ...body });
@@ -411,6 +495,8 @@ export default function JobCosting() {
       <p className="mt-2 text-xs text-slate-400">
         Margin = contract value (estimate + approved/applied change orders) minus committed purchase orders. Labor shows tracked hours; labor cost rates are not yet applied.
       </p>
+
+      <ModuleAccuracyReport sessionToken={sessionToken} />
 
       {openId && <JobDetail sessionToken={sessionToken} workOrderId={openId} onClose={() => setOpenId("")} />}
     </div>
