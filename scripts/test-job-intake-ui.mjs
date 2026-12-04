@@ -5,6 +5,8 @@ import { prepareChannelLettersDraft } from "../src/components/estimator/experien
 import { canApplyVinylDraft, prepareVinylDraft } from "../src/components/estimator/experience/ai/adapters/vinyl.js";
 import { canApplyPaintingDraft, preparePaintingDraft } from "../src/components/estimator/experience/ai/adapters/painting.js";
 import { calculatePaintingItem } from "../src/components/estimator/paint/paintCalc.js";
+import { canApplyCncDraft, prepareCncDraft } from "../src/components/estimator/experience/ai/adapters/cnc.js";
+import { calcCncPricing } from "../src/components/estimator/cnc/cncPricingAvailability.js";
 import { build } from "esbuild";
 
 const { outputFiles } = await build({
@@ -24,6 +26,33 @@ const panel = {
   item_type: "panel", length: 48, width: 24, thickness: "1/2",
   quantity: 2, paint_sides: "both_sides", paint_colors: ["Blue"],
 };
+
+const cncPanel = { item_type: "panel", perimeter_only: true, length: 24, width: 12,
+  quantity: 2, material_type: "plywood", material_thickness: "3/4" };
+
+test("CNC ignores fabricated fabrication settings and holds pricing until a cut speed is supplied", () => {
+  const result = prepareCncDraft({ items: [{ ...cncPanel, cut_speed_ipm: 50, workholding_method: "spoof", machine_cost: 20 }] });
+  assert.deepEqual(result.issues, []);
+  const [item] = result.edit.items;
+  assert.deepEqual(item, { item_type: "panel", length: 24, width: 12, quantity: 2,
+    material_type: "Plywood", material_thickness: "3/4", description: "" });
+  const project = { items: [item], machine_rate_per_hour: 75, labor_rate: 45, setup_time_percentage: 20, fixed_setup_hours: 0 };
+  assert.ok(calcCncPricing(project).issues.some(({ code }) => code === "cnc_cut_speed_unavailable"));
+  assert.ok(!calcCncPricing({ ...project, items: [{ ...item, cut_speed_ipm: 50 }] })
+    .issues.some(({ code }) => code === "cnc_cut_speed_unavailable"));
+});
+
+test("CNC requires confirmed perimeter cuts and only applies to the empty draft", () => {
+  for (const patch of [{ perimeter_only: undefined }, { item_type: "lettering" }, { width: 0 },
+    { quantity: 2.5 }, { material_type: "unknown" }, { material_thickness: "0.73" }]) {
+    assert.equal(prepareCncDraft({ items: [cncPanel, { ...cncPanel, ...patch }] }).edit, null);
+  }
+  const blank = { id: "cnc", status: "draft", items: [] };
+  assert.equal(canApplyCncDraft(blank, "cnc"), true);
+  assert.equal(canApplyCncDraft(blank, "other"), false);
+  assert.equal(canApplyCncDraft({ ...blank, items: [cncPanel] }, "cnc"), false);
+  assert.equal(canApplyCncDraft({ ...blank, status: "calculated" }, "cnc"), false);
+});
 
 test("Painting maps confirmed panel geometry into the existing face-and-edge calculation", () => {
   const result = preparePaintingDraft({ items: [{ ...panel, paint_cost: 900, paint_mask_sqft: 100, builder_item_id: "spoof" }] });
