@@ -43,7 +43,10 @@ const WRITE_OPS: Record<string, Set<string>> = {
   // contact events and close them out with the same single-record
   // conditional updateMany every other estimator entity uses here.
   OpportunityActivity: new Set(['create', 'updateMany']),
-  PermitLineItem: new Set(['create', 'update', 'updateMany', 'delete']),
+  // deleteMany is the id+updated_date anchored CAS delete the permitting
+  // helpers use (deleteEntityIfUnchanged) — the handler below still refuses
+  // any unanchored query, so this cannot become a bulk table wipe.
+  PermitLineItem: new Set(['create', 'update', 'updateMany', 'delete', 'deleteMany']),
   PermittingWorkflowDraft: new Set(['create', 'update']),
   PricingTierMatrix: new Set(['create', 'updateMany', 'delete']),
   RegulationAlert: new Set(['update', 'delete']),
