@@ -202,6 +202,33 @@ export default function WorkOrderTraveler() {
           </div>
         )}
 
+        {/* X4-04: the customer-approved scope text exactly as the estimate
+            promised it — production reads this before cutting anything. */}
+        {(Array.isArray(wo.estimate_scopes) ? wo.estimate_scopes : []).length > 0 && (
+          <div className="mt-4 break-inside-avoid">
+            <h2 className="text-xs font-bold uppercase tracking-wide text-slate-500">From estimate: scope</h2>
+            {(Array.isArray(wo.estimate_scopes) ? wo.estimate_scopes : []).map((scope, i) => (
+              <div key={clean(scope?.estimate_id) || i} className="mt-2 rounded border border-slate-200 px-2 py-1.5">
+                {clean(scope?.estimate_number) && (
+                  <p className="text-[10px] font-bold uppercase text-slate-400">Estimate {clean(scope.estimate_number)}</p>
+                )}
+                {clean(scope?.inclusions) && (
+                  <div className="mt-1">
+                    <p className="text-[10px] font-semibold uppercase text-emerald-700">Included</p>
+                    <p className="whitespace-pre-wrap text-sm text-slate-800">{clean(scope.inclusions)}</p>
+                  </div>
+                )}
+                {clean(scope?.exclusions) && (
+                  <div className="mt-1">
+                    <p className="text-[10px] font-semibold uppercase text-red-700">Not included</p>
+                    <p className="whitespace-pre-wrap text-sm text-slate-800">{clean(scope.exclusions)}</p>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+
         {wo.image_url && (
           <div className="mt-4">
             <img src={wo.image_url} alt={clean(wo.title)} className="max-h-56 rounded border border-slate-200 object-contain" />
