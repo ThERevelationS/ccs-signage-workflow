@@ -1,0 +1,102 @@
+// X5-01 synthetic test: describe-the-job gateway contract. No live AI spend —
+// validates the registry wiring, D3 price stripping, module canonicalization,
+// and input bounds against the shipping source plus the one exported pure fn.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+const wire = readFileSync('base44/shared/estimatorAiGatewayWire.ts', 'utf8');
+const entry = readFileSync('base44/functions/estimatorDesignAction/entry.ts', 'utf8');
+
+// stripPriceFields is exported from the Deno entry; exercise the real logic
+// by extracting the function body into an isolated module scope.
+const fnMatch = entry.match(/export function stripPriceFields\(value\) \{[\s\S]*?\n\}/);
+assert.ok(fnMatch, 'stripPriceFields export exists');
+const stripPriceFields = new Function(
+  'PRICE_KEY_PATTERN',
+  `${fnMatch[0].replace('export function', 'function')}; return stripPriceFields;`
+)(/price|cost|rate|total|fee|amount|margin|labor_hours|hourly/i);
+
+test('registry declares job_brief as module-agnostic with file urls, no web', () => {
+  const block = wire.match(/action: "job_brief"[\s\S]*?description:[^\n]*/)[0];
+  assert.match(block, /moduleScoped: false/);
+  assert.match(block, /allowFileUrls: true/);
+  assert.match(block, /allowWebContext: false/);
+});
+
+test('registry declares job_plan with neither files nor web', () => {
+  const block = wire.match(/action: "job_plan"[\s\S]*?description:[^\n]*/)[0];
+  assert.match(block, /moduleScoped: false/);
+  assert.match(block, /allowFileUrls: false/);
+  assert.match(block, /allowWebContext: false/);
+});
+
+test('both actions are in the action-name type union', () => {
+  assert.match(wire, /\| "job_brief"/);
+  assert.match(wire, /\| "job_plan"/);
+});
+
+test('job_brief requires text or photos — empty input is invalid', () => {
+  assert.match(entry, /job_brief requires input\.text and\/or photo file_urls/);
+});
+
+test('job_brief caps questions at 8', () => {
+  const block = entry.match(/if \(action === "job_brief"\) \{[\s\S]*?\n  \}/)[0];
+  assert.match(block, /questions\.slice\(0, 8\)/);
+});
+
+test('job_plan requires the brief object', () => {
+  assert.match(entry, /job_plan requires input\.brief/);
+});
+
+test('answers are bounded: 20 entries, 2000 chars each, empties dropped', () => {
+  const block = entry.match(/if \(action === "job_plan"\) \{[\s\S]*?\n  \}/)[0];
+  assert.match(block, /\.slice\(0, 20\)/);
+  assert.match(block, /clean\(a\?\.answer, 2000\)/);
+  assert.match(block, /\.filter\(\(a\) => a\.answer\)/);
+});
+
+test('phantom module keys are rejected loudly, never aliased in', () => {
+  const block = entry.match(/if \(action === "job_plan"\) \{[\s\S]*?\n  \}/)[0];
+  assert.match(block, /canonicalModuleKey\(prod\?\.module_key\)/);
+  assert.match(block, /rejected\.push\(\{ module_key: .*reason: "unknown_module"/);
+  assert.match(block, /rejected_products: rejected/);
+});
+
+test('every surviving draft passes through the D3 price stripper', () => {
+  const block = entry.match(/if \(action === "job_plan"\) \{[\s\S]*?\n  \}/)[0];
+  assert.match(block, /draft: stripPriceFields\(/);
+});
+
+test('stripPriceFields removes price-shaped keys recursively', () => {
+  const input = {
+    sign_type: 'channel letters',
+    unit_cost: 42,
+    nested: { labor_rate: 65, height_inches: 120, list: [{ total_price: 9, qty: 2 }] },
+    margin: 0.4,
+  };
+  const out = stripPriceFields(input);
+  assert.deepEqual(out, {
+    sign_type: 'channel letters',
+    nested: { height_inches: 120, list: [{ qty: 2 }] },
+  });
+  assert.equal('unit_cost' in out, false);
+  assert.equal('margin' in out, false);
+});
+
+test('stripPriceFields leaves scalars and arrays of scalars alone', () => {
+  assert.equal(stripPriceFields('x'), 'x');
+  assert.deepEqual(stripPriceFields([1, 'a']), [1, 'a']);
+  assert.equal(stripPriceFields(null), null);
+});
+
+test('the plan prompt pins the canonical module keys and bans prices', () => {
+  assert.match(entry, /Use ONLY these module keys/);
+  assert.match(entry, /Never generate prices, rates, costs, totals/);
+});
+
+test('the brief prompt bans invention and prices', () => {
+  const block = entry.match(/const jobBriefPrompt[\s\S]*?`;/)[0];
+  assert.match(block, /mark unknowns in the unknowns list/);
+  assert.match(block, /Never generate prices/);
+});
