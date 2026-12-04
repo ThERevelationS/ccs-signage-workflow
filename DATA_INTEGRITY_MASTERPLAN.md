@@ -77,9 +77,13 @@ queries, type-appropriate domain guesses.
   reviewer: county-domain rows (e.g. "Richland County Building Department"
   in Butler/Shiloh/Carey) may be legitimate county administration misattributed
   by the quarantine list's owner inference — check the locality's own county
-  before stripping. Recommended treatment: flag needs_recheck, do not strip;
-  the verifier re-proves them through the normal channel. Follow-up action
-  (applying the needs_recheck flag) deferred to Brett's review of the list.
+  before stripping. FLAGS APPLIED 2026-12-03: all 27 localities patched live, 54 offices flipped
+  staff_verified -> needs_recheck with recheck_reason naming the wrong-city
+  domain and its true owner (verified live on Miltonsburg). 8 rows skipped by
+  the never-clobber guard because they had already left staff_verified (the
+  verifier fleet was actively working them). Nothing stripped — the verifier
+  re-proves each office through the normal channel; false positives re-verify
+  quickly against correct evidence. Result: .audit-work/d4-apply-result.json.
 - [x] `D-5` **DONE 2026-12-03**: Mason Township end-to-end verified — locality
   `6ae9a6c357c142fb55fae448` has zero offices; wizard renders the honest empty
   state. Mason dedupe (first D-1 batch) applied: canonical township
