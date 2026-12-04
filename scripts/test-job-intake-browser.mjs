@@ -62,6 +62,9 @@ const bundle = await build({
                       {module_key:'maintenance',label:'Wash monument',draft:{install_environment:'exterior',items:[{
                         sign_type:'monument_sign',size:'cab_small',qty:1,installation_height_feet:0,actions:['clean'],materials:['spoof']
                       }]}},
+                      {module_key:'painting',label:'Paint blue panels',draft:{items:[{
+                        item_type:'panel',length:48,width:24,thickness:'1/2',quantity:2,paint_sides:'both_sides',paint_colors:['Blue'],base_supplies_cost:900
+                      }]}},
                     ],rejected_products:[{module_key:'phantom'}],questions_remaining:['Mounting method?']} } };
               } }
             };`,
@@ -168,6 +171,18 @@ try {
     }],
   });
 
+  await click("Open intake");
+  const painting = page.locator("article").filter({ hasText: "Paint blue panels" });
+  await painting.getByText("Both faces + edges", { exact: true }).waitFor();
+  await painting.getByRole("button", { name: "Approve and open builder" }).click();
+  await page.getByRole("heading", { name: "Review the job intake draft" }).waitFor();
+  assert.equal(await page.evaluate(() => window.calls.at(-1).key), "painting");
+  await click("Apply as unsaved edits");
+  assert.deepEqual(await page.evaluate(() => window.calls.at(-1).edit), { items: [{
+    item_type: "panel", description: "", length: 48, width: 24, thickness: "1/2",
+    quantity: 2, paint_sides: "both_sides", paint_colors: ["Blue"],
+  }] });
+
   await page.goto(`${origin}/?case=restricted#restricted`);
   await click("Browse FileBridge photos");
   await click("server.jpg (linked)");
@@ -184,7 +199,7 @@ try {
   assert.equal(await footing.getByRole("button", { name: "Approve and open builder" }).count(), 0);
   assert.deepEqual(await actions(), ["job_brief", "job_plan", "add"]);
   assert.deepEqual(errors, []);
-  console.log("PASS mocked mobile intake, Foundation, Channel Letters, Vinyl and Maintenance review, restricted photo refusal, and add recovery.");
+  console.log("PASS mocked mobile intake, Foundation, Channel Letters, Vinyl, Maintenance and Painting review, restricted photo refusal, and add recovery.");
 } finally {
   await browser?.close();
   server.close();
