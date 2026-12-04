@@ -83,6 +83,7 @@ const {
   resolveEstimateLineParts, loadEstimateConversionParts,
   buildConversionEvent, buildConversionEvents, mergeConversionEvents,
   INITIAL_OPERATIONAL_STATUS, mergeWorkOrderProducts,
+  buildEstimateWorkOrderScopes, mergeWorkOrderScopes,
 } = conv;
 for (const fn of [buildEstimateWorkOrderProducts, buildConvertedWorkOrderFields,
   resolveEstimateLineParts, loadEstimateConversionParts,
@@ -400,6 +401,54 @@ eq(events[0].details.source, 'estimate_conversion', 'details tag the source');
     ['permitFeeAction', 'link_work_order', 'secondary-estimate', 'shared-job', 'second', 'staff'],
   ]);
 }
+
+// --- X4-04: scope carry + AI brief plumbing -----------------------------------
+check(() => {
+  const scopes = buildEstimateWorkOrderScopes({
+    id: 'e1', estimate_number: 'EST-1',
+    scope_inclusions: 'Install included', scope_exclusions: 'Electrical excluded',
+  });
+  assert.equal(scopes.length, 1);
+  assert.equal(scopes[0].inclusions, 'Install included');
+  assert.equal(scopes[0].exclusions, 'Electrical excluded');
+  assert.equal(scopes[0].estimate_id, 'e1');
+}, 'scope builder carries both lists with provenance');
+eq(buildEstimateWorkOrderScopes({ id: 'e2' }).length, 0,
+  'an estimate with no scope text seeds nothing');
+check(() => {
+  const merged = mergeWorkOrderScopes(
+    [{ estimate_id: 'e1', estimate_number: 'EST-1', inclusions: 'a', exclusions: '' }],
+    [{ estimate_id: 'e1', estimate_number: 'EST-1', inclusions: 'a', exclusions: '' },
+     { estimate_id: 'e2', estimate_number: 'EST-2', inclusions: 'b', exclusions: 'c' }],
+  );
+  assert.equal(merged.length, 2, 'duplicate estimate scope never merged twice');
+  assert.equal(merged[1].estimate_id, 'e2');
+}, 'merge unions by estimate without duplicating');
+check(() => {
+  const merged = mergeWorkOrderScopes([], [
+    { estimate_id: '', estimate_number: 'EST-9', inclusions: 'x', exclusions: '' },
+    { estimate_id: '', estimate_number: 'EST-9', inclusions: 'x', exclusions: '' },
+  ]);
+  assert.equal(merged.length, 1, 'id-less rows dedupe by estimate_number');
+}, 'number-keyed dedupe covers legacy rows');
+check(() => {
+  const products = buildEstimateWorkOrderProducts({
+    line_items: [{
+      line_id: 'L1', module_key: 'vinyl', client_product_name: 'Panel',
+      customer_quantity: 1, product_notes: 'use matte',
+      ai_brief_summary: 'Single wall-mounted panel, halo-lit',
+    }],
+  }, { sections: [] });
+  assert.equal(products[0].ai_brief_summary, 'Single wall-mounted panel, halo-lit',
+    'AI brief summary rides the product when present');
+  assert.equal(products[0].estimator_notes, 'use matte', 'product notes still carried');
+}, 'ai_brief_summary + product notes carry into WO products');
+check(() => {
+  const products = buildEstimateWorkOrderProducts({
+    line_items: [{ line_id: 'L2', module_key: 'vinyl', customer_quantity: 1 }],
+  }, { sections: [] });
+  assert.equal(products[0].ai_brief_summary, '', 'blank brief stays blank until X5-01');
+}, 'missing brief seeds empty string');
 
 rmSync(convOut, { force: true });
 console.log(`PASS conversion-seeding (${passed} asserts)`);
