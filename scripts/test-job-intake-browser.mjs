@@ -71,6 +71,9 @@ const bundle = await build({
                       {module_key:'laser',label:'Cut acrylic panels',draft:{items:[{
                         item_type:'panel',perimeter_only:true,length:24,width:12,quantity:2,material_type:'Acrylic',material_thickness:'1/4',cut_speed_ipm:99
                       }]}},
+                      {module_key:'metal',label:'Fabricate sign frames',draft:{items:[{
+                        item_type:'frame_assembly',quantity:3,description:'Sign frames',material_length_ft:24,fabrication_hours:9,welding_hours:6,supplies_cost:40
+                      }]}},
                     ],rejected_products:[{module_key:'phantom'}],questions_remaining:['Mounting method?']} } };
               } }
             };`,
@@ -213,6 +216,17 @@ try {
     material_type: "Acrylic", material_thickness: "1/4",
   }] });
 
+  await click("Open intake");
+  const metal = page.locator("article").filter({ hasText: "Fabricate sign frames" });
+  await metal.getByText("frame assembly", { exact: true }).waitFor();
+  await metal.getByRole("button", { name: "Approve and open builder" }).click();
+  await page.getByRole("heading", { name: "Review the job intake draft" }).waitFor();
+  assert.equal(await page.evaluate(() => window.calls.at(-1).key), "metal");
+  await click("Apply as unsaved edits");
+  assert.deepEqual(await page.evaluate(() => window.calls.at(-1).edit), { items: [{
+    item_type: "frame_assembly", description: "Sign frames", quantity: 3, material_length_ft: 24,
+  }] });
+
   await page.goto(`${origin}/?case=restricted#restricted`);
   await click("Browse FileBridge photos");
   await click("server.jpg (linked)");
@@ -229,7 +243,7 @@ try {
   assert.equal(await footing.getByRole("button", { name: "Approve and open builder" }).count(), 0);
   assert.deepEqual(await actions(), ["job_brief", "job_plan", "add"]);
   assert.deepEqual(errors, []);
-  console.log("PASS mocked mobile intake through Laser, restricted photo refusal, and add recovery.");
+  console.log("PASS mocked mobile intake through Metal, restricted photo refusal, and add recovery.");
 } finally {
   await browser?.close();
   server.close();
