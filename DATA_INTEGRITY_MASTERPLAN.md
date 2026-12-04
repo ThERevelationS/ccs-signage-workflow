@@ -38,17 +38,28 @@ queries, type-appropriate domain guesses.
 
 ## Open items
 
-- [ ] `D-1` **[BIG — own program]** Duplicate profile merge: 1,013 duplicate
-  name+type+county groups covering 3,127 of 5,069 Ohio profiles (Mason Township
-  Lawrence alone exists 3x; the City of Mason 3x counting the county-less row).
-  Scan machinery: `.audit-work/contamination-scan.cjs` (dupe census section).
-  Design notes: canonical selection should prefer fips_code presence, then
-  staff_verified research, then manual fields, then oldest record; mark losers
-  `duplicate_of` (bridge already filters those) rather than deleting — no
-  reference migration needed for the first pass. Watch for the bridge identity
-  gap: `normalizePermitJurisdictionName` does not strip trailing type words, so
-  "Mason" township and "Mason Township" township are NOT caught as dupes by the
-  bridge even though they are the same entity.
+- [x] `D-1` **DONE 2026-12-04** Duplicate profile merge — executed across
+  OH+KY: 1,060 duplicate name+type+county groups, 3,242 writes, zero failures.
+  Post-run census (scripts/permitting-dedupe-verify.mjs, VERIFY PASS): every
+  group has exactly one live canonical, 2,235 profile tombstones + 203 locality
+  tombstones, zero orphans/cycles/multi-live survivors. Key implementation
+  fact: JurisdictionProfile silently drops undeclared schema fields on write,
+  so `duplicate_of` cannot stick on profiles — losers carry
+  verification_status 'duplicate' + a notes `duplicate_of=<id>` marker
+  instead (consumers already filter the status; PermitLocality keeps the real
+  field). Canonicals union-filled empty fields only; nothing was deleted;
+  staff_verified content never stripped. 159 canonicals needed reactivation
+  from 'historical' (sweep-collapse artifact — the collapse could cascade-mark
+  every copy in the mass-dupe clusters including the content-best row);
+  scripts/permitting-dedupe-reactivate.mjs restored them to needs_verification.
+  Create-time guards (scripts/lib/profile-create-guard.mjs, 10/10 unit tests)
+  now wire the sweep, office-researcher and bulk-drafts create paths: a live
+  variant-normalized point-read adopts existing rows or resolves tombstones to
+  their canonical, so the 46x/42x mass-create race cannot recur.
+  OPEN follow-ups: (1) Troy-Geauga was re-contaminated with troyohio.com data
+  AFTER the quarantine — quarantine writes stick but the research-adoption
+  prevention gap is still open; (2) D-5 wizard verification still needs a
+  running pipeline.
 - [x] `D-2` **DONE 2026-12-03** (commit `4ca5ed335`, deployed): site-identity
   verification implemented as `siteJurisdictionVerdict` in office-research.mjs
   — content must not contradict jurisdiction identity before adoption.
