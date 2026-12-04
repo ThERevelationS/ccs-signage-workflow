@@ -3,6 +3,41 @@ import test from "node:test";
 import { prepareFoundationDraft } from "../src/components/estimator/experience/ai/adapters/foundation.js";
 import { prepareChannelLettersDraft } from "../src/components/estimator/experience/ai/adapters/channelLetters.js";
 import { canApplyVinylDraft, prepareVinylDraft } from "../src/components/estimator/experience/ai/adapters/vinyl.js";
+import { build } from "esbuild";
+
+const { outputFiles } = await build({
+  entryPoints: ["src/components/estimator/experience/ai/adapters/maintenance.js"],
+  bundle: true, format: "esm", platform: "node", write: false,
+});
+const { canApplyMaintenanceDraft, prepareMaintenanceDraft } = await import(
+  `data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString("base64")}`
+);
+
+const serviceItem = {
+  sign_type: "monument_sign", size: "cab_small", qty: 1,
+  installation_height_feet: 0, actions: ["clean", "reseal"],
+};
+const maintenance = (row) => prepareMaintenanceDraft({ install_environment: "exterior", items: [row] });
+
+test("Maintenance maps measured scope without accepting AI pricing, materials or defaults", () => {
+  const result = maintenance({ ...serviceItem, description: "Wash and seal", linear_feet: "12.5", materials: ["spoof"], unit_cost: 999 });
+  assert.deepEqual(result.issues, []);
+  assert.deepEqual(result.edit, { install_environment: "exterior", items: [{ ...serviceItem, description: "Wash and seal", linear_feet: 12.5 }] });
+  assert.ok(result.preview[0].fields.every(({ safeDefault }) => safeDefault === false));
+});
+
+test("Maintenance blocks incompatible bands, unsupported work, and applying to nonblank or stale products", () => {
+  for (const fields of [{ size: "medium" }, { actions: ["clean", "rewire"] }, { actions: ["clean", "clean"] },
+    { installation_height_feet: undefined }, { qty: false }, { qty: 1.5 }, { face_sqft: 0 }]) {
+    assert.equal(maintenance({ ...serviceItem, ...fields }).edit, null);
+  }
+  assert.equal(prepareMaintenanceDraft({ items: [serviceItem] }).edit, null);
+  const blank = { id: "new", status: "draft", items: [] };
+  assert.equal(canApplyMaintenanceDraft(blank, "new"), true);
+  assert.equal(canApplyMaintenanceDraft(blank, "stale"), false);
+  assert.equal(canApplyMaintenanceDraft({ ...blank, items: [serviceItem] }, "new"), false);
+  assert.equal(canApplyMaintenanceDraft({ ...blank, status: "calculated" }, "new"), false);
+});
 import {
   jobPhotoSizeAllowed, readJobBrief, recordJobAnswers, remainingJobQuestions,
 } from "../src/components/estimator/experience/ai/jobIntakeModel.js";
