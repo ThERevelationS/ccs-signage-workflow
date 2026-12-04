@@ -15,6 +15,7 @@ import { loadSingleGlobalSetting } from "@/components/shared/globalSettingsPersi
 import { GlobalSettings } from "@/api/gatedEntities";
 import AioStepRail from "@/components/estimator/aio/AioStepRail";
 import AddProductGrid from "@/components/estimator/aio/AddProductGrid";
+import JobIntakeDialog from "@/components/estimator/experience/ai/JobIntakeDialog";
 import { addKitToEstimate } from "@/components/estimator/products/kitService";
 import EstimateProductsList from "@/components/estimator/aio/EstimateProductsList";
 import InlineProductEditor from "@/components/estimator/aio/InlineProductEditor";
@@ -149,6 +150,7 @@ export default function EstimateDetail() {
   const [editStarting, setEditStarting] = useState(false);
   const [clipboardOpen, setClipboardOpen] = useState(false);
   const [gridOpen, setGridOpen] = useState(false);
+  const [jobIntakeOpen, setJobIntakeOpen] = useState(false);
   const [gridFocus, setGridFocus] = useState(undefined);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [confirmRefreshOpen, setConfirmRefreshOpen] = useState(false);
@@ -616,7 +618,7 @@ export default function EstimateDetail() {
 
 
 
-  const addSection = async (mod) => {
+  const addSection = async (mod, jobDraft = null) => {
     if (readOnly) return;
     const current = await loadCurrentProductMutationEstimate();
     const sectionName = `${current.project_name} — ${mod.label}`;
@@ -630,8 +632,10 @@ export default function EstimateDetail() {
         isCustom: false,
         expectedEstimateUpdatedAt: current.updated_date || serverUpdatedAtRef.current,
       });
-      await refreshProducts(result?.line?.line_id ? { lineIds: [result.line.line_id] } : undefined);
-      if (result?.line) openProductEditor({ ...result.line, estimate_id: estimate.id });
+      const refresh = refreshProducts(result?.line?.line_id ? { lineIds: [result.line.line_id] } : undefined);
+      if (jobDraft && result?.line) await refresh.catch(reportProductRefreshError);
+      else await refresh;
+      if (result?.line) openProductEditor({ ...result.line, estimate_id: estimate.id, ...(jobDraft ? { jobDraft } : {}) });
       return result;
     } catch (error) {
       await refreshProducts().catch(() => null);
@@ -1588,6 +1592,18 @@ export default function EstimateDetail() {
 
   return (
     <div className="min-h-full bg-gray-50">
+      <JobIntakeDialog
+        key={`${estimate.id}:${estimate.customer_id || ""}`}
+        open={jobIntakeOpen && step === 2 && !activeProduct && !readOnly}
+        onOpenChange={setJobIntakeOpen}
+        estimateId={estimate.id}
+        customerId={estimate.customer_id}
+        onApprove={async (module, draft) => {
+          const result = await addSection(module, draft);
+          if (!result?.line?.project_id) throw new Error("The product builder could not be opened.");
+          setJobIntakeOpen(false);
+        }}
+      />
       {celebration ? <div role="status" aria-live="polite" className="fixed bottom-6 left-1/2 z-50 -translate-x-1/2 rounded-xl border border-emerald-300 bg-emerald-600 px-5 py-3 text-sm font-bold text-white shadow-xl">&#10003; {celebration}</div> : null}
       <AioEstimateHeader
         title={estimate.project_name || "Estimate"}
@@ -1776,7 +1792,6 @@ export default function EstimateDetail() {
               />
             ) : lines.length === 0 && !readOnly ? (
               <>
-                {/* X5-01: Describe the job (AI) slot */}
                 <div data-tour="add-product" className="mx-auto max-w-md rounded-md border border-slate-200 bg-white px-6 py-10 text-center shadow-sm">
                   <div className="text-[16px] font-bold text-slate-900">What are you selling?</div>
                   <div className="mt-5 flex flex-col sm:flex-row items-center justify-center gap-3">
@@ -1795,6 +1810,10 @@ export default function EstimateDetail() {
                       Use a Quick Product
                     </button>
                   </div>
+                  <button type="button" onClick={() => setJobIntakeOpen(true)}
+                    className="mt-3 rounded-sm border border-teal-200 bg-teal-50 px-4 py-2 text-[13px] font-semibold text-teal-900 hover:bg-teal-100">
+                    Describe the job (AI)
+                  </button>
                   <p className="mt-4 text-[11px] text-slate-400">Tip: the estimate builds itself from the products you add.</p>
                 </div>
                 <AddProductGrid
@@ -1811,7 +1830,11 @@ export default function EstimateDetail() {
               </>
             ) : (
               <>
-                {!readOnly && <div className="flex justify-end">
+                {!readOnly && <div className="flex flex-wrap justify-end gap-2">
+                  <button type="button" onClick={() => setJobIntakeOpen(true)}
+                    className="rounded-sm border border-teal-200 bg-teal-50 px-3 py-1 text-xs font-semibold text-teal-900 hover:bg-teal-100">
+                    Describe the job (AI)
+                  </button>
                   <AddProductGrid counts={counts} onAdd={addSection} onAddCustom={addCustomSection} onAddQuickProduct={addQuickProduct} onAddKit={addKit} />
                 </div>}
                 <MaterialsShortagePanel estimate={estimate} />
