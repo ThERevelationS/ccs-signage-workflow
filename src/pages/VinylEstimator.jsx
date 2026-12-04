@@ -27,6 +27,8 @@ import { preflightBuilderSourceMutation, updateBuilderSourceProject } from "@/co
 import { ensureIdempotentEntityCreate, newCreationRequestKey } from "@/components/estimator/idempotentEntityCreate";
 import ModuleActionBar from "@/components/estimator/moduleShared/ModuleActionBar";
 import { useBuilderBridge } from "@/components/estimator/experience/builderBridge";
+import JobDraftReview from "@/components/estimator/experience/ai/JobDraftReview";
+import { canApplyVinylDraft } from "@/components/estimator/experience/ai/adapters/vinyl";
 import { useEstimatorMode } from "@/components/estimator/experience/useEstimatorMode";
 import ModuleTemplateDialog from "@/components/estimator/moduleShared/ModuleTemplateDialog";
 import { saveModuleProjectCopy } from "@/components/estimator/moduleShared/moduleProjectActions";
@@ -53,7 +55,7 @@ const fmt = (n) => `$${Number(n || 0).toFixed(2)}`;
 const sumOrNull = (...xs) => xs.every(v => Number.isFinite(v)) ? xs.reduce((s, v) => s + v, 0) : null;
 
 export default withStandaloneBuilderRedirect(VinylEstimator, "vinyl", "VinylProject");
-function VinylEstimator({ embedded = false, embeddedProjectId = null, embeddedEstimateId = null, onClose, onSaved }) {
+function VinylEstimator({ embedded = false, embeddedProjectId = null, embeddedEstimateId = null, onClose, onSaved, jobDraft }) {
   const [search] = useSearchParams();
   // Embedded All-In-One context wins over standalone query parameters.
   const projectId = embeddedProjectId || search.get("id") || search.get("edit");
@@ -540,6 +542,7 @@ function VinylEstimator({ embedded = false, embeddedProjectId = null, embeddedEs
     ],
   });
   const { isPro } = useEstimatorMode();
+  const jobDraftBlocked = saving || !canApplyVinylDraft(project, projectId);
 
   if (loading) {
     return <div className="p-12 text-center text-slate-500"><Loader2 className="w-5 h-5 animate-spin inline mr-2" /> Loading…</div>;
@@ -602,6 +605,17 @@ function VinylEstimator({ embedded = false, embeddedProjectId = null, embeddedEs
           </div>
         </div>
 
+        {jobDraft && (
+          <div className="mb-4">
+            <JobDraftReview draft={jobDraft} disabled={jobDraftBlocked}
+              disabledMessage="Apply requires a loaded draft product with one empty workflow."
+              onApply={({ items }) => {
+                if (jobDraftBlocked) return false;
+                importPartsToWorkflow(0, items.map((item) => ({ ...item, id: newCreationRequestKey("vinyl_part") })));
+                setActiveTab("workflows");
+              }} />
+          </div>
+        )}
         <div className="grid lg:grid-cols-3 gap-6">
           <div className="lg:col-span-2">
             <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
