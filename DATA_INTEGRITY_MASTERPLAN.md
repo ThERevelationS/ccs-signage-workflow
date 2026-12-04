@@ -1,4 +1,4 @@
-﻿# Data Integrity Program — permitting repository
+# Data Integrity Program — permitting repository
 
 **Origin (2026-12-03, Brett):** "Something is majorly wrong with how the information
 is being presented on the app. They all show the same information!" — the Mason
@@ -49,16 +49,42 @@ queries, type-appropriate domain guesses.
   gap: `normalizePermitJurisdictionName` does not strip trailing type words, so
   "Mason" township and "Mason Township" township are NOT caught as dupes by the
   bridge even though they are the same entity.
-- [ ] `D-2` **Site-identity verification (deep defense)**: fetch candidate site,
-  confirm jurisdiction/county mentions in content before adopting — protects
-  all adoption channels uniformly regardless of discovery-layer bugs.
-- [ ] `D-3` **Garbage office-name guard**: concatenated nav-text extractions
-  ("Pond Management Commercial Building Department") pass the ROLE_VOCAB filter
-  because they contain domain keywords. Tighten upstream extraction
-  (office-name-clean.mjs) rather than the bridge filter.
-- [ ] `D-4` **Re-check staff_verified offices on quarantined domains**: 270 rows
-  were human-verified, but some verifications were probably made looking at
-  wrong-city evidence. Design: flag for re-verification, do not strip.
+- [x] `D-2` **DONE 2026-12-03** (commit `4ca5ed335`, deployed): site-identity
+  verification implemented as `siteJurisdictionVerdict` in office-research.mjs
+  — content must not contradict jurisdiction identity before adoption.
+  confirmed/mismatch/unclear verdicts: own-county mention confirms; "City of X"
+  branding contradicts a township outright; 2+ mentions of a different
+  same-state county with zero of ours is a pattern. Unclear never blocks
+  (small-town sites rarely name their county). Wired at both adoption points:
+  discoverSite drops mismatched candidates so county fallback engages, and the
+  T4 loop skips extraction on contradicting crawls with a visible rejection
+  event. Manual website fields never second-guessed.
+- [x] `D-3` **DONE 2026-12-03** (commit `06af2ac15`, deployed):
+  `isConcatenatedOfficeName` in office-name-clean.mjs detects the fabrication
+  shape (non-permitting division starter + later permitting anchor). Measured
+  in production: 271/35,304 OH and 30/8,157 KY role rows are artifacts
+  ("Cemetery Road Department" x38, "Park District Planning Commission" x26,
+  "Pond Management Commercial Building Department" x19). Wired at both ends:
+  regex extraction drops composites at source; authority verifier retires the
+  stored rows as office_name_junk through the normal channel. Place names
+  protected (Brook Park / Terrace Park / Parkman verified in 23-case test).
+- [x] `D-4` **REPORT DELIVERED 2026-12-03**: `.audit-work/d4-report.json` —
+  53 staff_verified offices in 26 localities were verified against wrong-city
+  evidence (after excluding 64 owner-self rows where the locality IS the
+  domain owner). Worst cluster: Monroe County villages (Miltonsburg x4,
+  Beallsville x3, Graysville x2, Malaga Township x4) verified on
+  monroeohio.gov — the City of Monroe in Butler County. CAVEATS for the human
+  reviewer: county-domain rows (e.g. "Richland County Building Department"
+  in Butler/Shiloh/Carey) may be legitimate county administration misattributed
+  by the quarantine list's owner inference — check the locality's own county
+  before stripping. Recommended treatment: flag needs_recheck, do not strip;
+  the verifier re-proves them through the normal channel. Follow-up action
+  (applying the needs_recheck flag) deferred to Brett's review of the list.
+- [x] `D-5` **DONE 2026-12-03**: Mason Township end-to-end verified — locality
+  `6ae9a6c357c142fb55fae448` has zero offices; wizard renders the honest empty
+  state. Mason dedupe (first D-1 batch) applied: canonical township
+  `6adf8aaa1131cac751a280e5`, canonical city `69a5f94f713bed72e9b1c9f4`, four
+  unlinked losers marked duplicate_of.
 - [ ] `D-5` Verify estimator wizard end-to-end on a Mason Township address in
   the live app once the pipeline re-researches (confirm honest empty state,
   queued-research messaging).
