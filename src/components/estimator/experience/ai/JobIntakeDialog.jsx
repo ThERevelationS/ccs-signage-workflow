@@ -8,6 +8,7 @@ import { getModule } from "../../moduleRegistry";
 import { prepareFoundationDraft } from "./adapters/foundation";
 import { prepareChannelLettersDraft } from "./adapters/channelLetters";
 import { prepareVinylDraft } from "./adapters/vinyl";
+import { prepareMaintenanceDraft } from "./adapters/maintenance";
 import { JobDraftFields } from "./JobDraftReview";
 import {
   JOB_PHOTO_TYPES, MAX_JOB_ANSWER_LENGTH, MAX_JOB_ANSWERS, MAX_JOB_PHOTOS,
@@ -40,7 +41,7 @@ async function resolveJobPhoto(photo) {
   return url;
 }
 
-const adapters = { foundation: prepareFoundationDraft, channel_letters: prepareChannelLettersDraft, vinyl: prepareVinylDraft };
+const adapters = { foundation: prepareFoundationDraft, channel_letters: prepareChannelLettersDraft, vinyl: prepareVinylDraft, maintenance: prepareMaintenanceDraft };
 const photoKey = (row, root) => JSON.stringify([root, row.path]);
 
 function Notes({ title, items }) {
