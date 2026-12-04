@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { prepareFoundationDraft } from "../src/components/estimator/experience/ai/adapters/foundation.js";
+import { prepareChannelLettersDraft } from "../src/components/estimator/experience/ai/adapters/channelLetters.js";
 import {
   jobPhotoSizeAllowed, readJobBrief, recordJobAnswers, remainingJobQuestions,
 } from "../src/components/estimator/experience/ai/jobIntakeModel.js";
@@ -49,5 +50,56 @@ test("Foundation blocks incomplete dimensions, unsupported types and unresolved 
     const prepared = prepareFoundationDraft(draft);
     assert.equal(prepared.edit, null);
     assert.ok(prepared.issues.length);
+  }
+});
+
+const channelInterview = {
+  letter_text: "TEST", letter_count: 4, letter_height_inches: 36,
+  letter_type: "channel_flush_mounted", illumination: "front_lit", installation_type: "flush_mount",
+  mounting_substrate: "concrete", electrical_access: "accessible_unverified", install_environment: "exterior",
+  installation_height_feet: 18, wall_construction: false, poor_site_access: false, after_hours: false,
+  parapet_routing: "none",
+};
+const channel = (interview, fields = {}) => prepareChannelLettersDraft({
+  project_scope: "install_only", interview: { ...channelInterview, ...interview }, ...fields,
+});
+
+test("Channel Letters validates an install-only interview and maps only supported builder inputs", () => {
+  const result = channel({
+    unit_cost: 17, materials: [{ unit_cost: 20 }], structural_backing: true,
+    electrical_access: "verified", site_address: "not allowed to override the linked estimate address",
+  }, { letter_purchases: [{ unit_cost: 1 }], customer_id: "untrusted" });
+  assert.deepEqual(result.issues, []);
+  assert.equal(result.edit.project_scope, "install_only");
+  assert.equal(result.edit.install_environment, "exterior");
+  assert.equal(result.edit.site_address, undefined);
+  assert.equal(result.edit.letter_purchases, undefined);
+  assert.equal(result.edit.customer_id, undefined);
+  const [item] = result.edit.items;
+  assert.equal(item.wall_material, "poured_concrete");
+  assert.equal(item.qty_letters, 4);
+  assert.equal(item.letter_size, "large");
+  assert.equal(item.parapet, false);
+  assert.equal(item.structural_backing, undefined);
+  assert.equal(item.materials, undefined);
+  assert.equal(item.unit_cost, undefined);
+  assert.match(result.warnings.join(" "), /accessible_unverified/i);
+  assert.ok(result.preview.every(({ fields }) => fields.every(({ safeDefault }) => safeDefault === false)));
+});
+
+test("Channel Letters holds incomplete and conflicting facts rather than filling a priced default", () => {
+  for (const [draft, message] of [
+    [channel({}, { project_scope: "full" }), /installation-only/],
+    [channel({ installation_height_feet: true }), /install height/i],
+    [channel({ letter_count: 3 }), /does not match/],
+    [channel({ letter_type: "channel_raceway_mounted", installation_type: "raceway" }), /needs a raceway length/],
+    [channel({ electrical_access: "none" }), /electrical access/],
+    [channel({ illumination_powered: false }), /electrical scope conflict/],
+    [channel({ mounting_substrate: "unknown" }), /substrates need manual/],
+    [channel({ after_hours: undefined }), /after hours/],
+    [channel({ poor_site_access: true }), /restricted site access/i],
+  ]) {
+    assert.equal(draft.edit, null);
+    assert.match(draft.issues.join(" "), message);
   }
 });
