@@ -65,6 +65,9 @@ const bundle = await build({
                       {module_key:'painting',label:'Paint blue panels',draft:{items:[{
                         item_type:'panel',length:48,width:24,thickness:'1/2',quantity:2,paint_sides:'both_sides',paint_colors:['Blue'],base_supplies_cost:900
                       }]}},
+                      {module_key:'cnc',label:'Route plywood panels',draft:{items:[{
+                        item_type:'panel',perimeter_only:true,length:24,width:12,quantity:2,material_type:'Plywood',material_thickness:'3/4',cut_speed_ipm:99
+                      }]}},
                     ],rejected_products:[{module_key:'phantom'}],questions_remaining:['Mounting method?']} } };
               } }
             };`,
@@ -183,6 +186,18 @@ try {
     quantity: 2, paint_sides: "both_sides", paint_colors: ["Blue"],
   }] });
 
+  await click("Open intake");
+  const cnc = page.locator("article").filter({ hasText: "Route plywood panels" });
+  await cnc.getByText("Rectangular perimeter cut only", { exact: true }).waitFor();
+  await cnc.getByRole("button", { name: "Approve and open builder" }).click();
+  await page.getByRole("heading", { name: "Review the job intake draft" }).waitFor();
+  assert.equal(await page.evaluate(() => window.calls.at(-1).key), "cnc");
+  await click("Apply as unsaved edits");
+  assert.deepEqual(await page.evaluate(() => window.calls.at(-1).edit), { items: [{
+    item_type: "panel", description: "", length: 24, width: 12, quantity: 2,
+    material_type: "Plywood", material_thickness: "3/4",
+  }] });
+
   await page.goto(`${origin}/?case=restricted#restricted`);
   await click("Browse FileBridge photos");
   await click("server.jpg (linked)");
@@ -199,7 +214,7 @@ try {
   assert.equal(await footing.getByRole("button", { name: "Approve and open builder" }).count(), 0);
   assert.deepEqual(await actions(), ["job_brief", "job_plan", "add"]);
   assert.deepEqual(errors, []);
-  console.log("PASS mocked mobile intake, Foundation, Channel Letters, Vinyl, Maintenance and Painting review, restricted photo refusal, and add recovery.");
+  console.log("PASS mocked mobile intake, Foundation, Channel Letters, Vinyl, Maintenance, Painting and CNC review, restricted photo refusal, and add recovery.");
 } finally {
   await browser?.close();
   server.close();
