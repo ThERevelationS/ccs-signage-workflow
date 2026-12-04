@@ -19,7 +19,7 @@ export const QUOTE_ACTION = /\b(is|are|was|were|has|have|do|does|shall|must|will
 // sneaks past topic+action checks ("Inspector" contains "inspect"). A real
 // quote has content beyond the title vocabulary; stripping every role/agent/
 // glue word from a title-only quote leaves ~nothing.
-export const TITLE_WORDS = /permit|inspection|inspector|licen[cs]e|application|ordinance|enforce|planning|planner|zoning|building|sign|electric|right|way|road|encroach|historic|landmark|plat|subdivis|variance|appeal|code|official|certificate|fee|schedule|land|use|department|commission|authority|office|officer|director|administrator|administration|clerk|city|county|township|village|municipal|of|the|for|and|dept|local|individual|or|board|review|agent|contact|staff|safety|public|service|works|division|section|unit|area|state|general|engineer|trustee|surveyor|sanitarian|supervisor|superintendent|manager|assistant|chief|marshal|warden|regional|district|joint|association|council/gi;
+export const TITLE_WORDS = /permit|inspection|inspector|licen[cs]e|application|ordinance|enforce|planning|planner|zoning|building|sign|electric|right|way|road|encroach|historic|landmark|plat|subdivis|variance|appeal|code|official|certificate|fee|schedule|land|use|department|commission|authority|office|officer|director|administrator|administration|clerk|city|county|township|village|municipal|of|the|for|and|dept|local|individual|or|board|review|agent|contact|staff|safety|public|service|works|division|section|unit|area|state|general|engineer|trustee|surveyor|sanitarian|supervisor|superintendent|manager|assistant|chief|marshal|warden|regional|district|joint|association|council|visit|website|resources?|learn|click|here|view|download|link|page|menu|search|login|portal|next|info(?:rmation)?|details|print|share/gi;
 const cleanStr = (s) => String(s || '').trim();
 export const titleOnly = (q) => cleanStr(q).replace(TITLE_WORDS, ' ').replace(/[^a-z0-9]/gi, '').length < 10;
 export const quoteEvidences = (q) => QUOTE_TOPIC.test(q) && !titleOnly(q) && (q.length >= 60 || QUOTE_ACTION.test(q) || /:\s*[A-Z][a-z]+\s+[A-Z]/.test(q));
@@ -52,6 +52,9 @@ export function quoteShapeScore(q0) {
   if (/\||»|›/.test(q)) s -= 2;
   if (/^(home|welcome|menu|navigation|skip to|search)\b/i.test(q)) s -= 4;
   if (/^(frequently asked questions|faqs?)\b/i.test(q)) s -= 3;
+  // Nav-chrome-led fragments ("Visit Website Building Department") — chrome
+  // verbs dressed as a quote; nearly always worse than any real prose block.
+  if (/^(visit|view|click|download|read more|learn more|resources?|website)\b/i.test(q)) s -= 4;
   // Screaming-caps fragments are headings/menus, not prose.
   const letters = q.replace(/[^a-zA-Z]/g, '');
   if (letters.length >= 12) {
