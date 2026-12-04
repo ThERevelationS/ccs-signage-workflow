@@ -74,3 +74,32 @@ export function quoteShapeScore(q0) {
   }
   return s;
 }
+
+// ── Person+title attestation mining ─────────────────────────────────────
+// "Scott Burkey Zoning Inspector" / "Zoning Inspector: Merri Braucher" —
+// fragments that verify a role AND name the human who holds the office.
+// Brett's call (2026-12-04): these stay valid evidence — they must not fail
+// offices — but the person named is contact data the product wants. This
+// extractor pulls the name conservatively: both words must be non-title
+// vocabulary and not echo the jurisdiction's own place name.
+// Common US first names — the precision anchor. Without it, capitalized
+// nav/prose pairs ("Main Content", "Upcoming Meetings") pass as people.
+const FIRST_NAMES = new Set(('james john robert michael william david richard joseph thomas charles christopher daniel matthew anthony mark donald steven paul andrew joshua kenneth kevin brian george edward ronald timothy jason jeffrey ryan jacob gary nicholas eric jonathan stephen larry justin scott brandon benjamin samuel gregory frank alexander patrick raymond jack dennis jerry tyler aaron jose adam henry nathan douglas zachary peter kyle walter ethan jeremy harold keith christian roger noah gerald carl terry sean austin arthur lawrence jesse dylan bryan joe jordan billy bruce albert gabriel logan alan juan wayne ralph roy eugene randy vincent russell elijah bobby philip todd mary patricia jennifer linda elizabeth barbara susan jessica sarah karen nancy lisa betty margaret sandra ashley kimberly emily donna michelle dorothy carol amanda melissa deborah stephanie rebecca sharon laura cynthia kathleen amy shirley angela helen anna brenda pamela nicole emma samantha katherine christine debra rachel catherine carolyn janet ruth maria olivia heather diane julie joyce victoria kelly christina joan evelyn lauren judith andrea hannah megan cheryl jacqueline martha madison teresa gloria sara janice ann abigail kathryn theresa merri jim kristin dominic joni').split(' '));
+export function extractPersonTitle(q0, jurisdiction = '') {
+  const q = cleanStr(q0).replace(/\s+/g, ' ');
+  if (!q || q.length > 90) return null; // fragments only — prose yields junk pairs
+  const TWS = new RegExp(TITLE_WORDS.source, 'i');
+  if (!TWS.test(q)) return null; // a title word must appear somewhere
+  const TW = new RegExp('^(?:' + TITLE_WORDS.source + ')$', 'i');
+  const jw = new Set(String(jurisdiction).toLowerCase().split(/[^a-z]+/).filter((w) => w.length > 3));
+  const re = /\b([A-Z][a-z]{2,}) ([A-Z][a-z]{2,})\b/g;
+  let m;
+  while ((m = re.exec(q))) {
+    const [full, w1, w2] = m;
+    if (!FIRST_NAMES.has(w1.toLowerCase())) continue; // precision anchor
+    if (TW.test(w1) || TW.test(w2)) continue; // title vocabulary — not a person
+    if (jw.has(w1.toLowerCase()) || jw.has(w2.toLowerCase())) continue; // place-name echo
+    return { name: full };
+  }
+  return null;
+}
