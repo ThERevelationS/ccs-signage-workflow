@@ -117,6 +117,7 @@ export default function InlineProductEditor({ line, estimateId, expectedEstimate
           embedded
           embeddedProjectId={line.project_id}
           embeddedEstimateId={estimateId}
+          jobDraft={line.jobDraft}
           onClose={onClose}
           onSaved={onSaved}
         />
