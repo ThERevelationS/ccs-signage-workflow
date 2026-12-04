@@ -10272,15 +10272,24 @@ function JobDraftReview({ draft, disabled, onApply }) {
     /* @__PURE__ */ jsx23("h3", { className: "font-semibold", children: "Review the job intake draft" }),
     /* @__PURE__ */ jsx23("p", { className: "text-xs text-slate-700", children: "Check the proposed measurements before applying. This is not engineering approval." }),
     /* @__PURE__ */ jsx23(JobDraftFields, { rows: draft.preview }),
-    /* @__PURE__ */ jsx23(Button, { type: "button", size: "sm", disabled: disabled || applied.current, onClick: () => {
-      if (applied.current || disabled) return;
-      if (onApply(draft.edit) === false) {
-        setStatus("The builder could not accept this draft. Resolve the builder warning before trying again.");
-        return;
+    /* @__PURE__ */ jsx23(
+      "button",
+      {
+        type: "button",
+        className: "rounded bg-teal-800 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-900 disabled:opacity-50",
+        disabled: disabled || applied.current,
+        onClick: () => {
+          if (applied.current || disabled) return;
+          if (onApply(draft.edit) === false) {
+            setStatus("The builder could not accept this draft. Resolve the builder warning before trying again.");
+            return;
+          }
+          applied.current = true;
+          setStatus("Draft applied to the builder. Use Save to keep these changes.");
+        },
+        children: "Apply as unsaved edits"
       }
-      applied.current = true;
-      setStatus("Draft applied to the builder. Use Save to keep these changes.");
-    }, children: "Apply as unsaved edits" }),
+    ),
     disabled && !applied.current && /* @__PURE__ */ jsx23("p", { className: "text-xs", children: "Turn off Auto-save and resolve any pending builder work before applying." }),
     status && /* @__PURE__ */ jsx23("p", { role: "status", children: status })
   ] });
