@@ -8,6 +8,7 @@ import AioEstimateHeader from "@/components/estimator/aio/AioEstimateHeader";
 import CustomerContextPanel from "@/components/estimator/workspace/CustomerContextPanel";
 import EstimatingRequestBrief from "@/components/estimator/workspace/EstimatingRequestBrief";
 import EstimateFilesPanel from "@/components/estimator/workspace/EstimateFilesPanel";
+import MaterialsShortagePanel from "@/components/estimator/workspace/MaterialsShortagePanel";
 import { computeEstimateFollowUpDate } from "@/components/estimator/quoteCrmLoop";
 import { normalizeFollowupRules } from "@/components/comms/followupModel";
 import { loadSingleGlobalSetting } from "@/components/shared/globalSettingsPersistence";
@@ -1813,6 +1814,7 @@ export default function EstimateDetail() {
                 {!readOnly && <div className="flex justify-end">
                   <AddProductGrid counts={counts} onAdd={addSection} onAddCustom={addCustomSection} onAddQuickProduct={addQuickProduct} onAddKit={addKit} />
                 </div>}
+                <MaterialsShortagePanel estimate={estimate} />
                 <EstimateProductsList
                   lines={lines.map((l) => ({ ...l, estimate_id: estimate.id, estimate_updated_date: serverUpdatedAtRef.current }))}
                   rawTotal={pricing.rawTotal}
