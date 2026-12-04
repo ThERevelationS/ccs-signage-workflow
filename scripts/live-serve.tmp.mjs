@@ -681,6 +681,14 @@ function etaText(){
  const h=e.hours;if(h<48)return 'about '+Math.max(1,Math.round(h))+' hours at this pace';
  return 'about '+Math.round(h/24)+' days at this pace';
 }
+function etaSubText(){
+ const e=vp()&&vp().eta;if(!e)return 'at the current pace';
+ if(e.drainable==null)return 'at the current pace';
+ const parts=[num(e.drainable)+' verifiable in queue'];
+ if(e.research_blocked)parts.push(num(e.research_blocked)+' waiting on research');
+ if(e.hopeless_capped)parts.push(num(e.hopeless_capped)+' need human review');
+ return parts.join(' · ');
+}
 let nyShowAll=false;
 function needsYou(){
  const out=[];const seen=new Set();
@@ -760,7 +768,7 @@ function renderOverview(){
  +'<div class="tile"><div class="t">Verified in the last hour</div><div class="v ok">'+num((vp()&&vp().promotions&&vp().promotions.last_hour)||0)+'</div><div class="s">'+num((vp()&&vp().promotions&&vp().promotions.last_24h)||0)+' in the last 24 hours</div></div>'
  +'<div class="tile"><div class="t">Left to verify</div><div class="v">'+num(o.needs_verification||0)+'</div><div class="s">'+num(o.needs_review||0)+' stuck — auto-adjudication in progress</div></div>'
  +'<div class="tile"><div class="t">Verified — needs re-check</div><div class="v">'+num(o.needs_recheck||0)+'</div><div class="s">verified earlier, now being re-proven</div></div>'
- +'<div class="tile"><div class="t">Estimated finish</div><div class="v" style="font-size:16px;line-height:1.35">'+esc(etaText())+'</div><div class="s">at the current pace</div></div>'
+ +'<div class="tile"><div class="t">Estimated finish</div><div class="v" style="font-size:16px;line-height:1.35">'+esc(etaText())+'</div><div class="s">'+esc(etaSubText())+'</div></div>'
  +'<div class="tile"><div class="t">Memory</div><div class="v" style="font-size:16px;line-height:1.35">'+gb(mem.free_gb)+' free</div><div class="s">of '+gb(mem.total_gb)+' total · the server uses '+gb(mem.fleet_rss_gb)+'</div></div></div>'
  +'<div class="card"><h2>Needs attention <span class="dim" style="font-weight:400">('+ny.length+')</span></h2>'
  +(ny.length?'<table>'+(nyShowAll?ny:ny.slice(0,8)).map(x=>'<tr><td style="width:260px"><b>'+esc(x.loc)+'</b>'+(x.office?'<div class="dim small">'+esc(x.office)+'</div>':'')+'</td><td class="dim">'+(x.kind==='adjudicating'?'<span class="dim small">auto-adjudication in progress — needs a person only if that fails</span><br>':'')+esc(x.reason)+'</td></tr>').join('')+'</table>'+(ny.length>8?'<div class="dim small" style="margin-top:6px"><a href="#/overview" data-cmd="ny-more">'+(nyShowAll?'Show fewer':'+'+(ny.length-8)+' more — show all')+'</a></div>':''):'<div class="empty">Nothing needs you right now.</div>')

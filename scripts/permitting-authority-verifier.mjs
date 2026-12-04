@@ -941,6 +941,7 @@ function writeVerificationLedger(localities, officeState, passStart, dirtyOffice
       for (const o of l.offices || []) live.add(`${l.id}:${o.id || o.name}`);
     }
     const held = [];
+    const etaComposition = { drainable: 0, research_blocked: 0, hopeless_capped: 0 };
     for (const [k, rec] of Object.entries(st)) {
       if (!rec || rec.status !== 'needs_verification') continue;
       if (tomb.has(rec.locality_id) || !live.has(k)) continue;
@@ -950,7 +951,17 @@ function writeVerificationLedger(localities, officeState, passStart, dirtyOffice
       for (const r of rec.missing_roles || []) missingRoles[r] = (missingRoles[r] || 0) + 1;
       const strikeHeld = (rec.attempts || 0) >= REVIEW_ATTEMPTS && exh(rec.locality_id, rec.attempts) && !rec.recycle_active;
       const adjudicationReadyFailure = (Number(rec.recycle_count) || 0) === 1 && rec.recycle_outcome === 'failed';
-      if (strikeHeld || adjudicationReadyFailure || isFinalReviewFailure(rec)) held.push({ locality_id: rec.locality_id, jurisdiction: rec.jurisdiction, office: rec.office_name, office_id: rec.office_id || null, reasons: rec.reasons, missing_roles: rec.missing_roles, attempts: rec.attempts, last_at: rec.last_at, tiers_tried: tried(rec.locality_id, rec.attempts), recycle_count: rec.recycle_count || 0, recycle_state: recycleDisplayState(rec), recycle_history: (rec.recycle_history || []).slice(-4), user_feedback: rec.user_feedback_pending?.text || null });
+      const isHeld = strikeHeld || adjudicationReadyFailure || isFinalReviewFailure(rec);
+      // E2-06 backlog composition — each needs_verification office in exactly
+      // one bucket: hopeless-capped offices exhausted automation and will never
+      // auto-promote; research-blocked offices have no research for the
+      // verifier to work with at all, so their drain is gated by researcher
+      // throughput rather than the verifier's promotion rate. Only the
+      // drainable remainder belongs in the ETA's hours figure.
+      if (isHeld) etaComposition.hopeless_capped++;
+      else if (primary === 'no_research') etaComposition.research_blocked++;
+      else etaComposition.drainable++;
+      if (isHeld) held.push({ locality_id: rec.locality_id, jurisdiction: rec.jurisdiction, office: rec.office_name, office_id: rec.office_id || null, reasons: rec.reasons, missing_roles: rec.missing_roles, attempts: rec.attempts, last_at: rec.last_at, tiers_tried: tried(rec.locality_id, rec.attempts), recycle_count: rec.recycle_count || 0, recycle_state: recycleDisplayState(rec), recycle_history: (rec.recycle_history || []).slice(-4), user_feedback: rec.user_feedback_pending?.text || null });
     }
     held.sort((a, b) => b.attempts - a.attempts || String(a.jurisdiction).localeCompare(b.jurisdiction));
     const hour = Date.now() - 3600e3, day = Date.now() - 86400e3;
@@ -969,7 +980,23 @@ function writeVerificationLedger(localities, officeState, passStart, dirtyOffice
       gap_reasons: gapReasons,
       missing_roles: Object.fromEntries(Object.entries(missingRoles).sort((a, b) => b[1] - a[1]).slice(0, 15)),
       promotions: { last_hour: h, last_24h: d, last_at: promos.length ? new Date(Math.max(...promos.map((p) => p.at))).toISOString() : null },
-      eta: { needs_verification: remaining, promotions_per_hour: Math.round(perHour * 100) / 100, hours: perHour > 0 ? Math.round(remaining / perHour) : null },
+      eta: {
+        needs_verification: remaining,
+        promotions_per_hour: Math.round(perHour * 100) / 100,
+        // E2-06: hours covers the DRAINABLE queue only. The old figure divided
+        // every needs_verification office by the promotion rate, silently
+        // counting hopeless-capped offices that never auto-promote and
+        // research-blocked offices whose gate is researcher throughput, not
+        // verifier passes — the flat 609h-style projection meant nothing.
+        hours: perHour > 0 ? Math.round(etaComposition.drainable / perHour) : null,
+        drainable: etaComposition.drainable,
+        research_blocked: etaComposition.research_blocked,
+        hopeless_capped: etaComposition.hopeless_capped,
+        // state-file open total can differ from the mirror count above: the
+        // composition loop skips tombstoned localities, dead office rows and
+        // adjudicated offices. This is the honest open set.
+        open_total: etaComposition.drainable + etaComposition.research_blocked + etaComposition.hopeless_capped,
+      },
       held_relinks: held_relinks.slice(-50),
       not_permitting: notPermitting,
       needs_review: held.slice(0, 200),
