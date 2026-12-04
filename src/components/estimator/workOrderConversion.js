@@ -76,6 +76,37 @@ export async function loadEstimateConversionParts(estimate = {}, { entity = null
   return parts;
 }
 
+// X4-04: customer scope text the approved estimate promised, keyed by
+// estimate so combined conversions never mix up which job promised what.
+export function buildEstimateWorkOrderScopes(estimate = {}) {
+  const inclusions = String(estimate?.scope_inclusions || "").trim();
+  const exclusions = String(estimate?.scope_exclusions || "").trim();
+  if (!inclusions && !exclusions) return [];
+  return [{
+    estimate_id: String(estimate?.id || "").trim(),
+    estimate_number: String(estimate?.estimate_number || "").trim(),
+    inclusions,
+    exclusions,
+  }];
+}
+
+// Union by estimate id/number — a re-run or merge never duplicates a scope.
+export function mergeWorkOrderScopes(existing = [], incoming = []) {
+  const merged = [...(Array.isArray(existing) ? existing.filter((r) => r && typeof r === "object") : [])];
+  const ids = new Set(merged.map((r) => String(r?.estimate_id || "").trim()).filter(Boolean));
+  const nums = new Set(merged.map((r) => String(r?.estimate_number || "").trim()).filter(Boolean));
+  for (const row of Array.isArray(incoming) ? incoming : []) {
+    if (!row || typeof row !== "object") continue;
+    const id = String(row?.estimate_id || "").trim();
+    const num = String(row?.estimate_number || "").trim();
+    if ((id && ids.has(id)) || (num && nums.has(num))) continue;
+    if (id) ids.add(id);
+    if (num) nums.add(num);
+    merged.push(row);
+  }
+  return merged;
+}
+
 // B-14: seed WorkOrder products[] from estimate line_items. Each seeded row
 // carries the canonical initial operational_status (blank/"none" line states
 // fold to order_review; a real line status is preserved), dual due dates
@@ -156,6 +187,9 @@ export function buildEstimateWorkOrderProducts(estimate = {}, pricing = {}, opti
       category: line.product_category || "",
       customer_description: line.customer_description || "",
       estimator_notes: line.product_notes || "",
+      // X4-04: the AI job brief summary rides the product into production when
+      // X5 intake produced one. Blank until X5-01 lands — carry-only plumbing.
+      ai_brief_summary: line.ai_brief_summary || "",
       operational_status: seededStatus,
       operational_substatus: line.operational_substatus || "",
       // Seeded products get the canonical customer-facing label for their
