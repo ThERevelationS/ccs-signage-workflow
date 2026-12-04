@@ -13,6 +13,42 @@ import { canApplyMetalDraft, prepareMetalDraft } from "../src/components/estimat
 import { calcMetalProject, deriveMetalItemCosts } from "../src/components/estimator/metal/metalPricingAvailability.js";
 import { build } from "esbuild";
 
+const brickBundle = await build({
+  stdin: {
+    contents: `
+      export { canApplyBrickStoneDraft, prepareBrickStoneDraft } from "./experience/ai/adapters/brickStone.js";
+      export { calcBrickStoneAvailability } from "./brick/brickPricingAvailability.js";
+    `,
+    resolveDir: "src/components/estimator",
+  },
+  bundle: true, format: "esm", platform: "node", write: false,
+});
+const { canApplyBrickStoneDraft, prepareBrickStoneDraft, calcBrickStoneAvailability } = await import(
+  `data:text/javascript;base64,${Buffer.from(brickBundle.outputFiles[0].contents).toString("base64")}`
+);
+
+test("Brick & Stone maps only explicit masonry counts and holds pricing without a catalog material", () => {
+  const counts = { bricks_along_length: 8, bricks_along_width: 4, courses_high: 6, layers: 2 };
+  const confirmed = { base_type: "hollow_rectangular", ...counts };
+  const result = prepareBrickStoneDraft({ ...confirmed, selected_material_id: "spoof", mortar_gap: 0, waste_factor: 0, labor_rate_per_hour: 900 });
+  assert.deepEqual(result.issues, []);
+  assert.deepEqual(result.edit, counts);
+  assert.ok(result.preview[0].fields.every(({ safeDefault }) => !safeDefault));
+  assert.ok(calcBrickStoneAvailability(result.edit, null).issues.some(({ code }) => code === "brick_material_unavailable"));
+  for (const change of [{ base_type: "solid" }, { layers: undefined }, { courses_high: 2.5 }, { bricks_along_width: 0 }]) {
+    assert.equal(prepareBrickStoneDraft({ ...confirmed, ...change }).edit, null);
+  }
+});
+
+test("Brick & Stone can replace only untouched draft geometry", () => {
+  const blank = { id: "base", status: "draft", bricks_along_length: 6, bricks_along_width: 9, courses_high: 5, layers: 1 };
+  assert.equal(canApplyBrickStoneDraft(blank, "base"), true);
+  assert.equal(canApplyBrickStoneDraft(blank, "other"), false);
+  for (const change of [{ layers: 2 }, { base_length: 40 }, { status: "calculated" }]) {
+    assert.equal(canApplyBrickStoneDraft({ ...blank, ...change }, "base"), false);
+  }
+});
+
 const { outputFiles } = await build({
   entryPoints: ["src/components/estimator/experience/ai/adapters/maintenance.js"],
   bundle: true, format: "esm", platform: "node", write: false,
