@@ -74,6 +74,10 @@ const bundle = await build({
                       {module_key:'metal',label:'Fabricate sign frames',draft:{items:[{
                         item_type:'frame_assembly',quantity:3,description:'Sign frames',material_length_ft:24,fabrication_hours:9,welding_hours:6,supplies_cost:40
                       }]}},
+                      {module_key:'brick_stone',label:'Masonry sign base',draft:{
+                        base_type:'hollow_rectangular',bricks_along_length:8,bricks_along_width:4,courses_high:6,layers:2,selected_material_id:'spoof'
+                      }},
+                      {module_key:'brick_stone',label:'Solid masonry base',draft:{base_type:'solid'}},
                     ],rejected_products:[{module_key:'phantom'}],questions_remaining:['Mounting method?']} } };
               } }
             };`,
@@ -227,6 +231,20 @@ try {
     item_type: "frame_assembly", description: "Sign frames", quantity: 3, material_length_ft: 24,
   }] });
 
+  await click("Open intake");
+  const masonry = page.locator("article").filter({ hasText: "Masonry sign base" });
+  await masonry.getByText("Courses high", { exact: true }).waitFor();
+  assert.equal(await page.locator("article").filter({ hasText: "Solid masonry base" })
+    .getByRole("button", { name: "Approve and open builder" }).isDisabled(), true);
+  await masonry.getByRole("button", { name: "Approve and open builder" }).click();
+  await page.getByRole("heading", { name: "Review the job intake draft" }).waitFor();
+  assert.equal(await page.evaluate(() => window.calls.at(-1).key), "brick_stone");
+  await click("Apply as unsaved edits");
+  assert.deepEqual(await page.evaluate(() => window.calls.at(-1).edit), {
+    bricks_along_length: 8, bricks_along_width: 4, courses_high: 6, layers: 2,
+  });
+  assert.equal(await page.getByRole("button", { name: "Apply as unsaved edits" }).isDisabled(), true);
+
   await page.goto(`${origin}/?case=restricted#restricted`);
   await click("Browse FileBridge photos");
   await click("server.jpg (linked)");
@@ -243,7 +261,7 @@ try {
   assert.equal(await footing.getByRole("button", { name: "Approve and open builder" }).count(), 0);
   assert.deepEqual(await actions(), ["job_brief", "job_plan", "add"]);
   assert.deepEqual(errors, []);
-  console.log("PASS mocked mobile intake through Metal, restricted photo refusal, and add recovery.");
+  console.log("PASS mocked mobile intake through Brick & Stone, restricted photo refusal, and add recovery.");
 } finally {
   await browser?.close();
   server.close();
