@@ -54,6 +54,7 @@ import { preflightBuilderSourceMutation, updateBuilderSourceProject } from "@/co
 import { ensureIdempotentEntityCreate, newCreationRequestKey } from "@/components/estimator/idempotentEntityCreate";
 import ModuleActionBar from "@/components/estimator/moduleShared/ModuleActionBar";
 import { useBuilderBridge } from "@/components/estimator/experience/builderBridge";
+import JobDraftReview from "@/components/estimator/experience/ai/JobDraftReview";
 import { useEstimatorMode } from "@/components/estimator/experience/useEstimatorMode";
 import ModuleTemplateDialog from "@/components/estimator/moduleShared/ModuleTemplateDialog";
 import { saveModuleProjectCopy } from "@/components/estimator/moduleShared/moduleProjectActions";
@@ -88,7 +89,7 @@ const blankProject = () => ({
 });
 
 export default withStandaloneBuilderRedirect(ChannelLetterEstimator, "channel_letters", "ChannelLetterInstallation");
-function ChannelLetterEstimator({ embedded = false, embeddedProjectId, embeddedEstimateId, onClose, onSaved }) {
+function ChannelLetterEstimator({ embedded = false, embeddedProjectId, embeddedEstimateId, onClose, onSaved, jobDraft }) {
   const navigate = useNavigate();
   const { sessionToken, currentUser } = useAuth();
   const [searchParams] = useSearchParams();
@@ -791,6 +792,7 @@ function ChannelLetterEstimator({ embedded = false, embeddedProjectId, embeddedE
     ],
   });
   const { isPro } = useEstimatorMode();
+  const jobDraftBlocked = !isEditing || isSaving || proposalFrozen || !!project.items?.length || !!project.letter_purchases?.length;
 
   if (isLoading) {
     return (
@@ -932,6 +934,13 @@ function ChannelLetterEstimator({ embedded = false, embeddedProjectId, embeddedE
           </div>
         </div>
 
+        {jobDraft && (
+          <div className="mb-4">
+            <JobDraftReview draft={jobDraft} disabled={jobDraftBlocked}
+              disabledMessage="Apply requires a loaded, editable builder with no install or purchase rows."
+              onApply={(edit) => jobDraftBlocked ? false : applyIntakeDraft(edit)} />
+          </div>
+        )}
         <div className="grid lg:grid-cols-3 gap-6">
           <div className="lg:col-span-2">
             <Tabs value={activeTab} onValueChange={handleTabChange} className="w-full">
