@@ -25,6 +25,8 @@ import ModuleTemplateDialog from "@/components/estimator/moduleShared/ModuleTemp
 import { saveModuleProjectCopy } from "@/components/estimator/moduleShared/moduleProjectActions";
 import { staffEntities } from "@/components/staff/staffEntities";
 import { useBuilderBridge } from "@/components/estimator/experience/builderBridge";
+import JobDraftReview from "@/components/estimator/experience/ai/JobDraftReview";
+import { canApplyMetalDraft } from "@/components/estimator/experience/ai/adapters/metal";
 import { useEstimatorMode } from "@/components/estimator/experience/useEstimatorMode";
 import {
   calcMetalProject,
@@ -51,7 +53,7 @@ const moneyCell = (v) => hasMetalCostSnapshot(v)
   : <span className="text-amber-700 font-medium">Not saved</span>;
 
 export default withStandaloneBuilderRedirect(MetalEstimator, "metal", "MetalProject");
-function MetalEstimator({ embedded = false, embeddedProjectId = null, embeddedEstimateId = null, onClose, onSaved }) {
+function MetalEstimator({ embedded = false, embeddedProjectId = null, embeddedEstimateId = null, onClose, onSaved, jobDraft }) {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const editId = embeddedProjectId || searchParams.get('edit') || searchParams.get('id');
@@ -1278,6 +1280,7 @@ function MetalEstimator({ embedded = false, embeddedProjectId = null, embeddedEs
     ],
   });
   const { isPro } = useEstimatorMode();
+  const jobDraftBlocked = isSaving || !canApplyMetalDraft(project, editId);
 
   if (isLoading) return <div className="p-8">Loading...</div>;
   if (loadError) return (
@@ -1307,6 +1310,21 @@ function MetalEstimator({ embedded = false, embeddedProjectId = null, embeddedEs
           </div>
         </div>
 
+        {jobDraft && (
+          <div className="mb-4">
+            <JobDraftReview draft={jobDraft} disabled={jobDraftBlocked}
+              disabledMessage="Apply requires a loaded draft product with no fabrication items."
+              onApply={({ items }) => {
+                if (jobDraftBlocked) return false;
+                const rows = items.map((item) => deriveMetalItemCosts({
+                  fabrication_hours: 0, welding_hours: 0, finishing_hours: 0,
+                  ...item, builder_item_id: newBuilderItemId("metal-item"),
+                }, project, inventory));
+                setProject((prev) => ({ ...prev, items: rows }));
+                setActiveTab("items");
+              }} />
+          </div>
+        )}
         {pricingUnavailable && (
           <div className="mb-6 rounded-lg border border-amber-300 bg-amber-50 p-4" role="alert" aria-live="polite">
             <div className="flex items-start gap-3">
