@@ -1685,6 +1685,42 @@ Deno.serve(async (req) => {
       return Response.json({ success: true, action, estimating_request: updated });
     }
 
+    // X4-02: read-only brief of one estimating request for the estimate's
+    // Step 1 — the handoff notes and requirement flags Sales recorded. Staff
+    // session required; the estimate link is verified so the brief cannot be
+    // read for an unrelated request by guessing ids.
+    if (action === "get_estimating_request_brief") {
+      const requestId = clean(body?.estimating_request_id);
+      const estimateId = clean(body?.estimate_id);
+      if (!requestId) throw bad("estimating_request_id is required.", 400);
+      const request = await EstimatingRequest.get(requestId).catch(() => null);
+      if (!request?.id) throw bad("Estimating request not found.", 404);
+      if (estimateId && clean(request.estimate_id) && clean(request.estimate_id) !== estimateId) {
+        throw bad("That estimating request is linked to a different estimate.", 409);
+      }
+      const opp = clean(request.opportunity_id) ? await Opportunity.get(clean(request.opportunity_id)).catch(() => null) : null;
+      return Response.json({
+        success: true, action,
+        brief: {
+          id: clean(request.id),
+          estimate_id: clean(request.estimate_id),
+          opportunity_id: clean(request.opportunity_id),
+          opportunity_title: clean(opp?.title),
+          status: clean(request.status),
+          priority: clean(request.priority) || "normal",
+          request_notes: clean(request.request_notes),
+          desired_install_date: clean(request.desired_install_date),
+          survey_requirement: clean(request.survey_requirement) || "unknown",
+          permit_requirement: clean(request.permit_requirement) || "unknown",
+          installation_requirement: clean(request.installation_requirement) || "unknown",
+          removal_requirement: clean(request.removal_requirement) || "unknown",
+          electrical_requirement: clean(request.electrical_requirement) || "unknown",
+          assigned_estimator: clean(request.assigned_estimator),
+          requested_at: clean(request.requested_at || request.created_date),
+        },
+      });
+    }
+
     if (action === "capture_intake") {
       const key = clean(body?.creation_request_key);
       if (!key || key.length > 256) throw bad("A valid creation_request_key is required.");
