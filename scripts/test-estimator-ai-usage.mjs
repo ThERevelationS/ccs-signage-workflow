@@ -107,6 +107,8 @@ const expectedActions = [
   'artwork_extract',
   'engineering_assist',
   'install_scope_write',
+  'job_brief',
+  'job_plan',
   'module_draft',
   'next_questions',
   'photo_estimate',
@@ -118,7 +120,7 @@ const expectedActions = [
 deepEqual(
   ESTIMATOR_AI_ACTIONS.map((def) => def.action).sort(),
   expectedActions.sort(),
-  'wire registry contains exactly the 11 registered actions',
+  'wire registry contains exactly the expected actions, including job intake',
 );
 check(page.includes('import { ESTIMATOR_AI_ACTIONS } from "../../base44/shared/estimatorAiGatewayWire.ts"'), 'page imports the wire registry directly');
 check(page.includes('ESTIMATOR_AI_ACTIONS.map((def)'), 'page renders toggles by mapping the wire registry');
