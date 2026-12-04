@@ -33,6 +33,27 @@
       },
       "description": "Every AllInOneEstimate id merged into this job. Populated by combined multi-estimate conversion; the primary estimate also remains in estimate_id for backward-compatible single-link lookups."
     },
+    "estimate_scopes": {
+      "type": "array",
+      "description": "Per-estimate customer scope text carried at conversion (X4-04): [{estimate_id, estimate_number, inclusions, exclusions}] \u2014 newline-separated bullet text exactly as the customer approved it. Merged by estimate_id on combined conversions so production can read what every merged estimate promised.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "estimate_id": {
+            "type": "string"
+          },
+          "estimate_number": {
+            "type": "string"
+          },
+          "inclusions": {
+            "type": "string"
+          },
+          "exclusions": {
+            "type": "string"
+          }
+        }
+      }
+    },
     "materials": {
       "type": "array",
       "description": "Flattened materials manifest built at estimate conversion from the estimate's BuilderPart frozen-cost snapshots. Each row carries its full provenance (source_estimate_id, estimate_line_id, builder_product_id, module_key, section_name) so section-level pricing origin survives the merge onto the WorkOrder.",
@@ -1211,7 +1232,7 @@
     },
     "pending_permit_locality_id": {
       "type": "string",
-      "description": "Deferred office apply — PermitLocality id queued to auto-apply once its sign+zoning offices verify. Marker only; the queue itself lives on the locality's pending_applies."
+      "description": "Deferred office apply \u2014 PermitLocality id queued to auto-apply once its sign+zoning offices verify. Marker only; the queue itself lives on the locality's pending_applies."
     },
     "pending_permit_locality_name": {
       "type": "string",
