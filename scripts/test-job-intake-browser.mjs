@@ -21,9 +21,9 @@ const bundle = await build({
           onApprove={async (module, proposal) => {
             window.calls.push({ action: "add", key: module.key });
             if (location.hash === "#conflict") throw Error("Conflicting estimate");
-            setDraft(proposal); setOpen(false);
+            setDraft({ ...proposal, moduleKey: module.key }); setOpen(false);
           }} />
-        {draft && <JobDraftReview key={draft.edit.project_scope || (draft.edit.foundations ? "foundation" : "vinyl")} draft={draft} onApply={(edit) => window.calls.push({ action: "apply", edit })} />}
+        {draft && <JobDraftReview key={draft.moduleKey} draft={draft} onApply={(edit) => window.calls.push({ action: "apply", edit })} />}
       </>;
     }
     createRoot(document.querySelector("#root")).render(<Fixture />);
@@ -59,6 +59,9 @@ const bundle = await build({
                         wall_construction:false,poor_site_access:false,after_hours:false,parapet_routing:'none',
                       }}},
                       {module_key:'vinyl',label:'Door vinyl',draft:{parts:[{width_inches:24,height_inches:18,quantity:2,vinyl_id:'spoof'}]}},
+                      {module_key:'maintenance',label:'Wash monument',draft:{install_environment:'exterior',items:[{
+                        sign_type:'monument_sign',size:'cab_small',qty:1,installation_height_feet:0,actions:['clean'],materials:['spoof']
+                      }]}},
                     ],rejected_products:[{module_key:'phantom'}],questions_remaining:['Mounting method?']} } };
               } }
             };`,
@@ -152,6 +155,19 @@ try {
     description: "", width_inches: 24, height_inches: 18, quantity: 2, bleed_inches: 0, allow_rotation: false,
   });
 
+  await click("Open intake");
+  const maintenance = page.locator("article").filter({ hasText: "Wash monument" });
+  await maintenance.getByText("Small Cabinet", { exact: false }).waitFor();
+  await maintenance.getByRole("button", { name: "Approve and open builder" }).click();
+  await page.getByRole("heading", { name: "Review the job intake draft" }).waitFor();
+  assert.equal(await page.evaluate(() => window.calls.at(-1).key), "maintenance");
+  await click("Apply as unsaved edits");
+  assert.deepEqual(await page.evaluate(() => window.calls.at(-1).edit), {
+    install_environment: "exterior", items: [{
+      description: "", sign_type: "monument_sign", size: "cab_small", qty: 1, installation_height_feet: 0, actions: ["clean"],
+    }],
+  });
+
   await page.goto(`${origin}/?case=restricted#restricted`);
   await click("Browse FileBridge photos");
   await click("server.jpg (linked)");
@@ -168,7 +184,7 @@ try {
   assert.equal(await footing.getByRole("button", { name: "Approve and open builder" }).count(), 0);
   assert.deepEqual(await actions(), ["job_brief", "job_plan", "add"]);
   assert.deepEqual(errors, []);
-  console.log("PASS mocked mobile intake, Foundation, Channel Letters and Vinyl review, restricted photo refusal, and add recovery.");
+  console.log("PASS mocked mobile intake, Foundation, Channel Letters, Vinyl and Maintenance review, restricted photo refusal, and add recovery.");
 } finally {
   await browser?.close();
   server.close();
