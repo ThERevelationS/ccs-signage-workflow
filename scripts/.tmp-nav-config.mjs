@@ -1,16 +1,144 @@
+// base44/shared/estimatorModules.js
+var freezeModule = ({
+  key,
+  label,
+  builderPath,
+  projectEntity,
+  lineModuleValues,
+  aliases
+}) => Object.freeze({
+  key,
+  label,
+  builderPath,
+  projectEntity,
+  lineModuleValues: Object.freeze([...lineModuleValues]),
+  aliases: Object.freeze([...aliases])
+});
+var ESTIMATOR_MODULES = Object.freeze([
+  freezeModule({
+    key: "foundation",
+    label: "Concrete | Masonry | Poles",
+    builderPath: "/FoundationEstimator",
+    projectEntity: "FoundationProject",
+    lineModuleValues: ["foundation"],
+    aliases: ["foundation_project", "concrete", "concrete_masonry_poles", "poles"]
+  }),
+  freezeModule({
+    key: "channel_letters",
+    label: "Channel & Dimensional Letters",
+    builderPath: "/ChannelLetterEstimator",
+    projectEntity: "ChannelLetterInstallation",
+    lineModuleValues: ["channel_letters"],
+    aliases: ["channel", "channel_letter", "channel_letter_installation"]
+  }),
+  freezeModule({
+    key: "vinyl",
+    label: "Vinyl & Graphics",
+    builderPath: "/VinylEstimator",
+    projectEntity: "VinylProject",
+    lineModuleValues: ["vinyl"],
+    aliases: ["vinyl_estimator"]
+  }),
+  freezeModule({
+    key: "cnc",
+    label: "CNC Router",
+    builderPath: "/CNCEstimator",
+    projectEntity: "CNCProject",
+    lineModuleValues: ["cnc"],
+    aliases: []
+  }),
+  freezeModule({
+    key: "laser",
+    label: "Laser",
+    builderPath: "/LaserEstimator",
+    projectEntity: "LaserProject",
+    lineModuleValues: ["laser"],
+    aliases: []
+  }),
+  freezeModule({
+    key: "metal",
+    label: "Metal Fabrication",
+    builderPath: "/MetalEstimator",
+    projectEntity: "MetalProject",
+    lineModuleValues: ["metal"],
+    aliases: ["metal_fabrication"]
+  }),
+  freezeModule({
+    key: "brick_stone",
+    label: "Brick & Stone",
+    builderPath: "/BrickStoneEstimator",
+    projectEntity: "BrickStoneProject",
+    lineModuleValues: ["brick_stone"],
+    aliases: ["brick", "brickstone", "brick_stone_project"]
+  }),
+  freezeModule({
+    key: "maintenance",
+    label: "Sign Maintenance",
+    builderPath: "/MaintenanceEstimator",
+    projectEntity: "MaintenanceProject",
+    lineModuleValues: ["maintenance"],
+    aliases: [
+      "sign_maintenance",
+      "maintenance_project",
+      "sign_maintenance_project",
+      "service",
+      "maintenance_service"
+    ]
+  }),
+  freezeModule({
+    key: "painting",
+    label: "Painting",
+    builderPath: "/PaintingEstimator",
+    projectEntity: "Project",
+    lineModuleValues: ["painting"],
+    aliases: ["paint"]
+  }),
+  freezeModule({
+    key: "custom_items",
+    label: "Custom line items",
+    builderPath: "/CustomItemsEstimator",
+    projectEntity: "CustomItemsProject",
+    lineModuleValues: ["custom_items", "custom"],
+    aliases: ["custom"]
+  })
+]);
+var PERMITTING_MODULE = Object.freeze({
+  key: "permitting",
+  label: "Permits & Fees",
+  builderPath: "/PermittingEstimator",
+  projectEntity: "PermitFeeProject",
+  lineModuleValues: Object.freeze(["permitting"]),
+  aliases: Object.freeze([])
+});
+var MODULE_KEYS = Object.freeze(ESTIMATOR_MODULES.map((m) => m.key));
+var KNOWN_ESTIMATOR_MODULE_KEYS = Object.freeze([...MODULE_KEYS, PERMITTING_MODULE.key]);
+var normalizeModuleInput = (input) => {
+  if (typeof input !== "string") return "";
+  return input.trim().toLowerCase().replace(/[\s-]+/g, "_");
+};
+var buildLookup = () => {
+  const lookup = /* @__PURE__ */ new Map();
+  const add = (value, canonical) => {
+    const normalized = normalizeModuleInput(value);
+    if (!normalized) return;
+    if (!lookup.has(normalized)) lookup.set(normalized, canonical);
+  };
+  for (const mod of [...ESTIMATOR_MODULES, PERMITTING_MODULE]) {
+    add(mod.key, mod.key);
+    for (const value of mod.lineModuleValues) add(value, mod.key);
+    for (const value of mod.aliases) add(value, mod.key);
+  }
+  return lookup;
+};
+var MODULE_LOOKUP = buildLookup();
+
 // src/components/estimator/moduleRegistry.js
-var ESTIMATOR_MODULES = [
-  { key: "foundation", label: "Concrete | Masonry | Poles", entity: "FoundationProject", page: "FoundationEstimator" },
-  { key: "channel_letters", label: "Channel & Dimensional Letters", entity: "ChannelLetterInstallation", page: "ChannelLetterEstimator" },
-  { key: "vinyl", label: "Vinyl & Graphics", entity: "VinylProject", page: "VinylEstimator" },
-  { key: "cnc", label: "CNC Router", entity: "CNCProject", page: "CNCEstimator" },
-  { key: "laser", label: "Laser", entity: "LaserProject", page: "LaserEstimator" },
-  { key: "metal", label: "Metal Fabrication", entity: "MetalProject", page: "MetalEstimator" },
-  { key: "brick_stone", label: "Brick & Stone", entity: "BrickStoneProject", page: "BrickStoneEstimator" },
-  { key: "maintenance", label: "Sign Maintenance", entity: "MaintenanceProject", page: "MaintenanceEstimator" },
-  { key: "painting", label: "Painting", entity: "Project", page: "PaintingEstimator" },
-  { key: "custom_items", label: "Custom line items", entity: "CustomItemsProject", page: "CustomItemsEstimator" }
-];
+var ESTIMATOR_MODULES2 = ESTIMATOR_MODULES.map(({ key, label, projectEntity, builderPath }) => ({
+  key,
+  label,
+  entity: projectEntity,
+  page: builderPath.slice(1)
+}));
 
 // src/components/estimator/navConfig.js
 var ESTIMATOR_TABS = [
@@ -37,7 +165,7 @@ var ESTIMATOR_TABS = [
       { label: "Card view", to: "/Estimator" },
       { label: "Quick Price", to: "/QuickPrice" },
       { label: "QUICK ESTIMATORS", header: true },
-      ...ESTIMATOR_MODULES.map((m) => ({
+      ...ESTIMATOR_MODULES2.map((m) => ({
         label: m.label,
         to: `/QuickPrice?module=${m.key}`
       }))
@@ -63,7 +191,7 @@ var ESTIMATOR_TABS = [
       { label: "Product Library", to: "/EstimatorProducts" },
       { label: "Quick Products", to: "/EstimatorProducts?view=quick" },
       { label: "PRODUCT BUILDERS", header: true },
-      ...ESTIMATOR_MODULES.map((m) => ({
+      ...ESTIMATOR_MODULES2.map((m) => ({
         label: m.label,
         to: `/EstimatorProducts?module=${m.key}`
       })),
