@@ -4,6 +4,7 @@ import {
   normalizeFileBridgeSettings,
 } from '../../shared/fileBridgeModel.ts';
 import { withEntityRateLimitRetry } from '../../shared/entityRateLimitRetry.ts';
+import { authenticateSignShopSession } from '../../shared/signShopSession.ts';
 
 // fileBridgeMaintenance — scheduled hands-off sweeps (workflow: every 5 min).
 // 1. Expire queued commands past expires_at_ms; requeue stale leases once.
@@ -20,6 +21,13 @@ const DAY = 86_400_000;
 
 Deno.serve(async (req) => {
   const base44 = withEntityRateLimitRetry(createClientFromRequest(req), { paceMs: 200 });
+  // Admin-only. The scheduled workflow runs with an app-owner identity, so a
+  // scheduled run passes via auth.me(); staff may also run it with a signed
+  // session. Anonymous callers were previously able to run the sweeps.
+  const requestBody = await req.json().catch(() => ({}));
+  const user = (await base44.auth.me().catch(() => null))
+    || await authenticateSignShopSession(base44, requestBody?.session_token).catch(() => null);
+  if (!user || user.role !== 'admin') return Response.json({ error: 'Forbidden' }, { status: 403 });
   const sr = (base44 as any).asServiceRole;
   const out: any = { at: new Date().toISOString(), sweeps: {} };
 
