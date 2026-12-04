@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { prepareFoundationDraft } from "../src/components/estimator/experience/ai/adapters/foundation.js";
 import { prepareChannelLettersDraft } from "../src/components/estimator/experience/ai/adapters/channelLetters.js";
+import { canApplyVinylDraft, prepareVinylDraft } from "../src/components/estimator/experience/ai/adapters/vinyl.js";
 import {
   jobPhotoSizeAllowed, readJobBrief, recordJobAnswers, remainingJobQuestions,
 } from "../src/components/estimator/experience/ai/jobIntakeModel.js";
@@ -60,6 +61,32 @@ const channelInterview = {
   installation_height_feet: 18, wall_construction: false, poor_site_access: false, after_hours: false,
   parapet_routing: "none",
 };
+
+test("Vinyl maps finished geometry only, with visible conservative defaults", () => {
+  const draft = prepareVinylDraft({ vinyl_id: "spoof", parts: [{
+    description: "Door graphic", width_inches: "24.5", height_inches: 18, quantity: 2, id: "spoof", unit_cost: 99,
+  }] });
+  assert.deepEqual(draft.issues, []);
+  assert.deepEqual(draft.edit, { items: [{
+    description: "Door graphic", width_inches: 24.5, height_inches: 18, quantity: 2, bleed_inches: 0, allow_rotation: false,
+  }] });
+  assert.deepEqual(draft.preview[0].fields.filter((field) => field.safeDefault).map(({ label }) => label),
+    ["Bleed per side (in)", "Allow roll rotation"]);
+});
+
+test("Vinyl rejects unsafe quantities and cannot apply to a stale or populated builder", () => {
+  const part = { width_inches: 24, height_inches: 18, quantity: 2 };
+  for (const patch of [{ width_inches: true }, { height_inches: 0 }, { quantity: 1.5 },
+    { quantity: undefined }, { quantity: 501 }, { bleed_inches: -1 }, { allow_rotation: "true" }]) {
+    assert.equal(prepareVinylDraft({ parts: [{ ...part, ...patch }] }).edit, null);
+  }
+  assert.equal(prepareVinylDraft({ parts: [{ ...part, quantity: 300 }, { ...part, quantity: 300 }] }).edit, null);
+  const blank = { id: "test", status: "draft", workflows: [{ vinyl_id: "selected-stock", items: [] }] };
+  assert.equal(canApplyVinylDraft(blank, "test"), true);
+  assert.equal(canApplyVinylDraft(blank, "other"), false);
+  assert.equal(canApplyVinylDraft({ ...blank, status: "calculated" }, "test"), false);
+  assert.equal(canApplyVinylDraft({ ...blank, workflows: [{ items: [part] }] }, "test"), false);
+});
 const channel = (interview, fields = {}) => prepareChannelLettersDraft({
   project_scope: "install_only", interview: { ...channelInterview, ...interview }, ...fields,
 });
