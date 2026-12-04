@@ -136,7 +136,12 @@ function InvoiceView({ invoice, payments }) {
           <tbody>
             {(invoice.line_items || []).map((item, index) => (
               <tr key={index} className="border-b border-slate-100 last:border-0">
-                <td className="px-4 py-3 text-slate-800">{item.description || "Item"}</td>
+                <td className="px-4 py-3 text-slate-800">
+                  {item.description || "Item"}
+                  {item.permit_fee === true && (
+                    <span className="ml-2 inline-flex rounded-full bg-sky-50 px-2 py-0.5 text-[10px] font-semibold text-sky-700 border border-sky-200">permit — actual cost</span>
+                  )}
+                </td>
                 <td className="px-4 py-3 text-right text-slate-600">{Number(item.quantity) || 0}</td>
                 <td className="px-4 py-3 text-right text-slate-600">{money(item.unit_price)}</td>
                 <td className="px-4 py-3 text-right font-medium text-slate-900">{money(item.amount)}</td>
