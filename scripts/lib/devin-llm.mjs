@@ -372,7 +372,13 @@ function extractJson(text) {
 
 // Lane priority ordering, exported for ordering tests.
 export const queueLaneRank = (f) => f.startsWith('judge-') ? 0 : f.startsWith('audit-') ? 1 : f.startsWith('adjudicate-') ? 2 : 3;
-export const queueLaneName = (f) => ({ 0: 'judge', 1: 'audit', 2: 'adjudicate' })[queueLaneRank(f)] || 'other';
+// Lane LABELS. Extraction units are loc-*.json in the extract queue — they
+// share rank 3 with miscellaneous work (ordering unchanged) but must emit
+// under their own label: the throughput probe attributes extract outcomes by
+// the literal lane word in devin_batch_done details, and before this mapping
+// every extraction completion read as 'other', starving the extract lane of
+// measured throughput. loc- files exist only in the extraction queue.
+export const queueLaneName = (f) => f.startsWith('loc-') ? 'extract' : (({ 0: 'judge', 1: 'audit', 2: 'adjudicate' })[queueLaneRank(f)] || 'other');
 
 // Judge/audit capacity is a hard reservation, not merely a sort order. The
 // adjudication backlog is effectively infinite; without headroom every SWE
@@ -453,7 +459,10 @@ async function runBatchClaimed(w) {
     break;
   }
   if (laneRank == null) { w.spawnPacedUntil = Date.now() + 1000; return { lane: 'adjudicate-capped', capped: true, spawned: false }; }
-  const lane = queueLaneName(laneRank === 2 ? 'adjudicate-x' : laneRank === 1 ? 'audit-x' : laneRank === 0 ? 'judge-x' : 'other-x');
+  // Label from the rank's real representative file so extraction units (loc-,
+  // rank 3) emit as 'extract' while judge/audit/adjudicate keep their labels.
+  const laneFile = qfiles.find((f) => queueLaneRank(f) === laneRank) || 'other-x';
+  const lane = queueLaneName(laneFile);
   // Lane-specific batch sizes: the hoisted instructions/schema amortize across
   // every unit in a batch, so bigger batches cost fewer input tokens per unit.
   // Judge and adjudication verdicts are tiny outputs (~200 chars each) — safe
