@@ -11,6 +11,8 @@ import { loadAllEntityRows } from "@/lib/loadAllEntityRows";
 import { updateBuilderSourceProject } from "@/components/estimator/builder/sourceProjectPersistence";
 import ModuleActionBar from "@/components/estimator/moduleShared/ModuleActionBar";
 import { useBuilderBridge } from "@/components/estimator/experience/builderBridge";
+import JobDraftReview from "@/components/estimator/experience/ai/JobDraftReview";
+import { canApplyBrickStoneDraft } from "@/components/estimator/experience/ai/adapters/brickStone";
 import { useEstimatorMode } from "@/components/estimator/experience/useEstimatorMode";
 import ModuleTemplateDialog from "@/components/estimator/moduleShared/ModuleTemplateDialog";
 import { saveModuleProjectCopy } from "@/components/estimator/moduleShared/moduleProjectActions";
@@ -20,7 +22,7 @@ import { calculateSavedCustomerPricing } from "@/components/markup/savedCustomer
 import { staffEntities } from "@/components/staff/staffEntities";
 
 export default withStandaloneBuilderRedirect(BrickStoneEstimator, "brick_stone", "BrickStoneProject");
-function BrickStoneEstimator({ embedded = false, embeddedProjectId, embeddedEstimateId, onClose, onSaved }) {
+function BrickStoneEstimator({ embedded = false, embeddedProjectId, embeddedEstimateId, onClose, onSaved, jobDraft }) {
   const params = new URLSearchParams(window.location.search);
   const id = embeddedProjectId || params.get("id") || params.get("edit");
   const estimateId = embeddedEstimateId || params.get("estimateId");
@@ -145,6 +147,7 @@ function BrickStoneEstimator({ embedded = false, embeddedProjectId, embeddedEsti
   if (!project) return <div className="p-10 text-center text-gray-500">Section not found.</div>;
 
   const patch = (changes) => setProject((prev) => ({ ...prev, ...changes }));
+  const jobDraftBlocked = saving || !canApplyBrickStoneDraft(project, id);
 
   const handleSave = async () => {
     // Pricing-availability guard: a malformed or unavailable pricing input
@@ -376,6 +379,16 @@ function BrickStoneEstimator({ embedded = false, embeddedProjectId, embeddedEsti
           <p className="text-sm text-gray-500">{project.client_name}</p>
         </div>
 
+        {jobDraft && (
+          <div className="mb-4">
+            <JobDraftReview draft={jobDraft} disabled={jobDraftBlocked}
+              disabledMessage="Apply requires a loaded draft with untouched masonry counts."
+              onApply={(edit) => {
+                if (jobDraftBlocked) return false;
+                patch(edit);
+              }} />
+          </div>
+        )}
         {/* Pricing-availability banner — visible on every state so a blocked
             save always shows why. */}
         {allIssues.length > 0 && (
