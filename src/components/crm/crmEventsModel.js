@@ -162,7 +162,7 @@ export function markEventCompletePatch(outcome = "completed", now = new Date()) 
 // Field payload for a new queue event. opportunity_id stays optional — a
 // prospecting call predates any pursuit. summary mirrors the visible event
 // name so audit consumers keep a human-readable line.
-export function newCrmEventFields({ eventType, subject, contactName, contactId, companyName, customerId, opportunityId, workOrderId, assignedTo, dueAt, notes, source, actor } = {}) {
+export function newCrmEventFields({ eventType, subject, contactName, contactId, companyName, customerId, opportunityId, workOrderId, assignedTo, dueAt, notes, source, actor, completedAt, outcome } = {}) {
   const type = String(eventType || "").trim();
   if (!CRM_TYPE_SET.has(type)) {
     throw new Error(`Unknown CRM event type "${type || ""}".`);
@@ -181,8 +181,8 @@ export function newCrmEventFields({ eventType, subject, contactName, contactId, 
     work_order_id: String(workOrderId || "").trim(),
     assigned_to: String(assignedTo || "").trim(),
     due_at: String(dueAt || "").trim(),
-    completed_at: "",
-    outcome: "",
+    completed_at: String(completedAt || "").trim(),
+    outcome: String(outcome || "").trim(),
     source: String(source || "manual").trim() || "manual",
     actor: String(actor || "").trim(),
   };
