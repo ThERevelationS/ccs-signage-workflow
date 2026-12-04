@@ -14,6 +14,8 @@ import { preflightBuilderSourceMutation, updateBuilderSourceProject } from "@/co
 import { ensureIdempotentEntityCreate, newCreationRequestKey } from "@/components/estimator/idempotentEntityCreate";
 import ModuleActionBar from "@/components/estimator/moduleShared/ModuleActionBar";
 import { useBuilderBridge } from "@/components/estimator/experience/builderBridge";
+import JobDraftReview from "@/components/estimator/experience/ai/JobDraftReview";
+import { canApplyPaintingDraft } from "@/components/estimator/experience/ai/adapters/painting";
 import { useEstimatorMode } from "@/components/estimator/experience/useEstimatorMode";
 import ModuleTemplateDialog from "@/components/estimator/moduleShared/ModuleTemplateDialog";
 import { saveModuleProjectCopy } from "@/components/estimator/moduleShared/moduleProjectActions";
@@ -51,7 +53,7 @@ const emptyItem = () => normalizePaintingItem({
 });
 
 export default withStandaloneBuilderRedirect(PaintingEstimator, "painting", "Project");
-function PaintingEstimator({ embedded = false, embeddedProjectId = null, embeddedEstimateId = null, onClose, onSaved }) {
+function PaintingEstimator({ embedded = false, embeddedProjectId = null, embeddedEstimateId = null, onClose, onSaved, jobDraft }) {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const editId = embeddedProjectId || searchParams.get("edit") || searchParams.get("id");
@@ -368,6 +370,7 @@ function PaintingEstimator({ embedded = false, embeddedProjectId = null, embedde
     ],
   });
   const { isPro } = useEstimatorMode();
+  const jobDraftBlocked = saving || !canApplyPaintingDraft(project, editId);
 
   if (loading) return <div className="p-10 text-center text-gray-400">Loading Painting Builder…</div>;
   if (!project) return <div className="p-10 text-center text-red-600">{error || "Painting project not found."}</div>;
@@ -411,6 +414,16 @@ function PaintingEstimator({ embedded = false, embeddedProjectId = null, embedde
           </div>
         </div>
 
+        {jobDraft && (
+          <div className="mb-4">
+            <JobDraftReview draft={jobDraft} disabled={jobDraftBlocked}
+              disabledMessage="Apply requires a loaded draft product with no paint items."
+              onApply={({ items }) => {
+                if (jobDraftBlocked) return false;
+                patchProject({ items: items.map((item) => ({ ...emptyItem(), ...item })) });
+              }} />
+          </div>
+        )}
         {error && <div className="mb-3 px-3 py-2 text-[12px] text-red-700 bg-red-50 border border-red-200 rounded">{error}</div>}
 
         {/* Pricing-availability banner — visible on every state so a blocked
