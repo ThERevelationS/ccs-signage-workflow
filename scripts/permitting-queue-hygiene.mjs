@@ -25,6 +25,7 @@
 //
 // Usage: node scripts/permitting-queue-hygiene.mjs [--once] [--dry-run]
 // Emits queue_hygiene_* stages to .live-events.jsonl.
+import { EVENTS_PATH } from './lib/events-path.mjs';
 import { readFileSync, writeFileSync, appendFileSync, mkdirSync } from 'node:fs';
 import { mirrorRead, mirrorApply } from './lib/entity-mirror.mjs';
 import { permitCreds } from './lib/permit-creds.mjs';
@@ -39,7 +40,7 @@ const ONCE = args.includes('--once');
 const DRY = args.includes('--dry-run');
 const PASS_SLEEP = Number(flag('--pass-sleep', 15 * 60 * 1000));
 const WRITE_GAP_MS = Number(flag('--write-gap', 350)); // shared 140/60s write budget with the fleet
-const EVENTS = '.live-events.jsonl';
+const EVENTS = EVENTS_PATH;
 const FIXLIST = '.audit-work/queue-hygiene-fix-list.json';
 const MAX_PG_CYCLES = 3; // partial_gaps → not_started requeues before fix-listing
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

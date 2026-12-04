@@ -9,6 +9,7 @@
 //
 // After minting, the watchdog re-pools the flagged addresses and the next
 // retry resolves via corroborated_by:'resolution_rule'.
+import { EVENTS_PATH } from './lib/events-path.mjs';
 import { existsSync, readFileSync, writeFileSync, appendFileSync } from 'node:fs';
 import { permitCreds } from './lib/permit-creds.mjs';
 import { mirrorApply, getMirror } from './lib/entity-mirror.mjs';
@@ -16,7 +17,7 @@ import { mirrorApply, getMirror } from './lib/entity-mirror.mjs';
 const DRY = process.argv.includes('--dry-run');
 const LIMIT = (() => { const i = process.argv.indexOf('--limit'); return i >= 0 ? Number(process.argv[i + 1]) : 0; })();
 const FN = 'https://clay-flow-signage-suite-387da97c.base44.app/api/apps/68dfcc5e57bbbc35387da97c/functions';
-const EVENTS = '.live-events.jsonl';
+const EVENTS = EVENTS_PATH;
 const emit = (e) => { try { appendFileSync(EVENTS, JSON.stringify({ t: Date.now(), worker: 'geo-rule-mint', ...e }) + '\n'); } catch {} };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 

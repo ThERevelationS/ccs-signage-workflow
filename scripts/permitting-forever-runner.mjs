@@ -12,6 +12,7 @@
 //
 // Stop = kill the process. Emits loop_* stages to .live-events.jsonl under
 // worker label "forever" (lands in the SUPERVISORS bubble).
+import { EVENTS_PATH } from './lib/events-path.mjs';
 import { readFileSync, writeFileSync, existsSync, openSync, writeFileSync as writeFd } from 'node:fs';
 import { spawn } from 'node:child_process';
 import { permitCreds } from './lib/permit-creds.mjs';
@@ -22,7 +23,7 @@ const WORKERS = Math.min(arg('--workers', 4), 12);
 const DELAY_MS = arg('--delay-ms', 2500); // per-worker pace between invokes — the site shares this budget
 const CYCLE_SLEEP = arg('--cycle-sleep', 45000);
 const IDLE_SLEEP = arg('--idle-sleep', 90000);
-const EVENTS = '.live-events.jsonl';
+const EVENTS = EVENTS_PATH;
 const FIXTURE = '.fixture-business-all.json';
 const POOL_FILE = '.remaining-pool-forever.json';
 const SUMMARY_FILE = '.validation-A.json';

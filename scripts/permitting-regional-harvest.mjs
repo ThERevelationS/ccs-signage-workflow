@@ -6,6 +6,7 @@
 // which the building-cert list cannot supply.
 // Conservative: only fills profiles with NO potentially_applicable zoning
 // entry; verifier's evidence gates still judge every entry per-jurisdiction.
+import { EVENTS_PATH } from './lib/events-path.mjs';
 import { openSync, writeFileSync, readFileSync } from 'node:fs';
 import { getMirror, mirrorApply } from './lib/entity-mirror.mjs';
 import { enqueue } from './lib/outbox.mjs';
@@ -13,7 +14,7 @@ import { normalizeOfficeResearch } from '../base44/shared/permittingOfficeResear
 import { REGIONAL_PROVIDERS } from '../base44/shared/regionalProviders.mjs';
 import { sleep } from './lib/office-research.mjs';
 
-const EVENTS = '.live-events.jsonl';
+const EVENTS = EVENTS_PATH;
 const ONCE = process.argv.includes('--once');
 const APPL = /potentially_applicable|applicable|confirmed/i;
 const evFd = openSync(EVENTS, 'a');

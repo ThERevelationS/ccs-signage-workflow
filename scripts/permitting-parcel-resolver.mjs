@@ -22,6 +22,7 @@
 //
 // Usage: node scripts/permitting-parcel-resolver.mjs [--once] [--dry-run]
 // Emits parcel_resolve_* stages to .live-events.jsonl.
+import { EVENTS_PATH } from './lib/events-path.mjs';
 import { execFileSync } from 'node:child_process';
 import { openSync, writeFileSync, readFileSync, existsSync } from 'node:fs';
 import { waitWhilePaused, heartbeat } from './lib/server-control.mjs';
@@ -29,7 +30,7 @@ import { waitWhilePaused, heartbeat } from './lib/server-control.mjs';
 const args = process.argv.slice(2);
 const ONCE = args.includes('--once');
 const DRY = args.includes('--dry-run');
-const EVENTS = '.live-events.jsonl';
+const EVENTS = EVENTS_PATH;
 const PASS_SLEEP = 10 * 60 * 1000;
 const DONE_FILE = '.audit-work/parcel-resolved.json';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

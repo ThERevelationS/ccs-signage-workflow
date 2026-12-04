@@ -19,6 +19,7 @@
 // JurisdictionProfile — the platform drops undeclared fields on write for
 // that entity, verified empirically 2026-12-04). Localities get
 // duplicate_of:<winner> (round-trips fine on PermitLocality).
+import { EVENTS_PATH } from './lib/events-path.mjs';
 import { readFileSync, writeFileSync, openSync, existsSync } from 'node:fs';
 import { permitCreds } from './lib/permit-creds.mjs';
 import { mirrorApply } from './lib/entity-mirror.mjs';
@@ -35,7 +36,7 @@ const PLAN_PATH = '.audit-work/dedupe-plan.json';
 const STATE_PATH = '.audit-work/dedupe-run-state.json';
 const REPORT_PATH = '.audit-work/dedupe-final-report.json';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const evFd = openSync('.live-events.jsonl', 'a');
+const evFd = openSync(EVENTS_PATH, 'a');
 const emit = (e) => { try { writeFileSync(evFd, JSON.stringify({ t: Date.now(), worker: 'dedupe', ...e }) + '\n', { flag: 'a' }); } catch {} };
 const TOMBSTONE_DAY = '2026-12-04';
 

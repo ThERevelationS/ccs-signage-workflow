@@ -6,6 +6,7 @@
 //
 // Usage: node scripts/permitting-mirror-sync.mjs [--once] [--sync-ms 600000]
 // Emits mirror_synced / mirror_error to .live-events.jsonl.
+import { EVENTS_PATH } from './lib/events-path.mjs';
 import { appendFileSync, writeFileSync } from 'node:fs';
 import { putMirrorSnapshot } from './lib/entity-mirror.mjs';
 import { permitCreds } from './lib/permit-creds.mjs';
@@ -18,7 +19,7 @@ const args = process.argv.slice(2);
 const flag = (n, d) => (args.includes(n) ? args[args.indexOf(n) + 1] : d);
 const ONCE = args.includes('--once');
 const SYNC_MS = Number(flag('--sync-ms', 10 * 60 * 1000));
-const EVENTS = '.live-events.jsonl';
+const EVENTS = EVENTS_PATH;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const emit = (e) => { try { appendFileSync(EVENTS, JSON.stringify({ t: new Date().toISOString(), worker: 'mirror-sync', ...e }) + '\n'); } catch {} };
 

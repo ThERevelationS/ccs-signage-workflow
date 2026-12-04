@@ -11,6 +11,7 @@
 // forever-runner can spawn it interchangeably and the dashboard sees the
 // same stages: --file <pool.json> --limit N --workers N --delay-ms N
 // --events .live-events.jsonl --json <summary.json>
+import { EVENTS_PATH } from './lib/events-path.mjs';
 import { openSync, writeFileSync, readFileSync, existsSync, mkdirSync, rmdirSync, rmSync } from 'node:fs'
 import { createHash } from 'node:crypto';
 import { resolveSpatialLocation, exactConfiguredLocality } from '../base44/shared/permittingSpatialResolution.mjs';
@@ -23,7 +24,7 @@ import { waitWhilePaused } from './lib/server-control.mjs';
 const args = process.argv.slice(2);
 const arg = (n, d) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : d; };
 const POOL_FILE = arg('--file', '.remaining-pool-forever.json');
-const EVENTS = arg('--events', '.live-events.jsonl');
+const EVENTS = arg('--events', EVENTS_PATH);
 const WORKERS = Math.min(Number(arg('--workers', 4)), 8);
 const DELAY_MS = Number(arg('--delay-ms', 1200));
 const LIMIT = Number(arg('--limit', 0)) || Infinity;

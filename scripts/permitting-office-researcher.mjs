@@ -11,6 +11,7 @@
 // MAX_ATTEMPTS they block (mirroring the dispatcher's retry_limit).
 // Usage: node scripts/permitting-office-researcher.mjs --slice 0 --slices 4
 //        [--once] [--max-per-pass 25]
+import { EVENTS_PATH } from './lib/events-path.mjs';
 import { readFileSync, writeFileSync, appendFileSync, existsSync } from 'node:fs';
 import { mirrorRead, mirrorApply } from './lib/entity-mirror.mjs';
 import { permitCreds } from './lib/permit-creds.mjs';
@@ -21,7 +22,7 @@ const APP = '68dfcc5e57bbbc35387da97c';
 const FN = `https://base44.app/api/apps/${APP}/functions`;
 const args = process.argv.slice(2);
 const flag = (n, d) => args.includes(n) ? args[args.indexOf(n) + 1] : d;
-const EVENTS = args.includes('--events') ? flag('--events') : '.live-events.jsonl';
+const EVENTS = args.includes('--events') ? flag('--events') : EVENTS_PATH;
 const SLICE = Number(flag('--slice', 0));
 const SLICES = Number(flag('--slices', 4));
 const ONCE = args.includes('--once');

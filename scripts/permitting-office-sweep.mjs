@@ -15,6 +15,7 @@
 // Usage:
 //   node scripts/permitting-office-sweep.mjs --slice 0 --slices 4 [--delay-ms 1500] [--dry-run]
 // Emits sweep_* / office_* / research_* stages to .live-events.jsonl.
+import { EVENTS_PATH } from './lib/events-path.mjs';
 import { readFileSync, writeFileSync, existsSync, openSync } from 'node:fs';
 import { jurisdictionToPermitLocality, normalizePermitJurisdictionName } from '../src/components/permitting/jurisdictionPermitBridge.js';
 import { normalizeAddressState } from '../src/shared/permittingAddressState.js';
@@ -32,7 +33,7 @@ const SLICE = args.includes('--slice') ? Number(args[args.indexOf('--slice') + 1
 const SLICES = args.includes('--slices') ? Number(args[args.indexOf('--slices') + 1]) : 1;
 const DELAY = args.includes('--delay-ms') ? Number(args[args.indexOf('--delay-ms') + 1]) : 1500;
 const DRY = args.includes('--dry-run');
-const EVENTS = '.live-events.jsonl';
+const EVENTS = EVENTS_PATH;
 const ATTEMPTS_FILE = `.audit-work/sweep-attempts-${SLICE}.json`;
 const FIXLIST = `.audit-work/sweep-fix-list.json`;
 const MAX_ATTEMPTS = 10;

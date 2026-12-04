@@ -7,6 +7,7 @@
 //   node scripts/permitting-batch-lookup.mjs --csv leads.csv [--column address]
 //   node scripts/permitting-batch-lookup.mjs --csv leads.csv --wait 30 --out results.csv
 //   node scripts/permitting-batch-lookup.mjs --batch <id> --export results.csv
+import { EVENTS_PATH } from './lib/events-path.mjs';
 import { readFileSync, writeFileSync, existsSync, openSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 import { createReadStream } from 'node:fs';
@@ -19,7 +20,7 @@ const BATCH = val('--batch');
 const OUT = val('--out') || val('--export');
 const WAIT_MIN = Number(val('--wait') || 0);
 const FIXTURE = '.fixture-business-all.json';
-const EVENTS = '.live-events.jsonl';
+const EVENTS = EVENTS_PATH;
 const BATCH_DIR = '.audit-work/batches';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

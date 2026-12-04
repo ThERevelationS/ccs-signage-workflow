@@ -16,10 +16,11 @@
 //     concurrent address lookups total
 //   - watchdog_alive heartbeat every 5 min so the dashboard can tell the
 //     agent is awake (counts: queued, retried, spawned)
+import { EVENTS_PATH } from './lib/events-path.mjs';
 import { readFileSync, writeFileSync, existsSync, appendFileSync, openSync, readSync, statSync, closeSync } from 'node:fs';
 import { execSync, spawn } from 'node:child_process';
 
-const EVENTS = '.live-events.jsonl';
+const EVENTS = EVENTS_PATH;
 const QUEUE_FILE = '.retry-failed.json';
 const FAILSET = new Set(['invoke', 'unresolved', 'office_error']);
 const POLL_MS = 5000;

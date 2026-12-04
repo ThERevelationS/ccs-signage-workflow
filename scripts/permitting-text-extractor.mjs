@@ -3,6 +3,7 @@
 // — but ~36k files are local:// and never upload under the quota cap. Without
 // text, the signage-facts + rule lanes starve. This drains the local backlog:
 // pdfjs → per-page text → office dossier text/<sha>.txt + index 'extracted'.
+import { EVENTS_PATH } from './lib/events-path.mjs';
 import { existsSync, mkdirSync, readFileSync, readdirSync, appendFileSync, writeFileSync, openSync, statSync } from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -14,7 +15,7 @@ const DONE_FILE = `${DIR}/text-extract-done.json`;
 const MAX_PER_PASS = Number(process.env.TXT_PER_PASS || 400);
 const PASS_GAP = Number(process.env.TXT_GAP_MS || 3 * 60_000);
 
-const evFd = openSync('.live-events.jsonl', 'a');
+const evFd = openSync(EVENTS_PATH, 'a');
 const emit = (e) => { try { writeFileSync(evFd, JSON.stringify({ t: Date.now(), worker: 'txt-extract', ...e }) + '\n', { flag: 'a' }); } catch {} };
 
 let done = {};

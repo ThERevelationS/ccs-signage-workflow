@@ -12,6 +12,7 @@
 //   - idempotent: an existing locality with the same identity is reused.
 // Usage: node scripts/permitting-bulk-office-drafts.mjs [--once] [--events .live-events.jsonl]
 //        [--delay-ms N] [--plan file.jsonl] [--apply file.jsonl]
+import { EVENTS_PATH } from './lib/events-path.mjs';
 import { readFileSync, writeFileSync, existsSync, openSync } from 'node:fs';
 import { jurisdictionToPermitLocality, normalizePermitJurisdictionName } from '../src/components/permitting/jurisdictionPermitBridge.js';
 import { normalizeAddressState } from '../src/shared/permittingAddressState.js';
@@ -22,7 +23,7 @@ import { makeProfileCreateGuard } from './lib/profile-create-guard.mjs';
 const APP = '68dfcc5e57bbbc35387da97c';
 const FN = `https://base44.app/api/apps/${APP}/functions`;
 const args = process.argv.slice(2);
-const EVENTS = args.includes('--events') ? args[args.indexOf('--events') + 1] : '.live-events.jsonl';
+const EVENTS = args.includes('--events') ? args[args.indexOf('--events') + 1] : EVENTS_PATH;
 const ONCE = args.includes('--once');
 const DELAY = args.includes('--delay-ms') ? Number(args[args.indexOf('--delay-ms') + 1]) : 1200;
 // --plan <file>: every intended staffEntityWrite is appended to the plan file

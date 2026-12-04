@@ -8,6 +8,7 @@
 // Order matters: catalog rows are registered by the doc-pipeline only AFTER
 // the real url lands, so archived_file_url is never local://.
 // Usage: node scripts/permitting-file-uploader.mjs [--once]
+import { EVENTS_PATH } from './lib/events-path.mjs';
 import { existsSync, readFileSync, openSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { getMirror, mirrorApply } from './lib/entity-mirror.mjs';
@@ -16,7 +17,7 @@ import { indexFile, officeKey, resolveOffice, keyFromPath } from './lib/office-f
 
 const ONCE = process.argv.includes('--once');
 const PER_MIN = 12;
-const evFd = openSync('.live-events.jsonl', 'a');
+const evFd = openSync(EVENTS_PATH, 'a');
 const emit = (e) => { try { writeFileSync(evFd, JSON.stringify({ t: Date.now(), worker: 'file-uploader', ...e }) + '\n', { flag: 'a' }); } catch {} };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const sha256 = (b) => createHash('sha256').update(b).digest('hex');

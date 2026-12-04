@@ -6,6 +6,7 @@
 //
 // Usage: node scripts/permitting-signage-facts-worker.mjs --slice i --slices n
 // Emits sf_scan / sf_candidates / sf_llm_queued events on .live-events.jsonl.
+import { EVENTS_PATH } from './lib/events-path.mjs';
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync, appendFileSync, statSync, openSync } from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -51,7 +52,7 @@ const SLICE = Number(flag('slice', 0)), SLICES = Number(flag('slices', 1));
 const MAX_JX = Number(flag('max', 0)); // 0 = all
 const WORKER = `sfacts-${SLICE}`;
 
-const evFd = openSync('.live-events.jsonl', 'a');
+const evFd = openSync(EVENTS_PATH, 'a');
 const emit = (e) => { try { writeFileSync(evFd, JSON.stringify({ t: Date.now(), worker: WORKER, ...e }) + '\n', { flag: 'a' }); } catch {} };
 
 const PAGE_RE = /^--- page (\d+) ---$/;

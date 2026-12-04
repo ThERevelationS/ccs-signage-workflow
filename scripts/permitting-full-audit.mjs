@@ -2,11 +2,12 @@
 // verified_by) against the current guard stack, plus office-name coherence,
 // cross-jurisdiction leaks, stub-office verifications, rule integrity, and
 // fleet/outbox health. Demotions go through the outbox tagged 'audit-sweep'.
+import { EVENTS_PATH } from './lib/events-path.mjs';
 import { readFileSync, openSync, writeFileSync } from 'node:fs';
 import { enqueue } from './lib/outbox.mjs';
 import { mirrorApply } from './lib/entity-mirror.mjs';
 
-const evFd = openSync('.live-events.jsonl', 'a');
+const evFd = openSync(EVENTS_PATH, 'a');
 const emit = (e) => { try { writeFileSync(evFd, JSON.stringify({ t: Date.now(), worker: 'full-audit', ...e }) + '\n', { flag: 'a' }); } catch {} };
 const clean = (v) => String(v || '').trim();
 const norm = (v) => clean(v).toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();

@@ -13,6 +13,7 @@
 // with the v2 engine — many were researched under the weak v1 extractor.
 //
 // Usage: node scripts/permitting-gap-researcher.mjs [--slice i --slices n] [--once]
+import { EVENTS_PATH } from './lib/events-path.mjs';
 import { openSync, writeFileSync, readFileSync } from 'node:fs';
 import { getMirror, mirrorApply } from './lib/entity-mirror.mjs';
 import { enqueue } from './lib/outbox.mjs';
@@ -24,7 +25,7 @@ const arg = (n, d) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] :
 const SLICE = Number(arg('--slice', 0));
 const SLICES = Number(arg('--slices', 1));
 const sliceOf = (key) => { let h = 0; for (const c of String(key)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h % SLICES; };
-const EVENTS = '.live-events.jsonl';
+const EVENTS = EVENTS_PATH;
 const SLEEP = Number(arg('--sleep', 1200));
 const MAX_PAGES = Number(arg('--max-pages', 8));
 const ONCE = args.includes('--once');

@@ -15,6 +15,7 @@
 //   --plan    dry-run only: write .audit-work/recheck-plan.json and exit
 //   --revert  restore statuses from .audit-work/recheck-revert.jsonl
 //   --verify  live read-back pass over the revert log entries
+import { EVENTS_PATH } from './lib/events-path.mjs';
 import { readFileSync, writeFileSync, appendFileSync, openSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { resolve as pathResolve } from 'node:path';
@@ -38,7 +39,7 @@ const PLAN_FILE = '.audit-work/recheck-plan.json';
 const REVERT_FILE = '.audit-work/recheck-revert.jsonl';
 const BREAKER_FILE = '.audit-work/ai-audit-breaker.json';
 const STATS_FILE = '.audit-work/recheck-relabel-stats.json';
-const evFd = openSync('.live-events.jsonl', 'a');
+const evFd = openSync(EVENTS_PATH, 'a');
 const emit = (e) => { try { writeFileSync(evFd, JSON.stringify({ t: Date.now(), worker: WORKER, ...e }) + '\n', { flag: 'a' }); } catch {} };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const readJSON = (f, d) => { try { return JSON.parse(readFileSync(f, 'utf8')); } catch { return d; } };

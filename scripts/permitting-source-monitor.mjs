@@ -4,6 +4,7 @@
 // local; only REAL changes get an AI impact assessment — via devin-llm instead
 // of InvokeLLM. Monitor state + alerts write through staffPermittingDocWrite.
 // Usage: node scripts/permitting-source-monitor.mjs [--once]
+import { EVENTS_PATH } from './lib/events-path.mjs';
 import { createHash } from 'node:crypto';
 import { openSync, readFileSync, writeFileSync } from 'node:fs';
 import { permitCreds } from './lib/permit-creds.mjs';
@@ -16,7 +17,7 @@ try {
   if (old && old !== process.pid) { try { process.kill(old, 0); process.exit(0); } catch {} }
 } catch {}
 try { writeFileSync(PIDFILE, String(process.pid)); } catch {}
-const evFd = openSync('.live-events.jsonl', 'a');
+const evFd = openSync(EVENTS_PATH, 'a');
 const emit = (e) => { try { writeFileSync(evFd, JSON.stringify({ t: Date.now(), worker: 'source-monitor', ...e }) + '\n', { flag: 'a' }); } catch {} };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const UA = { 'User-Agent': 'CCS-Permitting-Monitor/1.0 (local)' };

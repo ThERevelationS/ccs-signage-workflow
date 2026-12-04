@@ -18,6 +18,7 @@
 //
 // Modes: default = auto (light passes always; heavy passes when queue drains).
 //        --all = run everything every cycle. --once = one cycle.
+import { EVENTS_PATH } from './lib/events-path.mjs';
 import { existsSync, readFileSync, writeFileSync, appendFileSync, readdirSync, openSync } from 'node:fs';
 import { getMirror } from './lib/entity-mirror.mjs';
 import { execSync } from 'node:child_process';
@@ -25,7 +26,7 @@ import { permitCreds } from './lib/permit-creds.mjs';
 
 const ONCE = process.argv.includes('--once');
 const ALL = process.argv.includes('--all');
-const evFd = openSync('.live-events.jsonl', 'a');
+const evFd = openSync(EVENTS_PATH, 'a');
 const emit = (e) => { try { writeFileSync(evFd, JSON.stringify({ t: Date.now(), worker: 'review-burn', ...e }) + '\n', { flag: 'a' }); } catch {} };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -61,7 +62,7 @@ const drainOpen = () => {
     if (readdirSync('.audit-work/extract-queue').filter((f) => f.endsWith('.json')).length) return false;
   } catch {}
   try {
-    const tail = readFileSync('.live-events.jsonl', 'utf8').split('\n').slice(-400).join('\n');
+    const tail = readFileSync(EVENTS_PATH, 'utf8').split('\n').slice(-400).join('\n');
     const last = [...tail.matchAll(/"stage":"doc_pipe_pass","detail":"([^"]+)"/g)].pop()?.[1] || '';
     const m = last.match(/archived:(\d+)/);
     return m ? Number(m[1]) === 0 : true;
@@ -167,7 +168,7 @@ async function tryLive(url) {
 async function p3DeadUrls({ localities, queue, profById, locByProfile }, rankedAdd) {
   // Latest office_res_review events with 'site unreachable' reasons.
   let lines = [];
-  try { lines = readFileSync('.live-events.jsonl', 'utf8').trim().split('\n'); } catch {}
+  try { lines = readFileSync(EVENTS_PATH, 'utf8').trim().split('\n'); } catch {}
   const last = new Map();
   for (const l of lines) {
     try { const e = JSON.parse(l); if (e.address && e.stage === 'office_res_review' && /site unreachable/i.test(e.detail || '')) last.set(e.address, e); } catch {}
@@ -223,7 +224,7 @@ function p4p5(rankedAdd) {
   // Geocode misses are deterministic (Nominatim+Census both failed) — retries
   // produce identical misses; they need parcel-by-address or human knowledge.
   let lines = [];
-  try { lines = readFileSync('.live-events.jsonl', 'utf8').trim().split('\n'); } catch {}
+  try { lines = readFileSync(EVENTS_PATH, 'utf8').trim().split('\n'); } catch {}
   const last = new Map();
   for (const l of lines) {
     try { const e = JSON.parse(l); if (e.address && !e.start) last.set(e.address, e); } catch {}

@@ -1,3 +1,4 @@
+import { EVENTS_PATH } from './lib/events-path.mjs';
 import http from 'node:http';
 import { readFileSync, writeFileSync, existsSync, statSync, openSync, readSync, closeSync } from 'node:fs';
 import { countJsonlLines, scanJsonRows } from './lib/bounded-files.mjs';
@@ -125,7 +126,7 @@ const status=()=>{
   // Cumulative scanned counter — persists across event-log rotation.
   // .audit-work/scan-total.json holds every address ever seen so the count
   // keeps growing instead of resetting when the tail rolls.
-  const evs=((tailRead('.live-events-prev.jsonl',1024*1024)||'')+'\n'+(tailRead('.live-events.jsonl')||'')).trim().split('\n').map(l=>{try{return JSON.parse(l)}catch{return null}}).filter(Boolean);
+  const evs=((tailRead('.live-events-prev.jsonl',1024*1024)||'')+'\n'+(tailRead(EVENTS_PATH)||'')).trim().split('\n').map(l=>{try{return JSON.parse(l)}catch{return null}}).filter(Boolean);
   const DONE_STAGES=new Set(['resolved','resolved_apply','resolved_needs_office_check','located_no_locality','location_verified','rule_created','rule_already_covered','office_created','office_exists','office_created_followup','research_queued_followup','seed_office_ok','seed_office_backfilled','seed_office_queued','seed_office_waiting','seed_office_scan_done','invalid_input']);
   for(const e of evs){if(e.address&&typeof e.address==='string'){if(!scanSet.has(e.address)){scanSet.add(e.address);scanDirty=true;}if(DONE_STAGES.has(e.stage)&&!doneSet.has(e.address)){doneSet.add(e.address);scanDirty=true;}}}
   // Event timestamps arrive in two shapes: epoch-ms numbers (validator, sweep)
@@ -1311,7 +1312,7 @@ http.createServer((req,res)=>{
     }
     if(req.url==='/api/ai-audit-events'){
       // Tail of .live-events.jsonl filtered to ai_audit_* — the tab's ticker.
-      const t=tailRead('.live-events.jsonl',256*1024)||'';
+      const t=tailRead(EVENTS_PATH,256*1024)||'';
       const items=t.trim().split('\n').filter(Boolean).map(l=>{try{return JSON.parse(l);}catch{return null;}}).filter(e=>e&&/^ai_audit_/.test(String(e.stage||''))).slice(-60);
       res.writeHead(200,{'content-type':'application/json','cache-control':'no-store'});res.end(JSON.stringify({items}));return;
     }

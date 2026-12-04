@@ -6,6 +6,7 @@
 // parcel resolver reads via its COUNTY_GIS registry hook.
 //
 //   node scripts/permitting-parcel-discover.mjs [--slice i --slices n] [--once]
+import { EVENTS_PATH } from './lib/events-path.mjs';
 import { openSync, writeFileSync, readFileSync, existsSync } from 'node:fs';
 import { getMirror } from './lib/entity-mirror.mjs';
 
@@ -13,7 +14,7 @@ const args = process.argv.slice(2);
 const SLICE = Number(args[args.indexOf('--slice') + 1] || 0);
 const SLICES = Number(args[args.indexOf('--slices') + 1] || 1);
 const ONCE = args.includes('--once');
-const EVENTS = '.live-events.jsonl';
+const EVENTS = EVENTS_PATH;
 const OUT = '.audit-work/county-gis.json';
 const CLAIMS = '.audit-work/county-gis-claims.json';
 const evFd = openSync(EVENTS, 'a');

@@ -4,10 +4,11 @@
 // still passes every guard; otherwise it moves to auto_verification_gaps as
 // quote_off_topic. Offices left with zero roles demote to needs_verification.
 // Writes through the local outbox (controlled-rate flusher owns remote).
+import { EVENTS_PATH } from './lib/events-path.mjs';
 import { readFileSync, openSync, writeFileSync } from 'node:fs';
 import { enqueue } from './lib/outbox.mjs';
 import { mirrorApply } from './lib/entity-mirror.mjs';
-const evFd = openSync('.live-events.jsonl', 'a');
+const evFd = openSync(EVENTS_PATH, 'a');
 const emit = (e) => { try { writeFileSync(evFd, JSON.stringify({ t: Date.now(), worker: 'hollow-sweep', ...e }) + '\n', { flag: 'a' }); } catch {} };
 
 const clean = (v) => String(v || '').trim();

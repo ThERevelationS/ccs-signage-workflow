@@ -8,10 +8,11 @@
 // Trigger files live in a DIRECTORY — one atomic file per hint. No
 // read-modify-write races: producers writeFileSync a new name, consumers
 // unlink after reading; mkdir/rename/unlink are the atomic primitives.
+import { EVENTS_PATH } from './lib/events-path.mjs';
 import { writeFileSync, mkdirSync, openSync, writeFileSync as wf } from 'node:fs';
 import { createTail } from './lib/event-tail.mjs';
 
-const EVENTS = '.live-events.jsonl';
+const EVENTS = EVENTS_PATH;
 const TRIG = '.audit-work/triggers';
 const POLL = Number(process.argv.includes('--poll') ? process.argv[process.argv.indexOf('--poll') + 1] : 4000);
 const evFd = openSync(EVENTS, 'a');

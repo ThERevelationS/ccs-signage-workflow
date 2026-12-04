@@ -8,11 +8,12 @@
 // pipeline promotes them on corroboration like every other source.
 // Writes through the outbox; emits gis_office_* events.
 
+import { EVENTS_PATH } from './lib/events-path.mjs';
 import { openSync, writeFileSync } from 'node:fs';
 import { getMirror, mirrorApply } from './lib/entity-mirror.mjs';
 import { enqueue } from './lib/outbox.mjs';
 
-const EVENTS = '.live-events.jsonl';
+const EVENTS = EVENTS_PATH;
 const evFd = openSync(EVENTS, 'a');
 const emit = (e) => { try { writeFileSync(evFd, JSON.stringify({ t: Date.now(), worker: 'gis-office-harvest', ...e }) + '\n', { flag: 'a' }); } catch {} };
 

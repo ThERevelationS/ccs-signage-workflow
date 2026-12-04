@@ -5,6 +5,7 @@
 // parallel worker: invoke → wait for the cycle → invoke again.
 // Emits research_* events to .live-events.jsonl.
 // Usage: node scripts/permitting-research-runner.mjs [--interval-s 120]
+import { EVENTS_PATH } from './lib/events-path.mjs';
 import { openSync, writeFileSync } from 'node:fs';
 import { permitCreds } from './lib/permit-creds.mjs';
 import { paceCall, reportCallCost } from './lib/read-ledger.mjs';
@@ -13,7 +14,7 @@ const APP = '68dfcc5e57bbbc35387da97c';
 const FN = `https://base44.app/api/apps/${APP}/functions`;
 const args = process.argv.slice(2);
 const INTERVAL_S = args.includes('--interval-s') ? Number(args[args.indexOf('--interval-s') + 1]) : 120;
-const EVENTS = '.live-events.jsonl';
+const EVENTS = EVENTS_PATH;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 let token = '';

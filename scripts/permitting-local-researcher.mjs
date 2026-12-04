@@ -10,6 +10,7 @@
 // Output is a needs_verification research draft in the SAME shape the LLM
 // produced — the evidence-gated verifier still decides what gets promoted,
 // so weak extractions stay needs_verification, never wrong-verified.
+import { EVENTS_PATH } from './lib/events-path.mjs';
 import { openSync, writeFileSync, readFileSync, appendFileSync, existsSync, mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
@@ -37,7 +38,7 @@ const arg = (n, d) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] :
 // instances; claims+cooldowns are shared files, no fixed slicing.
 const ID = Number(arg('--id', arg('--slice', 0)));
 const WORKER = `local-res-${ID}`;
-const EVENTS = '.live-events.jsonl';
+const EVENTS = EVENTS_PATH;
 const SLEEP = Number(arg('--sleep', 1200));
 // Backpressure while the write outbox is deep: research continues, but at a
 // slower cadence until the capped flusher catches up. This prevents the local

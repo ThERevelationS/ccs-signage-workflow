@@ -5,10 +5,11 @@
 // trends off this instead of re-computing from the event log.
 //
 //   node scripts/permitting-metrics.mjs [--once]
+import { EVENTS_PATH } from './lib/events-path.mjs';
 import { openSync, writeFileSync, readFileSync, existsSync } from 'node:fs';
 import { getMirror } from './lib/entity-mirror.mjs';
 
-const EVENTS = '.live-events.jsonl';
+const EVENTS = EVENTS_PATH;
 const HIST = '.audit-work/metrics-history.jsonl';
 const evFd = openSync(EVENTS, 'a');
 const emit = (e) => { try { writeFileSync(evFd, JSON.stringify({ t: Date.now(), worker: 'metrics', ...e }) + '\n', { flag: 'a' }); } catch {} };

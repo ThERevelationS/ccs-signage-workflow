@@ -6,6 +6,7 @@
 //   extract sign-ordinance excerpts → profile.office_research.ordinance.
 //
 //   node scripts/permitting-ordinance-scan.mjs --slice i --slices n [--once]
+import { EVENTS_PATH } from './lib/events-path.mjs';
 import { openSync, writeFileSync, readFileSync } from 'node:fs';
 import { getMirror, mirrorApply } from './lib/entity-mirror.mjs';
 import { enqueue } from './lib/outbox.mjs';
@@ -15,7 +16,7 @@ const args = process.argv.slice(2);
 const SLICE = Number(args[args.indexOf('--slice') + 1] || 0);
 const SLICES = Number(args[args.indexOf('--slices') + 1] || 1);
 const ONCE = args.includes('--once');
-const EVENTS = '.live-events.jsonl';
+const EVENTS = EVENTS_PATH;
 const CLAIMS_FILE = `.audit-work/ordinance-${SLICE}-claims.json`;
 const evFd = openSync(EVENTS, 'a');
 const emit = (e) => { try { writeFileSync(evFd, JSON.stringify({ t: Date.now(), worker: `ord-${SLICE}`, ...e }) + '\n', { flag: 'a' }); } catch {} };

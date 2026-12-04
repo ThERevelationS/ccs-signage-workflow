@@ -6,6 +6,7 @@
 // the outbox. The verifier is unchanged — it still decides promotion.
 //
 //   node scripts/permitting-ai-extractor.mjs [--once]
+import { EVENTS_PATH } from './lib/events-path.mjs';
 import { readdirSync, readFileSync, writeFileSync, openSync, existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -21,7 +22,7 @@ const WORKER = 'ai-extractor';
 const ONCE = process.argv.includes('--once');
 const STATS = '.audit-work/ai-extract-stats.json';
 const QUEUE_DIR = '.audit-work/extract-queue';
-const EVENTS = '.live-events.jsonl';
+const EVENTS = EVENTS_PATH;
 const VERIFY_FIRST = '.audit-work/verify-first.jsonl';
 const evFd = openSync(EVENTS, 'a');
 const emit = (e) => { try { writeFileSync(evFd, JSON.stringify({ t: Date.now(), worker: WORKER, ...e }) + '\n', { flag: 'a' }); } catch {} };

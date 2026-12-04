@@ -8,6 +8,7 @@
 // LOW_WATER and TARGET it trickle-searches one city per pass so the list keeps
 // growing while the feeder is otherwise idle.
 // Usage: node scripts/permitting-address-feeder.mjs [--once] [--low 100] [--target 250]
+import { EVENTS_PATH } from './lib/events-path.mjs';
 import { readFileSync, writeFileSync, appendFileSync, existsSync, statSync, openSync, readSync } from 'node:fs';
 
 const APP = '68dfcc5e57bbbc35387da97c';
@@ -15,7 +16,7 @@ const FN = `https://base44.app/api/apps/${APP}/functions`;
 const args = process.argv.slice(2);
 const flag = (n, d) => args.includes(n) ? args[args.indexOf(n) + 1] : d;
 const FIXTURE = '.fixture-business-all.json';
-const EVENTS = args.includes('--events') ? flag('--events') : '.live-events.jsonl';
+const EVENTS = args.includes('--events') ? flag('--events') : EVENTS_PATH;
 const SEEN_FILE = '.address-feeder-seen.json';      // city|template combos already queried
 const CITYPOOL_FILE = '.address-feeder-citypool.json'; // cached jurisdiction list
 const LOW = Number(flag('--low', 100));              // refill trigger

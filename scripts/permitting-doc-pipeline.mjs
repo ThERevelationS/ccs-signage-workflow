@@ -21,6 +21,7 @@
 //      (runs only on real urls — the uploader swaps local:// before catalog)
 //
 // Usage: node scripts/permitting-doc-pipeline.mjs [--once] [--slice i --slices n]
+import { EVENTS_PATH } from './lib/events-path.mjs';
 import { existsSync, mkdirSync, readFileSync, writeFileSync, appendFileSync, openSync, readdirSync } from 'node:fs';
 import { createHash, randomUUID } from 'node:crypto';
 import path from 'node:path';
@@ -47,7 +48,7 @@ try { writeFileSync(PIDFILE, String(process.pid)); } catch {}
 const FILES_DIR = '.audit-work/source-files';
 try { mkdirSync(FILES_DIR, { recursive: true }); } catch {}
 
-const evFd = openSync('.live-events.jsonl', 'a');
+const evFd = openSync(EVENTS_PATH, 'a');
 const emit = (e) => { try { writeFileSync(evFd, JSON.stringify({ t: Date.now(), worker: 'doc-pipeline', ...e }) + '\n', { flag: 'a' }); } catch {} };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const sliceOf = (id) => { let h = 0; for (const c of String(id || '')) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h % SLICES; };

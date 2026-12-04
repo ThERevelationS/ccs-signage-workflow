@@ -21,6 +21,7 @@
 // Usage: node scripts/permitting-authority-verifier.mjs [--once]
 //        [--slice i --slices n] [--delay-ms 900]
 // Emits auth_verify_* stages to .live-events.jsonl.
+import { EVENTS_PATH } from './lib/events-path.mjs';
 import { openSync, writeFileSync, readFileSync, appendFileSync, statSync, mkdirSync, readdirSync, renameSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
@@ -74,7 +75,7 @@ const PASS_SLEEP = 10 * 60 * 1000;
 // those waits while all mutation remains in this single Node process.
 const VERIFY_CONCURRENCY = Math.max(1, Math.min(16, Number(args.includes('--concurrency') ? args[args.indexOf('--concurrency') + 1] : process.env.PERMIT_VERIFY_CONCURRENCY || 8) || 8));
 const DRY = args.includes('--dry-run');
-const EVENTS = '.live-events.jsonl';
+const EVENTS = EVENTS_PATH;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // ── app plumbing ──

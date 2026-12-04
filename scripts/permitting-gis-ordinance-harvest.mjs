@@ -8,11 +8,12 @@
 // Paged queries (the CCPC layer is ~13k polygons) + server-side URL filter so
 // payloads stay small. Emits gis_ord_* events; writes through the outbox.
 
+import { EVENTS_PATH } from './lib/events-path.mjs';
 import { openSync, writeFileSync } from 'node:fs';
 import { getMirror, mirrorApply } from './lib/entity-mirror.mjs';
 import { enqueue } from './lib/outbox.mjs';
 
-const EVENTS = '.live-events.jsonl';
+const EVENTS = EVENTS_PATH;
 const evFd = openSync(EVENTS, 'a');
 const emit = (e) => { try { writeFileSync(evFd, JSON.stringify({ t: Date.now(), worker: 'gis-ord-harvest', ...e }) + '\n', { flag: 'a' }); } catch {} };
 

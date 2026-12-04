@@ -9,6 +9,7 @@
 //   3. KY city rows with caps name/county → proper case everywhere.
 // Idempotent: already-proper rows are skipped. Usage:
 //   node scripts/permitting-sweep-cleanup.mjs [--dry-run]
+import { EVENTS_PATH } from './lib/events-path.mjs';
 import { openSync, writeFileSync } from 'node:fs';
 import { normalizePermitJurisdictionName } from '../src/components/permitting/jurisdictionPermitBridge.js';
 import { normalizeAddressState } from '../src/shared/permittingAddressState.js';
@@ -18,7 +19,7 @@ import { paceCall, reportCallCost } from './lib/read-ledger.mjs';
 const APP = '68dfcc5e57bbbc35387da97c';
 const FN = `https://base44.app/api/apps/${APP}/functions`;
 const DRY = process.argv.includes('--dry-run');
-const EVENTS = '.live-events.jsonl';
+const EVENTS = EVENTS_PATH;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const proper = (s) => String(s || '').toLowerCase().replace(/(^|\s|[-'])([a-z])/g, (m, p, ch) => p + ch.toUpperCase());
 const isCaps = (s) => /[A-Z]{3}/.test(String(s || '')) && String(s).toUpperCase() === String(s) && /[A-Z]/.test(String(s));

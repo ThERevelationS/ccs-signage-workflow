@@ -2,10 +2,11 @@
 // (workers appended one row per discovered role instead of updating). Merge:
 // union authority_roles/gaps/contacts, prefer staff_verified + richest fields.
 // Writes through the outbox; mirrorApply keeps mirrors warm. Idempotent.
+import { EVENTS_PATH } from './lib/events-path.mjs';
 import { readFileSync, openSync, writeFileSync } from 'node:fs';
 import { enqueue } from './lib/outbox.mjs';
 import { mirrorApply } from './lib/entity-mirror.mjs';
-const evFd = openSync('.live-events.jsonl', 'a');
+const evFd = openSync(EVENTS_PATH, 'a');
 const emit = (e) => { try { writeFileSync(evFd, JSON.stringify({ t: Date.now(), worker: 'office-dedupe', ...e }) + '\n', { flag: 'a' }); } catch {} };
 const norm = (n) => String(n || '').toLowerCase().replace(/[^a-z0-9]/g, '');
 const richness = (o) => (o?.authority_verification_status === 'staff_verified' ? 1000 : 0)

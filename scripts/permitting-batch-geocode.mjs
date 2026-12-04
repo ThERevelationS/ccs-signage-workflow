@@ -11,13 +11,14 @@
 //   POST multipart: addressFile=CSV "id,street,city,state,zip"
 //   benchmark=Public_AR_Current&returntype=locations
 //   Response CSV: "id","in_addr","match","exact|non_exact","out_addr","lon,lat","tigerLine","side"
+import { EVENTS_PATH } from './lib/events-path.mjs';
 import { readFileSync, writeFileSync, existsSync, openSync } from 'node:fs';
 
 const arg = (k, d) => { const i = process.argv.indexOf(`--${k}`); return i > -1 ? process.argv[i + 1] : d; };
 const POOL = arg('pool', '.remaining-pool-forever.json');
 const LIMIT = Number(arg('limit', 9000));
 const CACHE = '.audit-work/geocode-cache.json';
-const EVENTS = '.live-events.jsonl';
+const EVENTS = EVENTS_PATH;
 const evFd = openSync(EVENTS, 'a');
 const emit = (e) => { try { writeFileSync(evFd, JSON.stringify({ t: Date.now(), worker: 'batch-geocode', ...e }) + '\n', { flag: 'a' }); } catch {} };
 

@@ -4,13 +4,14 @@
 // and append a compact entry to the locality's `office_change_log` (cap 20)
 // so the app can alert staff who attached offices before the change.
 // Runs on the localities mirror — zero remote reads per pass.
+import { EVENTS_PATH } from './lib/events-path.mjs';
 import { readFileSync, writeFileSync, openSync, writeFileSync as writeSync } from 'fs';
 import { getMirror, mirrorApply } from './lib/entity-mirror.mjs';
 import { enqueue } from './lib/outbox.mjs';
 import { sleep } from './lib/office-research.mjs';
 import { createHash } from 'crypto';
 
-const EVENTS = '.live-events.jsonl';
+const EVENTS = EVENTS_PATH;
 const FP_FILE = '.audit-work/office-fingerprints.json';
 const LOG_CAP = 20;
 const CYCLE_MS = Number(process.env.OFFICE_DIFF_CYCLE_MS || 5 * 60 * 1000);

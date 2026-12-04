@@ -7,13 +7,14 @@
 // office_research entries for building / electrical / sign roles — the
 // verifier's evidence gates still judge every entry per-jurisdiction.
 // Conservative: never overwrites an existing APPL entry for a role.
+import { EVENTS_PATH } from './lib/events-path.mjs';
 import { openSync, writeFileSync, readFileSync, existsSync } from 'node:fs';
 import { getMirror, mirrorApply } from './lib/entity-mirror.mjs';
 import { enqueue } from './lib/outbox.mjs';
 import { normalizeOfficeResearch } from '../base44/shared/permittingOfficeResearch.mjs';
 import { sleep } from './lib/office-research.mjs';
 
-const EVENTS = '.live-events.jsonl';
+const EVENTS = EVENTS_PATH;
 const PDF_PATH = '.audit-work/bbs-residential.pdf';
 const PDF_URL = 'https://com.ohio.gov/wps/wcm/connect/gov/61a8e259-f536-4d2e-a30e-02e492f4cc91/bbst_ResidentialBuildingDepartmentList.pdf?MOD=AJPERES';
 const ONCE = process.argv.includes('--once');

@@ -7,6 +7,7 @@
 //
 // The recipe is deliberately thin: all jurisdiction semantics live in the
 // registry (jurisdictionRegistry.mjs) — this only seeds the queue.
+import { EVENTS_PATH } from './lib/events-path.mjs';
 import { openSync, writeFileSync, readFileSync, existsSync } from 'node:fs';
 import { enqueue } from './lib/outbox.mjs';
 import { registryFor } from '../base44/shared/jurisdictionRegistry.mjs';
@@ -14,7 +15,7 @@ import { registryFor } from '../base44/shared/jurisdictionRegistry.mjs';
 const args = process.argv.slice(2);
 const STATE = (args[args.indexOf('--state') + 1] || '').toUpperCase();
 const DRY = args.includes('--dry-run');
-const EVENTS = '.live-events.jsonl';
+const EVENTS = EVENTS_PATH;
 const evFd = openSync(EVENTS, 'a');
 const emit = (e) => { try { writeFileSync(evFd, JSON.stringify({ t: Date.now(), worker: 'expand-state', ...e }) + '\n', { flag: 'a' }); } catch {} };
 

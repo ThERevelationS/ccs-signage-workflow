@@ -19,6 +19,7 @@
 // After minting, re-run the address through the resolver (validator or app)
 // once the ~5min rule cache rolls — it should come back location_verified
 // with corroborated_by:'resolution_rule'.
+import { EVENTS_PATH } from './lib/events-path.mjs';
 import { readFileSync, appendFileSync, existsSync, writeFileSync } from "node:fs";
 import { permitCreds } from './lib/permit-creds.mjs';
 import { mirrorApply } from './lib/entity-mirror.mjs';
@@ -26,7 +27,7 @@ import { paceCall, reportCallCost } from './lib/read-ledger.mjs';
 
 const APP_ID = "68dfcc5e57bbbc35387da97c";
 const FN = (n) => `https://base44.app/api/apps/${APP_ID}/functions/${n}`;
-const EVENTS = ".live-events.jsonl";
+const EVENTS = EVENTS_PATH;
 const args = process.argv.slice(2);
 const flag = (n) => args.includes(`--${n}`);
 const val = (n) => { const i = args.indexOf(`--${n}`); return i >= 0 ? args[i + 1] : null; };

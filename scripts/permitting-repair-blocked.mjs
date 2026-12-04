@@ -16,6 +16,7 @@
 //
 // All writes through outbox + mirrorApply — never touches remote directly.
 // Usage: node scripts/permitting-repair-blocked.mjs [--once]
+import { EVENTS_PATH } from './lib/events-path.mjs';
 import { openSync, writeFileSync, readFileSync, mkdirSync, rmdirSync, statSync } from 'node:fs';
 import { getMirror, mirrorApply } from './lib/entity-mirror.mjs';
 import { enqueue } from './lib/outbox.mjs';
@@ -25,7 +26,7 @@ import { regionalProvidersFor } from '../base44/shared/regionalProviders.mjs';
 
 const args = process.argv.slice(2);
 const ONCE = args.includes('--once');
-const EVENTS = '.live-events.jsonl';
+const EVENTS = EVENTS_PATH;
 const CLAIMS_FILE = '.audit-work/repair-blocked-claims.json';
 const FIX_LIST = '.audit-work/queue-hygiene-fix-list.json';
 const evFd = openSync(EVENTS, 'a');
@@ -201,7 +202,7 @@ async function demandWeight(queue) {
   // Tail the events file — newest parked wins; older events for the same
   // address are overwritten by later stages.
   let lines = [];
-  try { lines = readFileSync('.live-events.jsonl', 'utf8').trim().split('\n'); } catch {}
+  try { lines = readFileSync(EVENTS_PATH, 'utf8').trim().split('\n'); } catch {}
   const tms = (e) => { const t = typeof e.t === 'number' ? e.t : Date.parse(e.t); return Number.isNaN(t) ? 0 : t; };
   const latest = new Map();
   for (const l of lines) {

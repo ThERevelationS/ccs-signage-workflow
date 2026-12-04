@@ -17,6 +17,7 @@
 // Future offices: scan-created jurisdictions flow through the generator's same
 // path; this script is the sweep that keeps existing localities converging.
 
+import { EVENTS_PATH } from './lib/events-path.mjs';
 import { openSync, writeFileSync } from 'fs';
 import { mirrorRead, mirrorApply } from './lib/entity-mirror.mjs';
 import { idleWait } from './lib/event-tail.mjs';
@@ -31,7 +32,7 @@ import { buildIdentityIndex, withUnionResearch } from './lib/profile-identity.mj
 import { activeAuthorityRoles } from './lib/needs-review-adjudication.mjs';
 
 const FN = 'https://base44.app/api/apps/68dfcc5e57bbbc35387da97c/functions';
-const EVENTS = '.live-events.jsonl';
+const EVENTS = EVENTS_PATH;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 let token = null;

@@ -15,13 +15,14 @@
 //
 // If a verbatim source is found, this writes KY profiles lacking applicable
 // electrical_inspection entries citing that source.
+import { EVENTS_PATH } from './lib/events-path.mjs';
 import { openSync, writeFileSync } from 'node:fs';
 import { enqueue } from './lib/outbox.mjs';
 import { getMirror, mirrorApply } from './lib/entity-mirror.mjs';
 import { normalizeOfficeResearch } from '../base44/shared/permittingOfficeResearch.mjs';
 import { kyElectricalRoster } from './lib/rosters/certified-depts.mjs';
 
-const evFd = openSync('.live-events.jsonl', 'a');
+const evFd = openSync(EVENTS_PATH, 'a');
 const emit = (e) => { try { writeFileSync(evFd, JSON.stringify({ t: Date.now(), worker: 'roster-harvest', ...e }) + '\n', { flag: 'a' }); } catch {} };
 const VERIFY_FEED = '.audit-work/verify-first.jsonl';
 const feedVerify = (name, state) => { try { writeFileSync(VERIFY_FEED, JSON.stringify({ name, state, at: Date.now() }) + '\n', { flag: 'a' }); } catch {} };

@@ -7,6 +7,7 @@
 //   → drops a seed trigger so the office-seed scan fills offices on wake
 // Every resolved jurisdiction self-seeds once — the same address class can
 // never miss again.
+import { EVENTS_PATH } from './lib/events-path.mjs';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync, openSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -17,7 +18,7 @@ const TRIG_DIR = '.audit-work/triggers/seed';
 const SEEN_FILE = '.audit-work/loc-seeder-seen.json';
 mkdirSync(TRIG_DIR, { recursive: true });
 
-const evFd = openSync('.live-events.jsonl', 'a');
+const evFd = openSync(EVENTS_PATH, 'a');
 const emit = (e) => { try { writeFileSync(evFd, JSON.stringify({ t: Date.now(), worker: 'loc-seeder', ...e }) + '\n', { flag: 'a' }); } catch {} };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let seen = {};
@@ -58,7 +59,7 @@ function existing(name, state, locs, type) {
 }
 
 async function pass() {
-  const events = readFileSync('.live-events.jsonl', 'utf8').trim().split('\n').slice(-60000);
+  const events = readFileSync(EVENTS_PATH, 'utf8').trim().split('\n').slice(-60000);
   const locs = JSON.parse(readFileSync('.audit-work/mirrors/localities.json', 'utf8')).rows || [];
   const profiles = [
     ...(JSON.parse(readFileSync('.audit-work/mirrors/profiles-oh.json', 'utf8')).rows || []),

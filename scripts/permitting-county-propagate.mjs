@@ -17,13 +17,14 @@
 // Entries land as normal potentially_applicable research — the verifier's
 // evidence gates (official URL, quote, county-unincorporated) still judge
 // every propagated role per-jurisdiction. Emits prop_done → seed trigger.
+import { EVENTS_PATH } from './lib/events-path.mjs';
 import { openSync, writeFileSync, readFileSync } from 'node:fs';
 import { getMirror, mirrorApply } from './lib/entity-mirror.mjs';
 import { enqueue } from './lib/outbox.mjs';
 import { normalizeOfficeResearch } from '../base44/shared/permittingOfficeResearch.mjs';
 import { sleep } from './lib/office-research.mjs';
 
-const EVENTS = '.live-events.jsonl';
+const EVENTS = EVENTS_PATH;
 const CLAIMS_FILE = '.audit-work/county-prop-claims.json';
 const ONCE = process.argv.includes('--once');
 const evFd = openSync(EVENTS, 'a');

@@ -13,6 +13,7 @@
 //
 // Tuning: --rate 35 low-water records/min · --max-rate 120 backlog cap ·
 // --batch 100 · --once for a single drain.
+import { EVENTS_PATH } from './lib/events-path.mjs';
 import { openSync, writeFileSync, readFileSync, existsSync, appendFileSync, mkdirSync, rmSync, statSync } from 'node:fs';
 import { rotateAppendFileCopyTruncate } from './lib/bounded-files.mjs';
 import { enqueue, takeBatch, outboxDepth, journal, requeueTail, compactOutbox, sanitizeLocalityWriteData, flusherRateForDepth, rotateJournalIfBig, OUTBOX, OUTBOX_DONE, OUTBOX_ERR } from './lib/outbox.mjs';
@@ -27,7 +28,7 @@ const MAX_RATE = Math.max(RATE, Number(flag('--max-rate', 120))); // backlog cap
 const BATCH = Math.min(200, Math.max(1, Number(flag('--batch', 100))));
 const spacingFor = (rate) => Math.max(1000, Math.ceil(BATCH * 60000 / rate)); // ms between invokes
 const ONCE = args.includes('--once');
-const EVENTS = '.live-events.jsonl';
+const EVENTS = EVENTS_PATH;
 const INFLIGHT = '.audit-work/outbox-inflight.jsonl';
 const FN = 'https://base44.app/api/apps/68dfcc5e57bbbc35387da97c/functions';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

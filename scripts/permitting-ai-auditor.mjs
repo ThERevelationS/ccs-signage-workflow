@@ -9,6 +9,7 @@
 // Audit priority (user rule): runs its sessions regardless of the extract
 // queue — memory culling still frees researchers → extractor → auditor last.
 //   node scripts/permitting-ai-auditor.mjs [--once] [--pilot N]
+import { EVENTS_PATH } from './lib/events-path.mjs';
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync, openSync, unlinkSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
@@ -91,7 +92,7 @@ const ADJUDICATION_CONFIRM_DIR = '.audit-work/adjudication-confirmations';
 // whose drain latency under fleet load routinely exceeded the old 5-minute
 // window — writes landed but were never counted resolved (424 timed out).
 const ADJUDICATION_CONFIRM_MS = 20 * 60 * 1000;
-const evFd = openSync('.live-events.jsonl', 'a');
+const evFd = openSync(EVENTS_PATH, 'a');
 const emit = (e) => { try { writeFileSync(evFd, JSON.stringify({ t: Date.now(), worker: WORKER, ...e }) + '\n', { flag: 'a' }); } catch {} };
 const appendLine = (f, o) => { try { writeFileSync(openSync(f, 'a'), JSON.stringify({ at: new Date().toISOString(), ...o }) + '\n', { flag: 'a' }); } catch {} };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

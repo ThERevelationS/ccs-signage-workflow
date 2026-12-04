@@ -11,6 +11,7 @@
 // Flow: source docs with extracted text → page-window units → devin-llm
 // file-queue → batch sessions → validate → write runs via staffPermittingDocWrite.
 // Usage: node scripts/permitting-rule-extractor.mjs [--once] [--slice i --slices n]
+import { EVENTS_PATH } from './lib/events-path.mjs';
 import { openSync, writeFileSync, existsSync, readFileSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
@@ -29,7 +30,7 @@ let claims = {};
 try { claims = JSON.parse(readFileSync(CLAIMS, 'utf8')); } catch {}
 const saveClaims = () => { try { writeFileSync(CLAIMS, JSON.stringify(claims)); } catch {} };
 
-const evFd = openSync('.live-events.jsonl', 'a');
+const evFd = openSync(EVENTS_PATH, 'a');
 const emit = (e) => { try { writeFileSync(evFd, JSON.stringify({ t: Date.now(), worker: 'rule-extractor', ...e }) + '\n', { flag: 'a' }); } catch {} };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const sliceOf = (id) => { let h = 0; for (const c of String(id || '')) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h % SLICES; };

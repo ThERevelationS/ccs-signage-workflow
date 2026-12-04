@@ -14,6 +14,7 @@
 //
 // Concurrency: ≤MAX_SESSIONS persistent ACP processes per process-pool.
 // Per-batch watchdog kills the session (process stays) — units never lost.
+import { EVENTS_PATH } from './events-path.mjs';
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, unlinkSync, writeFileSync, openSync } from 'node:fs';
 import { join } from 'node:path';
@@ -47,7 +48,7 @@ function archiveUnit(sessionId, rec) {
   try { appendFileSync(join(ARCHIVE, `${String(sessionId).replace(/[^a-zA-Z0-9_-]/g, '_')}.jsonl`), JSON.stringify({ t: Date.now(), ...rec }) + '\n'); } catch {}
 }
 
-const evFd = openSync('.live-events.jsonl', 'a');
+const evFd = openSync(EVENTS_PATH, 'a');
 const emit = (e) => { try { writeFileSync(evFd, JSON.stringify({ t: Date.now(), worker: 'devin-llm', ...e }) + '\n', { flag: 'a' }); } catch {} };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 function requestedModel() {

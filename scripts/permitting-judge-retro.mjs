@@ -18,6 +18,7 @@
 // (non-retro) verdicts are the verifier's business when promote_hold lifts.
 //
 //   node scripts/permitting-judge-retro.mjs [--once]
+import { EVENTS_PATH } from './lib/events-path.mjs';
 import { readFileSync, writeFileSync, appendFileSync, existsSync, openSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { resolve as pathResolve } from 'node:path';
@@ -36,7 +37,7 @@ const FEED_CAP = Number(process.env.RETRO_FEED_CAP || 400);
 const REVERT_FILE = '.audit-work/judge-retro-revert.jsonl';
 const STATE_FILE = '.audit-work/judge-retro-state.json';
 const STATS_FILE = '.audit-work/judge-retro-stats.json';
-const evFd = openSync('.live-events.jsonl', 'a');
+const evFd = openSync(EVENTS_PATH, 'a');
 const emit = (e) => { try { writeFileSync(evFd, JSON.stringify({ t: Date.now(), worker: WORKER, ...e }) + '\n', { flag: 'a' }); } catch {} };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const readJSON = (f, d) => { try { return JSON.parse(readFileSync(f, 'utf8')); } catch { return d; } };

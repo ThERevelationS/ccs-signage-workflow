@@ -7,13 +7,14 @@
 // so the dashboard's SUPERVISORS bubble reflects real restarts.
 //
 //   node scripts/permitting-fleet-supervisor.mjs [--check-ms 60000] [--stall-min 15]
+import { EVENTS_PATH } from './lib/events-path.mjs';
 import { readFileSync, openSync, writeFileSync, existsSync } from 'node:fs';
 import { execSync, spawn } from 'node:child_process';
 
 const arg = (k, d) => { const i = process.argv.indexOf(`--${k}`); return i > -1 ? Number(process.argv[i + 1]) : d; };
 const CHECK_MS = arg('--check-ms', 60000);
 const STALL_MS = arg('--stall-min', 15) * 60000;
-const EVENTS = '.live-events.jsonl';
+const EVENTS = EVENTS_PATH;
 const evFd = openSync(EVENTS, 'a');
 const emit = (e) => { try { writeFileSync(evFd, JSON.stringify({ t: Date.now(), worker: 'fleet-supervisor', ...e }) + '\n', { flag: 'a' }); } catch {} };
 
