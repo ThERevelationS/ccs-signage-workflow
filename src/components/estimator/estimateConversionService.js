@@ -15,8 +15,10 @@ import { projectFoundationReinforcementWorkOrderPart } from "./foundation/founda
 import {
   buildConvertedWorkOrderFields,
   buildEstimateWorkOrderProducts,
+  buildEstimateWorkOrderScopes,
   estimateConvertedAmount,
   mergeWorkOrderProducts,
+  mergeWorkOrderScopes,
   selectExistingEstimateWorkOrder,
 } from "./workOrderConversion";
 
@@ -382,15 +384,25 @@ export async function commitEstimateConversion({
     existing?.materials || [],
     await buildEstimateMaterialsManifest(src),
   );
-  const convertedFields = buildConvertedWorkOrderFields({
-    estimate: src,
-    pricing,
-    existing,
-    products,
-    generatedDescription,
-    conversionDate: localDateStamp(),
-    verifiedCustomerId,
-  });
+  // X4-04: customer scope text rides the conversion so production can read
+  // exactly what the approved estimate promised — merged by estimate, never
+  // duplicated on retry or multi-estimate merges.
+  const estimateScopes = mergeWorkOrderScopes(
+    existing?.estimate_scopes || [],
+    buildEstimateWorkOrderScopes(src),
+  );
+  const convertedFields = {
+    ...buildConvertedWorkOrderFields({
+      estimate: src,
+      pricing,
+      existing,
+      products,
+      generatedDescription,
+      conversionDate: localDateStamp(),
+      verifiedCustomerId,
+    }),
+    ...(estimateScopes.length || (existing?.estimate_scopes || []).length ? { estimate_scopes: estimateScopes } : {}),
+  };
   const hasConversionSalesActivity = !existing || hasVerifiedEstimateSalesActivity(existing, convertedFields, {
     includeProducts: true,
   });
