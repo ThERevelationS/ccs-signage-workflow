@@ -23,7 +23,7 @@ const bundle = await build({
             if (location.hash === "#conflict") throw Error("Conflicting estimate");
             setDraft(proposal); setOpen(false);
           }} />
-        {draft && <JobDraftReview draft={draft} onApply={(edit) => window.calls.push({ action: "apply", edit })} />}
+        {draft && <JobDraftReview key={draft.edit.project_scope || "foundation"} draft={draft} onApply={(edit) => window.calls.push({ action: "apply", edit })} />}
       </>;
     }
     createRoot(document.querySelector("#root")).render(<Fixture />);
@@ -52,6 +52,12 @@ const bundle = await build({
                   : {products:[
                       {module_key:'foundation',label:'Sign footing',draft:{items:[{foundation_type:'spread_foot',length_inches:48,width_inches:48,depth_inches:36,price:42}]}},
                       {module_key:'channel_letters',label:'Storefront letters',draft:{}},
+                      {module_key:'channel_letters',label:'Install customer letters',draft:{project_scope:'install_only',interview:{
+                        letter_text:'TEST',letter_count:4,letter_height_inches:36,letter_type:'channel_flush_mounted',
+                        illumination:'front_lit',installation_type:'flush_mount',mounting_substrate:'concrete',
+                        electrical_access:'accessible_unverified',install_environment:'exterior',installation_height_feet:18,
+                        wall_construction:false,poor_site_access:false,after_hours:false,parapet_routing:'none',
+                      }}},
                     ],rejected_products:[{module_key:'phantom'}],questions_remaining:['Mounting method?']} } };
               } }
             };`,
@@ -124,6 +130,16 @@ try {
   await click("Open intake");
   await page.getByText("Product added.", { exact: false }).waitFor();
   assert.deepEqual((await actions()).slice(-2), ["add", "apply"]);
+  const install = page.locator("article").filter({ hasText: "Install customer letters" });
+  await install.getByText("Installation only (customer supplies letters)").waitFor();
+  await install.getByRole("button", { name: "Approve and open builder" }).click();
+  await page.getByRole("heading", { name: "Review the job intake draft" }).waitFor();
+  assert.equal(await page.evaluate(() => window.calls.at(-1).key), "channel_letters");
+  await click("Apply as unsaved edits");
+  const channelEdit = await page.evaluate(() => window.calls.at(-1).edit);
+  assert.equal(channelEdit.project_scope, "install_only");
+  assert.equal(channelEdit.items[0].letter_size, "large");
+  assert.equal(channelEdit.letter_purchases, undefined);
 
   await page.goto(`${origin}/?case=restricted#restricted`);
   await click("Browse FileBridge photos");
@@ -141,7 +157,7 @@ try {
   assert.equal(await footing.getByRole("button", { name: "Approve and open builder" }).count(), 0);
   assert.deepEqual(await actions(), ["job_brief", "job_plan", "add"]);
   assert.deepEqual(errors, []);
-  console.log("PASS mocked mobile intake, Foundation review, restricted photo refusal, and add recovery.");
+  console.log("PASS mocked mobile intake, Foundation and Channel Letters review, restricted photo refusal, and add recovery.");
 } finally {
   await browser?.close();
   server.close();
