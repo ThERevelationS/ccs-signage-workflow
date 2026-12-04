@@ -16,7 +16,7 @@ import { resolve } from 'node:path';
 import { mirrorGet, mirrorFind, mirrorIter, mirrorApply } from './lib/entity-mirror.mjs';
 import { enqueue, deepEqual, outboxDepth } from './lib/outbox.mjs';
 import { normalizeOfficeResearch } from '../base44/shared/permittingOfficeResearch.mjs';
-import { fetchText, extract, crawlSite, discoverSite, PHONE_RE, EMAIL_RE, PAGE_KEY, DIR_KEY, wikidataSite, domainGuesses } from './lib/office-research.mjs';
+import { fetchText, extract, crawlSite, discoverSite, PHONE_RE, EMAIL_RE, PAGE_KEY, DIR_KEY, wikidataSite, domainGuesses, siteJurisdictionVerdict } from './lib/office-research.mjs';
 import { pdfPages } from './lib/pdf-extract.mjs';
 import { rosterContact } from './lib/office-research.mjs';
 import { regionalProvidersFor } from '../base44/shared/regionalProviders.mjs';
@@ -638,6 +638,15 @@ async function altSiteResearch(row, profile, profiles, wanted, proofTarget = nul
   for (const [h, u] of [...candidates].slice(0, 3)) {
     const crawl = await crawlSite(u, { maxPages: 8, proofTarget }).catch(() => null);
     if (!crawl) continue;
+    // Content-level identity check on the crawled pages themselves — T4
+    // candidates are the highest-risk adoption channel (guessed/shared
+    // domains), so extraction never runs on a site that contradicts the
+    // jurisdiction's identity.
+    const crawlText = (crawl.pages || []).slice(0, 4).map((p) => p.text || '').join(' ').slice(0, 20000);
+    if (siteJurisdictionVerdict(crawlText, { name: row.jurisdiction_name, type: row.jurisdiction_type, county: row.parent_county_name, state: row.state }) === 'mismatch') {
+      emit({ stage: 'office_res_review', address: label, ok: false, detail: `T4 ${h} — rejected: site content contradicts ${row.jurisdiction_name} identity` });
+      continue;
+    }
     const got = extract([...crawl.pages, ...await pdfPages(crawl.pdf)], wanted, { countyScope: /county/i.test(String(row.jurisdiction_type || '')) });
     for (const p of crawl.pdf) {
       if (!p.role || got.find((r) => r.role === p.role)) continue;
