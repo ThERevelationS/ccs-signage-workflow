@@ -7,6 +7,7 @@ import { generateDocNumber } from "@/functions/generateDocNumber";
 import AioEstimateHeader from "@/components/estimator/aio/AioEstimateHeader";
 import CustomerContextPanel from "@/components/estimator/workspace/CustomerContextPanel";
 import EstimatingRequestBrief from "@/components/estimator/workspace/EstimatingRequestBrief";
+import EstimateFilesPanel from "@/components/estimator/workspace/EstimateFilesPanel";
 import { computeEstimateFollowUpDate } from "@/components/estimator/quoteCrmLoop";
 import { normalizeFollowupRules } from "@/components/comms/followupModel";
 import { loadSingleGlobalSetting } from "@/components/shared/globalSettingsPersistence";
@@ -1708,6 +1709,7 @@ export default function EstimateDetail() {
           <WorkspaceNav />
 
           <CustomerContextPanel customerId={estimate.customer_id} />
+          <EstimateFilesPanel customerId={estimate.customer_id} customerName={estimate.client_name} />
 
           {reconciliationWarnings.length > 0 && (
             <div role="alert" className="rounded border border-amber-300 bg-amber-50 px-3 py-2 text-[10px] text-amber-900">
