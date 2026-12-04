@@ -1,5 +1,4 @@
 import { useRef, useState } from "react";
-import { Button } from "@/components/ui/button";
 
 export function JobDraftFields({ rows }) {
   return (
@@ -29,7 +28,8 @@ export default function JobDraftReview({ draft, disabled, onApply }) {
       <h3 className="font-semibold">Review the job intake draft</h3>
       <p className="text-xs text-slate-700">Check the proposed measurements before applying. This is not engineering approval.</p>
       <JobDraftFields rows={draft.preview} />
-      <Button type="button" size="sm" disabled={disabled || applied.current} onClick={() => {
+      <button type="button" className="rounded bg-teal-800 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-900 disabled:opacity-50"
+        disabled={disabled || applied.current} onClick={() => {
         if (applied.current || disabled) return;
         if (onApply(draft.edit) === false) {
           setStatus("The builder could not accept this draft. Resolve the builder warning before trying again.");
@@ -37,7 +37,7 @@ export default function JobDraftReview({ draft, disabled, onApply }) {
         }
         applied.current = true;
         setStatus("Draft applied to the builder. Use Save to keep these changes.");
-      }}>Apply as unsaved edits</Button>
+      }}>Apply as unsaved edits</button>
       {disabled && !applied.current && <p className="text-xs">Turn off Auto-save and resolve any pending builder work before applying.</p>}
       {status && <p role="status">{status}</p>}
     </section>
