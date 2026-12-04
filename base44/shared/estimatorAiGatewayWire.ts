@@ -80,7 +80,9 @@ export type EstimatorAiActionName =
   | "install_scope_write"
   | "scope_write"
   | "address_lookup"
-  | "engineering_assist";
+  | "engineering_assist"
+  | "job_brief"
+  | "job_plan";
 
 export type EstimatorAiActionDef = {
   action: EstimatorAiActionName;
@@ -177,6 +179,20 @@ export const ESTIMATOR_AI_ACTIONS: readonly EstimatorAiActionDef[] = Object.free
     allowFileUrls: true, // optional — see header note; the live client sends none today
     allowWebContext: false,
     description: "Foundation preliminary review: missing inputs, inconsistencies, questions for a qualified engineer. Never structural calculations, never adequacy/certification claims, never prices.",
+  }),
+  Object.freeze({
+    action: "job_brief",
+    moduleScoped: false, // whole-estimate intake — module keys are an OUTPUT, not an input
+    allowFileUrls: true, // site photos ride file_urls; vision is the point of this action
+    allowWebContext: false,
+    description: "X5-01 describe-the-job intake, step 1: free text + photos into observations, facts, unknowns, and bounded follow-up questions. Advisory only; never prices.",
+  }),
+  Object.freeze({
+    action: "job_plan",
+    moduleScoped: false,
+    allowFileUrls: false, // the brief already captured the photos; only text answers ride this turn
+    allowWebContext: false,
+    description: "X5-01 describe-the-job intake, step 2: brief + explicit user answers into draft products by module_key with assumptions. Server canonicalizes module keys and strips every price/cost field — D3.",
   }),
 ] as const);
 
