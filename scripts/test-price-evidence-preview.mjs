@@ -3,6 +3,7 @@ import { createServer } from "node:http";
 import path from "node:path";
 import { build, buildSync } from "esbuild";
 import { normalizePartPriceEvidence, previewEvidenceMedian, priceEvidenceKey, safeEvidenceLink } from "../src/components/estimator/experience/ai/priceEvidencePreview.js";
+import { customItemEvidenceBasis, stageCustomItemPrice } from "../src/components/estimator/customItems/customItemsPriceEvidence.js";
 
 const inventory = { source_type: "inventory_record", inventory_entity: "Inventory", inventory_part_id: "fixture",
   url: "/MasterInventory?src=equipment", verification_status: "verified", currency: "USD", unit_label: "ea",
@@ -63,6 +64,39 @@ await updateManualProductPart(part.id, { quantity: 3 });
 assert.deepEqual(part.price_evidence, evidence);
 await updateManualProductPart(part.id, { frozen_unit_cost: 13 });
 assert.deepEqual(part.price_evidence, []);
+
+const customLine = stageCustomItemPrice({ description: "Bracket", quantity: 1.5, unit: "each" }, 12.01, evidence);
+assert.equal(customLine.item_total_cost, 18.02);
+assert.throws(() => stageCustomItemPrice({ quantity: 0, unit: "each" }, 12.01, evidence));
+assert.equal(customItemEvidenceBasis({ ...customLine, item_total_cost: 19 }), null);
+
+const syncModule = { exports: {} };
+const sync = buildSync({
+  entryPoints: ["src/components/estimator/builder/partSync.js"], bundle: false, format: "cjs", platform: "node", write: false,
+}).outputFiles[0].text;
+new Function("module", "require", sync)(syncModule, (name) =>
+  name.endsWith("/customItemsPriceEvidence") ? { customItemEvidenceBasis } : {});
+const { syncBuilderParts, acceptBuilderPartPrices } = syncModule.exports;
+const currentBuilder = { id: "custom", module_key: "custom_items", price_state: "current" };
+const project = { items: [customLine] };
+const inputs = {
+  builderProduct: currentBuilder, sourceProject: project, catalogsOverride: {}, existingPartsOverride: [],
+  inventoryRowsOverride: {}, planOnly: true,
+};
+const initial = await syncBuilderParts(inputs);
+assert.equal(initial.parts[0].current_unit_cost, 12.01);
+assert.equal(initial.parts[0].current_extended_cost, 18.02);
+assert.equal(initial.parts[0].frozen_unit_cost, 0);
+assert.equal(initial.parts[0].price_evidence, undefined);
+const accepted = await acceptBuilderPartPrices("custom", { builderOverride: currentBuilder, partsOverride: initial.parts, apply: false });
+assert.deepEqual(accepted.acceptancePlan.part_updates[0].patch.price_evidence, evidence);
+assert.equal(accepted.acceptancePlan.part_updates[0].patch.frozen_unit_cost, 12.01);
+const seeded = await syncBuilderParts({ ...inputs, builderProduct: { ...currentBuilder, price_state: "unchecked" } });
+assert.deepEqual(seeded.parts[0].price_evidence, evidence);
+const changed = await syncBuilderParts({ ...inputs, existingPartsOverride: seeded.parts,
+  sourceProject: { items: [{ ...customLine, item_total_cost: 19 }] } });
+assert.deepEqual(changed.parts[0].price_evidence, []);
+assert.equal(changed.parts[0].frozen_extended_cost, 18.02);
 
 if (process.argv.includes("--browser")) {
   const { chromium } = await import(process.env.JOB_INTAKE_PLAYWRIGHT_PATH || "playwright-core");
