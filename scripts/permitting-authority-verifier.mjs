@@ -35,7 +35,7 @@ import { paceCall, reportCallCost } from './lib/read-ledger.mjs';
 import { waitWhilePaused, heartbeat } from './lib/server-control.mjs';
 import { buildIdentityIndex, withUnionResearch } from './lib/profile-identity.mjs';
 import { readCooldowns, tierExhausted, tiersDone, RESEARCH_GEN, claim, releaseClaim } from './lib/research-claims.mjs';
-import { cleanOfficeName, isGenericOfficeName, isNonPermitOfficeName, isPlaceholderOffice, isConcatenatedOfficeName } from './lib/office-name-clean.mjs';
+import { cleanOfficeName, isGenericOfficeName, isNonPermitOfficeName, isPlaceholderOffice, isConcatenatedOfficeName, isSeedTemplateOfficeName } from './lib/office-name-clean.mjs';
 import { appendCandidates, verdictMap, pendingCandidates, candHash, vkey, resolveJudged } from './lib/promote-judge.mjs';
 import { addBoostOnce } from './lib/research-boost.mjs';
 import { buildResolutionPatch, validateResolutionPatch } from './lib/needs-review-adjudication.mjs';
@@ -323,9 +323,10 @@ export function strictRoleEvidence(role, entry, officeName, locName, profile) {
     // fabricated concatenation composite) can never absorb permitting
     // evidence — no rename path exists for it.
     gaps.push(`${role}:office_name_junk`);
-  } else if (!cname || isGenericOfficeName(cname) || isPlaceholderOffice(officeName, locName)) {
-    // Stub/placeholder records ("Sign permit issuer", "X County Zoning
-    // office") are the designed rename path: the record means "whoever
+  } else if (!cname || isGenericOfficeName(cname) || isPlaceholderOffice(officeName, locName) || isSeedTemplateOfficeName(officeName, locName)) {
+    // Stub/placeholder/seed-template records ("Sign permit issuer", "X County
+    // Zoning office", "Ross Township Zoning Commission") are the designed
+    // rename path: the record means "whoever administers this role here",
     // administers this role here", and promotion renames it to the evidenced
     // provider. Requiring the stub's own template words inside the evidence
     // is impossible by construction, so instead the ENTRY must name a real

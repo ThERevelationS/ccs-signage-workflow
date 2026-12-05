@@ -76,7 +76,7 @@ export function cleanOfficeName(raw) {
 // plus a template suffix — "Right-of-way authority", "Electrical inspection
 // office", "Holmes Building office" (optional locality prefix). Real
 // providers end in department/commission/board/etc., not these stubs.
-const ROLE_TOKENS = /^(sign|permits?|zoning|buildings?|electrical|electric|inspections?|right|of|way|historic|review|planning|land|use|code|entitlement|development|services|construction|licensing|licenses?|subdivision)$/i;
+const ROLE_TOKENS = /^(sign|permits?|permitting|zoning|buildings?|electrical|electric|inspections?|right|of|way|historic|review|planning|land|use|code|entitlement|development|services|construction|licensing|licenses?|subdivision|engineer|engineering)$/i;
 export function isRoleTemplateName(name, locName) {
   const cleaned = cleanOfficeName(name).clean;
   if (!cleaned) return false;
@@ -86,6 +86,36 @@ export function isRoleTemplateName(name, locName) {
   if (words.length < 2) return false;
   if (!/^(authority|office|issuer)$/i.test(words[words.length - 1])) return false;
   return words.slice(0, -1).every((w) => ROLE_TOKENS.test(w));
+}
+
+// ── Wide seed-template classification (office records only) ──────────────
+// Measured 2026-12-04: 65% of offices blocked solely by
+// office_name_absent_from_evidence were false blocks — seeded template
+// guesses like "Ross Township Zoning Commission" or "X County Building
+// Department" fell into the token-binding path, which they can never satisfy
+// because real evidence rarely repeats the exact template words. The rename
+// path is the designed treatment for exactly these records: verification
+// still requires the entry to name a solid real provider plus every other
+// gate, the judge, and the live re-fetch — this classification only decides
+// WHICH check applies. ASYMMETRIC BY DESIGN: the same string is wide-template
+// as an office RECORD but counts as a solid provider when evidence names it —
+// a seeded guess awaiting evidence vs. an evidenced real institution.
+const BODY_SUFFIX_TOKENS = /^(authority|office|issuer|commission|department|dept|board|administrator|division|official|inspector|officer|committee)$/i;
+export function isSeedTemplateOfficeName(name, locName) {
+  const cleaned = cleanOfficeName(name).clean;
+  if (!cleaned) return false;
+  let words = cleaned.split(/[\s-]+/);
+  const locWords = new Set(norm(locName).split(' ').filter((w) => w && !/^(city|village|township|of|the)$/i.test(w)));
+  while (words.length && (locWords.has(words[0].toLowerCase()) || /^(city|village|township|of|the)$/i.test(words[0]))) words = words.slice(1);
+  if (words.length < 2) return false;
+  // Degenerate case: nothing but role vocabulary end to end, no body noun at
+  // all ("Village of X Planning & Zoning") — pure template.
+  if (words.every((w) => ROLE_TOKENS.test(w) || /^(&|and)$/i.test(w))) return true;
+  if (!BODY_SUFFIX_TOKENS.test(words[words.length - 1])) return false;
+  // Every preceding word must be role/template vocabulary — a distinctive
+  // non-template word ("Roberts", "Tri-County", "Main Street", "Area") means
+  // this is a discovered provider name, not a seeded guess.
+  return words.slice(0, -1).every((w) => ROLE_TOKENS.test(w) || /^(&|and)$/i.test(w));
 }
 
 export function isPlaceholderOffice(name, locName) {
