@@ -14,6 +14,7 @@ import { prepareCncDraft } from "./adapters/cnc";
 import { prepareLaserDraft } from "./adapters/laser";
 import { prepareMetalDraft } from "./adapters/metal";
 import { prepareBrickStoneDraft } from "./adapters/brickStone";
+import { prepareCustomItemsDraft } from "./adapters/customItems";
 import { JobDraftFields } from "./JobDraftReview";
 import {
   JOB_PHOTO_TYPES, MAX_JOB_ANSWER_LENGTH, MAX_JOB_ANSWERS, MAX_JOB_PHOTOS,
@@ -46,7 +47,7 @@ async function resolveJobPhoto(photo) {
   return url;
 }
 
-const adapters = { foundation: prepareFoundationDraft, channel_letters: prepareChannelLettersDraft, vinyl: prepareVinylDraft, maintenance: prepareMaintenanceDraft, painting: preparePaintingDraft, cnc: prepareCncDraft, laser: prepareLaserDraft, metal: prepareMetalDraft, brick_stone: prepareBrickStoneDraft };
+const adapters = { foundation: prepareFoundationDraft, channel_letters: prepareChannelLettersDraft, vinyl: prepareVinylDraft, maintenance: prepareMaintenanceDraft, painting: preparePaintingDraft, cnc: prepareCncDraft, laser: prepareLaserDraft, metal: prepareMetalDraft, brick_stone: prepareBrickStoneDraft, custom_items: prepareCustomItemsDraft };
 const photoKey = (row, root) => JSON.stringify([root, row.path]);
 
 function Notes({ title, items }) {
