@@ -1,0 +1,85 @@
+import assert from "node:assert/strict";
+import { createServer } from "node:http";
+import path from "node:path";
+import { build } from "esbuild";
+import { previewEvidenceMedian, priceEvidenceKey, safeEvidenceLink } from "../src/components/estimator/experience/ai/priceEvidencePreview.js";
+
+const inventory = { source_type: "inventory_record", inventory_entity: "Inventory", inventory_part_id: "fixture",
+  url: "/MasterInventory?src=equipment", verification_status: "verified", currency: "USD", unit_label: "ea",
+  unit_cost_cents: 1000, quoted_text: "Bracket $10 each", checked_at: "2026-01-15T12:00:00Z" };
+const vendor = { ...inventory, source_type: "vendor_page", url: "https://vendor.example.test/bracket",
+  unit_cost_cents: 1401, quoted_text: "Bracket $14.01 each" };
+const mismatch = { ...vendor, url: "https://vendor.example.test/unverified", verification_status: "mismatch", unit_cost_cents: 1 };
+const wrongUnit = { ...vendor, url: "https://vendor.example.test/pack", unit_label: "pack", unit_cost_cents: 9900 };
+const confirmed = new Set([inventory, vendor, mismatch, wrongUnit].map(priceEvidenceKey));
+assert.deepEqual(previewEvidenceMedian([inventory, vendor, mismatch, wrongUnit, { ...vendor, url: `${vendor.url}#dup` }], confirmed, "ea"),
+  { amounts: [1000, 1401], cents: 1201 });
+assert.equal(previewEvidenceMedian([inventory], new Set(), "ea").cents, null);
+assert.equal(safeEvidenceLink({ ...vendor, url: "javascript:alert(1)" }), undefined);
+
+if (process.argv.includes("--browser")) {
+  const { chromium } = await import(process.env.JOB_INTAKE_PLAYWRIGHT_PATH || "playwright-core");
+  const bundle = await build({
+    stdin: { resolveDir: process.cwd(), loader: "jsx", contents: `
+      import { createRoot } from "react-dom/client";
+      import Panel from "./src/components/estimator/experience/ai/PriceEvidencePanel.jsx";
+      window.calls = [];
+      createRoot(document.querySelector("#root")).render(<Panel description="Bracket" partUnit="each" />);
+    ` },
+    bundle: true, write: false, jsx: "automatic", alias: { "@": path.resolve("src") },
+    plugins: [{
+      name: "fixture-io",
+      setup(b) {
+        b.onResolve({ filter: /(?:base44Client|EmailGate)$/ }, ({ path }) => ({ path, namespace: "fixture" }));
+        b.onLoad({ filter: /EmailGate$/, namespace: "fixture" }, () => ({
+          contents: `export const getSessionToken = () => "fixture";`,
+        }));
+        b.onLoad({ filter: /base44Client$/, namespace: "fixture" }, () => ({
+          contents: `export const base44 = { functions: { invoke: async (name, payload) => {
+            window.calls.push({ name, payload });
+            if (name === "estimatorPriceEvidenceAction") return { data: { success: true, evidence: ${JSON.stringify([inventory])} } };
+            return { data: { ok: true, result: { evidence: ${JSON.stringify([vendor, mismatch])} } } };
+          } } };`,
+        }));
+      },
+    }],
+  });
+  const server = createServer((req, res) => {
+    if (req.url === "/fixture.js") {
+      res.setHeader("content-type", "text/javascript");
+      return res.end(bundle.outputFiles[0].text);
+    }
+    res.setHeader("content-type", "text/html");
+    res.end('<div id="root"></div><script src="/fixture.js"></script>');
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  let browser;
+  try {
+    browser = await chromium.launch({ executablePath: process.env.JOB_INTAKE_CHROMIUM });
+    const page = await browser.newPage({ viewport: { width: 390, height: 720 } });
+    const origin = `http://127.0.0.1:${server.address().port}`;
+    await page.route("**/*", (route) => route.request().url().startsWith(`${origin}/`) ? route.continue() : route.abort());
+    await page.goto(origin);
+    await page.getByText("Check price evidence").click();
+    await page.getByRole("button", { name: "Search inventory" }).click();
+    await page.getByText("Bracket $10 each").waitFor();
+    assert.deepEqual((await page.evaluate(() => window.calls)).map(({ payload }) => payload.action), ["search_inventory"]);
+    await page.getByRole("button", { name: "Research web prices with AI" }).click();
+    await page.getByText("Not verified", { exact: false }).waitFor();
+    assert.equal(await page.getByRole("checkbox").count(), 2);
+    await page.getByText("No price suggested", { exact: false }).waitFor();
+    await page.getByRole("checkbox", { name: /10\.00/ }).check();
+    await page.getByRole("checkbox", { name: /14\.01/ }).check();
+    await page.getByText("Suggested unit cost: $12.01 per ea").waitFor();
+    await page.getByLabel("Compare prices per").selectOption("pack");
+    await page.getByText("No price suggested", { exact: false }).waitFor();
+    assert.equal(await page.getByRole("checkbox").count(), 0);
+    const [, { payload }] = await page.evaluate(() => window.calls);
+    assert.equal(payload.add_context_from_internet, true);
+    assert.equal(payload.file_urls, undefined);
+  } finally {
+    await browser?.close();
+    server.close();
+  }
+}
+console.log("PASS price evidence preview");
