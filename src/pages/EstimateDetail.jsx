@@ -16,6 +16,7 @@ import { GlobalSettings } from "@/api/gatedEntities";
 import AioStepRail from "@/components/estimator/aio/AioStepRail";
 import AddProductGrid from "@/components/estimator/aio/AddProductGrid";
 import JobIntakeDialog from "@/components/estimator/experience/ai/JobIntakeDialog";
+import EstimateScopeReview from "@/components/estimator/experience/ai/EstimateScopeReview";
 import { addKitToEstimate } from "@/components/estimator/products/kitService";
 import EstimateProductsList from "@/components/estimator/aio/EstimateProductsList";
 import InlineProductEditor from "@/components/estimator/aio/InlineProductEditor";
@@ -1883,6 +1884,10 @@ export default function EstimateDetail() {
           {step === 3 && (
             <>
               <div data-tour="before-you-send"><ReadinessChecklist readiness={readiness} onFix={handleReadinessFix} /></div>
+              <EstimateScopeReview estimate={estimate} readiness={readiness} onFix={(fix) => {
+                handleReadinessFix(fix);
+                if (fix.step === 3) document.getElementById("estimate-quote-scope")?.scrollIntoView({ block: "start" });
+              }} />
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
                 <PricingSummary estimate={estimate} pricing={pricing} onChange={patch} readOnly={readOnly} />
                 <ConvertToWorkOrder
@@ -1900,18 +1905,20 @@ export default function EstimateDetail() {
                   sessionToken={sessionToken}
                 />
               </div>
-              <CustomerQuotePanel
-                estimate={estimate}
-                pricing={pricing}
-                onChange={patch}
-                readOnly={readOnly}
-                revisionInProgress={!!openRevision}
-                persistedStatus={persistedStatus}
-                sessionToken={sessionToken}
-                onQuoteDelivered={handleQuoteDelivered}
-                onDeliveryLogged={() => setDeliveryRefreshKey((value) => value + 1)}
-                onDeliveryEvidenceReady={handleDeliveryEvidenceReady}
-              />
+              <div id="estimate-quote-scope">
+                <CustomerQuotePanel
+                  estimate={estimate}
+                  pricing={pricing}
+                  onChange={patch}
+                  readOnly={readOnly}
+                  revisionInProgress={!!openRevision}
+                  persistedStatus={persistedStatus}
+                  sessionToken={sessionToken}
+                  onQuoteDelivered={handleQuoteDelivered}
+                  onDeliveryLogged={() => setDeliveryRefreshKey((value) => value + 1)}
+                  onDeliveryEvidenceReady={handleDeliveryEvidenceReady}
+                />
+              </div>
               <EstimateAcceptancePanel
                 estimate={estimate}
                 persistedEstimate={persistedEstimate}
