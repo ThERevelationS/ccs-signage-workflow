@@ -81,7 +81,8 @@ export type EstimatorAiActionName =
   | "engineering_assist"
   | "job_brief"
   | "job_plan"
-  | "price_research";
+  | "price_research"
+  | "estimate_review";
 
 export type EstimatorAiActionDef = {
   action: EstimatorAiActionName;
@@ -199,6 +200,13 @@ export const ESTIMATOR_AI_ACTIONS: readonly EstimatorAiActionDef[] = Object.free
     allowFileUrls: false,
     allowWebContext: true,
     description: "X5-03 vendor price evidence for an item and unit. Web only, with server-side quote verification; no price writes.",
+  }),
+  Object.freeze({
+    action: "estimate_review",
+    moduleScoped: false,
+    allowFileUrls: false,
+    allowWebContext: false,
+    description: "X5-04 advisory review of estimate scope after readiness; no edits, pricing, or external context.",
   }),
 ] as const);
 
