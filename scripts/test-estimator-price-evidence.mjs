@@ -36,7 +36,18 @@ let trusted = '';
 let networkCalls = 0;
 let fetchImpl = async () => { throw new Error('Unexpected fetch'); };
 const Inventory = { get: async () => ({ id: 'part', cost_per_unit: 12, unit_type: 'per_piece',
-  supplier: 'Actual supplier', material_type: 'Aluminum', product_type: 'Angle', size: '2x2' }) };
+  supplier: 'Actual supplier', material_type: 'Aluminum', product_type: 'Angle', size: '2x2' }),
+  list: async (_, limit, skip) => {
+    assert.equal(limit, 100);
+    if (!skip) return Array.from({ length: limit }, (_, i) => ({ id: `filler-${i}`, material_type: 'Steel' }));
+    assert.equal(skip, 100);
+    return [
+      { id: 'part', material_type: 'Aluminum', product_type: 'Angle', size: '2x2', unit_type: 'per_piece', cost_per_unit: 12 },
+      { id: 'wrong-size', material_type: 'Aluminum', product_type: 'Angle', size: '3x3', unit_type: 'per_piece', cost_per_unit: 10 },
+      { id: 'wrong-unit', material_type: 'Aluminum', product_type: 'Angle', size: '2x2', unit_type: 'per_foot', cost_per_unit: 2 },
+      { id: 'retired', material_type: 'Aluminum', product_type: 'Angle', size: '2x2', unit_type: 'per_piece', cost_per_unit: 2, deleted: true },
+    ];
+  } };
 const EstimatorPriceEvidence = {
   create: async (row) => (stored = { id: 'row', updated_date: 'v1', ...row }),
   get: async () => ({ ...stored }),
@@ -46,7 +57,14 @@ const EstimatorPriceEvidence = {
     return { updated: 1 };
   },
 };
-const client = { asServiceRole: { entities: { Inventory, EstimatorPriceEvidence } } };
+const emptySources = Object.fromEntries([
+  'FoundationInventory', 'ChannelLetterInstallEquipment', 'ChannelLetterInstallInventory', 'DimensionalLetterMaterial',
+  'VinylInventory', 'SignLightingInventory', 'LaborServiceInventory', 'SignPartsSuppliesInventory',
+].map((name) => [name, { list: async () => [] }]));
+const SignHardwareInventory = { list: async () => [
+  { id: 'hardware', item_name: 'Aluminum angle', size: '2x2', pricing_mode: 'per_piece', cost_per_unit: 14 },
+] };
+const client = { asServiceRole: { entities: { ...emptySources, Inventory, SignHardwareInventory, EstimatorPriceEvidence } } };
 new Function('require', 'Deno', 'fetch', compiled)(
   (name) => ({
     'npm:@base44/sdk@0.8.53': { createClientFromRequest: () => client },
@@ -61,6 +79,18 @@ new Function('require', 'Deno', 'fetch', compiled)(
   (...args) => { networkCalls++; return fetchImpl(...args); },
 );
 const send = (data) => handler(new Request('https://app.example.test', { method: 'POST', body: JSON.stringify(data) }));
+const search = { action: 'search_inventory', session_token: 'fixture', item_description: 'Aluminum angle 2x2', unit_label: 'each' };
+assert.equal((await send({ ...search, session_token: '' })).status, 401);
+assert.equal((await send({ ...search, unit_label: 'unknown' })).status, 400);
+const result = await (await send(search)).json();
+assert.deepEqual(result.incomplete_sources, []);
+assert.deepEqual(result.evidence.map(({ inventory_part_id, unit_cost_cents }) => [inventory_part_id, unit_cost_cents]),
+  [['hardware', 1400], ['part', 1200]]);
+assert.ok(result.evidence.every(({ requires_match_confirmation, unit_label }) => requires_match_confirmation && unit_label === 'ea'));
+assert.equal(stored, undefined);
+assert.equal(networkCalls, 0);
+emptySources.VinylInventory.list = async () => { throw new Error('fixture catalog unavailable'); };
+assert.deepEqual((await (await send(search)).json()).incomplete_sources, ['VinylInventory']);
 const inventory = { action: 'create', session_token: 'fixture', module_key: 'metal', item_description: 'Bracket',
   source_type: 'inventory_record', inventory_part_id: 'part', unit_cost_cents: 1200, unit_label: 'ea', vendor_name: 'Client override' };
 assert.equal((await send({ ...inventory, session_token: '' })).status, 401);
