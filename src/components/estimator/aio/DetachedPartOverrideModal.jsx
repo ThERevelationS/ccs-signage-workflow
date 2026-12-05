@@ -4,6 +4,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { money } from "@/components/estimator/aioPricing";
 import { typeEditFields } from "@/components/estimator/parts/partCatalog";
 import PriceEvidencePanel from "@/components/estimator/experience/ai/PriceEvidencePanel";
+import { normalizePartPriceEvidence } from "@/components/estimator/experience/ai/priceEvidencePreview";
 
 const displayValue = (value) => {
   if (Array.isArray(value)) return value.join(", ");
@@ -42,7 +43,10 @@ export default function DetachedPartOverrideModal({ open, part, onClose, onSave,
     saveRef.current = false;
   }, [open, part?.id]);
 
-  const set = (key, value) => setForm((current) => ({ ...current, [key]: value }));
+  const set = (key, value) => setForm((current) => ({
+    ...current, [key]: value,
+    ...(["part_name", "unit", "frozen_unit_cost", "detail_overrides"].includes(key) ? { price_evidence: undefined } : {}),
+  }));
   const detailFields = useMemo(
     () => typeEditFields(part?.inventory_entity, part?.frozen_inventory_snapshot || {}, form.detail_overrides || {}),
     [part?.inventory_entity, part?.frozen_inventory_snapshot, form.detail_overrides]
@@ -63,6 +67,7 @@ export default function DetachedPartOverrideModal({ open, part, onClose, onSave,
     }
     setForm((current) => ({
       ...current,
+      price_evidence: undefined,
       detail_overrides: { ...(current.detail_overrides || {}), [field]: value },
     }));
   };
@@ -71,7 +76,7 @@ export default function DetachedPartOverrideModal({ open, part, onClose, onSave,
     setForm((current) => {
       const next = { ...(current.detail_overrides || {}) };
       delete next[field];
-      return { ...current, detail_overrides: next };
+      return { ...current, detail_overrides: next, price_evidence: undefined };
     });
   };
 
@@ -130,9 +135,28 @@ export default function DetachedPartOverrideModal({ open, part, onClose, onSave,
           </section>
 
           {open && isManual && part && <PriceEvidencePanel
-            key={JSON.stringify([part.id, form.part_name, form.unit])}
+            key={JSON.stringify([part.id, form.part_name, form.unit, form.detail_overrides])}
             description={form.part_name} partUnit={form.unit} estimateId={part.estimate_id} disabled={saving}
+            priceStaged={!!form.price_evidence?.length}
+            onUsePrice={(cost, rows) => {
+              try {
+                const evidence = normalizePartPriceEvidence(rows, form.unit, cost);
+                setForm((current) => ({ ...current, frozen_unit_cost: cost, price_evidence: evidence }));
+                setError("");
+              } catch (err) {
+                setError(err.message);
+              }
+            }}
           />}
+          {isManual && !!part?.price_evidence?.length && <details className="rounded border p-3 text-xs">
+            <summary className="cursor-pointer font-semibold">Evidence for last saved price</summary>
+            <ul className="mt-2 space-y-2">
+              {part.price_evidence.map((row, index) => <li key={index}>
+                <blockquote>{row.quoted_text}</blockquote>
+                <p>Checked {row.checked_at?.slice(0, 10)}</p>
+              </li>)}
+            </ul>
+          </details>}
 
           {detailFields.length > 0 && (
             <section className="rounded border border-amber-200 bg-amber-50/30 p-4">
