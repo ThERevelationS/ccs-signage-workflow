@@ -3,6 +3,7 @@ import { LockKeyhole, RotateCcw } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { money } from "@/components/estimator/aioPricing";
 import { typeEditFields } from "@/components/estimator/parts/partCatalog";
+import PriceEvidencePanel from "@/components/estimator/experience/ai/PriceEvidencePanel";
 
 const displayValue = (value) => {
   if (Array.isArray(value)) return value.join(", ");
@@ -127,6 +128,11 @@ export default function DetachedPartOverrideModal({ open, part, onClose, onSave,
               )}
             </div>
           </section>
+
+          {open && isManual && part && <PriceEvidencePanel
+            key={JSON.stringify([part.id, form.part_name, form.unit])}
+            description={form.part_name} partUnit={form.unit} estimateId={part.estimate_id} disabled={saving}
+          />}
 
           {detailFields.length > 0 && (
             <section className="rounded border border-amber-200 bg-amber-50/30 p-4">
