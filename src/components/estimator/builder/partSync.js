@@ -15,6 +15,7 @@ import { landscapeSummary } from "../foundation/landscapeMaterials";
 import { foundationReinforcementPartDescriptors } from "../foundation/foundationReinforcementPartDescriptors";
 import { resolveFoundationReinforcementBasis } from "../foundation/foundationReinforcementBasis";
 import { captureFoundationReinforcementFrozenPricing, preserveFoundationReinforcementFrozenPricing } from "../foundation/foundationReinforcementFrozenPricing";
+import { customItemEvidenceBasis } from "../customItems/customItemsPriceEvidence";
 
 const num = (value, fallback = 0) =>
   Number.isFinite(Number(value)) ? Number(value) : fallback;
@@ -2991,19 +2992,22 @@ function extractLaser(project) {
 }
 
 function extractManualItems(project, moduleKey) {
-  return (project.items || []).map((item, index) => makePart({
-    key: `${moduleKey}:item:${index}`,
-    name: item.description || `${moduleKey.toUpperCase()} item ${index + 1}`,
-    type: "fabrication",
-    subtype: item.item_type || moduleKey,
-    sourcePath: `items[${index}]`,
-    quantity: item.quantity || 1,
-    unit: "item",
-    unitCost: item.quantity ? num(item.item_total_cost) / num(item.quantity, 1) : 0,
-    extendedCost: item.item_total_cost,
-    builderData: item,
-    calculation: item,
-  }));
+  return (project.items || []).map((item, index) => {
+    const basis = moduleKey === "custom_items" ? customItemEvidenceBasis(item) : null;
+    return makePart({
+      key: `${moduleKey}:item:${index}`,
+      name: item.description || `${moduleKey.toUpperCase()} item ${index + 1}`,
+      type: "fabrication",
+      subtype: item.item_type || moduleKey,
+      sourcePath: `items[${index}]`,
+      quantity: item.quantity || 1,
+      unit: moduleKey === "custom_items" ? item.unit || "item" : "item",
+      unitCost: basis?.unitCost ?? (item.quantity ? num(item.item_total_cost) / num(item.quantity, 1) : 0),
+      extendedCost: item.item_total_cost,
+      builderData: item,
+      calculation: item,
+    });
+  });
 }
 
 // Extraction memo (#413): keyed on the project object identity + module/
@@ -3242,6 +3246,8 @@ export async function syncBuilderParts({ builderProduct, sourceProject, acceptPr
     const changed = linkChanged || pricingChanged;
     const currentUnitCost = effectiveCurrentUnitCost(descriptor, currentRow);
     const currentExtended = num(descriptor.extended_cost);
+    const customEvidence = builderProduct.module_key === "custom_items"
+      ? customItemEvidenceBasis(descriptor.builder_data)?.rows : undefined;
     const timestamp = syncNow();
 
     if (staleV2Catalog && (acceptPrices || builderProduct.price_state === "unchecked")) {
@@ -3330,6 +3336,7 @@ export async function syncBuilderParts({ builderProduct, sourceProject, acceptPr
         unit: descriptor.unit,
         frozen_unit_cost: initialFrozenUnit,
         frozen_extended_cost: initialFrozenExtended,
+        ...(establishBaseline && customEvidence ? { price_evidence: customEvidence } : {}),
         current_unit_cost: currentUnitCost,
         current_extended_cost: currentExtended,
         price_state: legacyMode
@@ -3415,6 +3422,10 @@ export async function syncBuilderParts({ builderProduct, sourceProject, acceptPr
       patch.frozen_extended_cost = frozenExtended;
       patch.inventory_updated_date_snapshot = isV2 && !hasInventoryLink ? "" : currentRow?.updated_date || old.inventory_updated_date_snapshot || "";
       patch.last_price_update_at = timestamp;
+    }
+    if (builderProduct.module_key === "custom_items") {
+      if (shouldAccept && customEvidence) patch.price_evidence = customEvidence;
+      else if (old.price_evidence?.length && (!customEvidence || !same(old.price_evidence, customEvidence))) patch.price_evidence = [];
     }
 
     if (!skipUnchangedWrites || patchDiffers(old, patch)) {
@@ -3813,6 +3824,8 @@ export async function acceptBuilderPartPrices(builderProductId, {
     }
     const acceptedBuilderData = { ...(part.builder_data || {}) };
     delete acceptedBuilderData[PENDING_REMOVAL_KEY];
+    const acceptedEvidence = part.source_module_key === "custom_items" && part.builder_sync_state === "linked" && !pendingRemoval
+      ? customItemEvidenceBasis(acceptedBuilderData) : null;
     partUpdates.push({
       part_id: part.id,
       expected_updated_date: part.updated_date || "",
@@ -3820,6 +3833,10 @@ export async function acceptBuilderPartPrices(builderProductId, {
         frozen_inventory_snapshot: part.current_inventory_snapshot || part.frozen_inventory_snapshot || {},
         frozen_unit_cost: num(part.current_unit_cost, num(part.frozen_unit_cost)),
         frozen_extended_cost: num(part.current_extended_cost, num(part.frozen_extended_cost)),
+        ...(acceptedEvidence && acceptedEvidence.unitCost === part.current_unit_cost
+          && acceptedBuilderData.item_total_cost === part.current_extended_cost && (acceptedBuilderData.unit || "item") === part.unit
+          ? { price_evidence: acceptedEvidence.rows }
+          : part.source_module_key === "custom_items" && part.builder_sync_state === "linked" && part.price_evidence?.length ? { price_evidence: [] } : {}),
         inventory_updated_date_snapshot: part.current_inventory_snapshot?.updated_date || part.inventory_updated_date_snapshot || "",
         price_state: "current",
         price_delta: 0,
