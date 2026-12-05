@@ -12,6 +12,8 @@ import { recordBuilderSave } from "@/components/estimator/builder/builderService
 import { preflightBuilderSourceMutation } from "@/components/estimator/builder/sourceProjectPersistence";
 import { useBuilderBridge } from "@/components/estimator/experience/builderBridge";
 import JobDraftReview from "@/components/estimator/experience/ai/JobDraftReview";
+import PriceEvidencePanel from "@/components/estimator/experience/ai/PriceEvidencePanel";
+import { stageCustomItemPrice } from "@/components/estimator/customItems/customItemsPriceEvidence";
 import { canApplyCustomItemsDraft, CUSTOM_ITEM_TYPES, hasUnpricedCustomItems } from "@/components/estimator/experience/ai/adapters/customItems";
 
 const num = (v, d = 0) => { const n = parseFloat(v); return Number.isFinite(n) ? n : d; };
@@ -29,6 +31,7 @@ function CustomItemsEstimator({ embedded = false, embeddedProjectId, embeddedEst
   const [error, setError] = useState("");
   const [saveError, setSaveError] = useState("");
   const [appliedDraftId, setAppliedDraftId] = useState(null);
+  const [evidenceReset, setEvidenceReset] = useState(0);
   const csvRef = useRef(null);
   const intakeApplied = !!editId && appliedDraftId === editId && project?.id === editId;
   const pricingBlocked = intakeApplied && hasUnpricedCustomItems(project.items);
@@ -50,11 +53,18 @@ function CustomItemsEstimator({ embedded = false, embeddedProjectId, embeddedEst
   }, [editId]);
 
   const updateItem = (i, field, value) => setProject((p) => {
-    const items = p.items.map((it, j) => j === i ? { ...it, [field]: value } : it);
+    const items = p.items.map((it, j) => {
+      if (j !== i || it[field] === value) return it;
+      const { price_evidence, ...rest } = it;
+      return { ...rest, [field]: value };
+    });
     return { ...p, items, total_cost: sumTotal(items) };
   });
   const addItem = () => setProject((p) => ({ ...p, items: [...(p.items || []), newItem()] }));
-  const removeItem = (i) => setProject((p) => { const items = p.items.filter((_, j) => j !== i); return { ...p, items, total_cost: sumTotal(items) }; });
+  const removeItem = (i) => {
+    setEvidenceReset((value) => value + 1);
+    setProject((p) => { const items = p.items.filter((_, j) => j !== i); return { ...p, items, total_cost: sumTotal(items) }; });
+  };
 
   const importCsv = async (file) => {
     if (!file) return;
@@ -168,6 +178,29 @@ function CustomItemsEstimator({ embedded = false, embeddedProjectId, embeddedEst
                 </Select>
               </div>
               <button type="button" onClick={() => removeItem(i)} className="col-span-1 justify-self-end text-red-400 hover:text-red-600"><Trash2 className="w-4 h-4" /></button>
+              <div className="col-span-12">
+                <PriceEvidencePanel key={JSON.stringify([editId, evidenceReset, item.description, item.unit, item.quantity, item.item_type])}
+                  description={item.description} partUnit={item.unit || "item"} estimateId={estimateId}
+                  disabled={saving || !(Number(item.quantity) > 0)}
+                  onUsePrice={(unitCost, rows) => {
+                    try {
+                      const priced = stageCustomItemPrice(item, unitCost, rows);
+                      setProject((current) => {
+                        if (current.items[i] !== item) return current;
+                        const items = current.items.map((line, j) => j === i ? priced : line);
+                        return { ...current, items, total_cost: sumTotal(items) };
+                      });
+                      setSaveError("");
+                    } catch (err) {
+                      setSaveError(err.message);
+                    }
+                  }} />
+                {item.price_evidence?.length > 0 && <details className="mt-1 text-xs">
+                  <summary className="cursor-pointer">Evidence for this line cost ({item.price_evidence.length})</summary>
+                  <ul className="mt-1 space-y-1">{item.price_evidence.map((row, index) =>
+                    <li key={index}>{row.quoted_text} (checked {row.checked_at?.slice(0, 10)})</li>)}</ul>
+                </details>}
+              </div>
             </div>
           ))}
         </div>
