@@ -30,6 +30,7 @@ export async function invokeEstimatorAiAction({
   estimate_id,
   project_id,
   related_ids,
+  add_context_from_internet,
 }) {
   const payload = {
     action,
@@ -41,6 +42,8 @@ export async function invokeEstimatorAiAction({
   if (estimate_id) payload.estimate_id = estimate_id;
   if (project_id) payload.project_id = project_id;
   if (related_ids && typeof related_ids === "object") payload.related_ids = related_ids;
+
+  if (action === "price_research" && add_context_from_internet === true) payload.add_context_from_internet = true;
 
   const response = await base44.functions.invoke("estimatorDesignAction", payload);
   const data = response?.data;
