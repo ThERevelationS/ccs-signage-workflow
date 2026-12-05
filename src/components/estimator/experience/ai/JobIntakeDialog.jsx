@@ -15,6 +15,7 @@ import { prepareLaserDraft } from "./adapters/laser";
 import { prepareMetalDraft } from "./adapters/metal";
 import { prepareBrickStoneDraft } from "./adapters/brickStone";
 import { prepareCustomItemsDraft } from "./adapters/customItems";
+import { preparePermittingDraft } from "./adapters/permitting";
 import { JobDraftFields } from "./JobDraftReview";
 import {
   JOB_PHOTO_TYPES, MAX_JOB_ANSWER_LENGTH, MAX_JOB_ANSWERS, MAX_JOB_PHOTOS,
@@ -233,6 +234,20 @@ export default function JobIntakeDialog({ open, onOpenChange, estimateId, custom
                 <h4 className="font-semibold">Proposed products</h4>
                 {!plan.products.length && <p>No products were proposed. You can still add products manually.</p>}
                 {plan.products.map((row, i) => {
+                  if (row.module_key === "permitting") {
+                    const { preview, issues } = preparePermittingDraft(row.draft);
+                    return (
+                      <article key={i} className="space-y-2 rounded border border-slate-200 p-3">
+                        <h5 className="font-semibold">Permitting office suggestions</h5>
+                        <p className="text-xs text-slate-700">
+                          Unverified leads only. Confirm offices in the permitting catalog. This does not determine permit requirements,
+                          set fees, or add a product.
+                        </p>
+                        {!!preview.length && <JobDraftFields rows={preview} />}
+                        <Notes title="Details to verify" items={issues} />
+                      </article>
+                    );
+                  }
                   const module = getModule(row.module_key);
                   const prepared = module && Object.hasOwn(adapters, module.key) ? adapters[module.key](row.draft) : null;
                   const decision = decisions[i];
