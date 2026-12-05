@@ -106,6 +106,7 @@ const expectedActions = [
   'address_lookup',
   'artwork_extract',
   'engineering_assist',
+  'estimate_review',
   'install_scope_write',
   'job_brief',
   'job_plan',
