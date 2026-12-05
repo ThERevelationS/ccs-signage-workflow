@@ -41,6 +41,7 @@ import { withEntityRateLimitRetry } from "../../shared/entityRateLimitRetry.ts";
 import { type EstimatorDesignRequest } from "../../shared/estimatorDesignActionWire.ts";
 import { ESTIMATOR_AI_MODEL, ESTIMATOR_AI_POLICY_VERSION } from "../../shared/estimatorAiModelPolicy.js";
 import { canonicalModuleKey, MODULE_KEYS, PERMITTING_MODULE } from "../../shared/estimatorModules.js";
+import { researchVendorPrices } from "../../shared/estimatorPriceResearch.ts";
 import {
   ESTIMATOR_AI_ACTIONS,
   getEstimatorAiActionDef,
@@ -614,6 +615,7 @@ const inputText = (input: any, key: string, max = 20000) => clean(input?.[key], 
 // Object.assign(new Error(msg), { status: 400, code: "invalid_input" }) for
 // input validation failures (caught by the runner, logged blocked_validation).
 async function handleGeneralized(llm: any, action: string, input: any, files: string[], useWeb: boolean) {
+  if (action === "price_research") return researchVendorPrices(llm, input, useWeb);
   const invalid = (msg: string) => Object.assign(new Error(msg), { status: 400, code: "invalid_input" });
 
   if (action === "module_draft") {
