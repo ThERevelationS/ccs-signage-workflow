@@ -11,6 +11,8 @@ const bundle = await build({
     import { createRoot } from "react-dom/client";
     import JobIntakeDialog from "./src/components/estimator/experience/ai/JobIntakeDialog.jsx";
     import JobDraftReview from "./src/components/estimator/experience/ai/JobDraftReview.jsx";
+    import CustomItemsEstimator from "./src/pages/CustomItemsEstimator.jsx";
+    import { MemoryRouter } from "react-router-dom";
     window.calls = [];
     function Fixture() {
       const [open, setOpen] = useState(true);
@@ -23,7 +25,9 @@ const bundle = await build({
             if (location.hash === "#conflict") throw Error("Conflicting estimate");
             setDraft({ ...proposal, moduleKey: module.key }); setOpen(false);
           }} />
-        {draft && <JobDraftReview key={draft.moduleKey} draft={draft} onApply={(edit) => window.calls.push({ action: "apply", edit })} />}
+        {draft?.moduleKey === "custom_items"
+          ? <MemoryRouter><CustomItemsEstimator embedded embeddedProjectId="custom-fixture" jobDraft={draft} /></MemoryRouter>
+          : draft && <JobDraftReview key={draft.moduleKey} draft={draft} onApply={(edit) => window.calls.push({ action: "apply", edit })} />}
       </>;
     }
     createRoot(document.querySelector("#root")).render(<Fixture />);
@@ -33,11 +37,23 @@ const bundle = await build({
   plugins: [{
     name: "isolate-estimator-io",
     setup(b) {
-      b.onResolve({ filter: /(?:base44Client|EmailGate|fileBridgeClient)$/ }, ({ path }) =>
+      b.onResolve({ filter: /(?:base44Client|EmailGate|fileBridgeClient|staffEntities|builderService|sourceProjectPersistence|builderBridge|StandaloneBuilderRedirect|FieldLabel)$/ }, ({ path }) =>
         ({ path: path.split("/").pop(), namespace: "fixture" }));
       b.onLoad({ filter: /.*/, namespace: "fixture" }, ({ path }) => ({
         contents: {
           EmailGate: 'export const getSessionToken = () => "fixture-session";',
+          staffEntities: `
+            const blank = { id: "custom-fixture", status: "draft", items: [], total_cost: 0, updated_date: "fixture" };
+            export const staffEntities = { CustomItemsProject: {
+              get: async () => blank,
+              update: async (id, payload) => { window.calls.push({ action: "custom-save", id, payload }); return payload; },
+            } };
+          `,
+          builderService: "export const recordBuilderSave = async () => {};",
+          sourceProjectPersistence: "export const preflightBuilderSourceMutation = async () => {};",
+          builderBridge: "export const useBuilderBridge = () => ({ bridged: false });",
+          StandaloneBuilderRedirect: "export const withStandaloneBuilderRedirect = (Component) => Component;",
+          FieldLabel: "export default function FieldLabel({children}) { return children; }",
           base44Client: `
             export const base44 = {
               integrations: { Core: { UploadFile: async ({file}) => {
@@ -78,6 +94,9 @@ const bundle = await build({
                         base_type:'hollow_rectangular',bricks_along_length:8,bricks_along_width:4,courses_high:6,layers:2,selected_material_id:'spoof'
                       }},
                       {module_key:'brick_stone',label:'Solid masonry base',draft:{base_type:'solid'}},
+                      {module_key:'custom_items',label:'Custom crating',draft:{items:[{
+                        description:'Protective crate',quantity:2,item_type:'shipping',item_total_cost:999
+                      }]}},
                     ],rejected_products:[{module_key:'phantom'}],questions_remaining:['Mounting method?']} } };
               } }
             };`,
@@ -245,6 +264,26 @@ try {
   });
   assert.equal(await page.getByRole("button", { name: "Apply as unsaved edits" }).isDisabled(), true);
 
+  await click("Open intake");
+  const custom = page.locator("article").filter({ hasText: "Custom crating" });
+  await custom.getByText("Protective crate", { exact: true }).waitFor();
+  await custom.getByRole("button", { name: "Approve and open builder" }).click();
+  await page.getByRole("heading", { name: "Review the job intake draft" }).waitFor();
+  assert.equal(await page.evaluate(() => window.calls.at(-1).key), "custom_items");
+  await click("Apply as unsaved edits");
+  const cost = page.locator('input[step="0.01"]');
+  assert.equal(await cost.inputValue(), "");
+  await page.getByText("Section total: Not priced").waitFor();
+  await click("Save section");
+  assert.ok(!(await actions()).includes("custom-save"));
+  await cost.fill("0");
+  page.once("dialog", (dialog) => dialog.dismiss());
+  await click("Save section");
+  await page.waitForFunction(() => window.calls.some(({ action }) => action === "custom-save"));
+  assert.deepEqual(await page.evaluate(() => window.calls.find(({ action }) => action === "custom-save").payload.items), [
+    { description: "Protective crate", quantity: 2, item_type: "shipping", unit: "item", item_total_cost: 0 },
+  ]);
+
   await page.goto(`${origin}/?case=restricted#restricted`);
   await click("Browse FileBridge photos");
   await click("server.jpg (linked)");
@@ -261,7 +300,7 @@ try {
   assert.equal(await footing.getByRole("button", { name: "Approve and open builder" }).count(), 0);
   assert.deepEqual(await actions(), ["job_brief", "job_plan", "add"]);
   assert.deepEqual(errors, []);
-  console.log("PASS mocked mobile intake through Brick & Stone, restricted photo refusal, and add recovery.");
+  console.log("PASS mocked mobile intake through Custom Items, unpriced save guard, restricted photo refusal, and add recovery.");
 } finally {
   await browser?.close();
   server.close();
