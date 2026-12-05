@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import path from "node:path";
-import { build } from "esbuild";
-import { previewEvidenceMedian, priceEvidenceKey, safeEvidenceLink } from "../src/components/estimator/experience/ai/priceEvidencePreview.js";
+import { build, buildSync } from "esbuild";
+import { normalizePartPriceEvidence, previewEvidenceMedian, priceEvidenceKey, safeEvidenceLink } from "../src/components/estimator/experience/ai/priceEvidencePreview.js";
 
 const inventory = { source_type: "inventory_record", inventory_entity: "Inventory", inventory_part_id: "fixture",
   url: "/MasterInventory?src=equipment", verification_status: "verified", currency: "USD", unit_label: "ea",
@@ -16,21 +16,72 @@ assert.deepEqual(previewEvidenceMedian([inventory, vendor, mismatch, wrongUnit, 
   { amounts: [1000, 1401], cents: 1201 });
 assert.equal(previewEvidenceMedian([inventory], new Set(), "ea").cents, null);
 assert.equal(safeEvidenceLink({ ...vendor, url: "javascript:alert(1)" }), undefined);
+assert.equal(normalizePartPriceEvidence([inventory, vendor], "each", 12.01).length, 2);
+assert.throws(() => normalizePartPriceEvidence([inventory, vendor], "pack", 12.01));
+assert.throws(() => normalizePartPriceEvidence([inventory, vendor], "ea", 12));
+assert.throws(() => normalizePartPriceEvidence([mismatch], "ea", 0.01));
+
+const service = buildSync({
+  entryPoints: ["src/components/estimator/parts/customProductService.js"],
+  format: "cjs", bundle: true, write: false, platform: "node",
+  external: ["@/*", "./partCatalog"],
+}).outputFiles[0].text;
+let part = {
+  id: "part", builder_product_id: "builder", builder_sync_state: "manual", part_name: "Bracket",
+  quantity: 2, unit: "each", frozen_unit_cost: 9, frozen_extended_cost: 18, current_extended_cost: 20, updated_date: "v1",
+};
+const line = { builder_product_id: "builder", line_id: "line", live_customer_price_snapshot: 20 };
+const estimate = { id: "estimate", line_items: [line] };
+const builder = { id: "builder", estimate_id: "estimate", frozen_cost: 18, current_recalculated_cost: 20 };
+let plan;
+const dependencies = {
+  priceEvidencePreview: { normalizePartPriceEvidence },
+  staffEntities: { staffEntities: { BuilderPart: { get: async () => part }, BuilderProduct: { get: async () => builder },
+    AllInOneEstimate: { get: async () => estimate } } },
+  customerPricing: { liveCustomerUnitPrice: (record) => record.live_customer_price_snapshot },
+  estimateMutationGuard: { assertEstimateProductMutationAllowed: async () => {} },
+  builderMutationRecovery: {
+    pendingBuilderMutation: () => null, builderMutationHash: () => "fixture",
+    markBuilderMutationPending: async ({ pending }) => {
+      plan = pending;
+      return { markedEstimate: estimate, currentBuilder: builder, markedLine: line, canonicalPending: pending };
+    },
+    resumeBuilderMutation: async ({ pending }) => {
+      part = { ...part, ...pending.part_acceptance_plan.part_updates[0].patch };
+    },
+  },
+};
+const serviceModule = { exports: {} };
+new Function("module", "require", service)(serviceModule, (name) => dependencies[name.split("/").at(-1)] || {});
+const { updateManualProductPart } = serviceModule.exports;
+const evidence = normalizePartPriceEvidence([inventory, vendor], "each", 12.01);
+await updateManualProductPart(part.id, { frozen_unit_cost: 12.01, price_evidence: evidence }, { expectedPartUpdatedAt: "v1" });
+assert.deepEqual(part.price_evidence, evidence);
+assert.equal(part.frozen_extended_cost, 24.02);
+assert.equal(plan.builder_patch.current_recalculated_cost, 24.02);
+await updateManualProductPart(part.id, { quantity: 3 });
+assert.deepEqual(part.price_evidence, evidence);
+await updateManualProductPart(part.id, { frozen_unit_cost: 13 });
+assert.deepEqual(part.price_evidence, []);
 
 if (process.argv.includes("--browser")) {
   const { chromium } = await import(process.env.JOB_INTAKE_PLAYWRIGHT_PATH || "playwright-core");
   const bundle = await build({
     stdin: { resolveDir: process.cwd(), loader: "jsx", contents: `
       import { createRoot } from "react-dom/client";
-      import Panel from "./src/components/estimator/experience/ai/PriceEvidencePanel.jsx";
+      import Modal from "./src/components/estimator/aio/DetachedPartOverrideModal.jsx";
       window.calls = [];
-      createRoot(document.querySelector("#root")).render(<Panel description="Bracket" partUnit="each" />);
+      createRoot(document.querySelector("#root")).render(<Modal open mode="manual"
+        part={{ id: "fixture", part_name: "Bracket", quantity: 2, unit: "each", frozen_unit_cost: 9 }}
+        onSave={async (changes) => window.calls.push({ name: "save", payload: changes })} />);
     ` },
     bundle: true, write: false, jsx: "automatic", alias: { "@": path.resolve("src") },
     plugins: [{
       name: "fixture-io",
       setup(b) {
-        b.onResolve({ filter: /(?:base44Client|EmailGate)$/ }, ({ path }) => ({ path, namespace: "fixture" }));
+        b.onResolve({ filter: /(?:base44Client|EmailGate|partCatalog|aioPricing)$/ }, ({ path }) => ({ path, namespace: "fixture" }));
+        b.onLoad({ filter: /partCatalog$/, namespace: "fixture" }, () => ({ contents: `export const typeEditFields = () => [];` }));
+        b.onLoad({ filter: /aioPricing$/, namespace: "fixture" }, () => ({ contents: `export const money = (n) => "$" + n.toFixed(2);` }));
         b.onLoad({ filter: /EmailGate$/, namespace: "fixture" }, () => ({
           contents: `export const getSessionToken = () => "fixture";`,
         }));
@@ -71,12 +122,21 @@ if (process.argv.includes("--browser")) {
     await page.getByRole("checkbox", { name: /10\.00/ }).check();
     await page.getByRole("checkbox", { name: /14\.01/ }).check();
     await page.getByText("Suggested unit cost: $12.01 per ea").waitFor();
+    const cost = page.getByLabel("FROZEN UNIT COST", { exact: true });
+    assert.equal(await cost.inputValue(), "9");
+    await page.getByRole("button", { name: "Use this price" }).click();
+    assert.equal(await cost.inputValue(), "12.01");
+    assert.equal(await page.evaluate(() => window.calls.length), 2);
     await page.getByLabel("Compare prices per").selectOption("pack");
     await page.getByText("No price suggested", { exact: false }).waitFor();
     assert.equal(await page.getByRole("checkbox").count(), 0);
     const [, { payload }] = await page.evaluate(() => window.calls);
     assert.equal(payload.add_context_from_internet, true);
     assert.equal(payload.file_urls, undefined);
+    await page.getByRole("button", { name: "Save Part" }).click();
+    const saved = await page.evaluate(() => window.calls.find(({ name }) => name === "save").payload);
+    assert.equal(saved.frozen_unit_cost, 12.01);
+    assert.deepEqual(saved.price_evidence.map(({ unit_cost_cents }) => unit_cost_cents), [1000, 1401]);
   } finally {
     await browser?.close();
     server.close();
