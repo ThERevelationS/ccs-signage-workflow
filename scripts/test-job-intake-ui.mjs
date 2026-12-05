@@ -12,6 +12,24 @@ import { deriveLaserItem } from "../src/components/estimator/laser/laserItemDeri
 import { canApplyMetalDraft, prepareMetalDraft } from "../src/components/estimator/experience/ai/adapters/metal.js";
 import { calcMetalProject, deriveMetalItemCosts } from "../src/components/estimator/metal/metalPricingAvailability.js";
 import { build } from "esbuild";
+import { canApplyCustomItemsDraft, hasUnpricedCustomItems, prepareCustomItemsDraft } from "../src/components/estimator/experience/ai/adapters/customItems.js";
+
+test("Custom Items imports only counted scope, leaving pricing to staff", () => {
+  const line = { description: "Crating", quantity: "2", item_type: "shipping" };
+  const result = prepareCustomItemsDraft({ items: [{ ...line, unit: "hour", item_total_cost: 300, labor_hours: 10 }] });
+  assert.deepEqual(result.edit, { items: [{ ...line, quantity: 2, unit: "item" }] });
+  assert.deepEqual(result.preview[0].fields.filter(({ safeDefault }) => safeDefault).map(({ label }) => label), ["Unit"]);
+  assert.equal(hasUnpricedCustomItems(result.edit.items), true);
+  assert.equal(hasUnpricedCustomItems([{ item_total_cost: -1 }]), true);
+  assert.equal(hasUnpricedCustomItems([{ item_total_cost: 0 }]), false);
+  for (const change of [{ description: "" }, { quantity: 1.5 }, { item_type: "unknown" }]) {
+    assert.equal(prepareCustomItemsDraft({ items: [line, { ...line, ...change }] }).edit, null);
+  }
+  const blank = { id: "custom", status: "draft", items: [], total_cost: 0 };
+  assert.equal(canApplyCustomItemsDraft(blank, "custom"), true);
+  assert.equal(canApplyCustomItemsDraft(blank, "stale"), false);
+  assert.equal(canApplyCustomItemsDraft({ ...blank, items: [line] }, "custom"), false);
+});
 
 const brickBundle = await build({
   stdin: {
