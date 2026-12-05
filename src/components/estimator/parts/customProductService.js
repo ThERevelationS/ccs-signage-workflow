@@ -8,6 +8,7 @@ import { loadAllEntityRows } from "@/components/estimator/loadAllEntityRows";
 import { expectedEstimateFields, replaceEstimateFieldsIfUnchanged } from "@/components/estimator/estimatePersistence";
 import { expectedBuilderEntityFields, replaceBuilderEntityFieldsIfUnchanged } from "@/components/estimator/builder/builderEntityPersistence";
 import { staffEntities } from "@/components/staff/staffEntities";
+import { normalizePartPriceEvidence } from "@/components/estimator/experience/ai/priceEvidencePreview";
 
 const num = (value, fallback = 0) => Number.isFinite(Number(value)) ? Number(value) : fallback;
 const nowIso = () => new Date().toISOString();
@@ -64,6 +65,7 @@ function manualPartChangesAlreadyApplied(part, changes = {}) {
   if (changes.detail_overrides !== undefined && stable(part.detail_overrides || {}) !== stable(changes.detail_overrides || {})) return false;
   if (changes.notes !== undefined && String(part.notes || "") !== String(changes.notes || "")) return false;
   if (changes.manual_cost_override_reason !== undefined && String(part.manual_cost_override_reason || "") !== String(changes.manual_cost_override_reason || "")) return false;
+  if (changes.price_evidence !== undefined && stable(part.price_evidence || []) !== stable(changes.price_evidence)) return false;
   return true;
 }
 
@@ -342,20 +344,31 @@ export async function updateManualProductPart(partId, changes = {}, { expectedEs
   const previousDetailOverrides = part.detail_overrides || {};
   const nextDetailOverrides = changes.detail_overrides !== undefined ? { ...(changes.detail_overrides || {}) } : previousDetailOverrides;
   const costWasManuallyChanged = changes.frozen_unit_cost !== undefined && Math.abs(unitCost - num(part.frozen_unit_cost)) > 0.000001;
+  const nextName = changes.part_name !== undefined ? String(changes.part_name || "Part") : part.part_name;
+  const nextUnit = changes.unit !== undefined ? String(changes.unit || "") : part.unit;
+  const basisChanged = nextName !== part.part_name || nextUnit !== part.unit || unitCost !== num(part.frozen_unit_cost)
+    || stable(nextDetailOverrides) !== stable(previousDetailOverrides);
+  const priceEvidence = changes.price_evidence !== undefined
+    ? normalizePartPriceEvidence(changes.price_evidence, nextUnit, unitCost)
+    : basisChanged && part.price_evidence?.length ? [] : undefined;
+  const usedEvidencePrice = !!priceEvidence?.length;
+  const lockCost = usedEvidencePrice || costWasManuallyChanged;
+  const liveDelta = usedEvidencePrice ? extended - num(part.current_extended_cost, previousExtended) : delta;
   const partPatch = {
-    part_name: changes.part_name !== undefined ? String(changes.part_name || "Part") : part.part_name,
+    part_name: nextName,
     client_label: changes.client_label !== undefined ? String(changes.client_label || "") : part.client_label,
     quantity,
-    unit: changes.unit !== undefined ? String(changes.unit || "") : part.unit,
+    unit: nextUnit,
     frozen_unit_cost: unitCost,
+    ...(priceEvidence !== undefined ? { price_evidence: priceEvidence } : {}),
     frozen_extended_cost: extended,
-    current_unit_cost: costWasManuallyChanged ? unitCost : num(part.current_unit_cost, unitCost),
-    current_extended_cost: costWasManuallyChanged ? extended : num(part.current_unit_cost, unitCost) * quantity,
-    manual_cost_override: part.manual_cost_override || costWasManuallyChanged,
-    manual_cost: (part.manual_cost_override || costWasManuallyChanged) ? extended : undefined,
+    current_unit_cost: lockCost ? unitCost : num(part.current_unit_cost, unitCost),
+    current_extended_cost: lockCost ? extended : num(part.current_unit_cost, unitCost) * quantity,
+    manual_cost_override: part.manual_cost_override || lockCost,
+    manual_cost: (part.manual_cost_override || lockCost) ? extended : undefined,
     manual_cost_override_reason: changes.manual_cost_override_reason !== undefined ? String(changes.manual_cost_override_reason || "") : String(part.manual_cost_override_reason || ""),
     detail_overrides: nextDetailOverrides,
-    price_state: costWasManuallyChanged ? "manual" : part.price_state,
+    price_state: lockCost ? "manual" : part.price_state,
     notes: changes.notes !== undefined ? String(changes.notes || "") : part.notes,
     last_price_update_at: timestamp,
   };
@@ -363,7 +376,7 @@ export async function updateManualProductPart(partId, changes = {}, { expectedEs
   const previousCustomerPrice = num(builder.frozen_customer_price, previousTotal);
   const nextTotal = previousTotal + delta;
   const nextCustomerPrice = previousCustomerPrice + delta;
-  const currentTotal = num(builder.current_recalculated_cost, previousTotal) + delta;
+  const currentTotal = num(builder.current_recalculated_cost, previousTotal) + liveDelta;
   const priceState = Math.abs(currentTotal - nextTotal) > 0.005 ? "changed" : "current";
   const builderPatch = {
     frozen_cost: nextTotal,
@@ -379,7 +392,7 @@ export async function updateManualProductPart(partId, changes = {}, { expectedEs
     total_snapshot: nextTotal,
     live_total_snapshot: currentTotal,
     customer_price_snapshot: nextCustomerPrice,
-    live_customer_price_snapshot: liveCustomerUnitPrice(line) + delta,
+    live_customer_price_snapshot: liveCustomerUnitPrice(line) + liveDelta,
     price_state: priceState,
     last_price_update_at: timestamp,
   };
@@ -487,6 +500,7 @@ export async function switchManualProductPart(partId, catalogItem, { expectedEst
     pricing_basis_snapshot: { pricing_mode: liveCatalogItem.pricingMode, inventory_pricing: liveCatalogItem.pricingSnapshot },
     unit: liveCatalogItem.unit,
     frozen_unit_cost: unitCost,
+    ...(part.price_evidence?.length ? { price_evidence: [] } : {}),
     frozen_extended_cost: nextExtended,
     current_unit_cost: unitCost,
     current_extended_cost: nextExtended,
