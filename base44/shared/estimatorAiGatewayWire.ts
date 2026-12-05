@@ -64,10 +64,8 @@
 //     file_urls in the live call site, so allowFileUrls is true.
 //   - engineering_assist does not send file_urls in the live call site (see
 //     above); the capability is allowed, not required.
-//   - NO registered action allows web context today — no live estimator call
-//     site uses add_context_from_internet. Web-capable actions (price
-//     evidence, X2-07/X5-03) register later; the no-files-plus-web invariant
-//     is structural and already enforced.
+//   - price_research is the only web action. The no-files-plus-web invariant
+//     is structural and enforced before dispatch.
 
 export type EstimatorAiActionName =
   | "reference_analysis"
@@ -82,7 +80,8 @@ export type EstimatorAiActionName =
   | "address_lookup"
   | "engineering_assist"
   | "job_brief"
-  | "job_plan";
+  | "job_plan"
+  | "price_research";
 
 export type EstimatorAiActionDef = {
   action: EstimatorAiActionName;
@@ -193,6 +192,13 @@ export const ESTIMATOR_AI_ACTIONS: readonly EstimatorAiActionDef[] = Object.free
     allowFileUrls: false, // the brief already captured the photos; only text answers ride this turn
     allowWebContext: false,
     description: "X5-01 describe-the-job intake, step 2: brief + explicit user answers into draft products by module_key with assumptions. Server canonicalizes module keys and strips every price/cost field — D3.",
+  }),
+  Object.freeze({
+    action: "price_research",
+    moduleScoped: false,
+    allowFileUrls: false,
+    allowWebContext: true,
+    description: "X5-03 vendor price evidence for an item and unit. Web only, with server-side quote verification; no price writes.",
   }),
 ] as const);
 
