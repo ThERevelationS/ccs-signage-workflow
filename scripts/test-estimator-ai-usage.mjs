@@ -112,6 +112,7 @@ const expectedActions = [
   'module_draft',
   'next_questions',
   'photo_estimate',
+  'price_research',
   'propose',
   'reference_analysis',
   'revise',
