@@ -11,14 +11,15 @@ import { Plus, Trash2, Upload, ArrowLeft, ListChecks } from "lucide-react";
 import { recordBuilderSave } from "@/components/estimator/builder/builderService";
 import { preflightBuilderSourceMutation } from "@/components/estimator/builder/sourceProjectPersistence";
 import { useBuilderBridge } from "@/components/estimator/experience/builderBridge";
+import JobDraftReview from "@/components/estimator/experience/ai/JobDraftReview";
+import { canApplyCustomItemsDraft, CUSTOM_ITEM_TYPES, hasUnpricedCustomItems } from "@/components/estimator/experience/ai/adapters/customItems";
 
 const num = (v, d = 0) => { const n = parseFloat(v); return Number.isFinite(n) ? n : d; };
 const newItem = () => ({ description: "", quantity: 1, item_total_cost: 0, item_type: "fabrication", unit: "item" });
-const ITEM_TYPES = ["fabrication", "material", "labor", "equipment", "shipping", "other"];
 const sumTotal = (items) => (items || []).reduce((s, i) => s + num(i.item_total_cost), 0);
 
 export default withStandaloneBuilderRedirect(CustomItemsEstimator, "custom_items", "CustomItemsProject");
-function CustomItemsEstimator({ embedded = false, embeddedProjectId, embeddedEstimateId, onClose, onSaved } = {}) {
+function CustomItemsEstimator({ embedded = false, embeddedProjectId, embeddedEstimateId, onClose, onSaved, jobDraft } = {}) {
   const [searchParams] = useSearchParams();
   const editId = embeddedProjectId || searchParams.get("edit") || searchParams.get("id");
   const estimateId = embeddedEstimateId || searchParams.get("estimateId");
@@ -27,7 +28,12 @@ function CustomItemsEstimator({ embedded = false, embeddedProjectId, embeddedEst
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [saveError, setSaveError] = useState("");
+  const [appliedDraftId, setAppliedDraftId] = useState(null);
   const csvRef = useRef(null);
+  const intakeApplied = !!editId && appliedDraftId === editId && project?.id === editId;
+  const pricingBlocked = intakeApplied && hasUnpricedCustomItems(project.items);
+  const pricingMessage = "Enter a nonnegative extended cost for each line before saving. Enter 0 only for a no-cost line.";
+  const jobDraftBlocked = saving || !canApplyCustomItemsDraft(project, editId);
 
   useEffect(() => {
     let cancelled = false;
@@ -69,6 +75,10 @@ function CustomItemsEstimator({ embedded = false, embeddedProjectId, embeddedEst
   };
 
   const saveProject = async () => {
+    if (pricingBlocked) {
+      setSaveError(pricingMessage);
+      return false;
+    }
     setSaving(true);
     setSaveError("");
     try {
@@ -101,7 +111,8 @@ function CustomItemsEstimator({ embedded = false, embeddedProjectId, embeddedEst
     save: saveProject,
     saving,
     saveError,
-    total: sumTotal(project?.items),
+    total: pricingBlocked ? null : sumTotal(project?.items),
+    issueCount: pricingBlocked ? 1 : 0,
     totalLabel: "Section total",
     lastSavedAt: project?.updated_date || "",
     menu: [
@@ -127,17 +138,33 @@ function CustomItemsEstimator({ embedded = false, embeddedProjectId, embeddedEst
         <input ref={csvRef} type="file" accept=".csv,text/csv" className="hidden" onChange={(e) => importCsv(e.target.files?.[0])} />
         {!bridged && <Button onClick={saveProject} disabled={saving} className="h-[30px] text-[11px]">{saving ? "Saving…" : "Save section"}</Button>}
       </div>
+      {jobDraft && (
+        <div className="mb-4">
+          <JobDraftReview draft={jobDraft} disabled={jobDraftBlocked}
+            disabledMessage="Apply requires a loaded draft product with no custom lines."
+            onApply={({ items }) => {
+              if (jobDraftBlocked) return false;
+              setProject((prev) => ({ ...prev, items: items.map((item) => ({ ...item, item_total_cost: null })) }));
+              setAppliedDraftId(editId);
+            }} />
+        </div>
+      )}
+      {pricingBlocked && <p role="status" className="mb-3 text-xs text-amber-800">{pricingMessage}</p>}
       <div className="bg-white border border-gray-200 rounded-md">
         <div className="divide-y divide-gray-100">
           {(project.items || []).map((item, i) => (
             <div key={i} className="px-4 py-2.5 grid grid-cols-12 items-end gap-2">
               <div className="col-span-5"><FieldLabel id="custom_items.description" className="text-[9px]">Description</FieldLabel><Input value={item.description || ""} onChange={(e) => updateItem(i, "description", e.target.value)} className="h-[28px] text-[11px] mt-0.5" /></div>
               <div className="col-span-2"><FieldLabel id="custom_items.quantity" className="text-[9px]" value={item.quantity ?? 1} defaultValue={1}>Qty</FieldLabel><Input type="number" min="0" value={item.quantity ?? 1} onChange={(e) => updateItem(i, "quantity", num(e.target.value, 1))} className="h-[28px] text-[11px] mt-0.5" /></div>
-              <div className="col-span-2"><FieldLabel id="custom_items.item_total_cost" className="text-[9px]" value={item.item_total_cost ?? 0} defaultValue={0}>Cost (extended)</FieldLabel><Input type="number" min="0" step="0.01" value={item.item_total_cost ?? 0} onChange={(e) => updateItem(i, "item_total_cost", num(e.target.value))} className="h-[28px] text-[11px] mt-0.5" /></div>
+              <div className="col-span-2"><FieldLabel id="custom_items.item_total_cost" className="text-[9px]" value={item.item_total_cost ?? (intakeApplied ? "" : 0)} defaultValue={0}>Cost (extended)</FieldLabel><Input type="number" min="0" step="0.01" value={item.item_total_cost ?? (intakeApplied ? "" : 0)} onChange={(e) => {
+                const value = e.target.valueAsNumber;
+                updateItem(i, "item_total_cost", intakeApplied ? (Number.isFinite(value) ? value : null) : num(e.target.value));
+                if (intakeApplied) setSaveError("");
+              }} className="h-[28px] text-[11px] mt-0.5" /></div>
               <div className="col-span-2"><FieldLabel id="custom_items.item_type" className="text-[9px]" value={item.item_type || "fabrication"} defaultValue="fabrication">Type</FieldLabel>
                 <Select value={item.item_type || "fabrication"} onValueChange={(v) => updateItem(i, "item_type", v)}>
                   <SelectTrigger className="h-[28px] text-[11px] mt-0.5"><SelectValue /></SelectTrigger>
-                  <SelectContent>{ITEM_TYPES.map((t) => <SelectItem key={t} value={t}>{t}</SelectItem>)}</SelectContent>
+                  <SelectContent>{CUSTOM_ITEM_TYPES.map((t) => <SelectItem key={t} value={t}>{t}</SelectItem>)}</SelectContent>
                 </Select>
               </div>
               <button type="button" onClick={() => removeItem(i)} className="col-span-1 justify-self-end text-red-400 hover:text-red-600"><Trash2 className="w-4 h-4" /></button>
@@ -147,7 +174,7 @@ function CustomItemsEstimator({ embedded = false, embeddedProjectId, embeddedEst
         <div className="px-4 py-2.5 border-t border-gray-200 flex items-center justify-between">
           <button type="button" onClick={addItem} className="h-[28px] px-2.5 rounded border border-gray-300 bg-white text-[10px] font-bold text-gray-700 hover:bg-gray-50 inline-flex items-center gap-1"><Plus className="w-3 h-3" /> Add item</button>
           {saveError && <span role="alert" className="text-[10px] font-semibold text-red-700">{saveError}</span>}
-          <div className="text-[12px] font-bold text-gray-900">Section total: ${sumTotal(project.items).toLocaleString(undefined, { maximumFractionDigits: 2 })}</div>
+          <div className="text-[12px] font-bold text-gray-900">Section total: {pricingBlocked ? "Not priced" : `$${sumTotal(project.items).toLocaleString(undefined, { maximumFractionDigits: 2 })}`}</div>
         </div>
       </div>
     </div>
