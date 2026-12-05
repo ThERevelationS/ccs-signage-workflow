@@ -87,14 +87,41 @@ function withLock(fn) {
   try { return fn(); } finally { try { fs.rmdirSync(LOCK); } catch {} }
 }
 
+// Schema enum for office authority_roles (base44/entities/PermitLocality.jsonc).
+// Anything else — measured in production 2026-12-05: sign_permit_2, zoning_2,
+// electrical_inspection_2/3, electrical_permit_2 — makes remote validation
+// reject the ENTIRE locality update, which write-blocked 4 localities into
+// infinite re-promotion loops (Cass Township re-promoted 18x in 5h). Suffixed
+// variants are duplication artifacts of their base role: map back to base,
+// drop the unrecognizable, dedupe. Losing the suffix loses nothing — the
+// suffix never carried meaning beyond its base.
+const VALID_OFFICE_ROLES = new Set(['sign_permit', 'zoning', 'building', 'electrical', 'electrical_permit', 'electrical_inspection', 'right_of_way', 'historic_review', 'planning', 'transportation', 'other']);
+const cleanRoles = (roles) => {
+  if (!Array.isArray(roles)) return roles;
+  const out = [];
+  for (const r of roles) {
+    if (VALID_OFFICE_ROLES.has(r)) { if (!out.includes(r)) out.push(r); continue; }
+    const base = String(r || '').replace(/_\d+$/, '');
+    if (VALID_OFFICE_ROLES.has(base)) { if (!out.includes(base)) out.push(base); }
+    // fully unrecognized roles drop — they can never validate or mean anything
+  }
+  return out;
+};
+
 export const sanitizeOffice = (o) => {
+  if (!o || typeof o !== 'object') return o;
+  let out = o;
   // field_confidence is a schema-typed dict; "" and other non-dict values make
   // remote validation reject the whole update.
-  if (o && typeof o === 'object' && 'field_confidence' in o
-    && !(o.field_confidence === null || (typeof o.field_confidence === 'object' && !Array.isArray(o.field_confidence)))) {
-    return { ...o, field_confidence: null };
+  if ('field_confidence' in out
+    && !(out.field_confidence === null || (typeof out.field_confidence === 'object' && !Array.isArray(out.field_confidence)))) {
+    out = { ...out, field_confidence: null };
   }
-  return o;
+  if (Array.isArray(out.authority_roles)) {
+    const cleaned = cleanRoles(out.authority_roles);
+    if (cleaned.length !== out.authority_roles.length || cleaned.some((r, i) => r !== out.authority_roles[i])) out = { ...out, authority_roles: cleaned };
+  }
+  return out;
 };
 
 // Make every PermitLocality write internally archive-consistent before it can
