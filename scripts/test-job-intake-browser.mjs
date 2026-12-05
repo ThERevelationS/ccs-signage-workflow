@@ -61,6 +61,15 @@ const bundle = await build({
                 return {file_url:'https://fixture.invalid/site.png'};
               } } },
               functions: { invoke: async (name, payload) => {
+                if (name === 'estimatorPriceEvidenceAction' && payload.action === 'search_inventory') {
+                  window.calls.push(payload);
+                  return {data:{success:true,evidence:[{
+                    source_type:'inventory_record', inventory_entity:'SignPartsSuppliesInventory', inventory_part_id:'crate',
+                    item_description:'Protective crate', url:'/MasterInventory?src=sign_parts_supplies',
+                    unit_cost_cents:1250, unit_label:'ea', currency:'USD', verification_status:'verified',
+                    quoted_text:'Protective crate: $12.50 per ea', checked_at:'2026-01-15T12:00:00Z'
+                  }]}};
+                }
                 if (name !== 'estimatorDesignAction') throw Error('Unexpected function');
                 window.calls.push(payload);
                 return { data: { ok: true, result: payload.action === 'job_brief'
@@ -286,6 +295,19 @@ try {
   assert.deepEqual(await page.evaluate(() => window.calls.find(({ action }) => action === "custom-save").payload.items), [
     { description: "Protective crate", quantity: 2, item_type: "shipping", unit: "item", item_total_cost: 0 },
   ]);
+  await page.getByText("Check price evidence", { exact: true }).click();
+  await click("Search inventory");
+  await page.getByRole("checkbox", { name: /include \$12\.50/ }).check();
+  assert.equal(await cost.inputValue(), "0");
+  await click("Use this price");
+  assert.equal(await cost.inputValue(), "25");
+  assert.equal(await page.evaluate(() => window.calls.filter(({ action }) => action === "custom-save").length), 1);
+  page.once("dialog", (dialog) => dialog.dismiss());
+  await click("Save section");
+  await page.waitForFunction(() => window.calls.filter(({ action }) => action === "custom-save").length === 2);
+  const pricedLine = await page.evaluate(() => window.calls.filter(({ action }) => action === "custom-save").at(-1).payload.items[0]);
+  assert.equal(pricedLine.item_total_cost, 25);
+  assert.equal(pricedLine.price_evidence[0].unit_cost_cents, 1250);
 
   await click("Open intake");
   const permitting = page.locator("article").filter({ hasText: "Permitting office suggestions" });
