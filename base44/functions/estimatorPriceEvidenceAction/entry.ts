@@ -11,6 +11,7 @@ import { authenticateSignShopSession } from "../../shared/signShopSession.ts";
 import { withEntityRateLimitRetry } from "../../shared/entityRateLimitRetry.ts";
 import { canonicalModuleKey } from "../../shared/estimatorModules.js";
 import { shortDetail, verifyVendorPrice } from "../../shared/vendorPriceVerification.ts";
+import { parseInventorySearch, searchInventoryPrices } from "../../shared/inventoryPriceEvidence.ts";
 
 const VERIFY_BATCH_MAX = 5;
 const VERIFICATION_ROW_INTERVAL_MS = 15 * 60 * 1000;
@@ -466,9 +467,13 @@ Deno.serve(async (req: Request) => {
     const action = clean((body as any)?.action, 40);
     if (action === "create") return await handleCreate(base44, body, user);
     if (action === "list") return await handleList(base44, body);
+    if (action === "search_inventory") {
+      const result = await searchInventoryPrices(base44.asServiceRole.entities, parseInventorySearch(body));
+      return Response.json({ success: true, action, ...result });
+    }
     if (action === "verify") return await handleVerify(base44, body, user);
     if (action === "retire") return await handleRetire(base44, body, user);
-    throw bad("Unsupported action. Use create, list, verify, or retire.");
+    throw bad("Unsupported action. Use create, list, search_inventory, verify, or retire.");
   } catch (error: any) {
     const status = Number(error?.status ?? error?.statusCode ?? 500);
     if ([400, 401, 403, 404, 409, 413, 429].includes(status)) {
