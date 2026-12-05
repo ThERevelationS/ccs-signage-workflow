@@ -13,6 +13,23 @@ import { canApplyMetalDraft, prepareMetalDraft } from "../src/components/estimat
 import { calcMetalProject, deriveMetalItemCosts } from "../src/components/estimator/metal/metalPricingAvailability.js";
 import { build } from "esbuild";
 import { canApplyCustomItemsDraft, hasUnpricedCustomItems, prepareCustomItemsDraft } from "../src/components/estimator/experience/ai/adapters/customItems.js";
+import { preparePermittingDraft } from "../src/components/estimator/experience/ai/adapters/permitting.js";
+
+test("Permitting previews distinct name pairs without an edit or catalog IDs", () => {
+  const office = { jurisdiction: " Example City ", office_name: "Planning Desk", office_id: "fake", fee: 500 };
+  const result = preparePermittingDraft({ offices: [
+    office, { jurisdiction: "example city", office_name: "planning desk" },
+    { jurisdiction: "Example City", office_name: "https://example.invalid" },
+    { office_name: "Missing jurisdiction" },
+  ] });
+  assert.equal(result.edit, null);
+  assert.deepEqual(result.issues, []);
+  assert.deepEqual(result.preview, [{ label: "Office lead 1", fields: [
+    { label: "Jurisdiction", value: "Example City", safeDefault: false },
+    { label: "Office", value: "Planning Desk", safeDefault: false },
+  ] }]);
+  assert.equal(preparePermittingDraft({ offices: [{ jurisdiction: "Example City" }] }).issues.length, 1);
+});
 
 test("Custom Items imports only counted scope, leaving pricing to staff", () => {
   const line = { description: "Crating", quantity: "2", item_type: "shipping" };
