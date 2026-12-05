@@ -97,6 +97,9 @@ const bundle = await build({
                       {module_key:'custom_items',label:'Custom crating',draft:{items:[{
                         description:'Protective crate',quantity:2,item_type:'shipping',item_total_cost:999
                       }]}},
+                      {module_key:'permitting',label:'Permit required',draft:{offices:[{
+                        jurisdiction:'Example City',office_name:'Planning Desk',fee:999,office_id:'fake'
+                      }]}},
                     ],rejected_products:[{module_key:'phantom'}],questions_remaining:['Mounting method?']} } };
               } }
             };`,
@@ -284,6 +287,15 @@ try {
     { description: "Protective crate", quantity: 2, item_type: "shipping", unit: "item", item_total_cost: 0 },
   ]);
 
+  await click("Open intake");
+  const permitting = page.locator("article").filter({ hasText: "Permitting office suggestions" });
+  await permitting.getByText("Planning Desk", { exact: true }).waitFor();
+  await permitting.getByText("Example City", { exact: true }).waitFor();
+  assert.equal(await permitting.getByRole("button").count(), 0);
+  assert.equal(await permitting.getByText("Permit required").count(), 0);
+  assert.equal(await permitting.getByText("999").count(), 0);
+  assert.ok(await page.evaluate(() => !window.calls.some(({ key }) => key === "permitting")));
+
   await page.goto(`${origin}/?case=restricted#restricted`);
   await click("Browse FileBridge photos");
   await click("server.jpg (linked)");
@@ -300,7 +312,7 @@ try {
   assert.equal(await footing.getByRole("button", { name: "Approve and open builder" }).count(), 0);
   assert.deepEqual(await actions(), ["job_brief", "job_plan", "add"]);
   assert.deepEqual(errors, []);
-  console.log("PASS mocked mobile intake through Custom Items, unpriced save guard, restricted photo refusal, and add recovery.");
+  console.log("PASS mocked mobile intake, read-only permitting suggestions, unpriced save guard, restricted photo refusal, and add recovery.");
 } finally {
   await browser?.close();
   server.close();
