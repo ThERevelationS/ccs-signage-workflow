@@ -146,8 +146,10 @@ assert.equal(caps.address_lookup.allowFileUrls, false, 'address_lookup is text-o
 assert.equal(caps.address_lookup.moduleScoped, false, 'address_lookup is module-agnostic');
 assert.equal(caps.scope_write.moduleScoped, true, 'scope_write is module-scoped');
 for (const def of ESTIMATOR_AI_ACTIONS) {
-  assert.equal(def.allowWebContext, false, `${def.action} — no current action allows web context (X2-07 registers the first)`);
+  assert.equal(def.allowWebContext, def.action === "price_research", `${def.action} — price research alone allows web context`);
 }
+assert.equal(caps.price_research.allowFileUrls, false, 'price research never accepts files');
+assert.equal(estimatorAiContextError(caps.price_research, { fileCount: 0, useWeb: true }), null);
 
 // estimatorAiContextError enforcement truth table.
 const filesAction = caps.artwork_extract;
