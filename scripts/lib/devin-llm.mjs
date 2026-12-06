@@ -49,7 +49,7 @@ function archiveUnit(sessionId, rec) {
   try { appendFileSync(join(ARCHIVE, `${String(sessionId).replace(/[^a-zA-Z0-9_-]/g, '_')}.jsonl`), JSON.stringify({ t: Date.now(), ...rec }) + '\n'); } catch {}
 }
 
-const evFd = openSync(EVENTS_PATH, 'a');
+const evFd = openSync(process.env.DEVIN_LLM_EVENTS_PATH || EVENTS_PATH, 'a');
 const emit = (e) => { try { writeFileSync(evFd, JSON.stringify({ t: Date.now(), worker: 'devin-llm', ...e }) + '\n', { flag: 'a' }); } catch {} };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 function requestedModel() {
@@ -126,7 +126,7 @@ let spawnReservedUntil = 0;
 const SPAWN_GAP_MS = 8000;
 
 class AcpWorker {
-  constructor() { this.child = null; this.buf = ''; this.rpcId = 0; this.pending = new Map(); this.reply = ''; this.busy = false; this.model = null; this.resolvedModel = null; this.model_name = null; }
+  constructor({ retainSession = false } = {}) { this.retainSession = retainSession; this.child = null; this.buf = ''; this.rpcId = 0; this.pending = new Map(); this.reply = ''; this.busy = false; this.model = null; this.resolvedModel = null; this.model_name = null; }
 
   async ensure() {
     const requested = requestedModel();
@@ -166,9 +166,7 @@ class AcpWorker {
         if (msg.id != null && this.pending.has(msg.id)) { this.pending.get(msg.id)(msg); this.pending.delete(msg.id); continue; }
         if (msg.method === 'session/update') {
           const u = msg.params?.update;
-          const content = u?.content;
-          const texts = (Array.isArray(content) ? content : [content]).map((c) => c?.text || c?.content?.text || '').filter(Boolean);
-          this.reply += texts.join('');
+          this.reply += answerChunk(u);
           continue;
         }
         // host-side requests: auto-allow permission, empty-serve the rest
@@ -181,7 +179,7 @@ class AcpWorker {
     });
     child.stderr.on('data', () => {});
     child.on('error', () => { this.flushAll({ error: { message: 'spawn error' } }); this.child = null; });
-    child.on('close', () => { this.flushAll({ error: { message: 'acp closed' } }); this.child = null; removeFleetSession(child.ccsSessionId, env); });
+    child.on('close', () => { this.flushAll({ error: { message: 'acp closed' } }); this.child = null; if (!this.retainSession) removeFleetSession(child.ccsSessionId, env); });
     try {
       const init = await this.send('initialize', { protocolVersion: 1, clientInfo: { name: 'ccs-extractor', version: '1.0' }, clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false } });
       if (init.error) throw new Error(init.error.message);
@@ -250,7 +248,18 @@ class AcpWorker {
     this.reply = '';
     const pr = await this.send('session/prompt', { sessionId: this.sessionId, prompt: [{ type: 'text', text }] });
     if (pr.error) { const c = this.child; this.child = null; try { c?.kill('SIGKILL'); } catch {}; return { ok: false, error: pr.error.message, retryable: Boolean(pr.error?.data?.['cognition.ai/retryable']), reply: this.reply }; }
-    return { ok: true, reply: this.reply, stopReason: pr?.result?.stopReason };
+    return { ok: true, reply: this.reply, stopReason: pr?.result?.stopReason, usage: pr?.result?.usage || null };
+  }
+}
+
+// One isolated prompt, no file-queue claims, retries, or shared session history.
+export async function promptOnce(text) {
+  const worker = new AcpWorker({ retainSession: true });
+  try {
+    const result = await worker.prompt(text);
+    return { ...result, model: worker.resolvedModel, parsed: extractJson(result.reply) };
+  } finally {
+    worker.child?.kill();
   }
 }
 
@@ -354,6 +363,14 @@ export const batchPrompt = (units) => {
     JSON.stringify(slim),
   ].join('\n');
 };
+
+export function answerChunk(update) {
+  // ACP also streams thinking and tool progress. Braces in those updates can
+  // hide the final JSON if the streams are concatenated.
+  if (update?.sessionUpdate !== 'agent_message_chunk') return '';
+  const content = update.content;
+  return (Array.isArray(content) ? content : [content]).map((c) => c?.text || c?.content?.text || '').filter(Boolean).join('');
+}
 
 function extractJson(text) {
   const s = String(text || '');

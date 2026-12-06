@@ -93,6 +93,11 @@ The three pipeline fixes (seed-template rename path, write-boundary role sanitat
 - All 125 queued locality units still used the legacy prompt. New units and legacy units now share the same prompt builder; the transport refreshes legacy units in memory after claiming them, without rewriting their queue files. Proof expectations and outcome IDs survive, and full source text stays local for validation.
 - Offline replay refreshed all 125 units (829 pages, 118 proof-targeted). Actual queued page text grows from 578,748 to 930,663 characters; the largest refreshed unit contains 11,980 characters of page text, under the 12,000 cap. This is an input-size comparison, not a measured credit or yield result. No paid calls or fleet restart were performed.
 
+### Approved paired extraction pilot — 2026-12-06
+- Ran exactly two isolated `swe-2-1-low` batches on the same five saved units (Rumley Township, Mendon, Lewis Township, Fox Chase, Mortons Gap). No operational queue, record, or fleet-state changes. Reproduce cohort selection without paid calls via `node scripts/pilot-extraction-quality.mjs`.
+- Legacy prompt: 24 answers, none accepted (22 missing quote, 2 provider absent from quote), 26,236 tokens. Current prompt: one answer, none accepted (Mendon quote over the 400-character limit), 28,277 tokens. The current prompt suppressed weak replies but used 7.8% more total tokens; no credit charges were reported and neither arm yielded usable evidence. This sample does not support resuming extraction broadly.
+- The live wrapper failed to parse the current reply even though the saved ACP session contained well-formed JSON. Re-scored that saved reply offline. The wrapper now accepts only final-answer chunks, not thought or tool updates; the extraction prompt version now states the existing 400-character cap. Neither change was re-tested with paid calls.
+
 ## WS-E2 — Throughput (more verified offices per hour)
 
 - [ ] `E2-01` **[HIGH]** Verification-rate recovery check post meta-fix (paired with E1-02 — same measurement, throughput lens). Baseline before incident: ~96/hr. During incident: 4/hr.

@@ -10,11 +10,18 @@ import { join } from 'node:path';
 import { decideAction, isStrictEraVerified, actionAlreadyApplied, overlayPendingLocality, STRICT_VERIFY_ERA_AT } from './permitting-ai-auditor.mjs';
 import { boostTargets, boostClassFor, spliceBoosts, BOOST_CLASS } from './lib/research-boost.mjs';
 import { cullPlan } from './lib/ai-sessions.mjs';
-import { queueLaneRank, adjudicationSessionCap, adjudicationReservedSessions } from './lib/devin-llm.mjs';
+import { answerChunk, queueLaneRank, adjudicationSessionCap, adjudicationReservedSessions } from './lib/devin-llm.mjs';
+import { EXTRACT_PROMPT_VERSION } from './lib/extract-unit.mjs';
 import { judgePendingGroups, matchJudgeResults, vkey } from './lib/promote-judge.mjs';
 
 let pass = 0, fail = 0;
 const ok = (cond, name) => { if (cond) { pass++; console.log(`  ok  ${name}`); } else { fail++; console.log(`  FAIL ${name}`); } };
+const streamedAnswer = [
+  { sessionUpdate: 'agent_thought_chunk', content: { text: 'Maybe {role, quote}' } },
+  { sessionUpdate: 'agent_message_chunk', content: { text: '{"results":' } },
+  { sessionUpdate: 'agent_message_chunk', content: { text: '[]}' } },
+].map(answerChunk).join('');
+ok(streamedAnswer === '{"results":[]}', 'ACP does not mix reasoning text into the JSON answer');
 
 const set = { demote_cap_hr: 50, breaker_pct: 5 };
 // Pending full-array writes must overlay the pre-write point read, otherwise
@@ -236,7 +243,7 @@ const r = spawnSync(process.execPath, ['--input-type=module', '-e', `
   await llm.runBatch(legacyWorker);
   const upgraded = llm.outputFor('loc-legacy')?.meta;
   out.upgraded = promptText.includes(quote) && promptText.includes('institutional name') && promptText.includes('Confirm the issuing department.')
-    && !promptText.includes('old instructions') && !promptText.includes('full_text') && upgraded?.prompt_version === 2
+    && !promptText.includes('old instructions') && !promptText.includes('full_text') && upgraded?.prompt_version === ${EXTRACT_PROMPT_VERSION}
     && upgraded.outcome_id === 'correlation' && upgraded.pages[0].full_text === quote;
   llm.clearUnit('loc-legacy');
   for (const id of ['m1','m2','m3','m4','m5','judge-j1','judge-j2','adjudicate-a1']) llm.clearUnit(id);
