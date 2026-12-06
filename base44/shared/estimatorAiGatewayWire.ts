@@ -83,7 +83,8 @@ export type EstimatorAiActionName =
   | "job_plan"
   | "price_research"
   | "estimate_review"
-  | "quote_scope_draft";
+  | "quote_scope_draft"
+  | "explain_estimate_number";
 
 export type EstimatorAiActionDef = {
   action: EstimatorAiActionName;
@@ -215,6 +216,13 @@ export const ESTIMATOR_AI_ACTIONS: readonly EstimatorAiActionDef[] = Object.free
     allowFileUrls: false,
     allowWebContext: false,
     description: "X5-05 drafts customer-facing quote intro, inclusions and exclusions for explicit review; no writes.",
+  }),
+  Object.freeze({
+    action: "explain_estimate_number",
+    moduleScoped: true,
+    allowFileUrls: false,
+    allowWebContext: false,
+    description: "X5-06 explains existing builder cost categories without amounts, pricing suggestions or writes.",
   }),
 ] as const);
 
