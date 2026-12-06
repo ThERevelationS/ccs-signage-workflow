@@ -107,6 +107,7 @@ const expectedActions = [
   'artwork_extract',
   'engineering_assist',
   'estimate_review',
+  'explain_estimate_number',
   'install_scope_write',
   'job_brief',
   'job_plan',
