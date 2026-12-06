@@ -3,6 +3,10 @@
   "type": "object",
   "description": "Fasteners, anchors, standoffs, brackets, threaded rod, clips, screws, bolts, nuts, washers \u2014 anything mechanical that holds a sign together or attaches it to a structure.",
   "properties": {
+    "creation_request_key": {
+      "type": "string",
+      "description": "Correlation key for inventory created from an approved request."
+    },
     "item_name": {
       "type": "string"
     },
@@ -131,9 +135,25 @@
     "hardware_type"
   ],
   "rls": {
-    "create": { "user_condition": { "role": "__signhardwareinventory_backend_only__" } },
-    "read": { "user_condition": { "role": "__signhardwareinventory_backend_only__" } },
-    "update": { "user_condition": { "role": "__signhardwareinventory_backend_only__" } },
-    "delete": { "user_condition": { "role": "__signhardwareinventory_backend_only__" } }
+    "create": {
+      "user_condition": {
+        "role": "__signhardwareinventory_backend_only__"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "__signhardwareinventory_backend_only__"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "__signhardwareinventory_backend_only__"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "__signhardwareinventory_backend_only__"
+      }
+    }
   }
 }
