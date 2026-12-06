@@ -69,6 +69,7 @@ import { convertFoundationToBrickStone } from "@/components/estimator/foundation
 import { createEstimateReadOnlyShareLink } from "@/components/estimator/moduleShared/moduleProjectActions";
 import { staffEntities } from "@/components/staff/staffEntities";
 import { useBuilderBridge } from "@/components/estimator/experience/builderBridge";
+import { builderCostBreakdown } from "@/components/estimator/experience/builderCostBreakdown";
 
 const blankItem = (type) => ({
   // Defaults mirror SignEstimate Pro `newItem()` exactly. CCS still lets the
@@ -552,15 +553,33 @@ function FoundationEstimator({ embedded = false, embeddedProjectId, embeddedEsti
   // shared BuilderFrame header. Standalone renders get bridged:false. The
   // save/done fns go through refs because handleSave/handleSaveAndExit are
   // defined below the early returns; the wrappers resolve them at click time.
+  const frameTotals = calc?.totals;
+  const frameTotal = frameTotals && [
+    frameTotals.grand_total, frameTotals.total_signage_cabinet_cost, frameTotals.total_landscape_cost,
+  ].every(Number.isFinite)
+    ? frameTotals.grand_total + frameTotals.total_signage_cabinet_cost + frameTotals.total_landscape_cost
+    : null;
+  const footingCosts = calc?.items?.map((item) => item.item_total_cost);
+  const poleCosts = calc?.poles?.map((pole) => pole.total_cost);
+  const sumKnown = (amounts) => amounts?.every(Number.isFinite)
+    ? amounts.reduce((sum, amount) => sum + amount, 0) : null;
   const { bridged } = useBuilderBridge({
     save: async () => { const o = await saveRef.current?.(); return o?.status === "saved"; },
     done: async () => { const o = await doneRef.current?.(); return o?.status === "saved"; },
     back: handleEmbeddedBack,
     saving,
     saveError,
-    total: !calc || calc.totals.grand_total === null || calc.totals.total_signage_cabinet_cost === null || calc.totals.total_landscape_cost === null
-      ? null
-      : calc.totals.grand_total + calc.totals.total_signage_cabinet_cost + calc.totals.total_landscape_cost,
+    total: frameTotal,
+    costBreakdown: calc && !pricingBlocked ? builderCostBreakdown(frameTotal, [
+      { category: "footings", label: "Footing line items", amount: sumKnown(footingCosts) },
+      { category: "concrete_delivery", label: "Delivered concrete", amount: calc.delivery?.concreteTotal },
+      { category: "walls", label: "Walls", amount: frameTotals.total_wall_cost },
+      { category: "wall_caps", label: "Wall caps", amount: frameTotals.total_wall_cap_cost },
+      { category: "poles", label: "Poles and pole-mounted signs", amount: sumKnown(poleCosts) },
+      { category: "equipment", label: "Equipment", amount: frameTotals.total_equipment_cost },
+      { category: "signage_cabinets", label: "Signage cabinets", amount: frameTotals.total_signage_cabinet_cost },
+      { category: "landscape", label: "Landscaping", amount: frameTotals.total_landscape_cost },
+    ]) : null,
     lastSavedAt: project?.updated_date || "",
     menu: [
       { id: "templates", label: "Templates…", onSelect: () => { if (!draftSessionRef.current.pending) setTemplateMode("load"); } },
