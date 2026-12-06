@@ -79,5 +79,20 @@ const ok = (cond, label) => { if (cond) pass++; else { fail++; console.error('FA
   ok(!/Engineer Engineer/.test(r?.office_name || ''), `doubled office name cleaned (got: ${r?.office_name})`);
 }
 
+{
+  const roles = extract([
+    { url: 'https://x.gov/calendar', text: 'The Building Department meeting about building permit fees is held every Monday.' },
+    { url: 'https://x.gov/fees', text: 'Sign permits require a $50 fee.\nBuilding Department' },
+    { url: 'https://x.gov/development', text: 'The Development Services Division issues building permits for all new commercial construction.' },
+  ], new Set(['building', 'sign_permit']));
+  ok(roles.length === 1 && roles[0].office_name === 'Development Services Division', 'duty prose beats a named meeting and an unnamed fee does not borrow the next heading');
+}
+{
+  const referral = { url: 'https://x.gov/contact', text: 'Contact the Building Department for building permits.' };
+  const duty = { url: 'https://x.gov/development', text: 'The Development Services Division is responsible for issuing building permits for all new commercial and residential construction.' };
+  const pick = (pages) => extract(pages, new Set(['building']))[0]?.official_source_url;
+  ok(pick([referral, duty]) === duty.url && pick([duty, referral]) === duty.url, 'shape outranks a better provider keyword match regardless of page order');
+}
+
 console.log(`\n${fail ? 'FAIL' : 'PASS'} evidence-extraction — ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

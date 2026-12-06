@@ -177,6 +177,18 @@ export function isConcatenatedOfficeName(name, locName) {
   return CONCAT_ANCHOR_RE.test(tail);
 }
 
+// An attested institutional label or official title, not a seed/output
+// placeholder. Source binding is checked separately by the extractor.
+export function isExtractionProvider(name, jurisdiction) {
+  const { clean, generic } = cleanOfficeName(name);
+  return !generic && clean.length <= 120
+    && !/\b(?:offices|unknown|not found|not stated|unnamed)\s*$/i.test(clean)
+    && !isPlaceholderOffice(clean, jurisdiction)
+    && !isNonPermitOfficeName(clean) && !isConcatenatedOfficeName(clean, jurisdiction)
+    && (/\b(?:department|dept|division|office|bureau|commission|board|district|authority|inspector|official|administrator|engineer|clerk|officer|council|agency|services|associates|consulting|group|inc|llc|public works|planning (?:&|and) zoning)\b/i.test(clean)
+      || /^[A-Z]{3,8}$/.test(clean));
+}
+
 // ── Merge receivers ──────────────────────────────────────────────────────
 // A placeholder may only merge into an office whose name actually matches
 // the role it would absorb — a clerk or police dept can never carry

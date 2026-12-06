@@ -48,13 +48,21 @@ export function heartbeat(workerName, state, item = '') {
 
 export function heartbeatFile(workerName) { return path.join(HEARTBEAT_DIR, `${workerName}.json`); }
 
+export const BUSY_STALE_MS = 30 * 60_000;
+
+export function staleBusyHeartbeat(hb, pid, startedAt, now) {
+  if (!pid || hb?.pid !== pid || hb.state !== 'busy') return null;
+  const at = Date.parse(hb.at);
+  if (!Number.isFinite(at) || at < startedAt || now - at < BUSY_STALE_MS) return null;
+  return { seconds: Math.floor((now - at) / 1000), item: hb.item || null, since: hb.at };
+}
+
 // Call between items/passes in every worker loop. Returns the live control
 // object when the worker may proceed; while paused (or guard-paused) it
 // idles and polls every pollMs. On state 'stopped' the worker exits
 // cleanly — inject opts.onStopped in tests to observe instead.
 export async function waitWhilePaused(workerName, opts = {}) {
   const { item = '', pollMs = 2000, onStopped = null, controlFile = CONTROL_FILE } = opts;
-  heartbeat(workerName, 'busy', item);
   for (;;) {
     const c = readControl(controlFile);
     const guardPaused = Array.isArray(c.guard_paused) && c.guard_paused.includes(workerName);
@@ -63,7 +71,10 @@ export async function waitWhilePaused(workerName, opts = {}) {
       if (onStopped) return onStopped(c);
       process.exit(0);
     }
-    if (c.state !== 'paused' && !guardPaused) return c;
+    if (c.state !== 'paused' && !guardPaused) {
+      heartbeat(workerName, 'busy', item);
+      return c;
+    }
     heartbeat(workerName, 'idle', guardPaused ? 'memory guard' : 'paused');
     await sleep(pollMs);
   }

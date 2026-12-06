@@ -26,6 +26,18 @@ export const quoteEvidences = (q) => QUOTE_TOPIC.test(q) && !titleOnly(q) && (q.
 // The strict keyword-rescue verb family — a real responsibility sentence.
 export const RESP_VERB = /permits?|issu|review|administ|inspect|enforc/i;
 
+// Extraction prefers a provider doing the work, not a sentence merely
+// mentioning an application, fee, meeting, or permit requirement.
+const RESPONSIBILITY_ACTION = /\b(?:responsible for|in charge of|(?:will|shall|must|to) (?:administer|issue|review|process|enforce|approve|inspect|handle|oversee|regulate)|administer(?:s|ed|ing)|issu(?:es|ed|ing)|review(?:s|ed|ing)|process(?:es|ed|ing)|enforc(?:es|ed|ing)|approv(?:es|ed|ing)|inspect(?:s|ed|ing)|regulat(?:es|ed|ing)|handles|oversees|submit(?:ted)? .{0,90}\bto|apply (?:at|through|to)|(?:are|is) (?:available|obtained) from|contact)\b/i;
+const DIRECTORY_ATTESTATION = /\b(?:zoning|building|electrical) (?:inspector|official|administrator|officer)[: ]+\s*([a-z'-]+ [a-z'-]+)\s+(?=\(?\d{3}[-.) ])/i;
+
+export function extractionQuoteRank(quote, jurisdiction) {
+  if (quote.length < 20 || !quoteEvidences(quote) || /^(?:home\b|welcome\b|skip to\b|contact us\b|(?:how|where|when|who|what|why|can i|do i|is a|are there)\b[^.!]*\?\s*$)/i.test(quote)) return 0;
+  if (RESPONSIBILITY_ACTION.test(quote)) return 2;
+  const directoryName = quote.match(DIRECTORY_ATTESTATION)?.[1] || '';
+  return extractPersonTitle(quote, jurisdiction) || /^[A-Z][a-z'-]+ [A-Z][a-z'-]+$/.test(directoryName) ? 1 : 0;
+}
+
 // ── Extraction-side quote shaping ────────────────────────────────────────
 // Not every quoteEvidences-passing block is equally good: a full sentence with
 // a responsibility verb beats a bare title-with-verb by a mile, and FAQ

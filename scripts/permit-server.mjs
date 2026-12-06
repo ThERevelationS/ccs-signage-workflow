@@ -15,7 +15,7 @@ import { readFileSync, writeFileSync, appendFileSync, existsSync, mkdirSync, sta
 import { Worker } from 'node:worker_threads';
 import { monitorEventLoopDelay } from 'node:perf_hooks';
 import { RestartableWorker } from './lib/restartable-worker.mjs';
-import { AUDIT, CONTROL_FILE, HEARTBEAT_DIR, DEFAULT_CONTROL } from './lib/server-control.mjs';
+import { AUDIT, CONTROL_FILE, HEARTBEAT_DIR, DEFAULT_CONTROL, staleBusyHeartbeat } from './lib/server-control.mjs';
 import { enqueue } from './lib/outbox.mjs';
 import { mirrorApply } from './lib/entity-mirror.mjs';
 import { permitCreds } from './lib/permit-creds.mjs';
@@ -1357,6 +1357,7 @@ function statusJSON() {
     let lastEvent = null;
     for (const a of spec.events || []) if (evs.has(a)) { const e = evs.get(a); if (!lastEvent || String(e.t) > String(lastEvent.t)) lastEvent = { t: e.t, stage: e.stage, detail: String(e.detail || '').slice(0, 160) }; }
     const alive = Boolean(r?.proc && !r.proc.killed && r.proc.exitCode === null);
+    const staleBusy = control.state === 'stopped' || !alive ? null : staleBusyHeartbeat(hb, r.proc.pid, r.startedAt, now);
     const recentRestarts = (r?.restarts || []).filter((t) => now - t < 10 * 60 * 1000).length;
     // One status word per row for the dashboard table.
     let status;
@@ -1376,7 +1377,7 @@ function statusJSON() {
     else if (/^local-res-\d+$/.test(spec.name) && control.state !== 'stopped') status = 'stopped'; // slot exists but isn't in the wanted set — uncapped slots are just off
     else if ((control.guard_paused || []).includes(spec.name)) status = 'paused-by-guard';
     else status = 'stopped';
-    return { name: spec.name, group: spec.group, status, pid: alive ? r.proc.pid : null, alive, rss_mb: alive && rss.get(r.proc.pid) ? Math.round(rss.get(r.proc.pid) / 1048576) : null, uptime_s: alive && r ? Math.round((now - r.startedAt) / 1000) : null, restarts: (r?.restarts || []).length, recent_restarts: recentRestarts, crash_looping: Boolean(crashLoops[spec.name]), crash_error: crashLoops[spec.name]?.error || null, crash_loop_at: crashLoops[spec.name]?.at || null, last_heartbeat: hb, last_event: lastEvent };
+    return { name: spec.name, group: spec.group, status, pid: alive ? r.proc.pid : null, alive, rss_mb: alive && rss.get(r.proc.pid) ? Math.round(rss.get(r.proc.pid) / 1048576) : null, uptime_s: alive && r ? Math.round((now - r.startedAt) / 1000) : null, restarts: (r?.restarts || []).length, recent_restarts: recentRestarts, crash_looping: Boolean(crashLoops[spec.name]), crash_error: crashLoops[spec.name]?.error || null, crash_loop_at: crashLoops[spec.name]?.at || null, last_heartbeat: hb, last_event: lastEvent, stale_busy: staleBusy };
   });
   const vp = verificationProgress();
   // Verified counts must reflect the live app, not the mirror (which folds

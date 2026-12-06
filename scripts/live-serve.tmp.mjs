@@ -466,8 +466,8 @@ button.primary{border-color:#1d4ed8;background:#12306e}
 .arrow{align-self:center;color:var(--dim);font-size:16px}
 .acts{display:flex;gap:8px;flex-wrap:wrap;border-left:1px solid var(--line);padding-left:8px}
 .badge{font-size:11.5px;color:var(--dim);border:1px solid var(--line);border-radius:999px;padding:3px 10px;cursor:help}
-#banner{display:none;background:#3b1215;border-bottom:1px solid #7f1d1d;color:#fca5a5;padding:14px 20px;font-size:13.5px}
-#banner.show{display:block}
+#banner,#staleWorkers{display:none;background:#3b1215;border-bottom:1px solid #7f1d1d;color:#fca5a5;padding:14px 20px;font-size:13.5px}
+#banner.show,#staleWorkers.show{display:block}
 nav.tabs{display:flex;gap:2px;padding:10px 20px 0;border-bottom:1px solid var(--line);background:var(--bg);flex-wrap:wrap}
 nav.tabs button{background:none;border:none;border-bottom:2.5px solid transparent;border-radius:0;padding:8px 14px;font-size:13.5px;font-weight:600;color:var(--dim)}
 nav.tabs button:hover:not(:disabled){color:var(--txt);background:none}
@@ -542,6 +542,7 @@ canvas.chart{display:block;width:100%;background:#0b1120;border-radius:8px}
  <span class="badge" id="awakeBadge" title="Windows sleep is prevented while the server runs so the fleet keeps working."></span>
 </header>
 <div id="banner"><b>Server is offline.</b> The permit server isn’t answering — nothing on this page is live right now. To start it, double-click <b>CCS Permit Server</b> on the desktop. This page keeps retrying automatically.</div>
+<div id="staleWorkers" role="status"></div>
 <nav class="tabs" role="tablist">
  <button role="tab" data-tab="overview" aria-selected="true">Overview</button>
  <button role="tab" data-tab="researchers" aria-selected="false">Researchers</button>
@@ -716,6 +717,9 @@ function needsYou(){
 function renderHeader(){
  const on=!!srv&&!offline;
  const st=!on?null:srv.state;
+ const stale=on?(srv.workers||[]).filter(w=>w.stale_busy).sort((a,b)=>b.stale_busy.seconds-a.stale_busy.seconds):[];
+ $('staleWorkers').classList.toggle('show',stale.length>0);
+ setH('staleWorkers',stale.length?'<b>Worker progress may be stalled.</b> '+stale.map(w=>esc(w.name)+' ('+Math.floor(w.stale_busy.seconds/60)+' min busy'+(w.stale_busy.item?': '+esc(w.stale_busy.item):'')+')').join(' &middot; '):'');
  const pill=$('pill');
  const map={running:['Running','on'],paused:['Paused','pause'],stopped:['Stopped','off']};
  const p=on?(map[st]||['…','off']):['Offline','down'];

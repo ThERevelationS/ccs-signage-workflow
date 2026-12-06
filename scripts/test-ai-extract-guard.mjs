@@ -32,7 +32,10 @@ ok(validateExtractAnswer(unit, { ...good, quote: 'x'.repeat(401) }).reason === '
 ok(validateExtractAnswer(unit, { ...good, quote: 'Contact us for hours and directions to the office today.' }).reason === 'quote_no_role_keyword', 'a quote with no role keyword fails even if verbatim-length');
 // verbatim BUT deeper in full_text than the trimmed window — passes because
 // the guard checks the full fetched text, not just what the model saw.
-ok(validateExtractAnswer(unit, { ...good, quote: 'The Building Department reviews electrical permit requests separately each week.' }).ok, 'a verbatim sentence deeper in full_text passes');
+ok(validateExtractAnswer(unit, { ...good, role: 'electrical_permit', office_name: 'Building Department', quote: 'The Building Department reviews electrical permit requests separately each week.' }).ok, 'a verbatim sentence deeper in full_text passes');
+ok(validateExtractAnswer(unit, { ...good, office_name: '' }).reason === 'no_institutional_provider', 'a quote without a provider is rejected');
+ok(validateExtractAnswer(unit, { ...good, office_name: 'Example offices' }).reason === 'no_institutional_provider', 'synthetic offices fallback is rejected');
+ok(validateExtractAnswer(unit, { ...good, office_name: 'Building Department' }).reason === 'provider_not_in_quote', 'a different provider on the same page is not proof');
 
 const win = keywordWindows('x'.repeat(300) + ' zoning permits ' + 'y'.repeat(300) + ' building inspections ' + 'z'.repeat(20000), 1500);
 ok(win.length <= 1600 && win.includes('zoning permits') && win.includes('building inspections'), 'keywordWindows trims to the cap and keeps the keywords');
@@ -40,6 +43,12 @@ ok(win.length <= 1600 && win.includes('zoning permits') && win.includes('buildin
 const meta = { pages: unit.pages };
 const scored = scoreAnswers(meta, [good, para, { ...good, office_name: 'Sheriff Office' }, null]);
 ok(scored.accepted.length === 1 && scored.rejected.length === 2, 'scoreAnswers splits accepted from rejected');
+const weak = { ...good, quote: 'Zoning Inspector issues all sign permits' };
+const picks = scoreAnswers({ ...meta, offices: [{ roles_missing: ['sign_permit'] }] }, [weak, good, { ...good, role: 'building' }]);
+ok(picks.accepted.length === 1 && picks.accepted[0].quote === good.quote && picks.rejected[0]?.reason === 'role_not_requested', 'best proved quote wins; unsolicited role is rejected');
+const duty = 'The Building Department issues all building permits for new commercial construction.';
+const dense = ('Home - building permit fees | planning meeting schedule\n').repeat(50) + duty;
+ok(keywordWindows(dense, 650).includes(duty), 'ranked windows preserve duty prose behind dense keyword noise');
 
 console.log('auditor routing:');
 const set = { demote_cap_hr: 50, breaker_pct: 5 };
@@ -75,7 +84,7 @@ console.log('queue round-trip (mocked ACP, subprocess):');
 import { spawnSync } from 'node:child_process';
 const r = spawnSync(process.execPath, ['--input-type=module', '-e', `
   import { writeFileSync, mkdirSync, existsSync, rmSync } from 'node:fs';
-  const { enqueueUnit, outputFor, clearUnit, queueDepth } = await import('file:///D:/DevinProjects/ccs-server/scripts/lib/devin-llm.mjs');
+  const { enqueueUnit, outputFor, clearUnit, queueDepth } = await import(${JSON.stringify(new URL('./lib/devin-llm.mjs', import.meta.url).href)});
   mkdirSync('.audit-work/test-loop-queue', { recursive: true });
   enqueueUnit({ id: 't1', prompt: 'p', schema: {}, kind: 'test', meta: { x: 1 } });
   const q1 = queueDepth() === 1 && existsSync('.audit-work/test-loop-queue/t1.json');

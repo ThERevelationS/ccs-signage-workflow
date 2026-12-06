@@ -9,7 +9,7 @@ import path from 'node:path';
 const tmp = mkdtempSync(path.join(tmpdir(), 'permit-server-test-'));
 process.env.PERMIT_AUDIT_DIR = tmp; // must land before the lib imports
 
-const { readControl, waitWhilePaused, heartbeat, heartbeatFile, DEFAULT_CONTROL, HEARTBEAT_DIR, _resetCacheForTests } = await import('./lib/server-control.mjs');
+const { readControl, waitWhilePaused, heartbeat, heartbeatFile, DEFAULT_CONTROL, HEARTBEAT_DIR, staleBusyHeartbeat, _resetCacheForTests } = await import('./lib/server-control.mjs');
 const { activeSetFor, guardPausedNames, isEmergency, pressureDeficit, downScaleCount, spawnMarginsOk, maySpawnResearcher, spawnHoldReason, workAvailable, idleCullList, cpuAvg30, researcherCap, nextSliceIndex, memoryAllowance, admitResearcher, cullOrder, reserveBytesOf, fleetBudgetBytesOf, nextBackoff, lockStale, rotateIfBig, isCrashLoop, applyAuditReversal, parseTypeperfMemoryLine, parseWmiMemoryLine, memorySnapshot } = await import('./permit-server.mjs');
 const { COVERAGE_AREAS, defaultCoverageState, validateCoverageUpdate } = await import('./lib/coverage-areas.mjs');
 const { readEventTail } = await import('./lib/event-tail.mjs');
@@ -18,6 +18,17 @@ const { createActivitySeriesRing, recordActivitySeriesEvent, activitySeriesSnaps
 const ctl = path.join(tmp, 'server-control.json');
 const writeCtl = (o) => { writeFileSync(ctl, JSON.stringify({ ...DEFAULT_CONTROL, ...o, updated_at: new Date().toISOString() })); _resetCacheForTests(); };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+{
+  const now = Date.now(), at = new Date(now - 151 * 60_000).toISOString();
+  const hb = { pid: 123, at, state: 'busy', item: 'audit coverage' };
+  assert.deepEqual(staleBusyHeartbeat(hb, 123, now - 180 * 60_000, now), { seconds: 151 * 60, item: hb.item, since: at });
+  assert.equal(staleBusyHeartbeat(hb, 456, 0, now), null);
+  assert.equal(staleBusyHeartbeat(hb, 123, now - 60_000, now), null);
+  for (const fresh of [{ state: 'idle' }, { at: new Date(now - 29 * 60_000).toISOString() }, { at: 'invalid' }]) {
+    assert.equal(staleBusyHeartbeat({ ...hb, ...fresh }, 123, 0, now), null);
+  }
+}
 
 // ── control file defaults + restore ──────────────────────────────────────
 {
@@ -414,6 +425,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   writeCtl({ state: 'running' });
   const r = await p;
   assert.equal(r.state, 'running'); assert.equal(resolved, true);
+  assert.equal(JSON.parse(readFileSync(heartbeatFile('test-worker'), 'utf8')).state, 'busy');
 
   // guard_paused named worker idles even while running
   writeCtl({ state: 'running', guard_paused: ['test-worker'] });

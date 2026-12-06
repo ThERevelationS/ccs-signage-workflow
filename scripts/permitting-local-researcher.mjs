@@ -11,7 +11,7 @@
 // produced — the evidence-gated verifier still decides what gets promoted,
 // so weak extractions stay needs_verification, never wrong-verified.
 import { EVENTS_PATH } from './lib/events-path.mjs';
-import { openSync, writeFileSync, readFileSync, appendFileSync, existsSync, mkdirSync } from 'node:fs';
+import { openSync, writeFileSync, readFileSync, appendFileSync, existsSync, mkdirSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
 import { mirrorGet, mirrorFind, mirrorIter, mirrorApply } from './lib/entity-mirror.mjs';
@@ -176,7 +176,7 @@ export function researchClaimKeys({ gapTargets = [], queueRows = [], fulfillTarg
 // synthetic gap targets aren't queue rows.
 // opts.merge === true unions new roles into the profile's existing
 // office_research (gap research never drops evidence already there).
-const roleKey = (r) => `${r?.role}|${String(r?.official_source_url || '').trim().toLowerCase()}|${String(r?.responsibility_quote || '').replace(/\s+/g, ' ').trim().toLowerCase().slice(0, 120)}`;
+const roleKey = (r) => `${r?.role}|${String(r?.office_name || '').trim().toLowerCase()}|${String(r?.official_source_url || '').trim().toLowerCase()}|${String(r?.responsibility_quote || '').replace(/\s+/g, ' ').trim().toLowerCase()}`;
 // office_research.researched_at changes on every crawl even when evidence is
 // byte-for-byte identical. Compare with that clock stripped so retry tiers do
 // not enqueue meaningless full-profile rewrites while the outbox is deep.
@@ -243,17 +243,12 @@ async function research(row, profile, profiles, opts = {}) {
   // MP-3.1 — PDF text joins extraction: permit PDFs carry office names, fees,
   // and form titles that filename matching alone can't see.
   const pdfPgs = await pdfPages(crawl.pdf);
+  crawledPages.push(...pdfPgs);
   const isCountyRow = /county/i.test(String(row.jurisdiction_type || ''));
-  const roles = extract([...crawl.pages, ...pdfPgs], opts.wanted || null, { countyScope: isCountyRow });
-  // PDF evidence: a sign-permit PDF on the official site ⇒ that role applies,
-  // office = site owner when no name extracted.
-  for (const p of crawl.pdf) {
-    if (!p.role || roles.find((r) => r.role === p.role)) continue;
-    roles.push({ role: p.role, office_name: countyFallback ? `${row.parent_county_name} offices` : `${row.jurisdiction_name} offices`, official_source_url: p.url, applicability: 'potentially_applicable', responsibility_quote: `Official site hosts "${p.name}" — the issuing office publishes this form.`, service_area: countyFallback ? 'county-administered' : null, delegation_quote: null, contact_info: {}, research_fields: {} });
-  }
+  const roles = extract([...crawl.pages, ...pdfPgs], opts.wanted || null, { countyScope: isCountyRow, jurisdiction: row.jurisdiction_name });
   if (countyFallback) for (const r of roles) { r.service_area = r.service_area || `${row.parent_county_name} — county-administered for ${row.jurisdiction_name}`; }
 
-  emit({ stage: 'office_res_step', address: label, step: true, detail: `${roles.length} role(s) extracted (${crawl.pdf.length} from PDFs)` });
+  emit({ stage: 'office_res_step', address: label, step: true, detail: `${roles.length} role(s) extracted (${pdfPgs.length} PDF texts read)` });
   // Zero roles on the local site → try the parent county before declaring
   // no_evidence. Small villages put zoning/electrical/ROW on the county site;
   // the wrong-place miss was the top error stream.
@@ -264,12 +259,9 @@ async function research(row, profile, profiles, opts = {}) {
     if (csite && csite !== site) {
       const ccrawl = await crawlSite(csite, { proofTarget: opts.proofTarget || null });
       if (ccrawl) {
-        crawledPages.push(...(ccrawl.pages || []));
-        roles.push(...extract(ccrawl.pages, opts.wanted || null, { countyScope: true }));
-        for (const p of ccrawl.pdf) {
-          if (!p.role || roles.find((r) => r.role === p.role)) continue;
-          roles.push({ role: p.role, office_name: `${row.parent_county_name} offices`, official_source_url: p.url, applicability: 'potentially_applicable', responsibility_quote: `Official site hosts "${p.name}" — the issuing office publishes this form.`, service_area: 'county-administered', delegation_quote: null, contact_info: {}, research_fields: {} });
-        }
+        const countyPages = [...ccrawl.pages, ...await pdfPages(ccrawl.pdf)];
+        crawledPages.push(...countyPages);
+        roles.push(...extract(countyPages, opts.wanted || null, { countyScope: true, jurisdiction: row.parent_county_name }));
         for (const r of roles) r.service_area = r.service_area || `${row.parent_county_name} — county-administered for ${row.jurisdiction_name}`;
         if (roles.length) emit({ stage: 'office_res_step', address: label, step: true, detail: `local site empty → county site yielded ${roles.length} role(s)` });
       }
@@ -588,12 +580,9 @@ async function countyRegionalResearch(row, profile, profiles, wanted, t, proofTa
   for (const s of sites.slice(0, 4)) {
     const crawl = await crawlSite(s.url, { maxPages: s.kind === 'county' ? 15 : 8, deep: s.kind === 'county', proofTarget }).catch(() => null);
     if (!crawl) continue;
-    t3Pages.push(...(crawl.pages || []));
-    const got = extract([...crawl.pages, ...await pdfPages(crawl.pdf)], wanted, { countyScope: true });
-    for (const p of crawl.pdf) {
-      if (!p.role || got.find((r) => r.role === p.role)) continue;
-      got.push({ role: p.role, office_name: `${row.parent_county_name || 'county'} offices`, official_source_url: p.url, applicability: 'potentially_applicable', responsibility_quote: `Official site hosts "${p.name}" — the issuing office publishes this form.`, service_area: 'county-administered', delegation_quote: null, contact_info: {}, research_fields: {} });
-    }
+    const pages = [...crawl.pages, ...await pdfPages(crawl.pdf)];
+    t3Pages.push(...pages);
+    const got = extract(pages, wanted, { countyScope: true, jurisdiction: row.jurisdiction_name });
     const scope = scopeNeed && scopeSentence(crawl.pages.map((p) => p.text).join('\n'));
     for (const r of got) {
       r.service_area = r.service_area || `${row.parent_county_name} — county-administered for ${row.jurisdiction_name}`;
@@ -648,11 +637,7 @@ async function altSiteResearch(row, profile, profiles, wanted, proofTarget = nul
       emit({ stage: 'office_res_review', address: label, ok: false, detail: `T4 ${h} — rejected: site content contradicts ${row.jurisdiction_name} identity` });
       continue;
     }
-    const got = extract([...crawl.pages, ...await pdfPages(crawl.pdf)], wanted, { countyScope: /county/i.test(String(row.jurisdiction_type || '')) });
-    for (const p of crawl.pdf) {
-      if (!p.role || got.find((r) => r.role === p.role)) continue;
-      got.push({ role: p.role, office_name: `${row.jurisdiction_name} offices`, official_source_url: p.url, applicability: 'potentially_applicable', responsibility_quote: `Official site hosts "${p.name}" — the issuing office publishes this form.`, service_area: null, delegation_quote: null, contact_info: {}, research_fields: {} });
-    }
+    const got = extract([...crawl.pages, ...await pdfPages(crawl.pdf)], wanted, { countyScope: /county/i.test(String(row.jurisdiction_type || '')), jurisdiction: row.jurisdiction_name });
     roles.push(...got);
     emit({ stage: 'office_res_step', address: label, step: true, detail: `T4 ${h} → ${got.length} role(s)` });
   }
@@ -667,6 +652,8 @@ async function altSiteResearch(row, profile, profiles, wanted, proofTarget = nul
 // locality; unchanged page sets aren't re-sent.
 const AI_FEED_REASONS = new Set(['no_quote', 'no_role_match', 'no_research', 'exists_unproven', 'provider_resolution', 'judge_unclear', 'needs_recheck', 'review_recycle']);
 const SENT_DIR = '.audit-work/extract-sent';
+const EXTRACT_PROMPT_VERSION = 2;
+const EXTRACT_ANSWER_RULES = 'Return up to two strongest candidates per missing role; omit the role when no source proves it. Return {role, office_name, phone, email, address, quote, source_url}. The quote must be a verbatim responsibility sentence (or explicit named official/title attestation) for this jurisdiction and role, with the actual institutional name or official title in the same passage. Include the adjacent heading if needed. Copy office_name from that passage; do not echo seeded names, use a person alone, or invent a provider. Ignore navigation, fees, meeting times, and forms that do not say who does the work.';
 const pageHash = (p) => { const s = `${p.url}|${(p.text || '').length}`; let h = 0; for (let i = 0; i < s.length; i++) h = ((h * 31) + s.charCodeAt(i)) | 0; return h; };
 function feedExtractUnit(t, pages, profile, state, outcome = null) {
   try {
@@ -687,16 +674,23 @@ function feedExtractUnit(t, pages, profile, state, outcome = null) {
     const sent = readJSON(`${SENT_DIR}/${t.locality_id}.json`, null);
     const hashes = official.map(pageHash).sort((a, b) => a - b);
     const proofExpectation = String(t.finding?.missing_proof || '').trim();
-    const pending = existsSync(`.audit-work/extract-queue/loc-${t.locality_id}.json`);
+    const file = `loc-${t.locality_id}.json`;
+    const pending = existsSync(`.audit-work/extract-queue/${file}`)
+      || existsSync(`.audit-work/extract-out/${file}`)
+      || readdirSync('.audit-work/extract-queue').some((name) => name.startsWith(`${file}.claim-`));
     // A proof-targeted boost is a different question even over the same pages —
     // do not let an earlier generic extraction suppress it. Identical questions
     // over identical pages get ONE retry after a miss (pages re-render, sessions
     // vary) — a hit or the 2-attempt cap suppresses the repeat so hopeless
     // page-sets don't burn sessions forever.
     if (pending) return false;
-    const sameQuestion = sent && JSON.stringify(sent.hashes) === JSON.stringify(hashes) && String(sent.proof_expectation || '') === proofExpectation;
+    const sameQuestion = sent?.prompt_version === EXTRACT_PROMPT_VERSION && JSON.stringify(sent.hashes) === JSON.stringify(hashes) && String(sent.proof_expectation || '') === proofExpectation;
     if (sameQuestion && (sent.last_result === 'hit' || (sent.attempts || 1) >= 2)) return false;
-    const trimAll = official.slice(0, 12).map((p) => ({ url: p.url, text: keywordWindows(p.text, 12000 / Math.min(official.length, 12) | 0 || 12000), full_text: String(p.text || '').slice(0, 60000) }));
+    const pageBudget = Math.floor(12000 / Math.min(official.length, 12));
+    const trimAll = official.slice(0, 12).map((p) => {
+      const full_text = String(p.text || '').slice(0, 60000);
+      return { url: p.url, text: keywordWindows(full_text, pageBudget), full_text };
+    });
     // Pages with no role-keyword window are dead weight: keywordWindows returns
     // empty text for them, so the model can never quote them verbatim. Dropping
     // them costs nothing. When NO page retains any windowed text the unit is a
@@ -707,24 +701,23 @@ function feedExtractUnit(t, pages, profile, state, outcome = null) {
     const trim = trimAll.filter((p) => p.text && p.text.length > 0);
     if (!trim.length) {
       mkdirSync(SENT_DIR, { recursive: true });
-      writeFileSync(`${SENT_DIR}/${t.locality_id}.json`, JSON.stringify({ at: Date.now(), hashes, proof_expectation: proofExpectation || null, attempts: (sameQuestion ? (sent.attempts || 1) : 0) + 1, last_result: 'no_windowed_text' }));
+      writeFileSync(`${SENT_DIR}/${t.locality_id}.json`, JSON.stringify({ at: Date.now(), hashes, prompt_version: EXTRACT_PROMPT_VERSION, proof_expectation: proofExpectation || null, attempts: (sameQuestion ? (sent.attempts || 1) : 0) + 1, last_result: 'no_windowed_text' }));
       return false;
     }
     const proofLine = proofExpectation ? ` PROOF EXPECTATION: ${proofExpectation} Search first for evidence satisfying that exact expectation; do not substitute a weaker or unrelated fact.` : '';
     const unit = {
       id: `loc-${t.locality_id}`,
       // Byte-identical across units so the batch wrapper hoists it once per
-      // batch; the legacy inline prompt below is unchanged for mixed-batch
-      // fallback. Everything the prompt interpolates is mirrored in data.
-      instructions: 'Permit-office evidence hunt. Each unit data carries its jurisdiction, the offices missing permitting roles (regex extraction already failed — hunt for VERBATIM sentences in the page texts proving which office handles each role for that unit jurisdiction), and the pages (official sources only) as {url, text} entries. If the unit data carries a proof_expectation, search first for evidence satisfying that exact expectation; do not substitute a weaker or unrelated fact. For EACH missing role return an object {role, office_name, phone, email, address, quote, source_url} where quote is copied VERBATIM from the page at source_url, or null if the page does not state it.',
+      // batch. The inline fallback uses the same answer requirements.
+      instructions: `Permit-office evidence hunt. Each unit includes jurisdiction, missing office roles, and official pages as {url, text}. If proof_expectation is present, search first for that exact proof; do not substitute a weaker or unrelated fact. ${EXTRACT_ANSWER_RULES}`,
       data: { jurisdiction: `${t.loc.name}, ${t.loc.state}${t.loc.county_name ? ` (${t.loc.county_name})` : ''}`, offices, pages: trim.map((p) => ({ url: p.url, text: p.text })), proof_expectation: proofExpectation || null },
-      prompt: `Permit-office evidence hunt for ${t.loc.name}, ${t.loc.state}${t.loc.county_name ? ` (${t.loc.county_name})` : ''}. Each office below is missing permitting roles — regex extraction already failed, so hunt for VERBATIM sentences proving which office handles each role.${proofLine} OFFICES: ${JSON.stringify(offices)} PAGES (official sources only): ${JSON.stringify(trim.map((p) => ({ url: p.url, text: p.text })))} For EACH missing role return an object {role, office_name, phone, email, address, quote, source_url} where quote is copied VERBATIM from the page at source_url, or null if the page doesn't state it.`,
-      schema: { answers: [{ role: 'sign_permit', office_name: 'string', phone: 'string|null', email: 'string|null', address: 'string|null', quote: 'verbatim sentence from page', source_url: 'one of the page urls' }] },
+      prompt: `Permit-office evidence hunt for ${t.loc.name}, ${t.loc.state}${t.loc.county_name ? ` (${t.loc.county_name})` : ''}.${proofLine} OFFICES: ${JSON.stringify(offices)} PAGES (official sources only): ${JSON.stringify(trim.map((p) => ({ url: p.url, text: p.text })))} ${EXTRACT_ANSWER_RULES}`,
+      schema: { answers: [{ role: 'sign_permit', office_name: 'required exact institutional name or official title from the quote', phone: 'string|null', email: 'string|null', address: 'string|null', quote: 'verbatim responsibility passage containing office_name', source_url: 'one of the page urls' }] },
       kind: 'ai-extract', meta: { locality_id: t.locality_id, jurisdiction: t.loc.name, state: t.loc.state, county: t.loc.county_name || null, tier: t.tier, offices, pages: trim, proof_expectation: proofExpectation || null, outcome_id: outcome?.outcome_id || null, boost_id: outcome?.boost_id || null, boost_cls: outcome?.boost_cls || null, finding_type: outcome?.finding_type || null },
     };
     enqueueUnit(unit);
     mkdirSync(SENT_DIR, { recursive: true });
-    writeFileSync(`${SENT_DIR}/${t.locality_id}.json`, JSON.stringify({ at: Date.now(), hashes, proof_expectation: proofExpectation || null, attempts: (sameQuestion ? (sent.attempts || 1) : 0) + 1, last_result: sameQuestion ? sent.last_result || null : null }));
+    writeFileSync(`${SENT_DIR}/${t.locality_id}.json`, JSON.stringify({ at: Date.now(), hashes, prompt_version: EXTRACT_PROMPT_VERSION, proof_expectation: proofExpectation || null, attempts: (sameQuestion ? (sent.attempts || 1) : 0) + 1, last_result: sameQuestion ? sent.last_result || null : null }));
     emit({ stage: 'ai_extract_feed', address: `${t.loc.name}, ${t.loc.state}`, ok: true, detail: `T${t.tier} still missing → extract unit (${offices.length} office(s), ${trim.length} page(s))` });
     return true;
   } catch { return false; }
@@ -890,7 +883,7 @@ async function main() {
       if (!claim(key, WORKER)) continue;
       await waitWhilePaused(WORKER, { item: row.jurisdiction_name });
       try {
-        const { result } = await research(row, profileOf(row), profiles);
+        const { result } = await research(row, profileOf(row), profiles, { merge: true });
         writeCooldown(key, { result });
         worked++;
       } catch (e) { emit({ stage: 'office_res_error', address: `${row.jurisdiction_name}, ${row.state}`, ok: false, detail: String(e?.message || e).slice(0, 140) }); }

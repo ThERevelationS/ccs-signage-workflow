@@ -11,7 +11,7 @@ import { readdirSync, readFileSync, writeFileSync, openSync, existsSync } from '
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { drainQueue, outputFor, clearUnit, queueDepth, probeAuth, acpInfo, setSessionTarget } from './lib/devin-llm.mjs';
-import { validateExtractAnswer } from './lib/ai-extract-guard.mjs';
+import { scoreAnswers } from './lib/ai-extract-guard.mjs';
 import { enqueue } from './lib/outbox.mjs';
 import { getMirror, mirrorApply } from './lib/entity-mirror.mjs';
 import { waitWhilePaused, heartbeat } from './lib/server-control.mjs';
@@ -42,17 +42,7 @@ const saveStats = () => {
   try { writeFileSync(STATS, JSON.stringify({ at: new Date().toISOString(), queue_depth: queueDepth(), acp: info, sessions_live: info.detail, ...stats }, null, 1)); } catch {}
 };
 
-// Pure scoring for tests + the worker loop: run the guard over a unit's
-// answers, return accepted answers and per-answer reject reasons.
-export function scoreAnswers(meta, answers) {
-  const accepted = [], rejected = [];
-  for (const a of answers || []) {
-    if (a == null) continue;
-    const v = validateExtractAnswer({ pages: meta?.pages || [] }, a);
-    if (v.ok) accepted.push(a); else rejected.push({ reason: v.reason });
-  }
-  return { accepted, rejected };
-}
+export { scoreAnswers };
 
 // Merge accepted answers into the profile's office_research.roles — the
 // exact shape a researcher's draft write takes — then verify-first.
@@ -63,9 +53,9 @@ function writeDraft(meta, answers, profById, modelId) {
   const roles = (profile.office_research?.roles || []).slice();
   let added = 0;
   for (const a of answers) {
-    if (roles.some((r) => r.role === a.role && String(r.responsibility_quote) === a.quote)) continue;
+    if (roles.some((r) => r.role === a.role && r.office_name === a.office_name && r.official_source_url === a.source_url && String(r.responsibility_quote) === a.quote)) continue;
     roles.push({
-      role: a.role, office_name: a.office_name || `${meta.jurisdiction} offices`,
+      role: a.role, office_name: a.office_name,
       official_source_url: a.source_url, applicability: 'potentially_applicable',
       responsibility_quote: a.quote, service_area: null, delegation_quote: null,
       contact_info: { contact_phone: a.phone || null, contact_email: a.email || null, contact_address: a.address || null },
