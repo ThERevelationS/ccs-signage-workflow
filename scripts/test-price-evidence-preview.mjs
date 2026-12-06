@@ -35,26 +35,43 @@ const line = { builder_product_id: "builder", line_id: "line", live_customer_pri
 const estimate = { id: "estimate", line_items: [line] };
 const builder = { id: "builder", estimate_id: "estimate", frozen_cost: 18, current_recalculated_cost: 20 };
 let plan;
+let pendingAdd;
+let failAddOnce = false;
+let createdParts = [];
+const inventorySources = [{ key: "sign_hardware", label: "Hardware" }];
 const dependencies = {
   priceEvidencePreview: { normalizePartPriceEvidence },
+  inventorySources: { INVENTORY_SOURCES: inventorySources },
+  loadAllEntityRows: { loadAllEntityRows: async () => createdParts },
   staffEntities: { staffEntities: { BuilderPart: { get: async () => part }, BuilderProduct: { get: async () => builder },
     AllInOneEstimate: { get: async () => estimate } } },
   customerPricing: { liveCustomerUnitPrice: (record) => record.live_customer_price_snapshot },
   estimateMutationGuard: { assertEstimateProductMutationAllowed: async () => {} },
   builderMutationRecovery: {
-    pendingBuilderMutation: () => null, builderMutationHash: () => "fixture",
+    pendingBuilderMutation: () => pendingAdd, builderMutationHash: (input) => JSON.stringify(input),
     markBuilderMutationPending: async ({ pending }) => {
       plan = pending;
       return { markedEstimate: estimate, currentBuilder: builder, markedLine: line, canonicalPending: pending };
     },
     resumeBuilderMutation: async ({ pending }) => {
-      part = { ...part, ...pending.part_acceptance_plan.part_updates[0].patch };
+      const update = pending.part_acceptance_plan.part_updates[0];
+      if (update.operation === "create") {
+        if (failAddOnce) {
+          failAddOnce = false;
+          pendingAdd = pending;
+          throw new Error("Synthetic interrupted add");
+        }
+        createdParts.push(update.data);
+        pendingAdd = null;
+      } else {
+        part = { ...part, ...update.patch };
+      }
     },
   },
 };
 const serviceModule = { exports: {} };
 new Function("module", "require", service)(serviceModule, (name) => dependencies[name.split("/").at(-1)] || {});
-const { updateManualProductPart } = serviceModule.exports;
+const { updateManualProductPart, addOneOffPartToProduct } = serviceModule.exports;
 const evidence = normalizePartPriceEvidence([inventory, vendor], "each", 12.01);
 await updateManualProductPart(part.id, { frozen_unit_cost: 12.01, price_evidence: evidence }, { expectedPartUpdatedAt: "v1" });
 assert.deepEqual(part.price_evidence, evidence);
@@ -64,6 +81,27 @@ await updateManualProductPart(part.id, { quantity: 3 });
 assert.deepEqual(part.price_evidence, evidence);
 await updateManualProductPart(part.id, { frozen_unit_cost: 13 });
 assert.deepEqual(part.price_evidence, []);
+
+const addOneOff = (patch = {}) => addOneOffPartToProduct({
+  builderProductId: builder.id, expectedEstimateUpdatedAt: "v1",
+  draft: { name: "Custom bracket", quantity: "2", cost_per_unit: "7.50", unit_type: "each",
+    target_source_key: "sign_hardware", supplier: "Fixture", ...patch },
+});
+assert.throws(() => addOneOff({ cost_per_unit: "" }), /unit cost/);
+assert.throws(() => addOneOff({ image_url: "javascript:alert(1)" }), /HTTPS/);
+failAddOnce = true;
+await assert.rejects(addOneOff(), /interrupted add/);
+assert.equal(pendingAdd.kind, "builder_manual_part_add");
+const oneOff = await addOneOff();
+assert.equal(await addOneOff(), oneOff);
+assert.equal(createdParts.length, 1);
+assert.equal(oneOff.inventory_link_state, "manual");
+assert.equal(oneOff.inventory_item_id, undefined);
+assert.equal(oneOff.builder_sync_state, "manual_addon");
+assert.equal(oneOff.builder_data.one_off_part.supplier, "Fixture");
+assert.equal(oneOff.frozen_extended_cost, 15);
+assert.equal(plan.builder_patch.frozen_cost, 33);
+assert.equal((await addOneOff({ name: "No-charge fitting", cost_per_unit: "0" })).frozen_extended_cost, 0);
 
 const customLine = stageCustomItemPrice({ description: "Bracket", quantity: 1.5, unit: "each" }, 12.01, evidence);
 assert.equal(customLine.item_total_cost, 18.02);
@@ -104,8 +142,11 @@ if (process.argv.includes("--browser")) {
     stdin: { resolveDir: process.cwd(), loader: "jsx", contents: `
       import { createRoot } from "react-dom/client";
       import Modal from "./src/components/estimator/aio/DetachedPartOverrideModal.jsx";
+      import Picker from "./src/components/estimator/parts/MasterPartPickerModal.jsx";
       window.calls = [];
-      createRoot(document.querySelector("#root")).render(<Modal open mode="manual"
+      createRoot(document.querySelector("#root")).render(location.pathname === "/one-off"
+        ? <Picker open onAddOneOff={async (draft) => window.calls.push({ name: "one-off", payload: draft })} />
+        : <Modal open mode="manual"
         part={{ id: "fixture", part_name: "Bracket", quantity: 2, unit: "each", frozen_unit_cost: 9 }}
         onSave={async (changes) => window.calls.push({ name: "save", payload: changes })} />);
     ` },
@@ -113,8 +154,15 @@ if (process.argv.includes("--browser")) {
     plugins: [{
       name: "fixture-io",
       setup(b) {
-        b.onResolve({ filter: /(?:base44Client|EmailGate|partCatalog|aioPricing)$/ }, ({ path }) => ({ path, namespace: "fixture" }));
-        b.onLoad({ filter: /partCatalog$/, namespace: "fixture" }, () => ({ contents: `export const typeEditFields = () => [];` }));
+        b.onResolve({ filter: /(?:base44Client|EmailGate|partCatalog|aioPricing|staffEntities|inventorySources|inventoryPersistence)$/ }, ({ path }) => ({ path, namespace: "fixture" }));
+        b.onLoad({ filter: /partCatalog$/, namespace: "fixture" }, () => ({ contents: `
+          export const typeEditFields = () => [];
+          export const typeDetails = () => [];
+          export const loadMasterPartCatalog = async () => [];` }));
+        b.onLoad({ filter: /staffEntities$/, namespace: "fixture" }, () => ({ contents: `export const staffEntities = {};` }));
+        b.onLoad({ filter: /inventorySources$/, namespace: "fixture" }, () => ({ contents: `export const INVENTORY_SOURCES = ${JSON.stringify(inventorySources)};` }));
+        b.onLoad({ filter: /inventoryPersistence$/, namespace: "fixture" }, () => ({ contents: `
+          export const createInventoryRecordWithRecovery = async () => window.calls.push({ name: "inventory-write" });` }));
         b.onLoad({ filter: /aioPricing$/, namespace: "fixture" }, () => ({ contents: `export const money = (n) => "$" + n.toFixed(2);` }));
         b.onLoad({ filter: /EmailGate$/, namespace: "fixture" }, () => ({
           contents: `export const getSessionToken = () => "fixture";`,
@@ -171,6 +219,17 @@ if (process.argv.includes("--browser")) {
     const saved = await page.evaluate(() => window.calls.find(({ name }) => name === "save").payload);
     assert.equal(saved.frozen_unit_cost, 12.01);
     assert.deepEqual(saved.price_evidence.map(({ unit_cost_cents }) => unit_cost_cents), [1000, 1401]);
+    await page.goto(`${origin}/one-off`);
+    await page.getByRole("button", { name: /Create a one-off part/ }).click();
+    await page.getByLabel("Part name").fill("Custom bracket");
+    await page.getByLabel("Inventory category").selectOption("sign_hardware");
+    await page.getByRole("button", { name: "Add one-off Part" }).click();
+    assert.deepEqual(await page.evaluate(() => window.calls), []);
+    await page.getByLabel("Unit cost (USD)").fill("0");
+    await page.getByRole("button", { name: "Add one-off Part" }).click();
+    assert.deepEqual(await page.evaluate(() => window.calls), [{ name: "one-off", payload: {
+      name: "Custom bracket", target_source_key: "sign_hardware", quantity: "1", unit_type: "each", cost_per_unit: "0",
+    } }]);
   } finally {
     await browser?.close();
     server.close();
