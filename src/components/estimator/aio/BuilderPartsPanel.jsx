@@ -25,7 +25,7 @@ import MasterPartPickerModal from "@/components/estimator/parts/MasterPartPicker
 import { staffEntities } from "@/components/staff/staffEntities";
 import { detachBuilderPartOverride, updateDetachedPartOverride } from "@/components/estimator/builder/partSync";
 import { CopyBomButton } from "@/components/importer/ImportExportButtons";
-import { addCatalogPartToProduct, removeManualProductPart, switchManualProductPart, updateManualProductPart } from "@/components/estimator/parts/customProductService";
+import { addCatalogPartToProduct, addOneOffPartToProduct, removeManualProductPart, switchManualProductPart, updateManualProductPart } from "@/components/estimator/parts/customProductService";
 import { typeDetails } from "@/components/estimator/parts/partCatalog";
 import { money } from "@/components/estimator/aioPricing";
 import { copyPartGroupToClipboard, copyPartToClipboard } from "@/components/estimator/products/clipboardService";
@@ -766,6 +766,11 @@ export default function BuilderPartsPanel({ builderProductId, refreshKey, onLoad
         <MasterPartPickerModal
           open={partPickerOpen}
           onClose={() => setPartPickerOpen(false)}
+          onAddOneOff={async (draft) => {
+            await addOneOffPartToProduct({ builderProductId, draft, expectedEstimateUpdatedAt });
+            setRefreshNonce((value) => value + 1);
+            await onProductRefresh?.();
+          }}
           onAdd={async (item, quantity) => {
             await addCatalogPartToProduct({ builderProductId, catalogItem: item, quantity, expectedEstimateUpdatedAt });
             setRefreshNonce((value) => value + 1);
@@ -1000,6 +1005,11 @@ export default function BuilderPartsPanel({ builderProductId, refreshKey, onLoad
       <MasterPartPickerModal
         open={partPickerOpen}
         onClose={() => setPartPickerOpen(false)}
+        onAddOneOff={async (draft) => {
+          await addOneOffPartToProduct({ builderProductId, draft, expectedEstimateUpdatedAt });
+          setRefreshNonce((value) => value + 1);
+          await onProductRefresh?.();
+        }}
         onAdd={async (item, quantity) => {
           await addCatalogPartToProduct({ builderProductId, catalogItem: item, quantity, expectedEstimateUpdatedAt });
           setRefreshNonce((value) => value + 1);
