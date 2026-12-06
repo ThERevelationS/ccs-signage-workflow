@@ -4,7 +4,12 @@
   "properties": {
     "status": {
       "type": "string",
-      "enum": ["pending", "approved", "rejected", "withdrawn"],
+      "enum": [
+        "pending",
+        "approved",
+        "rejected",
+        "withdrawn"
+      ],
       "default": "pending"
     },
     "requested_by_email": {
@@ -18,7 +23,12 @@
     },
     "proposed": {
       "type": "object",
-      "required": ["name", "target_source_key", "unit_type", "cost_per_unit"],
+      "required": [
+        "name",
+        "target_source_key",
+        "unit_type",
+        "cost_per_unit"
+      ],
       "properties": {
         "name": {
           "type": "string"
@@ -119,12 +129,24 @@
     "created_inventory_id": {
       "type": "string"
     },
+    "approval_pending": {
+      "type": "object",
+      "description": "Server-owned approval claim and frozen create inputs while an approval is in progress.",
+      "additionalProperties": true
+    },
     "creation_request_key": {
       "type": "string",
       "description": "Server-owned correlation key for retry-safe creation; not a database uniqueness constraint."
     }
   },
-  "required": ["status", "requested_by_email", "requested_by_name", "requested_at", "proposed", "creation_request_key"],
+  "required": [
+    "status",
+    "requested_by_email",
+    "requested_by_name",
+    "requested_at",
+    "proposed",
+    "creation_request_key"
+  ],
   "rls": {
     "create": {
       "user_condition": {
