@@ -20,6 +20,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renam
 import { join } from 'node:path';
 import { readControl, CONTROL_FILE } from './server-control.mjs';
 import { modelVariant, resolveConfigModel } from './model-variant.mjs';
+import { upgradeExtractUnit } from './extract-unit.mjs';
 
 const DEVIN_EXE = process.env.DEVIN_EXE || 'C:/Users/BrettHeinlein/AppData/Local/Programs/Devin/resources/app/extensions/windsurf/devin/bin/devin.exe';
 const CREDS = 'C:/Users/BrettHeinlein/AppData/Roaming/devin/credentials.toml';
@@ -486,7 +487,16 @@ async function runBatchClaimed(w) {
   w.claimedLane = lane;
   try {
     const units = [];
-    for (const f of claimed) { try { const u = JSON.parse(readFileSync(join(QUEUE, `${f}.claim-${widx}`), 'utf8')); units.push(u); unitOwner.set(String(u.id), widx); } catch {} }
+    for (const f of claimed) {
+      try {
+        const queued = JSON.parse(readFileSync(join(QUEUE, `${f}.claim-${widx}`), 'utf8'));
+        // Rebuild only the in-memory prompt; failed batches can still retry
+        // from the untouched claim, and the answer carries the actual meta.
+        const unit = lane === 'extract' ? upgradeExtractUnit(queued) : queued;
+        units.push(unit);
+        unitOwner.set(String(unit.id), widx);
+      } catch {}
+    }
     if (!units.length) { unclaim(); return { lane: 'empty', spawned: false }; }
     w.currentUnits = units.map((u) => u.meta?.jurisdiction || u.id);
     w.since = Date.now(); w.reply = '';

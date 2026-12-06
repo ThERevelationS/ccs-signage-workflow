@@ -25,7 +25,7 @@ import { waitWhilePaused, heartbeat } from './lib/server-control.mjs';
 import { claim, releaseClaim, claimedIds, readCooldowns, readCooldown, writeCooldown, migrateSliceClaims, publishTargets, tiersDone, nextTierFor, tierExhausted, TIER_CD, GAP_TIERS, RESEARCH_GEN } from './lib/research-claims.mjs';
 import { pendingBoosts, markBoostDone, boostTargets, spliceBoosts } from './lib/research-boost.mjs';
 import { enqueueUnit } from './lib/devin-llm.mjs';
-import { keywordWindows } from './lib/ai-extract-guard.mjs';
+import { buildExtractUnit, EXTRACT_PROMPT_VERSION } from './lib/extract-unit.mjs';
 import { quoteEvidences } from './lib/evidence-shape.mjs';
 import { isOfficialSource } from './permitting-authority-verifier.mjs';
 import { proofTargetFor } from './lib/proof-target.mjs';
@@ -660,8 +660,6 @@ async function altSiteResearch(row, profile, profiles, wanted, proofTarget = nul
 // locality; unchanged page sets aren't re-sent.
 const AI_FEED_REASONS = new Set(['no_quote', 'no_role_match', 'no_research', 'wrong_jurisdiction_source', 'exists_unproven', 'provider_resolution', 'judge_unclear', 'needs_recheck', 'review_recycle']);
 const SENT_DIR = '.audit-work/extract-sent';
-const EXTRACT_PROMPT_VERSION = 2;
-const EXTRACT_ANSWER_RULES = 'Return up to two strongest candidates per missing role; omit the role when no source proves it. Return {role, office_name, phone, email, address, quote, source_url}. The quote must be a verbatim responsibility sentence (or explicit named official/title attestation) for this jurisdiction and role, with the actual institutional name or official title in the same passage. Include the adjacent heading if needed. Copy office_name from that passage; do not echo seeded names, use a person alone, or invent a provider. Ignore navigation, fees, meeting times, and forms that do not say who does the work.';
 const pageHash = (p) => { const s = `${p.url}|${(p.text || '').length}`; let h = 0; for (let i = 0; i < s.length; i++) h = ((h * 31) + s.charCodeAt(i)) | 0; return h; };
 function feedExtractUnit(t, pages, profile, state, outcome = null) {
   try {
@@ -694,39 +692,20 @@ function feedExtractUnit(t, pages, profile, state, outcome = null) {
     if (pending) return false;
     const sameQuestion = sent?.prompt_version === EXTRACT_PROMPT_VERSION && JSON.stringify(sent.hashes) === JSON.stringify(hashes) && String(sent.proof_expectation || '') === proofExpectation;
     if (sameQuestion && (sent.last_result === 'hit' || (sent.attempts || 1) >= 2)) return false;
-    const pageBudget = Math.floor(12000 / Math.min(official.length, 12));
-    const trimAll = official.slice(0, 12).map((p) => {
-      const full_text = String(p.text || '').slice(0, 60000);
-      return { url: p.url, text: keywordWindows(full_text, pageBudget), full_text };
-    });
-    // Pages with no role-keyword window are dead weight: keywordWindows returns
-    // empty text for them, so the model can never quote them verbatim. Dropping
-    // them costs nothing. When NO page retains any windowed text the unit is a
-    // guaranteed-null burn — the validator requires a verbatim quote the model
-    // cannot possibly see. Skip the feed and record the skip so the identical
-    // hopeless page-set does not re-evaluate every cycle; changed pages alter
-    // the hash set and re-open the question on their own.
-    const trim = trimAll.filter((p) => p.text && p.text.length > 0);
-    if (!trim.length) {
+    const unit = buildExtractUnit(`loc-${t.locality_id}`, {
+      locality_id: t.locality_id, jurisdiction: t.loc.name, state: t.loc.state, county: t.loc.county_name || null, tier: t.tier, offices,
+      proof_expectation: proofExpectation || null, outcome_id: outcome?.outcome_id || null, boost_id: outcome?.boost_id || null,
+      boost_cls: outcome?.boost_cls || null, finding_type: outcome?.finding_type || null,
+    }, official);
+    if (!unit) {
       mkdirSync(SENT_DIR, { recursive: true });
       writeFileSync(`${SENT_DIR}/${t.locality_id}.json`, JSON.stringify({ at: Date.now(), hashes, prompt_version: EXTRACT_PROMPT_VERSION, proof_expectation: proofExpectation || null, attempts: (sameQuestion ? (sent.attempts || 1) : 0) + 1, last_result: 'no_windowed_text' }));
       return false;
     }
-    const proofLine = proofExpectation ? ` PROOF EXPECTATION: ${proofExpectation} Search first for evidence satisfying that exact expectation; do not substitute a weaker or unrelated fact.` : '';
-    const unit = {
-      id: `loc-${t.locality_id}`,
-      // Byte-identical across units so the batch wrapper hoists it once per
-      // batch. The inline fallback uses the same answer requirements.
-      instructions: `Permit-office evidence hunt. Each unit includes jurisdiction, missing office roles, and official pages as {url, text}. If proof_expectation is present, search first for that exact proof; do not substitute a weaker or unrelated fact. ${EXTRACT_ANSWER_RULES}`,
-      data: { jurisdiction: `${t.loc.name}, ${t.loc.state}${t.loc.county_name ? ` (${t.loc.county_name})` : ''}`, offices, pages: trim.map((p) => ({ url: p.url, text: p.text })), proof_expectation: proofExpectation || null },
-      prompt: `Permit-office evidence hunt for ${t.loc.name}, ${t.loc.state}${t.loc.county_name ? ` (${t.loc.county_name})` : ''}.${proofLine} OFFICES: ${JSON.stringify(offices)} PAGES (official sources only): ${JSON.stringify(trim.map((p) => ({ url: p.url, text: p.text })))} ${EXTRACT_ANSWER_RULES}`,
-      schema: { answers: [{ role: 'sign_permit', office_name: 'required exact institutional name or official title from the quote', phone: 'string|null', email: 'string|null', address: 'string|null', quote: 'verbatim responsibility passage containing office_name', source_url: 'one of the page urls' }] },
-      kind: 'ai-extract', meta: { locality_id: t.locality_id, jurisdiction: t.loc.name, state: t.loc.state, county: t.loc.county_name || null, tier: t.tier, offices, pages: trim, proof_expectation: proofExpectation || null, outcome_id: outcome?.outcome_id || null, boost_id: outcome?.boost_id || null, boost_cls: outcome?.boost_cls || null, finding_type: outcome?.finding_type || null },
-    };
     enqueueUnit(unit);
     mkdirSync(SENT_DIR, { recursive: true });
     writeFileSync(`${SENT_DIR}/${t.locality_id}.json`, JSON.stringify({ at: Date.now(), hashes, prompt_version: EXTRACT_PROMPT_VERSION, proof_expectation: proofExpectation || null, attempts: (sameQuestion ? (sent.attempts || 1) : 0) + 1, last_result: sameQuestion ? sent.last_result || null : null }));
-    emit({ stage: 'ai_extract_feed', address: `${t.loc.name}, ${t.loc.state}`, ok: true, detail: `T${t.tier} still missing → extract unit (${offices.length} office(s), ${trim.length} page(s))` });
+    emit({ stage: 'ai_extract_feed', address: `${t.loc.name}, ${t.loc.state}`, ok: true, detail: `T${t.tier} still missing → extract unit (${offices.length} office(s), ${unit.meta.pages.length} page(s))` });
     return true;
   } catch { return false; }
 }

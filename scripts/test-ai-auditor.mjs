@@ -221,6 +221,24 @@ const r = spawnSync(process.execPath, ['--input-type=module', '-e', `
   writeFileSync('.audit-work/test-mockacp-queue/m5.json.claim-1', '{}');
   llm.recoverQueueClaims();
   out.recovered = existsSync('.audit-work/test-mockacp-queue/orphan.json') && !existsSync('.audit-work/test-mockacp-queue/m5.json');
+  llm.clearUnit('orphan');
+  const quote = 'The Building Department issues building permits for new construction.';
+  llm.enqueueUnit({ id: 'loc-legacy', kind: 'ai-extract', prompt: 'old instructions', meta: {
+    locality_id: 'legacy', jurisdiction: 'Example', state: 'OH', outcome_id: 'correlation',
+    offices: [{ roles_missing: ['building'] }], proof_expectation: 'Confirm the issuing department.',
+    pages: [{ url: 'https://example.gov/building', text: 'Building permit fees', full_text: quote }],
+  } });
+  let promptText = '';
+  const legacyWorker = { busy: false, async prompt(text) {
+    promptText = text;
+    return { ok: true, reply: JSON.stringify({ results: [{ id: 'loc-legacy', output: { answers: [] } }] }) };
+  } };
+  await llm.runBatch(legacyWorker);
+  const upgraded = llm.outputFor('loc-legacy')?.meta;
+  out.upgraded = promptText.includes(quote) && promptText.includes('institutional name') && promptText.includes('Confirm the issuing department.')
+    && !promptText.includes('old instructions') && !promptText.includes('full_text') && upgraded?.prompt_version === 2
+    && upgraded.outcome_id === 'correlation' && upgraded.pages[0].full_text === quote;
+  llm.clearUnit('loc-legacy');
   for (const id of ['m1','m2','m3','m4','m5','judge-j1','judge-j2','adjudicate-a1']) llm.clearUnit(id);
   rmSync('.audit-work/test-mockacp-queue', { recursive: true, force: true });
   rmSync('.audit-work/test-mockacp-out', { recursive: true, force: true });
@@ -237,6 +255,7 @@ ok(mr.judgeProduced === 2 && mr.judgeLaneOnly === true && mr.adjudicateRemains =
 ok(mr.marksBusySynchronously === true && mr.overlapRejected === true, 'runBatch serialises one ACP session before the first await');
 ok(mr.producerLeavesClaim === true, 'an independent producer importing the queue cannot requeue an active claim');
 ok(mr.recovered === true, 'explicit consumer recovery requeues an orphan but never replays an existing output');
+ok(mr.upgraded === true, 'legacy extraction claim uses current prompt and round-trips the actual evidence metadata');
 if (!line) console.log('   (mock subprocess output:', (r.stdout || '').slice(-300), (r.stderr || '').slice(-300), ')');
 else if (!(mr.judgeProduced === 2 && mr.judgeLaneOnly === true && mr.adjudicateRemains === true)) console.log('   (mock lane detail:', JSON.stringify(mr), ')');
 

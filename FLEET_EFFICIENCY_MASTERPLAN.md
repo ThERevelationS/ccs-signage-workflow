@@ -89,6 +89,10 @@ The three pipeline fixes (seed-template rename path, write-boundary role sanitat
 - Local discovery and crawler adoption now reject contradictory same-name city/village/township branding; identity-bound crawls also drop off-site redirects from their internal HTML frontier. Manual URLs still bypass the broader county heuristic, but not contradictory page branding. County and regional referrals remain separate from local identity checks. The verifier uses its existing HTML re-fetch to reject contradictory page branding before submitting a judge candidate or promoting a role.
 - Offline replay using mirror identities and a `City of Troy` fixture blocks the Geauga village and does not block the Miami city. A public read of the live `.gov` page returned HTTP 403 from this environment, so the guard was not tested on live page content. Missing/ambiguous HTML branding and unbound PDFs are not resolved by this check, and existing approved records and URLs were not changed.
 
+### Extraction pilot readiness — local code only
+- All 125 queued locality units still used the legacy prompt. New units and legacy units now share the same prompt builder; the transport refreshes legacy units in memory after claiming them, without rewriting their queue files. Proof expectations and outcome IDs survive, and full source text stays local for validation.
+- Offline replay refreshed all 125 units (829 pages, 118 proof-targeted). Actual queued page text grows from 578,748 to 930,663 characters; the largest refreshed unit contains 11,980 characters of page text, under the 12,000 cap. This is an input-size comparison, not a measured credit or yield result. No paid calls or fleet restart were performed.
+
 ## WS-E2 — Throughput (more verified offices per hour)
 
 - [ ] `E2-01` **[HIGH]** Verification-rate recovery check post meta-fix (paired with E1-02 — same measurement, throughput lens). Baseline before incident: ~96/hr. During incident: 4/hr.

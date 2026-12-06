@@ -42,7 +42,7 @@ assert.equal(sum.generic.completed, 1);
 assert.equal(sum.generic.hit_rate, 0);
 
 const src = readFileSync('scripts/permitting-local-researcher.mjs', 'utf8');
-assert.ok(src.includes("'exists_unproven'") && src.includes('PROOF EXPECTATION:'), 'SWE extraction fallback is enabled for exists_unproven and receives the exact proof expectation');
+assert.ok(src.includes("'exists_unproven'") && src.includes('proof_expectation: proofExpectation || null'), 'SWE extraction fallback receives the exact proof expectation for exists_unproven');
 assert.ok(src.includes('outcome_id: newOutcomeId()') && src.includes('appendResearchOutcome'), 'tier research writes structured per-target outcomes');
 
 console.log('PASS proof-targeted-research');
