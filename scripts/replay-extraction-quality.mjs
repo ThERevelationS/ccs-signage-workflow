@@ -1,14 +1,17 @@
-// Offline E2-04 replay: node scripts/replay-extraction-quality.mjs <baseline git ref>
+// Offline E2-04 replay: node scripts/replay-extraction-quality.mjs <baseline git ref> [comparison page-text cap]
 import { execFileSync } from 'node:child_process';
 import { readFileSync, readdirSync } from 'node:fs';
 import { extract, ROLE_RULES } from './lib/office-research.mjs';
 import { keywordWindows } from './lib/ai-extract-guard.mjs';
+import { EXTRACT_PAGE_TEXT_CAP } from './lib/extract-unit.mjs';
 import { extractionQuoteRank, quoteEvidences } from './lib/evidence-shape.mjs';
 import { isExtractionProvider } from './lib/office-name-clean.mjs';
 import { strictRoleEvidence } from './permitting-authority-verifier.mjs';
 
 const ref = process.argv[2];
 if (!ref) throw new Error('Pass the baseline git ref (before the extraction changes).');
+const comparisonCap = Number(process.argv[3] || EXTRACT_PAGE_TEXT_CAP);
+if (!Number.isInteger(comparisonCap) || comparisonCap < 12 || comparisonCap > 12000) throw new Error('Comparison cap must be an integer in 12..12000.');
 const read = (path) => JSON.parse(readFileSync(`.audit-work/${path}`, 'utf8'));
 const loadBaseline = (name) => {
   const path = `scripts/lib/${name}.mjs`;
@@ -54,6 +57,7 @@ for (const p of profiles.values()) for (const r of p.office_research?.roles || [
 }
 const before = {}, after = {}, mirrorCohorts = {};
 const windows = { before_empty: 0, after_empty: 0, before_chars: 0, after_chars: 0, candidates: 0, before_exposed: 0, after_exposed: 0 };
+const compact = { cap: comparisonCap, chars: 0, exposed: 0, lost_vs_ranked_12k: 0, gained_vs_ranked_12k: 0, empty_units: 0 };
 for (const file of readdirSync('.audit-work/extract-queue').sort()) {
   if (!/^loc-.*\.json$/.test(file)) continue;
   const { meta } = read(`extract-queue/${file}`);
@@ -90,16 +94,25 @@ for (const file of readdirSync('.audit-work/extract-queue').sort()) {
     }
   }
   const budget = Math.floor(12000 / meta.pages.length);
+  let compactChars = 0;
   for (const p of pages) {
     const a = baselineWindows(p.text, budget), b = keywordWindows(p.text, budget);
+    const c = keywordWindows(p.text, Math.floor(comparisonCap / meta.pages.length));
+    compactChars += c.length;
     windows.before_empty += Number(!a); windows.after_empty += Number(!b);
     windows.before_chars += a.length; windows.after_chars += b.length;
     for (const q of new Set([...saved].filter((r) => r.official_source_url === p.url).map((r) => r.responsibility_quote))) {
       const norm = (s) => s.replace(/\s+/g, ' ').trim();
       windows.candidates++;
       windows.before_exposed += Number(norm(a).includes(norm(q)));
-      windows.after_exposed += Number(norm(b).includes(norm(q)));
+      const ranked = norm(b).includes(norm(q)), reduced = norm(c).includes(norm(q));
+      windows.after_exposed += Number(ranked);
+      compact.exposed += Number(reduced);
+      compact.lost_vs_ranked_12k += Number(ranked && !reduced);
+      compact.gained_vs_ranked_12k += Number(reduced && !ranked);
     }
   }
+  compact.chars += compactChars;
+  compact.empty_units += Number(!compactChars);
 }
-console.log(JSON.stringify({ counts, historicalClips, crawler: { before, after }, mirrorCohorts, windows }, null, 2));
+console.log(JSON.stringify({ counts, historicalClips, crawler: { before, after }, mirrorCohorts, windows, compact }, null, 2));

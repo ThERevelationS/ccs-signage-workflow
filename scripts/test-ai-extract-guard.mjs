@@ -3,6 +3,7 @@
 // decisions + the devin-llm file queue (mocked ACP output).
 import { writeFileSync, readFileSync, mkdirSync, existsSync, rmSync } from 'node:fs';
 import { validateExtractAnswer, keywordWindows } from './lib/ai-extract-guard.mjs';
+import { buildExtractUnit, EXTRACT_PAGE_TEXT_CAP } from './lib/extract-unit.mjs';
 import { scoreAnswers } from './permitting-ai-extractor.mjs';
 import { decideAction } from './permitting-ai-auditor.mjs';
 
@@ -49,6 +50,10 @@ ok(picks.accepted.length === 1 && picks.accepted[0].quote === good.quote && pick
 const duty = 'The Building Department issues all building permits for new commercial construction.';
 const dense = ('Home - building permit fees | planning meeting schedule\n').repeat(50) + duty;
 ok(keywordWindows(dense, 650).includes(duty), 'ranked windows preserve duty prose behind dense keyword noise');
+const localityUnit = buildExtractUnit('loc-example', { jurisdiction: 'Example', state: 'OH' },
+  Array.from({ length: 12 }, (_, i) => ({ url: `https://cityofexample.gov/permits/${i}`, text: dense })));
+ok(localityUnit.data.pages.reduce((n, p) => n + p.text.length, 0) <= EXTRACT_PAGE_TEXT_CAP
+  && localityUnit.data.pages.every((p) => p.text.includes(duty)), 'compact unit keeps responsibility prose on a full 12-page batch');
 
 console.log('auditor routing:');
 const set = { demote_cap_hr: 50, breaker_pct: 5 };

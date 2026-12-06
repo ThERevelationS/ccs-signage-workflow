@@ -98,6 +98,10 @@ The three pipeline fixes (seed-template rename path, write-boundary role sanitat
 - Legacy prompt: 24 answers, none accepted (22 missing quote, 2 provider absent from quote), 26,236 tokens. Current prompt: one answer, none accepted (Mendon quote over the 400-character limit), 28,277 tokens. The current prompt suppressed weak replies but used 7.8% more total tokens; no credit charges were reported and neither arm yielded usable evidence. This sample does not support resuming extraction broadly.
 - The live wrapper failed to parse the current reply even though the saved ACP session contained well-formed JSON. Re-scored that saved reply offline. The wrapper now accepts only final-answer chunks, not thought or tool updates; the extraction prompt version now states the existing 400-character cap. Neither change was re-tested with paid calls.
 
+### Compact prompt follow-up — offline only
+- Mendon's reply was verbatim but combined a duty assigned to the Zoning Inspector with a nearby roster entry for the Zoning Compliance Officer. The short inspection sentence passed the extraction guard and strict evidence check for one requested Mendon office when paired with its actual named title. The roster excerpt did not. The prompt now explicitly distinguishes these cases; no validator was relaxed and no contacts or evidence were written.
+- `node scripts/replay-extraction-quality.mjs 413982978 8000`: on 125 saved units and 829 pages, ranked page text fell from 930,663 to 703,848 characters (-24.4%). The same 16 of 22 sampled strict-pass passages stayed visible and no unit went empty. A 6,000 cap lost two of those passages; the 9,000 cap retained them but used more text. Adopted 8,000. Passage retention is a proxy on this cohort, not measured model yield or billed credits.
+
 ## WS-E2 — Throughput (more verified offices per hour)
 
 - [ ] `E2-01` **[HIGH]** Verification-rate recovery check post meta-fix (paired with E1-02 — same measurement, throughput lens). Baseline before incident: ~96/hr. During incident: 4/hr.

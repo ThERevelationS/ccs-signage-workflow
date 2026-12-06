@@ -1,12 +1,13 @@
 import { keywordWindows } from './ai-extract-guard.mjs';
 
-export const EXTRACT_PROMPT_VERSION = 3;
-const ANSWER_RULES = 'Return up to two strongest candidates per missing role; omit the role when no source proves it. Return {role, office_name, phone, email, address, quote, source_url}. The quote must be a verbatim responsibility sentence (or explicit named official/title attestation) for this jurisdiction and role, with the actual institutional name or official title in the same passage. Use the shortest contiguous excerpt that proves the duty, at most 400 characters. Include the adjacent heading only if needed and within that limit. Copy office_name from that passage; do not echo seeded names, use a person alone, or invent a provider. Ignore navigation, fees, meeting times, and forms that do not say who does the work.';
+export const EXTRACT_PROMPT_VERSION = 4;
+export const EXTRACT_PAGE_TEXT_CAP = 8000;
+const ANSWER_RULES = 'Return up to two strongest candidates per missing role; omit the role when no source proves it. Return {role, office_name, phone, email, address, quote, source_url}. The quote must be a verbatim responsibility sentence (or explicit named official/title attestation) for this jurisdiction and role, with the actual institutional name or official title in the same passage. Use the shortest contiguous excerpt that proves the duty, at most 400 characters. Include the adjacent heading only if needed and within that limit. Use the office or title that the passage actually assigns the duty to, not a different title in a nearby roster. Include contact details only when the page associates them with that provider. Do not echo seeded names, use a person alone, or invent a provider. Ignore navigation, fees, meeting times, and forms that do not say who does the work.';
 const INSTRUCTIONS = `Permit-office evidence hunt. Each unit includes jurisdiction, missing office roles, and official pages as {url, text}. If proof_expectation is present, search first for that exact proof; do not substitute a weaker or unrelated fact. ${ANSWER_RULES}`;
 
 export function buildExtractUnit(id, meta, pages) {
   const selected = pages.slice(0, 12);
-  const budget = Math.floor(12000 / selected.length);
+  const budget = Math.floor(EXTRACT_PAGE_TEXT_CAP / selected.length);
   const trim = selected.map((p) => {
     const full_text = String(p.full_text || p.text || '').slice(0, 60000);
     return { url: p.url, full_text, text: keywordWindows(full_text, budget) };
