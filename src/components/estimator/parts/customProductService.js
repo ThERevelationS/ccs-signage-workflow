@@ -9,6 +9,7 @@ import { expectedEstimateFields, replaceEstimateFieldsIfUnchanged } from "@/comp
 import { expectedBuilderEntityFields, replaceBuilderEntityFieldsIfUnchanged } from "@/components/estimator/builder/builderEntityPersistence";
 import { staffEntities } from "@/components/staff/staffEntities";
 import { normalizePartPriceEvidence } from "@/components/estimator/experience/ai/priceEvidencePreview";
+import { INVENTORY_SOURCES } from "@/components/masterInventory/inventorySources";
 
 const num = (value, fallback = 0) => Number.isFinite(Number(value)) ? Number(value) : fallback;
 const nowIso = () => new Date().toISOString();
@@ -165,10 +166,57 @@ export async function createCustomProduct({ estimate, name = "Custom Product", e
   return { ...result, line: { ...result.line, price_state: "current" } };
 }
 
-export async function addCatalogPartToProduct({ builderProductId, catalogItem, quantity = 1, expectedEstimateUpdatedAt = "" }) {
-  if (!builderProductId || !catalogItem?.inventoryId) throw new Error("Select a Master Inventory Part.");
+export function addCatalogPartToProduct(options) {
+  return addIndependentPart({ ...options, oneOff: null });
+}
+
+export function addOneOffPartToProduct({ draft, ...options }) {
+  const text = (field, max) => {
+    const value = String(draft?.[field] ?? "").trim();
+    if (value.length > max) throw new Error(`${field.replaceAll("_", " ")} is too long.`);
+    return value;
+  };
+  const source = INVENTORY_SOURCES.find(({ key }) => key === draft?.target_source_key);
+  const name = text("name", 120);
+  const unit = text("unit_type", 40);
+  const cost = text("cost_per_unit", 32);
+  const quantity = Number(text("quantity", 32));
+  const unitCost = Number(cost);
+  if (!source || !name || !unit || !cost || !Number.isFinite(unitCost) || unitCost < 0
+    || !Number.isFinite(quantity) || quantity <= 0 || !Number.isSafeInteger(Math.round(quantity * unitCost * 100))) {
+    throw new Error("Enter a name, category, unit, positive quantity, and a valid nonnegative unit cost.");
+  }
+  const url = (field) => {
+    const value = text(field, 1000);
+    if (!value) return "";
+    const parsed = URL.canParse(value) ? new URL(value) : null;
+    if (!parsed || parsed.protocol !== "https:" || parsed.username || parsed.password) {
+      throw new Error(`${field.replaceAll("_", " ")} must be an HTTPS URL.`);
+    }
+    return value;
+  };
+  const oneOff = {
+    name, unit, unitCost, categoryKey: source.key, categoryLabel: source.label,
+    description: text("description", 500), supplier: text("supplier", 120),
+    vendor_url: url("vendor_url"), mfg_part_number: text("mfg_part_number", 120),
+    notes: text("notes", 1000), image_url: url("image_url"),
+  };
+  return addIndependentPart({ ...options, oneOff, quantity });
+}
+
+async function addIndependentPart({ builderProductId, catalogItem, oneOff, quantity = 1, expectedEstimateUpdatedAt = "" }) {
+  if (!builderProductId || (!oneOff && !catalogItem?.inventoryId)) throw new Error("Select a Master Inventory Part.");
   const context = await loadRawManualMutationContext(builderProductId);
   const { builder, estimate, line, pending } = context;
+  const qty = Math.max(0, num(quantity, 1));
+  const requestVersion = String(expectedEstimateUpdatedAt || estimate.updated_date || "");
+  const requestHash = builderMutationHash({
+    builder_product_id: builder.id,
+    expected_estimate_updated_at: requestVersion,
+    ...(oneOff ? { one_off: oneOff } : { inventory_entity: catalogItem.entity, inventory_item_id: catalogItem.inventoryId }),
+    quantity: qty,
+  });
+  const partKey = `${oneOff ? "one-off" : "manual"}-${requestHash}`;
   if (pending) {
     if (pending.kind !== "builder_manual_part_add") {
       throw new Error("Another Builder mutation is still being recovered for this Product. Resume that operation before adding a Part.");
@@ -177,19 +225,12 @@ export async function addCatalogPartToProduct({ builderProductId, catalogItem, q
     const completedParts = await loadAllEntityRows({ entity: staffEntities.BuilderPart, query: { builder_product_id: builder.id }, sort: "sort_order", label: "Builder Parts" });
     const completed = (completedParts || []).find((part) => part.part_key === pending.target_part_key);
     if (!completed) throw new Error("The recovered manual Part could not be verified after completion.");
+    if (completed.part_key !== partKey && (oneOff || completed.part_key?.startsWith("one-off-"))) {
+      throw new Error("A prior Part add was recovered. Refresh the estimate before adding another Part.");
+    }
     return completed;
   }
 
-  const qty = Math.max(0, num(quantity, 1));
-  const requestVersion = String(expectedEstimateUpdatedAt || estimate.updated_date || "");
-  const requestHash = builderMutationHash({
-    builder_product_id: builder.id,
-    expected_estimate_updated_at: requestVersion,
-    inventory_entity: catalogItem.entity,
-    inventory_item_id: catalogItem.inventoryId,
-    quantity: qty,
-  });
-  const partKey = `manual-${requestHash}`;
   const existingParts = await loadAllEntityRows({ entity: staffEntities.BuilderPart, query: { builder_product_id: builderProductId }, sort: "sort_order", label: "Builder Parts" });
   if (!Array.isArray(existingParts) || existingParts.some((part) => part?.builder_product_id !== builder.id)) {
     throw new Error("Builder Parts could not be verified before adding this Part.");
@@ -197,7 +238,7 @@ export async function addCatalogPartToProduct({ builderProductId, catalogItem, q
   const alreadyCreated = existingParts.find((part) => part.part_key === partKey);
   if (alreadyCreated) return alreadyCreated;
 
-  const liveCatalogItem = await verifyCatalogItem(catalogItem);
+  const liveCatalogItem = oneOff || await verifyCatalogItem(catalogItem);
   await assertEstimateProductMutationAllowed(estimate, { expectedUpdatedAt: expectedEstimateUpdatedAt });
   const unitCost = num(liveCatalogItem.unitCost);
   const extended = qty * unitCost;
@@ -215,30 +256,36 @@ export async function addCatalogPartToProduct({ builderProductId, catalogItem, q
     source_module_key: builder.module_key || "custom",
     source_path: "",
     builder_sync_state: syncState,
-    inventory_entity: liveCatalogItem.entity,
-    inventory_item_id: liveCatalogItem.inventoryId,
-    original_inventory_item_id: liveCatalogItem.inventoryId,
-    inventory_item_name: liveCatalogItem.name,
-    inventory_link_state: "attached",
-    frozen_inventory_snapshot: liveCatalogItem.row,
-    current_inventory_snapshot: liveCatalogItem.row,
+    ...(oneOff ? { inventory_link_state: "manual" } : {
+      inventory_entity: liveCatalogItem.entity,
+      inventory_item_id: liveCatalogItem.inventoryId,
+      original_inventory_item_id: liveCatalogItem.inventoryId,
+      inventory_item_name: liveCatalogItem.name,
+      inventory_link_state: "attached",
+      frozen_inventory_snapshot: liveCatalogItem.row,
+      current_inventory_snapshot: liveCatalogItem.row,
+    }),
     detail_overrides: {},
-    builder_data: { catalog_category: liveCatalogItem.categoryKey, catalog_category_label: liveCatalogItem.categoryLabel },
+    builder_data: {
+      catalog_category: liveCatalogItem.categoryKey, catalog_category_label: liveCatalogItem.categoryLabel,
+      ...(oneOff ? { one_off_part: oneOff } : {}),
+    },
     calculation_snapshot: { quantity: qty, unit_cost: unitCost, extended_cost: extended },
-    pricing_basis_snapshot: { pricing_mode: liveCatalogItem.pricingMode, inventory_pricing: liveCatalogItem.pricingSnapshot },
+    pricing_basis_snapshot: oneOff ? { pricing_mode: "manual" } : { pricing_mode: liveCatalogItem.pricingMode, inventory_pricing: liveCatalogItem.pricingSnapshot },
     quantity: qty,
     unit: liveCatalogItem.unit,
     frozen_unit_cost: unitCost,
     frozen_extended_cost: extended,
     current_unit_cost: unitCost,
     current_extended_cost: extended,
-    price_state: "current",
+    price_state: oneOff ? "manual" : "current",
     price_delta: 0,
     price_delta_percent: 0,
     inventory_updated_date_snapshot: liveCatalogItem.row?.updated_date || "",
     last_price_check_at: timestamp,
     last_price_update_at: timestamp,
-    manual_cost_override: false,
+    manual_cost_override: Boolean(oneOff),
+    ...(oneOff ? { manual_cost: extended } : {}),
     is_active: true,
   };
   const previousTotal = num(builder.frozen_cost);
@@ -266,7 +313,7 @@ export async function addCatalogPartToProduct({ builderProductId, catalogItem, q
     last_price_check_at: timestamp,
     last_price_update_at: timestamp,
   };
-  const changedParts = [{ part_key: partKey, part_name: liveCatalogItem.name, action: "add_part", unit_cost: unitCost, quantity: qty, extended_cost: extended, inventory_entity: liveCatalogItem.entity, inventory_item_id: liveCatalogItem.inventoryId }];
+  const changedParts = [{ part_key: partKey, part_name: liveCatalogItem.name, action: "add_part", unit_cost: unitCost, quantity: qty, extended_cost: extended, ...(oneOff ? {} : { inventory_entity: liveCatalogItem.entity, inventory_item_id: liveCatalogItem.inventoryId }) }];
   const recoveryMarker = {
     key: `builder_manual_part_add:${builder.id}:${requestHash}`,
     kind: "builder_manual_part_add",
@@ -298,7 +345,7 @@ export async function addCatalogPartToProduct({ builderProductId, catalogItem, q
       builder_snapshot_after: builder.builder_snapshot || {},
       price_snapshot_before: { total: previousTotal },
       price_snapshot_after: { total: nextTotal },
-      notes: `${isCustomProduct ? "Added" : "Added independent add-on"} ${liveCatalogItem.name} from Master Inventory.`,
+      notes: oneOff ? `Added one-off Part ${oneOff.name} without an inventory link.` : `${isCustomProduct ? "Added" : "Added independent add-on"} ${liveCatalogItem.name} from Master Inventory.`,
     },
   };
 
