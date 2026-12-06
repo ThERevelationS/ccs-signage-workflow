@@ -1,0 +1,24 @@
+const contexts = {
+  cnc: ["machine", "labor"],
+  laser: ["machine", "supplies", "labor"],
+  custom_items: ["line_cost"],
+};
+
+export async function explainEstimateNumber(llm, moduleKey, input) {
+  const allowed = Object.hasOwn(contexts, moduleKey) ? contexts[moduleKey] : [];
+  const supplied = input?.categories;
+  if (!Array.isArray(supplied) || supplied.length !== allowed.length || !allowed.length
+    || !allowed.every((category) => supplied.includes(category))) {
+    throw Object.assign(new Error("A supported builder cost breakdown is required."),
+      { status: 400, code: "invalid_input" });
+  }
+  const schema = { type: "object", required: ["explanation"], properties: { explanation: { type: "string" } } };
+  const result = await llm(`In one or two plain-language sentences, describe how these existing builder cost categories combine into a builder cost. For custom items, line cost means an already extended cost for a whole line. Do not calculate, supply amounts, suggest prices, name specific work or assumptions, or describe customer quote pricing.
+Builder: ${moduleKey}
+Categories: ${allowed.join(", ")}`, schema, [], false);
+  const explanation = typeof result?.explanation === "string" ? result.explanation.trim() : "";
+  if (!explanation || explanation.length > 520 || /[\p{N}\p{Sc}]/u.test(explanation)) {
+    throw new Error("The explanation did not meet the read-only cost explanation format.");
+  }
+  return { explanation };
+}
