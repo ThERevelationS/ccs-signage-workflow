@@ -10,7 +10,7 @@ import { EVENTS_PATH } from './lib/events-path.mjs';
 import { readdirSync, readFileSync, writeFileSync, openSync, existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { drainQueue, outputFor, clearUnit, queueDepth, probeAuth, acpInfo, setSessionTarget } from './lib/devin-llm.mjs';
+import { drainQueue, outputFor, clearUnit, queueDepth, probeAuth, acpInfo, setSessionTarget, recoverQueueClaims } from './lib/devin-llm.mjs';
 import { scoreAnswers } from './lib/ai-extract-guard.mjs';
 import { enqueue } from './lib/outbox.mjs';
 import { getMirror, mirrorApply } from './lib/entity-mirror.mjs';
@@ -115,6 +115,7 @@ async function processOutputs(profById) {
 }
 
 async function main() {
+  recoverQueueClaims();
   emit({ stage: 'ai_extract_boot', ok: true, start: true, detail: `ai-extractor live — swe-2.1 evidence hunts via acp (${process.env.DEVIN_LLM_SESSIONS || 2} sessions, batch ${process.env.DEVIN_LLM_BATCH || 5})` });
   // Live panel: drainQueue blocks for a whole batch, so session state would
   // only ever snapshot as idle — refresh heartbeats on a timer instead.

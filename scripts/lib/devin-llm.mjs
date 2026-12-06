@@ -16,7 +16,7 @@
 // Per-batch watchdog kills the session (process stays) — units never lost.
 import { EVENTS_PATH } from './events-path.mjs';
 import { spawn } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, unlinkSync, writeFileSync, openSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, unlinkSync, writeFileSync, openSync } from 'node:fs';
 import { join } from 'node:path';
 import { readControl, CONTROL_FILE } from './server-control.mjs';
 import { modelVariant, resolveConfigModel } from './model-variant.mjs';
@@ -270,24 +270,25 @@ function ensureWorkerPool() {
     workers.splice(i, 1);
   }
 }
-// Recover units orphaned by a crash: *.json.claim-* files are renamed back.
-function recoverClaims() {
+// Only the queue's sole consumer calls this at startup. A producer importing
+// the transport cannot distinguish another process's live claims from orphans.
+export function recoverQueueClaims() {
   try {
     for (const f of readdirSync(QUEUE)) {
-      const m = f.match(/^(.*\.json)\.claim-\d+$/);
+      const m = f.match(/^(.*\.json)\.claim--?\d+$/);
       if (m) {
         try {
           // A crash/restart can happen after the out file is written but
           // before the claim is deleted. The answer already exists then —
           // discard the orphaned claim instead of re-running the same unit.
           if (existsSync(join(OUT, m[1]))) unlinkSync(join(QUEUE, f));
+          else if (existsSync(join(QUEUE, m[1]))) unlinkSync(join(QUEUE, f));
           else renameSync(join(QUEUE, f), join(QUEUE, m[1]));
         } catch {}
       }
     }
   } catch {}
 }
-recoverClaims();
 
 function probeAuthState() {
   if (authState !== 'unknown') return authState;
@@ -505,7 +506,7 @@ async function runBatchClaimed(w) {
     if (Array.isArray(parsed?.results)) {
       for (const res of parsed.results) {
         const uid = String(res?.id || '').replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 90);
-        if (!uid || res?.output == null) continue;
+        if (!uid || seenIds.has(uid) || res?.output == null) continue;
         // The queue file is consumed at claim time, so the unit's meta rides
         // inside the out file — consumers read it back via outputFor().meta.
         const unit = units.find((u) => String(u.id) === uid);

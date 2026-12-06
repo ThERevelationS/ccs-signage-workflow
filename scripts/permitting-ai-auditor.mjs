@@ -14,12 +14,12 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync, openSy
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { resolve as pathResolve } from 'node:path';
-import { drainQueue, outputFor, clearUnit, enqueueUnit, queueDepth, probeAuth, acpInfo, setSessionTarget, sessionFor } from './lib/devin-llm.mjs';
+import { drainQueue, outputFor, clearUnit, enqueueUnit, queueDepth, probeAuth, acpInfo, setSessionTarget, sessionFor, recoverQueueClaims } from './lib/devin-llm.mjs';
 import { cleanOfficeName, isNonPermitOfficeName } from './lib/office-name-clean.mjs';
 import { addBoost, addBoostOnce } from './lib/research-boost.mjs';
 import { resolveTarget } from './lib/ai-sessions.mjs';
 import { strictRoleEvidence, isOfficialSource } from './permitting-authority-verifier.mjs';
-import { pendingCandidates, verdictMap, appendVerdict, judgeUnit, judgeUnitId, JUDGE_PROMPT_VERSION, vkey } from './lib/promote-judge.mjs';
+import { pendingCandidates, verdictMap, appendVerdict, judgeUnit, judgeUnitId, judgePendingGroups, matchJudgeResults, JUDGE_PROMPT_VERSION } from './lib/promote-judge.mjs';
 import { enqueue } from './lib/outbox.mjs';
 import { getMirror, mirrorApply } from './lib/entity-mirror.mjs';
 import { waitWhilePaused, heartbeat } from './lib/server-control.mjs';
@@ -668,19 +668,7 @@ async function processAdjudicationOutput(id) {
 // drain is in flight — reserved sessions cannot help a candidate that is
 // still only a row in promote-candidates.jsonl.
 function feedJudgeUnits() {
-  const cands = pendingCandidates();
-  const verdicts = verdictMap();
-  const byOffice = new Map();
-  const candRows = [...cands.entries()].sort((a, b) => {
-    const ra = a[1].retro === true ? 1 : 0, rb = b[1].retro === true ? 1 : 0;
-    return rb - ra || String(b[1].at || '').localeCompare(String(a[1].at || ''));
-  });
-  for (const [k, c] of candRows) {
-    if (verdicts.has(k)) continue;
-    const g = byOffice.get(c.office_id) || { meta: { locality_id: c.locality_id, jurisdiction: c.jurisdiction, office_name: c.office_name, retro: false }, roles: [] };
-    if (c.retro === true) g.meta.retro = true;
-    g.roles.push(c); byOffice.set(c.office_id, g);
-  }
+  const byOffice = judgePendingGroups(pendingCandidates(), verdictMap());
   let judgeFed = 0;
   let queueNames = [];
   try { queueNames = readdirSync('.audit-work/audit-queue'); } catch {}
@@ -690,7 +678,7 @@ function feedJudgeUnits() {
     // Count those as queued too — otherwise the 10s mid-drain feeder enqueues
     // duplicate judge work and two sessions burn the same office in parallel.
     if (existsSync(`.audit-work/audit-queue/${qid}.json`) || existsSync(`.audit-work/audit-out/${qid}.json`) || queueNames.some((f) => f.startsWith(`${qid}.json.claim-`))) continue;
-    enqueueUnit(judgeUnit(officeId, g.meta, g.roles));
+    enqueueUnit(judgeUnit(officeId, g.meta, [...g.roles.values()]));
     judgeFed++;
   }
   return judgeFed;
@@ -712,26 +700,33 @@ function processJudgeOutputs() {
       continue;
     }
     const results = Array.isArray(out?.output?.results) ? out.output.results : [];
+    const { matches, duplicate, invalid } = matchJudgeResults(meta, results, seenVerdicts);
     const written = [];
-    for (const v of results) {
-      const found = (meta?.roles || []).find((r) => r.role === v?.role) || {};
-      const officeId = meta?.office_id || id.replace(/^judge-/, '');
-      const key = vkey(officeId, v?.role, found?.cand_hash);
-      if (seenVerdicts.has(key)) continue; // duplicate claimed-unit output from the pre-fix feeder
-      const entry = { ...found, jurisdiction: meta?.jurisdiction, office_name: meta?.office_name };
-      written.push(appendVerdict(officeId, meta?.locality_id || null, meta?.office_name || null, v?.role, v, entry, meta?.retro === true));
-      seenVerdicts.set(key, true);
+    let writeFailed = false;
+    for (const { key, result, entry } of matches) {
+      const context = { ...entry, jurisdiction: meta.jurisdiction, office_name: meta.office_name };
+      try {
+        written.push(appendVerdict(meta.office_id, meta.locality_id || null, meta.office_name || null, result.role, result, context, meta.retro === true));
+        seenVerdicts.set(key, true);
+      } catch (error) {
+        writeFailed = true;
+        emit({ stage: 'ai_judge_write_failed', ok: false, detail: `${id}: ${String(error?.message || error).slice(0, 120)}` });
+        break;
+      }
     }
-    stats.judged = (stats.judged || 0) + results.length;
+    stats.judged = (stats.judged || 0) + written.length;
     const c2v = written.map((v) => v.candidate_to_verdict_ms).filter((x) => x != null).sort((a, b) => a - b);
     const e2v = written.map((v) => v.evidence_to_verdict_ms).filter((x) => x != null).sort((a, b) => a - b);
     if (c2v.length || e2v.length) emit({ stage: 'ai_judge_latency', address: meta?.jurisdiction ? `${meta.jurisdiction.name}, ${meta.jurisdiction.state}` : id, ok: true, detail: `cand→verdict median ${c2v.length ? Math.round(c2v[Math.floor((c2v.length - 1) / 2)] / 6000) / 10 : 'n/a'}m · evidence→verdict median ${e2v.length ? Math.round(e2v[Math.floor((e2v.length - 1) / 2)] / 6000) / 10 : 'n/a'}m · ${written.length} role(s)` });
-    emit({ stage: 'ai_judge_answered', address: meta?.jurisdiction ? `${meta.jurisdiction.name}, ${meta.jurisdiction.state}` : id, ok: results.length > 0, detail: written.map((v) => `${v.role}:${v.verdict}${v.guard ? `/${v.guard}` : ''}`).join(' ') || 'no verdicts' });
-    clearUnit(id);
+    const address = meta.jurisdiction ? `${meta.jurisdiction.name}, ${meta.jurisdiction.state}` : id;
+    if (written.length) emit({ stage: 'ai_judge_answered', address, ok: true, detail: written.map((v) => `${v.role}:${v.verdict}${v.guard ? `/${v.guard}` : ''}`).join(' ') });
+    if (duplicate || invalid || !results.length) emit({ stage: 'ai_judge_result_skipped', address, ok: false, detail: `${id}: ${duplicate} duplicate, ${invalid} invalid, ${Number(!results.length)} empty` });
+    if (!writeFailed) clearUnit(id);
   }
 }
 
 async function main() {
+  recoverQueueClaims();
   emit({ stage: 'ai_audit_boot', ok: true, start: true, detail: 'ai-auditor live — SWE-2.1 record audit over local mirrors' });
   // Live panel: drainQueue blocks for a whole batch, so session state would
   // only ever snapshot as idle — refresh heartbeats on a timer instead.
@@ -745,7 +740,7 @@ async function main() {
   const judgeLaneTimer = setInterval(() => {
     try {
       const c = readControl();
-      if (c.ai_audit === false || c.ai_audit_paused) return;
+      if (c.state !== 'running' || c.guard_paused?.includes(WORKER) || c.ai_audit === false || c.ai_audit_paused) return;
       refreshAuditSessionTarget();
       const n = feedJudgeUnits();
       if (n) emit({ stage: 'ai_judge_fed', ok: true, detail: `${n} office(s) queued for ${JUDGE_PROMPT_VERSION} promotion judgment` });
@@ -837,7 +832,7 @@ async function main() {
       const pending = existsSync(`.audit-work/audit-queue/audit-${loc.id}.json`) || existsSync(`.audit-work/audit-out/audit-${loc.id}.json`);
       if (pending) continue;
       const unit = buildUnit(loc, profById.get(loc.jurisdiction_profile_id));
-      enqueueUnit(unit);
+      if (!enqueueUnit(unit).queued) continue;
       auditPending++;
       emit({ stage: 'ai_audit_unit_sent', address: `${loc.name}, ${loc.state}`, ok: true, detail: `queued ${(loc.offices || []).length} office(s) for SWE-2.1 review` });
       total++;

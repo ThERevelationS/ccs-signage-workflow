@@ -250,6 +250,46 @@ export function judgeUnitId(officeId, promptTag = JUDGE_PROMPT_TAG) {
   return `judge-${promptTag}-${String(officeId).replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 60)}`;
 }
 
+// Replies identify roles, not candidate hashes. Prefer the newest pending
+// evidence per role in each unit; other versions remain pending for later.
+export function judgePendingGroups(candidates, verdicts) {
+  const offices = new Map();
+  const pending = [...candidates].filter(([key]) => !verdicts.has(key));
+  pending.sort(([, a], [, b]) => Number(b.retro === true) - Number(a.retro === true)
+    || String(b.at || '').localeCompare(String(a.at || '')));
+  for (const [, c] of pending) {
+    const group = offices.get(c.office_id) || {
+      meta: { locality_id: c.locality_id, jurisdiction: c.jurisdiction, office_name: c.office_name, retro: false },
+      roles: new Map(),
+    };
+    if (!group.roles.has(c.role)) {
+      group.roles.set(c.role, c);
+      if (c.retro === true) group.meta.retro = true;
+    }
+    offices.set(c.office_id, group);
+  }
+  return offices;
+}
+
+export function matchJudgeResults(meta, results, verdicts) {
+  const matches = [], seen = new Set();
+  const roles = Array.isArray(meta.roles) ? meta.roles : [];
+  let duplicate = 0, invalid = 0;
+  for (const result of results) {
+    const entries = roles.filter((r) => r?.role === result?.role);
+    const entry = entries[0];
+    if (!meta.office_id || entries.length !== 1 || !entry?.cand_hash || !['yes', 'no', 'unclear'].includes(result.verdict)) {
+      invalid++;
+      continue;
+    }
+    const key = vkey(meta.office_id, result.role, entry.cand_hash);
+    if (seen.has(key) || verdicts.has(key)) { duplicate++; continue; }
+    seen.add(key);
+    matches.push({ key, result, entry });
+  }
+  return { matches, duplicate, invalid };
+}
+
 // Static judge prompt parts — defined once so the legacy per-unit prompt and
 // the batch-hoisted SHARED INSTRUCTIONS can never drift apart. The batch
 // wrapper hoists `instructions` when every unit in a batch carries the same
@@ -330,7 +370,7 @@ export function appendVerdict(officeId, localityId, officeName, role, v, entry, 
     guard: guarded.guard || null,
     guard_reason: guarded.guard_reason || null,
   };
-  try { appendFileSync(VERDICTS_FILE, JSON.stringify(row) + '\n'); } catch {}
+  appendFileSync(VERDICTS_FILE, JSON.stringify(row) + '\n');
   return row;
 }
 

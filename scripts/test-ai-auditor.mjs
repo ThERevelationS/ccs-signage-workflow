@@ -4,10 +4,14 @@
 // over the real claim→prompt→out-file→consume cycle (fake session object,
 // no devin.exe spawned).
 import { spawnSync } from 'node:child_process';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { decideAction, isStrictEraVerified, actionAlreadyApplied, overlayPendingLocality, STRICT_VERIFY_ERA_AT } from './permitting-ai-auditor.mjs';
 import { boostTargets, boostClassFor, spliceBoosts, BOOST_CLASS } from './lib/research-boost.mjs';
 import { cullPlan } from './lib/ai-sessions.mjs';
 import { queueLaneRank, adjudicationSessionCap, adjudicationReservedSessions } from './lib/devin-llm.mjs';
+import { judgePendingGroups, matchJudgeResults, vkey } from './lib/promote-judge.mjs';
 
 let pass = 0, fail = 0;
 const ok = (cond, name) => { if (cond) { pass++; console.log(`  ok  ${name}`); } else { fail++; console.log(`  FAIL ${name}`); } };
@@ -129,12 +133,33 @@ ok(cp.resCuts === 3 && cp.extCuts === 2 && cp.audCuts === 0, 'extractor sessions
 cp = cullPlan({ deficitBytes: 4.0 * GB, researchers: 4, extractSessions: 2, auditSessions: 3, avgResRssBytes: 0.5 * GB, avgDevinRssBytes: 0.4 * GB });
 ok(cp.resCuts === 4 && cp.extCuts === 2 && cp.audCuts >= 1 && cp.audCuts <= 3, 'auditor sessions are the LAST to be culled');
 
+{
+  const old = { office_id: 'office', role: 'zoning', cand_hash: 'old', at: '2026-12-01' };
+  const fresh = { ...old, cand_hash: 'new', at: '2026-12-02' };
+  const building = { ...fresh, role: 'building' };
+  const key = (r) => vkey(r.office_id, r.role, r.cand_hash);
+  const candidates = new Map([old, fresh, building].map((r) => [key(r), r]));
+  const groups = judgePendingGroups(candidates, new Map());
+  const roles = [...groups.get('office').roles.values()];
+  ok(roles.length === 2 && roles[0] === fresh, 'one evidence version per role, newest first');
+  const verdicts = new Map([[key(fresh), true]]);
+  ok(judgePendingGroups(candidates, verdicts).get('office').roles.get('zoning') === old, 'other evidence remains eligible after the first verdict');
+  const good = { role: 'zoning', verdict: 'yes' };
+  const result = matchJudgeResults({ office_id: 'office', roles }, [good, good, { ...good, role: 'other' }, { role: 'building' }], new Map());
+  ok(result.matches[0]?.entry === fresh && result.matches.length === 1 && result.duplicate === 1 && result.invalid === 2, 'only the valid, unique, attached reply is written');
+  ok(matchJudgeResults({ office_id: 'office', roles }, [good], verdicts).duplicate === 1, 'already-recorded reply is counted as a duplicate');
+  ok(matchJudgeResults({ office_id: 'office', roles: [old, fresh] }, [good], new Map()).invalid === 1, 'legacy ambiguous reply cannot attach to the wrong evidence');
+}
+
 console.log('mocked ACP batch loop (subprocess, real claim/out files):');
 // devin-llm binds its queue dir at module load — run in a clean subprocess
 // with DEVIN_LLM_QUEUE set, driving runBatch() with a fake session object.
+const cwd = mkdtempSync(join(tmpdir(), 'permitting-mock-acp-'));
+const llmUrl = new URL('./lib/devin-llm.mjs', import.meta.url).href;
 const r = spawnSync(process.execPath, ['--input-type=module', '-e', `
-  import { writeFileSync, mkdirSync, existsSync, rmSync, readdirSync } from 'node:fs';
-  const llm = await import('file:///D:/DevinProjects/ccs-server/scripts/lib/devin-llm.mjs');
+  import { spawnSync } from 'node:child_process';
+  import { writeFileSync, readFileSync, existsSync, rmSync } from 'node:fs';
+  const llm = await import(${JSON.stringify(llmUrl)});
   const out = {};
   // Happy path: fake worker answers all 3 units.
   llm.enqueueUnit({ id: 'm1', prompt: 'p1', schema: {}, meta: { jurisdiction: 'A' } });
@@ -145,12 +170,16 @@ const r = spawnSync(process.execPath, ['--input-type=module', '-e', `
       { id: 'm1', output: { findings: [] } },
       { id: 'm2', output: { findings: [{ type: 'other' }] } },
       { id: 'm3', output: { error: 'none' } },
+      { id: 'm1', output: { overwritten: true } },
     ] }), stopReason: 'end_turn' }; } };
   const res1 = await llm.runBatch(fake);
   out.produced = res1.produced;
   out.queueEmpty = llm.queueDepth() === 0;
   out.outFiles = ['m1','m2','m3'].every((id) => existsSync('.audit-work/test-mockacp-out/' + id + '.json'));
   out.metaRides = llm.outputFor('m1')?.meta?.jurisdiction === 'A';
+  out.firstOutputPreserved = Array.isArray(llm.outputFor('m1')?.output?.findings);
+  const archive = readFileSync('.audit-work/devin-llm-archive/mock-sess.jsonl', 'utf8').trim().split('\\n').map(JSON.parse);
+  out.archived = archive.filter((r) => r.kind === 'output').length === 3 && archive.at(-1).kind === 'batch_done';
   out.sessionTracked = llm.sessionFor('m2') === -1; // fake worker isn't in the pool — claims use idx -1
   // Failure path: a cancelled prompt must UNCLAIM the units back to the queue.
   llm.enqueueUnit({ id: 'm4', prompt: 'p4', schema: {} });
@@ -182,22 +211,32 @@ const r = spawnSync(process.execPath, ['--input-type=module', '-e', `
   const slowRun = llm.runBatch(slow);
   await new Promise((resolve) => setTimeout(resolve, 25));
   out.marksBusySynchronously = slow.busy === true;
+  const producer = spawnSync(process.execPath, ['--input-type=module', '-e', ${JSON.stringify(`await import(${JSON.stringify(llmUrl)})`)}]);
+  out.producerLeavesClaim = producer.status === 0 && llm.queueDepth() === 0;
   const overlap = await llm.runBatch(slow);
   out.overlapRejected = overlap.lane === 'busy' && overlap.spawned === false;
   releaseSlow();
   await slowRun;
+  writeFileSync('.audit-work/test-mockacp-queue/orphan.json.claim-0', '{}');
+  writeFileSync('.audit-work/test-mockacp-queue/m5.json.claim-1', '{}');
+  llm.recoverQueueClaims();
+  out.recovered = existsSync('.audit-work/test-mockacp-queue/orphan.json') && !existsSync('.audit-work/test-mockacp-queue/m5.json');
   for (const id of ['m1','m2','m3','m4','m5','judge-j1','judge-j2','adjudicate-a1']) llm.clearUnit(id);
   rmSync('.audit-work/test-mockacp-queue', { recursive: true, force: true });
   rmSync('.audit-work/test-mockacp-out', { recursive: true, force: true });
   console.log('MOCKRES:' + JSON.stringify(out));
-`], { env: { ...process.env, DEVIN_LLM_QUEUE: 'test-mockacp' }, encoding: 'utf8', cwd: process.cwd(), timeout: 60000 });
+`], { env: { ...process.env, DEVIN_LLM_QUEUE: 'test-mockacp', CCS_FLEET_SESSIONS_DIR: join(cwd, 'sessions') }, encoding: 'utf8', cwd, timeout: 60000 });
+rmSync(cwd, { recursive: true, force: true });
 const line = (r.stdout || '').trim().split('\n').find((l) => l.startsWith('MOCKRES:'));
 const mr = line ? JSON.parse(line.slice(8)) : {};
 ok(mr.produced === 3 && mr.outFiles && mr.queueEmpty, 'all 3 mocked answers land as out-files and leave the queue');
 ok(mr.metaRides === true, 'unit meta rides inside the out-file for the consumer');
+ok(mr.firstOutputPreserved && mr.archived, 'repeated unit reply does not overwrite the first result, and batch outputs reach the archive');
 ok(mr.failProduced === 0 && mr.unclaimed === true, 'a cancelled prompt unclaims the unit back to the queue (never lost)');
 ok(mr.judgeProduced === 2 && mr.judgeLaneOnly === true && mr.adjudicateRemains === true, 'judge units batch together lane-isolated while adjudication stays queued');
 ok(mr.marksBusySynchronously === true && mr.overlapRejected === true, 'runBatch serialises one ACP session before the first await');
+ok(mr.producerLeavesClaim === true, 'an independent producer importing the queue cannot requeue an active claim');
+ok(mr.recovered === true, 'explicit consumer recovery requeues an orphan but never replays an existing output');
 if (!line) console.log('   (mock subprocess output:', (r.stdout || '').slice(-300), (r.stderr || '').slice(-300), ')');
 else if (!(mr.judgeProduced === 2 && mr.judgeLaneOnly === true && mr.adjudicateRemains === true)) console.log('   (mock lane detail:', JSON.stringify(mr), ')');
 
