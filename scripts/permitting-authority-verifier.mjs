@@ -34,6 +34,7 @@ import { ohioCertifiedDept, kyElectricalRoster } from './lib/rosters/certified-d
 import { paceCall, reportCallCost } from './lib/read-ledger.mjs';
 import { waitWhilePaused, heartbeat } from './lib/server-control.mjs';
 import { buildIdentityIndex, withUnionResearch } from './lib/profile-identity.mjs';
+import { sourcePageIdentityVerdict } from './lib/office-research.mjs';
 import { readCooldowns, tierExhausted, tiersDone, RESEARCH_GEN, claim, releaseClaim } from './lib/research-claims.mjs';
 import { cleanOfficeName, isGenericOfficeName, isNonPermitOfficeName, isPlaceholderOffice, isConcatenatedOfficeName, isSeedTemplateOfficeName } from './lib/office-name-clean.mjs';
 import { appendCandidates, verdictMap, pendingCandidates, candHash, vkey, resolveJudged } from './lib/promote-judge.mjs';
@@ -122,6 +123,7 @@ const REVIEW_ATTEMPTS = 20; // strikes before an office is held — and even the
 const ATTEMPT_SPACING_MS = 1 * 3600e3;
 const GAP_CATEGORY = {
   no_official_source: 'unofficial_source',
+  wrong_jurisdiction_source: 'wrong_jurisdiction_source',
   no_responsibility_quote: 'no_quote',
   quote_off_topic: 'no_quote',
   county_not_unincorporated: 'county_scope',
@@ -634,15 +636,17 @@ async function pass(onlyNames = null) {
                 // so document liveness is the correct residual check.
                 if (/pdf|octet-stream/i.test(ct) || /\.pdf([?#]|$)/i.test(url)) verdict = 'live';
                 else {
-                  const text = pageText(await resp.text());
-                  if (text.includes(comparableText(quote).slice(0, 60))) verdict = 'live';
+                  const html = await resp.text();
+                  const sourceIdentity = { name: loc.name, type: loc.jurisdiction_type || profile.type };
+                  if (sourcePageIdentityVerdict(html, sourceIdentity, { brandingOnly: true }) === 'mismatch') verdict = 'wrong_jurisdiction_source';
+                  else if (pageText(html).includes(comparableText(quote).slice(0, 60))) verdict = 'live';
                 }
               }
             } catch {}
             checked.set(url, verdict);
           }
           if (checked.get(url) === 'live') stillProven.push(r);
-          else trimmed.push(`${r}:stale_source`);
+          else trimmed.push(`${r}:${checked.get(url) === 'wrong_jurisdiction_source' ? 'wrong_jurisdiction_source' : 'stale_source'}`);
         }
         proven.length = 0; proven.push(...stillProven);
       }

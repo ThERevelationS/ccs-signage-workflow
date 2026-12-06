@@ -196,8 +196,8 @@ async function research(row, profile, profiles, opts = {}) {
   const { site, countyFallback, roster } = await discoverSite({
     name,
     state: row.state,
-    type: row.jurisdiction_type,
-    county: row.parent_county_name,
+    type: row.jurisdiction_type || profile?.type,
+    county: row.parent_county_name || profile?.parent_county?.name,
     profile,
     profiles,
     findCountyProfile: (county, state) => findCountyProfile(profiles, county, state),
@@ -235,7 +235,13 @@ async function research(row, profile, profiles, opts = {}) {
   // city sites hide behind /government indexes a link-layer deeper than the
   // 9-page default reaches.
   const deep = opts.deep ?? (Number(row.demand_weight || 0) >= 10 || /city/i.test(String(row.jurisdiction_type || '')));
-  const crawl = await crawlSite(site, { maxPages: opts.maxPages || (deep ? 15 : 9), deep, proofTarget: opts.proofTarget || null });
+  const identity = countyFallback
+    ? { name: row.parent_county_name, county: row.parent_county_name, state: row.state, type: 'county' }
+    : {
+      name: row.jurisdiction_name, type: row.jurisdiction_type || profile?.type, state: row.state, county: row.parent_county_name || profile?.parent_county?.name,
+      manual: site === profile?._manual_website_url || site === profile?._manual_permitting_url,
+    };
+  const crawl = await crawlSite(site, { maxPages: opts.maxPages || (deep ? 15 : 9), deep, proofTarget: opts.proofTarget || null, identity });
   if (!crawl) { emit({ stage: 'office_res_review', address: label, ok: false, detail: `site unreachable: ${site}` }); return { result: 'no_site', added: 0 }; }
   const crawledPages = [...(crawl.pages || [])];
   emit({ stage: 'office_res_step', address: label, step: true, detail: `crawled ${crawl.crawled} page(s) · ${crawl.pdf.length} permit PDF(s)` });
@@ -257,7 +263,7 @@ async function research(row, profile, profiles, opts = {}) {
     const cprof = findCountyProfile(profiles, cname, row.state);
     const csite = cprof?.website_url || cprof?._manual_website_url || cprof?.permitting_url;
     if (csite && csite !== site) {
-      const ccrawl = await crawlSite(csite, { proofTarget: opts.proofTarget || null });
+      const ccrawl = await crawlSite(csite, { proofTarget: opts.proofTarget || null, identity: { name: cname, county: cname, type: 'county', state: row.state } });
       if (ccrawl) {
         const countyPages = [...ccrawl.pages, ...await pdfPages(ccrawl.pdf)];
         crawledPages.push(...countyPages);
@@ -452,7 +458,7 @@ const VERIFY_FIRST = '.audit-work/verify-first.jsonl';
 export const REVIEW_ATTEMPTS = 20; // strikes before an office needs a person (AND all tiers tried)
 // Every non-terminal gap reason is chaseable; non_permit_body is a correct
 // rejection, never a research target.
-export const RESEARCHABLE_REASONS = new Set(['no_research', 'no_quote', 'no_role_match', 'unofficial_source', 'county_scope', 'other']);
+export const RESEARCHABLE_REASONS = new Set(['no_research', 'no_quote', 'no_role_match', 'unofficial_source', 'wrong_jurisdiction_source', 'county_scope', 'other']);
 const TIER_LABEL = { 1: 'Crawling', 2: 'Deep crawl of', 3: 'County & regional search for', 4: 'Trying alternate official sites for' };
 // County-provider verification is the highest-value NORMAL target because one
 // verified county office can cascade downstream — but the explicit audit boost
@@ -578,7 +584,8 @@ async function countyRegionalResearch(row, profile, profiles, wanted, t, proofTa
   const roles = [];
   const t3Pages = [];
   for (const s of sites.slice(0, 4)) {
-    const crawl = await crawlSite(s.url, { maxPages: s.kind === 'county' ? 15 : 8, deep: s.kind === 'county', proofTarget }).catch(() => null);
+    const identity = s.kind === 'county' ? { name: county, county, type: 'county', state: row.state } : null;
+    const crawl = await crawlSite(s.url, { maxPages: s.kind === 'county' ? 15 : 8, deep: s.kind === 'county', proofTarget, identity }).catch(() => null);
     if (!crawl) continue;
     const pages = [...crawl.pages, ...await pdfPages(crawl.pdf)];
     t3Pages.push(...pages);
@@ -626,14 +633,15 @@ async function altSiteResearch(row, profile, profiles, wanted, proofTarget = nul
   for (const g of domainGuesses(row.jurisdiction_name, row.state, row.jurisdiction_type, row.parent_county_name)) add(g);
   const roles = [];
   for (const [h, u] of [...candidates].slice(0, 3)) {
-    const crawl = await crawlSite(u, { maxPages: 8, proofTarget }).catch(() => null);
+    const identity = { name: row.jurisdiction_name, type: row.jurisdiction_type || profile.type, county: row.parent_county_name, state: row.state };
+    const crawl = await crawlSite(u, { maxPages: 8, proofTarget, identity }).catch(() => null);
     if (!crawl) continue;
     // Content-level identity check on the crawled pages themselves — T4
     // candidates are the highest-risk adoption channel (guessed/shared
     // domains), so extraction never runs on a site that contradicts the
     // jurisdiction's identity.
     const crawlText = (crawl.pages || []).slice(0, 4).map((p) => p.text || '').join(' ').slice(0, 20000);
-    if (siteJurisdictionVerdict(crawlText, { name: row.jurisdiction_name, type: row.jurisdiction_type, county: row.parent_county_name, state: row.state }) === 'mismatch') {
+    if (siteJurisdictionVerdict(crawlText, identity) === 'mismatch') {
       emit({ stage: 'office_res_review', address: label, ok: false, detail: `T4 ${h} — rejected: site content contradicts ${row.jurisdiction_name} identity` });
       continue;
     }
@@ -650,7 +658,7 @@ async function altSiteResearch(row, profile, profiles, wanted, proofTarget = nul
 // fetched official-domain pages to the ai-extractor queue: the model hunts
 // verbatim proof sentences the regex pass missed. One pending unit per
 // locality; unchanged page sets aren't re-sent.
-const AI_FEED_REASONS = new Set(['no_quote', 'no_role_match', 'no_research', 'exists_unproven', 'provider_resolution', 'judge_unclear', 'needs_recheck', 'review_recycle']);
+const AI_FEED_REASONS = new Set(['no_quote', 'no_role_match', 'no_research', 'wrong_jurisdiction_source', 'exists_unproven', 'provider_resolution', 'judge_unclear', 'needs_recheck', 'review_recycle']);
 const SENT_DIR = '.audit-work/extract-sent';
 const EXTRACT_PROMPT_VERSION = 2;
 const EXTRACT_ANSWER_RULES = 'Return up to two strongest candidates per missing role; omit the role when no source proves it. Return {role, office_name, phone, email, address, quote, source_url}. The quote must be a verbatim responsibility sentence (or explicit named official/title attestation) for this jurisdiction and role, with the actual institutional name or official title in the same passage. Include the adjacent heading if needed. Copy office_name from that passage; do not echo seeded names, use a person alone, or invent a provider. Ignore navigation, fees, meeting times, and forms that do not say who does the work.';

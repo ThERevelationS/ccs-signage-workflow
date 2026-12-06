@@ -84,6 +84,11 @@ The three pipeline fixes (seed-template rename path, write-boundary role sanitat
 - `ai_judge_answered` now requires a recorded verdict. Duplicate, invalid, and empty replies appear under `ai_judge_result_skipped` instead. The 10-second feeder also honors global and guard pauses. Archive appends previously failed silently because `appendFileSync` was not imported; the mock now verifies each output and the batch summary reach the archive.
 - Saved ledgers showed no pending judge candidates or queued judge files at inspection time. No live ACP calls were made; duplicate-credit savings and archive write-through on the running fleet still need verification after approval.
 
+### Source identity follow-up — local code only, fleet still paused
+- The OH mirror listed the same `troyohio.gov` site for Troy (city, Miami County) and Troy (village, Geauga County). The old identity check only distinguished city branding from townships and could return `confirmed` on an incidental mention of the expected county before checking the entity type. Neither a `.gov` domain nor a verbatim quote proves the page belongs to the intended locality.
+- Local discovery and crawler adoption now reject contradictory same-name city/village/township branding; identity-bound crawls also drop off-site redirects from their internal HTML frontier. Manual URLs still bypass the broader county heuristic, but not contradictory page branding. County and regional referrals remain separate from local identity checks. The verifier uses its existing HTML re-fetch to reject contradictory page branding before submitting a judge candidate or promoting a role.
+- Offline replay using mirror identities and a `City of Troy` fixture blocks the Geauga village and does not block the Miami city. A public read of the live `.gov` page returned HTTP 403 from this environment, so the guard was not tested on live page content. Missing/ambiguous HTML branding and unbound PDFs are not resolved by this check, and existing approved records and URLs were not changed.
+
 ## WS-E2 — Throughput (more verified offices per hour)
 
 - [ ] `E2-01` **[HIGH]** Verification-rate recovery check post meta-fix (paired with E1-02 — same measurement, throughput lens). Baseline before incident: ~96/hr. During incident: 4/hr.

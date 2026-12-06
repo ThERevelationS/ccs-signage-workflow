@@ -361,15 +361,18 @@ export function extract(pages, wanted = null, opts = {}) {
 // `deep` = metro/high-demand mode: wider generic fallback + breadth-first
 // second-level harvest — department links on metros hide behind /government
 // index pages, one link-layer deeper than village sites.
-export async function crawlSite(site, { maxPages = 9, pageSleep = 300, roleKey = null, deep = false, proofTarget = null } = {}) {
+export async function crawlSite(site, { maxPages = 9, pageSleep = 300, roleKey = null, deep = false, proofTarget = null, identity = null } = {}) {
   const home = await fetchText(site);
   if (!home) return null;
+  const mismatched = (html, brandingOnly = false) => identity
+    && sourcePageIdentityVerdict(html, identity, { brandingOnly }) === 'mismatch';
+  if (mismatched(home.html, identity?.manual)) return null;
   const host = new URL(home.url).host;
   const linkPairs = pageLinkPairs(home.html, home.url);
   const allLinks = linkPairs.map((l) => l.url);
   const internal = (u) => sameSite(u, host);
   const pdf = pdfEvidence(linkPairs, { proofTarget });
-  const sm = await sitemapUrls(`https://${host}`).catch(() => []);
+  const sm = (await sitemapUrls(`https://${host}`).catch(() => [])).filter((url) => !identity || internal(url));
   // Keyword match against URL *and* anchor text — "Zoning" → /page?id=12.
   const kwHit = (l) => PAGE_KEY.test(l.url) || (l.text && PAGE_KEY.test(l.text)) || (l.text && DIR_KEY.test(l.text));
   const deepHit = (l) => DEEP_KEY.test(l.url) || (l.text && DEEP_KEY.test(l.text));
@@ -401,7 +404,8 @@ export async function crawlSite(site, { maxPages = 9, pageSleep = 300, roleKey =
   // batch, not per page, so throughput ~3×'s while host pressure stays sane.
   for (let cursor = 0; cursor < urls.length && pages.length <= maxPages; cursor += 3) {
     const batch = urls.slice(cursor, cursor + 3);
-    const got = await Promise.all(batch.map((u) => fetchText(u, 12000).catch(() => null)));
+    const got = (await Promise.all(batch.map((u) => fetchText(u, 12000).catch(() => null))))
+      .filter((p) => p && (!identity || (internal(p.url) && !mismatched(p.html, true))));
     for (const p of got) {
       if (p) pages.push({ url: p.url, text: stripHtml(p.html), mailto: mailtoLinks(p.html), tel: telLinks(p.html) });
     }
@@ -425,7 +429,7 @@ export async function crawlSite(site, { maxPages = 9, pageSleep = 300, roleKey =
     }
     await sleep(pageSleep);
   }
-  if (deep) await crawlTier2Extras(home, host, internal, seen, pages, pdf, maxPages, pageSleep, proofTarget);
+  if (deep) await crawlTier2Extras(home, host, internal, seen, pages, pdf, maxPages, pageSleep, proofTarget, identity ? mismatched : null);
   // MP-3.2 — HTML application-form links (PDFs land separately via `pdf`).
   const forms = linkPairs
     .filter((l) => internal(l.url) && !/\.pdf(\?|$)/i.test(l.url) && (FORM_LINK_RE.test(l.url) || (l.text && FORM_LINK_RE.test(l.text))))
@@ -438,12 +442,12 @@ export async function crawlSite(site, { maxPages = 9, pageSleep = 300, roleKey =
 // text behind search) and the municipality's official code host when the
 // homepage links one (amlegal/municode/ecode360 & friends).
 const CODE_HOST = /codelibrary\.amlegal|library\.municode|ecode360|codepublishing|sterlingcodifiers|generalcode|qcode\.us|americanlegal|conwaygreene|municipalcode|library\.qcode|rwbaird|elaws\.us|legalstrain|govcode/i;
-async function crawlTier2Extras(home, host, internal, seen, pages, pdf, maxPages, pageSleep, proofTarget = null) {
+async function crawlTier2Extras(home, host, internal, seen, pages, pdf, maxPages, pageSleep, proofTarget = null, mismatched = null) {
   const origin = `https://${host}`;
   const queries = proofTarget?.searchQueries?.length ? [...new Set([...proofTarget.searchQueries.slice(0, 3), 'zoning', 'permit'])].slice(0, 5) : ['zoning', 'permit', 'sign'];
   for (const q of queries) {
     const sp = await fetchText(`${origin}/?s=${encodeURIComponent(q)}`, 10000).catch(() => null);
-    if (!sp) continue;
+    if (!sp || (mismatched && (!internal(sp.url) || mismatched(sp.html, true)))) continue;
     pages.push({ url: sp.url, title: `site search: ${q}`, text: stripHtml(sp.html), mailto: mailtoLinks(sp.html), tel: telLinks(sp.html) });
     for (const l of pageLinkPairs(sp.html, sp.url)) {
       if (!internal(l.url) || seen.has(l.url.toLowerCase())) continue;
@@ -453,7 +457,7 @@ async function crawlTier2Extras(home, host, internal, seen, pages, pdf, maxPages
       seen.add(l.url.toLowerCase());
       if (/\.pdf(\?|$)/i.test(l.url)) { for (const pe of pdfEvidence([l], { proofTarget })) if (!pdf.some((x) => x.url === pe.url)) pdf.push(pe); continue; }
       const rp = await fetchText(l.url, 10000).catch(() => null);
-      if (rp) pages.push({ url: rp.url, title: clean(sBetween(rp.html, /<title[^>]*>([\s\S]*?)<\/title>/i)), text: stripHtml(rp.html), mailto: mailtoLinks(rp.html), tel: telLinks(rp.html) });
+      if (rp && (!mismatched || (internal(rp.url) && !mismatched(rp.html, true)))) pages.push({ url: rp.url, title: clean(sBetween(rp.html, /<title[^>]*>([\s\S]*?)<\/title>/i)), text: stripHtml(rp.html), mailto: mailtoLinks(rp.html), tel: telLinks(rp.html) });
       await sleep(pageSleep);
     }
     await sleep(pageSleep);
@@ -463,7 +467,7 @@ async function crawlTier2Extras(home, host, internal, seen, pages, pdf, maxPages
   const codeLink = pageLinkPairs(home.html, home.url).map((l) => l.url).find((u) => CODE_HOST.test(u));
   if (!codeLink) return;
   const cHome = await fetchText(codeLink, 12000).catch(() => null);
-  if (!cHome) return;
+  if (!cHome || mismatched?.(cHome.html, true)) return;
   pages.push({ url: cHome.url, title: `code: ${clean(sBetween(cHome.html, /<title[^>]*>([\s\S]*?)<\/title>/i))}`, text: stripHtml(cHome.html), mailto: [], tel: [] });
   const cHost = new URL(cHome.url).host;
   const cSeen = new Set();
@@ -476,7 +480,7 @@ async function crawlTier2Extras(home, host, internal, seen, pages, pdf, maxPages
     if (!PAGE_KEY.test(u) && !PAGE_KEY.test(l.text || '') && !DEEP_KEY.test(l.text || '')) continue;
     cSeen.add(u.toLowerCase());
     const rp = await fetchText(u, 10000).catch(() => null);
-    if (rp) {
+    if (rp && (!mismatched || (sameSite(rp.url, cHost) && !mismatched(rp.html, true)))) {
       if (/\.pdf(\?|$)/i.test(rp.url)) { for (const pe of pdfEvidence([rp.url], { proofTarget })) if (!pdf.some((x) => x.url === pe.url)) pdf.push(pe); }
       else pages.push({ url: rp.url, title: `code: ${clean(sBetween(rp.html, /<title[^>]*>([\s\S]*?)<\/title>/i))}`, text: stripHtml(rp.html), mailto: [], tel: [] });
     }
@@ -515,34 +519,45 @@ export function mergeRoles(existing, incoming) {
 // being possible, so the content is the last word.
 //   confirmed — the site's text references the jurisdiction's own county
 //   mismatch  — it brands itself as a different entity type ("City of X" when
-//               X is a township) or repeatedly references a different county
+//               X is a village/township) or repeatedly references a different county
 //               of the same state while never mentioning ours
 //   unclear   — no strong signal either way; small municipal sites rarely
 //               name their county, so unclear NEVER blocks adoption
 const OH_COUNTIES = 'adams allen ashland ashtabula athens auglaize belmont brown butler carroll champaign clark clermont clinton columbiana coshocton crawford cuyahoga darke defiance delaware erie fairfield fayette franklin fulton gallia geauga greene guernsey hamilton hancock hardin harrison henry highland hocking holmes huron jackson jefferson knox lake lawrence licking logan lorain lucas madison mahoning marion medina meigs mercer miami monroe montgomery morgan morrow muskingum noble ottawa paulding perry pickaway pike portage preble putnam richland ross sandusky scioto seneca shelby stark summit trumbull tuscarawas union vanwert vinton warren washington wayne williams wood wyandot'.split(' ');
 const KY_COUNTIES = 'adair allen anderson ballard barren bath bell boone bourbon boyd boyle bracken breathitt breckinridge bullitt butler caldwell calloway campbell carlisle carroll carter casey christian clark clay clinton crittenden cumberland daviess edmonson elliott estill fayette fleming floyd franklin fulton gallatin garrard grant graves grayson green greenup hancock hardin harlan harrison hart henderson henry hickman hopkins jackson jefferson jessamine johnson kenton knott knox larue laurel lawrence lee leslie letcher lewis lincoln livingston logan lyon mccracken mccreary mclean madison magoffin marion marshall martin mason meade menifee mercer metcalfe monroe montgomery morgan muhlenberg nelson nicholas ohio oldham owen owsley pendleton perry pike powell pulaski robertson rockcastle rowan russell scott shelby simpson spencer taylor todd trigg trimble union warren washington wayne webster whitley wolfe woodford'.split(' ');
 const rxEsc = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-export function siteJurisdictionVerdict(text, { name, type, county, state } = {}) {
+export function siteJurisdictionVerdict(text, { name, type, county, state } = {}, { brandingOnly = false } = {}) {
   const t = ` ${String(text || '').toLowerCase().replace(/\s+/g, ' ')} `;
-  if (t.length < 100) return 'unclear';
+  const base = String(name || '').toLowerCase().replace(/^(city|village|township|town|county)\s+of\s+/i, '').replace(/\s+(city|village|township|county)$/i, '').trim();
+  const expectedType = String(type || '').toLowerCase();
+  if (base.length >= 3 && /^(city|village|township)$/.test(expectedType)) {
+    const sourceTypes = new Set([...t.matchAll(new RegExp(`\\b(city|village|township) of ${rxEsc(base)}\\b|\\b${rxEsc(base)} (township)\\b`, 'g'))]
+      .map((m) => m[1] || m[2]));
+    // Explicit same-name branding is stronger than an incidental reference
+    // to our county. Mixed branding is ambiguous (e.g. a municipal history).
+    if (sourceTypes.size && !sourceTypes.has(expectedType)) return 'mismatch';
+  }
+  if (brandingOnly || t.length < 100) return 'unclear';
   const cn = String(county || '').toLowerCase().replace(/\s*county$/i, '').trim();
   const st = String(state || '').toUpperCase();
   const counties = st === 'KY' ? KY_COUNTIES : OH_COUNTIES;
   const countMentions = (c) => (t.match(new RegExp(`\\b${rxEsc(c)}\\s+county\\b`, 'g')) || []).length;
   const ownHits = cn ? countMentions(cn) : 0;
   if (ownHits > 0) return 'confirmed';
-  const base = String(name || '').toLowerCase().replace(/^(city|village|township|town)\s+of\s+/i, '').replace(/\s+(city|village|township|county)$/i, '').trim();
-  const isTwp = /township/.test(String(type || '').toLowerCase());
-  // "City of <base>" branding is decisive for a township — a township's own
-  // site never brands itself a city. County evidence is weighed too, but
-  // municipal pages mention neighboring counties often enough that one stray
-  // mention proves nothing; two or more is a pattern.
-  if (isTwp && base.length >= 3 && new RegExp(`\\bcity of ${rxEsc(base)}\\b`).test(t)) return 'mismatch';
   if (cn) {
     const otherStrong = counties.filter((c) => c !== cn && countMentions(c) >= 2);
     if (otherStrong.length) return 'mismatch';
   }
   return 'unclear';
+}
+
+export function sourcePageIdentityVerdict(html, identity, { brandingOnly = false } = {}) {
+  // A referral or service-area mention in body text is not publisher branding.
+  const headings = [...String(html || '').slice(0, 32000).matchAll(/<(title|h1|header)\b[^>]*>([\s\S]*?)<\/\1>/gi)]
+    .map((m) => stripHtml(m[2])).join(' ');
+  const branded = siteJurisdictionVerdict(headings, identity, { brandingOnly: true });
+  if (branded === 'mismatch' || brandingOnly) return branded;
+  return siteJurisdictionVerdict(stripHtml(html).slice(0, 20000), identity);
 }
 
 // Full site discovery for a queue row + its profile — the researcher's exact
@@ -615,15 +630,15 @@ export async function discoverSite({ name, state, type, county, profile, profile
     roster = r[String(type || 'city').toLowerCase()] || r.city || null;
   }
   // Content-level identity verification — the last word before adoption.
-  // Manual fields are human curation (never second-guessed); every other
-  // channel must not contradict the jurisdiction's own identity. A mismatch
-  // drops the candidate so the county fallback below engages instead of a
+  // Even stored/manual URLs can point at a same-name sibling or redirect.
+  // A mismatch drops the candidate so the county fallback below engages instead of a
   // wrong municipality's site being crawled. Cost is one homepage fetch per
   // discovery, against the whole crawl it gates.
-  if (site && site !== profile?._manual_website_url && site !== profile?._manual_permitting_url) {
+  if (site) {
     const probe = await fetchText(site, 10000).catch(() => null);
     if (probe) {
-      const verdict = siteJurisdictionVerdict(stripHtml(probe.html).slice(0, 20000), { name, type, county, state });
+      const manual = site === profile?._manual_website_url || site === profile?._manual_permitting_url;
+      const verdict = sourcePageIdentityVerdict(probe.html, { name, type, county, state }, { brandingOnly: manual });
       if (verdict === 'mismatch') site = null;
     }
   }
