@@ -3,6 +3,7 @@ import { AlertTriangle, Check, MoreHorizontal } from "lucide-react";
 import { BuilderBridgeContext } from "./builderBridge";
 import { frameStatus, runBack, runDone, visibleMenuItems } from "./builderFrameModel";
 import { useEstimatorMode } from "./useEstimatorMode";
+import ExplainBuilderNumber from "./ai/ExplainBuilderNumber";
 import { getModuleLabel } from "@/components/estimator/moduleRegistry";
 import { money } from "@/components/estimator/aioPricing";
 import {
@@ -25,7 +26,7 @@ const STATUS_TEXT = { saving: "Saving…", error: "Save issue", saved: "Saved", 
 // product name render — the other 7 builders keep working untouched.
 export default function BuilderFrame({ line, onClose }) {
   const ctx = useContext(BuilderBridgeContext);
-  const { isPro } = useEstimatorMode();
+  const { isPro, isGuided } = useEstimatorMode();
   const [doneError, setDoneError] = useState("");
   const actions = ctx?.actions || null;
 
@@ -101,6 +102,8 @@ export default function BuilderFrame({ line, onClose }) {
       {doneError && (
         <div role="alert" className="mt-1 text-[10px] font-semibold text-red-700">{doneError}</div>
       )}
+      {isGuided && actions?.costBreakdown && <ExplainBuilderNumber moduleKey={line.module_key}
+        total={actions.total} totalLabel={actions.totalLabel} rows={actions.costBreakdown} />}
     </div>
   );
 }
