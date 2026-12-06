@@ -54,6 +54,7 @@ import { preflightBuilderSourceMutation, updateBuilderSourceProject } from "@/co
 import { ensureIdempotentEntityCreate, newCreationRequestKey } from "@/components/estimator/idempotentEntityCreate";
 import ModuleActionBar from "@/components/estimator/moduleShared/ModuleActionBar";
 import { useBuilderBridge } from "@/components/estimator/experience/builderBridge";
+import { builderCostBreakdown } from "@/components/estimator/experience/builderCostBreakdown";
 import JobDraftReview from "@/components/estimator/experience/ai/JobDraftReview";
 import { useEstimatorMode } from "@/components/estimator/experience/useEstimatorMode";
 import ModuleTemplateDialog from "@/components/estimator/moduleShared/ModuleTemplateDialog";
@@ -783,6 +784,17 @@ function ChannelLetterEstimator({ embedded = false, embeddedProjectId, embeddedE
     saving: isSaving,
     saveError,
     total: Number.isFinite(recalculated?.total_cost) ? recalculated.total_cost : null,
+    costBreakdown: Object.keys(settings).length && !pricingBlocked && !pricing.held
+      ? builderCostBreakdown(recalculated.total_cost, [
+        { category: "letters", label: "Letters", amount: recalculated.total_letters_cost },
+        { category: "labor", label: "Flat-rate install labor", amount: recalculated.labor_cost_in_subtotal },
+        { category: "materials", label: "Install materials", amount: recalculated.total_materials_cost },
+        { category: "supplies", label: "Install supplies", amount: recalculated.total_supplies_cost },
+        { category: "equipment", label: "Install equipment", amount: recalculated.total_equipment_cost },
+        { category: "personnel", label: "Install crew", amount: recalculated.total_personnel_cost },
+        { category: "travel", label: "Travel", amount: recalculated.total_travel_cost },
+        { category: "markup", label: "Builder markup", amount: recalculated.markup_amount },
+      ]) : null,
     totalLabel: "Builder cost",
     issueCount: pricingIssues.length,
     lastSavedAt: project?.updated_date || "",
