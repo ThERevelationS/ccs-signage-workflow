@@ -25,6 +25,7 @@ import ModuleTemplateDialog from "@/components/estimator/moduleShared/ModuleTemp
 import { saveModuleProjectCopy } from "@/components/estimator/moduleShared/moduleProjectActions";
 import { staffEntities } from "@/components/staff/staffEntities";
 import { useBuilderBridge } from "@/components/estimator/experience/builderBridge";
+import { builderCostBreakdown } from "@/components/estimator/experience/builderCostBreakdown";
 import JobDraftReview from "@/components/estimator/experience/ai/JobDraftReview";
 import { canApplyMetalDraft } from "@/components/estimator/experience/ai/adapters/metal";
 import { useEstimatorMode } from "@/components/estimator/experience/useEstimatorMode";
@@ -1270,6 +1271,13 @@ function MetalEstimator({ embedded = false, embeddedProjectId = null, embeddedEs
     saving: isSaving,
     saveError,
     total: Number.isFinite(grandTotal) ? grandTotal : null,
+    costBreakdown: !pricingBlocked && !pricingUnavailable ? builderCostBreakdown(grandTotal, [
+      { category: "materials", label: "Materials", amount: totalMaterialsCost },
+      { category: "supplies", label: "Supplies", amount: totalSuppliesCost },
+      { category: "fabrication", label: "Fabrication labor", amount: totalFabricationCost },
+      { category: "welding", label: "Welding labor", amount: totalWeldingCost },
+      { category: "finishing", label: "Finishing labor", amount: totalFinishingCost },
+    ]) : null,
     totalLabel: "Builder cost",
     issueCount: allIssues.length,
     lastSavedAt: project?.updated_date || "",
