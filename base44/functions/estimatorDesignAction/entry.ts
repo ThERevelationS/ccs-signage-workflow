@@ -44,6 +44,7 @@ import { canonicalModuleKey, MODULE_KEYS, PERMITTING_MODULE } from "../../shared
 import { researchVendorPrices } from "../../shared/estimatorPriceResearch.ts";
 import { reviewEstimateScope } from "../../shared/estimateScopeReview.mjs";
 import { draftQuoteScope } from "../../shared/quoteScopeDraft.mjs";
+import { explainEstimateNumber } from "../../shared/estimateNumberExplanation.mjs";
 import {
   ESTIMATOR_AI_ACTIONS,
   getEstimatorAiActionDef,
@@ -616,10 +617,11 @@ const inputText = (input: any, key: string, max = 20000) => clean(input?.[key], 
 // Dispatch one generalized action — returns { result } or throws
 // Object.assign(new Error(msg), { status: 400, code: "invalid_input" }) for
 // input validation failures (caught by the runner, logged blocked_validation).
-async function handleGeneralized(llm: any, action: string, input: any, files: string[], useWeb: boolean) {
+async function handleGeneralized(llm: any, action: string, input: any, files: string[], useWeb: boolean, moduleKey: string | null) {
   if (action === "price_research") return researchVendorPrices(llm, input, useWeb);
   if (action === "estimate_review") return reviewEstimateScope(llm, input);
   if (action === "quote_scope_draft") return draftQuoteScope(llm, input);
+  if (action === "explain_estimate_number") return explainEstimateNumber(llm, moduleKey, input);
   const invalid = (msg: string) => Object.assign(new Error(msg), { status: 400, code: "invalid_input" });
 
   if (action === "module_draft") {
@@ -861,7 +863,7 @@ Deno.serve(async (req: Request) => {
     if (isEstimatorAiLegacyAction(def.action)) {
       result = await handleLegacy(base44, llm, { ...(body as any), action: def.action, module_key: canonical } as EstimatorDesignRequest);
     } else {
-      result = await handleGeneralized(llm, def.action, (body as any)?.input ?? {}, files, useWeb);
+      result = await handleGeneralized(llm, def.action, (body as any)?.input ?? {}, files, useWeb, canonical);
     }
     const out = summarize(result);
     await finalize({
