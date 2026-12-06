@@ -11,6 +11,7 @@ import { loadAllEntityRows } from "@/lib/loadAllEntityRows";
 import { updateBuilderSourceProject } from "@/components/estimator/builder/sourceProjectPersistence";
 import ModuleActionBar from "@/components/estimator/moduleShared/ModuleActionBar";
 import { useBuilderBridge } from "@/components/estimator/experience/builderBridge";
+import { builderCostBreakdown } from "@/components/estimator/experience/builderCostBreakdown";
 import JobDraftReview from "@/components/estimator/experience/ai/JobDraftReview";
 import { canApplyBrickStoneDraft } from "@/components/estimator/experience/ai/adapters/brickStone";
 import { useEstimatorMode } from "@/components/estimator/experience/useEstimatorMode";
@@ -132,6 +133,12 @@ function BrickStoneEstimator({ embedded = false, embeddedProjectId, embeddedEsti
     saving,
     saveError,
     total: totals?.total_cost ?? null,
+    costBreakdown: totals && !pricingBlocked && !totals.pricingUnavailable ? builderCostBreakdown(totals.total_cost, [
+      { category: "materials", label: "Masonry units", amount: totals.material_cost },
+      { category: "mortar", label: "Mortar", amount: totals.mortar_cost },
+      { category: "labor", label: "Labor", amount: totals.labor_cost },
+      { category: "markup", label: "Builder markup", amount: totals.markup_amount },
+    ]) : null,
     totalLabel: "Builder cost",
     issueCount: allIssues.length,
     lastSavedAt: project?.updated_date || "",
