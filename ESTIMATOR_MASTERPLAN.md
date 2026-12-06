@@ -895,7 +895,7 @@ Goal: make the estimator easy for anyone (Guided mode) while keeping full contro
 
 **X7 — Part requests**
 - [~] `X7-01` **[SANDBOX]** The product Part picker adds an unlinked one-off Part with a staff-entered unit cost (blank blocked; explicit zero allowed), quantity, category and optional supplier/details/HTTPS image URL. It uses the existing guarded `builder_manual_part_add` recovery path without creating an inventory record. Dedicated builders use `manual_addon`; Custom Product retains its `manual` ownership. Synthetic interrupted-add retry, mocked mobile Chromium and Vite build passed. Optional in-form price research and live persistence remain open; permanent inventory submission is separate (`wsx-x7-one-off-parts`).
-- [ ] `X7-02` **[OPEN]** `InventoryPartRequest` entity.
+- [~] `X7-02` **[SANDBOX SCHEMA]** `InventoryPartRequest` declares the four request states, requester, proposal, BuilderPart-compatible price evidence, optional estimate/Part origin, review decision, created inventory link, and request key. Direct CRUD uses backend-only RLS; no generic staff gateway or client access was added. Schema contract and Vite build passed. Runtime provisioning, RLS enforcement, and record round-trip remain unverified; X7-03 owns the session-authenticated workflow and retry handling (`wsx-x7-request-schema`).
 - [ ] `X7-03` **[OPEN]** `inventoryPartRequestAction` (submit/list/approve/reject/withdraw, duplicate hints).
 - [ ] `X7-04` **[OPEN]** Part row ⋯ → "Submit for permanent inventory" + Parts page request + My requests.
 - [ ] `X7-05` **[OPEN]** Master Inventory "Requests (n)" review tab.
