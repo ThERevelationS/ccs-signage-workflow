@@ -39,6 +39,7 @@ export function BuilderBridgeProvider({ children }) {
 // Standalone builder pages get bridged:false and render exactly as before.
 export function useBuilderBridge(spec) {
   const ctx = useContext(BuilderBridgeContext);
+  const register = ctx?.register;
   const fns = useRef({ save: null, done: null, back: null, menu: [] });
   fns.current.save = spec?.save || null;
   fns.current.done = spec?.done || null;
@@ -46,9 +47,10 @@ export function useBuilderBridge(spec) {
   fns.current.menu = spec?.menu || [];
 
   const menuKey = (spec?.menu || []).map((m) => `${m.id}|${m.label}|${m.proOnly ? 1 : 0}|${m.danger ? 1 : 0}`).join(";");
+  const breakdownKey = JSON.stringify(spec?.costBreakdown ?? null);
 
   useEffect(() => {
-    if (!ctx) return undefined;
+    if (!register) return undefined;
     const menu = (spec?.menu || []).map((m) => ({
       id: m.id,
       label: m.label,
@@ -56,7 +58,7 @@ export function useBuilderBridge(spec) {
       danger: !!m.danger,
       onSelect: () => fns.current.menu.find((x) => x.id === m.id)?.onSelect?.(),
     }));
-    ctx.register.set({
+    register.set({
       save: () => fns.current.save?.(),
       done: fns.current.done ? () => fns.current.done?.() : null,
       back: fns.current.back ? () => fns.current.back?.() : null,
@@ -64,6 +66,7 @@ export function useBuilderBridge(spec) {
       saveError: spec?.saveError || "",
       total: spec?.total ?? null,
       totalLabel: spec?.totalLabel || "Builder cost",
+      costBreakdown: JSON.parse(breakdownKey),
       issueCount: spec?.issueCount || 0,
       lastSavedAt: spec?.lastSavedAt || "",
       menu,
@@ -72,10 +75,10 @@ export function useBuilderBridge(spec) {
     activeBridgeSave = bridgeSave;
     return () => {
       if (activeBridgeSave === bridgeSave) activeBridgeSave = null;
-      ctx.register.clear();
+      register.clear();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ctx, spec?.saving, spec?.saveError, spec?.total, spec?.totalLabel, spec?.issueCount, spec?.lastSavedAt, menuKey]);
+  }, [register, spec?.saving, spec?.saveError, spec?.total, spec?.totalLabel, spec?.issueCount, spec?.lastSavedAt, menuKey, breakdownKey]);
 
   return { bridged: !!ctx };
 }
