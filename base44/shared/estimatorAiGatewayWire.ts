@@ -84,7 +84,8 @@ export type EstimatorAiActionName =
   | "price_research"
   | "estimate_review"
   | "quote_scope_draft"
-  | "explain_estimate_number";
+  | "explain_estimate_number"
+  | "estimator_help_qa";
 
 export type EstimatorAiActionDef = {
   action: EstimatorAiActionName;
@@ -223,6 +224,13 @@ export const ESTIMATOR_AI_ACTIONS: readonly EstimatorAiActionDef[] = Object.free
     allowFileUrls: false,
     allowWebContext: false,
     description: "X5-06 explains existing builder cost categories without amounts, pricing suggestions or writes.",
+  }),
+  Object.freeze({
+    action: "estimator_help_qa",
+    moduleScoped: false,
+    allowFileUrls: false,
+    allowWebContext: false,
+    description: "X5-07 selects verbatim excerpts from the estimator help articles without using estimate records.",
   }),
 ] as const);
 
