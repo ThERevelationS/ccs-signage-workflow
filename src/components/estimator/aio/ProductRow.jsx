@@ -10,7 +10,7 @@ import ProductPriceHistoryModal from "./ProductPriceHistoryModal";
 import CreateQuickProductModal from "./CreateQuickProductModal";
 import { copyProductToClipboard } from "@/components/estimator/products/clipboardService";
 import MasterPartPickerModal from "@/components/estimator/parts/MasterPartPickerModal";
-import { addCatalogPartToProduct } from "@/components/estimator/parts/customProductService";
+import { addCatalogPartToProduct, addOneOffPartToProduct } from "@/components/estimator/parts/customProductService";
 import { pendingBuilderMutationIsStale } from "@/components/estimator/builder/builderMutationRecovery";
 import { staffEntities } from "@/components/staff/staffEntities";
 import { loadAllEntityRows } from "@/components/estimator/loadAllEntityRows";
@@ -518,6 +518,10 @@ export default function ProductRow({
       <MasterPartPickerModal
         open={partPickerOpen}
         onClose={() => setPartPickerOpen(false)}
+        onAddOneOff={async (draft) => {
+          await addOneOffPartToProduct({ builderProductId: line.builder_product_id, draft, expectedEstimateUpdatedAt: line.estimate_updated_date || "" });
+          await onProductRefresh?.();
+        }}
         onAdd={async (item, quantity) => {
           try {
             await addCatalogPartToProduct({ builderProductId: line.builder_product_id, catalogItem: item, quantity, expectedEstimateUpdatedAt: line.estimate_updated_date || "" });
