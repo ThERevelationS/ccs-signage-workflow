@@ -2,6 +2,7 @@ import React, { useMemo, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { articleForPath, GLOSSARY } from "./help";
+import EstimatorHelpQa from "./ai/EstimatorHelpQa";
 import { useWorkspacePreferences } from "@/components/layout/WorkspacePreferencesProvider";
 
 const PARA = /^\*\*(.+)\*\*\s*—?\s*/;
@@ -14,12 +15,12 @@ export default function HelpDrawer({ open, onOpenChange }) {
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="right" className="w-[380px] sm:w-[420px] overflow-y-auto">
+      <SheetContent side="right" className="w-full max-w-[420px] overflow-y-auto">
         <SheetHeader>
-          <SheetTitle>{tab === "article" ? (article?.title || "Help") : "Glossary"}</SheetTitle>
+          <SheetTitle>{tab === "article" ? (article?.title || "Help") : tab === "glossary" ? "Glossary" : "Ask Help"}</SheetTitle>
         </SheetHeader>
         <div className="flex gap-1 mt-2 mb-4" role="tablist">
-          {[["article", "This page"], ["glossary", "Glossary"]].map(([k, label]) => (
+          {[["article", "This page"], ["glossary", "Glossary"], ["ask", "Ask Help"]].map(([k, label]) => (
             <button
               key={k}
               type="button"
@@ -58,7 +59,7 @@ export default function HelpDrawer({ open, onOpenChange }) {
               Restart the Guided tour
             </button>
           </div>
-        ) : (
+        ) : tab === "ask" ? (open && <EstimatorHelpQa />) : (
           <dl className="text-[13px] leading-6 space-y-3">
             {GLOSSARY.map(([term, def]) => (
               <div key={term}>
