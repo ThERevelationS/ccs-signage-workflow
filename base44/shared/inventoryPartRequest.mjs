@@ -2,6 +2,7 @@ import {
   createFoundationRecordWithRecovery,
   expectedFoundationFields,
   replaceFoundationFieldsIfUnchanged,
+  sameFoundationValue,
 } from "./opportunityFoundationPersistence.mjs";
 
 const SOURCE_KEYS = new Set([
@@ -11,6 +12,15 @@ const SOURCE_KEYS = new Set([
 const bad = (message, status = 400) => Object.assign(new Error(message), { status });
 const emailOf = (value) => String(value ?? "").trim().toLowerCase();
 const PAGE_SIZE = 50;
+const HARDWARE_TYPES = new Set([
+  "standoff", "screw", "bolt", "nut", "washer", "anchor", "wedge_anchor", "drop_in_anchor",
+  "toggle_bolt", "lag_screw", "threaded_rod", "bracket", "clip", "z_clip", "french_cleat",
+  "hanger", "spacer", "rivet", "stud", "other",
+]);
+const HARDWARE_UNITS = new Map([
+  ["ea", "per_piece"], ["each", "per_piece"], ["per_piece", "per_piece"],
+  ["box", "per_box"], ["per_box", "per_box"], ["pack", "per_pack"], ["per_pack", "per_pack"],
+]);
 
 function text(value, max, label) {
   if (value == null) return "";
@@ -57,11 +67,12 @@ async function get(entity, id) {
   throw bad("Record not found.", 404);
 }
 
-async function partOrigin(entities, partId, requestedEstimateId) {
+async function partOrigin(entities, partId, requestedEstimateId, approvedInventoryId = "") {
   const part = await get(entities.BuilderPart, partId);
   if (!part.builder_product_id || part.is_active === false
     || !["manual", "manual_addon"].includes(part.builder_sync_state)
-    || part.inventory_link_state !== "manual" || part.inventory_item_id) {
+    || part.inventory_link_state !== "manual"
+    || (part.inventory_item_id && (part.inventory_item_id !== approvedInventoryId || part.inventory_entity !== "SignHardwareInventory"))) {
     throw bad("Only active, unlinked manual Parts can be submitted.", 409);
   }
   const product = await get(entities.BuilderProduct, part.builder_product_id);
@@ -75,12 +86,121 @@ async function partOrigin(entities, partId, requestedEstimateId) {
   return { part, estimateId: estimate.id };
 }
 
+async function hints(entities, proposed, excludedId) {
+  if (proposed?.target_source_key !== "sign_hardware") return { duplicate_hints: [], duplicate_scan_complete: false };
+  const tokens = (value) => new Set(String(value ?? "").toLowerCase().match(/[a-z0-9]+/g) || []);
+  const wanted = tokens(proposed.name);
+  const matches = [];
+  let complete = false;
+  try {
+    for (let page = 0; page < 3; page++) {
+      const rows = await entities.SignHardwareInventory.list("id", 100, page * 100);
+      if (!Array.isArray(rows)) break;
+      for (const row of rows) {
+        if (!row?.id || row.id === excludedId || row.is_active === false) continue;
+        const actual = tokens(row.item_name);
+        const overlap = [...wanted].filter((token) => actual.has(token)).length;
+        const score = overlap / Math.max(wanted.size, actual.size, 1);
+        if (score >= 0.5) matches.push({ id: row.id, name: row.item_name, score });
+      }
+      if (rows.length < 100) { complete = true; break; }
+    }
+  } catch {
+    // A failed advisory scan is not a verified absence of duplicates.
+  }
+  matches.sort((a, b) => b.score - a.score || a.id.localeCompare(b.id));
+  return { duplicate_hints: matches.slice(0, 5), duplicate_scan_complete: complete };
+}
+
+function changeRequest(entity, row, patch, validateChange) {
+  return replaceFoundationFieldsIfUnchanged({
+    entity, recordId: row.id, expectedFields: expectedFoundationFields(row, patch), nextFields: patch,
+    validateChange,
+  });
+}
+
+async function approveHardware({ entities, entity, body, actor, now }) {
+  const id = text(body.id, 128, "request ID");
+  if (!id) throw bad("Request ID is required.");
+  let row = await get(entity, id);
+  if (row.status === "approved") {
+    return { request: row, ...await hints(entities, row.proposed, row.created_inventory_id) };
+  }
+  if (row.status !== "pending") throw bad("Only pending requests can be approved.", 409);
+  const key = `inventory-part-request:${id}`;
+  const hardware = entities.SignHardwareInventory;
+  const lookup = () => list(hardware, { creation_request_key: key }, 2);
+  let claim = row.approval_pending;
+  let item;
+  if (!claim) {
+    const proposed = proposal({ ...row.proposed, ...body.proposed });
+    if (proposed.target_source_key !== "sign_hardware") throw bad("Approval is currently supported only for Hardware.");
+    const mode = HARDWARE_UNITS.get(proposed.unit_type.toLowerCase());
+    const type = proposed.product_type;
+    const packSize = body.units_per_box;
+    if (!mode || !HARDWARE_TYPES.has(type)
+      || (mode !== "per_piece" && (!Number.isSafeInteger(packSize) || packSize < 1))) {
+      throw bad("Choose a supported hardware type and pricing unit, with the units per package for boxes and packs.");
+    }
+    if (row.source_builder_part_id) await partOrigin(entities, row.source_builder_part_id, row.estimate_id);
+    const catalog = {
+      item_name: proposed.name, hardware_type: type, pricing_mode: mode,
+      cost_per_unit: proposed.cost_per_unit, units_per_box: mode === "per_piece" ? 1 : packSize,
+      supplier: proposed.supplier, supplier_sku: proposed.mfg_part_number, image_url: proposed.image_url,
+      notes: [proposed.description, proposed.notes, proposed.vendor_url].filter(Boolean).join("\n"),
+      creation_request_key: key,
+    };
+    claim = { token: crypto.randomUUID(), proposed, catalog, actor, reviewed_at: now() };
+    row = await changeRequest(entity, row, { approval_pending: claim }, ({ current }) => {
+      if (current.status !== "pending" || current.approval_pending) throw bad("Another decision is in progress.", 409);
+    });
+    if (row.approval_pending?.token !== claim.token) throw bad("Approval claim could not be verified.", 409);
+    ({ record: item } = await createFoundationRecordWithRecovery({
+      entity: hardware, data: catalog, readMatches: lookup, label: "Approved hardware item",
+    }));
+  } else {
+    // Only the winning claim may issue a create. Recovery can read and link, but
+    // cannot issue another create when the first attempt's outcome is unknown.
+    const matches = await lookup();
+    if (matches.length !== 1) throw bad("Approval needs reconciliation before continuing. No new inventory item was created by this retry.", 409);
+    [item] = matches;
+  }
+  if (item?.creation_request_key !== key || !item.id || claim?.catalog?.creation_request_key !== key
+    || !Object.entries(claim.catalog).every(([field, value]) => sameFoundationValue(item[field], value))) {
+    throw bad("The approved inventory item could not be verified.", 409);
+  }
+  if (row.source_builder_part_id) {
+    const { part } = await partOrigin(entities, row.source_builder_part_id, row.estimate_id, item.id);
+    const patch = { inventory_entity: "SignHardwareInventory", inventory_item_id: item.id, manual_cost_override: true };
+    await changeRequest(entities.BuilderPart, part, patch, ({ current }) => {
+      if (current.builder_product_id !== part.builder_product_id || current.is_active === false
+        || !["manual", "manual_addon"].includes(current.builder_sync_state) || current.inventory_link_state !== "manual"
+        || (current.inventory_item_id && (current.inventory_item_id !== item.id || current.inventory_entity !== "SignHardwareInventory"))) {
+        throw bad("The source Part changed. No inventory link was overwritten.", 409);
+      }
+    });
+  }
+  const request = await changeRequest(entity, row, {
+    status: "approved", proposed: claim.proposed, reviewer_email: claim.actor, reviewed_at: claim.reviewed_at,
+    created_inventory_entity: "SignHardwareInventory", created_inventory_id: item.id,
+  }, ({ current }) => {
+    if (current.status !== "pending" || current.approval_pending?.token !== claim.token) {
+      throw bad("The approval claim changed. Reload the request.", 409);
+    }
+  });
+  return { request, ...await hints(entities, request.proposed, item.id) };
+}
+
 export async function runInventoryPartRequest({ entities, user, body, now = () => new Date().toISOString() }) {
   const actor = emailOf(user?.email);
   if (!actor) throw bad("Authentication required.", 401);
   const admin = user.role === "admin";
   const action = body?.action;
   const entity = entities.InventoryPartRequest;
+  if (action === "approve") {
+    if (!admin) throw bad("Admin access required.", 403);
+    return approveHardware({ entities, entity, body, actor, now });
+  }
   if (action === "list_mine" || action === "list_pending") {
     if (action === "list_pending" && !admin) throw bad("Admin access required.", 403);
     const offset = body.offset ?? 0;
@@ -105,7 +225,7 @@ export async function runInventoryPartRequest({ entities, user, body, now = () =
         || (requestedEstimateId && matching[0].estimate_id !== requestedEstimateId)) {
         throw bad("Submission ID is already in use.", 409);
       }
-      return { request: matching[0], reused: true };
+      return { request: matching[0], reused: true, ...await hints(entities, matching[0].proposed, matching[0].created_inventory_id) };
     }
 
     let data;
@@ -134,7 +254,7 @@ export async function runInventoryPartRequest({ entities, user, body, now = () =
       },
     });
     if (record.requested_by_email !== actor) throw bad("A request for this Part is already pending.", 409);
-    return { request: record, reused: status !== "created" };
+    return { request: record, reused: status !== "created", ...await hints(entities, record.proposed, record.created_inventory_id) };
   }
 
   if (action === "reject" || action === "withdraw") {
@@ -147,12 +267,12 @@ export async function runInventoryPartRequest({ entities, user, body, now = () =
     const note = text(body.decision_note, 1000, "decision note");
     if (action === "reject" && !note) throw bad("A rejection reason is required.");
     if (row.status === status && row.reviewer_email === actor && (row.decision_note || "") === note) return { request: row };
-    if (row.status !== "pending") throw bad("Only pending requests can be changed.", 409);
+    if (row.status !== "pending" || row.approval_pending) throw bad("Only pending requests without an approval in progress can be changed.", 409);
     const patch = { status, reviewer_email: actor, reviewed_at: now(), decision_note: note };
     const request = await replaceFoundationFieldsIfUnchanged({
       entity, recordId: id, expectedFields: expectedFoundationFields(row, patch), nextFields: patch,
       validateChange: ({ current }) => {
-        if (current.status !== "pending" || current.requested_by_email !== row.requested_by_email) {
+        if (current.status !== "pending" || current.approval_pending || current.requested_by_email !== row.requested_by_email) {
           throw bad("The request changed while saving. Reload and try again.", 409);
         }
       },
