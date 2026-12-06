@@ -232,6 +232,18 @@ function clearCrashLoop(name) {
   delete crashLoops[name];
   saveCrashLoops();
 }
+// Crash-loop quarantine expires after 30min — a permanent quarantine turned
+// transient faults (mirror-db lock storms, a bad mirror snapshot) into dead
+// lanes that never recovered on their own. Three fresh exits re-quarantine,
+// so a genuinely broken worker still spends nearly all its time quarantined.
+const CRASH_LOOP_TTL_MS = 30 * 60 * 1000;
+function crashLoopActive(name) {
+  const entry = crashLoops[name];
+  if (!entry) return false;
+  if (Date.now() - new Date(entry.at).getTime() < CRASH_LOOP_TTL_MS) return true;
+  clearCrashLoop(name);
+  return false;
+}
 function tailText(f, bytes = 4096) {
   try {
     const st = statSync(f), fd = openSync(f, 'r');
@@ -437,7 +449,7 @@ function spawnWorker(spec) {
       return;
     }
     const delay = r.backoff = nextBackoff(r.backoff, Date.now() - r.startedAt);
-    r.restartTimer = setTimeout(() => { const cur = procs.get(spec.name); if (cur) { cur.restartTimer = null; if (!cur.proc && !cur.stoppedByUs && !shuttingDown && !crashLoops[spec.name]) spawnWorker(spec); } }, delay);
+    r.restartTimer = setTimeout(() => { const cur = procs.get(spec.name); if (cur) { cur.restartTimer = null; if (!cur.proc && !cur.stoppedByUs && !shuttingDown && !crashLoopActive(spec.name)) spawnWorker(spec); } }, delay);
     r.restartTimer.unref();
   });
 }
@@ -723,7 +735,7 @@ function reconcile() {
     if (want.has(spec.name)) {
       // Recurring one-shots (profile-relink every 6h) re-arm after the interval.
       if (spec.once && r?.finished && spec.every_ms && Date.now() - (r.finishedAt || 0) >= spec.every_ms) r.finished = false;
-      if (crashLoops[spec.name] || alive || r?.restartTimer || (spec.once && r?.finished)) continue;
+      if (crashLoopActive(spec.name) || alive || r?.restartTimer || (spec.once && r?.finished)) continue;
       // Researcher slices: the up-scale gate decides — margins (available
       // memory leaves reserve + 1GB cushion, commit headroom leaves its 4GB
       // scale-up line, fleet under budget), at most one spawn per 10s,
@@ -1363,7 +1375,7 @@ function statusJSON() {
     let status;
     const disRes = new Set(resCfg(control).disabled);
     const stoppedW = new Set(control.stopped_workers || []);
-    if (crashLoops[spec.name]) status = 'crash_looping';
+    if (crashLoopActive(spec.name)) status = 'crash_looping';
     else if (alive) status = hb?.state === 'idle' ? 'idle' : 'running';
     else if (spec.once && r?.finished) status = 'done';
     else if (disRes.has(spec.name) || stoppedW.has(spec.name)) status = 'stopped-by-user';

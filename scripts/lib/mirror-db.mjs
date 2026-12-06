@@ -268,12 +268,44 @@ function refreshFromSource(name, locked = false) {
   else refresh();
 }
 
+// Cross-process single-writer lock for journal/snapshot replication. Every
+// reader used to apply the same journal tail in its own BEGIN IMMEDIATE
+// transaction — 130 workers serializing on identical redundant writes was the
+// "database is locked" convoy. Writers already put rows directly into SQLite
+// via mirrorDbApply, so a process that fails to grab the lock loses nothing:
+// it reads what the lock holder (or the original writer) already committed.
+function tryAcquireSyncLock(name) {
+  const lock = path.join(path.resolve(mirrorDir), `mirror.db.sync-lock-${name}`);
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try { fs.mkdirSync(lock); return lock; }
+    catch (error) {
+      if (error?.code !== 'EEXIST') return null;
+      try {
+        if (Date.now() - fs.statSync(lock).mtimeMs > 10 * 60 * 1000) {
+          fs.rmdirSync(lock);
+          continue;
+        }
+      } catch {}
+      return null;
+    }
+  }
+  return null;
+}
+
 function syncExternalChanges(name, locked = false) {
   name = baseName(name);
   if (!loadMirror) return;
   const now = Date.now();
   if (!locked && now - (sourceCheckAt.get(name) || 0) < 1000) return;
   sourceCheckAt.set(name, now);
+  if (!locked) {
+    const syncLock = tryAcquireSyncLock(name);
+    if (!syncLock) return;
+    try { syncExternalChanges(name, true); }
+    catch (error) { if (!isBusy(error)) throw error; }
+    finally { try { fs.rmdirSync(syncLock); } catch {} }
+    return;
+  }
   const current = sourceStats(name);
   const tracked = statement('source-state-get', `
     SELECT json_mtime_ms, json_size, journal_size FROM source_state WHERE name = ?
