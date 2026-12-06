@@ -34,13 +34,32 @@ function fixture() {
     builder_data: { one_off_part: { categoryKey: "sign_hardware", supplier: "Shop" } },
     price_evidence: [{ quoted_text: "Frozen quote", unit_cost_cents: 750 }],
   };
-  const byId = (row) => ({ get: async (id) => id === row.id ? structuredClone(row) : undefined });
+  const byId = (row) => ({
+    get: async (id) => id === row.id ? structuredClone(row) : undefined,
+    updateMany: async (query, { $set }) => {
+      if (!matches(row, query)) return { updated: 0 };
+      Object.assign(row, $set, { updated_date: String(++version) });
+      return { updated: 1 };
+    },
+  });
+  part.updated_date = "initial";
+  const inventory = [{ id: "similar", item_name: "Frozen bracket mounting" }];
+  const hardware = {
+    list: async (sort, limit, offset) => structuredClone(inventory.slice(offset, offset + limit)),
+    filter: async (query) => structuredClone(inventory.filter((row) => matches(row, query))),
+    create: async (data) => {
+      const row = { ...structuredClone(data), id: `inv${inventory.length}` };
+      inventory.push(row);
+      return structuredClone(row);
+    },
+    get: async (id) => structuredClone(inventory.find((row) => row.id === id)),
+  };
   const entities = {
-    InventoryPartRequest: requests, BuilderPart: byId(part),
+    InventoryPartRequest: requests, BuilderPart: byId(part), SignHardwareInventory: hardware,
     BuilderProduct: byId({ id: "product", estimate_id: "estimate" }),
     AllInOneEstimate: byId({ id: "estimate", line_items: [{ builder_product_id: "product" }] }),
   };
-  return { rows, requests, part, run: (body, user = staff) => runInventoryPartRequest({ entities, user, body }) };
+  return { rows, requests, part, inventory, hardware, entities, run: (body, user = staff) => runInventoryPartRequest({ entities, user, body }) };
 }
 
 test("standalone submit validates input, stamps the caller, and recovers a lost create response", async () => {
@@ -96,4 +115,46 @@ test("rejection loses cleanly to a competing withdrawal", async () => {
   };
   await assert.rejects(run({ action: "reject", id, decision_note: "Existing item" }, admin), { status: 409 });
   assert.equal(rows[0].status, "withdrawn");
+});
+
+test("Hardware approval recovers one create, returns duplicate hints, and never reprices the Part", async () => {
+  const { run, part, inventory, hardware, entities } = fixture();
+  const submitted = await run({ ...submission, source_builder_part_id: "part" });
+  assert.equal(submitted.duplicate_hints[0].id, "similar");
+  const request = submitted.request;
+  const approve = { action: "approve", id: request.id, proposed: { product_type: "bracket", cost_per_unit: 12 } };
+  await assert.rejects(run(approve), { status: 403 });
+  await assert.rejects(run({ ...approve, proposed: { target_source_key: "vinyl" } }, admin), { status: 400 });
+  const create = hardware.create;
+  hardware.create = async (data) => { await create(data); throw new Error("Lost inventory response"); };
+  const update = entities.BuilderPart.updateMany;
+  entities.BuilderPart.updateMany = async () => { throw new Error("Interrupted before link"); };
+  await assert.rejects(run(approve, admin), /Interrupted before link/);
+  await assert.rejects(run({ action: "withdraw", id: request.id }), { status: 409 });
+  entities.BuilderPart.updateMany = update;
+  const { request: approved, duplicate_hints } = await run(approve, admin);
+  assert.equal(approved.status, "approved");
+  assert.equal(approved.created_inventory_id, "inv1");
+  assert.equal(duplicate_hints[0].id, "similar");
+  assert.equal(inventory.length, 2);
+  assert.equal(inventory[1].cost_per_unit, 12);
+  assert.equal(part.inventory_item_id, "inv1");
+  assert.equal(part.inventory_link_state, "manual");
+  assert.equal(part.manual_cost_override, true);
+  assert.equal(part.frozen_unit_cost, 7.5);
+  assert.equal((await run(approve, admin)).request.created_inventory_id, "inv1");
+  assert.equal(inventory.length, 2);
+});
+
+test("concurrent approvals have one create winner; ambiguous absence never triggers another create", async () => {
+  const { run, hardware, inventory } = fixture();
+  const { request } = await run(submission);
+  const approve = { action: "approve", id: request.id, proposed: { product_type: "bracket" } };
+  let attempts = 0;
+  hardware.create = async () => { attempts++; throw new Error("Unknown create outcome"); };
+  const results = await Promise.allSettled([run(approve, admin), run(approve, admin)]);
+  assert.ok(results.every(({ status }) => status === "rejected"));
+  await assert.rejects(run(approve, admin), /needs reconciliation/);
+  assert.equal(attempts, 1);
+  assert.equal(inventory.length, 1);
 });
