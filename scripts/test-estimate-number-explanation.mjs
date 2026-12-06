@@ -21,6 +21,19 @@ assert.deepEqual(result, { explanation: "The shop combines machine time and labo
 await assert.rejects(explainEstimateNumber(async () => ({ explanation: "It costs $100." }), "cnc", { categories: ["machine", "labor"] }));
 await assert.rejects(explainEstimateNumber(() => assert.fail("Must not call AI"), "laser", { categories: ["machine", "labor"] }), { status: 400 });
 
+const channelCategories = ["letters", "labor", "materials", "supplies", "equipment", "personnel", "travel", "markup"];
+await explainEstimateNumber(async (prompt) => {
+  assert.match(prompt, /crew pricing replaces flat-rate install labor/);
+  assert.match(prompt, /never say a category is present on this job/);
+  return { explanation: "The builder uses the crew cost when crew pricing replaces flat-rate labor." };
+}, "channel_letters", { categories: channelCategories });
+await assert.rejects(explainEstimateNumber(() => assert.fail("Must not call AI"), "channel_letters", {
+  categories: [...channelCategories.slice(0, -1), "labor"],
+}), { status: 400 });
+await assert.rejects(explainEstimateNumber(() => assert.fail("Must not call AI"), "permitting", {
+  categories: ["jurisdiction_fees"],
+}), { status: 400 });
+
 if (process.argv.includes("--browser")) {
   const { chromium } = await import(process.env.JOB_INTAKE_PLAYWRIGHT_PATH || "playwright-core");
   const bundle = await build({
