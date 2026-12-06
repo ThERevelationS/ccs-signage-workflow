@@ -1,0 +1,150 @@
+{
+  "name": "InventoryPartRequest",
+  "type": "object",
+  "properties": {
+    "status": {
+      "type": "string",
+      "enum": ["pending", "approved", "rejected", "withdrawn"],
+      "default": "pending"
+    },
+    "requested_by_email": {
+      "type": "string"
+    },
+    "requested_by_name": {
+      "type": "string"
+    },
+    "requested_at": {
+      "type": "string"
+    },
+    "proposed": {
+      "type": "object",
+      "required": ["name", "target_source_key", "unit_type", "cost_per_unit"],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "target_source_key": {
+          "type": "string"
+        },
+        "material_type": {
+          "type": "string"
+        },
+        "product_type": {
+          "type": "string"
+        },
+        "unit_type": {
+          "type": "string"
+        },
+        "cost_per_unit": {
+          "type": "number",
+          "minimum": 0
+        },
+        "supplier": {
+          "type": "string"
+        },
+        "vendor_url": {
+          "type": "string"
+        },
+        "mfg_part_number": {
+          "type": "string"
+        },
+        "notes": {
+          "type": "string"
+        },
+        "image_url": {
+          "type": "string"
+        }
+      }
+    },
+    "price_evidence": {
+      "type": "array",
+      "description": "Snapshot of the price evidence supporting the request, compatible with BuilderPart.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "source_type": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "quoted_text": {
+            "type": "string"
+          },
+          "checked_at": {
+            "type": "string"
+          },
+          "unit_cost_cents": {
+            "type": "integer"
+          },
+          "unit_label": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "verification_status": {
+            "type": "string"
+          },
+          "inventory_entity": {
+            "type": "string"
+          },
+          "inventory_part_id": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "source_builder_part_id": {
+      "type": "string"
+    },
+    "estimate_id": {
+      "type": "string"
+    },
+    "reviewer_email": {
+      "type": "string"
+    },
+    "reviewed_at": {
+      "type": "string"
+    },
+    "decision_note": {
+      "type": "string"
+    },
+    "created_inventory_entity": {
+      "type": "string"
+    },
+    "created_inventory_id": {
+      "type": "string"
+    },
+    "creation_request_key": {
+      "type": "string",
+      "description": "Server-owned correlation key for retry-safe creation; not a database uniqueness constraint."
+    }
+  },
+  "required": ["status", "requested_by_email", "requested_by_name", "requested_at", "proposed", "creation_request_key"],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "__inventorypartrequest_backend_only__"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "__inventorypartrequest_backend_only__"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "__inventorypartrequest_backend_only__"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "__inventorypartrequest_backend_only__"
+      }
+    }
+  }
+}
