@@ -30,6 +30,7 @@ const names = new Set([
   'integrationsStatusModel.ts', 'marginModel.ts',
   'estimatorAiGatewayWire.ts', 'estimatorModules.js', 'estimatorAiModelPolicy.js',
   'estimateScopeReview.mjs',
+  'estimatorHelpArticles.mjs',
   'permitFeeModel.mjs',
   'channelPricingWire.ts', 'vinylPricingWire.ts', 'pricingTemplateModel.ts',
   'cncPricingWire.ts', 'brickPricingWire.ts',
