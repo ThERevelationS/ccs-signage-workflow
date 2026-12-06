@@ -24,6 +24,7 @@ import { newBuilderItemId, seedBuilderItemIds } from "@/components/estimator/bui
 import { ensureIdempotentEntityCreate, newCreationRequestKey } from "@/components/estimator/idempotentEntityCreate";
 import ModuleActionBar from "@/components/estimator/moduleShared/ModuleActionBar";
 import { useBuilderBridge } from "@/components/estimator/experience/builderBridge";
+import { builderCostBreakdown } from "@/components/estimator/experience/builderCostBreakdown";
 import JobDraftReview from "@/components/estimator/experience/ai/JobDraftReview";
 import { canApplyCncDraft } from "@/components/estimator/experience/ai/adapters/cnc";
 import { useEstimatorMode } from "@/components/estimator/experience/useEstimatorMode";
@@ -1311,6 +1312,10 @@ function CNCEstimator({ embedded = false, embeddedProjectId = null, embeddedEsti
     saving: isSaving,
     saveError,
     total: totalCost,
+    costBreakdown: !pricingUnavailable && !allIssues.length ? builderCostBreakdown(totalCost, [
+      { category: "machine", label: "Machine", amount: totalMachine },
+      { category: "labor", label: "Labor", amount: totalLabor },
+    ]) : null,
     totalLabel: "Builder cost",
     issueCount: allIssues.length,
     lastSavedAt: project?.updated_date || "",
