@@ -115,6 +115,7 @@ const expectedActions = [
   'photo_estimate',
   'price_research',
   'propose',
+  'quote_scope_draft',
   'reference_analysis',
   'revise',
   'scope_write',
