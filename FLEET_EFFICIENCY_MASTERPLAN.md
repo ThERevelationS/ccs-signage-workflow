@@ -46,6 +46,31 @@ Scope: the local fleet pipeline (`scripts/permit-server.mjs`, `scripts/lib/devin
 - [x] `E1-10` **[MEASURED + FIRST TIGHTENING 2026-12-04]** Measurement over 44,405 quoted role entries: 25,212 pass the current validator; of those 827 (3.3%) are name+title fragments — split 691 person+title attestations ("Scott Burkey Zoning Inspector" — terse but truthful existence evidence, a verification-standards question for Brett, NOT tightened unilaterally), 45 wrong-entity-adjacent, **91 nav-chrome junk** ("Visit Website Building Department" — chrome verbs capitalized like person names slip the title-only strip). Tightening shipped: nav-chrome vocabulary added to TITLE_WORDS + extraction-side score penalty for chrome-led quotes. Impact exactly surgical: 68/25,212 entries flip to rejected, every one a "Visit/View/Resources X" fragment, zero real-prose collateral. test-evidence-extraction 10/10, test-strict-evidence 42/42. Brett resolved (2026-12-04): person+title stays valid evidence — it must never fail offices — AND the person named is contact data the product wants. Mined into office `contact_person` (greenfield: 0/14,216 offices had it) by scripts/permitting-contact-person-mine.mjs — first-name-anchored extraction, fill-only-empty, live re-read before write, idempotent/re-runnable after fleet sessions.
 - [x] `E1-11` **[DONE 2026-12-03 — commit 75e77a5e9: credit burn-rate derivation shipped]** Credit burn-rate estimate: derive approximate credits/hour from batch input sizes × thought-level output multipliers; surface as a dashboard tile (E4-05) so Brett sees the meter without leaving the app.
 
+## SESSION HANDOFF 2026-12-05 — extraction-quality session STARTED, fleet PAUSED by Brett
+
+**Fleet state: PAUSED (Brett's decision after zero-yield overnight). Credits stopped.** Restart only after extraction-quality fixes ship.
+
+### Overnight post-fix readout (the honest picture)
+The three pipeline fixes (seed-template rename path, write-boundary role sanitation, judge-lane resurrection) are live and verified working — but fixing the pipeline exposed the true constraint: after the small promotable-with-existing-evidence class drained, verify passes gap ~100% of scans (no_quote dominates) because the research corpus lacks quotable responsibility evidence. Research completions yield 0.06 new evidence items each; 43% find nothing (E2-03). 2,177 offices hopeless-capped. **The binding constraint is extraction content quality — exactly as E2-03/E2-04 predicted.**
+
+### Extraction-quality entry points (mapped this session, work NOT started)
+- `quoteShapeScore` exists in scripts/lib/evidence-shape.mjs but **the extraction paths never use it for selection** — selection is score-blind, confirming E2-04's hypothesis.
+- TWO extraction paths: `scripts/permitting-ai-extractor.mjs` (LLM lane, loc-* units) and `scripts/permitting-local-researcher.mjs` (crawler). `permitting-office-researcher.mjs` is only a 280-line orchestration shell — no quote logic there.
+- Measured failure modes to fix (E2-04): quote_off_topic 3,190 (nav titles/fee clauses/meeting times captured instead of responsibility prose) · quote_empty 2,357 · 32% of entries have NO provider name (20,489/64,491) — entries can't supply rename targets.
+- Fix directions: (1) use quoteShapeScore for best-pick selection among candidate blocks, not first-hit; (2) extraction prompt/schema must require institutional provider names; (3) re-research quote_empty entries with better windowing.
+
+### Reliability gaps found today (unfixed)
+- **No staleness watchdog**: the auditor hung 'busy' 151 minutes and nothing noticed — heartbeats monitor liveness of writes, not progress. Highest-value reliability item: auto-restart or dashboard alert for workers stuck busy beyond threshold.
+- Judge duplicate-burn: parallel sessions process the same office, loser output discarded ("no verdicts" events) — wasted devin credits.
+- Cass Township OH has TWO live locality rows, neither tombstoned — dedupe survivor or post-guard re-creation; investigate which create path allowed it.
+- Troy-Geauga wrong-jurisdiction exposure still open — electrical_permit evidence passes gates with wrong-city data; needs targeted cleanup (Brett approval) or systemic adoption-time identity binding.
+- devin-llm-archive directory is EMPTY since Nov 7 despite archiveUnit() calls — archive writes silently failing; session archaeology impossible. Debug when convenient.
+
+### Validation state
+- Cass Township Building Department staff_verified end-to-end (junk roles healed on write).
+- Judge lane proven sound via live probe — well-formed verdicts, real reasoning.
+- Strict-passable ceiling measured: 2,568/8,429 unverified OH offices have gate-passing evidence in the CURRENT corpus — these will promote when the fleet runs, no new research needed. Consider: a verify-only fleet run (research lanes off) could drain this cheaply before pausing again.
+
 ## WS-E2 — Throughput (more verified offices per hour)
 
 - [ ] `E2-01` **[HIGH]** Verification-rate recovery check post meta-fix (paired with E1-02 — same measurement, throughput lens). Baseline before incident: ~96/hr. During incident: 4/hr.
