@@ -45,6 +45,7 @@ import { researchVendorPrices } from "../../shared/estimatorPriceResearch.ts";
 import { reviewEstimateScope } from "../../shared/estimateScopeReview.mjs";
 import { draftQuoteScope } from "../../shared/quoteScopeDraft.mjs";
 import { explainEstimateNumber } from "../../shared/estimateNumberExplanation.mjs";
+import { answerEstimatorHelp } from "../../shared/estimatorHelpQa.mjs";
 import {
   ESTIMATOR_AI_ACTIONS,
   getEstimatorAiActionDef,
@@ -622,6 +623,7 @@ async function handleGeneralized(llm: any, action: string, input: any, files: st
   if (action === "estimate_review") return reviewEstimateScope(llm, input);
   if (action === "quote_scope_draft") return draftQuoteScope(llm, input);
   if (action === "explain_estimate_number") return explainEstimateNumber(llm, moduleKey, input);
+  if (action === "estimator_help_qa") return answerEstimatorHelp(llm, input);
   const invalid = (msg: string) => Object.assign(new Error(msg), { status: 400, code: "invalid_input" });
 
   if (action === "module_draft") {
