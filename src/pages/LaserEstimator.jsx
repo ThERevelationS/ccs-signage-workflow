@@ -23,6 +23,7 @@ import { newBuilderItemId, seedBuilderItemIds } from "@/components/estimator/bui
 import { ensureIdempotentEntityCreate, newCreationRequestKey } from "@/components/estimator/idempotentEntityCreate";
 import ModuleActionBar from "@/components/estimator/moduleShared/ModuleActionBar";
 import { useBuilderBridge } from "@/components/estimator/experience/builderBridge";
+import { builderCostBreakdown } from "@/components/estimator/experience/builderCostBreakdown";
 import JobDraftReview from "@/components/estimator/experience/ai/JobDraftReview";
 import { canApplyLaserDraft } from "@/components/estimator/experience/ai/adapters/laser";
 import { useEstimatorMode } from "@/components/estimator/experience/useEstimatorMode";
@@ -1490,6 +1491,11 @@ Best regards`;
     saving: isSaving,
     saveError,
     total: displayTotalCost ?? null,
+    costBreakdown: !pricingBlocked && !pricingUnavailable ? builderCostBreakdown(displayTotalCost, [
+      { category: "machine", label: "Machine", amount: calculated?.total_machine_cost },
+      { category: "supplies", label: "Supplies", amount: calculated?.total_supplies_cost },
+      { category: "labor", label: "Labor", amount: calculated?.total_labor_cost },
+    ]) : null,
     totalLabel: "Builder cost",
     issueCount: allIssues.length,
     lastSavedAt: project?.updated_date || "",
