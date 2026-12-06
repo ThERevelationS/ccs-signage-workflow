@@ -27,6 +27,7 @@ import { preflightBuilderSourceMutation, updateBuilderSourceProject } from "@/co
 import { ensureIdempotentEntityCreate, newCreationRequestKey } from "@/components/estimator/idempotentEntityCreate";
 import ModuleActionBar from "@/components/estimator/moduleShared/ModuleActionBar";
 import { useBuilderBridge } from "@/components/estimator/experience/builderBridge";
+import { builderCostBreakdown } from "@/components/estimator/experience/builderCostBreakdown";
 import JobDraftReview from "@/components/estimator/experience/ai/JobDraftReview";
 import { canApplyVinylDraft } from "@/components/estimator/experience/ai/adapters/vinyl";
 import { useEstimatorMode } from "@/components/estimator/experience/useEstimatorMode";
@@ -533,6 +534,17 @@ function VinylEstimator({ embedded = false, embeddedProjectId = null, embeddedEs
     saving,
     saveError,
     total: rollup.totalCost ?? null,
+    costBreakdown: !pricingUnavailable && (project.workflows || []).every((workflow) => workflow?._calc)
+      ? builderCostBreakdown(rollup.totalCost, [
+        { category: "materials", label: "Workflow materials", amount: rollup.materialCost },
+        { category: "machine", label: "Machine time", amount: rollup.machineCost },
+        { category: "labor", label: "Workflow labor", amount: rollup.laborCost },
+        { category: "equipment", label: "Installation equipment", amount: rollup.equipmentCost },
+        { category: "personnel", label: "Installation personnel", amount: rollup.personnelCost },
+        { category: "travel", label: "Travel", amount: rollup.travelCost },
+        { category: "supplies", label: "Supplies", amount: rollup.supplies },
+        { category: "markup", label: "Builder markup", amount: rollup.markupAmount },
+      ]) : null,
     totalLabel: "Builder cost",
     issueCount: allIssues.length,
     lastSavedAt: project?.updated_date || "",
