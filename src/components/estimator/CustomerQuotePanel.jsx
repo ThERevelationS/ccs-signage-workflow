@@ -4,6 +4,7 @@ import { ExportQuoteHtmlButton } from "@/components/importer/ImportExportButtons
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { buildCustomerQuoteRows } from "./customerQuote";
+import QuoteScopeWriter from "./experience/ai/QuoteScopeWriter";
 import { hasPermitFeeQuoteNotice, PERMIT_FEE_QUOTE_NOTICE } from "../../../base44/shared/permitFeeModel.mjs";
 import { computeEstimateProfitability, DEFAULT_MARGIN_FLOOR_PERCENT } from "./profitability";
 import { estimateQuoteExpiration, formatQuoteIssueDate, localDateStamp, resolveQuoteIssueMetadata } from "./quoteLifecycle";
@@ -515,6 +516,7 @@ export default function CustomerQuotePanel({
               <Field label="Intro text" value={estimate.quote_intro_text || ""} onChange={(value) => set("quote_intro_text", value)} textarea />
               <Field label="Scope inclusions — one per line" value={estimate.scope_inclusions || ""} onChange={(value) => set("scope_inclusions", value)} textarea />
               <Field label="Scope exclusions — one per line" value={estimate.scope_exclusions || ""} onChange={(value) => set("scope_exclusions", value)} textarea />
+              {!readOnly && onChange && <QuoteScopeWriter estimate={estimate} onApply={onChange} />}
               <Field label="Lead time" value={estimate.lead_time_text || ""} onChange={(value) => set("lead_time_text", value)} />
               <Field label="Warranty" value={estimate.warranty_text || ""} onChange={(value) => set("warranty_text", value)} textarea />
               <Field label="Payment terms" value={estimate.payment_terms || estimate.terms || ""} onChange={(value) => set("payment_terms", value)} textarea />
