@@ -14,6 +14,7 @@ import { preflightBuilderSourceMutation, updateBuilderSourceProject } from "@/co
 import { ensureIdempotentEntityCreate, newCreationRequestKey } from "@/components/estimator/idempotentEntityCreate";
 import ModuleActionBar from "@/components/estimator/moduleShared/ModuleActionBar";
 import { useBuilderBridge } from "@/components/estimator/experience/builderBridge";
+import { builderCostBreakdown } from "@/components/estimator/experience/builderCostBreakdown";
 import JobDraftReview from "@/components/estimator/experience/ai/JobDraftReview";
 import { canApplyPaintingDraft } from "@/components/estimator/experience/ai/adapters/painting";
 import { useEstimatorMode } from "@/components/estimator/experience/useEstimatorMode";
@@ -361,6 +362,11 @@ function PaintingEstimator({ embedded = false, embeddedProjectId = null, embedde
     saving,
     saveError: error,
     total: totals?.total_cost ?? null,
+    costBreakdown: !pricingBlocked && !pricingUnavailable ? builderCostBreakdown(totals.total_cost, [
+      { category: "paint_mask", label: "Paint mask", amount: totals.total_paint_mask_cost },
+      { category: "paint_supplies", label: "Paint and supplies", amount: totals.total_liquid_paint_and_supplies_cost },
+      { category: "labor", label: "Painting labor", amount: totals.total_labor_cost },
+    ]) : null,
     totalLabel: "Builder cost",
     issueCount: allIssues.length,
     lastSavedAt: project?.updated_date || "",
