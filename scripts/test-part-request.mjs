@@ -1,0 +1,99 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { runInventoryPartRequest } from "../base44/shared/inventoryPartRequest.mjs";
+
+const staff = { email: "Staff@example.test", role: "user", name: "Fixture Staff" };
+const other = { email: "other@example.test", role: "user" };
+const admin = { email: "admin@example.test", role: "admin" };
+const proposed = { name: "Bracket", target_source_key: "sign_hardware", unit_type: "each", cost_per_unit: 0 };
+const submission = { action: "submit", request_id: "synthetic-request-01", proposed };
+
+function fixture() {
+  const rows = [];
+  let version = 0;
+  const matches = (row, query) => Object.entries(query).every(([key, value]) => row[key] === value);
+  const requests = {
+    create: async (data) => {
+      const row = { ...structuredClone(data), id: `r${rows.length}`, updated_date: String(++version) };
+      rows.push(row);
+      return structuredClone(row);
+    },
+    get: async (id) => structuredClone(rows.find((row) => row.id === id)),
+    filter: async (query, sort, limit, offset = 0) =>
+      structuredClone(rows.filter((row) => matches(row, query)).slice(offset, offset + limit)),
+    updateMany: async (query, { $set }) => {
+      const row = rows.find((item) => matches(item, query));
+      if (!row) return { updated: 0 };
+      Object.assign(row, $set, { updated_date: String(++version) });
+      return { updated: 1 };
+    },
+  };
+  const part = {
+    id: "part", part_name: "Frozen bracket", unit: "each", frozen_unit_cost: 7.5, builder_product_id: "product",
+    builder_sync_state: "manual_addon", inventory_link_state: "manual",
+    builder_data: { one_off_part: { categoryKey: "sign_hardware", supplier: "Shop" } },
+    price_evidence: [{ quoted_text: "Frozen quote", unit_cost_cents: 750 }],
+  };
+  const byId = (row) => ({ get: async (id) => id === row.id ? structuredClone(row) : undefined });
+  const entities = {
+    InventoryPartRequest: requests, BuilderPart: byId(part),
+    BuilderProduct: byId({ id: "product", estimate_id: "estimate" }),
+    AllInOneEstimate: byId({ id: "estimate", line_items: [{ builder_product_id: "product" }] }),
+  };
+  return { rows, requests, part, run: (body, user = staff) => runInventoryPartRequest({ entities, user, body }) };
+}
+
+test("standalone submit validates input, stamps the caller, and recovers a lost create response", async () => {
+  const { run, rows, requests } = fixture();
+  await assert.rejects(run(submission, null), { status: 401 });
+  await assert.rejects(run({ ...submission, proposed: { ...proposed, cost_per_unit: "" } }), { status: 400 });
+  await assert.rejects(run({ ...submission, proposed: { ...proposed, vendor_url: "javascript:void(0)" } }), { status: 400 });
+  const original = requests.create;
+  requests.create = async (data) => { await original(data); throw new Error("Lost response"); };
+  const { request } = await run({ ...submission, status: "approved", requested_by_email: admin.email, price_evidence: [{ fake: true }] });
+  assert.equal(request.status, "pending");
+  assert.equal(request.requested_by_email, "staff@example.test");
+  assert.equal(request.price_evidence, undefined);
+  assert.equal(request.proposed.cost_per_unit, 0);
+  assert.equal((await run(submission)).request.id, request.id);
+  assert.equal(rows.length, 1);
+});
+
+test("linked submit uses the active Part snapshot and reuses pending requests without exposing other requesters", async () => {
+  const { run, rows, part } = fixture();
+  const linked = { ...submission, source_builder_part_id: "part" };
+  await assert.rejects(run({ ...linked, estimate_id: "wrong" }), { status: 409 });
+  const { request } = await run(linked);
+  assert.equal(request.estimate_id, "estimate");
+  assert.equal(request.proposed.name, part.part_name);
+  assert.equal(request.proposed.cost_per_unit, part.frozen_unit_cost);
+  assert.deepEqual(request.price_evidence, part.price_evidence);
+  assert.equal((await run({ ...linked, request_id: "synthetic-request-02" })).request.id, request.id);
+  await assert.rejects(run(linked, other), { status: 409 });
+  assert.equal(rows.length, 1);
+});
+
+test("list and decision authorization keep requester and admin scopes distinct", async () => {
+  const { run } = fixture();
+  const { request: { id } } = await run(submission);
+  assert.equal((await run({ action: "list_mine", requested_by_email: staff.email }, other)).requests.length, 0);
+  assert.equal((await run({ action: "list_mine" })).requests.length, 1);
+  await assert.rejects(run({ action: "list_pending" }), { status: 403 });
+  assert.equal((await run({ action: "list_pending" }, admin)).requests.length, 1);
+  await assert.rejects(run({ action: "reject", id, decision_note: "Existing item" }), { status: 403 });
+  await assert.rejects(run({ action: "reject", id }, admin), { status: 400 });
+  await assert.rejects(run({ action: "withdraw", id }, other), { status: 404 });
+  assert.equal((await run({ action: "withdraw", id })).request.status, "withdrawn");
+  await assert.rejects(run({ action: "reject", id, decision_note: "Existing item" }, admin), { status: 409 });
+});
+
+test("rejection loses cleanly to a competing withdrawal", async () => {
+  const { run, requests, rows } = fixture();
+  const { request: { id } } = await run(submission);
+  requests.updateMany = async () => {
+    Object.assign(rows[0], { status: "withdrawn", updated_date: "competing-version" });
+    return { updated: 0 };
+  };
+  await assert.rejects(run({ action: "reject", id, decision_note: "Existing item" }, admin), { status: 409 });
+  assert.equal(rows[0].status, "withdrawn");
+});
