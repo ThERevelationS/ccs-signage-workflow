@@ -5,8 +5,17 @@ import { loadMasterPartCatalog, typeDetails } from "./partCatalog";
 import { money } from "@/components/estimator/aioPricing";
 import { staffEntities } from "@/components/staff/staffEntities";
 import { createInventoryRecordWithRecovery } from "@/components/masterInventory/inventoryPersistence";
+import { INVENTORY_SOURCES } from "@/components/masterInventory/inventorySources";
 
-export default function MasterPartPickerModal({ open, onClose, onAdd, mode = "add", initialQuantity = 1, catalogFilter = null, suggestQuery = "" }) {
+const ONE_OFF_FIELDS = [
+  ["name", "Part name", 120, true], ["description", "Description", 500],
+  ["unit_type", "Unit (e.g. each)", 40, true], ["quantity", "Quantity", 32, true, "number"],
+  ["cost_per_unit", "Unit cost (USD)", 32, true, "number"], ["supplier", "Supplier", 120],
+  ["vendor_url", "Vendor URL", 1000, false, "url"], ["mfg_part_number", "Manufacturer part number", 120],
+  ["notes", "Notes", 1000], ["image_url", "Image URL (optional)", 1000, false, "url"],
+];
+
+export default function MasterPartPickerModal({ open, onClose, onAdd, onAddOneOff, mode = "add", initialQuantity = 1, catalogFilter = null, suggestQuery = "" }) {
   const [loading, setLoading] = useState(false);
   const [items, setItems] = useState([]);
   const [query, setQuery] = useState("");
@@ -20,6 +29,25 @@ export default function MasterPartPickerModal({ open, onClose, onAdd, mode = "ad
   const [quickError, setQuickError] = useState("");
   const [quickForm, setQuickForm] = useState({ material_type: "", product_type: "", size: "", unit_type: "per_piece", cost_per_unit: "", supplier: "" });
   const addRef = useRef(false);
+  const [oneOff, setOneOff] = useState(null);
+  const [oneOffError, setOneOffError] = useState("");
+
+  async function addOneOff(event) {
+    event.preventDefault();
+    if (!oneOff || !onAddOneOff || addRef.current) return;
+    addRef.current = true;
+    setAdding(true);
+    setOneOffError("");
+    try {
+      await onAddOneOff(oneOff);
+      onClose?.();
+    } catch (error) {
+      setOneOffError(error?.message || "The one-off Part could not be added.");
+    } finally {
+      addRef.current = false;
+      setAdding(false);
+    }
+  }
 
   useEffect(() => {
     if (!open) return;
@@ -44,6 +72,8 @@ export default function MasterPartPickerModal({ open, onClose, onAdd, mode = "ad
 
   useEffect(() => {
     if (!open) {
+      setOneOff(null);
+      setOneOffError("");
       setQuery("");
       setCategory("all");
       setQuantity(1);
@@ -143,7 +173,31 @@ export default function MasterPartPickerModal({ open, onClose, onAdd, mode = "ad
           </div>
         </DialogHeader>
 
-        <div className="grid grid-cols-1 lg:grid-cols-[1.35fr_0.8fr] min-h-[590px] bg-white">
+        {oneOff ? (
+          <form onSubmit={addOneOff} className="max-h-[70vh] overflow-y-auto p-4 space-y-3 text-sm">
+            <p>This Part is added only to this product. It does not create a Master Inventory record.</p>
+            <fieldset disabled={adding} className="grid gap-3 sm:grid-cols-2">
+              <label>Inventory category
+                <select required value={oneOff.target_source_key} onChange={(e) => setOneOff({ ...oneOff, target_source_key: e.target.value })} className="mt-1 block w-full rounded border p-2">
+                  <option value="">Choose a category</option>
+                  {INVENTORY_SOURCES.map(({ key, label }) => <option key={key} value={key}>{label}</option>)}
+                </select>
+              </label>
+              {ONE_OFF_FIELDS.map(([key, label, max, required, type]) => (
+                <label key={key}>{label}
+                  <input value={oneOff[key] ?? ""} required={required} type={type || "text"} maxLength={max}
+                    min={type === "number" ? "0" : undefined} step={type === "number" ? "any" : undefined}
+                    onChange={(e) => setOneOff({ ...oneOff, [key]: e.target.value })} className="mt-1 block w-full rounded border p-2" />
+                </label>
+              ))}
+            </fieldset>
+            {oneOffError && <p role="alert" className="text-red-700">{oneOffError}</p>}
+            <div className="flex justify-end gap-2">
+              <button type="button" disabled={adding} onClick={() => setOneOff(null)} className="rounded border px-3 py-2">Back to inventory</button>
+              <button type="submit" disabled={adding} className="rounded border border-lime-400 bg-lime-200 px-3 py-2 font-bold">{adding ? "Adding..." : "Add one-off Part"}</button>
+            </div>
+          </form>
+        ) : <div className="grid grid-cols-1 lg:grid-cols-[1.35fr_0.8fr] min-h-[590px] bg-white">
           <section className="border-r border-gray-200 min-w-0 flex flex-col">
             <div className="p-3 border-b border-gray-200 space-y-2 bg-gray-50">
               <div className="relative">
@@ -163,6 +217,14 @@ export default function MasterPartPickerModal({ open, onClose, onAdd, mode = "ad
                 {quickOpen ? "Cancel quick add" : "+ Quick add item"}
               </button>
             </div>
+            {mode === "add" && onAddOneOff && (
+              <button type="button" disabled={adding || quickBusy} onClick={() => {
+                setOneOffError("");
+                setOneOff({ target_source_key: category === "all" ? "" : category, quantity: String(initialQuantity), unit_type: "each" });
+              }} className="px-3 py-2 text-left text-xs font-semibold underline">
+                Can't find it? Create a one-off part
+              </button>
+            )}
             {quickOpen && (
               <div className="px-3 py-2 border-b border-gray-200 bg-white space-y-1.5">
                 <div className="grid grid-cols-3 gap-1.5">
@@ -255,7 +317,7 @@ export default function MasterPartPickerModal({ open, onClose, onAdd, mode = "ad
               </>
             ) : <div className="flex-1 flex items-center justify-center text-[12px] text-gray-400">Select an inventory Part.</div>}
           </aside>
-        </div>
+        </div>}
       </DialogContent>
     </Dialog>
   );
