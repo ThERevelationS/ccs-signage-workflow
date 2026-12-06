@@ -5,4 +5,4 @@
 // permit-server rotation watches this same file.
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-export const EVENTS_PATH = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '.live-events.jsonl');
+export const EVENTS_PATH = process.env.PERMIT_EVENTS_PATH || path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '.live-events.jsonl');

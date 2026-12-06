@@ -14,7 +14,7 @@
 // Tuning: --rate 35 low-water records/min · --max-rate 120 backlog cap ·
 // --batch 100 · --once for a single drain.
 import { EVENTS_PATH } from './lib/events-path.mjs';
-import { openSync, writeFileSync, readFileSync, existsSync, appendFileSync, mkdirSync, rmSync, statSync } from 'node:fs';
+import { openSync, writeFileSync, readFileSync, existsSync, appendFileSync, mkdirSync, rmSync, statSync, renameSync } from 'node:fs';
 import { rotateAppendFileCopyTruncate } from './lib/bounded-files.mjs';
 import { enqueue, takeBatch, outboxDepth, journal, requeueTail, compactOutbox, sanitizeLocalityWriteData, flusherRateForDepth, rotateJournalIfBig, OUTBOX, OUTBOX_DONE, OUTBOX_ERR } from './lib/outbox.mjs';
 import { permitCreds } from './lib/permit-creds.mjs';
@@ -67,11 +67,15 @@ function requeueInflight() {
   if (!pending.length) { writeFileSync(INFLIGHT, ''); return; }
   // Locked tail-appends — a prepend would clobber enqueues that landed
   // between the read and the rewrite.
-  for (const l of pending) { try { requeueTail(JSON.parse(l)); } catch {} }
+  for (const l of pending) requeueTail(JSON.parse(l));
   writeFileSync(INFLIGHT, '');
   emit({ stage: 'outbox_recovered', ok: true, detail: `requeued ${pending.length} in-flight write(s) from a crashed batch` });
 }
-const markInflight = (batch) => { try { writeFileSync(INFLIGHT, batch.map((r) => JSON.stringify(r)).join('\n') + '\n'); } catch {} };
+const markInflight = (batch) => {
+  const tmp = `${INFLIGHT}.${process.pid}.tmp`;
+  writeFileSync(tmp, batch.map((r) => JSON.stringify(r)).join('\n') + '\n');
+  renameSync(tmp, INFLIGHT);
+};
 const clearInflight = () => { try { writeFileSync(INFLIGHT, ''); } catch {} };
 
 const MAX_ATTEMPTS = 8;
@@ -224,14 +228,13 @@ while (true) {
     }
   }
   const rate = flusherRateForDepth(depthNow, RATE, MAX_RATE);
-  const batch = takeBatch(BATCH);
+  const batch = takeBatch(BATCH, markInflight);
   if (!batch.length) {
     if (ONCE) break;
     heartbeat('write-flusher', 'idle', 'queue empty');
     await sleep(10000);
     continue;
   }
-  markInflight(batch);
   const batchStarted = Date.now();
   emit({ stage: 'outbox_batch', detail: `flushing ${batch.length} write(s) · depth ${depthNow} · rate cap ${rate}/min`, ok: true });
   let ok = false;

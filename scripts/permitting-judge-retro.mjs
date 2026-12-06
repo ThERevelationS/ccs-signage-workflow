@@ -27,7 +27,7 @@ import { enqueue, outboxDepth } from './lib/outbox.mjs';
 import { addBoostOnce } from './lib/research-boost.mjs';
 import { strictRoleEvidence, researchForOffice, buildCountyIndex, countyProfileFor } from './permitting-authority-verifier.mjs';
 import { readLocLive } from './permitting-recheck-relabel.mjs';
-import { appendCandidates, pendingCandidates, verdictMap, vkey, candHash, UNCLEAR_FILE, JUDGE_PROMPT_VERSION, LEGACY_PROMPT_VERSION } from './lib/promote-judge.mjs';
+import { appendCandidates, pendingCandidates, verdictMap, vkey, boundCandidateHash, UNCLEAR_FILE, JUDGE_PROMPT_VERSION, LEGACY_PROMPT_VERSION } from './lib/promote-judge.mjs';
 import { waitWhilePaused, heartbeat } from './lib/server-control.mjs';
 import { idleWait } from './lib/event-tail.mjs';
 
@@ -92,9 +92,9 @@ async function feed() {
         .filter((e) => e.role === role && String(e?.applicability) === 'potentially_applicable');
       const best = entries.map((e) => ({ e, gaps: strictRoleEvidence(role, e, o.name, loc.name, profile) })).sort((a, b) => a.gaps.length - b.gaps.length)[0];
       if (!best || best.gaps.length) continue; // strict-fail roles are the relabel path's job
-      const clean = (s) => String(s || '').replace(/\s+/g, ' ').trim();
+      const clean = (s) => String(s || '').trim();
       const row = { role, entry_office_name: clean(best.e.office_name || best.e.label), quote: clean(best.e.responsibility_quote), url: clean(best.e.official_source_url) };
-      const h = candHash({ office_id: o.id, role, quote: row.quote });
+      const h = boundCandidateHash({ ...row, entry_office_name: row.entry_office_name || null, locality_id: loc.id, office_id: o.id }, cands);
       const key = vkey(o.id, role, h);
       if (verdicts.has(key)) continue;
       const withHash = { ...row, cand_hash: h, alreadyQueued: cands.has(key) };
@@ -109,7 +109,7 @@ async function feed() {
     const effectiveRows = judgeRows.filter((r) => r.alreadyQueued || appendRows.some((a) => a.role === r.role && a.cand_hash === r.cand_hash));
     if (!effectiveRows.length) continue;
     if (appendRows.length) {
-      appendCandidates(loc, o, appendRows.map(({ alreadyQueued, ...r }) => r), { retro: true });
+      appendCandidates(loc, o, appendRows.map(({ alreadyQueued, ...r }) => r), { retro: true, pending: cands });
       pendingRetro += appendRows.length;
     }
     // state.fed is the completion contract for consume(). Keep it even after

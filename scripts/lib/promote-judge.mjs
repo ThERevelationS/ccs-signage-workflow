@@ -27,10 +27,21 @@ export const CANDIDATES_FILE = '.audit-work/promote-candidates.jsonl';
 export const VERDICTS_FILE = '.audit-work/judge-verdicts.jsonl';
 export const UNCLEAR_FILE = '.audit-work/judge-unclear.jsonl';
 
-const readJsonl = (f) => { try { return readFileSync(f, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)); } catch { return []; } };
+const readJsonl = (f) => { try { return readFileSync(f, 'utf8').split('\n').filter(Boolean).flatMap((l) => {
+  try { const row = JSON.parse(l); return row && typeof row === 'object' ? [row] : []; } catch { return []; }
+}); } catch { return []; } };
 
 export const candKey = (c) => `${c.office_id}|${c.role}|${(c.quote || '').slice(0, 40)}`;
 export const candHash = (c) => createHash('sha1').update(candKey(c)).digest('hex').slice(0, 16);
+// Reuse an archived judgment only for the exact evidence it saw. Legacy
+// keys alone bind just 40 quote characters and omit source and locality.
+export function boundCandidateHash(c, pending) {
+  const old = candHash(c);
+  const prev = pending.get(vkey(c.office_id, c.role, old));
+  if (prev && !prev.ambiguous_evidence && sameEvidence(prev, c)) return old;
+  return createHash('sha256').update(JSON.stringify([c.locality_id, c.office_id, c.role, c.quote, c.url, c.entry_office_name])).digest('hex').slice(0, 32);
+}
+const sameEvidence = (a, b) => ['locality_id', 'office_id', 'role', 'quote', 'url', 'entry_office_name'].every((k) => a[k] === b[k]);
 
 // Verdicts and pending candidates key on the CANDIDATE *and the prompt
 // version*: when researchers land new evidence for a role the judge already
@@ -53,7 +64,7 @@ export function appendCandidates(locality, office, roles, opts = {}) {
       role: r.role, entry_office_name: r.entry_office_name || null, quote: r.quote || null, url: r.url || null,
       verified_at: office.verified_at || null,
     };
-    row.cand_hash = candHash(row);
+    row.cand_hash = opts.pending ? boundCandidateHash(row, opts.pending) : candHash(row);
     if (opts.evidence_at) row.evidence_at = opts.evidence_at;
     if (opts.retro) row.retro = true;
     rows.push(row);
@@ -67,7 +78,12 @@ export function appendCandidates(locality, office, roles, opts = {}) {
 // emitted candidate is re-judged under a new prompt without being duplicated.
 export function pendingCandidates(file = CANDIDATES_FILE) {
   const byKey = new Map();
-  for (const c of readJsonl(file)) if (c.office_id && c.role) byKey.set(vkey(c.office_id, c.role, c.cand_hash || candHash(c)), c);
+  for (const c of readJsonl(file)) if (c.office_id && c.role) {
+    const key = vkey(c.office_id, c.role, c.cand_hash || candHash(c));
+    const prev = byKey.get(key);
+    if (prev && (prev.ambiguous_evidence || !sameEvidence(prev, c))) c.ambiguous_evidence = true;
+    byKey.set(key, c);
+  }
   return byKey;
 }
 
@@ -254,7 +270,7 @@ export function judgeUnitId(officeId, promptTag = JUDGE_PROMPT_TAG) {
 // evidence per role in each unit; other versions remain pending for later.
 export function judgePendingGroups(candidates, verdicts) {
   const offices = new Map();
-  const pending = [...candidates].filter(([key]) => !verdicts.has(key));
+  const pending = [...candidates].filter(([key, c]) => !c.ambiguous_evidence && !verdicts.has(key));
   pending.sort(([, a], [, b]) => Number(b.retro === true) - Number(a.retro === true)
     || String(b.at || '').localeCompare(String(a.at || '')));
   for (const [, c] of pending) {
@@ -262,6 +278,7 @@ export function judgePendingGroups(candidates, verdicts) {
       meta: { locality_id: c.locality_id, jurisdiction: c.jurisdiction, office_name: c.office_name, retro: false },
       roles: new Map(),
     };
+    if (group.meta.locality_id !== c.locality_id) continue;
     if (!group.roles.has(c.role)) {
       group.roles.set(c.role, c);
       if (c.retro === true) group.meta.retro = true;

@@ -156,7 +156,6 @@ export function writeOfficeStateRecord(key, rec) {
 }
 
 export function flushOfficeStateRecords(st, dirtyKeys) {
-  if (!dirtyKeys?.size) return 0;
   let n = 0;
   for (const key of dirtyKeys) {
     if (!st.offices[key]) continue;

@@ -17,6 +17,7 @@ import { EVENTS_PATH } from './lib/events-path.mjs';
 import { openSync, writeFileSync, readFileSync } from 'node:fs';
 import { getMirror, mirrorApply } from './lib/entity-mirror.mjs';
 import { enqueue } from './lib/outbox.mjs';
+import { loadOfficeState } from './lib/verify-office-state.mjs';
 import { normalizeOfficeResearch } from '../base44/shared/permittingOfficeResearch.mjs';
 import { fetchText, extract, crawlSite, discoverSite, pdfEvidence, mergeRoles, evidenceGood as good, ROLE_RULES, stripHtml, sleep } from './lib/office-research.mjs';
 
@@ -148,12 +149,13 @@ async function pass() {
   const profiles = [...(getMirror('profiles-oh')?.rows || []), ...(getMirror('profiles-ky')?.rows || [])];
   const profById = new Map(profiles.map((p) => [p.id, p]));
   const work = new Map(); // profileId -> {profile, wanted:Set, label}
+  const officeState = loadOfficeState().offices;
   // Source 1 — verifier gaps on needs_verification offices.
   for (const l of locs) {
     const prof = profById.get(l.jurisdiction_profile_id); if (!prof) continue;
     for (const o of l.offices || []) {
       if (o?.authority_verification_status !== 'needs_verification') continue;
-      for (const g of o.auto_verification_gaps || []) {
+      for (const g of officeState[`${l.id}:${o.id || o.name}`]?.verification_gaps ?? o.auto_verification_gaps ?? []) {
         const role = String(typeof g === 'string' ? g : g?.role || '').split(':')[0];
         if (!role || g === 'research_denied') continue;
         const k = prof.id;

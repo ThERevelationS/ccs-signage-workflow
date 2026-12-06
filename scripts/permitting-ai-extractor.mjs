@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { drainQueue, outputFor, clearUnit, queueDepth, probeAuth, acpInfo, setSessionTarget, recoverQueueClaims } from './lib/devin-llm.mjs';
 import { scoreAnswers } from './lib/ai-extract-guard.mjs';
 import { enqueue } from './lib/outbox.mjs';
-import { getMirror, mirrorApply } from './lib/entity-mirror.mjs';
+import { getMirror } from './lib/entity-mirror.mjs';
 import { waitWhilePaused, heartbeat } from './lib/server-control.mjs';
 import { resolveTarget } from './lib/ai-sessions.mjs';
 import { appendResearchOutcome } from './lib/research-outcomes.mjs';
@@ -30,7 +30,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const readJSON = (f, d) => { try { return JSON.parse(readFileSync(f, 'utf8')); } catch { return d; } };
 const readControl = () => readJSON('.audit-work/server-control.json', {});
 
-const stats = { sent: 0, answered: 0, accepted: 0, rejected: {}, promoted_evidence: 0, last_unit: null, last_result: null };
+const stats = { sent: 0, answered: 0, accepted: 0, rejected: {}, promoted_evidence: 0, draft_roles_queued: 0, deferred_outputs: 0, last_unit: null, last_result: null };
 const bump = (reason) => { stats.rejected[reason] = (stats.rejected[reason] || 0) + 1; };
 const saveStats = () => {
   const info = acpInfo();
@@ -46,10 +46,7 @@ export { scoreAnswers };
 
 // Merge accepted answers into the profile's office_research.roles — the
 // exact shape a researcher's draft write takes — then verify-first.
-function writeDraft(meta, answers, profById, modelId) {
-  const loc = (getMirror('localities')?.rows || []).find((l) => l.id === meta.locality_id);
-  const profile = loc && profById.get(loc.jurisdiction_profile_id);
-  if (!profile?.id) return false;
+function writeDraft(meta, answers, profile, modelId) {
   const roles = (profile.office_research?.roles || []).slice();
   let added = 0;
   for (const a of answers) {
@@ -63,34 +60,44 @@ function writeDraft(meta, answers, profById, modelId) {
     });
     added++;
   }
-  if (!added) return false;
+  if (!added) return 0;
   const out = { ...(profile.office_research || {}), roles };
   enqueue({ entity: 'JurisdictionProfile', op: 'update', id: profile.id, data: { office_research: out }, mirror: `profiles-${String(profile.state || meta.state).toLowerCase()}`, priority: 1, note: `ai-extract draft — ${meta.jurisdiction}` });
-  mirrorApply(`profiles-${String(profile.state || meta.state).toLowerCase()}`, { id: profile.id, office_research: out });
-  return true;
+  profile.office_research = out;
+  return added;
 }
 
-async function processOutputs(profById) {
+export function processOutputs() {
   const outDir = '.audit-work/extract-out';
   const files = readdirSync(outDir).filter((f) => f.startsWith('loc-') && f.endsWith('.json'));
+  stats.deferred_outputs = 0;
+  let locById, profById;
   for (const f of files) {
     const id = f.slice(0, -5);
     const out = outputFor(id);
     const modelId = out?.model || 'unknown';
     let meta = out?.meta || null;
     if (!meta) { try { meta = JSON.parse(readFileSync(join(QUEUE_DIR, `${id}.json`), 'utf8')).meta; } catch {} }
-    if (!meta?.pages) { clearUnit(id); continue; }
-    const answers = Array.isArray(out?.output?.answers) ? out.output.answers : [];
-    stats.answered++;
+    if (!Array.isArray(meta?.pages) || !Array.isArray(out?.output?.answers)) { stats.deferred_outputs++; continue; }
+    const answers = out.output.answers;
     const { accepted, rejected } = scoreAnswers(meta, answers);
-    for (const r of rejected) bump(r.reason);
     if (accepted.length) {
+      if (!locById) {
+        locById = new Map((getMirror('localities')?.rows || []).map((l) => [l.id, l]));
+        profById = new Map(['oh', 'ky'].flatMap((s) => getMirror(`profiles-${s}.slim`)?.rows || []).map((p) => [p.id, p]));
+      }
+      const profile = profById.get(locById.get(meta.locality_id)?.jurisdiction_profile_id);
+      if (!profile?.id) { stats.deferred_outputs++; continue; }
+      const added = writeDraft(meta, accepted, profile, modelId);
       stats.accepted += accepted.length;
-      if (writeDraft(meta, accepted, profById, modelId)) {
-        try { openSync(VERIFY_FIRST, 'a'); writeFileSync(VERIFY_FIRST, JSON.stringify({ name: meta.jurisdiction, state: meta.state, at: Date.now(), tier: 'ai', result: modelId }) + '\n', { flag: 'a' }); } catch {}
+      stats.draft_roles_queued += added;
+      if (added) {
+        try { writeFileSync(VERIFY_FIRST, JSON.stringify({ name: meta.jurisdiction, state: meta.state, at: Date.now(), tier: 'ai', result: modelId }) + '\n', { flag: 'a' }); } catch {}
         emit({ stage: 'ai_extract_accepted', address: `${meta.jurisdiction}, ${meta.state}`, ok: true, detail: `${accepted.length} role evidence accepted (${modelId}) → draft + verify-first` });
       }
     }
+    stats.answered++;
+    for (const r of rejected) bump(r.reason);
     if (meta.outcome_id) appendResearchOutcome({
       outcome_id: meta.outcome_id, locality_id: meta.locality_id, jurisdiction: meta.jurisdiction, state: meta.state,
       tier: meta.tier || 'ai', boost: Boolean(meta.boost_id), boost_id: meta.boost_id || null, boost_cls: meta.boost_cls || null,
@@ -111,7 +118,6 @@ async function processOutputs(profById) {
     stats.last_unit = id; stats.last_result = { answered: answers.length, accepted: accepted.length };
     clearUnit(id);
   }
-  stats.sent += 0; // sent is incremented by batch starts below
 }
 
 async function main() {
@@ -127,16 +133,13 @@ async function main() {
     const ctrl = readControl();
     const xset = ctrl.ai_extract_settings || {};
     setSessionTarget(resolveTarget({ mode: xset.sessions_mode || 'auto', manual: xset.sessions ?? 2, auto: readJSON('.audit-work/ai-session-targets.json', {}).extract ?? 2, max: Infinity }));
+    processOutputs();
+    if (!queueDepth()) { heartbeat(WORKER, 'idle', 'extract queue empty'); saveStats(); if (ONCE) return; await sleep(20000); continue; }
     const auth = await probeAuth();
     if (auth !== 'ok') { heartbeat(WORKER, 'idle', 'SWE-2.1 not signed in'); saveStats(); await sleep(60000); if (ONCE) return; continue; }
-    const depth = queueDepth();
-    if (!depth) { heartbeat(WORKER, 'idle', 'extract queue empty'); saveStats(); await sleep(20000); if (ONCE) return; continue; }
-    const before = depth;
-    const profiles = [...(getMirror('profiles-oh.slim')?.rows || []), ...(getMirror('profiles-ky.slim')?.rows || [])];
-    const profById = new Map(profiles.map((p) => [p.id, p]));
     const r = await drainQueue({ maxBatches: 6, sleepMs: 3000 });
-    stats.sent += Math.min(before, r.batches * (Number(process.env.DEVIN_LLM_BATCH) || 5)) || before;
-    await processOutputs(profById);
+    stats.sent += r.sent || 0;
+    processOutputs();
     heartbeat(WORKER, 'working', `drained ${r.produced || 0} outputs · queue ${queueDepth()}`);
     saveStats();
     if (ONCE) return;

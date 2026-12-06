@@ -136,6 +136,15 @@ const write = (f, s) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs
     assert.equal(c.dropped, 1);
     const compacted = fs.readFileSync(OUTBOX, 'utf8').trim().split('\n').map((l) => JSON.parse(l));
     assert.equal(compacted.find((r) => r.id === 'same')?.priority, 2);
+    const creates = ['A', 'B'].map((work_order_id) => ({ entity: 'PermitLineItem', op: 'create', data: { work_order_id, locality_id: 'same' } }));
+    fs.writeFileSync(OUTBOX, creates.map((r) => JSON.stringify(r)).join('\n'));
+    assert.equal(compactOutbox().dropped, 0, 'unrelated creates without an address key must never collapse');
+    assert.deepEqual(takeBatch(10), creates);
+    const revisions = [1, 2].map((priority) => ({ entity: 'PermitLocality', id: 'same', op: 'update', data: { revision: priority }, priority }));
+    fs.writeFileSync(OUTBOX, revisions.map((r) => JSON.stringify(r)).join('\n'));
+    assert.throws(() => takeBatch(1, () => { throw new Error('disk full'); }), /disk full/);
+    assert.deepEqual(takeBatch(1), [revisions[0]], 'failed handoff leaves FIFO intact; hot update cannot overtake its predecessor');
+    assert.deepEqual(takeBatch(1), [revisions[1]]);
   } finally { process.chdir(old); }
 }
 

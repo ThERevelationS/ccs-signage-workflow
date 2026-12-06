@@ -22,7 +22,7 @@ function findOffice(loc, rec) {
   return (loc?.offices || []).find((o) => (rec.office_id && (o.id || o.name) === rec.office_id) || clean(o.name) === clean(rec.office_name)) || null;
 }
 
-function slimOffice(o) {
+function slimOffice(o, rec) {
   if (!o) return null;
   return {
     id: o.id || null,
@@ -34,8 +34,8 @@ function slimOffice(o) {
     address: o.address || null,
     website_url: o.website_url || null,
     permitting_url: o.permitting_url || null,
-    unproven_roles: o.unproven_roles || [],
-    auto_verification_gaps: o.auto_verification_gaps || [],
+    unproven_roles: rec.missing_roles ?? o.unproven_roles ?? [],
+    auto_verification_gaps: rec.verification_gaps ?? o.auto_verification_gaps ?? [],
   };
 }
 
@@ -100,7 +100,7 @@ export function buildReviewQueue({ localities = [], officeState = {}, profileFor
         county: loc?.county_name || loc?.parent_county_name || null,
         type: loc?.jurisdiction_type || null,
       },
-      office: slimOffice(office) || { id: rec.office_id || null, name: rec.office_name || null, roles: rec.missing_roles || [] },
+      office: slimOffice(office, rec) || { id: rec.office_id || null, name: rec.office_name || null, roles: rec.missing_roles || [] },
       review: {
         state: 'failed_review',
         plain_reason: plainReason(rec),
@@ -129,7 +129,7 @@ export function buildReviewQueue({ localities = [], officeState = {}, profileFor
         errors: adj.errors || [],
         at: adj.at || null,
       } : null,
-      sibling_offices: (loc?.offices || []).filter((o) => o !== office).slice(0, 10).map(slimOffice),
+      sibling_offices: (loc?.offices || []).filter((o) => o !== office).slice(0, 10).map((o) => slimOffice(o, officeState[`${loc.id}:${o.id || o.name}`] || {})),
       feedback: {
         endpoint: '/review-feedback',
         accepts: ['what to look for', 'correct office/provider names', 'known ordinances or minutes', 'whether the role is handled elsewhere'],

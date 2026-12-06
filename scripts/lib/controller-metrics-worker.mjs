@@ -393,7 +393,11 @@ if (parentPort) {
       const researchClaimable = Math.max(0, (Number(targets.gap) || 0) + (Number(targets.queue) || 0) + Math.min(Number(targets.fulfill) || 0, 4) + (Number(targets.audit_boost) || 0));
       const verification = metrics.verificationProgress || null;
       const mirrorVerification = metrics.mirrorVerification || null;
-      const offices = mirrorVerification || verification?.offices || {};
+      // Raw locality statuses include adjudicated and exhausted offices. The
+      // verifier ledger classifies those; use the mirror only for bootstrap.
+      const ledgerAge = Date.now() - Date.parse(verification?.at);
+      const useLedger = verification?.offices && ledgerAge >= 0 && ledgerAge < 30 * 60e3;
+      const offices = (useLedger ? verification.offices : mirrorVerification) || verification?.offices || {};
       const outbox = countJsonlLines(path.join(auditDir, 'outbox.jsonl'), { exactBytes: 0 });
       const outcomesFile = path.join(auditDir, 'research-outcomes.jsonl');
       const outcomesSignature = signature(outcomesFile);
@@ -419,7 +423,7 @@ if (parentPort) {
         verify_needs_recheck: Number(offices.needs_recheck) || 0,
         verify_needs_review: Number(offices.needs_review) || 0,
         verification_ledger_at: verification?.at || null,
-        verification_probe_source: mirrorVerification ? 'mirror' : 'ledger',
+        verification_probe_source: !useLedger && mirrorVerification ? 'mirror' : 'ledger',
         verification_promotions_per_hour: Number(verification?.promotions?.last_hour) || 0,
         extract_queue: extractQueue.depth,
         extract_claimed: extractQueue.claimed,

@@ -3,7 +3,7 @@
 import { writeFileSync, mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { candHash, vkey, promotable, resolveJudged, verdictMap, pendingCandidates, judgeUnit, appendVerdict, applyJudgeGuards, JUDGE_PROMPT_VERSION } from './lib/promote-judge.mjs';
+import { candHash, boundCandidateHash, vkey, promotable, resolveJudged, verdictMap, pendingCandidates, judgeUnit, appendVerdict, applyJudgeGuards, JUDGE_PROMPT_VERSION } from './lib/promote-judge.mjs';
 import { isPlaceholderOffice } from './lib/office-name-clean.mjs';
 
 let pass = 0, fail = 0;
@@ -22,8 +22,16 @@ writeFileSync(VFILE, [
   { office_id: OFF, role: 'right_of_way', cand_hash: hashFor('right_of_way', Q1), verdict: 'yes', provider: 'Road Department', same_jurisdiction: true, prompt_version: JUDGE_PROMPT_VERSION },
   { office_id: OFF, role: 'electrical_permit', cand_hash: hashFor('electrical_permit', Q2), verdict: 'no', provider: 'County Engineer', reason: 'duty belongs to the county, not this office', prompt_version: JUDGE_PROMPT_VERSION },
   { office_id: OFF, role: 'building', cand_hash: hashFor('building', 'different quote'), verdict: 'yes', provider: 'Building Dept', same_jurisdiction: true, prompt_version: JUDGE_PROMPT_VERSION },
-].map((r) => JSON.stringify(r)).join('\n') + '\n');
+].map((r) => JSON.stringify(r)).join('\n') + '\n{"partial":');
 const vm = verdictMap(false, VFILE);
+{
+  const c = { office_id: OFF, locality_id: 'local', role: 'right_of_way', quote: Q1, url: 'https://example.gov/roads', entry_office_name: 'Road Department' };
+  const legacy = candHash(c);
+  const history = new Map([[vkey(OFF, c.role, legacy), c]]);
+  T('exact legacy evidence retains verdict', boundCandidateHash(c, history) === legacy);
+  T('a different duty after the first 40 characters needs its own judgment', boundCandidateHash({ ...c, quote: Q1 + ' except for county roads' }, history) !== legacy);
+  T('a different source cannot inherit a judgment', boundCandidateHash({ ...c, url: c.url + '/new' }, history) !== legacy);
+}
 
 // yes + same_jurisdiction → judged
 {

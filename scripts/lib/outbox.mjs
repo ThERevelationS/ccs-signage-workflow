@@ -80,7 +80,7 @@ function withLock(fn) {
     try { fs.mkdirSync(LOCK); break; } catch {
       // Stale-lock break: a crashed writer leaves the dir behind.
       try { if (Date.now() - fs.statSync(LOCK).mtimeMs > 30000) { fs.rmdirSync(LOCK); continue; } } catch {}
-      if (t > 2000) return fn(); // ~10s fallback — never block a worker forever
+      if (t > 2000) throw new Error('timed out acquiring outbox mutex');
       Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 5 + Math.floor(Math.random() * 10));
     }
   }
@@ -187,7 +187,7 @@ export function readPendingWritesFor(entity, id, { file = OUTBOX } = {}) {
 // Pop `limit` pending writes FIFO; remaining entries are written back first so
 // a crash mid-drain can't lose queued work (done/error lines append to their
 // own journals — nothing is silently dropped).
-export function takeBatch(limit) {
+export function takeBatch(limit, saveInflight) {
   // Locked read+rewrite: an enqueue landing between the read and the
   // writeFileSync would be silently lost otherwise (the clobber race).
   return withLock(() => {
@@ -201,11 +201,19 @@ export function takeBatch(limit) {
     // ordinary FIFO records; unused slots flow back to priority. priority:2
     // is the hot promotion lane inside that share, so a fresh verified office
     // is not trapped behind hundreds of cascade/gap maintenance writes.
-    const hot = [], normalPri = [], fifo = [], corrupt = [];
+    const hot = [], normalPri = [], fifo = [], corrupt = [], parsed = [], highest = new Map();
     for (const l of lines) {
       let rec; try { rec = JSON.parse(l); } catch { corrupt.push(l); continue; }
-      if ((rec.priority || 0) >= 2) hot.push(l);
-      else if (rec.priority) normalPri.push(l);
+      const key = rec.id ? JSON.stringify([rec.entity, rec.id]) : null;
+      parsed.push([l, rec, key]);
+      if (key) highest.set(key, Math.max(highest.get(key) || 0, rec.priority || 0));
+    }
+    for (const [l, rec, key] of parsed) {
+      // Never let a hot full-row replacement pass an older one for that row;
+      // the older offices[] would be flushed last and undo the promotion.
+      const priority = key ? highest.get(key) : rec.priority;
+      if (priority >= 2) hot.push(l);
+      else if (priority) normalPri.push(l);
       else fifo.push(l);
     }
     const pri = hot.concat(normalPri);
@@ -218,10 +226,13 @@ export function takeBatch(limit) {
     const rest = pri.slice(priTake).concat(fifo.slice(fifoTake));
     const batchRecs = [];
     for (const l of batch) { try { batchRecs.push(JSON.parse(l)); } catch { corrupt.push(l); } }
-    try { fs.writeFileSync(OUTBOX, rest.length ? rest.join('\n') + '\n' : ''); } catch {}
     // Corrupt lines (torn concurrent writes) go to a side journal — preserved
     // for recovery instead of silently dropped or re-blocking the head forever.
-    if (corrupt.length) try { fs.appendFileSync(OUTBOX_CORRUPT, corrupt.join('\n') + '\n'); } catch {}
+    if (corrupt.length) fs.appendFileSync(OUTBOX_CORRUPT, corrupt.join('\n') + '\n');
+    if (batchRecs.length) saveInflight?.(batchRecs);
+    const tmp = `${OUTBOX}.${process.pid}.tmp`;
+    fs.writeFileSync(tmp, rest.length ? rest.join('\n') + '\n' : '');
+    fs.renameSync(tmp, OUTBOX);
     return batchRecs;
   });
 }
@@ -250,10 +261,6 @@ const mergeSet = (a, b) => {
   for (const [k, v] of Object.entries(b || {})) out[k] = k === '$set' ? { ...(a?.$set || {}), ...(v || {}) } : v;
   return out;
 };
-const createKey = (rec) => {
-  const d = rec.data || {};
-  return d.address_key || `${d.jurisdiction_name || ''}|${d.state || ''}` || `${d.name || ''}|${d.state || ''}` || JSON.stringify(d).slice(0, 200);
-};
 export function compactOutbox() {
   return withLock(() => {
     let lines = [];
@@ -262,10 +269,10 @@ export function compactOutbox() {
     const slots = new Map(); // key -> rec (merged/latest)
     const order = [];        // first-seen key order preserves FIFO semantics
     for (const l of lines) {
-      let rec; try { rec = JSON.parse(l); } catch { continue; } // corrupt lines are journaled by takeBatch, not here
+      let rec; try { rec = JSON.parse(l); } catch { return { before, after: before, dropped: 0 }; } // let takeBatch journal the original bytes
       let k = null;
       if (rec.op === 'update' && (rec.id || rec.query)) k = `${rec.entity}|u|${rec.id || JSON.stringify(rec.query)}`;
-      else if (rec.op === 'create') k = `${rec.entity}|c|${createKey(rec)}`;
+      else if (rec.op === 'create' && rec.entity === 'PermitLookupIndex' && rec.data?.address_key) k = `${rec.entity}|c|${rec.data.address_key}`;
       if (!k) { const pk = `p|${order.length}`; slots.set(pk, rec); order.push(pk); continue; }
       const prev = slots.get(k);
       if (!prev) { slots.set(k, rec); order.push(k); continue; }
@@ -282,7 +289,11 @@ export function compactOutbox() {
       } else slots.set(k, rec); // latest create wins
     }
     const out = order.map((k) => slots.get(k)).filter(Boolean);
-    try { fs.writeFileSync(OUTBOX, out.length ? out.map((r) => JSON.stringify(r)).join('\n') + '\n' : ''); } catch {}
+    if (out.length !== before) {
+      const tmp = `${OUTBOX}.${process.pid}.tmp`;
+      fs.writeFileSync(tmp, out.map((r) => JSON.stringify(r)).join('\n') + '\n');
+      fs.renameSync(tmp, OUTBOX);
+    }
     return { before, after: out.length, dropped: before - out.length };
   });
 }

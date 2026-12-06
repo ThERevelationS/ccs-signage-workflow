@@ -301,11 +301,17 @@ function syncExternalChanges(name, locked = false) {
   if (!locked) {
     const syncLock = tryAcquireSyncLock(name);
     if (!syncLock) return;
-    try { syncExternalChanges(name, true); }
+    try { replicateExternalChanges(name, false); }
     catch (error) { if (!isBusy(error)) throw error; }
     finally { try { fs.rmdirSync(syncLock); } catch {} }
     return;
   }
+  replicateExternalChanges(name, true);
+}
+
+// The sync lock elects a reader. It is not the mirror writer's lock:
+// a snapshot rebuild still needs that lock across read, replace and watermark.
+function replicateExternalChanges(name, locked) {
   const current = sourceStats(name);
   const tracked = statement('source-state-get', `
     SELECT json_mtime_ms, json_size, journal_size FROM source_state WHERE name = ?

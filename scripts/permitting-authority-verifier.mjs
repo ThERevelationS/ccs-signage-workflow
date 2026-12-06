@@ -26,7 +26,7 @@ import { openSync, writeFileSync, readFileSync, appendFileSync, statSync, mkdirS
 import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
 import { normalizePermitJurisdictionName } from '../src/components/permitting/jurisdictionPermitBridge.js';
-import { mirrorRead, mirrorApply } from './lib/entity-mirror.mjs';
+import { mirrorRead, mirrorGet, mirrorApply } from './lib/entity-mirror.mjs';
 import { drainTriggers } from './lib/event-tail.mjs';
 import { enqueue, deepEqual, outboxDepth } from './lib/outbox.mjs';
 import { permitCreds } from './lib/permit-creds.mjs';
@@ -37,9 +37,10 @@ import { buildIdentityIndex, withUnionResearch } from './lib/profile-identity.mj
 import { sourcePageIdentityVerdict } from './lib/office-research.mjs';
 import { readCooldowns, tierExhausted, tiersDone, RESEARCH_GEN, claim, releaseClaim } from './lib/research-claims.mjs';
 import { cleanOfficeName, isGenericOfficeName, isNonPermitOfficeName, isPlaceholderOffice, isConcatenatedOfficeName, isSeedTemplateOfficeName } from './lib/office-name-clean.mjs';
-import { appendCandidates, verdictMap, pendingCandidates, candHash, vkey, resolveJudged } from './lib/promote-judge.mjs';
+import { appendCandidates, verdictMap, pendingCandidates, boundCandidateHash, vkey, resolveJudged, promotable } from './lib/promote-judge.mjs';
 import { addBoostOnce } from './lib/research-boost.mjs';
 import { buildResolutionPatch, validateResolutionPatch } from './lib/needs-review-adjudication.mjs';
+import { matchingArchiveFor } from './lib/office-archive.mjs';
 import { buildCountyOfficeIndex, countyProvidersFor, countyCoverageForOffice, coverageVerdicts } from './lib/county-cascade.mjs';
 import { loadOfficeState, flushOfficeStateRecords } from './lib/verify-office-state.mjs';
 import { runReviewRecyclePass, isFinalReviewFailure, recycleDisplayState } from './lib/review-recycling.mjs';
@@ -90,6 +91,7 @@ async function freshToken() {
   throw new Error('login failed');
 }
 async function call(fn, body, retried = false, serverRetry = 0) {
+  if (!token) await freshToken();
   await paceCall(fn);
   const r = await fetch(`${FN}/${fn}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ session_token: token, ...body }) });
   if ((r.status === 401 || r.status === 403) && !retried) { await freshToken(); return call(fn, body, true); }
@@ -100,7 +102,7 @@ async function call(fn, body, retried = false, serverRetry = 0) {
     await sleep(3000 * (serverRetry + 1));
     return call(fn, body, retried, serverRetry + 1);
   }
-  if (!r.ok) throw new Error(`${fn} HTTP ${r.status}: ${JSON.stringify(j).slice(0, 160)}`);
+  if (!r.ok || j?.error) throw new Error(`${fn} HTTP ${r.status}: ${JSON.stringify(j).slice(0, 160)}`);
   return j;
 }
 
@@ -423,6 +425,25 @@ const comparableText = (s) => decodeEntities(s).replace(/[\u2018\u2019]/g, "'").
   .replace(/[\u2013\u2014]/g, '-').replace(/\s+/g, ' ').toLowerCase().trim();
 const pageText = (html) => comparableText(String(html || '').replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, ' ').replace(/<[^>]+>/g, ' '));
 
+export function liveQuoteVerdict(source, quote) {
+  if (source.status !== 'html') return source.status;
+  const needle = comparableText(quote);
+  return needle && source.text.includes(needle) ? 'live' : 'dead';
+}
+
+// Keep the current candidate stable while waiting for its judgment. Once
+// rejected, it must not permanently hide another strictly eligible passage.
+function chooseRoleCandidate(entries, verdictFor) {
+  let first, pending;
+  for (const e of entries) {
+    first ??= e;
+    const v = verdictFor(e);
+    if (promotable(v) && v.url === clean(e.official_source_url) && v.entry_office_name === clean(e.office_name || e.label)) return e;
+    if (!v) pending ??= e;
+  }
+  return pending || first;
+}
+
 // Verify-first is a priority lane, not a FIFO floodgate: when fresh county
 // research is present it must outrank other fresh rows because one verified
 // county provider can cascade into many townships. JavaScript's stable sort
@@ -441,7 +462,7 @@ export function prioritizeVerifyFirstLocalities(localities, first) {
 let lastReviewRecycleAt = 0;
 const REVIEW_RECYCLE_PASS_MS = 5 * 60e3;
 
-async function pass(onlyNames = null) {
+export async function pass(onlyNames = null) {
   const [idx, localityRows] = await Promise.all([loadProfiles(), loadLocalities()]);
   let localities = localityRows;
   const countyIndex = buildCountyIndex(idx.rows);
@@ -496,7 +517,7 @@ async function pass(onlyNames = null) {
     st[k] = {
       ...prev, // recycling rounds/history/user feedback survive rewrites
       locality_id: loc.id, jurisdiction: `${loc.name}, ${loc.state}`, office_id: o.id || null, office_name: o.name,
-      status: outcome.status, reasons: outcome.reasons || [], missing_roles: outcome.missing || [],
+      status: outcome.status, reasons: outcome.reasons || [], missing_roles: outcome.missing || [], verification_gaps: outcome.gaps || [],
       attempts: ['staff_verified', 'covered_elsewhere'].includes(outcome.status) ? 0 : (earns ? (prev.attempts || 0) + 1 : (prev.attempts || 0)),
       last_attempt_at: earns ? Date.now() : (prev.last_attempt_at || 0),
       last_at: new Date().toISOString(),
@@ -562,13 +583,13 @@ async function pass(onlyNames = null) {
             evidence: verdict.evidence_quotes || [], archived: Boolean(patch.archived),
           });
           cascadeOffices += 1; cascadeRoles += verdict.roles_resolved.length; changed = true;
-          recordOffice(loc, cand, { status: 'covered_elsewhere', reasons: ['covered_elsewhere'], missing: [] });
         }
       }
     }
     const next = workingLive.offices;
     for (const o of next) {
       if ((o?.authority_verification_status !== 'needs_verification' && o?.authority_verification_status !== 'needs_recheck') || !Array.isArray(o?.authority_roles) || !o.authority_roles.length) continue;
+      if (matchingArchiveFor(o, workingLive.archived_offices)) continue;
       scanned += 1;
       const hits = researchForOffice(researchProfile, o.name, loc, o.authority_roles, o.id, countyProfile);
       // Research hasn't reached this office yet — WIP, not a gap. Recorded
@@ -581,17 +602,19 @@ async function pass(onlyNames = null) {
       // for the (<1%) review list. An office whose entire set is unproven
       // stays needs_verification — it contributes nothing to apply_allowed.
       const proven = [], trimmed = [];
-      let providerName = null;
       const passingEntries = {};
+      const hashFor = (role, e = passingEntries[role]) => boundCandidateHash({ locality_id: loc.id, office_id: o.id, role,
+        quote: clean(e.responsibility_quote), url: clean(e.official_source_url), entry_office_name: clean(e.office_name || e.label) || null }, pendingCands);
       const tiers = {};
       for (const r of o.authority_roles) {
         if (!AUTHORITY_ROLES.has(r)) { trimmed.push(`${r}:unknown_role`); continue; }
         const entries = hits.filter((h) => h?.role === r);
         const denied = entries.length && entries.every((e) => String(e?.applicability) === 'not_applicable_candidate');
         if (denied) { trimmed.push(`${r}:research_denied`); continue; }
-        const passing = entries.find((e) => String(e?.applicability) === 'potentially_applicable' && strictRoleEvidence(r, e, o.name, loc?.name, profile).length === 0);
+        const eligible = entries.filter((e) => String(e?.applicability) === 'potentially_applicable' && strictRoleEvidence(r, e, o.name, loc?.name, profile).length === 0);
+        const passing = chooseRoleCandidate(eligible, (e) => judgeVerdicts.get(vkey(o.id, r, hashFor(r, e))));
         if (passing) {
-          proven.push(r); passingEntries[r] = passing; providerName = providerName || clean(passing.office_name || passing.label) || null;
+          proven.push(r); passingEntries[r] = passing;
           // MP-5.2 — corroboration tier: distinct evidence hosts backing
           // this role. ≥2 sources = corroborated; 1 = single-source.
           const hosts = new Set(entries.filter((e) => String(e?.applicability) === 'potentially_applicable')
@@ -614,15 +637,15 @@ async function pass(onlyNames = null) {
         // evidence URL and require the quote verbatim in live page text. A
         // stale/404/moved source demotes that role to `stale_source` instead
         // of stamping verification on evidence that no longer exists.
-        const checked = new Map(); // url -> 'live'|'dead'
+        const checked = new Map(); // cache the source, not another role's quote verdict
         const stillProven = [];
         for (const r of proven) {
           const e = passingEntries[r] || {};
           const url = clean(e.official_source_url);
           const quote = clean(e.responsibility_quote);
-          if (!url || !quote) { stillProven.push(r); continue; }
+          if (!url || !quote) { trimmed.push(`${r}:stale_source`); continue; }
           if (!checked.has(url)) {
-            let verdict = 'dead';
+            let source = { status: 'dead' };
             try {
               // Browser UA — com.ohio.gov and similar .gov hosts 404 bot UAs,
               // which stale_source-demoted live BBS roster evidence. A human
@@ -634,19 +657,20 @@ async function pass(onlyNames = null) {
                 // verbatim-quote can't apply to a compressed stream — the
                 // claim was verified by harvest-time parse of THIS document,
                 // so document liveness is the correct residual check.
-                if (/pdf|octet-stream/i.test(ct) || /\.pdf([?#]|$)/i.test(url)) verdict = 'live';
+                if (/pdf|octet-stream/i.test(ct) || (/\.pdf([?#]|$)/i.test(url) && !/html/i.test(ct))) source = { status: 'live' };
                 else {
                   const html = await resp.text();
                   const sourceIdentity = { name: loc.name, type: loc.jurisdiction_type || profile.type };
-                  if (sourcePageIdentityVerdict(html, sourceIdentity, { brandingOnly: true }) === 'mismatch') verdict = 'wrong_jurisdiction_source';
-                  else if (pageText(html).includes(comparableText(quote).slice(0, 60))) verdict = 'live';
+                  source = sourcePageIdentityVerdict(html, sourceIdentity, { brandingOnly: true }) === 'mismatch'
+                    ? { status: 'wrong_jurisdiction_source' } : { status: 'html', text: pageText(html) };
                 }
               }
             } catch {}
-            checked.set(url, verdict);
+            checked.set(url, source);
           }
-          if (checked.get(url) === 'live') stillProven.push(r);
-          else trimmed.push(`${r}:${checked.get(url) === 'wrong_jurisdiction_source' ? 'wrong_jurisdiction_source' : 'stale_source'}`);
+          const verdict = liveQuoteVerdict(checked.get(url), quote);
+          if (verdict === 'live') stillProven.push(r);
+          else trimmed.push(`${r}:${verdict === 'wrong_jurisdiction_source' ? verdict : 'stale_source'}`);
         }
         proven.length = 0; proven.push(...stillProven);
       }
@@ -660,14 +684,12 @@ async function pass(onlyNames = null) {
         });
         // Verdicts key on office|role|evidence-hash — new research produces a
         // new hash and gets re-judged instead of inheriting a stale verdict.
-        const cleanQ = new Map(fresh.map((r) => [r.role, r.quote]));
-        const hashOf = (r) => candHash({ office_id: o.id, role: r, quote: cleanQ.get(r) });
-        const toQueue = fresh.filter((r) => !pendingCands.has(vkey(o.id, r.role, candHash({ office_id: o.id, role: r.role, quote: r.quote }))));
+        const toQueue = fresh.filter((r) => !pendingCands.has(vkey(o.id, r.role, hashFor(r.role))));
         if (toQueue.length) {
           const vfAt = firstAt.get(`${String(loc.name || '').toLowerCase().trim()}|${String(loc.state || '').toUpperCase().trim()}`);
-          appendCandidates(loc, o, toQueue, vfAt ? { evidence_at: new Date(vfAt).toISOString() } : {});
+          appendCandidates(loc, o, toQueue, { pending: pendingCands, evidence_at: vfAt ? new Date(vfAt).toISOString() : null });
         }
-        const dj = resolveJudged(o.id, proven, hashOf, judgeVerdicts);
+        const dj = resolveJudged(o.id, proven, hashFor, judgeVerdicts);
         // Verdict-driven research boosts are not promotions: create them even
         // while promote_hold is on so no/unclear evidence starts improving
         // before the promotion gate opens.
@@ -681,15 +703,20 @@ async function pass(onlyNames = null) {
         proven.length = 0; proven.push(...dj.judged);
       }
       if (proven.length) {
-        o.authority_roles = proven;
+        const entry = passingEntries[proven[0]];
+        const providerName = clean(entry?.office_name || entry?.label);
+        let promotedName = o.name;
         // Stub names ("Zoning authority", "City of <Jurisdiction>", role
         // templates like "Right-of-way authority") carry no real provider
         // identity — upgrade to the judged/researched provider name so the
         // app shows who actually administers the role.
         if (providerName && (isStubOffice(o.name, loc?.name) || isPlaceholderOffice(o.name, loc?.name)) && norm(providerName) !== norm(o.name)) {
-          const v0 = judgeVerdicts.get(vkey(o.id, proven[0], candHash({ office_id: o.id, role: proven[0], quote: clean(passingEntries[proven[0]]?.responsibility_quote) })));
-          o.name = v0?.provider && norm(v0.provider) === norm(providerName) ? v0.provider : providerName;
+          const v0 = judgeVerdicts.get(vkey(o.id, proven[0], hashFor(proven[0])));
+          promotedName = v0?.provider && norm(v0.provider) === norm(providerName) ? v0.provider : providerName;
         }
+        if (matchingArchiveFor({ ...o, name: promotedName, authority_roles: proven }, workingLive.archived_offices)) continue;
+        o.name = promotedName;
+        o.authority_roles = proven;
         // keep display labels consistent with the repaired role set
         const RT = { sign_permit: 'Sign permit', zoning: 'Zoning', building: 'Building', electrical: 'Electrical', electrical_permit: 'Electrical permit', electrical_inspection: 'Electrical inspection', right_of_way: 'Right of way', historic_review: 'Historic review', planning: 'Planning', transportation: 'Transportation', other: 'Permitting' };
         if (Array.isArray(o.office_types)) o.office_types = proven.map((r) => RT[r] || r);
@@ -718,11 +745,10 @@ async function pass(onlyNames = null) {
         if (trimmed.length) { o.auto_verification_gaps = trimmed; o.unproven_roles = trimmed.map((g) => g.split(':')[0]); }
         else { delete o.auto_verification_gaps; delete o.unproven_roles; }
         o.contact_notes = `${clean(o.contact_notes)} [evidence-pipeline: ${proven.join('+')} verified ${new Date().toISOString().slice(0, 10)} from official sources on ${profile.name}${profile.state ? `, ${profile.state}` : ''}${trimmed.length ? `; trimmed ${trimmed.length} unproven` : ''}]`.trim();
-        promoted += 1; changed = true;
-        recordOffice(loc, o, { status: 'staff_verified' });
+        changed = true;
         // emit only after the write confirms — phantom oks lied last pass
         const timing = proven.map((r) => {
-          const h = candHash({ office_id: o.id, role: r, quote: clean(passingEntries[r]?.responsibility_quote) });
+          const h = hashFor(r);
           const key = vkey(o.id, r, h);
           const v = judgeVerdicts.get(key) || {};
           const c = pendingCands.get(key) || {};
@@ -732,12 +758,9 @@ async function pass(onlyNames = null) {
             candidate_to_verdict_ms: msBetween(c.at || v.cand_at, v.at), verdict_to_promotion_ms: msBetween(v.at, new Date().toISOString()), evidence_to_verdict_ms: msBetween(c.evidence_at || v.evidence_at, v.at),
           };
         });
-        okList.push({ office: o.name, roles: proven, trimmed: trimmed.length, timing });
+        okList.push({ office_id: o.id, office: o.name, roles: proven, trimmed: trimmed.length, timing });
       } else {
-        const before = JSON.stringify(o.auto_verification_gaps || []);
-        o.auto_verification_gaps = trimmed;
-        o.unproven_roles = trimmed.map((g) => g.split(':')[0]).filter((v, i, a) => a.indexOf(v) === i);
-        if (JSON.stringify(o.auto_verification_gaps) !== before) changed = true;
+        // A failed scan changes the local work list, not the locality's authority.
         gapped += 1;
         // Evaluated and held — the failure earns an attempt; REVIEW_ATTEMPTS
         // of these move the office to the human-review list in the ledger.
@@ -750,7 +773,7 @@ async function pass(onlyNames = null) {
         // A needs_recheck office that still fails keeps its recheck status in
         // the office-state ledger — it is its own bucket, not a fresh gap.
         const outStatus = o.authority_verification_status === 'needs_recheck' ? 'needs_recheck' : 'needs_verification';
-        recordOffice(loc, o, { status: outStatus, reasons: trimmed.map((g) => gapCat(g.split(':').slice(1).join(':'))), missing, countAttempt: burnable });
+        recordOffice(loc, o, { status: outStatus, reasons: trimmed.map((g) => gapCat(g.split(':').slice(1).join(':'))), missing, gaps: trimmed, countAttempt: burnable });
       }
     }
     if (changed && !DRY) {
@@ -760,12 +783,13 @@ async function pass(onlyNames = null) {
         // streams it to the app at a capped rate instead of every promote
         // hammering staffEntityWrite live. mirrorApply keeps local state true
         // immediately so later passes/verifier sees the promotion now.
-        const delta = new Map(next.filter((o) => o?.id).map((o) => [o.id, o]));
-        // Cascades may remove/archive an office, which the old id-merge shape
-        // cannot represent. In that case next is already the complete desired
-        // active-office array; ordinary verification-only passes keep the
-        // historical merge path.
-        const merged = cascadeList.length ? next : offices.map((o) => (o?.id && delta.has(o.id) ? { ...o, ...delta.get(o.id) } : o));
+        // A pass snapshot predates this locality's claim. Never put it back
+        // over an office or retirement that changed while this pass ran.
+        const current = mirrorGet('localities', loc.id);
+        if (!current || current.duplicate_of || !deepEqual(current.offices, offices)
+          || !deepEqual(current.archived_offices || [], loc.archived_offices || [])
+          || (cascadeList.length && !deepEqual(current.office_change_log || [], loc.office_change_log || []))) return;
+        const merged = next;
         const cascadeData = cascadeList.length ? {
           archived_offices: workingLive.archived_offices || [],
           office_change_log: workingLive.office_change_log || [],
@@ -777,14 +801,16 @@ async function pass(onlyNames = null) {
         if (!deepEqual(merged, offices)) {
           enqueue({ entity: 'PermitLocality', op: 'update', id: loc.id, data: { offices: merged, ...cascadeData }, mirror: 'localities', note: `${loc.name}, ${loc.state} — authority promote`, priority: okList.length ? 2 : 1 });
           wrote += 1;
-          mirrorApply('localities', { ...loc, offices: merged, ...cascadeData });
         }
         for (const c of cascadeList) {
+          recordOffice(loc, { id: c.office_id, name: c.office }, { status: 'covered_elsewhere', reasons: ['covered_elsewhere'], missing: [] });
           try { appendFileSync(CASCADE_LOG, JSON.stringify({ at: Date.now(), locality_id: loc.id, jurisdiction: `${loc.name}, ${loc.state}`, ...c }) + '\n'); } catch {}
           emit({ stage: 'auth_verify_cascade', jurisdiction: `${loc.name}, ${loc.state}`, detail: `${c.office} → covered elsewhere (${c.covering_office}: ${c.roles.join('+')}; ${c.cascade_tier})` });
         }
         for (const k of okList) {
-          try { appendFileSync(PROMOTIONS_LOG, JSON.stringify({ at: Date.now(), locality_id: loc.id, jurisdiction: `${loc.name}, ${loc.state}`, office: k.office, roles: k.roles, timing: k.timing || [] }) + '\n'); } catch {}
+          promoted++;
+          recordOffice(loc, { id: k.office_id, name: k.office }, { status: 'staff_verified' });
+          try { appendFileSync(PROMOTIONS_LOG, JSON.stringify({ at: Date.now(), locality_id: loc.id, jurisdiction: `${loc.name}, ${loc.state}`, office_id: k.office_id, office: k.office, roles: k.roles, timing: k.timing || [] }) + '\n'); } catch {}
           const c2v = (k.timing || []).map((x) => x.candidate_to_verdict_ms).filter((x) => x != null);
           const v2p = (k.timing || []).map((x) => x.verdict_to_promotion_ms).filter((x) => x != null);
           if (c2v.length || v2p.length) emit({ stage: 'auth_verify_promotion_latency', jurisdiction: `${loc.name}, ${loc.state}`, detail: `${k.office} · cand→verdict median ${Math.round(c2v.sort((a, b) => a - b)[Math.floor((c2v.length - 1) / 2)] / 6000) / 10 || 0}m · verdict→promote median ${Math.round((v2p.sort((a, b) => a - b)[Math.floor((v2p.length - 1) / 2)] || 0) / 1000)}s` });
@@ -799,9 +825,10 @@ async function pass(onlyNames = null) {
     } finally {
       const prefix = `${loc.id}:`;
       const keys = [...dirtyOfficeKeys].filter((key) => key.startsWith(prefix));
-      flushOfficeStateRecords(st, keys);
-      for (const key of keys) dirtyOfficeKeys.delete(key);
-      releaseClaim(verifyClaimKey);
+      try {
+        flushOfficeStateRecords(officeState, keys);
+        for (const key of keys) dirtyOfficeKeys.delete(key);
+      } finally { releaseClaim(verifyClaimKey); }
     }
   };
 
@@ -835,7 +862,7 @@ async function pass(onlyNames = null) {
   // Once a locality is apply-ready (some office staff_verified for sign_permit
   // AND some for zoning), its queued work orders get their permit lines here —
   // the same create shape the Permitting page uses — then the queue clears.
-  if (!DRY && SLICE === 0) await consumePendingApplies(localities);
+  if (!DRY && INSTANCE === 0 && SLICE === 0) await consumePendingApplies(localities);
   // Judge verdicts target re-research on exactly the affected roles. A 'no'
   // says the evidence is for something/somewhere else; an 'unclear' never
   // promotes but still sends researchers back for a stronger verbatim quote.
@@ -862,7 +889,7 @@ async function pass(onlyNames = null) {
     // adjudication path instead of re-crawling forever.
     if (loopCapped) emit({ stage: 'auth_verify_step', detail: `${loopCapped} ${type} boost(s) suppressed — loop cap reached (non-converging re-research)` });
   }
-  flushOfficeStateRecords(st, dirtyOfficeKeys);
+  flushOfficeStateRecords(officeState, dirtyOfficeKeys);
   if (INSTANCE === 0 && !DRY && Date.now() - lastReviewRecycleAt >= REVIEW_RECYCLE_PASS_MS) {
     lastReviewRecycleAt = Date.now();
     const recycle = runReviewRecyclePass({ localities, emit });
@@ -972,7 +999,8 @@ function writeVerificationLedger(localities, officeState, passStart, dirtyOffice
     const hour = Date.now() - 3600e3, day = Date.now() - 86400e3;
     let promos = [];
     try { promos = readFileSync(PROMOTIONS_LOG, 'utf8').trim().split('\n').filter(Boolean).map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean); } catch {}
-    const h = promos.filter((p) => p.at >= hour).length, d = promos.filter((p) => p.at >= day).length;
+    const uniqueSince = (since) => new Set(promos.filter((p) => p.at >= since).map((p) => `${p.locality_id}|${p.office_id || p.office}`)).size;
+    const h = uniqueSince(hour), d = uniqueSince(day);
     const perHour = d / 24;
     const remaining = offices.needs_verification;
     let held_relinks = [];
@@ -984,7 +1012,7 @@ function writeVerificationLedger(localities, officeState, passStart, dirtyOffice
       offices,
       gap_reasons: gapReasons,
       missing_roles: Object.fromEntries(Object.entries(missingRoles).sort((a, b) => b[1] - a[1]).slice(0, 15)),
-      promotions: { last_hour: h, last_24h: d, last_at: promos.length ? new Date(Math.max(...promos.map((p) => p.at))).toISOString() : null },
+      promotions: { last_hour: h, last_24h: d, events_last_24h: promos.filter((p) => p.at >= day).length, last_at: promos.length ? new Date(promos.reduce((at, p) => Math.max(at, p.at), 0)).toISOString() : null },
       eta: {
         needs_verification: remaining,
         promotions_per_hour: Math.round(perHour * 100) / 100,
@@ -1022,9 +1050,10 @@ const applyReadyOffices = (offices) => {
 };
 
 async function consumePendingApplies(localities) {
+  const records = (r) => [r, r?.records, r?.items, r?.data].find(Array.isArray) ?? null;
   const wants = localities.filter((l) => !l?.duplicate_of && Array.isArray(l?.pending_applies) && l.pending_applies.length);
   for (const loc of wants) {
-    const fresh = await call('staffDataRead', { entity: 'PermitLocality', query: { id: loc.id }, limit: 1 }).then((r) => (r?.records || r?.data || r?.items || [])[0]).catch(() => null);
+    const fresh = await call('staffDataRead', { entity: 'PermitLocality', query: { id: loc.id }, limit: 1 }).then((r) => records(r)?.[0]).catch(() => null);
     if (!fresh) continue;
     const pend = Array.isArray(fresh.pending_applies) ? fresh.pending_applies : [];
     if (!pend.length) continue;
@@ -1034,9 +1063,12 @@ async function consumePendingApplies(localities) {
     for (const p of pend) {
       const woId = String(p?.work_order_id || '');
       if (!woId) { remaining = remaining.filter((x) => x !== p); continue; }
-      const wo = await call('staffDataRead', { entity: 'WorkOrder', query: { id: woId }, limit: 1 }).then((r) => (r?.records || r?.data || r?.items || [])[0]).catch(() => null);
+      const woRows = await call('staffDataRead', { entity: 'WorkOrder', query: { id: woId }, limit: 1 }).then(records).catch(() => null);
+      if (!woRows) continue;
+      const wo = woRows[0];
       if (!wo) { remaining = remaining.filter((x) => x !== p); continue; }
-      const existing = await call('staffDataRead', { entity: 'PermitLineItem', query: { work_order_id: woId }, limit: 200 }).then((r) => r?.records || r?.data || r?.items || []).catch(() => []);
+      const existing = await call('staffDataRead', { entity: 'PermitLineItem', query: { work_order_id: woId }, limit: 200 }).then(records).catch(() => null);
+      if (!existing) continue; // unknown is not proof that no permit lines exist
       if ((existing || []).some((li) => String(li.locality_id || '') === String(loc.id))) {
         if (!ready) continue; // lines exist, still unverified — keep the entry queued for the upgrade pass
         // Lines already on the job — the "add now + auto-verify" path leaves
@@ -1149,6 +1181,8 @@ async function idleVerifyWait(ms, initialStamp, runHinted) {
   let seen = initialStamp;
   while (Date.now() < end) {
     await sleep(Math.min(10000, end - Date.now()));
+    await waitWhilePaused(WORKER_NAME, { item: 'between passes' });
+    heartbeat(WORKER_NAME, 'idle', 'between passes');
     const triggerHints = drainTriggers('verify');
     const stamp = verifyFirstStamp();
     const feedHints = stamp !== seen ? freshVerifyFirstHints() : [];
@@ -1161,7 +1195,6 @@ async function idleVerifyWait(ms, initialStamp, runHinted) {
 
 async function main() {
   console.log(`[auth-verifier] instance ${INSTANCE} slice ${SLICE}/${SLICES} ${ONCE ? 'once' : 'loop'} — evidence-based staff_verified promotion (x${VERIFY_CONCURRENCY})`);
-  await freshToken();
   do {
     await waitWhilePaused(WORKER_NAME, { item: 'verify pass' });
     const passStamp = verifyFirstStamp();

@@ -555,7 +555,7 @@ async function runBatchClaimed(w) {
       else { try { renameSync(join(QUEUE, `${f}.claim-${widx}`), join(QUEUE, f)); } catch {} }
     }
     emit({ stage: 'devin_batch_done', ok: r.ok && produced > 0, detail: `s${widx} ${lane} sid=${String(w.sessionId || '?').slice(-8)} in=${Math.round(batchText.length / 1000)}k ${r.error ? `err:${String(r.error).slice(0, 70)}` : r.stopReason || 'done'} — ${produced}/${units.length} outputs` });
-    return { lane: 'devin', claimedLane: lane, spawned: true, ok: r.ok, produced, error: r.error, session: widx };
+    return { lane: 'devin', claimedLane: lane, spawned: true, ok: r.ok, sent: units.length, produced, error: r.error, session: widx };
   } finally { w.busy = false; w.currentUnits = null; w.claimedLane = null; }
 }
 
@@ -577,7 +577,8 @@ export function acpInfo() {
 // Parallel drain — every free session works its own claimed batch at once.
 export async function drainQueue({ maxBatches = 8, sleepMs = 3000 } = {}) {
   ensureWorkerPool();
-  let batches = 0, produced = 0;
+  let batches = 0, produced = 0, sent = 0;
+  let stopLaunching = false, lane = 'devin';
   const running = new Set();
   const launch = async () => {
     const now = Date.now();
@@ -599,19 +600,18 @@ export async function drainQueue({ maxBatches = 8, sleepMs = 3000 } = {}) {
       return false;
     }
     if (!hasSession(w)) spawnReservedUntil = Math.max(spawnReservedUntil, now + SPAWN_GAP_MS);
-    const p = runBatch(w).then(async (r) => {
-      running.delete(p);
-      if (r.lane === 'devin') { batches += 1; produced += r.produced || 0; }
-      // A capped reserved lane must not spin the drain loop while real
-      // adjudication batches are still in flight. Yield once; the next loop
-      // either sees a completed claim or leaves the reserved sessions idle.
-      if (r.lane === 'adjudicate-capped') await sleep(Math.min(1000, sleepMs));
+    const p = runBatch(w).then((r) => {
+      if (r.lane === 'devin') { batches += 1; produced += r.produced || 0; sent += r.sent || 0; }
+      else stopLaunching = true; // no claimable work for this slot; finish the current wave
       return r;
-    }).catch((e) => { running.delete(p); return { lane: 'devin', ok: false, error: String(e?.message || e) }; });
+    }).catch((e) => { stopLaunching = true; return { lane: 'devin', ok: false, error: String(e?.message || e) }; })
+      .finally(() => running.delete(p));
     running.add(p);
     return true;
   };
   while (batches < maxBatches) {
+    if (stopLaunching || Date.now() < rateLimitedUntil) break;
+    if (batches + running.size >= maxBatches) { await Promise.race(running); continue; }
     if (queueDepth() === 0) {
       // A parallel wave can transiently claim every visible unit. Failed
       // spawn-paced workers unclaim theirs almost immediately, so treating
@@ -622,11 +622,11 @@ export async function drainQueue({ maxBatches = 8, sleepMs = 3000 } = {}) {
       break;
     }
     const auth = await probeAuth();
-    if (auth !== 'ok') return { lane: 'auth', batches, produced };
+    if (auth !== 'ok') { lane = 'auth'; break; }
     if (await launch()) continue;
     if (running.size) { await Promise.race(running); continue; }
     break;
   }
   if (running.size) await Promise.all([...running]);
-  return { lane: 'devin', batches, produced };
+  return { lane, batches, produced, sent };
 }
