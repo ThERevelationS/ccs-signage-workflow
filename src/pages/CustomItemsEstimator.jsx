@@ -11,6 +11,7 @@ import { Plus, Trash2, Upload, ArrowLeft, ListChecks } from "lucide-react";
 import { recordBuilderSave } from "@/components/estimator/builder/builderService";
 import { preflightBuilderSourceMutation } from "@/components/estimator/builder/sourceProjectPersistence";
 import { useBuilderBridge } from "@/components/estimator/experience/builderBridge";
+import { builderCostBreakdown } from "@/components/estimator/experience/builderCostBreakdown";
 import JobDraftReview from "@/components/estimator/experience/ai/JobDraftReview";
 import PriceEvidencePanel from "@/components/estimator/experience/ai/PriceEvidencePanel";
 import { stageCustomItemPrice } from "@/components/estimator/customItems/customItemsPriceEvidence";
@@ -122,6 +123,10 @@ function CustomItemsEstimator({ embedded = false, embeddedProjectId, embeddedEst
     saving,
     saveError,
     total: pricingBlocked ? null : sumTotal(project?.items),
+    costBreakdown: !pricingBlocked ? builderCostBreakdown(sumTotal(project?.items), (project?.items || []).map((item, index) => ({
+      category: "line_cost", label: item.description || `Line ${index + 1}`,
+      amount: item.item_total_cost == null || item.item_total_cost === "" ? null : num(item.item_total_cost, NaN),
+    }))) : null,
     issueCount: pricingBlocked ? 1 : 0,
     totalLabel: "Section total",
     lastSavedAt: project?.updated_date || "",
