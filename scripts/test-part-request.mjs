@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { runInventoryPartRequest } from "../base44/shared/inventoryPartRequest.mjs";
+import { notifyInventoryPartRequest } from "../base44/shared/inventoryPartRequestNotifications.mjs";
 
 const staff = { email: "Staff@example.test", role: "user", name: "Fixture Staff" };
 const other = { email: "other@example.test", role: "user" };
@@ -76,6 +77,56 @@ test("standalone submit validates input, stamps the caller, and recovers a lost 
   assert.equal(request.proposed.cost_per_unit, 0);
   assert.equal((await run(submission)).request.id, request.id);
   assert.equal(rows.length, 1);
+});
+
+test("linked request round trip preserves estimate pricing and routes scoped notices on retries", async () => {
+  const { run, part, inventory, hardware } = fixture();
+  const notices = new Map();
+  const directory = { filter: async () => [{ ...admin, id: "reviewer" }] };
+  const record = async (payload) => {
+    const key = `${payload.recipient_email}:${payload.dedupe_key}`;
+    if (!notices.has(key)) notices.set(key, payload);
+    return { success: true, notification: { id: key } };
+  };
+  async function dispatch(body, user) {
+    const result = await run(body, user);
+    await notifyInventoryPartRequest({ action: body.action, result, directory, record });
+    return result;
+  }
+  const submit = { ...submission, source_builder_part_id: part.id, estimate_id: "estimate" };
+  const { request } = await dispatch(submit, staff);
+  assert.equal((await dispatch(submit, staff)).request.id, request.id);
+  const originalEvidence = structuredClone(part.price_evidence);
+  assert.deepEqual(request.price_evidence, originalEvidence);
+  assert.equal(notices.size, 1);
+  const { id } = request;
+  assert.deepEqual((await dispatch({ action: "list_pending" }, admin)).requests.map((row) => row.id), [id]);
+  const edits = { id, proposed: { product_type: "bracket", cost_per_unit: 12 } };
+  const { catalog } = await dispatch({ action: "preview_approval", ...edits }, admin);
+  assert.equal(inventory.length, 1);
+  const create = hardware.create;
+  hardware.create = async (payload) => {
+    await create(payload);
+    throw new Error("Inventory create response interrupted");
+  };
+  const approve = { action: "approve", ...edits, expected_catalog: catalog };
+  await assert.rejects(dispatch(approve, staff), { status: 403 });
+  const approved = (await dispatch(approve, admin)).request;
+  assert.equal((await dispatch(approve, admin)).request.created_inventory_id, approved.created_inventory_id);
+  assert.equal(part.inventory_item_id, approved.created_inventory_id);
+  assert.equal(inventory[1].cost_per_unit, 12);
+  assert.equal(inventory.length, 2);
+  assert.equal(part.frozen_unit_cost, 7.5);
+  assert.equal(part.unit, "each");
+  assert.deepEqual(part.price_evidence, originalEvidence);
+  assert.equal((await dispatch({ action: "list_pending" }, admin)).requests.length, 0);
+  const decision = [...notices.values()].find((row) => row.source_event === "inventory_request_approved");
+  assert.equal(notices.size, 2);
+  assert.equal(decision.recipient_email, staff.email.toLowerCase());
+  const focusedId = new URL(decision.deep_link, "https://fixture.test").searchParams.get("inventory_request");
+  assert.equal(focusedId, id);
+  assert.deepEqual((await dispatch({ action: "list_mine", id: focusedId }, staff)).requests.map((row) => row.status), ["approved"]);
+  assert.deepEqual((await dispatch({ action: "list_mine", id: focusedId }, other)).requests, []);
 });
 
 test("linked submit uses the active Part snapshot and reuses pending requests without exposing other requesters", async () => {
