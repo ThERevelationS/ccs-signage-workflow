@@ -11,6 +11,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { expectedEntityFields, replaceEntityFieldsIfUnchanged } from "@/components/estimator/builder/builderEntityPersistence";
 import { staffEntities } from "@/components/staff/staffEntities";
 import { TableSkeleton } from "@/components/ui/table-skeleton";
+import { InventoryPartRequestActions } from "@/components/estimator/parts/InventoryPartRequests";
 
 const csvCell = (value) => {
   const text = value === undefined || value === null ? "" : String(value);
@@ -260,6 +261,7 @@ export default function EstimatorParts() {
     <div className="min-h-full bg-gray-50">
       <div className="max-w-[1280px] mx-auto p-4 sm:p-5 space-y-4">
         <div className="bg-white border border-gray-200 rounded-md px-4 py-3 flex flex-wrap items-center gap-3"><div className="w-9 h-9 rounded bg-violet-50 text-violet-700 flex items-center justify-center"><Layers3 className="w-5 h-5" /></div><div className="min-w-0 flex-1"><h1 className="text-[18px] font-bold text-gray-900">Parts</h1><p className="text-[10px] text-gray-500">Permanent reusable Part and Part Group templates. Parts are Product components; Master Inventory remains the underlying material, labor, equipment and supply resource library.</p></div><Link to="/EstimatorProducts"><Button variant="outline" className="h-[31px] text-[11px]"><Package className="w-3.5 h-3.5 mr-1.5" /> Products</Button></Link><Link to="/MasterInventory"><Button variant="outline" className="h-[31px] text-[11px]"><Boxes className="w-3.5 h-3.5 mr-1.5" /> Master Inventory</Button></Link></div>
+        <div className="flex flex-wrap gap-2"><InventoryPartRequestActions /></div>
         {error && <div role="alert" className="px-3 py-2 rounded border border-red-200 bg-red-50 text-[11px] text-red-700">{error}</div>}
 
         <div className="grid grid-cols-3 gap-2"><div className="bg-white border border-gray-200 rounded px-3 py-2"><div className="text-[9px] font-bold tracking-wider text-gray-400">MY PARTS</div><div className="text-[18px] font-bold text-gray-900">{myCount}</div></div><div className="bg-white border border-gray-200 rounded px-3 py-2"><div className="text-[9px] font-bold tracking-wider text-gray-400">GLOBAL PARTS</div><div className="text-[18px] font-bold text-gray-900">{globalCount}</div></div><div className="bg-white border border-gray-200 rounded px-3 py-2"><div className="text-[9px] font-bold tracking-wider text-gray-400">COMPONENT ASSEMBLIES</div><div className="text-[18px] font-bold text-gray-900">{groupCount}</div></div></div>
