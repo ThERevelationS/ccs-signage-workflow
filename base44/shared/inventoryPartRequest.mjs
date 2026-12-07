@@ -23,6 +23,8 @@ const UNIT_MODES = new Map([
   ["ft", "per_foot"], ["per_foot", "per_foot"], ["roll", "per_roll"], ["per_roll", "per_roll"],
   ["gal", "per_gallon"], ["per_gallon", "per_gallon"], ["qt", "per_quart"], ["per_quart", "per_quart"],
   ["lb", "per_pound"], ["per_pound", "per_pound"], ["sf", "per_sqft"], ["per_sqft", "per_sqft"],
+  ["sqft", "per_sqft"], ["per_linear_foot", "per_foot"], ["lf", "per_foot"],
+  ["sheet", "per_sheet"], ["per_sheet", "per_sheet"],
 ]);
 const APPROVAL_TARGETS = new Map([
   ["sign_hardware", {
@@ -40,6 +42,20 @@ const APPROVAL_TARGETS = new Map([
     types: new Set(["trim_cap", "returns", "retainer", "j_bar", "raceway_cover", "edge_trim", "paint_ink",
       "primer", "adhesive_sealant", "tape", "abrasive_blade", "cleaner_solvent", "ppe_safety", "shop_consumable", "other"]),
     modes: ["per_piece", "per_foot", "per_roll", "per_box", "per_gallon", "per_quart", "per_pound", "per_sqft"],
+  }],
+  ["vinyl", {
+    entity: "VinylInventory", nameField: "vinyl_name", typeField: "vinyl_category",
+    types: new Set(["cast", "calendered", "intermediate", "translucent", "reflective", "perforated_window",
+      "etched_glass", "fluorescent", "metallic", "carbon_fiber", "chrome", "magnetic", "wrap_film",
+      "print_media", "laminate", "transfer_tape", "application_tape", "specialty"]),
+    modes: ["per_roll", "per_sqft", "per_foot"],
+  }],
+  ["substrates", {
+    entity: "DimensionalLetterMaterial", nameField: "material_name", typeField: "material_type",
+    types: new Set(["acrylic", "pvc", "aluminum_composite", "aluminum_solid", "aluminum_sheet", "steel_sheet",
+      "stainless_sheet", "galvanized_sheet", "polycarbonate", "styrene", "coroplast", "gatorboard",
+      "wood", "mdf", "hdu", "foam", "other"]),
+    modes: ["per_sheet"],
   }],
 ]);
 
@@ -67,6 +83,51 @@ function proposal(input) {
     if (!url || url.protocol !== "https:" || url.username || url.password) throw bad(`${field} must be an HTTPS URL.`);
   }
   return { ...row, cost_per_unit: cost };
+}
+
+function catalogFields(target, proposed, body, key) {
+  const mode = UNIT_MODES.get(proposed.unit_type.toLowerCase());
+  const type = target.typeField === "material_type" ? proposed.material_type : proposed.product_type;
+  const packaged = mode === "per_box" || mode === "per_pack";
+  const packSize = body.units_per_box;
+  if (!target.modes.includes(mode) || !target.types.has(type)
+    || (packaged && (!Number.isSafeInteger(packSize) || packSize < 1))) {
+    throw bad("Choose a supported item type and pricing unit, with the units per package for boxes and packs.");
+  }
+  const catalog = {
+    [target.nameField || "item_name"]: proposed.name, [target.typeField]: type,
+    supplier: proposed.supplier, image_url: proposed.image_url, creation_request_key: key,
+    notes: [proposed.description, proposed.notes, proposed.vendor_url].filter(Boolean).join("\n"),
+  };
+  const positive = (field) => {
+    const value = body[field];
+    if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) throw bad(`Enter a positive ${field.replaceAll("_", " ")}.`);
+    return value;
+  };
+  if (target.entity === "VinylInventory") {
+    const pricingMode = mode === "per_foot" ? "per_linear_foot" : mode;
+    return {
+      ...catalog, supplier_sku: proposed.mfg_part_number, roll_width_inches: positive("roll_width_inches"),
+      roll_length_yards: positive("roll_length_yards"),
+      pricing_mode: pricingMode, [`cost_${pricingMode}`]: proposed.cost_per_unit,
+    };
+  }
+  if (target.entity === "DimensionalLetterMaterial") {
+    const yieldFactor = positive("yield_factor");
+    if (yieldFactor > 1 || typeof body.needs_painting !== "boolean") {
+      throw bad("Enter a yield factor greater than zero and at most one, and confirm whether painting is required.");
+    }
+    return {
+      ...catalog, notes: [catalog.notes, proposed.mfg_part_number && `Mfg part #: ${proposed.mfg_part_number}`].filter(Boolean).join("\n"),
+      sheet_length_inches: positive("sheet_length_inches"), sheet_width_inches: positive("sheet_width_inches"),
+      thickness_inches: positive("thickness_inches"), yield_factor: yieldFactor, needs_painting: body.needs_painting,
+      allow_laser: false, cost_per_sheet: proposed.cost_per_unit,
+    };
+  }
+  return {
+    ...catalog, supplier_sku: proposed.mfg_part_number, pricing_mode: mode, cost_per_unit: proposed.cost_per_unit,
+    units_per_box: packaged ? packSize : 1,
+  };
 }
 
 async function list(entity, query, limit, offset = 0) {
@@ -123,10 +184,11 @@ async function hints(entities, proposed, excludedId) {
       for (const row of rows) {
         seen.add(row.id);
         if (row.id === excludedId || row.is_active === false) continue;
-        const actual = tokens(row.item_name);
+        const name = row[target.nameField || "item_name"];
+        const actual = tokens(name);
         const overlap = [...wanted].filter((token) => actual.has(token)).length;
         const score = overlap / Math.max(wanted.size, actual.size, 1);
-        if (score >= 0.5) matches.push({ id: row.id, name: row.item_name, score });
+        if (score >= 0.5) matches.push({ id: row.id, name, score });
       }
       if (rows.length < 100) { complete = true; break; }
     }
@@ -161,22 +223,8 @@ async function approveRequest({ entities, entity, body, actor, now }) {
   const lookup = () => list(inventory, { creation_request_key: key }, 2);
   let item;
   if (!claim) {
-    const mode = UNIT_MODES.get(proposed.unit_type.toLowerCase());
-    const type = proposed.product_type;
-    const packaged = mode === "per_box" || mode === "per_pack";
-    const packSize = body.units_per_box;
-    if (!target.modes.includes(mode) || !target.types.has(type)
-      || (packaged && (!Number.isSafeInteger(packSize) || packSize < 1))) {
-      throw bad("Choose a supported item type and pricing unit, with the units per package for boxes and packs.");
-    }
+    const catalog = catalogFields(target, proposed, body, key);
     if (row.source_builder_part_id) await partOrigin(entities, row.source_builder_part_id, row.estimate_id);
-    const catalog = {
-      item_name: proposed.name, [target.typeField]: type, pricing_mode: mode,
-      cost_per_unit: proposed.cost_per_unit, units_per_box: packaged ? packSize : 1,
-      supplier: proposed.supplier, supplier_sku: proposed.mfg_part_number, image_url: proposed.image_url,
-      notes: [proposed.description, proposed.notes, proposed.vendor_url].filter(Boolean).join("\n"),
-      creation_request_key: key,
-    };
     claim = { token: crypto.randomUUID(), proposed, catalog, actor, reviewed_at: now() };
     row = await changeRequest(entity, row, { approval_pending: claim }, ({ current }) => {
       if (current.status !== "pending" || current.approval_pending) throw bad("Another decision is in progress.", 409);
