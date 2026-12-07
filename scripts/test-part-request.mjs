@@ -158,3 +158,39 @@ test("concurrent approvals have one create winner; ambiguous absence never trigg
   assert.equal(attempts, 1);
   assert.equal(inventory.length, 1);
 });
+
+test("Lighting and Sign Parts & Supplies use separate catalog fields, pricing modes, and duplicate scans", async () => {
+  for (const [source, entity, typeField, type, unit, mode] of [
+    ["sign_lighting", "SignLightingInventory", "lighting_type", "led_strip", "ft", "per_foot"],
+    ["sign_parts_supplies", "SignPartsSuppliesInventory", "category", "adhesive_sealant", "gal", "per_gallon"],
+  ]) {
+    const { run, entities, part } = fixture();
+    const catalog = [{ id: `${source}-match`, item_name: "Frozen bracket" }];
+    entities[entity] = {
+      list: async () => structuredClone(catalog),
+      get: async (id) => structuredClone(catalog.find((item) => item.id === id)),
+      filter: async ({ creation_request_key }) => structuredClone(catalog.filter((item) => item.creation_request_key === creation_request_key)),
+      create: async (data) => {
+        const item = { ...data, id: `${source}-created` };
+        catalog.push(item);
+        return structuredClone(item);
+      },
+    };
+    part.builder_data.one_off_part.categoryKey = source;
+    const submitted = await run({ ...submission, source_builder_part_id: part.id });
+    assert.deepEqual(submitted.duplicate_hints.map(({ id }) => id), [`${source}-match`]);
+    const approve = { action: "approve", id: submitted.request.id };
+    await assert.rejects(run({ ...approve, proposed: { product_type: "bracket" } }, admin), { status: 400 });
+    await assert.rejects(run({ ...approve, proposed: { product_type: type, unit_type: "per_pack" }, units_per_box: 10 }, admin), { status: 400 });
+    await assert.rejects(run({ ...approve, proposed: { product_type: type, unit_type: "box" } }, admin), { status: 400 });
+    assert.equal(catalog.length, 1);
+    const approved = await run({ ...approve, proposed: { product_type: type, unit_type: unit } }, admin);
+    assert.equal(approved.request.created_inventory_entity, entity);
+    assert.equal(catalog[1][typeField], type);
+    assert.equal(catalog[1].pricing_mode, mode);
+    assert.equal(part.inventory_entity, entity);
+    assert.equal(part.unit, "each");
+    assert.equal(part.frozen_unit_cost, 7.5);
+    assert.deepEqual(approved.duplicate_hints.map(({ id }) => id), [`${source}-match`]);
+  }
+});
