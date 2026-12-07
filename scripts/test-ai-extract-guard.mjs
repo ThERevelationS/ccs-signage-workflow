@@ -122,11 +122,10 @@ const boosts = [
   { bid: 'b6', cls: 'contact', locality_id: 'L5', finding: { type: 'exists_unproven' } }, // legacy coarse bucket — effective class still leads
 ];
 const bt = boostTargets(boosts, locMap, () => 2);
-ok(bt.length === 4, 'one boost target per live locality (tombstone dropped, dup merged)');
+ok(bt.length === 2, 'one crawlable boost target per live locality (tombstone dropped, dup merged, hygiene excluded)');
 ok(bt[0].locality_id === 'L2' && bt[0].boostCls === 'demote', 'demoted verified office leads the lane');
-ok(bt[1].locality_id === 'L5' && bt[1].boostCls === 'exists_unproven', 'legacy exists_unproven boost outranks jurisdiction despite stale contact bucket');
-ok(bt[2].locality_id === 'L3' && bt[2].boostCls === 'jurisdiction', 'wrong-jurisdiction comes before contact hygiene');
-ok(bt[3].locality_id === 'L1' && bt[3].boostCls === 'contact', 'contact findings come last in the lane');
+ok(bt[1].locality_id === 'L5' && bt[1].boostCls === 'exists_unproven', 'legacy exists_unproven boost outranks other crawl classes despite stale contact bucket');
+ok(bt.every((t) => t.boostCls !== 'jurisdiction' && t.boostCls !== 'contact'), 'wrong-jurisdiction/contact hygiene never becomes a crawl target');
 ok(bt[0].tier === 2 && bt[0].finding?.type === 'demote', 'boost target carries its tier + finding');
 
 console.log('AI session scaling (cull/grow/target):');

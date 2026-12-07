@@ -688,7 +688,7 @@ function feedJudgeUnits() {
 // multi-minute adjudication prompts in flight after the judge lane answered.
 // Process this lane independently (the mid-drain timer calls it too) instead
 // of holding verdicts hostage until the whole drain returns.
-function processJudgeOutputs() {
+export function processJudgeOutputs() {
   const seenVerdicts = verdictMap();
   for (const f of readdirSync('.audit-work/audit-out').filter((x) => x.startsWith('judge-') && x.endsWith('.json'))) {
     const id = f.slice(0, -5);

@@ -1,20 +1,23 @@
 // The audit boost lane — localities the ai-auditor routed to researchers.
-// They go to the FRONT of target selection, ahead of every tier/gap target;
-// the 2h tier cooldown does not apply, claim locks and host pacing still do.
-// A boost clears once a researcher has worked it — one boost per finding.
-import { readFileSync, writeFileSync, openSync, existsSync } from 'node:fs';
+// They lead target selection, interleaved two-to-one with ordinary tier/gap
+// targets after strict user/demote work; the 2h tier cooldown does not apply,
+// claim locks and host pacing still do. A boost clears once a researcher has
+// worked it — merged same-locality boosts clear together.
+import { readFileSync, appendFileSync, openSync, closeSync, readSync, statSync } from 'node:fs';
 import { RESEARCH_GEN } from './research-claims.mjs';
 
-export const BOOST_FILE = '.audit-work/research-boost.jsonl';
-export const DONE_FILE = '.audit-work/research-boost-done.jsonl';
+export const AUDIT_DIR = process.env.PERMIT_AUDIT_DIR || '.audit-work';
+export const BOOST_FILE = `${AUDIT_DIR}/research-boost.jsonl`;
+export const DONE_FILE = `${AUDIT_DIR}/research-boost-done.jsonl`;
+export const HYGIENE_REVIEW_FILE = `${AUDIT_DIR}/hygiene-review.jsonl`;
 
 const readJsonl = (f) => { try { return readFileSync(f, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)); } catch { return []; } };
-const append = (f, o) => { try { writeFileSync(openSync(f, 'a'), JSON.stringify(o) + '\n', { flag: 'a' }); } catch {} };
+const append = (f, o) => { try { appendFileSync(f, JSON.stringify(o) + '\n'); return true; } catch { return false; } };
 
-// Lane classes in priority order — the audit tab's ordering contract:
-// verification-producing fixes first (demote/reproof/missing-proof/provider),
-// jurisdiction corrections next, contact/duplicate hygiene last. The boost
-// lane as a whole still runs ahead of normal tier/gap work.
+// Lane classes in priority order: verification-producing fixes first
+// (demote/reproof/missing-proof/provider). Jurisdiction/contact remain
+// classified here, but gapPass diverts those hygiene rows to human review
+// instead of spending a crawl on them.
 export const BOOST_CLASS = { demote: 0, user_review: 0.5, recheck: 1, exists_unproven: 2, review_recycle: 2.5, provider_resolution: 3, judge_unclear: 4, jurisdiction: 5, contact: 6 };
 export function boostClassFor(type) {
   if (type === 'demote') return 'demote';
@@ -103,8 +106,45 @@ export function addBoostOnce(rec) {
   return { bid: addBoost(rec), already: false };
 }
 
+// Incremental done-set reader. The production done log is multi-megabyte and
+// append-only; workers consult it under every claim, so cache the parsed bids
+// and read only the bytes appended since the previous stat. A shrink means a
+// rotation/truncation — fall back to a full reread. Incomplete trailing lines
+// stay in `buf` until their newline arrives.
+const doneCache = new Map();
+export function boostDoneSet(doneFile = DONE_FILE) {
+  let size = 0;
+  try { size = statSync(doneFile).size; } catch {
+    const empty = { size: 0, set: new Set(), buf: '' };
+    doneCache.set(doneFile, empty);
+    return empty.set;
+  }
+  let cache = doneCache.get(doneFile);
+  if (!cache || size < cache.size) cache = { size: 0, set: new Set(), buf: '' };
+  if (size > cache.size) {
+    const want = size - cache.size;
+    let got = 0, chunk = '';
+    let fd = null;
+    try {
+      fd = openSync(doneFile, 'r');
+      const buf = Buffer.alloc(want);
+      got = readSync(fd, buf, 0, want, cache.size);
+      chunk = buf.toString('utf8', 0, got);
+    } catch {} finally { if (fd != null) try { closeSync(fd); } catch {} }
+    const lines = (cache.buf + chunk).split('\n');
+    cache.buf = lines.pop() || '';
+    for (const line of lines) {
+      if (!line) continue;
+      try { const row = JSON.parse(line); if (row?.bid) cache.set.add(row.bid); } catch {}
+    }
+    cache.size += got;
+  }
+  doneCache.set(doneFile, cache);
+  return cache.set;
+}
+
 export function pendingBoosts(doneFile = DONE_FILE) {
-  const done = new Set(readJsonl(doneFile).map((r) => r.bid));
+  const done = boostDoneSet(doneFile);
   return readJsonl(BOOST_FILE).filter((b) => b.bid && !done.has(b.bid));
 }
 
@@ -112,37 +152,106 @@ export function markBoostDone(bid) {
   append(DONE_FILE, { bid, at: new Date().toISOString() });
 }
 
+// Hygiene findings are data-review work, not crawl work. Anything effective-
+// classed as jurisdiction/contact (the explicit hygiene types plus the
+// boostClassFor fallback) is diverted for human review instead of consuming a
+// research crawl.
+export function isHygieneBoost(b) {
+  const cls = effectiveBoostClass(b);
+  return cls === 'jurisdiction' || cls === 'contact';
+}
+
+// Move up to `limit` hygiene boosts into the human-review log and mark them
+// done. Returns the crawlable remainder separately from deferred hygiene rows
+// (still pending because the batch bound was reached).
+export function divertHygieneBoosts(boosts, limit = 200, reviewFile = HYGIENE_REVIEW_FILE) {
+  const crawlable = [], diverted = [], deferred = [];
+  for (const b of boosts || []) {
+    if (!isHygieneBoost(b)) { crawlable.push(b); continue; }
+    if (diverted.length >= limit) { deferred.push(b); continue; }
+    diverted.push(b);
+  }
+  for (const b of diverted) {
+    const reviewed = append(reviewFile, {
+      bid: b.bid, locality_id: b.locality_id || null,
+      jurisdiction: b.jurisdiction || null, state: b.state || null,
+      finding: b.finding || null, at: new Date().toISOString(),
+    });
+    if (reviewed) markBoostDone(b.bid);
+  }
+  return { crawlable, diverted, deferred };
+}
+
 // Ordered target objects for the researcher's claim loop. Boosted targets
 // carry their finding so the crawl can aim at it; tier starts at whatever
 // the locality hasn't tried (the boost only skips the COOLDOWN, not tiers).
+// All crawlable boosts for one locality merge into ONE crawl: the highest-
+// priority finding leads proof targeting, while boost_ids/missing_roles carry
+// the whole batch so every merged bid clears after that single crawl. User-
+// supplied review feedback is the exception — its guidance is distinct and is
+// never absorbed into another target.
 export function boostTargets(boosts, locById, nextTierFor) {
   const byLoc = new Map();
-  for (const b of boosts) {
+  const userReview = [];
+  for (const b of boosts || []) {
     const loc = locById.get(b.locality_id);
-    if (!loc || loc.duplicate_of) continue;
-    const prev = byLoc.get(b.locality_id);
-    if (!prev || BOOST_CLASS[effectiveBoostClass(b)] < BOOST_CLASS[effectiveBoostClass(prev)]) byLoc.set(b.locality_id, { b, loc });
+    if (!loc || loc.duplicate_of || isHygieneBoost(b)) continue;
+    if (effectiveBoostClass(b) === 'user_review') {
+      userReview.push({ lead: b, group: [b], loc });
+      continue;
+    }
+    if (!byLoc.has(b.locality_id)) byLoc.set(b.locality_id, { items: [], loc });
+    byLoc.get(b.locality_id).items.push(b);
   }
-  return [...byLoc.values()].sort((a, z) => BOOST_CLASS[effectiveBoostClass(a.b)] - BOOST_CLASS[effectiveBoostClass(z.b)]).map(({ b, loc }) => ({
-    boost: b.bid, boostCls: effectiveBoostClass(b), storedBoostCls: b.cls, locality_id: loc.id, loc,
-    offices: (loc.offices || []).filter((o) => o.authority_verification_status !== 'staff_verified').map((o) => o.id || o.name),
-    // Counties inside the boost lane cascade-verify just like normal-lane
-    // counties — surface them ahead of municipal boosts (class order kept
-    // within each half). gap_offices feeds the event line instead of
-    // rendering 'undefined office(s)'.
-    county_provider: /county/i.test(String(loc?.name || '')),
-    gap_offices: (loc.offices || []).filter((o) => o.authority_verification_status !== 'staff_verified').length,
-    reasons: [b.finding?.type || 'audit_finding'], missing_roles: b.finding?.roles || [],
-    finding: b.finding || null,
-    // Boosts re-research even tier-exhausted localities — that is their entire
-    // purpose (a targeted proof expectation justifies another look). T2 is the
-    // deep crawl; T1 would be a shallow repeat and null means never worked.
-    tier: typeof nextTierFor === 'function' ? nextTierFor(loc.id) || 2 : 2,
-  }));
+  const groups = [];
+  for (const { items, loc } of byLoc.values()) {
+    let lead = items[0];
+    for (const b of items.slice(1)) {
+      if (BOOST_CLASS[effectiveBoostClass(b)] < BOOST_CLASS[effectiveBoostClass(lead)]) lead = b;
+    }
+    groups.push({ lead, group: items, loc });
+  }
+  groups.push(...userReview);
+  const targetFor = ({ lead, group, loc }) => {
+    const roles = [...new Set(group.flatMap((b) => b.finding?.roles || []))];
+    const types = [...new Set(group.map((b) => b.finding?.type || b.type).filter(Boolean))];
+    return {
+      boost: lead.bid, boost_ids: group.map((b) => b.bid).filter(Boolean), boostCls: effectiveBoostClass(lead), storedBoostCls: lead.cls, locality_id: loc.id, loc,
+      offices: (loc.offices || []).filter((o) => o.authority_verification_status !== 'staff_verified').map((o) => o.id || o.name),
+      // Counties inside the boost lane cascade-verify just like normal-lane
+      // counties — surface them ahead of municipal boosts (class order kept
+      // within each half). gap_offices feeds the event line instead of
+      // rendering 'undefined office(s)'.
+      county_provider: /county/i.test(String(loc?.name || '')),
+      gap_offices: (loc.offices || []).filter((o) => o.authority_verification_status !== 'staff_verified').length,
+      reasons: types.length ? types : ['audit_finding'], missing_roles: roles,
+      finding: lead.finding || null,
+      // Boosts re-research even tier-exhausted localities — that is their entire
+      // purpose (a targeted proof expectation justifies another look). T2 is the
+      // deep crawl; T1 would be a shallow repeat and null means never worked.
+      tier: typeof nextTierFor === 'function' ? nextTierFor(loc.id) || 2 : 2,
+    };
+  };
+  return groups
+    .sort((a, z) => BOOST_CLASS[effectiveBoostClass(a.lead)] - BOOST_CLASS[effectiveBoostClass(z.lead)])
+    .map(targetFor);
 }
 
-// The audit lane leads every target list — boosts splice AHEAD of tier/gap
-// targets. Kept as a function so the ordering contract is testable.
+// Boosts still lead the target list, but not monolithically: user/demote work
+// is strictly first, then every two ordinary boosts admit one normal target.
+// That keeps the audit lane responsive without starving evidence-producing
+// tier/gap work behind a large boost backlog.
 export function spliceBoosts(boosts, open) {
-  return boosts && boosts.length ? [...boosts, ...open] : open;
+  if (!boosts || !boosts.length) return open;
+  const rest = open || [];
+  const strict = [], regular = [];
+  for (const t of boosts) (t.boostCls === 'demote' || t.boostCls === 'user_review' ? strict : regular).push(t);
+  if (!regular.length) return [...strict, ...rest];
+  const out = [...strict];
+  let bi = 0, oi = 0;
+  while (bi < regular.length) {
+    for (let n = 0; n < 2 && bi < regular.length; n++, bi++) out.push(regular[bi]);
+    if (oi < rest.length) out.push(rest[oi++]);
+  }
+  return [...out, ...rest.slice(oi)];
 }

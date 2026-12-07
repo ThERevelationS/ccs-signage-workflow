@@ -4,7 +4,7 @@
 // over the real claim→prompt→out-file→consume cycle (fake session object,
 // no devin.exe spawned).
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { decideAction, isStrictEraVerified, actionAlreadyApplied, overlayPendingLocality, STRICT_VERIFY_ERA_AT } from './permitting-ai-auditor.mjs';
@@ -116,19 +116,19 @@ const boosts = [
   { bid: 'b9', cls: 'recheck', locality_id: 'L8', finding: { type: 'judge_unclear' } },
 ];
 const bt = boostTargets(boosts, locMap, () => 3);
-ok(bt.length === 7, 'one boost target per live locality (tombstone dropped, same-loc merged)');
+ok(bt.length === 5, 'one crawlable boost target per live locality (tombstone dropped, same-loc merged, hygiene diverted)');
 ok(bt[0].locality_id === 'L2' && bt[0].boostCls === 'demote', 'demoted verified offices lead the lane');
 ok(bt[1].locality_id === 'L7' && bt[1].boostCls === 'recheck', 'needs_recheck re-proofs are second');
 ok(bt[2].locality_id === 'L5' && bt[2].boostCls === 'exists_unproven', 'legacy exists_unproven rows jump ahead despite their stale contact bucket');
 ok(bt[3].locality_id === 'L6' && bt[3].boostCls === 'provider_resolution', 'provider-resolution boosts follow missing-proof boosts');
-ok(bt[4].locality_id === 'L8' && bt[4].boostCls === 'judge_unclear', 'judge-unclear boosts finish the verification-producing group');
-ok(bt[5].locality_id === 'L3' && bt[5].boostCls === 'jurisdiction', 'jurisdiction/county findings come after verification-producing boosts');
-ok(bt[6].locality_id === 'L1' && bt[6].boostCls === 'contact', 'contact/duplicate hygiene findings are last');
-ok(bt[0].tier === 3 && bt[0].boost === 'b2', 'boost target keeps its untried tier + bid (one-boost-per-finding via markBoostDone)');
-// The lane itself: boosts splice ahead of EVERY tier/gap target.
+ok(bt[4].locality_id === 'L8' && bt[4].boostCls === 'judge_unclear', 'judge-unclear boosts finish the verification-producing crawl group');
+ok(bt.every((t) => t.boostCls !== 'jurisdiction' && t.boostCls !== 'contact'), 'jurisdiction/contact hygiene never occupies a crawl slot');
+ok(bt[0].tier === 3 && bt[0].boost === 'b2' && bt[0].boost_ids.includes('b2'), 'boost target keeps its untried tier plus merged boost ids');
+// The lane itself: strict user/demote work stays first, then two ordinary
+// boosts admit one normal tier/gap target.
 const open = [{ locality_id: 'T1', tier: 1 }, { locality_id: 'T2', tier: 2 }];
 const merged = spliceBoosts(bt, open);
-ok(merged.slice(0, 7).every((t) => t.boost) && merged[7].locality_id === 'T1', 'audit lane beats every tier/gap target');
+ok(merged.map((t) => t.locality_id).join(',') === 'L2,L7,L5,T1,L6,L8,T2', 'audit boosts interleave 2:1 with normal targets after strict-priority work');
 ok(spliceBoosts([], open) === open, 'empty boost list leaves the open list untouched');
 
 console.log('cull order — memory pressure:');
@@ -265,6 +265,54 @@ ok(mr.recovered === true, 'explicit consumer recovery requeues an orphan but nev
 ok(mr.upgraded === true, 'legacy extraction claim uses current prompt and round-trips the actual evidence metadata');
 if (!line) console.log('   (mock subprocess output:', (r.stdout || '').slice(-300), (r.stderr || '').slice(-300), ')');
 else if (!(mr.judgeProduced === 2 && mr.judgeLaneOnly === true && mr.adjudicateRemains === true)) console.log('   (mock lane detail:', JSON.stringify(mr), ')');
+
+
+console.log('judge bare-array output regression (subprocess):');
+const auditorUrl = new URL('./permitting-ai-auditor.mjs', import.meta.url).href;
+const judgeScratch = mkdtempSync(join(tmpdir(), 'judge-bare-array-'));
+const judgeHarness = `
+import { mkdirSync, writeFileSync, readFileSync, existsSync } from 'node:fs';
+const auditor = await import(${JSON.stringify(auditorUrl)});
+const out = {};
+mkdirSync('.audit-work/audit-out', { recursive: true });
+const meta = {
+  prompt_version: 'judge_prompt_v2', office_id: 'office-j', locality_id: 'loc-j', office_name: 'Zoning Inspector',
+  jurisdiction: { name: 'Alpha', state: 'OH', county: 'Beta' },
+  roles: [{ role: 'zoning', entry_office_name: 'Zoning Inspector', url: 'https://alpha.gov/zoning', quote: 'The Zoning Inspector issues zoning permits in Alpha.', cand_hash: 'hash-z', at: '2026-12-01T00:00:00.000Z' }],
+};
+writeFileSync('.audit-work/audit-out/judge-bare.json', JSON.stringify({
+  __meta: meta, __model: 'mock',
+  output: [
+    { role: 'zoning', verdict: 'yes', provider: 'Zoning Inspector', same_jurisdiction: true, reason: 'issues zoning permits' },
+    { role: 'building', verdict: 'yes', provider: 'Building Department', same_jurisdiction: true, reason: 'not an attached role' },
+  ],
+}));
+await auditor.processJudgeOutputs();
+out.verdicts = existsSync('.audit-work/judge-verdicts.jsonl') ? readFileSync('.audit-work/judge-verdicts.jsonl', 'utf8').trim().split(String.fromCharCode(10)).filter(Boolean).map(JSON.parse) : [];
+out.outCleared = !existsSync('.audit-work/audit-out/judge-bare.json');
+out.events = existsSync(process.env.PERMIT_EVENTS_PATH) ? readFileSync(process.env.PERMIT_EVENTS_PATH, 'utf8').trim().split(String.fromCharCode(10)).filter(Boolean).map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean) : [];
+console.log('JUDGERES:' + JSON.stringify(out));
+`;
+writeFileSync(join(judgeScratch, 'harness.mjs'), judgeHarness);
+const jr = spawnSync(process.execPath, ['harness.mjs'], {
+  cwd: judgeScratch,
+  env: {
+    ...process.env,
+    DEVIN_LLM_QUEUE: 'audit',
+    PERMIT_AUDIT_DIR: join(judgeScratch, '.audit-work'),
+    PERMIT_EVENTS_PATH: join(judgeScratch, 'events.jsonl'),
+    DEVIN_LLM_EVENTS_PATH: join(judgeScratch, 'events.jsonl'),
+    CCS_FLEET_SESSIONS_DIR: join(judgeScratch, 'sessions'),
+  },
+  encoding: 'utf8', timeout: 30000,
+});
+rmSync(judgeScratch, { recursive: true, force: true });
+const jline = (jr.stdout || '').trim().split(String.fromCharCode(10)).find((l) => l.startsWith('JUDGERES:'));
+const jres = jline ? JSON.parse(jline.slice('JUDGERES:'.length)) : {};
+ok(jres.verdicts?.length === 1 && jres.verdicts[0].role === 'zoning' && jres.verdicts[0].verdict === 'yes', 'bare role-array judge output writes the attached role verdict');
+ok(jres.outCleared === true, 'consumed bare-array judge output clears the out file');
+ok(jres.events?.some((e) => e.stage === 'ai_judge_result_skipped' && /0 duplicate, 1 invalid/.test(e.detail || '')), 'mismatched role in a bare array is counted invalid');
+if (!jline) console.log('   (judge subprocess output:', (jr.stdout || '').slice(-300), (jr.stderr || '').slice(-300), ')');
 
 console.log(`\n${fail ? 'FAIL' : 'PASS'} ai-auditor — ${pass} checks, ${fail} failures`);
 process.exit(fail ? 1 : 0);

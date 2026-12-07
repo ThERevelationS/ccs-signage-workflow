@@ -23,7 +23,7 @@ import { rosterContact } from './lib/office-research.mjs';
 import { regionalProvidersFor } from '../base44/shared/regionalProviders.mjs';
 import { waitWhilePaused, heartbeat } from './lib/server-control.mjs';
 import { claim, releaseClaim, claimedIds, readCooldowns, readCooldown, writeCooldown, migrateSliceClaims, publishTargets, tiersDone, nextTierFor, tierExhausted, TIER_CD, GAP_TIERS, RESEARCH_GEN } from './lib/research-claims.mjs';
-import { pendingBoosts, markBoostDone, boostTargets, spliceBoosts } from './lib/research-boost.mjs';
+import { pendingBoosts, markBoostDone, boostTargets, spliceBoosts, boostDoneSet, divertHygieneBoosts } from './lib/research-boost.mjs';
 import { enqueueUnit } from './lib/devin-llm.mjs';
 import { buildExtractUnit, EXTRACT_PROMPT_VERSION } from './lib/extract-unit.mjs';
 import { quoteEvidences } from './lib/evidence-shape.mjs';
@@ -739,19 +739,34 @@ async function gapPass(profiles, cooldowns, claimed, budget = 8) {
     open = scan.cooling.filter((t) => !claimed.has(`gap-${t.locality_id}`));
     relaxed = open.length > 0;
   }
-  // The audit lane leads EVERYTHING — localities the auditor routed here
-  // (demoted verified offices, jurisdiction/contact/duplicate findings) are
-  // claimed first, ahead of tier and gap order. They skip the tier cooldown
-  // but not claim locks or pacing; each boost clears once worked.
-  const boostsPending = pendingBoosts().filter((boost) => !claimed.has(`gap-${boost.locality_id}`));
+  // The audit lane leads, but hygiene findings are not crawl work: divert a
+  // bounded batch to human review and clear them without touching the network.
+  // Crawlable boosts for the same locality then merge into one target; after
+  // every two ordinary boosts one normal gap target is admitted so the boost
+  // backlog cannot starve evidence-producing work.
+  const allBoosts = pendingBoosts();
+  // Diversion is fleet-wide once-only work. Hold a tiny shared claim while
+  // writing the batch so every researcher starting a pass at the same moment
+  // does not copy the same first 200 rows into the review log; losers simply
+  // leave those rows pending for the next pass (limit 0 = partition only).
+  let hygiene = null;
+  if (claim('boost-hygiene-diversion', WORKER)) {
+    // Re-read under the diversion claim too: the pass snapshot may predate a
+    // batch another researcher has just written.
+    try { hygiene = divertHygieneBoosts(pendingBoosts(), 200); }
+    finally { releaseClaim('boost-hygiene-diversion'); }
+  } else hygiene = divertHygieneBoosts(allBoosts, 0);
+  if (hygiene.diverted.length) emit({ stage: 'hygiene_boosts_diverted', ok: true, detail: `${hygiene.diverted.length} hygiene boost(s) → review queue${hygiene.deferred.length ? ` · ${hygiene.deferred.length} deferred` : ''}` });
+  const boostsPending = hygiene.crawlable.filter((boost) => !claimed.has(`gap-${boost.locality_id}`));
   const locById = new Map();
   for (const boost of boostsPending) if (!locById.has(boost.locality_id)) locById.set(boost.locality_id, mirrorGet('localities', boost.locality_id));
   const boosts = boostTargets(
     boostsPending,
     locById, (id) => nextTierFor(readCooldown(`gap-${id}`), false, RESEARCH_GEN));
-  if (boosts.length) open = spliceBoosts(boosts, open);
-  // County providers lead the normal lane, never the explicit audit boosts.
-  open = prioritizeCountyLane(open);
+  // County providers lead within their own lanes before interleaving; calling
+  // prioritizeCountyLane after splicing would group the boosts back into a
+  // monolithic lane and defeat the fairness contract.
+  open = spliceBoosts(prioritizeCountyLane(boosts), prioritizeCountyLane(open));
   if (!open.length) return 0;
   emit({ stage: 'gap_target_pass', detail: `${scan.targets.length + scan.cooling.length} localities with verification gaps (${open.length} unclaimed${relaxed ? ', cooldown relaxed' : ''}) · ${scan.exhausted.length} exhausted` });
   let worked = 0;
@@ -761,6 +776,10 @@ async function gapPass(profiles, cooldowns, claimed, budget = 8) {
     const label = `${loc.name}, ${loc.state}`;
     const key = `gap-${loc.id}`;
     if (!claim(key, WORKER)) continue;
+    // Another researcher may have cleared this boost while the target list was
+    // being built. Re-read the incrementally cached done set under the claim
+    // before paying even the pause/heartbeat cost for stale work.
+    if (t.boost && boostDoneSet().has(t.boost)) { releaseClaim(key); continue; }
     await waitWhilePaused(WORKER, { item: `${TIER_LABEL[t.tier] || 'Researching'} ${label} — ${t.missing_roles.slice(0, 3).join(', ') || 'evidence'}` });
     try {
       // The pass's cooldown snapshot is seconds-to-minutes stale — a
@@ -782,7 +801,7 @@ async function gapPass(profiles, cooldowns, claimed, budget = 8) {
       emit({ stage: 'gap_target', address: label, detail: `T${t.tier} — ${t.gap_offices} office(s) failing (${[...new Set(t.reasons)].join(', ')}) — missing ${t.missing_roles.join(', ') || 'research'}` });
       const outcome = {
         outcome_id: newOutcomeId(), locality_id: loc.id, jurisdiction: loc.name, state: loc.state,
-        tier: t.tier, boost: Boolean(t.boost), boost_id: t.boost || null, boost_cls: t.boostCls || null,
+        tier: t.tier, boost: Boolean(t.boost), boost_id: t.boost || null, boost_ids: t.boost_ids || (t.boost ? [t.boost] : []), boost_cls: t.boostCls || null,
         finding_type: t.finding?.type || null, roles: t.missing_roles || [], phase: 'crawl',
       };
       const { result, added, rolesGained, pages } = await tierResearch(t, profile, profiles);
@@ -801,11 +820,11 @@ async function gapPass(profiles, cooldowns, claimed, budget = 8) {
       const prev = tiersDone(readCooldown(key), t.attempts > 0, RESEARCH_GEN);
       const tiers = [...new Set([...prev, t.tier])];
       writeCooldown(key, { result: added > 0 ? 'new' : 'none', tier: t.tier, tiers, result_detail: result, exhausted: tiers.length >= GAP_TIERS, gen: RESEARCH_GEN });
-      // The checker re-judges after every tier — new evidence promotes fast,
-      // and the attempt stays spaced by the verifier's own clock either way.
-      try { appendFileSync(VERIFY_FIRST, JSON.stringify({ name: loc.name, state: loc.state, at: Date.now(), tier: t.tier, result }) + '\n'); } catch {}
-      emit({ stage: 'gap_target_done', address: label, ok: added > 0, detail: `T${t.tier} ${result}${added > 0 ? ` +${added} role evidence` : ''}${tiers.length >= GAP_TIERS ? ' — all tiers tried' : ''}${t.boost ? ` — audit fix (${t.boostCls})` : ''} → verify-first` });
-      if (t.boost) markBoostDone(t.boost); // one boost per finding — cleared once worked
+      // The checker re-judges only when this crawl actually added evidence;
+      // empty crawls must not keep re-prioritising the same locality.
+      if (added > 0) try { appendFileSync(VERIFY_FIRST, JSON.stringify({ name: loc.name, state: loc.state, at: Date.now(), tier: t.tier, result }) + '\n'); } catch {}
+      emit({ stage: 'gap_target_done', address: label, ok: added > 0, detail: `T${t.tier} ${result}${added > 0 ? ` +${added} role evidence` : ''}${tiers.length >= GAP_TIERS ? ' — all tiers tried' : ''}${t.boost ? ` — audit fix (${t.boostCls})` : ''}${added > 0 ? ' → verify-first' : ''}` });
+      if (t.boost) for (const bid of (t.boost_ids?.length ? t.boost_ids : [t.boost])) markBoostDone(bid);
       worked++;
     } catch (e) { emit({ stage: 'gap_target_error', address: label, ok: false, detail: String(e?.message || e).slice(0, 140) }); }
     finally { releaseClaim(key); }
