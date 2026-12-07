@@ -36,6 +36,7 @@ import SavePartTemplateModal from "@/components/estimator/parts/SavePartTemplate
 import PartLibraryPickerModal from "@/components/estimator/parts/PartLibraryPickerModal";
 import VendorCostBadge from "@/components/estimator/VendorCostBadge";
 import { loadBuilderPartsAndGroups } from "./builderPartsBatchLoader";
+import { PartInventoryRequest } from "@/components/estimator/parts/InventoryPartRequests";
 
 const num = (value, fallback = 0) =>
   Number.isFinite(Number(value)) ? Number(value) : fallback;
@@ -175,6 +176,11 @@ function PartRow({ part, index, selectionMode = false, selected = false, onSelec
               )}
             </div>
           </div>
+          {isDirectlyEditable && part.is_active !== false && (
+            <div className="flex flex-wrap items-center gap-2">
+              <PartInventoryRequest part={part} estimateId={estimateId} readOnly={readOnly} />
+            </div>
+          )}
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3">
           <section className="rounded border border-gray-200 bg-white p-3">
             <div className="text-[9px] font-bold tracking-widest text-gray-400 mb-2">PART INFORMATION</div>
