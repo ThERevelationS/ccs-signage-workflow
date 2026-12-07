@@ -182,6 +182,50 @@ test("installation catalogs require explicit rental and applicability inputs and
   }
 });
 
+test("simple services, metal stock and masonry recover lost creates with their native rate fields", async () => {
+  for (const [source, entity, input, extra, invalid, existing, expected] of [
+    ["labor_services", "LaborServiceInventory",
+      { name: "Bench service", product_type: "other", unit_type: "job" }, { minimum_charge: 0 },
+      { proposed: { product_type: "permitting" } }, { service_name: "Bench service" },
+      { pricing_mode: "per_job", default_rate: 25, minimum_charge: 0 }],
+    ["extruded_metals_poles", "Inventory",
+      { name: "Steel Angle 2x2", material_type: "Steel", product_type: "Angle", unit_type: "ft" },
+      { size: "2x2", standard_length: 20 }, { is_pole: true },
+      { material_type: "Steel", product_type: "Angle", size: "2x2" },
+      { unit_type: "per_foot", cost_per_unit: 25, standard_length: 20, is_pole: false }],
+    ["concrete_stone", "FoundationInventory",
+      { name: "Test brick", material_type: "brick_stone", unit_type: "each" },
+      { brick_length_inches: 8, brick_width_inches: 4, brick_height_inches: 2 }, { brick_width_inches: 0 },
+      { material_name: "Test brick" }, { unit: "each", cost_per_unit: 25, brick_width_inches: 4 }],
+  ]) {
+    const { run, entities, rows } = fixture();
+    const catalog = [{ ...existing, id: "match" }];
+    entities[entity] = {
+      list: async () => structuredClone(catalog),
+      filter: async ({ creation_request_key }) => structuredClone(catalog.filter((item) => item.creation_request_key === creation_request_key)),
+      get: async (id) => structuredClone(catalog.find((item) => item.id === id)),
+      create: async (data) => {
+        catalog.push({ ...data, id: "new-item" });
+        throw new Error("Lost response");
+      },
+    };
+    const submitted = await run({
+      ...submission, proposed: { ...proposed, ...input, target_source_key: source, cost_per_unit: 25 },
+    });
+    assert.equal(submitted.duplicate_hints[0].id, "match");
+    const approve = { action: "approve", id: submitted.request.id, ...extra };
+    await assert.rejects(run({ ...approve, ...invalid }, admin), { status: 400 });
+    assert.equal(rows[0].approval_pending, undefined);
+    const result = await run(approve, admin);
+    assert.equal(result.request.created_inventory_entity, entity);
+    assert.equal(result.request.created_inventory_id, "new-item");
+    assert.deepEqual(result.duplicate_hints.map(({ id }) => id), ["match"]);
+    for (const [field, value] of Object.entries(expected)) assert.equal(catalog[1][field], value);
+    assert.equal((await run(approve, admin)).request.created_inventory_id, "new-item");
+    assert.equal(catalog.length, 2);
+  }
+});
+
 test("concurrent approvals have one create winner; ambiguous absence never triggers another create", async () => {
   const { run, hardware, inventory } = fixture();
   const { request } = await run(submission);
