@@ -124,7 +124,7 @@ test("Hardware approval recovers one create, returns duplicate hints, and never 
   const request = submitted.request;
   const approve = { action: "approve", id: request.id, proposed: { product_type: "bracket", cost_per_unit: 12 } };
   await assert.rejects(run(approve), { status: 403 });
-  await assert.rejects(run({ ...approve, proposed: { target_source_key: "equipment" } }, admin), { status: 400 });
+  await assert.rejects(run({ ...approve, proposed: { target_source_key: "concrete_stone" } }, admin), { status: 400 });
   const create = hardware.create;
   hardware.create = async (data) => { await create(data); throw new Error("Lost inventory response"); };
   const update = entities.BuilderPart.updateMany;
@@ -144,6 +144,42 @@ test("Hardware approval recovers one create, returns duplicate hints, and never 
   assert.equal(part.frozen_unit_cost, 7.5);
   assert.equal((await run(approve, admin)).request.created_inventory_id, "inv1");
   assert.equal(inventory.length, 2);
+});
+
+test("installation catalogs require explicit rental and applicability inputs and write the matching rate", async () => {
+  for (const [source, entityName, nameField, edits, extra, invalid, expected] of [
+    ["equipment", "ChannelLetterInstallEquipment", "equipment_name", { product_type: "boom_lift", unit_type: "day" },
+      { ownership: "rented", delivery_pickup_cost: 0 }, { ownership: "owned" },
+      { pricing_mode: "per_day", cost_per_day: 60, delivery_pickup_cost: 0, is_default_for_height: false }],
+    ["supplies", "ChannelLetterInstallInventory", "item_name", { unit_type: "per_raceway_foot" },
+      { applies_to: "raceway" }, { applies_to: "all" },
+      { pricing_mode: "per_raceway_foot", cost_per_foot: 60, applies_to_list: ["raceway"] }],
+  ]) {
+    const { run, entities, part, rows } = fixture();
+    const catalog = [{ id: "similar", [nameField]: part.part_name }];
+    entities[entityName] = {
+      list: async () => structuredClone(catalog),
+      filter: async ({ creation_request_key }) => structuredClone(catalog.filter((row) => row.creation_request_key === creation_request_key)),
+      get: async (id) => structuredClone(catalog.find((row) => row.id === id)),
+      create: async (data) => {
+        const row = { ...data, id: "new-catalog-item" };
+        catalog.push(row);
+        return structuredClone(row);
+      },
+    };
+    part.builder_data.one_off_part.categoryKey = source;
+    const submitted = await run({ ...submission, source_builder_part_id: part.id });
+    assert.equal(submitted.duplicate_hints[0].id, "similar");
+    const approval = { action: "approve", id: submitted.request.id, proposed: { ...edits, cost_per_unit: 60 } };
+    await assert.rejects(run(approval, admin), { status: 400 });
+    await assert.rejects(run({ ...approval, ...extra, ...invalid }, admin), { status: 400 });
+    assert.equal(rows[0].approval_pending, undefined);
+    const { request } = await run({ ...approval, ...extra }, admin);
+    assert.equal(request.created_inventory_entity, entityName);
+    for (const [field, value] of Object.entries(expected)) assert.deepEqual(catalog[1][field], value);
+    assert.equal(part.inventory_entity, entityName);
+    assert.equal(part.frozen_unit_cost, 7.5);
+  }
 });
 
 test("concurrent approvals have one create winner; ambiguous absence never triggers another create", async () => {
