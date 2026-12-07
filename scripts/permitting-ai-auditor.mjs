@@ -699,7 +699,10 @@ function processJudgeOutputs() {
       clearUnit(id);
       continue;
     }
-    const results = Array.isArray(out?.output?.results) ? out.output.results : [];
+    // The model sometimes returns the role list as the unit output itself
+    // ([{role,verdict,...}]) instead of {results:[...]}. Both shapes carry the
+    // same role-bound rows; matchJudgeResults still validates each one.
+    const results = Array.isArray(out?.output) ? out.output : Array.isArray(out?.output?.results) ? out.output.results : [];
     const { matches, duplicate, invalid } = matchJudgeResults(meta, results, seenVerdicts);
     const written = [];
     let writeFailed = false;
