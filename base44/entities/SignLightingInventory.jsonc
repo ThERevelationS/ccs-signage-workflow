@@ -3,6 +3,10 @@
   "type": "object",
   "description": "Sign lighting catalog \u2014 LED modules, strips, neon, power supplies, drivers, transformers, ballasts, fluorescent tubes, photocells, and timers. Used by Channel Letters, Sign Maintenance, and any module that needs to spec illumination.",
   "properties": {
+    "creation_request_key": {
+      "type": "string",
+      "description": "Correlation key for inventory created from an approved request."
+    },
     "item_name": {
       "type": "string"
     },
@@ -135,9 +139,25 @@
     "lighting_type"
   ],
   "rls": {
-    "create": { "user_condition": { "role": "__signlightinginventory_backend_only__" } },
-    "read": { "user_condition": { "role": "__signlightinginventory_backend_only__" } },
-    "update": { "user_condition": { "role": "__signlightinginventory_backend_only__" } },
-    "delete": { "user_condition": { "role": "__signlightinginventory_backend_only__" } }
+    "create": {
+      "user_condition": {
+        "role": "__signlightinginventory_backend_only__"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "__signlightinginventory_backend_only__"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "__signlightinginventory_backend_only__"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "__signlightinginventory_backend_only__"
+      }
+    }
   }
 }
