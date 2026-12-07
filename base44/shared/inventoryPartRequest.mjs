@@ -89,6 +89,33 @@ const APPROVAL_TARGETS = new Map([
   }],
 ]);
 
+const METAL_TYPES = ["Aluminum", "Steel", "Stainless_Steel", "Galvanized_Steel", "Brass", "Copper", "Plastic", "Other"];
+const INSTALL_TYPES = ["flush_mount", "halo_lit", "raceway", "dimensional_lettering", "backer", "all"];
+const REVIEW_INPUTS = {
+  equipment: [["ownership", "Ownership", ["rented"]], ["delivery_pickup_cost", "Delivery + pickup (USD)", "number"]],
+  supplies: [["applies_to", "Installation type", INSTALL_TYPES]],
+  vinyl: [["roll_width_inches", "Roll width (in)", "number"], ["roll_length_yards", "Roll length (yd)", "number"]],
+  substrates: [["sheet_length_inches", "Sheet length (in)", "number"], ["sheet_width_inches", "Sheet width (in)", "number"],
+    ["thickness_inches", "Thickness (in)", "number"], ["yield_factor", "Usable yield (0 to 1)", "number"],
+    ["needs_painting", "Requires painting", ["yes", "no"]]],
+  labor_services: [["minimum_charge", "Minimum charge (USD)", "number"]],
+  extruded_metals_poles: [["size", "Stock size", "text"], ["standard_length", "Stock length (ft)", "number"],
+    ["thickness_gauge", "Thickness or gauge", "text", false]],
+  concrete_stone: [["brick_length_inches", "Unit length (in)", "number"], ["brick_width_inches", "Unit width (in)", "number"],
+    ["brick_height_inches", "Unit height (in)", "number"]],
+};
+
+function reviewOptions() {
+  return Object.fromEntries([...APPROVAL_TARGETS].map(([key, target]) => [key, {
+    modes: target.modes, types: [...(target.types || [])],
+    typeKey: target.typeField === "material_type" ? "material_type" : "product_type",
+    inputs: [
+      ...(key === "extruded_metals_poles" ? [["material_type", "Stock material", METAL_TYPES]] : []),
+      ...(REVIEW_INPUTS[key] || []),
+    ],
+  }]));
+}
+
 function text(value, max, label) {
   if (value == null) return "";
   if (typeof value !== "string" || value.trim().length > max) throw bad(`Invalid ${label}.`);
@@ -150,7 +177,7 @@ function catalogFields(target, proposed, body, key) {
   }
   if (target.entity === "Inventory") {
     const size = text(body.size, 120, "stock size");
-    if (!size || !["Aluminum", "Steel", "Stainless_Steel", "Galvanized_Steel", "Brass", "Copper", "Plastic", "Other"].includes(proposed.material_type)
+    if (!size || !METAL_TYPES.includes(proposed.material_type)
       || body.is_pole === true) {
       throw bad("Choose a stock material and enter its size. Pole eligibility must be set in the catalog.");
     }
@@ -184,7 +211,7 @@ function catalogFields(target, proposed, body, key) {
   }
   if (target.entity === "ChannelLetterInstallInventory") {
     const appliesTo = body.applies_to;
-    if (!["flush_mount", "halo_lit", "raceway", "dimensional_lettering", "backer", "all"].includes(appliesTo)
+    if (!INSTALL_TYPES.includes(appliesTo)
       || (mode === "per_raceway_foot" && appliesTo !== "raceway")) {
       throw bad("Choose the installation type; raceway-foot pricing requires raceway.");
     }
@@ -309,6 +336,7 @@ async function approveRequest({ entities, entity, body, actor, now }) {
   if (row.status !== "pending") throw bad("Only pending requests can be approved.", 409);
   const key = `inventory-part-request:${id}`;
   let claim = row.approval_pending;
+  if (claim && body.expected_catalog != null) throw bad("Approval already started. Reload the request to resume it.", 409);
   const proposed = claim ? claim.proposed : proposal({ ...row.proposed, ...body.proposed });
   const target = APPROVAL_TARGETS.get(proposed?.target_source_key);
   if (!target) throw bad("This inventory category is not supported for approval yet.");
@@ -317,6 +345,9 @@ async function approveRequest({ entities, entity, body, actor, now }) {
   let item;
   if (!claim) {
     const catalog = catalogFields(target, proposed, body, key);
+    if (body.expected_catalog != null && !sameFoundationValue(body.expected_catalog, catalog)) {
+      throw bad("Approval details changed. Preview the request again.", 409);
+    }
     if (row.source_builder_part_id) await partOrigin(entities, row.source_builder_part_id, row.estimate_id);
     claim = { token: crypto.randomUUID(), proposed, catalog, actor, reviewed_at: now() };
     row = await changeRequest(entity, row, { approval_pending: claim }, ({ current }) => {
@@ -365,6 +396,25 @@ export async function runInventoryPartRequest({ entities, user, body, now = () =
   const admin = user.role === "admin";
   const action = body?.action;
   const entity = entities.InventoryPartRequest;
+  if (action === "review" || action === "preview_approval") {
+    if (!admin) throw bad("Admin access required.", 403);
+    const id = text(body.id, 128, "request ID");
+    if (!id) throw bad("Request ID is required.");
+    const row = await get(entity, id);
+    if (row.status !== "pending") throw bad("Only pending requests can be reviewed.", 409);
+    if (action === "review") return {
+      request: row, options: reviewOptions(),
+      unit_mode: UNIT_MODES.get(String(row.proposed?.unit_type ?? "").toLowerCase()) || "",
+      ...await hints(entities, row.approval_pending?.proposed || row.proposed),
+    };
+    if (row.approval_pending) throw bad("Approval already started. Reload the request to resume it.", 409);
+    const proposed = proposal({ ...row.proposed, ...body.proposed });
+    const target = APPROVAL_TARGETS.get(proposed.target_source_key);
+    if (!target) throw bad("This inventory category is not supported for approval yet.");
+    const catalog = catalogFields(target, proposed, body, `inventory-part-request:${id}`);
+    if (row.source_builder_part_id) await partOrigin(entities, row.source_builder_part_id, row.estimate_id);
+    return { catalog, ...await hints(entities, proposed) };
+  }
   if (action === "approve") {
     if (!admin) throw bad("Admin access required.", 403);
     return approveRequest({ entities, entity, body, actor, now });
