@@ -8,6 +8,7 @@ import { fetchEstimateQueueBundle } from "@/components/queues/queueFeedClient";
 import { getSessionUser } from "@/components/auth/EmailGate";
 import { useEstimatorMode } from "@/components/estimator/experience/useEstimatorMode";
 import { myWorkBuckets, expirationOf } from "@/components/estimator/home/myWorkModel";
+import { InventoryRequestsHomeLink } from "@/components/masterInventory/InventoryRequestReview";
 
 const BUCKETS = [
   { key: "drafts", label: "IN DRAFT", hint: "Finish and send", tone: "text-amber-600" },
@@ -89,6 +90,7 @@ export default function SalesHome() {
         </FadeIn>
 
         <StatCards counts={counts} />
+        {me?.role === "admin" && <div className="flex"><InventoryRequestsHomeLink isAdmin /></div>}
 
         <FadeIn delay={0.06}>
         {loading ? (
