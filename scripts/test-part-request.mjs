@@ -120,6 +120,28 @@ test("rejection loses cleanly to a competing withdrawal", async () => {
   assert.equal(rows[0].status, "withdrawn");
 });
 
+test("admin previews are read-only and stale catalog values cannot be approved", async () => {
+  const { run, rows, inventory } = fixture();
+  const submitted = await run({ ...submission, source_builder_part_id: "part" });
+  const id = submitted.request.id;
+  const proposed = { product_type: "bracket", cost_per_unit: 12 };
+  await assert.rejects(run({ action: "review", id }), { status: 403 });
+  await assert.rejects(run({ action: "preview_approval", id, proposed }), { status: 403 });
+  const review = await run({ action: "review", id }, admin);
+  assert.equal(review.unit_mode, "per_piece");
+  assert.equal(Object.keys(review.options).length, 10);
+  assert.equal(review.duplicate_hints[0].id, "similar");
+  const preview = await run({ action: "preview_approval", id, proposed }, admin);
+  assert.equal(preview.catalog.cost_per_unit, 12);
+  assert.equal(rows[0].approval_pending, undefined);
+  assert.equal(inventory.length, 1);
+  const approve = { action: "approve", id, proposed, expected_catalog: preview.catalog };
+  await assert.rejects(run({ ...approve, proposed: { ...proposed, cost_per_unit: 15 } }, admin), { status: 409 });
+  assert.equal(rows[0].approval_pending, undefined);
+  assert.equal((await run(approve, admin)).request.status, "approved");
+  assert.equal(inventory.length, 2);
+});
+
 test("Hardware approval recovers one create, returns duplicate hints, and never reprices the Part", async () => {
   const { run, part, inventory, hardware, entities } = fixture();
   const submitted = await run({ ...submission, source_builder_part_id: "part" });
