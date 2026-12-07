@@ -153,7 +153,7 @@ test("installation catalogs require explicit rental and applicability inputs and
       { pricing_mode: "per_day", cost_per_day: 60, delivery_pickup_cost: 0, is_default_for_height: false }],
     ["supplies", "ChannelLetterInstallInventory", "item_name", { unit_type: "per_raceway_foot" },
       { applies_to: "raceway" }, { applies_to: "all" },
-      { pricing_mode: "per_raceway_foot", cost_per_foot: 60, applies_to_list: ["raceway"] }],
+      { pricing_mode: "per_raceway_foot", cost_per_foot: 60, applies_to_list: ["raceway"], is_default: false }],
   ]) {
     const { run, entities, part, rows } = fixture();
     const catalog = [{ id: "similar", [nameField]: part.part_name }];
