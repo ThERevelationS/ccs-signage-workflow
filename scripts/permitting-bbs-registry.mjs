@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import { createHash } from 'node:crypto';
 import { EVENTS_PATH } from './lib/events-path.mjs';
 import { buildRegistryIndex, resolveBuildingProvider, planRegistryPatch, BBS_LAYER_URL, REGISTRY_VERIFIER } from './lib/oh-bbs-registry.mjs';
-import { mirrorGet } from './lib/entity-mirror.mjs';
+import { mirrorGet, getMirror } from './lib/entity-mirror.mjs';
 import { enqueue, outboxDepth } from './lib/outbox.mjs';
 import { claim, releaseClaim } from './lib/research-claims.mjs';
 import { writeOfficeStateRecord, officeKeyFor } from './lib/verify-office-state.mjs';
@@ -60,7 +60,8 @@ async function refreshRegistry() {
 
 function loadInputs() {
   const registryRows = readJSON(DATA_FILE, []);
-  const mirror = readJSON(MIRROR_FILE, { rows: [] });
+  // Same source apply re-reads (mirrorGet), so plan and apply agree.
+  const mirror = getMirror('localities') || readJSON(MIRROR_FILE, { rows: [] });
   return { registryRows, localities: (mirror.rows || []).filter((l) => l?.state === 'OH') };
 }
 
@@ -114,7 +115,9 @@ async function applyPlan(index, limit = 0) {
       if (!live) { stats.skipped++; continue; }
       const resolution = resolveBuildingProvider(live, index);
       const plan = planRegistryPatch(live, resolution, { now: new Date().toISOString() });
-      if (plan.action !== row.action || plan.data?.offices?.length == null || patchHash(plan.data) !== row.patch_hash) { stats.changed++; continue; }
+      // The claimed live row is authoritative: write its fresh plan unless the
+      // decision itself (action/provider) moved since planning.
+      if (!['create', 'promote_existing'].includes(plan.action) || plan.data?.offices?.length == null || resolution.provider_name !== row.provider_name) { stats.changed++; continue; }
       enqueue({ entity: 'PermitLocality', op: 'update', id: live.id, data: plan.data, mirror: 'localities', note: `${live.name}, OH — bbs registry building`, priority: 2 });
       fs.appendFileSync(PROMOTIONS_LOG, JSON.stringify({
         at: Date.now(), locality_id: live.id, jurisdiction: `${live.name}, ${live.state}`,
