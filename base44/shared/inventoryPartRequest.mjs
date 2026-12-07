@@ -29,8 +29,24 @@ const UNIT_MODES = new Map([
   ["week", "per_week"], ["per_week", "per_week"], ["month", "per_month"], ["per_month", "per_month"],
   ["letter", "per_letter_flat"], ["per_letter_flat", "per_letter_flat"],
   ["per_raceway_foot", "per_raceway_foot"], ["job", "per_project_flat"], ["per_project_flat", "per_project_flat"],
+  ["per_job", "per_project_flat"], ["flat", "per_project_flat"],
 ]);
 const APPROVAL_TARGETS = new Map([
+  ["labor_services", {
+    entity: "LaborServiceInventory", nameField: "service_name", typeField: "service_category",
+    types: new Set(["other"]),
+    modes: ["per_hour", "per_day", "per_week", "per_month", "per_project_flat", "per_piece", "per_sqft"],
+  }],
+  ["extruded_metals_poles", {
+    entity: "Inventory", typeField: "product_type",
+    types: new Set(["Angle", "Channel", "Tube_Square", "Tube_Round", "Flat_Bar", "Round_Bar",
+      "Sheet", "Plate", "I_Beam", "H_Beam", "Pipe", "Other"]),
+    modes: ["per_foot", "per_piece", "per_pound", "per_sqft"],
+  }],
+  ["concrete_stone", {
+    entity: "FoundationInventory", nameField: "material_name", typeField: "material_type",
+    types: new Set(["brick_stone"]), modes: ["per_piece"],
+  }],
   ["equipment", {
     entity: "ChannelLetterInstallEquipment", nameField: "equipment_name", typeField: "equipment_type",
     types: new Set(["ladder", "scissor_lift", "boom_lift", "boom_truck", "scaffold", "truck", "car",
@@ -118,6 +134,40 @@ function catalogFields(target, proposed, body, key) {
     if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) throw bad(`Enter a positive ${field.replaceAll("_", " ")}.`);
     return value;
   };
+  const withPartNumber = [catalog.notes, proposed.mfg_part_number && `Mfg part #: ${proposed.mfg_part_number}`].filter(Boolean).join("\n");
+  if (target.entity === "LaborServiceInventory") {
+    const minimum = body.minimum_charge;
+    if (typeof minimum !== "number" || !Number.isFinite(minimum) || minimum < 0 || minimum > 10_000_000) {
+      throw bad("Enter a nonnegative minimum charge, including zero when there is no minimum.");
+    }
+    const pricingMode = { per_project_flat: "per_job", per_piece: "per_unit" }[mode] || mode;
+    return {
+      service_name: proposed.name, service_category: type, pricing_mode: pricingMode,
+      default_rate: proposed.cost_per_unit, minimum_charge: minimum, vendor_name: proposed.supplier,
+      description: proposed.description, notes: [withPartNumber, proposed.image_url].filter(Boolean).join("\n"),
+      creation_request_key: key,
+    };
+  }
+  if (target.entity === "Inventory") {
+    const size = text(body.size, 120, "stock size");
+    if (!size || !["Aluminum", "Steel", "Stainless_Steel", "Galvanized_Steel", "Brass", "Copper", "Plastic", "Other"].includes(proposed.material_type)
+      || body.is_pole === true) {
+      throw bad("Choose a stock material and enter its size. Pole eligibility must be set in the catalog.");
+    }
+    return {
+      material_type: proposed.material_type, product_type: type, size,
+      thickness_gauge: text(body.thickness_gauge, 60, "thickness or gauge"), standard_length: positive("standard_length"),
+      unit_type: mode, cost_per_unit: proposed.cost_per_unit, supplier: proposed.supplier, image_url: proposed.image_url,
+      notes: [proposed.name, withPartNumber].filter(Boolean).join("\n"), is_pole: false, creation_request_key: key,
+    };
+  }
+  if (target.entity === "FoundationInventory") {
+    return {
+      ...catalog, material_description: proposed.description, unit: "each", cost_per_unit: proposed.cost_per_unit,
+      brick_length_inches: positive("brick_length_inches"), brick_width_inches: positive("brick_width_inches"),
+      brick_height_inches: positive("brick_height_inches"), notes: withPartNumber,
+    };
+  }
   if (target.entity === "ChannelLetterInstallEquipment") {
     const delivery = body.delivery_pickup_cost;
     if (body.ownership !== "rented" || typeof delivery !== "number" || !Number.isFinite(delivery)
@@ -224,8 +274,10 @@ async function hints(entities, proposed, excludedId) {
         || new Set(rows.map((row) => row.id)).size !== rows.length) break;
       for (const row of rows) {
         seen.add(row.id);
-        if (row.id === excludedId || row.is_active === false) continue;
-        const name = row[target.nameField || "item_name"];
+        if (row.id === excludedId || row.is_active === false || row.deleted === true || row.legacy_compatibility === true) continue;
+        const name = target.entity === "Inventory"
+          ? [row.material_type, row.product_type, row.size].filter(Boolean).join(" ")
+          : row[target.nameField || "item_name"];
         const actual = tokens(name);
         const overlap = [...wanted].filter((token) => actual.has(token)).length;
         const score = overlap / Math.max(wanted.size, actual.size, 1);
