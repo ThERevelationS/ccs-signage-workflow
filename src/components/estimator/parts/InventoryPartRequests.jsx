@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { MoreHorizontal } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import { getSessionToken } from "@/components/auth/EmailGate";
@@ -201,7 +202,7 @@ export function PartInventoryRequest({ part, estimateId, readOnly }) {
   );
 }
 
-function MyRequests({ open, onClose }) {
+function MyRequests({ open, onClose, requestId, onShowAll }) {
   const [rows, setRows] = useState([]);
   const [nextOffset, setNextOffset] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -220,7 +221,7 @@ function MyRequests({ open, onClose }) {
 
   function load(offset = 0) {
     return run(async () => {
-      const data = await requestAction({ action: "list_mine", offset });
+      const data = await requestAction({ action: "list_mine", offset, ...(requestId ? { id: requestId } : {}) });
       if (!Array.isArray(data.requests)) throw new Error("Request list could not be verified.");
       setRows((previous) => offset ? [...new Map([...previous, ...data.requests].map((row) => [row.id, row])).values()] : data.requests);
       setNextOffset(data.next_offset ?? null);
@@ -236,14 +237,14 @@ function MyRequests({ open, onClose }) {
     });
   }
 
-  useEffect(() => { if (open) load(); }, [open]);
+  useEffect(() => { if (open) load(); }, [open, requestId]);
   return (
     <Dialog open={open} onOpenChange={(next) => !next && !inFlight.current && onClose()}>
       <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
         <DialogHeader><DialogTitle>My requests</DialogTitle><DialogDescription>Track your requests for permanent inventory.</DialogDescription></DialogHeader>
         {busy && <p role="status" className="text-xs text-gray-600">Working…</p>}
         {error && <p role="alert" className="text-xs text-red-700">{error}</p>}
-        {!busy && !error && !rows.length && <p className="text-sm text-gray-600">You haven’t submitted any requests.</p>}
+        {!busy && !error && !rows.length && <p className="text-sm text-gray-600">{requestId ? "This request is not available to you." : "You haven’t submitted any requests."}</p>}
         <ul className="space-y-2">
           {rows.map((row) => <li key={row.id} className="rounded border border-gray-200 p-3">
             <p className="break-words text-sm font-semibold">{row.proposed?.name || "Inventory part"}</p>
@@ -261,6 +262,7 @@ function MyRequests({ open, onClose }) {
         </ul>
         <div className="flex gap-2">
           <Button type="button" variant="outline" disabled={busy} onClick={() => { setConfirmId(""); load(); }}>Refresh</Button>
+          {requestId && <Button type="button" variant="outline" disabled={busy} onClick={onShowAll}>Show all requests</Button>}
           {nextOffset != null && <Button type="button" variant="outline" disabled={busy} onClick={() => load(nextOffset)}>Load more</Button>}
         </div>
       </DialogContent>
@@ -270,12 +272,21 @@ function MyRequests({ open, onClose }) {
 
 export function InventoryPartRequestActions() {
   const [dialog, setDialog] = useState("");
+  const [params, setParams] = useSearchParams();
+  const requestId = params.get("inventory_request") || "";
+  const clearRequest = () => {
+    const next = new URLSearchParams(params);
+    next.delete("inventory_request");
+    setParams(next, { replace: true });
+  };
   return (
     <>
       <Button type="button" variant="outline" size="sm" onClick={() => setDialog("submit")}>Request a new inventory part</Button>
       <Button type="button" variant="outline" size="sm" onClick={() => setDialog("mine")}>My requests</Button>
       <SubmitRequestDialog open={dialog === "submit"} onClose={() => setDialog("")} />
-      {dialog === "mine" && <MyRequests open onClose={() => setDialog("")} />}
+      {(dialog === "mine" || requestId) && <MyRequests key={requestId || "all"} open requestId={requestId}
+        onClose={() => { setDialog(""); if (requestId) clearRequest(); }}
+        onShowAll={() => { setDialog("mine"); clearRequest(); }} />}
     </>
   );
 }
