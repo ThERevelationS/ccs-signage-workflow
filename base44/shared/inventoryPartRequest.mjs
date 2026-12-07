@@ -374,6 +374,11 @@ export async function runInventoryPartRequest({ entities, user, body, now = () =
     const offset = body.offset ?? 0;
     if (!Number.isSafeInteger(offset) || offset < 0 || offset > 100_000) throw bad("Invalid list offset.");
     const query = action === "list_mine" ? { requested_by_email: actor } : { status: "pending" };
+    if (action === "list_mine" && body.source_builder_part_id != null) {
+      const partId = text(body.source_builder_part_id, 128, "source Part");
+      if (!partId) throw bad("Source Part is required.");
+      query.source_builder_part_id = partId;
+    }
     const rows = await list(entity, query, PAGE_SIZE + 1, offset);
     return { requests: rows.slice(0, PAGE_SIZE), next_offset: rows.length > PAGE_SIZE ? offset + PAGE_SIZE : null };
   }
