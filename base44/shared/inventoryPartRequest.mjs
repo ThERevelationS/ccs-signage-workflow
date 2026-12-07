@@ -25,8 +25,22 @@ const UNIT_MODES = new Map([
   ["lb", "per_pound"], ["per_pound", "per_pound"], ["sf", "per_sqft"], ["per_sqft", "per_sqft"],
   ["sqft", "per_sqft"], ["per_linear_foot", "per_foot"], ["lf", "per_foot"],
   ["sheet", "per_sheet"], ["per_sheet", "per_sheet"],
+  ["hr", "per_hour"], ["per_hour", "per_hour"], ["day", "per_day"], ["per_day", "per_day"],
+  ["week", "per_week"], ["per_week", "per_week"], ["month", "per_month"], ["per_month", "per_month"],
+  ["letter", "per_letter_flat"], ["per_letter_flat", "per_letter_flat"],
+  ["per_raceway_foot", "per_raceway_foot"], ["job", "per_project_flat"], ["per_project_flat", "per_project_flat"],
 ]);
 const APPROVAL_TARGETS = new Map([
+  ["equipment", {
+    entity: "ChannelLetterInstallEquipment", nameField: "equipment_name", typeField: "equipment_type",
+    types: new Set(["ladder", "scissor_lift", "boom_lift", "boom_truck", "scaffold", "truck", "car",
+      "van", "flatbed", "hand_tool", "power_tool", "safety", "other"]),
+    modes: ["per_hour", "per_day", "per_week", "per_month", "per_project_flat"],
+  }],
+  ["supplies", {
+    entity: "ChannelLetterInstallInventory",
+    modes: ["per_letter_flat", "per_raceway_foot", "per_project_flat"],
+  }],
   ["sign_hardware", {
     entity: "SignHardwareInventory", typeField: "hardware_type", types: HARDWARE_TYPES,
     modes: ["per_piece", "per_box", "per_pack"],
@@ -90,12 +104,12 @@ function catalogFields(target, proposed, body, key) {
   const type = target.typeField === "material_type" ? proposed.material_type : proposed.product_type;
   const packaged = mode === "per_box" || mode === "per_pack";
   const packSize = body.units_per_box;
-  if (!target.modes.includes(mode) || !target.types.has(type)
+  if (!target.modes.includes(mode) || (target.types && !target.types.has(type))
     || (packaged && (!Number.isSafeInteger(packSize) || packSize < 1))) {
     throw bad("Choose a supported item type and pricing unit, with the units per package for boxes and packs.");
   }
   const catalog = {
-    [target.nameField || "item_name"]: proposed.name, [target.typeField]: type,
+    [target.nameField || "item_name"]: proposed.name, ...(target.typeField ? { [target.typeField]: type } : {}),
     supplier: proposed.supplier, image_url: proposed.image_url, creation_request_key: key,
     notes: [proposed.description, proposed.notes, proposed.vendor_url].filter(Boolean).join("\n"),
   };
@@ -104,6 +118,33 @@ function catalogFields(target, proposed, body, key) {
     if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) throw bad(`Enter a positive ${field.replaceAll("_", " ")}.`);
     return value;
   };
+  if (target.entity === "ChannelLetterInstallEquipment") {
+    const delivery = body.delivery_pickup_cost;
+    if (body.ownership !== "rented" || typeof delivery !== "number" || !Number.isFinite(delivery)
+      || delivery < 0 || delivery > 10_000_000) {
+      throw bad("Confirm rented equipment and enter a nonnegative delivery and pickup cost.");
+    }
+    const costField = mode === "per_project_flat" ? "cost_flat" : `cost_${mode}`;
+    return {
+      equipment_name: proposed.name, equipment_type: type, ownership: "rented", rental_company: proposed.supplier,
+      pricing_mode: mode, [costField]: proposed.cost_per_unit, delivery_pickup_cost: delivery,
+      is_default_for_height: false, is_primary_owned: false, creation_request_key: key,
+      notes: [catalog.notes, proposed.mfg_part_number && `Mfg part #: ${proposed.mfg_part_number}`, proposed.image_url].filter(Boolean).join("\n"),
+    };
+  }
+  if (target.entity === "ChannelLetterInstallInventory") {
+    const appliesTo = body.applies_to;
+    if (!["flush_mount", "halo_lit", "raceway", "dimensional_lettering", "backer", "all"].includes(appliesTo)
+      || (mode === "per_raceway_foot" && appliesTo !== "raceway")) {
+      throw bad("Choose the installation type; raceway-foot pricing requires raceway.");
+    }
+    const costField = { per_letter_flat: "cost_per_letter", per_raceway_foot: "cost_per_foot", per_project_flat: "cost_flat" }[mode];
+    return {
+      ...catalog, pricing_mode: mode, [costField]: proposed.cost_per_unit,
+      applies_to: appliesTo, applies_to_list: appliesTo === "all" ? [] : [appliesTo],
+      notes: [catalog.notes, proposed.mfg_part_number && `Mfg part #: ${proposed.mfg_part_number}`].filter(Boolean).join("\n"),
+    };
+  }
   if (target.entity === "VinylInventory") {
     const pricingMode = mode === "per_foot" ? "per_linear_foot" : mode;
     return {
