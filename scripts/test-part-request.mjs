@@ -124,7 +124,7 @@ test("Hardware approval recovers one create, returns duplicate hints, and never 
   const request = submitted.request;
   const approve = { action: "approve", id: request.id, proposed: { product_type: "bracket", cost_per_unit: 12 } };
   await assert.rejects(run(approve), { status: 403 });
-  await assert.rejects(run({ ...approve, proposed: { target_source_key: "vinyl" } }, admin), { status: 400 });
+  await assert.rejects(run({ ...approve, proposed: { target_source_key: "equipment" } }, admin), { status: 400 });
   const create = hardware.create;
   hardware.create = async (data) => { await create(data); throw new Error("Lost inventory response"); };
   const update = entities.BuilderPart.updateMany;
@@ -192,5 +192,54 @@ test("Lighting and Sign Parts & Supplies use separate catalog fields, pricing mo
     assert.equal(part.unit, "each");
     assert.equal(part.frozen_unit_cost, 7.5);
     assert.deepEqual(approved.duplicate_hints.map(({ id }) => id), [`${source}-match`]);
+  }
+});
+
+test("Vinyl and Substrates require real geometry and write only their native pricing fields", async () => {
+  const scenarios = [
+    {
+      source: "vinyl", entity: "VinylInventory", nameField: "vinyl_name",
+      proposed: { product_type: "cast", unit_type: "lf" },
+      geometry: { roll_width_inches: 30, roll_length_yards: 25 },
+      invalid: { roll_width_inches: 0 },
+      expected: { vinyl_category: "cast", pricing_mode: "per_linear_foot", cost_per_linear_foot: 4 },
+    },
+    {
+      source: "substrates", entity: "DimensionalLetterMaterial", nameField: "material_name",
+      proposed: { material_type: "pvc", unit_type: "sheet" },
+      geometry: { sheet_width_inches: 48, sheet_length_inches: 96, thickness_inches: 0.25, yield_factor: 0.7, needs_painting: false },
+      invalid: { yield_factor: 1.1 },
+      expected: { material_type: "pvc", cost_per_sheet: 4, allow_laser: false },
+    },
+  ];
+  for (const { source, entity, nameField, proposed, geometry, invalid, expected } of scenarios) {
+    const { run, entities, part, rows } = fixture();
+    const catalog = [{ id: "similar", [nameField]: part.part_name }];
+    entities[entity] = {
+      list: async () => structuredClone(catalog),
+      filter: async ({ creation_request_key }) => structuredClone(catalog.filter((item) => item.creation_request_key === creation_request_key)),
+      get: async (id) => structuredClone(catalog.find((item) => item.id === id)),
+      create: async (data) => {
+        const item = { ...data, id: "approved-item" };
+        catalog.push(item);
+        return structuredClone(item);
+      },
+    };
+    part.builder_data.one_off_part.categoryKey = source;
+    const submitted = await run({ ...submission, source_builder_part_id: part.id });
+    assert.equal(submitted.duplicate_hints[0].id, "similar");
+    const approve = { action: "approve", id: submitted.request.id, proposed: { ...proposed, cost_per_unit: 4 } };
+    await assert.rejects(run(approve, admin), { status: 400 });
+    await assert.rejects(run({ ...approve, ...geometry, ...invalid }, admin), { status: 400 });
+    assert.equal(rows[0].approval_pending, undefined);
+    const { request, duplicate_hints } = await run({ ...approve, ...geometry, allow_laser: true }, admin);
+    assert.equal(request.created_inventory_entity, entity);
+    assert.equal(duplicate_hints[0].id, "similar");
+    assert.equal(catalog[1][nameField], part.part_name);
+    for (const [field, value] of Object.entries({ ...geometry, ...expected })) assert.equal(catalog[1][field], value);
+    assert.equal(catalog[1].cost_per_unit, undefined);
+    assert.equal(part.inventory_item_id, "approved-item");
+    assert.equal(part.unit, "each");
+    assert.equal(part.frozen_unit_cost, 7.5);
   }
 });
