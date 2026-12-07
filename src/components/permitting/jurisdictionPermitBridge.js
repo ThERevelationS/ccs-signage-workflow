@@ -158,11 +158,11 @@ const ROLE_TYPE_LABEL = {
   transportation: "Transportation", other: "Permitting",
 };
 const realContact = (v) => { const s = cleanText(v); return /information not found/i.test(s) ? "" : s; };
-const scanSteps = (id, tag) => [
-  { id: `scan-${id}-${tag}-submitted`, name: "Application Submitted", type: "submitted_date", followup_interval_days: 14, order: 0 },
-  { id: `scan-${id}-${tag}-review`, name: "Office Review", type: "checkbox", followup_interval_days: 14, order: 1 },
-  { id: `scan-${id}-${tag}-followup`, name: "Follow-up", type: "followup_date", followup_interval_days: 14, order: 2 },
-  { id: `scan-${id}-${tag}-received`, name: "Permit Received", type: "permit_received_date", followup_interval_days: 14, order: 3 },
+export const scanSteps = (id, tag, stepPrefix = `scan-${id}-${tag}`) => [
+  { id: `${stepPrefix}-submitted`, name: "Application Submitted", type: "submitted_date", followup_interval_days: 14, order: 0 },
+  { id: `${stepPrefix}-review`, name: "Office Review", type: "checkbox", followup_interval_days: 14, order: 1 },
+  { id: `${stepPrefix}-followup`, name: "Follow-up", type: "followup_date", followup_interval_days: 14, order: 2 },
+  { id: `${stepPrefix}-received`, name: "Permit Received", type: "permit_received_date", followup_interval_days: 14, order: 3 },
 ];
 export function jurisdictionToPermitLocality(jurisdiction) {
   const id = cleanText(jurisdiction?.id) || "repository";

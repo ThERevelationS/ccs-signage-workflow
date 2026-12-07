@@ -13,6 +13,7 @@ import {
   mergeLocalityWriteData,
   overlayPendingLocalityWriteData,
   overlayPendingLocalityWrites,
+  stripResolvedRolesFromRebuiltOffices,
 } from './lib/office-archive.mjs';
 import { compactOutbox, readPendingWritesFor, sanitizeLocalityWriteData, OUTBOX } from './lib/outbox.mjs';
 import { dedupeOfficeRows } from './lib/entity-mirror.mjs';
@@ -245,6 +246,22 @@ import { dedupeOfficeRows } from './lib/entity-mirror.mjs';
   const merged = mergeArchivedOfficeLists([a], [b, a]);
   assert.equal(merged.length, 2);
   assert.deepEqual(merged.map((o) => o.id), [a.id, b.id]);
+}
+
+
+// Registry/cascade tombstones remain authoritative when the tombstoned row is
+// archived: a later positional rebuild may trim the resolved role, but never
+// re-add it under a fresh placeholder office.
+{
+  const stripped = stripResolvedRolesFromRebuiltOffices([
+    { id: 'scan-p-office-0', name: 'Testville Building Office', authority_roles: ['building'] },
+    { id: 'scan-p-office-1', name: 'Testville Zoning Office', authority_roles: ['zoning', 'building'] },
+    { id: 'scan-p-office-2', name: 'Testville Sign Office', authority_roles: ['sign_permit'] },
+  ], new Set(['building']));
+  assert.deepEqual(stripped.map((o) => [o.id, o.authority_roles]), [
+    ['scan-p-office-1', ['zoning']],
+    ['scan-p-office-2', ['sign_permit']],
+  ]);
 }
 
 console.log('PASS office-archive');

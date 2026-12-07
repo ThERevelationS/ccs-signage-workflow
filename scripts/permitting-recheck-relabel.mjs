@@ -23,6 +23,7 @@ import { mirrorRead, mirrorApply } from './lib/entity-mirror.mjs';
 import { enqueue, outboxDepth } from './lib/outbox.mjs';
 import { addBoost } from './lib/research-boost.mjs';
 import { strictRoleEvidence, researchForOffice, buildCountyIndex, countyProfileFor } from './permitting-authority-verifier.mjs';
+import { isRegistryVerified } from './lib/oh-bbs-registry.mjs';
 import { cleanOfficeName, isGenericOfficeName, isNonPermitOfficeName, isPlaceholderOffice } from './lib/office-name-clean.mjs';
 import { waitWhilePaused, heartbeat } from './lib/server-control.mjs';
 import { permitCreds } from './lib/permit-creds.mjs';
@@ -82,7 +83,7 @@ function scan(localities, profById, countyIndex) {
     const countyProfile = countyProfileFor(loc, countyIndex);
     const badOffices = [];
     for (const o of loc.offices || []) {
-      if (o.authority_verification_status !== 'staff_verified') continue;
+      if (o.authority_verification_status !== 'staff_verified' || isRegistryVerified(o)) continue;
       const cname = cleanOfficeName(o.name).clean;
       const subs = new Set();
       const proven = [], failed = [];

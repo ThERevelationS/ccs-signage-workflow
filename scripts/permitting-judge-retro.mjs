@@ -26,6 +26,7 @@ import { mirrorRead, mirrorApply } from './lib/entity-mirror.mjs';
 import { enqueue, outboxDepth } from './lib/outbox.mjs';
 import { addBoostOnce } from './lib/research-boost.mjs';
 import { strictRoleEvidence, researchForOffice, buildCountyIndex, countyProfileFor } from './permitting-authority-verifier.mjs';
+import { isRegistryVerified } from './lib/oh-bbs-registry.mjs';
 import { readLocLive } from './permitting-recheck-relabel.mjs';
 import { appendCandidates, pendingCandidates, verdictMap, vkey, boundCandidateHash, UNCLEAR_FILE, JUDGE_PROMPT_VERSION, LEGACY_PROMPT_VERSION } from './lib/promote-judge.mjs';
 import { waitWhilePaused, heartbeat } from './lib/server-control.mjs';
@@ -75,7 +76,7 @@ async function feed() {
   for (const loc of locs || []) {
     if (loc.duplicate_of) continue;
     for (const o of loc.offices || []) {
-      if (o.authority_verification_status !== 'staff_verified') continue;
+      if (o.authority_verification_status !== 'staff_verified' || isRegistryVerified(o)) continue;
       offices.push({ loc, o, at: o.verified_at || o.authority_verified_at || '' });
     }
   }
@@ -162,7 +163,7 @@ async function consume() {
       const reason = `AI judge ${JUDGE_PROMPT_VERSION}: ${no.map((r) => `${r.role} — ${String(r.reason || 'evidence does not assign this duty').slice(0, 140)}`).join(' · ')}`;
       let changed = 0;
       const offices = live.offices.map((o) => {
-        if (o.id !== officeId || o.authority_verification_status !== 'staff_verified') return o;
+        if (o.id !== officeId || o.authority_verification_status !== 'staff_verified' || isRegistryVerified(o)) return o;
         changed++;
         return { ...o, authority_verification_status: 'needs_recheck', recheck_reason: reason.slice(0, 500), recheck_at: new Date().toISOString() };
       });

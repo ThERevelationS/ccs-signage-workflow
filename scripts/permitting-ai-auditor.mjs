@@ -27,6 +27,7 @@ import { permitCreds } from './lib/permit-creds.mjs';
 import { paceCall } from './lib/read-ledger.mjs';
 import { buildAdjudicationUnit, validateAdjudicationVerdict, buildResolutionPatch, validateResolutionPatch, adjudicationTargets, structuralFactsFor } from './lib/needs-review-adjudication.mjs';
 import { loadOfficeState } from './lib/verify-office-state.mjs';
+import { isRegistryVerified } from './lib/oh-bbs-registry.mjs';
 
 const HEARTBEAT_DIR = '.audit-work/heartbeats';
 
@@ -185,6 +186,7 @@ function buildUnit(loc, profile) {
     status: o.authority_verification_status || null,
     authority_verified_at: o.authority_verified_at || null,
     verified_at: o.verified_at || null,
+    verified_by: o.authority_verified_by || o.verified_by || null,
     evidence: (o.authority_evidence || []).slice(0, 4).map((e) => ({ quote: e.quote || e.responsibility_quote, url: e.source_url || e.official_source_url })),
     service_area: o.service_area || null,
   }));
@@ -194,7 +196,7 @@ function buildUnit(loc, profile) {
     id: `audit-${loc.id}`,
     prompt: `Audit this permitting record for data errors. JURISDICTION: ${JSON.stringify({ name: loc.name, type: loc.jurisdiction_type, county: loc.county_name, state: loc.state })} OFFICIAL DOMAIN: ${domain} OFFICES: ${JSON.stringify(offices)}. Return findings only when the data is wrong or unsupported — each {office_id|null, type, field, current, suggested|null, reason, quote|null, confidence}. Types: wrong_jurisdiction, non_permit_body, junk_name, role_not_supported_by_quote, contact_mismatch, duplicate_office, wrong_county_or_type, paper_township, stale_or_placeholder, other.`,
     schema: { findings: [{ office_id: 'string|null', type: 'one of the finding types', field: 'string', current: 'current value', suggested: 'suggested value|null', reason: 'why it looks wrong', quote: 'supporting quote|null', confidence: '0-1' }] },
-    kind: 'ai-audit', meta: { locality_id: loc.id, jurisdiction: loc.name, state: loc.state, offices: offices.map((o) => ({ office_id: o.office_id, name: o.name, roles: o.roles, status: o.status, evidence: o.evidence })), official_domain: domain },
+    kind: 'ai-audit', meta: { locality_id: loc.id, jurisdiction: loc.name, state: loc.state, offices: offices.map((o) => ({ office_id: o.office_id, name: o.name, roles: o.roles, status: o.status, verified_by: o.verified_by, evidence: o.evidence })), official_domain: domain },
   };
 }
 
@@ -272,6 +274,7 @@ async function retireOffice(locality_id, office_id, reason, retiredBy = 'ai-audi
 export function decideAction(meta, f, ctx) {
   const office = (meta?.offices || []).find((o) => o.office_id === f.office_id || o.name === f.office_id);
   if ((f.type === 'role_not_supported_by_quote' || f.type === 'wrong_jurisdiction') && office?.status === 'staff_verified') {
+    if (isRegistryVerified(office)) return 'discarded_registry_verified';
     if (!ctx.demoteAgreed) return 'discarded_check_passed';
     if (ctx.breakerTripped || (ctx.verifiedAudited > 20 && (ctx.verifiedFlagged / ctx.verifiedAudited) * 100 > ctx.set.breaker_pct)) return 'breaker_tripped';
     if (ctx.demoteTokens >= ctx.set.demote_cap_hr) return 'cap_limited';
@@ -305,7 +308,7 @@ async function processOutput(id) {
       breakerTripped: stats.breaker_tripped, verifiedAudited: stats.verified_audited, verifiedFlagged: stats.verified_flagged,
       demoteTokens: stats.demote_tokens.length, cleanerOutput: office ? cleanOfficeName(office.name).clean : null,
     });
-    if (decided === 'discarded_check_passed' || decided === 'discarded_cleaner_noop' || decided === 'review_rule_disagrees') { stats.discarded++; action = decided; }
+    if (decided === 'discarded_check_passed' || decided === 'discarded_cleaner_noop' || decided === 'review_rule_disagrees' || decided === 'discarded_registry_verified') { stats.discarded++; action = decided; }
     else if (decided === 'breaker_tripped') { stats.breaker_tripped = true; action = decided; try { writeFileSync(BREAKER_FILE, JSON.stringify({ at: new Date().toISOString(), population: BREAKER_POPULATION, flagged: stats.verified_flagged, audited: stats.verified_audited, pct: set.breaker_pct })); } catch {} emit({ stage: 'ai_audit_breaker', ok: false, detail: `${set.breaker_pct}% breaker tripped — ${stats.verified_flagged}/${stats.verified_audited} strict-era verified flagged; auto-demotion paused` }); }
     else if (decided === 'cap_limited') action = decided;
     else if (decided === 'demote') {

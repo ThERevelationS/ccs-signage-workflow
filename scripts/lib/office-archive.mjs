@@ -163,3 +163,17 @@ export function overlayPendingLocalityWrites(base, writes) {
   if (!merged || !Array.isArray(merged.archived_offices) || !Array.isArray(merged.offices)) return merged;
   return { ...merged, offices: filterArchivedOffices(merged.offices, merged.archived_offices).offices };
 }
+
+/** Drop rebuilt roles already resolved by any active/archived NA tombstone.
+ * Offices left with zero roles are placeholders reincarnating the resolution,
+ * not useful backfill rows, so they are omitted. */
+export function stripResolvedRolesFromRebuiltOffices(offices, resolvedRoles) {
+  const resolved = resolvedRoles instanceof Set ? resolvedRoles : new Set(resolvedRoles || []);
+  if (!resolved.size) return Array.isArray(offices) ? offices : [];
+  return (Array.isArray(offices) ? offices : []).flatMap((o) => {
+    const before = o?.authority_roles || [];
+    if (!before.length || !before.some((r) => resolved.has(r))) return [o];
+    const roles = before.filter((r) => !resolved.has(r));
+    return roles.length ? [{ ...o, authority_roles: roles }] : [];
+  });
+}

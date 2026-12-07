@@ -22,7 +22,7 @@ import { openSync, writeFileSync } from 'fs';
 import { mirrorRead, mirrorApply } from './lib/entity-mirror.mjs';
 import { idleWait } from './lib/event-tail.mjs';
 import { enqueue, readPendingWritesFor } from './lib/outbox.mjs';
-import { filterArchivedOffices, overlayPendingLocalityWriteData } from './lib/office-archive.mjs';
+import { filterArchivedOffices, overlayPendingLocalityWriteData, stripResolvedRolesFromRebuiltOffices } from './lib/office-archive.mjs';
 import { jurisdictionToPermitLocality, normalizePermitJurisdictionName } from '../src/components/permitting/jurisdictionPermitBridge.js';
 import { normalizeAddressState } from '../src/shared/permittingAddressState.js';
 import { permitCreds } from './lib/permit-creds.mjs';
@@ -269,7 +269,10 @@ async function sweep(onlyNames = null) {
       // NA/covered tombstones count as resolved coverage too — otherwise a
       // role correctly removed from authority_roles looks "uncovered" forever
       // and the scanner rebuilds the placeholder it just helped retire.
-      const officeRoles = new Set((activeForCoverage.offices || []).flatMap((o) => [...activeAuthorityRoles(o), ...Object.keys(o?.not_applicable_roles || {})]));
+      const officeRoles = new Set([
+        ...(activeForCoverage.offices || []).flatMap((o) => [...activeAuthorityRoles(o), ...Object.keys(o?.not_applicable_roles || {})]),
+        ...(loc.archived_offices || []).flatMap((o) => Object.keys(o?.not_applicable_roles || {})),
+      ]);
       const uncoveredRoles = [...researchRoles].filter((r) => !officeRoles.has(r)).length;
       if (!localityNeedsWork(activeForCoverage) && !uncoveredRoles && !baseArchiveFilter.removed.length) {
         done++; continue; // complete records don't spam the event feed every pass
@@ -297,7 +300,13 @@ async function sweep(onlyNames = null) {
         const activeBefore = activeFilter.offices;
         const removedArchived = activeFilter.removed.length;
         const rebuiltActive = filterArchivedOffices(rebuilt.offices || [], archivedOffices).offices;
-        const { offices, filled, added } = mergeOffices(activeBefore, rebuiltActive);
+        // NA/covered tombstones are locality-role resolutions even when the
+        // tombstoned row itself was archived. Never let a positional rebuild
+        // materialize that role under a fresh placeholder name while the scan
+        // is running for some other uncovered role.
+        const resolvedRoles = new Set([...activeBefore, ...archivedOffices].flatMap((o) => Object.keys(o?.not_applicable_roles || {})));
+        const rebuiltSafe = stripResolvedRolesFromRebuiltOffices(rebuiltActive, resolvedRoles);
+        const { offices, filled, added } = mergeOffices(activeBefore, rebuiltSafe);
         if (filled + added + removedArchived > 0) {
           // Local-first: enqueue the update, mirrorApply now so later passes
           // see the offices immediately — the flusher streams it remotely.
