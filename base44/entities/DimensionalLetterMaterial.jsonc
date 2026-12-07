@@ -3,6 +3,10 @@
   "type": "object",
   "description": "Sheet-goods catalog for dimensional letters, lobby sign backers, and sign-maintenance face/return/vinyl replacement material pickers.",
   "properties": {
+    "creation_request_key": {
+      "type": "string",
+      "description": "Correlation key for inventory created from an approved request."
+    },
     "material_name": {
       "type": "string",
       "description": "Friendly name shown in dropdowns (e.g., '1/2\" PVC Sintra White')"
