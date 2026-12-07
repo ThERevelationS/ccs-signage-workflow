@@ -3,6 +3,10 @@
   "type": "object",
   "description": "Extruded / sheet metal stock catalog used by the Metal Fabrication estimator. Rows flagged is_pole are also selectable as sign poles in the Foundation estimator.",
   "properties": {
+    "creation_request_key": {
+      "type": "string",
+      "description": "Correlation key for inventory created from an approved request."
+    },
     "material_type": {
       "type": "string",
       "enum": [
