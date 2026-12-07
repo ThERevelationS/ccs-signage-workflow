@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Switch } from "@/components/ui/switch";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
@@ -20,7 +21,24 @@ import { inventoryNumberInput } from "./inventoryNormalization";
 /**
  * Generic inventory add/edit modal driven by a `source` config object.
  */
-export default function InventoryFormModal({ source, editingItem, onCancel, onSaved }) {
+export default function InventoryFormModal({ review, ...props }) {
+  if (review) {
+    return (
+      <Dialog open onOpenChange={(open) => !open && !review.busy && props.onCancel()}>
+        <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>Review inventory request</DialogTitle>
+            <DialogDescription>Confirm the catalog details before approval. The estimate Part keeps its frozen price.</DialogDescription>
+          </DialogHeader>
+          {review.content}
+        </DialogContent>
+      </Dialog>
+    );
+  }
+  return <CatalogInventoryForm {...props} />;
+}
+
+function CatalogInventoryForm({ source, editingItem, onCancel, onSaved }) {
   const [formData, setFormData] = useState({});
   const [saving, setSaving] = useState(false);
   const [costHistory, setCostHistory] = useState([]);
