@@ -9,6 +9,7 @@ import { Plus, Search, Boxes, Upload, ShieldAlert, Download } from "lucide-react
 
 import { INVENTORY_SOURCES, SOURCE_BY_KEY } from "@/components/masterInventory/inventorySources";
 import InventoryFormModal from "@/components/masterInventory/InventoryFormModal";
+import InventoryRequestQueue, { usePendingInventoryRequests } from "@/components/masterInventory/InventoryRequestReview";
 import InventoryTable from "@/components/masterInventory/InventoryTable";
 import MasterEquipmentTab from "@/components/masterInventory/MasterEquipmentTab";
 import MasterSuppliesTab from "@/components/masterInventory/MasterSuppliesTab";
@@ -26,7 +27,7 @@ const EMPTY_ITEMS = [];
 export default function MasterInventory() {
   const [user, setUser] = useState(null);
   const [activeKey, setActiveKey] = useState(() => {
-    try { const k = new URLSearchParams(window.location.search).get("src"); return k && INVENTORY_SOURCES.some((s) => s.key === k) ? k : INVENTORY_SOURCES[0].key; } catch { return INVENTORY_SOURCES[0].key; }
+    try { const k = new URLSearchParams(window.location.search).get("src"); return k === "requests" || INVENTORY_SOURCES.some((s) => s.key === k) ? k : INVENTORY_SOURCES[0].key; } catch { return INVENTORY_SOURCES[0].key; }
   });
   const writeParam = (key, value, defaultValue = "") => {
     try {
@@ -56,6 +57,7 @@ export default function MasterInventory() {
 
   const activeSource = SOURCE_BY_KEY[activeKey];
   const isAdmin = user?.role === "admin";
+  const requestQueue = usePendingInventoryRequests(isAdmin);
   const linkPartsRef = useRef(null);
   const [linkBusy, setLinkBusy] = useState(false);
   // Bulk-link inventory→parts (#470): a CSV of {part_id, inventory_item_id}
@@ -295,7 +297,7 @@ export default function MasterInventory() {
                 <input ref={linkPartsRef} type="file" accept=".csv,text/csv" className="hidden" onChange={(e) => linkPartsCsv(e.target.files?.[0])} />
               </>
             )}
-            {!isCustomTab && (
+            {activeSource && !isCustomTab && (
               <Button onClick={handleAdd} className="bg-blue-600 hover:bg-blue-700">
                 <Plus className="w-4 h-4 mr-2" aria-hidden="true" />
                 Add Item
@@ -318,7 +320,11 @@ export default function MasterInventory() {
         </div>
 
         {/* Source tabs */}
-        <Tabs value={activeKey} onValueChange={(v) => { setActiveKey(v); writeParam("src", v, INVENTORY_SOURCES[0].key); }}>
+        <Tabs value={activeKey} onValueChange={(v) => {
+          setActiveKey(v);
+          writeParam("src", v, INVENTORY_SOURCES[0].key);
+          if (v === "requests") requestQueue.load();
+        }}>
           <div className="bg-white rounded-xl shadow-sm border p-2 mb-4 overflow-x-auto">
             <TabsList className="bg-transparent gap-1 flex-wrap h-auto">
               {INVENTORY_SOURCES.map((s) => {
@@ -334,6 +340,9 @@ export default function MasterInventory() {
                   </TabsTrigger>
                 );
               })}
+              <TabsTrigger value="requests" className="data-[state=active]:bg-slate-900 data-[state=active]:text-white">
+                Requests{requestQueue.count != null ? ` (${requestQueue.count})` : ""}
+              </TabsTrigger>
             </TabsList>
           </div>
 
@@ -445,6 +454,9 @@ export default function MasterInventory() {
               )}
             </TabsContent>
           ))}
+          <TabsContent value="requests" className="mt-0">
+            <InventoryRequestQueue queue={requestQueue} onApproved={() => loadedSourcesRef.current.clear()} />
+          </TabsContent>
         </Tabs>
       </div>
 
