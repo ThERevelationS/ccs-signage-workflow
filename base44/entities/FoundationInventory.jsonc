@@ -3,6 +3,10 @@
   "type": "object",
   "description": "Catalog for the Concrete | Masonry | Poles estimator: ready-mix and bagged concrete (with mix/admix/small-load pricing), rebar, forming lumber, excavation equipment with attachment trees, poles, brick/stone, fill, wall material and wall caps.",
   "properties": {
+    "creation_request_key": {
+      "type": "string",
+      "description": "Correlation key for inventory created from an approved request."
+    },
     "material_name": {
       "type": "string",
       "description": "Name of the material or equipment"
