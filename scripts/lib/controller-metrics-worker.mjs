@@ -11,6 +11,7 @@ import { loadOfficeState } from './verify-office-state.mjs';
 import { buildReviewQueue } from './review-queue.mjs';
 import { createTail } from './event-tail.mjs';
 import { createThroughputState, reduceThroughputEvent, pruneThroughputState, measureThroughput } from './throughput-probe.mjs';
+import { collapseOutcomes } from './research-outcomes.mjs';
 import { SCALE_TYPES } from './orchestrator.mjs';
 
 const execFile = promisify(execFileCb);
@@ -109,6 +110,16 @@ function countFiles(dir) {
 // Rate estimator for a bounded JSONL tail. If the tail covers only a few
 // minutes, extrapolate over that observed span (clamped to at least one
 // minute) instead of pretending sparse old data is a one-hour count.
+function researchYieldForLastHour(text, now = Date.now()) {
+  const rows = [];
+  for (const line of String(text || '').split('\n')) {
+    if (!line.trim().startsWith('{')) continue;
+    try { rows.push(JSON.parse(line)); } catch {}
+  }
+  const final = collapseOutcomes(rows).filter((row) => Number(row?.at || 0) >= now - 3600e3);
+  return { hits: final.filter((row) => row?.evidence_found).length, total: final.length };
+}
+
 function jsonlRatePerHour(text, now = Date.now()) {
   const stamps = [];
   for (const line of String(text || '').split('\n')) {
@@ -402,7 +413,8 @@ if (parentPort) {
       const outcomesFile = path.join(auditDir, 'research-outcomes.jsonl');
       const outcomesSignature = signature(outcomesFile);
       if (!researchRateCache.value || (outcomesSignature !== researchRateCache.signature && Date.now() - researchRateCache.at >= 30000)) {
-        researchRateCache = { at: Date.now(), signature: outcomesSignature, value: jsonlRatePerHour(readTail(outcomesFile, 4 * 1024 * 1024)) };
+        const outcomesText = readTail(outcomesFile, 4 * 1024 * 1024);
+        researchRateCache = { at: Date.now(), signature: outcomesSignature, value: { ...jsonlRatePerHour(outcomesText), yield_last_hour: researchYieldForLastHour(outcomesText) } };
       }
       metrics.pipelineDemand = {
         at: new Date().toISOString(),
@@ -418,6 +430,8 @@ if (parentPort) {
         },
         research_outcomes_per_hour: researchRateCache.value?.per_hour ?? null,
         research_outcomes_window_ms: researchRateCache.value?.window_ms ?? null,
+        research_evidence_last_hour: Number(researchRateCache.value?.yield_last_hour?.hits) || 0,
+        research_outcomes_last_hour: Number(researchRateCache.value?.yield_last_hour?.total) || 0,
         verify_backlog: (Number(offices.needs_verification) || 0) + (Number(offices.needs_recheck) || 0),
         verify_needs_verification: Number(offices.needs_verification) || 0,
         verify_needs_recheck: Number(offices.needs_recheck) || 0,

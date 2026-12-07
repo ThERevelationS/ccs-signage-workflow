@@ -11,6 +11,7 @@ import {
   unincorporatedCoverageEvidence,
   townshipCascadeLocality,
   countyEngineerProvider,
+  cascadeAlreadyResolved,
   officialCountySource,
   CASCADE_TIER_VERBATIM,
   CASCADE_TIER_UNINCORPORATED,
@@ -145,11 +146,73 @@ unofficialProfile.office_research.roles[1].official_source_url = 'https://permit
 const electricOnly = { ...loc.offices[0], authority_roles: ['electrical_inspection'] };
 assert.equal(countyCoverageForOffice({ loc, office: electricOnly, providers, countyProfile: unofficialProfile }).length, 0);
 
+// Township zoning/sign roles never cascade on generic unincorporated-area
+// language. Lorain-style planning/zoning phrasing proves at most a lead; the
+// township's own zoning body remains open unless it is named verbatim.
+const betaCountyLoc = {
+  id: 'county-beta', state: 'OH', name: 'Beta County', jurisdiction_type: 'county',
+  offices: [{ id: 'beta-dev', name: 'Beta County Community Development Department', authority_verification_status: 'staff_verified', authority_roles: ['building', 'electrical_permit', 'electrical_inspection', 'zoning', 'sign_permit'] }],
+};
+const betaTwp = {
+  id: 'loc-beta-twp', state: 'OH', name: 'Beta Township', jurisdiction_type: 'township', county_name: 'Beta County',
+  offices: [{ id: 'beta-zoning', name: 'Beta Township Zoning Office', authority_verification_status: 'needs_verification', authority_roles: ['building', 'electrical_permit', 'electrical_inspection', 'zoning', 'sign_permit'] }],
+};
+const betaProviders = countyProvidersFor(betaTwp, buildCountyOfficeIndex([betaCountyLoc]));
+const betaProfile = {
+  state: 'OH', name: 'Beta County', website_url: 'https://betacountyoh.gov/',
+  office_research: { roles: [] },
+};
+const addBetaEvidence = (role, quote) => betaProfile.office_research.roles.push({
+  role, applicability: 'potentially_applicable', office_name: 'Beta County Community Development Department',
+  official_source_url: 'https://betacountyoh.gov/development',
+  responsibility_quote: quote,
+});
+const lorainStyle = 'The main area of service and responsibility for the County are the unincorporated townships which rely on the Planning and Zoning staff at Community Development.';
+for (const role of ['zoning', 'sign_permit']) addBetaEvidence(role, lorainStyle);
+let betaCoverage = countyCoverageForOffice({ loc: betaTwp, office: { ...betaTwp.offices[0], authority_roles: ['zoning', 'sign_permit'] }, providers: betaProviders, countyProfile: betaProfile });
+assert.deepEqual(betaCoverage, []);
+
+// Butler-style language still covers building/electrical structurally, but the
+// zoning clause in the same sentence is not enough to displace township zoning.
+betaProfile.office_research.roles = [];
+const butlerStyle = 'The department is responsible for enforcing the building code, electrical code and zoning regulations for the unincorporated areas of Butler County.';
+for (const role of ['building', 'electrical_permit', 'electrical_inspection', 'zoning']) addBetaEvidence(role, butlerStyle);
+betaCoverage = countyCoverageForOffice({ loc: betaTwp, office: { ...betaTwp.offices[0], authority_roles: ['building', 'electrical_permit', 'electrical_inspection', 'zoning'] }, providers: betaProviders, countyProfile: betaProfile });
+assert.deepEqual(betaCoverage.map((x) => x.role).sort(), ['building', 'electrical_inspection', 'electrical_permit'].sort());
+assert.ok(betaCoverage.every((x) => x.cascade_tier === CASCADE_TIER_UNINCORPORATED));
+
+// Tier A is unchanged: zoning may cascade when the township is named verbatim
+// in coverage position on the county provider's evidence.
+betaProfile.office_research.roles = [];
+addBetaEvidence('zoning', 'The county administers zoning in Beta Township under the township coverage agreement.');
+betaCoverage = countyCoverageForOffice({ loc: betaTwp, office: { ...betaTwp.offices[0], authority_roles: ['zoning'] }, providers: betaProviders, countyProfile: betaProfile });
+assert.equal(betaCoverage.length, 1);
+assert.equal(betaCoverage[0].role, 'zoning');
+assert.equal(betaCoverage[0].cascade_tier, CASCADE_TIER_VERBATIM);
+
+// A second pass over the same office+role+provider cascade is a no-op even if
+// a stale backfill transiently resurrected the role in authority_roles. With
+// no coverage rows there is no resolution patch and therefore nothing to write.
+const cascadedOffice = {
+  ...betaTwp.offices[0],
+  authority_roles: ['zoning'],
+  not_applicable_roles: {
+    zoning: {
+      verdict: 'covered_elsewhere',
+      covering_office: 'Beta County Community Development Department',
+      evidence: [],
+    },
+  },
+};
+assert.equal(cascadeAlreadyResolved(cascadedOffice, 'zoning', 'Beta County Community Development Department'), true);
+assert.equal(countyCoverageForOffice({ loc: betaTwp, office: cascadedOffice, providers: betaProviders, countyProfile: betaProfile }).length, 0);
+
 // Verifier must actually use the cascade helpers and carry tier metadata.
 const verifierSrc = fs.readFileSync(new URL('./permitting-authority-verifier.mjs', import.meta.url), 'utf8');
 assert.match(verifierSrc, /countyCoverageForOffice/);
 assert.match(verifierSrc, /coverageVerdicts/);
 assert.match(verifierSrc, /cascade_tier/);
 assert.match(verifierSrc, /prioritizeVerifyFirstLocalities/);
+assert.match(verifierSrc, /matchingArchiveFor\(cand, workingLive\.archived_offices\)/);
 
 console.log('PASS county-cascade');

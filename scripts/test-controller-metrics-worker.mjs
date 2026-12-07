@@ -14,7 +14,12 @@ const eventsFile = path.join(root, 'events.jsonl');
 writeFileSync(eventsFile, '');
 writeFileSync(path.join(auditDir, 'verification-ledger.json'), JSON.stringify({
   at: new Date().toISOString(), offices: { needs_verification: 4, needs_recheck: 2, needs_review: 30 },
+  promotions: { last_hour: 1, last_24h: 2, events_last_24h: 2, by_day: [{ day: '2026-12-06', offices: 1, events: 1 }, { day: '2026-12-07', offices: 1, events: 1 }] },
 }));
+writeFileSync(path.join(auditDir, 'research-outcomes.jsonl'), [
+  { at: Date.now() - 1000, outcome_id: 'one', evidence_found: true },
+  { at: Date.now() - 2000, outcome_id: 'two', evidence_found: false },
+].map((row) => JSON.stringify(row)).join('\n') + '\n');
 writeFileSync(path.join(auditDir, 'mirrors', 'localities.json'), JSON.stringify({ rows: [{ state: 'OH', name: 'Example', offices: [] }] }));
 
 const worker = new Worker(new URL('./lib/controller-metrics-worker.mjs', import.meta.url), {
@@ -31,6 +36,9 @@ try {
   assert.equal(metrics.coverageCounts['US-OH'].jurisdictions, 1);
   assert.equal(metrics.pipelineDemand.verify_backlog, 6);
   assert.equal(metrics.pipelineDemand.verification_probe_source, 'ledger');
+  assert.deepEqual(metrics.verificationProgress.promotions.by_day, [{ day: '2026-12-06', offices: 1, events: 1 }, { day: '2026-12-07', offices: 1, events: 1 }]);
+  assert.equal(metrics.pipelineDemand.research_evidence_last_hour, 1);
+  assert.equal(metrics.pipelineDemand.research_outcomes_last_hour, 2);
   await new Promise((resolve) => setTimeout(resolve, 2500));
   assert.equal(exited, false, 'metrics worker should stay alive for periodic refreshes');
   await worker.terminate();

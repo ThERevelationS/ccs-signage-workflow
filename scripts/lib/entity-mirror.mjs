@@ -308,9 +308,11 @@ export function dedupeOfficeRows(offices) {
     const a = out[prev], b = o;
     const score = (x) => (x?.authority_verification_status === 'staff_verified' ? 100 : 0) + (x?.authority_roles || []).length + Object.keys(x || {}).length;
     const [keep, drop] = score(a) >= score(b) ? [a, b] : [b, a];
-    const roles = new Set([...(keep.authority_roles || []), ...(drop.authority_roles || [])]);
-    const unproven = new Set([...(keep.unproven_roles || []), ...(drop.unproven_roles || [])].filter((r) => !roles.has(r)));
+    const notApplicable = { ...(drop.not_applicable_roles || {}), ...(keep.not_applicable_roles || {}) };
+    const roles = new Set([...(keep.authority_roles || []), ...(drop.authority_roles || [])].filter((r) => !notApplicable[r]));
+    const unproven = new Set([...(keep.unproven_roles || []), ...(drop.unproven_roles || [])].filter((r) => !roles.has(r) && !notApplicable[r]));
     const merged = { ...drop, ...keep, authority_roles: [...roles] };
+    if (Object.keys(notApplicable).length) merged.not_applicable_roles = notApplicable;
     if (unproven.size) merged.unproven_roles = [...unproven]; else delete merged.unproven_roles;
     for (const f of ['contact_phone', 'contact_email', 'contact_website', 'contact_address', 'contact_person', 'contact_notes', 'service_area']) {
       if (!String(merged[f] || '').trim() && String(drop[f] || '').trim()) merged[f] = drop[f];

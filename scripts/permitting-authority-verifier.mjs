@@ -566,6 +566,9 @@ export async function pass(onlyNames = null) {
     if (countyProfile && countyProviders.length) {
       for (const cand of [...workingLive.offices]) {
         if ((cand?.authority_verification_status !== 'needs_verification' && cand?.authority_verification_status !== 'needs_recheck') || !Array.isArray(cand?.authority_roles) || !cand.authority_roles.length) continue;
+        // Archive tombstones are authoritative even when a stale writer left a
+        // matching office in the active array; retired offices are never targets.
+        if (matchingArchiveFor(cand, workingLive.archived_offices)) continue;
         const coverage = countyCoverageForOffice({ loc, office: cand, providers: countyProviders, countyProfile });
         for (const verdict of coverageVerdicts(coverage)) {
           const targetId = cand.id || cand.name;
@@ -901,6 +904,24 @@ export async function pass(onlyNames = null) {
   emit({ stage: 'auth_verify_done', detail: `pass ${Math.round((Date.now() - passStart) / 6000) / 10}m · scanned ${scanned} offices · promoted ${promoted} · cascaded ${cascadeOffices} offices/${cascadeRoles} roles · gapped ${gapped} · wrote ${wrote}` });
 }
 
+export function promotionsByDay(promos, now = Date.now()) {
+  const officeKey = (p) => `${p.locality_id}|${p.office_id || p.office}`;
+  const utcDay = (ms) => new Date(ms).toISOString().slice(0, 10);
+  const todayStart = Date.parse(`${utcDay(now)}T00:00:00.000Z`);
+  const promoDays = [];
+  for (let i = 6; i >= 0; i--) {
+    const start = todayStart - i * 86400e3;
+    promoDays.push({ day: utcDay(start), start, end: start + 86400e3, keys: new Set(), events: 0 });
+  }
+  for (const p of promos || []) {
+    const bucket = promoDays.find((x) => p.at >= x.start && p.at < x.end);
+    if (!bucket) continue;
+    bucket.keys.add(officeKey(p));
+    bucket.events += 1;
+  }
+  return promoDays.map(({ day, keys, events }) => ({ day, offices: keys.size, events }));
+}
+
 // Ledger tallies cover the WHOLE mirror — the fleet's position, not just
 // what this pass scanned. Gap reasons aggregate the primary failure per
 // failing office; held offices (>=REVIEW_ATTEMPTS failed evaluations)
@@ -1001,6 +1022,7 @@ function writeVerificationLedger(localities, officeState, passStart, dirtyOffice
     try { promos = readFileSync(PROMOTIONS_LOG, 'utf8').trim().split('\n').filter(Boolean).map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean); } catch {}
     const uniqueSince = (since) => new Set(promos.filter((p) => p.at >= since).map((p) => `${p.locality_id}|${p.office_id || p.office}`)).size;
     const h = uniqueSince(hour), d = uniqueSince(day);
+    const promotionDays = promotionsByDay(promos);
     const perHour = d / 24;
     const remaining = offices.needs_verification;
     let held_relinks = [];
@@ -1012,7 +1034,7 @@ function writeVerificationLedger(localities, officeState, passStart, dirtyOffice
       offices,
       gap_reasons: gapReasons,
       missing_roles: Object.fromEntries(Object.entries(missingRoles).sort((a, b) => b[1] - a[1]).slice(0, 15)),
-      promotions: { last_hour: h, last_24h: d, events_last_24h: promos.filter((p) => p.at >= day).length, last_at: promos.length ? new Date(promos.reduce((at, p) => Math.max(at, p.at), 0)).toISOString() : null },
+      promotions: { last_hour: h, last_24h: d, events_last_24h: promos.filter((p) => p.at >= day).length, by_day: promotionDays, last_at: promos.length ? new Date(promos.reduce((at, p) => Math.max(at, p.at), 0)).toISOString() : null },
       eta: {
         needs_verification: remaining,
         promotions_per_hour: Math.round(perHour * 100) / 100,

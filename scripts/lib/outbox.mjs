@@ -118,6 +118,11 @@ export const sanitizeOffice = (o) => {
     out = { ...out, field_confidence: null };
   }
   if (Array.isArray(out.authority_roles)) {
+    // not_applicable_roles is authoritative: a covered/NA role must never ride
+    // in the active role array in the same write. Full-array writers can carry
+    // both transiently when stale research is merged over a fresh cascade.
+    const active = out.authority_roles.filter((r) => !out.not_applicable_roles?.[r]);
+    if (active.length !== out.authority_roles.length) out = { ...out, authority_roles: active };
     const cleaned = cleanRoles(out.authority_roles);
     if (cleaned.length !== out.authority_roles.length || cleaned.some((r, i) => r !== out.authority_roles[i])) out = { ...out, authority_roles: cleaned };
   }

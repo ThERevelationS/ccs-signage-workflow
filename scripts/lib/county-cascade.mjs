@@ -20,6 +20,10 @@ const keyFor = (state, county) => `${String(state || '').toUpperCase().trim()}|$
 
 const COVERAGE_ACTION = /(\bissues?\b|\bissuing\b|\badministers?\b|\benforces?\b|\bperforms?\b|\bprovides?\b|\bhandles?\b|is responsible for|\binspects?\b|\breviews?\b|\bpermits?\b|\bpermitting\b)/i;
 const BUILDING_ELECTRICAL = new Set(['building', 'electrical', 'electrical_permit', 'electrical_inspection']);
+// Tier B generic county-scope language is enough only for duties counties
+// structurally administer in unincorporated territory. Township zoning/sign
+// authority is locally adopted and administered, so those roles require Tier A.
+const TIER_B_ROLES = new Set([...BUILDING_ELECTRICAL, 'right_of_way']);
 export const CASCADE_TIER_VERBATIM = 'verbatim_jurisdiction';
 export const CASCADE_TIER_UNINCORPORATED = 'unincorporated_language';
 
@@ -174,6 +178,15 @@ export function unincorporatedCoverageEvidence(text, role, { providerName = '' }
   return false;
 }
 
+/** True when this exact county-provider cascade is already recorded on the office. */
+export function cascadeAlreadyResolved(office, role, providerName) {
+  const prior = office?.not_applicable_roles?.[role];
+  if (!prior || prior.verdict !== 'covered_elsewhere') return false;
+  const covering = normText(prior.covering_office || '');
+  const provider = normText(providerName || '');
+  return Boolean(covering && provider && covering === provider);
+}
+
 /** Tier B may not generalize into incorporated municipalities or ambiguous rows. */
 export function townshipCascadeLocality(loc) {
   const type = String(loc?.jurisdiction_type || loc?.type || '').toLowerCase().replace(/[_-]+/g, ' ').trim();
@@ -304,6 +317,10 @@ export function countyCoverageForOffice({ loc, office, providers = [], countyPro
     if (ohioCertified && BUILDING_ELECTRICAL.has(role)) continue;
     for (const provider of providers) {
       if (!provider.roles.includes(role)) continue;
+      // A tombstone for this same provider is the cascade already in effect.
+      // Bad backfills may temporarily resurrect the role in authority_roles;
+      // re-applying the same resolution only rewrites and re-logs the row.
+      if (cascadeAlreadyResolved(office, role, provider.name)) continue;
       const candidates = evidenceCandidates(countyProfile, role, provider);
       const hit = candidates.find((e) => explicitCoverageEvidence(e.responsibility_quote, loc.name));
       if (hit) {
@@ -320,9 +337,11 @@ export function countyCoverageForOffice({ loc, office, providers = [], countyPro
       }
       if (!tierBPlace) continue;
       if (!countyLevelProvider(provider.name)) continue;
-      // County-wide unincorporated language proves township coverage, but ROW
-      // is road-inventory specific. Only the county engineer can carry that
-      // inference; building/zoning/historic/etc. never use this ROW shortcut.
+      // County-wide unincorporated language proves township coverage only for
+      // building/electrical duties and county-engineer ROW. Ohio townships that
+      // adopt zoning administer it themselves, so zoning/sign and every other
+      // role require the jurisdiction to be named verbatim (Tier A).
+      if (!TIER_B_ROLES.has(role)) continue;
       if (role === 'right_of_way' && !countyEngineerProvider(provider.name, provider.county_name)) continue;
       const tierB = candidates.find((e) => officialCountySource(e.official_source_url, countyProfile)
         && unincorporatedCoverageEvidence(e.responsibility_quote, role, { providerName: provider.name }));
@@ -358,7 +377,7 @@ export function coverageVerdicts(coverage, { confidence = 0.99 } = {}) {
     cascade_tier: tier,
     roles_resolved: items.map((x) => x.role),
     reason: tier === CASCADE_TIER_UNINCORPORATED
-      ? `${provider.provider_name} is staff_verified for ${items.map((x) => x.role).join(', ')} and its official county coverage evidence uses unincorporated/county-wide language, which is affirmative township coverage in Ohio/Kentucky.`
+      ? `${provider.provider_name} is staff_verified for ${items.map((x) => x.role).join(', ')} and its official county coverage evidence uses unincorporated/county-wide language, which is affirmative township coverage for this building/electrical/right-of-way role in Ohio/Kentucky.`
       : `${provider.provider_name} is staff_verified for ${items.map((x) => x.role).join(', ')} and its official coverage evidence explicitly names the jurisdiction.`,
     evidence_quotes: uniq(items.map((x) => x.quote)).slice(0, 5),
     covering_office_id: provider.provider_office_id || null,

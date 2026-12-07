@@ -15,6 +15,7 @@ import {
   overlayPendingLocalityWrites,
 } from './lib/office-archive.mjs';
 import { compactOutbox, readPendingWritesFor, sanitizeLocalityWriteData, OUTBOX } from './lib/outbox.mjs';
+import { dedupeOfficeRows } from './lib/entity-mirror.mjs';
 
 // ── Jasper Township: same office, reindexed id + doubled scrape token ─────
 {
@@ -83,6 +84,35 @@ import { compactOutbox, readPendingWritesFor, sanitizeLocalityWriteData, OUTBOX 
   });
   assert.deepEqual(data.offices.map((o) => o.id), ['keep']);
   assert.equal(data.archived_offices.length, 1);
+}
+
+// ── Same-id duplicate merge cannot resurrect a cascaded role ─────────────
+{
+  const fresh = {
+    id: 'scan-repeat-office-0', name: 'Repeat Township Zoning Commission',
+    authority_roles: ['zoning', 'electrical_inspection'],
+    not_applicable_roles: { sign_permit: { verdict: 'covered_elsewhere', covering_office: 'Repeat County Building Department' } },
+  };
+  const stale = { ...fresh, authority_roles: ['sign_permit', 'zoning', 'electrical_inspection'], not_applicable_roles: undefined };
+  const deduped = dedupeOfficeRows([fresh, stale]);
+  assert.equal(deduped.length, 1);
+  assert.deepEqual(deduped[0].authority_roles, ['zoning', 'electrical_inspection'], 'same-id union respects NA tombstones');
+  assert.equal(deduped[0].not_applicable_roles.sign_permit.covering_office, 'Repeat County Building Department');
+}
+
+// ── NA/covered tombstones beat stale active roles at the write boundary ───
+{
+  const office = {
+    id: 'scan-repeat-office-0',
+    name: 'Repeat Township Zoning Commission',
+    authority_roles: ['zoning', 'electrical_inspection', 'sign_permit'],
+    not_applicable_roles: {
+      sign_permit: { verdict: 'covered_elsewhere', covering_office: 'Repeat County Building Department' },
+    },
+  };
+  const data = sanitizeLocalityWriteData({ offices: [office], archived_offices: [] });
+  assert.deepEqual(data.offices[0].authority_roles, ['zoning', 'electrical_inspection'], 'write boundary strips roles already tombstoned NA/covered');
+  assert.equal(data.offices[0].not_applicable_roles.sign_permit.verdict, 'covered_elsewhere');
 }
 
 // ── Stale backfill cannot merge away a retirement ─────────────────────────

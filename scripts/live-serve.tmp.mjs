@@ -690,6 +690,17 @@ function etaSubText(){
  if(e.hopeless_capped)parts.push(num(e.hopeless_capped)+' need human review');
  return parts.join(' · ');
 }
+function verifiedByDayText(){
+ const rows=vp()&&vp().promotions&&Array.isArray(vp().promotions.by_day)?vp().promotions.by_day:[];
+ if(!rows.length)return '';
+ return rows.slice().reverse().map((r,i)=>(i===0?'today':String(r.day||'').slice(5))+' '+num(r.offices||0)).join(' · ');
+}
+function researchYieldText(){
+ const p=srv&&srv.pipeline_demand||{};
+ const total=Number(p.research_outcomes_last_hour)||0;
+ const hits=Number(p.research_evidence_last_hour)||0;
+ return hits+'/'+total+' research outcomes found evidence in the last hour';
+}
 let nyShowAll=false;
 function needsYou(){
  const out=[];const seen=new Set();
@@ -769,7 +780,7 @@ function renderOverview(){
  +'<div class="dim small" style="margin-top:3px"><span class="blue">Auto-scaling:</span> running '+res+' researcher'+(res===1?'':'s')+(R.mode==='manual'?' of '+ (R.max!=null?R.max:16) +' (manual)':' (auto, no limit)')+' — scales up and down automatically with memory, CPU and available work.</div>'
  +(R.hold_reason?'<div class="dim small" style="margin-top:3px">Holding at '+res+': '+esc(R.hold_reason)+'</div>':'')+'</div>'
  +'<div class="tiles">'
- +'<div class="tile"><div class="t">Verified in the last hour</div><div class="v ok">'+num((vp()&&vp().promotions&&vp().promotions.last_hour)||0)+'</div><div class="s">'+num((vp()&&vp().promotions&&vp().promotions.last_24h)||0)+' in the last 24 hours</div></div>'
+ +'<div class="tile"><div class="t">Verified in the last hour</div><div class="v ok">'+num((vp()&&vp().promotions&&vp().promotions.last_hour)||0)+'</div><div class="s">'+num((vp()&&vp().promotions&&vp().promotions.last_24h)||0)+' in the last 24 hours</div><div class="s">Verified offices/day: '+esc(verifiedByDayText()||'—')+'</div><div class="s">'+esc(researchYieldText())+'</div></div>'
  +'<div class="tile"><div class="t">Left to verify</div><div class="v">'+num(o.needs_verification||0)+'</div><div class="s">'+num(o.needs_review||0)+' stuck — auto-adjudication in progress</div></div>'
  +'<div class="tile"><div class="t">Verified — needs re-check</div><div class="v">'+num(o.needs_recheck||0)+'</div><div class="s">verified earlier, now being re-proven</div></div>'
  +'<div class="tile"><div class="t">Estimated finish</div><div class="v" style="font-size:16px;line-height:1.35">'+esc(etaText())+'</div><div class="s">'+esc(etaSubText())+'</div></div>'

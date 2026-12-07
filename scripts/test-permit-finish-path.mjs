@@ -23,12 +23,23 @@ if (!process.argv.includes('--fixture')) {
   fs.mkdirSync('.audit-work/extract-out');
   process.argv.push('--instance', '1');
   globalThis.fetch = async () => { throw new Error('unexpected fetch in offline replay'); };
-  const { pass, liveQuoteVerdict } = await import('./permitting-authority-verifier.mjs');
+  const { pass, liveQuoteVerdict, promotionsByDay } = await import('./permitting-authority-verifier.mjs');
   const url = 'https://example.gov/zoning';
   const quote = 'The Zoning Inspector reviews applications and issues zoning permits in Example.';
   const html = { status: 'html', text: quote.toLowerCase() };
   assert.equal(liveQuoteVerdict(html, quote), 'live');
   assert.equal(liveQuoteVerdict(html, quote.slice(0, 62) + ' permits in another town.'), 'dead');
+  const noon = Date.UTC(2026, 11, 7, 12);
+  const dayRows = promotionsByDay([
+    { at: noon - 3600e3, locality_id: 'l1', office_id: 'o1' },
+    { at: noon - 3500e3, locality_id: 'l1', office_id: 'o1' },
+    { at: noon - 3400e3, locality_id: 'l1', office: 'Office B' },
+    { at: noon - 86400e3, locality_id: 'l2', office_id: 'o2' },
+  ], noon);
+  assert.equal(dayRows.length, 7);
+  assert.equal(dayRows.at(-1).day, '2026-12-07');
+  assert.deepEqual(dayRows.at(-1), { day: '2026-12-07', offices: 2, events: 3 });
+  assert.deepEqual(dayRows.at(-2), { day: '2026-12-06', offices: 1, events: 1 });
 
   const office = { id: 'a', name: 'Zoning Inspector', authority_roles: ['zoning'], authority_verification_status: 'needs_verification' };
   const loc = { id: 'example', name: 'Example', state: 'OH', jurisdiction_profile_id: 'p',
@@ -76,5 +87,35 @@ if (!process.argv.includes('--fixture')) {
   assert.equal(updates[1].data.offices.find((o) => o.id === office.id).authority_verification_status, 'staff_verified');
   await pass();
   assert.equal(read('verify-promotions.jsonl').office_id, office.id, 'second pass cannot repeat the promotion');
+
+  // County-cascade no-repeat: the target still carries the resurrected active
+  // role, but its NA tombstone already names the same covering county office.
+  // The verifier must emit neither another cascade event nor another write.
+  const countyOffice = { id: 'county-provider', name: 'Cascade County Building Department', authority_roles: ['building'], authority_verification_status: 'staff_verified' };
+  const countyLoc = { id: 'county-cascade', name: 'Cascade County', state: 'OH', jurisdiction_type: 'county', offices: [countyOffice] };
+  const cascadeTarget = {
+    id: 'cascade-target', name: 'Cascade Township Building office', authority_roles: ['building'], authority_verification_status: 'needs_verification',
+    not_applicable_roles: { building: { verdict: 'covered_elsewhere', covering_office: countyOffice.name, evidence: [] } },
+  };
+  const twpLoc = { id: 'twp-cascade', name: 'Cascade Township', state: 'OH', jurisdiction_type: 'township', county_name: 'Cascade County', jurisdiction_profile_id: 'twp-profile', offices: [cascadeTarget] };
+  const controlTarget = { id: 'control-target', name: 'Control Township Building office', authority_roles: ['building'], authority_verification_status: 'needs_verification' };
+  const controlLoc = { id: 'twp-control', name: 'Control Township', state: 'OH', jurisdiction_type: 'township', county_name: 'Cascade County', jurisdiction_profile_id: 'control-profile', offices: [controlTarget] };
+  const countyProfile = { id: 'county-profile', type: 'county', name: 'Cascade County', state: 'OH', website_url: 'https://cascade.example.gov/',
+    office_research: { roles: [{ role: 'building', office_name: countyOffice.name, applicability: 'potentially_applicable', official_source_url: 'https://cascade.example.gov/building', responsibility_quote: 'Building permits are issued in the unincorporated areas of Cascade County.' }] } };
+  const twpProfile = { id: 'twp-profile', name: 'Cascade Township', state: 'OH', county_name: 'Cascade County', office_research: { roles: [] } };
+  const controlProfile = { id: 'control-profile', name: 'Control Township', state: 'OH', county_name: 'Cascade County', office_research: { roles: [] } };
+  const { putMirror } = await import('./lib/entity-mirror.mjs');
+  putMirror('localities', [...read('mirrors/localities.json').rows, countyLoc, twpLoc, controlLoc]);
+  putMirror('profiles-oh', [...read('mirrors/profiles-oh.json').rows, countyProfile, twpProfile, controlProfile]);
+  fs.rmSync('.audit-work/outbox.jsonl', { force: true });
+  await pass();
+  const cascadeRows = fs.existsSync('.audit-work/county-cascade.jsonl')
+    ? fs.readFileSync('.audit-work/county-cascade.jsonl', 'utf8').trim().split('\n').filter(Boolean).map(JSON.parse)
+    : [];
+  assert.deepEqual(cascadeRows.map((r) => r.office_id), [controlTarget.id], 'control cascades while the already-cascaded office does not repeat');
+  const cascadeWrites = fs.existsSync('.audit-work/outbox.jsonl')
+    ? fs.readFileSync('.audit-work/outbox.jsonl', 'utf8').trim().split('\n').filter(Boolean).map(JSON.parse).filter((r) => r.id === twpLoc.id)
+    : [];
+  assert.deepEqual(cascadeWrites, [], 'already-cascaded office enqueues no write');
   console.log('PASS permit finish path: gap ledger, archive exclusion, output recovery, judge gate, queued promotion, no repeat');
 }

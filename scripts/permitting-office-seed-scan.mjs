@@ -109,7 +109,9 @@ function mergeOffices(existing, built) {
     if (!k.trim() || k === '|') { out.push(o); continue; }
     if (seen.has(k)) {
       const prev = out[seen.get(k)];
-      const roles = new Set([...activeAuthorityRoles(prev), ...activeAuthorityRoles(o)]);
+      const notApplicable = { ...(o?.not_applicable_roles || {}), ...(prev?.not_applicable_roles || {}) };
+      if (Object.keys(notApplicable).length) prev.not_applicable_roles = notApplicable;
+      const roles = new Set([...activeAuthorityRoles(prev), ...activeAuthorityRoles(o)].filter((r) => !notApplicable[r]));
       prev.authority_roles = [...roles];
       if (o?.authority_verification_status === 'staff_verified' && prev?.authority_verification_status !== 'staff_verified') {
         prev.authority_verification_status = 'staff_verified';
@@ -157,6 +159,14 @@ function mergeOffices(existing, built) {
     } else {
       out.push(b);
       added += 1;
+    }
+  }
+  // Boundary invariant for this rebuild path as well: tombstoned NA/covered
+  // roles are resolved, never active research roles, regardless of which stale
+  // duplicate or rebuilt row carried them into the merge.
+  for (const o of out) {
+    if (Array.isArray(o?.authority_roles) && o?.not_applicable_roles) {
+      o.authority_roles = o.authority_roles.filter((r) => !o.not_applicable_roles[r]);
     }
   }
   return { offices: out, filled, added };
