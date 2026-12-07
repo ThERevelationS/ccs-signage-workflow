@@ -3,6 +3,10 @@
   "type": "object",
   "description": "Sign-specific finished parts and shop supplies that don't fit substrates, hardware, lighting, vinyl, or equipment: trim cap, returns, retainers, J-bar, raceway covers, edge trim, paint/inks, adhesives/sealants, blades, cleaners, abrasives, tapes, gloves, etc.",
   "properties": {
+    "creation_request_key": {
+      "type": "string",
+      "description": "Correlation key for inventory created from an approved request."
+    },
     "item_name": {
       "type": "string"
     },
@@ -98,9 +102,25 @@
     "category"
   ],
   "rls": {
-    "create": { "user_condition": { "role": "__signpartssuppliesinventory_backend_only__" } },
-    "read": { "user_condition": { "role": "__signpartssuppliesinventory_backend_only__" } },
-    "update": { "user_condition": { "role": "__signpartssuppliesinventory_backend_only__" } },
-    "delete": { "user_condition": { "role": "__signpartssuppliesinventory_backend_only__" } }
+    "create": {
+      "user_condition": {
+        "role": "__signpartssuppliesinventory_backend_only__"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "__signpartssuppliesinventory_backend_only__"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "__signpartssuppliesinventory_backend_only__"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "__signpartssuppliesinventory_backend_only__"
+      }
+    }
   }
 }
