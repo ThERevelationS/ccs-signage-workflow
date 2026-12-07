@@ -3,6 +3,10 @@
   "type": "object",
   "description": "Master catalog of vinyl rolls and sheets used across Channel & Dimensional Letters, Lobby Signs, Sign Maintenance, and the Vinyl Estimator. Captures everything an estimator needs: roll dimensions, costs, application/finish characteristics, expected life, layering rules, and per-estimator visibility. Multiple records can share a `product_group_key` to represent the SAME vinyl in different roll widths.",
   "properties": {
+    "creation_request_key": {
+      "type": "string",
+      "description": "Correlation key for inventory created from an approved request."
+    },
     "vinyl_name": {
       "type": "string"
     },
@@ -278,9 +282,25 @@
     "vinyl_name"
   ],
   "rls": {
-    "create": { "user_condition": { "role": "__vinylinventory_backend_only__" } },
-    "read": { "user_condition": { "role": "__vinylinventory_backend_only__" } },
-    "update": { "user_condition": { "role": "__vinylinventory_backend_only__" } },
-    "delete": { "user_condition": { "role": "__vinylinventory_backend_only__" } }
+    "create": {
+      "user_condition": {
+        "role": "__vinylinventory_backend_only__"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "__vinylinventory_backend_only__"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "__vinylinventory_backend_only__"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "__vinylinventory_backend_only__"
+      }
+    }
   }
 }
