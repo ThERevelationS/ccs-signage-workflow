@@ -140,7 +140,7 @@ function catalogFields(target, proposed, body, key) {
     }
     const costField = { per_letter_flat: "cost_per_letter", per_raceway_foot: "cost_per_foot", per_project_flat: "cost_flat" }[mode];
     return {
-      ...catalog, pricing_mode: mode, [costField]: proposed.cost_per_unit,
+      ...catalog, pricing_mode: mode, [costField]: proposed.cost_per_unit, is_default: false,
       applies_to: appliesTo, applies_to_list: appliesTo === "all" ? [] : [appliesTo],
       notes: [catalog.notes, proposed.mfg_part_number && `Mfg part #: ${proposed.mfg_part_number}`].filter(Boolean).join("\n"),
     };
