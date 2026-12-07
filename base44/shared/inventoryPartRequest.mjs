@@ -17,9 +17,30 @@ const HARDWARE_TYPES = new Set([
   "toggle_bolt", "lag_screw", "threaded_rod", "bracket", "clip", "z_clip", "french_cleat",
   "hanger", "spacer", "rivet", "stud", "other",
 ]);
-const HARDWARE_UNITS = new Map([
+const UNIT_MODES = new Map([
   ["ea", "per_piece"], ["each", "per_piece"], ["per_piece", "per_piece"],
   ["box", "per_box"], ["per_box", "per_box"], ["pack", "per_pack"], ["per_pack", "per_pack"],
+  ["ft", "per_foot"], ["per_foot", "per_foot"], ["roll", "per_roll"], ["per_roll", "per_roll"],
+  ["gal", "per_gallon"], ["per_gallon", "per_gallon"], ["qt", "per_quart"], ["per_quart", "per_quart"],
+  ["lb", "per_pound"], ["per_pound", "per_pound"], ["sf", "per_sqft"], ["per_sqft", "per_sqft"],
+]);
+const APPROVAL_TARGETS = new Map([
+  ["sign_hardware", {
+    entity: "SignHardwareInventory", typeField: "hardware_type", types: HARDWARE_TYPES,
+    modes: ["per_piece", "per_box", "per_pack"],
+  }],
+  ["sign_lighting", {
+    entity: "SignLightingInventory", typeField: "lighting_type",
+    types: new Set(["led_module", "led_strip", "led_neon", "power_supply", "led_driver",
+      "transformer", "ballast", "fluorescent_tube", "neon_tube", "photocell", "timer", "wire", "connector", "other"]),
+    modes: ["per_piece", "per_foot", "per_roll", "per_box"],
+  }],
+  ["sign_parts_supplies", {
+    entity: "SignPartsSuppliesInventory", typeField: "category",
+    types: new Set(["trim_cap", "returns", "retainer", "j_bar", "raceway_cover", "edge_trim", "paint_ink",
+      "primer", "adhesive_sealant", "tape", "abrasive_blade", "cleaner_solvent", "ppe_safety", "shop_consumable", "other"]),
+    modes: ["per_piece", "per_foot", "per_roll", "per_box", "per_gallon", "per_quart", "per_pound", "per_sqft"],
+  }],
 ]);
 
 function text(value, max, label) {
@@ -67,12 +88,12 @@ async function get(entity, id) {
   throw bad("Record not found.", 404);
 }
 
-async function partOrigin(entities, partId, requestedEstimateId, approvedInventoryId = "") {
+async function partOrigin(entities, partId, requestedEstimateId, approvedInventory = null) {
   const part = await get(entities.BuilderPart, partId);
   if (!part.builder_product_id || part.is_active === false
     || !["manual", "manual_addon"].includes(part.builder_sync_state)
     || part.inventory_link_state !== "manual"
-    || (part.inventory_item_id && (part.inventory_item_id !== approvedInventoryId || part.inventory_entity !== "SignHardwareInventory"))) {
+    || (part.inventory_item_id && (part.inventory_item_id !== approvedInventory?.id || part.inventory_entity !== approvedInventory?.entity))) {
     throw bad("Only active, unlinked manual Parts can be submitted.", 409);
   }
   const product = await get(entities.BuilderProduct, part.builder_product_id);
@@ -87,17 +108,21 @@ async function partOrigin(entities, partId, requestedEstimateId, approvedInvento
 }
 
 async function hints(entities, proposed, excludedId) {
-  if (proposed?.target_source_key !== "sign_hardware") return { duplicate_hints: [], duplicate_scan_complete: false };
+  const target = APPROVAL_TARGETS.get(proposed?.target_source_key);
+  if (!target) return { duplicate_hints: [], duplicate_scan_complete: false };
   const tokens = (value) => new Set(String(value ?? "").toLowerCase().match(/[a-z0-9]+/g) || []);
   const wanted = tokens(proposed.name);
   const matches = [];
   let complete = false;
+  const seen = new Set();
   try {
     for (let page = 0; page < 3; page++) {
-      const rows = await entities.SignHardwareInventory.list("id", 100, page * 100);
-      if (!Array.isArray(rows)) break;
+      const rows = await entities[target.entity].list("id", 100, page * 100);
+      if (!Array.isArray(rows) || rows.some((row) => typeof row?.id !== "string" || !row.id || seen.has(row.id))
+        || new Set(rows.map((row) => row.id)).size !== rows.length) break;
       for (const row of rows) {
-        if (!row?.id || row.id === excludedId || row.is_active === false) continue;
+        seen.add(row.id);
+        if (row.id === excludedId || row.is_active === false) continue;
         const actual = tokens(row.item_name);
         const overlap = [...wanted].filter((token) => actual.has(token)).length;
         const score = overlap / Math.max(wanted.size, actual.size, 1);
@@ -119,7 +144,7 @@ function changeRequest(entity, row, patch, validateChange) {
   });
 }
 
-async function approveHardware({ entities, entity, body, actor, now }) {
+async function approveRequest({ entities, entity, body, actor, now }) {
   const id = text(body.id, 128, "request ID");
   if (!id) throw bad("Request ID is required.");
   let row = await get(entity, id);
@@ -128,24 +153,26 @@ async function approveHardware({ entities, entity, body, actor, now }) {
   }
   if (row.status !== "pending") throw bad("Only pending requests can be approved.", 409);
   const key = `inventory-part-request:${id}`;
-  const hardware = entities.SignHardwareInventory;
-  const lookup = () => list(hardware, { creation_request_key: key }, 2);
   let claim = row.approval_pending;
+  const proposed = claim ? claim.proposed : proposal({ ...row.proposed, ...body.proposed });
+  const target = APPROVAL_TARGETS.get(proposed?.target_source_key);
+  if (!target) throw bad("This inventory category is not supported for approval yet.");
+  const inventory = entities[target.entity];
+  const lookup = () => list(inventory, { creation_request_key: key }, 2);
   let item;
   if (!claim) {
-    const proposed = proposal({ ...row.proposed, ...body.proposed });
-    if (proposed.target_source_key !== "sign_hardware") throw bad("Approval is currently supported only for Hardware.");
-    const mode = HARDWARE_UNITS.get(proposed.unit_type.toLowerCase());
+    const mode = UNIT_MODES.get(proposed.unit_type.toLowerCase());
     const type = proposed.product_type;
+    const packaged = mode === "per_box" || mode === "per_pack";
     const packSize = body.units_per_box;
-    if (!mode || !HARDWARE_TYPES.has(type)
-      || (mode !== "per_piece" && (!Number.isSafeInteger(packSize) || packSize < 1))) {
-      throw bad("Choose a supported hardware type and pricing unit, with the units per package for boxes and packs.");
+    if (!target.modes.includes(mode) || !target.types.has(type)
+      || (packaged && (!Number.isSafeInteger(packSize) || packSize < 1))) {
+      throw bad("Choose a supported item type and pricing unit, with the units per package for boxes and packs.");
     }
     if (row.source_builder_part_id) await partOrigin(entities, row.source_builder_part_id, row.estimate_id);
     const catalog = {
-      item_name: proposed.name, hardware_type: type, pricing_mode: mode,
-      cost_per_unit: proposed.cost_per_unit, units_per_box: mode === "per_piece" ? 1 : packSize,
+      item_name: proposed.name, [target.typeField]: type, pricing_mode: mode,
+      cost_per_unit: proposed.cost_per_unit, units_per_box: packaged ? packSize : 1,
       supplier: proposed.supplier, supplier_sku: proposed.mfg_part_number, image_url: proposed.image_url,
       notes: [proposed.description, proposed.notes, proposed.vendor_url].filter(Boolean).join("\n"),
       creation_request_key: key,
@@ -156,7 +183,7 @@ async function approveHardware({ entities, entity, body, actor, now }) {
     });
     if (row.approval_pending?.token !== claim.token) throw bad("Approval claim could not be verified.", 409);
     ({ record: item } = await createFoundationRecordWithRecovery({
-      entity: hardware, data: catalog, readMatches: lookup, label: "Approved hardware item",
+      entity: inventory, data: catalog, readMatches: lookup, label: "Approved inventory item",
     }));
   } else {
     // Only the winning claim may issue a create. Recovery can read and link, but
@@ -170,19 +197,19 @@ async function approveHardware({ entities, entity, body, actor, now }) {
     throw bad("The approved inventory item could not be verified.", 409);
   }
   if (row.source_builder_part_id) {
-    const { part } = await partOrigin(entities, row.source_builder_part_id, row.estimate_id, item.id);
-    const patch = { inventory_entity: "SignHardwareInventory", inventory_item_id: item.id, manual_cost_override: true };
+    const { part } = await partOrigin(entities, row.source_builder_part_id, row.estimate_id, { id: item.id, entity: target.entity });
+    const patch = { inventory_entity: target.entity, inventory_item_id: item.id, manual_cost_override: true };
     await changeRequest(entities.BuilderPart, part, patch, ({ current }) => {
       if (current.builder_product_id !== part.builder_product_id || current.is_active === false
         || !["manual", "manual_addon"].includes(current.builder_sync_state) || current.inventory_link_state !== "manual"
-        || (current.inventory_item_id && (current.inventory_item_id !== item.id || current.inventory_entity !== "SignHardwareInventory"))) {
+        || (current.inventory_item_id && (current.inventory_item_id !== item.id || current.inventory_entity !== target.entity))) {
         throw bad("The source Part changed. No inventory link was overwritten.", 409);
       }
     });
   }
   const request = await changeRequest(entity, row, {
     status: "approved", proposed: claim.proposed, reviewer_email: claim.actor, reviewed_at: claim.reviewed_at,
-    created_inventory_entity: "SignHardwareInventory", created_inventory_id: item.id,
+    created_inventory_entity: target.entity, created_inventory_id: item.id,
   }, ({ current }) => {
     if (current.status !== "pending" || current.approval_pending?.token !== claim.token) {
       throw bad("The approval claim changed. Reload the request.", 409);
@@ -199,7 +226,7 @@ export async function runInventoryPartRequest({ entities, user, body, now = () =
   const entity = entities.InventoryPartRequest;
   if (action === "approve") {
     if (!admin) throw bad("Admin access required.", 403);
-    return approveHardware({ entities, entity, body, actor, now });
+    return approveRequest({ entities, entity, body, actor, now });
   }
   if (action === "list_mine" || action === "list_pending") {
     if (action === "list_pending" && !admin) throw bad("Admin access required.", 403);
