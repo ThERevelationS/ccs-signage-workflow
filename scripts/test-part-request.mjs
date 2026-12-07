@@ -97,8 +97,11 @@ test("list and decision authorization keep requester and admin scopes distinct",
   const { request: { id } } = await run(submission);
   assert.equal((await run({ action: "list_mine", requested_by_email: staff.email }, other)).requests.length, 0);
   assert.equal((await run({ action: "list_mine" })).requests.length, 1);
+  const linked = await run({ ...submission, request_id: "linked-request-0001", source_builder_part_id: "part" });
+  assert.deepEqual((await run({ action: "list_mine", source_builder_part_id: "part" })).requests.map((row) => row.id), [linked.request.id]);
+  assert.equal((await run({ action: "list_mine", source_builder_part_id: "part" }, other)).requests.length, 0);
   await assert.rejects(run({ action: "list_pending" }), { status: 403 });
-  assert.equal((await run({ action: "list_pending" }, admin)).requests.length, 1);
+  assert.equal((await run({ action: "list_pending" }, admin)).requests.length, 2);
   await assert.rejects(run({ action: "reject", id, decision_note: "Existing item" }), { status: 403 });
   await assert.rejects(run({ action: "reject", id }, admin), { status: 400 });
   await assert.rejects(run({ action: "withdraw", id }, other), { status: 404 });
