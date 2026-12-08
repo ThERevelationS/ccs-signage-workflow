@@ -107,6 +107,25 @@ for (const [label, estimateRow, version, expectedStatus] of [
   assert.equal(entities.EstimateQuoteDelivery.rows.length, expectedStatus === 200 ? 1 : 0, `${label}: row persistence matches acceptance`);
 }
 
+// Customer contact stamping uses the platform update-operator shape.
+{
+  const entities = freshEntities([{ ...estimate, customer_id: 'cust' }]);
+  entities.Customer = makeEntity([{ id: 'cust' }]);
+  const baseUpdate = entities.Customer.updateMany;
+  let sawOperatorPatch = false;
+  entities.Customer.updateMany = async (query, patch) => {
+    if (patch?.$set?.last_contacted_at) sawOperatorPatch = true;
+    return baseUpdate(query, patch);
+  };
+  setStubEntities(entities);
+  const response = await deliveryHandler(fakeRequest(deliveryBody('https://cdn.example.com/quote.pdf')));
+  const { status, data } = await responseOf(response);
+  assert.equal(status, 200);
+  assert.equal(sawOperatorPatch, true, 'last_contacted_at is written with $set');
+  assert.equal(data.contact_warning, undefined);
+  assert.ok(entities.Customer.rows[0].last_contacted_at);
+}
+
 // ---------- safeDeliveryEvidence (updateEstimateRevisionAudit): http(s) allowed ----------
 // attach_delivery_evidence needs a completed issuance revision for the version.
 const issuanceRevision = {
