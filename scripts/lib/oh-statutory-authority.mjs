@@ -1,0 +1,171 @@
+// Pure Ohio statutory right-of-way authority resolution.
+// ORC 5535.01(C): township roads — all public highways other than state or
+// county roads — are maintained by the board of township trustees.
+// ORC 723.01: the legislative authority of a municipal corporation has care,
+// supervision, and control of public highways, streets, avenues, alleys,
+// sidewalks, public grounds, bridges, aqueducts, and viaducts within it.
+// These resolve right_of_way only; road-class nuance (state/county roads
+// inside a township) is handled by any already-verified coverage, which wins.
+import { buildResolutionPatch, validateResolutionPatch } from './needs-review-adjudication.mjs';
+import { normalizeOfficeArchiveName } from './office-archive.mjs';
+import { scanSteps } from '../../src/components/permitting/jurisdictionPermitBridge.js';
+import { AUTHORITY_ROLE_LABELS, STATUTORY_ROW_VERIFIER_ID } from './oh-bbs-registry.mjs';
+
+export const STATUTORY_ROW_VERIFIER = STATUTORY_ROW_VERIFIER_ID;
+export const ORC_ROW_TOWNSHIP_URL = 'https://codes.ohio.gov/ohio-revised-code/section-5535.01';
+export const ORC_ROW_MUNICIPAL_URL = 'https://codes.ohio.gov/ohio-revised-code/section-723.01';
+export const ORC_ROW_TOWNSHIP_QUOTE = 'ORC 5535.01(C): "Township roads include all public highways other than state or county roads. The board of township trustees shall maintain all such roads within its township."';
+export const ORC_ROW_MUNICIPAL_QUOTE = 'ORC 723.01: "the legislative authority of a municipal corporation shall have the care, supervision, and control of the public highways, streets, avenues, alleys, sidewalks, public grounds, bridges, aqueducts, and viaducts within the municipal corporation."';
+
+export const isStatutoryVerified = (office) => office?.authority_verified_by === STATUTORY_ROW_VERIFIER || office?.verified_by === STATUTORY_ROW_VERIFIER;
+
+const clean = (s) => String(s || '').trim();
+const normName = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+const hasRole = (o, role) => (o?.authority_roles || []).includes(role);
+const hasNA = (o, role) => Object.prototype.hasOwnProperty.call(o?.not_applicable_roles || {}, role);
+const officeKey = (o) => o?.id || o?.name;
+
+const typeOf = (loc) => (/township/i.test(loc?.jurisdiction_type || '') || /township/i.test(loc?.name || '') ? 'township'
+  : (/county/i.test(loc?.jurisdiction_type || '') || /county/i.test(loc?.name || '') ? 'county'
+    : (/village/i.test(loc?.jurisdiction_type || '') ? 'village'
+      : (/city/i.test(loc?.jurisdiction_type || '') ? 'city' : null))));
+
+const municipalDisplay = (loc, type) => {
+  const base = clean(loc.name).replace(/^(village|city) of\s+/i, '').replace(/\s+(city|village|township)$/i, '');
+  return type === 'village' ? `Village of ${base}` : type === 'city' ? `City of ${base}` : base;
+};
+
+// Resolve the statutory right-of-way provider for an Ohio locality.
+// Counties are left to the county-engineer cascade path.
+export function resolveRowProvider(loc) {
+  const skip = (reason) => ({ status: 'skip', reason });
+  if (!loc || String(loc.state || '').toUpperCase() !== 'OH') return skip('not_ohio');
+  const type = typeOf(loc);
+  if (type === 'township') {
+    return {
+      status: 'resolved', basis: 'statutory_township_roads', provider_kind: 'township',
+      provider_name: `${clean(loc.name)} Board of Trustees`, provider_type: 'government',
+      quote: ORC_ROW_TOWNSHIP_QUOTE, source_url: ORC_ROW_TOWNSHIP_URL,
+    };
+  }
+  if (type === 'village' || type === 'city') {
+    return {
+      status: 'resolved', basis: 'statutory_municipal_streets', provider_kind: 'municipal',
+      provider_name: `${municipalDisplay(loc, type)} — Streets & Right-of-Way`, provider_type: 'government',
+      quote: ORC_ROW_MUNICIPAL_QUOTE, source_url: ORC_ROW_MUNICIPAL_URL,
+    };
+  }
+  return skip(type === 'county' ? 'county_uses_engineer_path' : 'unknown_jurisdiction_type');
+}
+
+function rowVerificationFields(loc, resolution, now) {
+  const notes = `${resolution.basis} (${resolution.provider_kind} provider): ${resolution.quote} Source: ${resolution.source_url}.`;
+  const date = String(now).slice(0, 10);
+  return {
+    authority_verification_status: 'staff_verified',
+    authority_verified_at: now,
+    verified_at: now,
+    authority_verified_by: STATUTORY_ROW_VERIFIER,
+    verified_by: STATUTORY_ROW_VERIFIER,
+    provider_type: resolution.provider_type,
+    service_area: loc.name,
+    data_as_of: now,
+    corroboration_tier: 'single_source',
+    authority_verification_notes: notes,
+    contact_notes: `[${STATUTORY_ROW_VERIFIER}: right_of_way verified ${date} from Ohio statute]`,
+  };
+}
+
+function fillVerificationFields(existing, fields) {
+  const out = { ...existing, ...fields };
+  for (const f of ['contact_address', 'contact_phone', 'contact_email', 'contact_person', 'contact_website']) {
+    if (clean(existing[f])) out[f] = existing[f];
+  }
+  out.contact_notes = `${clean(existing.contact_notes)} ${fields.contact_notes}`.trim();
+  const hasContact = ['contact_phone', 'contact_email', 'contact_website', 'contact_address', 'contact_person'].some((f) => clean(out[f]));
+  if (hasContact) delete out.completeness_flag;
+  else out.completeness_flag = 'no_contact';
+  delete out.auto_verification_gaps;
+  delete out.unproven_roles;
+  delete out.recheck_reason;
+  delete out.recheck_at;
+  return out;
+}
+
+/**
+ * Statutory right_of_way resolution. Creates or promotes the statutory
+ * provider office and tombstones right_of_way on every other unverified
+ * office. Never touches staff_verified offices or NA tombstones.
+ */
+export function planRowPatch(loc, { now = new Date().toISOString() } = {}) {
+  const skip = (reason, extra = {}) => ({ action: 'skip', reason, data: null, promoted_office: null, tombstoned: [], ...extra });
+  if (!loc || String(loc.state || '').toUpperCase() !== 'OH') return skip('not_ohio');
+  if (loc.duplicate_of) return skip('duplicate_locality');
+  const resolution = resolveRowProvider(loc);
+  if (resolution.status !== 'resolved') return skip(resolution.reason);
+
+  const offices = [...(loc.offices || [])];
+  if (offices.some((o) => o.authority_verification_status === 'staff_verified' && hasRole(o, 'right_of_way'))) return skip('already_verified');
+  if (offices.some((o) => hasNA(o, 'right_of_way'))) return skip('already_resolved');
+  if (!offices.some((o) => o.authority_verification_status !== 'staff_verified' && hasRole(o, 'right_of_way'))) return skip('nothing_to_do');
+
+  const providerNorm = normName(resolution.provider_name);
+  const archivedExisting = [...(loc.archived_offices || [])];
+  if (archivedExisting.some((o) => normalizeOfficeArchiveName(o.name) === normalizeOfficeArchiveName(resolution.provider_name))) return skip('provider_archived');
+  if (offices.some((o) => normName(o.name) === providerNorm && o.authority_verification_status === 'staff_verified')) return skip('provider_name_conflict');
+
+  const fields = rowVerificationFields(loc, resolution, now);
+  const officeId = `statutory-${loc.id}-row`;
+  const working = offices.map((o) => ({ ...o }));
+  const canPromote = (o) => o.authority_verification_status !== 'staff_verified'
+    && (o.authority_roles || []).every((r) => r === 'right_of_way');
+  let promoted = null;
+  let action = 'create';
+  const sameName = working.find((o) => normName(o.name) === providerNorm);
+  if (sameName && !canPromote(sameName)) return skip('provider_name_conflict');
+  if (sameName) {
+    action = 'promote_existing';
+    promoted = fillVerificationFields({ ...sameName, authority_roles: ['right_of_way'], not_applicable_roles: undefined }, fields);
+    delete promoted.not_applicable_roles;
+    working[working.indexOf(sameName)] = promoted;
+  }
+  if (!promoted) {
+    promoted = {
+      id: officeId,
+      name: resolution.provider_name,
+      authority_roles: ['right_of_way'],
+      office_type: AUTHORITY_ROLE_LABELS.right_of_way,
+      office_types: [AUTHORITY_ROLE_LABELS.right_of_way],
+      workflow_steps: scanSteps(null, null, officeId),
+      order: working.length,
+      completeness_flag: 'no_contact',
+      ...fields,
+    };
+    working.push(promoted);
+  }
+
+  const tombstoned = [];
+  let workingLive = { ...loc, offices: working, archived_offices: archivedExisting.map((o) => ({ ...o })), office_change_log: [...(loc.office_change_log || [])] };
+  for (const o of working) {
+    if (officeKey(o) === officeKey(promoted) || o.authority_verification_status === 'staff_verified' || !hasRole(o, 'right_of_way')) continue;
+    const verdict = {
+      verdict: 'covered_elsewhere', confidence: 0.99, roles_resolved: ['right_of_way'],
+      reason: `Ohio statute: right of way in ${loc.name} is controlled by ${resolution.provider_name} (${resolution.basis}).`,
+      evidence_quotes: [resolution.quote], covering_office_name: resolution.provider_name, covering_source_url: resolution.source_url,
+      cascade_tier: 'oh_statutory_row',
+    };
+    const patch = buildResolutionPatch(workingLive, officeKey(o), verdict, { by: STATUTORY_ROW_VERIFIER });
+    const check = validateResolutionPatch(workingLive, officeKey(o), verdict, patch);
+    if (patch.error || !check.ok) return skip('resolution_patch_invalid', { validation_errors: [...(patch.error ? [patch.error] : []), ...(check.errors || [])] });
+    workingLive = { ...workingLive, ...patch.data };
+    const after = (patch.data.offices || []).find((x) => officeKey(x) === officeKey(o));
+    const arch = !after ? (patch.data.archived_offices || []).find((x) => officeKey(x) === officeKey(o)) : null;
+    tombstoned.push({ office: o.name, office_id: o.id || null, archived: !!arch });
+  }
+
+  const verifiedCount = (workingLive.offices || []).filter((o) => o.authority_verification_status === 'staff_verified').length;
+  const summary = `${STATUTORY_ROW_VERIFIER}: right_of_way assigned to ${resolution.provider_name} (${resolution.basis})${tombstoned.length ? `; tombstoned right_of_way on ${tombstoned.length} other office(s)` : ''}`;
+  const office_change_log = [...(workingLive.office_change_log || []), { at: now, summary, office_count: (workingLive.offices || []).length, verified_count: verifiedCount }].slice(-20);
+  const data = { offices: workingLive.offices || [], archived_offices: workingLive.archived_offices || [], office_change_log };
+  return { action, reason: action, data, promoted_office: promoted, tombstoned, resolution };
+}

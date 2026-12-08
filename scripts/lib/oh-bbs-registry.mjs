@@ -25,7 +25,11 @@ export const ELECTRICAL_BUREAU_RE = /inspection bureau|central electric|national
 // with a browser user-agent on 2026-12-07 and returned HTTP 404, so no bureau
 // address/phone/email was verbatim on that page to hard-code.
 
-export const isRegistryVerified = (office) => office?.authority_verified_by === REGISTRY_VERIFIER || office?.verified_by === REGISTRY_VERIFIER;
+export const STATUTORY_ROW_VERIFIER_ID = 'oh-statutory-row';
+// Deterministic (non-web-evidence) verifiers whose staff_verified offices the
+// auditor/recheck/retro lanes must not demote for lacking a page quote.
+export const DETERMINISTIC_VERIFIERS = new Set([REGISTRY_VERIFIER, STATUTORY_ROW_VERIFIER_ID]);
+export const isRegistryVerified = (office) => DETERMINISTIC_VERIFIERS.has(office?.authority_verified_by) || DETERMINISTIC_VERIFIERS.has(office?.verified_by);
 export const normEntity = (s) => String(s || '').toLowerCase().replace(/\b(county|township|city|village|of)\b/g, '').replace(/[^a-z]/g, '');
 export const normAddress = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
 export const registryKey = (type, entity, county) => `${type}|${normEntity(entity)}|${normEntity(county)}`;
