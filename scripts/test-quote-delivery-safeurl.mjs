@@ -86,6 +86,27 @@ for (const [label, input, expected] of [
   assert.equal(entities.EstimateQuoteDelivery.rows[0].attachment_file_url, expected, label);
 }
 
+// ---------- initial issuance version contract ----------
+// The audit is written after Gmail accepts the message but before the estimate
+// is finalized to Sent. A draft/calculated estimate must therefore accept the
+// next lifecycle version, while every other jump stays rejected.
+for (const [label, estimateRow, version, expectedStatus] of [
+  ['draft initial send accepts v1', { ...estimate, status: 'draft', quote_version: 0 }, 1, 200],
+  ['calculated initial send accepts next version', { ...estimate, status: 'calculated', quote_version: 2 }, 3, 200],
+  ['draft skips a version', { ...estimate, status: 'draft', quote_version: 0 }, 2, 409],
+  ['sent resend cannot use the next version', { ...estimate, status: 'sent', quote_version: 1 }, 2, 409],
+]) {
+  const entities = freshEntities([estimateRow]);
+  setStubEntities(entities);
+  const response = await deliveryHandler(fakeRequest({
+    session_token: token,
+    delivery: { ...deliveryBody('https://cdn.example.com/quote.pdf').delivery, quote_version: version },
+  }));
+  const { status } = await responseOf(response);
+  assert.equal(status, expectedStatus, label);
+  assert.equal(entities.EstimateQuoteDelivery.rows.length, expectedStatus === 200 ? 1 : 0, `${label}: row persistence matches acceptance`);
+}
+
 // ---------- safeDeliveryEvidence (updateEstimateRevisionAudit): http(s) allowed ----------
 // attach_delivery_evidence needs a completed issuance revision for the version.
 const issuanceRevision = {
