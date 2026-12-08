@@ -18,6 +18,7 @@ const stub = resolve(here, '.tmp-inv-delete-stubs.mjs');
 writeFileSync(stub, `
 globalThis.__deleteCalls = [];
 export const base44 = { entities: {}, functions: { invoke: async () => ({}) }, auth: { me: async () => null }, asServiceRole: { entities: {} } };
+export const isRetryableFunction = () => false;
 export async function deleteEntityIfUnchanged(payload) { globalThis.__deleteCalls.push(payload); return globalThis.__deleteResponse || { deleted: true }; }
 `);
 
