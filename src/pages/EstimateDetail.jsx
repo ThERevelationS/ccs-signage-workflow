@@ -1166,15 +1166,24 @@ export default function EstimateDetail() {
     const acceptance = acceptanceResponse?.acceptance;
     if (!acceptance?.id) throw new Error("Customer acceptance could not be verified after recording.");
 
-    const transitionBefore = before.status === "approved" ? { ...before, status: "sent" } : before;
-    let after = { ...before, status: "approved", edit_reason: "" };
+    // Recording acceptance can itself advance the Estimate revision (for example
+    // contact tracking). Never use the pre-acceptance updated_date for the
+    // approval CAS — re-read the post-acceptance row and verify it is still the
+    // same issued quote before transitioning it.
+    const approvalBase = await staffEntities.AllInOneEstimate.get(estimate.id);
+    if (!approvalBase?.id) throw new Error("Customer acceptance is recorded, but the estimate could not be re-read for approval. Reload before finalizing approval.");
+    if (!["sent", "approved"].includes(approvalBase.status) || Number(approvalBase.quote_version || 0) !== currentVersion) {
+      throw new Error("Customer acceptance is recorded, but the issued quote changed before approval. Reload the estimate before finalizing approval.");
+    }
+    const transitionBefore = approvalBase.status === "approved" ? { ...approvalBase, status: "sent" } : approvalBase;
+    let after = { ...approvalBase, status: "approved", edit_reason: "" };
     const acceptedName = acceptance?.accepted_by_name || acceptedByName;
     const acceptedMethod = acceptance?.acceptance_method || acceptanceMethod;
     const methodLabel = String(acceptedMethod || "other").replace(/_/g, " ");
     try {
-      if (before.status === "sent") {
+      if (approvalBase.status === "sent") {
         const approved = await saveEstimateFieldsSafely({
-          baseline: before,
+          baseline: approvalBase,
           nextFields: { status: "approved", edit_reason: "" },
           label: "Customer acceptance Estimate approval",
           guardWholeVersion: true,
