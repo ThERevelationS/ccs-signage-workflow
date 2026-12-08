@@ -52,6 +52,12 @@ const EDITABLE_INVOICE_FIELDS = [
 const bad = (message: string, status = 400) =>
   Object.assign(new Error(message), { statusCode: status });
 
+function quoteBilledAmount(invoice: any) {
+  const raw = invoice?.quote_billed_amount;
+  const amount = typeof raw === "number" || (typeof raw === "string" && raw.trim()) ? Number(raw) : NaN;
+  return Number.isFinite(amount) ? amount : num(invoice?.total);
+}
+
 function sanitizeLineItems(raw: any) {
   if (raw === undefined || raw === null) return undefined;
   if (!Array.isArray(raw)) throw bad("line_items must be a list.");
@@ -550,8 +556,7 @@ Deno.serve(async (req) => {
         if (!eid || clean(inv?.status) === "void") continue;
         // Quote ledger only — permit fee amounts on the same invoice are a
         // separate ledger (see create_from_estimate).
-        const qba = Number(inv?.quote_billed_amount);
-        billedByEstimate.set(eid, money((billedByEstimate.get(eid) || 0) + (Number.isFinite(qba) ? qba : num(inv?.total))));
+        billedByEstimate.set(eid, money((billedByEstimate.get(eid) || 0) + quoteBilledAmount(inv)));
       }
       const limit = Math.max(1, Math.min(500, Math.floor(Number(body?.limit) || 50)));
       const matchedEstimates = rows
@@ -631,10 +636,7 @@ Deno.serve(async (req) => {
       // measure once a permit line exists — quote_billed_amount is stamped on
       // new invoices and legacy invoices fall back to their total (they predate
       // permit lines, so total == quote amount).
-      const billed = money(live.reduce((s: number, inv: any) => {
-        const qba = Number(inv?.quote_billed_amount);
-        return s + (Number.isFinite(qba) ? qba : num(inv?.total));
-      }, 0));
+      const billed = money(live.reduce((s: number, inv: any) => s + quoteBilledAmount(inv), 0));
       const remaining = money(quoteTotal - billed);
 
       const projectName = clean(estimate.project_name) || `Estimate ${clean(estimate.estimate_number)}`;
