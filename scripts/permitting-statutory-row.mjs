@@ -146,7 +146,7 @@ async function applyPlan(limit = 0) {
       // The claimed live row is authoritative: write its fresh plan unless the
       // decision itself (action/provider) moved since planning.
       if (!['create', 'promote_existing'].includes(plan.action) || plan.data?.offices?.length == null || plan.resolution.provider_name !== row.provider_name) { stats.changed++; continue; }
-      enqueue({ entity: 'PermitLocality', op: 'update', id: live.id, data: plan.data, mirror: 'localities', note: `${live.name}, OH — statutory right-of-way`, priority: 2 });
+      enqueue({ entity: 'PermitLocality', op: 'update', id: live.id, data: plan.data, mirror: 'localities', note: `${live.name}, ${live.state} — statutory right-of-way`, priority: 2 });
       fs.appendFileSync(PROMOTIONS_LOG, JSON.stringify({
         at: Date.now(), locality_id: live.id, jurisdiction: `${live.name}, ${live.state}`,
         office_id: plan.promoted_office.id, office: plan.promoted_office.name, roles: ['right_of_way'], timing: [], via: STATUTORY_ROW_VERIFIER,
@@ -162,7 +162,7 @@ async function applyPlan(limit = 0) {
       recordState(live, plan.promoted_office, 'staff_verified');
       stats.applied++;
       stats.tombstoned += (plan.tombstoned || []).length;
-      emit({ stage: 'statutory_row_applied', address: `${live.name}, OH`, ok: true, detail: `${plan.resolution.provider_name} (${plan.resolution.basis}); tombstoned ${(plan.tombstoned || []).length}` });
+      emit({ stage: 'statutory_row_applied', address: `${live.name}, ${live.state}`, ok: true, detail: `${plan.resolution.provider_name} (${plan.resolution.basis}); tombstoned ${(plan.tombstoned || []).length}` });
       await sleep(writeBacklogDelay(900));
     } catch (e) {
       stats.errors++;
@@ -177,7 +177,7 @@ async function applyPlan(limit = 0) {
 async function main() {
   fs.mkdirSync('.audit-work/bbs', { recursive: true });
   const mirror = getMirror('localities') || readJSON(MIRROR_FILE, { rows: [] });
-  const localities = (mirror.rows || []).filter((l) => l?.state === 'OH' && !l?.duplicate_of);
+  const localities = (mirror.rows || []).filter((l) => (l?.state === 'OH' || l?.state === 'KY') && !l?.duplicate_of);
   if (ZONING) {
     const extraction = readJSON(ZONING_EXTRACTION, null);
     if (!extraction) throw new Error(`missing ${ZONING_EXTRACTION}; run extract-zoning-map.mjs first`);

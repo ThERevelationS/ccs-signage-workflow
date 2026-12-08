@@ -16,6 +16,9 @@ export const ORC_ROW_TOWNSHIP_URL = 'https://codes.ohio.gov/ohio-revised-code/se
 export const ORC_ROW_MUNICIPAL_URL = 'https://codes.ohio.gov/ohio-revised-code/section-723.01';
 export const ORC_ROW_TOWNSHIP_QUOTE = 'ORC 5535.01(C): "Township roads include all public highways other than state or county roads. The board of township trustees shall maintain all such roads within its township."';
 export const ORC_ROW_MUNICIPAL_QUOTE = 'ORC 723.01: "the legislative authority of a municipal corporation shall have the care, supervision, and control of the public highways, streets, avenues, alleys, sidewalks, public grounds, bridges, aqueducts, and viaducts within the municipal corporation."';
+export const KRS_ROW_MUNICIPAL_URL = 'https://law.justia.com/codes/kentucky/2024/chapter-178/section-178-010/';
+export const KRS_ROW_MUNICIPAL_QUOTE = 'KRS 178.010(2): "Nothing in this chapter shall be construed to take from the jurisdiction or control of the legislative body of any incorporated city any road, bridge, landing or wharf, or any other thing exclusively under the jurisdiction or control of the city." (City streets are under the exclusive control of the city — City of Pioneer Village v. Bullitt County, 104 S.W.3d 757 (Ky. 2003).)';
+export const KY_ROW_VERIFIER = 'ky-statutory-row';
 
 export const isStatutoryVerified = (office) => office?.authority_verified_by === STATUTORY_ROW_VERIFIER || office?.verified_by === STATUTORY_ROW_VERIFIER;
 
@@ -39,23 +42,36 @@ const municipalDisplay = (loc, type) => {
 // Counties are left to the county-engineer cascade path.
 export function resolveRowProvider(loc) {
   const skip = (reason) => ({ status: 'skip', reason });
-  if (!loc || String(loc.state || '').toUpperCase() !== 'OH') return skip('not_ohio');
+  const state = String(loc?.state || '').toUpperCase();
+  if (!loc || (state !== 'OH' && state !== 'KY')) return skip('unsupported_state');
   const type = typeOf(loc);
   // Paper townships are nominal only — they have no trustees or government;
   // their roads are the encompassing municipality's streets.
   if (/paper|no permitting authority/i.test(String(loc.name || ''))) return skip('paper_township');
+  if (state === 'KY') {
+    // Kentucky has no townships. KRS 178.010(2) reserves city streets to the
+    // city legislative body; county rows stay on the fiscal-court path.
+    if (type === 'city' || type === 'village' || (!/county/i.test(String(loc?.jurisdiction_type || '')) && type === null)) {
+      return {
+        status: 'resolved', basis: 'statutory_municipal_streets_ky', provider_kind: 'municipal',
+        provider_name: `${municipalDisplay(loc, type === 'village' ? 'village' : 'city')} — Streets & Right-of-Way`, provider_type: 'government',
+        quote: KRS_ROW_MUNICIPAL_QUOTE, source_url: KRS_ROW_MUNICIPAL_URL, verifier: KY_ROW_VERIFIER,
+      };
+    }
+    return skip(type === 'county' ? 'county_uses_fiscal_court_path' : 'unknown_jurisdiction_type');
+  }
   if (type === 'township') {
     return {
       status: 'resolved', basis: 'statutory_township_roads', provider_kind: 'township',
       provider_name: `${clean(loc.name)} Board of Trustees`, provider_type: 'government',
-      quote: ORC_ROW_TOWNSHIP_QUOTE, source_url: ORC_ROW_TOWNSHIP_URL,
+      quote: ORC_ROW_TOWNSHIP_QUOTE, source_url: ORC_ROW_TOWNSHIP_URL, verifier: STATUTORY_ROW_VERIFIER,
     };
   }
   if (type === 'village' || type === 'city') {
     return {
       status: 'resolved', basis: 'statutory_municipal_streets', provider_kind: 'municipal',
       provider_name: `${municipalDisplay(loc, type)} — Streets & Right-of-Way`, provider_type: 'government',
-      quote: ORC_ROW_MUNICIPAL_QUOTE, source_url: ORC_ROW_MUNICIPAL_URL,
+      quote: ORC_ROW_MUNICIPAL_QUOTE, source_url: ORC_ROW_MUNICIPAL_URL, verifier: STATUTORY_ROW_VERIFIER,
     };
   }
   return skip(type === 'county' ? 'county_uses_engineer_path' : 'unknown_jurisdiction_type');
@@ -68,14 +84,14 @@ function rowVerificationFields(loc, resolution, now) {
     authority_verification_status: 'staff_verified',
     authority_verified_at: now,
     verified_at: now,
-    authority_verified_by: STATUTORY_ROW_VERIFIER,
-    verified_by: STATUTORY_ROW_VERIFIER,
+    authority_verified_by: resolution.verifier || STATUTORY_ROW_VERIFIER,
+    verified_by: resolution.verifier || STATUTORY_ROW_VERIFIER,
     provider_type: resolution.provider_type,
     service_area: loc.name,
     data_as_of: now,
     corroboration_tier: 'single_source',
     authority_verification_notes: notes,
-    contact_notes: `[${STATUTORY_ROW_VERIFIER}: right_of_way verified ${date} from Ohio statute]`,
+    contact_notes: `[${resolution.verifier || STATUTORY_ROW_VERIFIER}: right_of_way verified ${date} from statute]`,
   };
 }
 
@@ -102,7 +118,8 @@ function fillVerificationFields(existing, fields) {
  */
 export function planRowPatch(loc, { now = new Date().toISOString() } = {}) {
   const skip = (reason, extra = {}) => ({ action: 'skip', reason, data: null, promoted_office: null, tombstoned: [], ...extra });
-  if (!loc || String(loc.state || '').toUpperCase() !== 'OH') return skip('not_ohio');
+  const lst = String(loc?.state || '').toUpperCase();
+  if (!loc || (lst !== 'OH' && lst !== 'KY')) return skip('unsupported_state');
   if (loc.duplicate_of) return skip('duplicate_locality');
   const resolution = resolveRowProvider(loc);
   if (resolution.status !== 'resolved') return skip(resolution.reason);
