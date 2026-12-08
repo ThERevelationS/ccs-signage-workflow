@@ -21,21 +21,21 @@ const reset = () => {
   invoiceSeq = 0;
   created = [];
   estimate = {
-    id: "est", status: "approved", quote_total: 1000, tax_percent: 10,
+    id: "est", work_order_id: "job", status: "approved", quote_total: 1000, tax_percent: 10,
     project_name: "Sign job", estimate_number: "EST-1", customer_id: "cust",
     client_name: "Acme", line_items: [{ module_key: "permitting", project_id: "proj" }],
   };
   customer = { id: "cust", company_name: "Acme" };
   project = {
-    id: "proj", estimate_id: "est",
+    id: "proj", estimate_id: "est", work_order_id: "job",
     fee_sections: [
       { id: "sec-a", office_name: "Planning", locality_name: "City", permit_line_item_id: "pli-a", status: "amount_entered" },
       { id: "sec-b", office_name: "Building", locality_name: "City", permit_line_item_id: "pli-b", status: "amount_entered" },
     ],
   };
   permitLines = {
-    "pli-a": { id: "pli-a", jurisdiction_fee_amount: 300, jurisdiction_fee_status: "due" },
-    "pli-b": { id: "pli-b", jurisdiction_fee_amount: 150, jurisdiction_fee_status: "paid" },
+    "pli-a": { id: "pli-a", estimate_id: "est", work_order_id: "job", permit_fee_project_id: "proj", permit_fee_section_id: "sec-a", jurisdiction_fee_amount: 300, jurisdiction_fee_status: "due" },
+    "pli-b": { id: "pli-b", estimate_id: "est", work_order_id: "job", permit_fee_project_id: "proj", permit_fee_section_id: "sec-b", jurisdiction_fee_amount: 150, jurisdiction_fee_status: "paid" },
   };
 };
 reset();
@@ -224,5 +224,32 @@ const call = (patch, action = "create_from_estimate") => handler(new Request("ht
   const { invoice } = await (await call({ billing_mode: "permit_fees" })).json();
   assert.deepEqual(invoice.line_items[0].permit_fee_section_ids, ["sec-a"], "unlinked section skipped");
 }
+
+for (const field of ["estimate_id", "work_order_id", "permit_fee_project_id", "permit_fee_section_id"]) {
+  reset();
+  permitLines["pli-a"][field] = "unrelated";
+  const rejected = await call({ billing_mode: "full" });
+  assert.equal(rejected.status, 409);
+  assert.match((await rejected.json()).error, /linked permit line could not be verified/);
+  assert.equal(created.length, 0);
+}
+reset();
+project.fee_sections.push({ ...project.fee_sections[0] });
+assert.equal((await call({ billing_mode: "full" })).status, 409);
+assert.equal(created.length, 0);
+reset();
+delete permitLines["pli-a"].jurisdiction_fee_amount;
+const first = await call({ billing_mode: "permit_fees" });
+assert.equal(first.status, 200);
+assert.deepEqual((await first.json()).invoice.line_items[0].permit_fee_section_ids, ["sec-b"]);
+delete permitLines["pli-b"].jurisdiction_fee_amount;
+const unknown = await call({ billing_mode: "permit_fees" });
+assert.equal(unknown.status, 409);
+assert.match((await unknown.json()).error, /permit fee amount could not be verified/);
+assert.equal(created.length, 1);
+permitLines["pli-b"].jurisdiction_fee_amount = 0;
+const credit = await call({ billing_mode: "permit_fees" });
+assert.equal(credit.status, 200);
+assert.equal((await credit.json()).invoice.line_items[0].unit_price, -150);
 
 console.log("PASS permit-fee-invoicing: summary/itemized, permit_fees mode, deltas, credits, void release, exemption");
