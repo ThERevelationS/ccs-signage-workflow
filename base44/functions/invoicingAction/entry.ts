@@ -88,6 +88,11 @@ function sanitizeLineItems(raw: any) {
   });
 }
 
+function invoiceLineAmount(item: any) {
+  const stored = num(item?.line_total ?? item?.amount, NaN);
+  return Number.isFinite(stored) ? stored : money(num(item?.quantity) * num(item?.unit_price));
+}
+
 // §6.2/§6.4b: exemption follows the customer at invoice time. The canonical
 // registry record wins; the legacy flat alias is honored with its expiry.
 const customerTaxExempt = (customer: any, onDate: string): boolean => {
@@ -136,9 +141,7 @@ async function collectPermitFeeCharges({ estimate, liveInvoices, PermitFeeProjec
       // unit price; use the persisted total when present and derive the same
       // value otherwise. A mismatch either way means the breakdown no longer
       // accounts for the visible customer charge.
-      const ledgerLineTotal = typeof item.line_total === "number"
-        ? item.line_total
-        : money(num(item.quantity, NaN) * num(item.unit_price, NaN));
+      const ledgerLineTotal = invoiceLineAmount(item);
       if (unmatched.size || !Number.isFinite(ledgerLineTotal) || money(ledgerLineTotal) !== total) throw invalidLedger();
     }
   }
@@ -622,7 +625,7 @@ Deno.serve(async (req) => {
           billing: { mode, amount, quote_total, previously_billed, remaining_after: money(num(quote_total) - num(previously_billed) - amount) },
           permit_fees: {
             line_count: permitLines.length,
-            total: money(permitLines.reduce((sum: number, line: any) => sum + num(line.line_total), 0)),
+            total: money(permitLines.reduce((sum: number, line: any) => sum + invoiceLineAmount(line), 0)),
             detail: invoice.source_summary.permit_invoice_detail ?? null,
           },
           warnings: [],
