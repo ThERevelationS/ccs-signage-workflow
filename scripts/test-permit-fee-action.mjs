@@ -51,6 +51,7 @@ runInNewContext(source, {
         PermitLineItem: {
           get: async (id) => permitLinks.find((row) => row.id === id),
           filter: async (query) => {
+            if (query.work_order_id) return permitLinks.filter((row) => row.work_order_id === query.work_order_id);
             assert.equal(query.permit_fee_project_id, project.id);
             return query.permit_fee_section_id
               ? permitLinks.filter((row) => row.permit_fee_section_id === query.permit_fee_section_id)
@@ -455,6 +456,17 @@ assert.deepEqual((await feeRead()).actuals, [{ section_id: "planning", status: "
 row.permit_fee_section_id = "unrelated";
 assert.deepEqual((await feeRead()).actuals, [{ section_id: "planning", status: "unavailable" }]);
 row.permit_fee_section_id = "planning";
+const unmapped = { id: "unmapped", work_order_id: "job", row_name: "Fire review", jurisdiction_fee_amount: 25 };
+permitLinks.push(unmapped, { ...unmapped, id: "other", estimate_id: "other-estimate" });
+assert.deepEqual((await feeRead()).reconciliation, {
+  unmapped: [{ id: "unmapped", name: "Fire review", amount: 25 }], incomplete: false,
+});
+workOrder.estimate_ids = [estimate.id, "other-estimate"];
+assert.deepEqual((await feeRead()).reconciliation.unmapped, []);
+unmapped.estimate_id = estimate.id;
+assert.equal((await feeRead()).reconciliation.unmapped[0].id, "unmapped");
+delete workOrder.estimate_ids;
+permitLinks.splice(-2);
 assert.equal(writes.length, beforeReads);
 
 permitLinks.push({ ...permitLinks[0], id: "duplicate" });
