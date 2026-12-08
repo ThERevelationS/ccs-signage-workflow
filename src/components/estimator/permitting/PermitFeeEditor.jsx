@@ -34,6 +34,8 @@ export default function PermitFeeEditor({ embeddedEstimateId, embeddedProjectId,
   const [loadError, setLoadError] = useState("");
   const [saveError, setSaveError] = useState("");
   const [saving, setSaving] = useState(false);
+  const [attaching, setAttaching] = useState("");
+  const [attachmentError, setAttachmentError] = useState("");
   const [retry, setRetry] = useState(0);
   const flight = useRef(null);
   const project = loaded?.project;
@@ -60,6 +62,20 @@ export default function PermitFeeEditor({ embeddedEstimateId, embeddedProjectId,
     }).catch((error) => { if (active) setLoadError(message(error)); });
     return () => { active = false; };
   }, [embeddedEstimateId, embeddedProjectId, retry]);
+
+  const attach = async (fee) => {
+    if (attaching || !window.confirm("Link this fee for future permit-fee billing? The accepted quote will not change.")) return;
+    setAttachmentError("");
+    setAttaching(fee.id);
+    try {
+      await invoke("attach_work_order_fee", embeddedEstimateId, embeddedProjectId, { permit_line_item_id: fee.id });
+      setRetry((n) => n + 1);
+    } catch (error) {
+      setAttachmentError(message(error));
+    } finally {
+      setAttaching("");
+    }
+  };
 
   const save = async () => {
     if (flight.current) return flight.current;
@@ -147,6 +163,7 @@ export default function PermitFeeEditor({ embeddedEstimateId, embeddedProjectId,
             })}
           </ul>
         ) : <p className="mt-3 text-slate-500">No offices are linked to this project yet.</p>}
+        {attachmentError && <p role="alert" className="mt-2 text-red-700">{attachmentError}</p>}
         {(loaded.reconciliation?.unmapped?.length > 0 || loaded.reconciliation?.incomplete) && (
           <aside className="mt-3 rounded border border-amber-300 bg-amber-50 p-3 text-amber-950">
             <h3 className="font-semibold">Permit fees to reconcile</h3>
@@ -155,7 +172,13 @@ export default function PermitFeeEditor({ embeddedEstimateId, embeddedProjectId,
               <p>These Work Order fees are not mapped to this product and are not included in its permit-fee billing.</p>
               <ul className="mt-1 list-disc pl-5">
                 {loaded.reconciliation.unmapped.map((fee) => (
-                  <li key={fee.id}>{fee.name || "Permit line"}: {fee.amount == null ? "Waived" : money(fee.amount)}</li>
+                  <li key={fee.id}>
+                    {fee.name || "Permit line"}: {fee.amount == null ? "Waived" : money(fee.amount)}
+                    {fee.can_attach && <button type="button" disabled={!!attaching} onClick={() => attach(fee)}
+                      className="ml-2 font-semibold underline disabled:opacity-50">
+                      {attaching === fee.id ? "Linking..." : "Link fee"}
+                    </button>}
+                  </li>
                 ))}
               </ul>
             </>}
