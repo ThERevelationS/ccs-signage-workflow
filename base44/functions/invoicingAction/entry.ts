@@ -121,17 +121,28 @@ async function collectPermitFeeCharges({ estimate, liveInvoices, PermitFeeProjec
     }
   }
   const charges: any[] = [];
+  const seen = new Set<string>();
   for (const line of lines) {
     const project = await PermitFeeProject.get(clean(line.project_id)).catch(() => null);
-    if (!project?.id) throw bad("A linked Permit Fee Project could not be loaded. Resolve the estimate link before invoicing.", 409);
+    if (project?.id !== clean(line.project_id) || project.estimate_id !== estimate.id) throw bad("A linked Permit Fee Project could not be verified. Resolve the estimate link before invoicing.", 409);
     for (const section of Array.isArray(project.fee_sections) ? project.fee_sections : []) {
       if (section?.status === "removed" || !clean(section?.permit_line_item_id)) continue;
       const permitLine = await PermitLineItem.get(clean(section.permit_line_item_id)).catch(() => null);
-      if (!permitLine?.id) throw bad("A linked permit line could not be loaded. Resolve the permit handoff before invoicing.", 409);
+      const sectionId = clean(section.id);
+      if (!sectionId || seen.has(sectionId) || !estimate.work_order_id || project.work_order_id !== estimate.work_order_id ||
+          permitLine?.id !== clean(section.permit_line_item_id) || permitLine.work_order_id !== estimate.work_order_id ||
+          permitLine.estimate_id !== estimate.id || permitLine.permit_fee_project_id !== project.id || permitLine.permit_fee_section_id !== sectionId) {
+        throw bad("A linked permit line could not be verified. Resolve the permit handoff before invoicing.", 409);
+      }
+      seen.add(sectionId);
       const waived = clean(permitLine.jurisdiction_fee_status) === "waived";
-      const rawFee = num(permitLine.jurisdiction_fee_amount);
-      const fee = !waived && rawFee > 0 ? money(rawFee) : 0;
-      const prior = priorBySectionId.get(clean(section.id)) || 0;
+      const rawFee = permitLine.jurisdiction_fee_amount;
+      const prior = priorBySectionId.get(sectionId) || 0;
+      if (!waived && rawFee == null && prior === 0) continue;
+      if (!waived && (typeof rawFee !== "number" || !Number.isFinite(rawFee) || rawFee < 0)) {
+        throw bad("A permit fee amount could not be verified. Confirm the actual fee or waiver before invoicing.", 409);
+      }
+      const fee = waived ? 0 : money(rawFee);
       const delta = money(fee - prior);
       if (delta === 0) continue;
       charges.push({
