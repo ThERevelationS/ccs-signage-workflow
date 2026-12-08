@@ -208,6 +208,18 @@ export function getPermitLineHandoffReadiness(line, today = "") {
   };
 }
 
+export function isEstimatorLinkedPermitLine(line) {
+  return Boolean(
+    String(line?.estimate_id || "").trim() &&
+    String(line?.permit_fee_project_id || "").trim() &&
+    String(line?.permit_fee_section_id || "").trim()
+  );
+}
+
+export function permitLineNeedsBoardAttention(line) {
+  return isEstimatorLinkedPermitLine(line) && !isPermitLineEffectivelyComplete(line);
+}
+
 export function isPermitLineEffectivelyComplete(line) {
   if (line?.status !== "completed") return false;
   if (!asDateKey(line?.permit_received_date)) return false;
