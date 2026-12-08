@@ -65,17 +65,44 @@ export function planKyZoningPatch(loc, model, { now = new Date().toISOString() }
   const countyRow = isCountyRow(loc);
   const cname = cityNameOf(loc);
 
-  // Louisville Metro ambiguity — same guard as the other Kentucky lanes.
-  if (ck === 'jefferson') return skip('louisville_metro_ambiguous');
+  // Jefferson County is NOT ambiguous once the Louisville Metro Land Development
+  // Code is read: LDC §1.1.2 (citing KRS 100.137) puts all of Jefferson County in
+  // the Louisville Metro planning unit; exactly twelve cities hold their own
+  // zoning authority (Metro publishes the list), and Louisville Metro holds
+  // zoning authority over everything else, including fifth/sixth-class cities.
+  let providerName = null, notes = null, quote = null, sourceUrl = null, contact = {};
+  let naMode = false;
+  let jeffersonMode = null;
+  const LDC_URL = 'https://codelibrary.amlegal.com/codes/louisvillemetro/latest/loukyldc/0-0-0-10112';
+  const METRO_LIST_URL = 'https://louisvilleky.gov/government/office-planning/land-development-code';
+  const SELF_ZONING_JEFFERSON = new Set(['anchorage', 'douglashills', 'graymoordevondale', 'hurstbourne', 'indianhills', 'jeffersontown', 'lyndon', 'middletown', 'prospect', 'shively', 'stmatthews', 'stregispark']);
+  if (ck === 'jefferson') {
+    if (countyRow) return skip('county_row_unclear');
+    if (!SELF_ZONING_JEFFERSON.has(cname)) {
+      providerName = 'Louisville Metro Planning Commission';
+      quote = 'Louisville Metro Land Development Code §1.1.2: "Pursuant to KRS 100.137, all incorporated and unincorporated areas of Jefferson County shall be a part of said Planning Unit... Louisville Metro shall have zoning authority over all other areas in Jefferson County, including cities of the fifth and sixth classes"; Louisville Metro publishes that this city is not among the twelve cities holding their own zoning authority.';
+      sourceUrl = LDC_URL;
+      notes = `louisville_metro_zoning_authority: ${quote} The LDC expressly includes signage regulations among its rules. Sources: ${LDC_URL} + ${METRO_LIST_URL}.`;
+      contact = { phone: '502.574.6230', email: null, website: 'https://louisvilleky.gov/government/office-planning' };
+      jeffersonMode = 'metro';
+    } else {
+      providerName = `City of ${clean(loc.name).replace(/^city of /i, '').replace(/\s+city$/i, '')} — Planning & Zoning`;
+      quote = `Louisville Metro Office of Planning publishes that ${loc.name} is one of the twelve Jefferson County cities holding their own zoning authority, adopting and administering a local Land Development Code (per KRS 100.137(3), zoning legislation in cities of the first through fourth classes is enacted by such cities).`;
+      sourceUrl = METRO_LIST_URL;
+      notes = `jefferson_self_zoning_city: ${quote} Zoning-only: whether the city's adopted code regulates signs as administered needs the code text. Source: ${METRO_LIST_URL}.`;
+      contact = { phone: null, email: null, website: null };
+      jeffersonMode = 'self';
+    }
+  }
 
   const countyZonedUnit = countyWide[ck];
   const cityUnit = cityMap[cname];
   const countyKadisPresent = [...kadis].some((k) => k.split('/').some((p) => p.trim() === ck) || k.startsWith(ck));
 
-  let providerName = null, notes = null, quote = null, sourceUrl = null, contact = {};
-  let naMode = false;
 
-  if (!countyRow && cityUnit && cityUnit.zoned) {
+  if (jeffersonMode) {
+    // provider/notes/roles already set from the Louisville Metro LDC chain
+  } else if (!countyRow && cityUnit && cityUnit.zoned) {
     providerName = cityUnit.unit;
     quote = `KYTC statewide inventory of local planning units (biennial update): "${cityUnit.county} — ${cityUnit.unit}, Zoning: Yes ${cityUnit.zoning_coverage || ''}".`;
     sourceUrl = KYTC_UNITS_URL;
@@ -97,7 +124,7 @@ export function planKyZoningPatch(loc, model, { now = new Date().toISOString() }
     return skip(countyRow ? 'county_row_unclear' : (cityUnit ? 'city_unit_unzoned_or_blank' : 'no_unit_membership_evidence'));
   }
 
-  const ROLES = naMode ? ['zoning'] : ['zoning', 'sign_permit'];
+  const ROLES = naMode || jeffersonMode === 'self' ? ['zoning'] : ['zoning', 'sign_permit'];
   const offices = [...(loc.offices || [])];
   const all = [...offices, ...(loc.archived_offices || [])];
 

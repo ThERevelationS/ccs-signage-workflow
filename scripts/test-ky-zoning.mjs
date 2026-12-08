@@ -45,9 +45,14 @@ check('na roles zoning-only', (p4.target_roles || []).join('') === 'zoning');
 const p5 = planKyZoningPatch(loc({ name: 'Olive Hill', county_name: 'Owsley County' }), { ...model, noneCounties: new Set(['owsley']) });
 check('own-unit beats NONE county', p5.action === 'create');
 
-// 6. Jefferson county always skips
-const p6 = planKyZoningPatch(loc({ county_name: 'Jefferson County' }), model);
-check('jefferson skip', p6.reason === 'louisville_metro_ambiguous');
+// 6. Jefferson County resolves per the Louisville Metro LDC: small cities fall to
+//    Louisville Metro zoning authority; the twelve self-zoning cities verify locally
+const p6 = planKyZoningPatch(loc({ name: 'Woodlawn Park', county_name: 'Jefferson County', offices: [office('City hall', ['zoning', 'sign_permit'])] }), model);
+check('jefferson small city -> metro', p6.action === 'create' && /Louisville Metro/.test(p6.provider_name || ''));
+check('jefferson metro roles include signs', (p6.target_roles || []).includes('sign_permit'));
+const p6b = planKyZoningPatch(loc({ name: 'Shively', county_name: 'Jefferson County', offices: [office('City hall', ['zoning'])] }), model);
+check('self-zoning city -> own authority', p6b.action === 'create' && /Shively/.test(p6b.provider_name || ''));
+check('self-zoning roles zoning-only', (p6b.target_roles || []).join(',') === 'zoning');
 
 // 7. never touches an already-verified office
 const p7 = planKyZoningPatch(loc({ offices: [office('Olive Hill Planning Commission', ['zoning', 'sign_permit'], 'staff_verified')] }), model);
