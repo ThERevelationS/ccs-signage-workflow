@@ -3,7 +3,6 @@ import { resolvePipelineLifecycleDates, resolvePipelineSalesStatus } from "./pip
 import { hasVerifiedEstimateSalesActivity } from "./estimateSalesActivity.mjs";
 import { localDateStamp } from "./quoteLifecycle";
 import { fetchAllWorkOrders } from "@/lib/workOrderCache";
-import { replaceWorkOrderFieldsIfUnchanged } from "@/components/workflow/workOrderPersistence";
 import { createEstimateLinkedWorkOrderWithRecovery, deleteCreatedDuplicateWorkOrderIfUnchanged, expectedWorkOrderFields } from "./workOrderSyncPersistence";
 import { expectedEstimateFields, replaceEstimateFieldsIfUnchanged } from "./estimatePersistence";
 import { expectedCustomerFields, replaceCustomerFieldsIfUnchanged } from "./customerPersistence";
@@ -12,6 +11,70 @@ import { staffEntities } from "@/components/staff/staffEntities";
 
 const norm = (s) => String(s || "").trim().toLowerCase();
 const firstNonBlank = (...values) => values.find((value) => value !== undefined && value !== null && String(value).trim() !== "") ?? "";
+
+function normalizeSystemSyncValue(value) {
+  if (Array.isArray(value)) return value.map(normalizeSystemSyncValue);
+  if (!value || typeof value !== "object") return value;
+  return Object.keys(value).sort().reduce((out, key) => {
+    out[key] = normalizeSystemSyncValue(value[key]);
+    return out;
+  }, {});
+}
+
+function sameSystemSyncValue(a, b) {
+  if (a !== null && a !== undefined && a !== "" && b !== null && b !== undefined && b !== "" &&
+      Number.isFinite(Number(a)) && Number.isFinite(Number(b))) {
+    return Math.abs(Number(a) - Number(b)) <= 0.000001;
+  }
+  if (typeof a === "string" && typeof b === "string") return a.trim() === b.trim();
+  return JSON.stringify(normalizeSystemSyncValue(a)) === JSON.stringify(normalizeSystemSyncValue(b));
+}
+
+// Estimate→pipeline synchronization is system-generated rather than a user
+// Sales-field edit. It must be able to maintain immutable linkage keys such as
+// opportunity_id/estimating_request_id, which fieldHistoryAction deliberately
+// excludes from ordinary operator editing. Keep the same CAS discipline here,
+// but write through the staff entity gateway instead of the Sales field-history
+// editor lane.
+async function replaceSystemWorkOrderFieldsIfUnchanged({ workOrderId, expectedFields, nextFields, label }) {
+  const entity = staffEntities.WorkOrder;
+  const id = String(workOrderId || "").trim();
+  const fields = Object.keys(nextFields || {});
+  if (!id || !fields.length || typeof entity?.get !== "function" || typeof entity?.updateMany !== "function") {
+    throw new Error(`${label} could not initialize its concurrency-safe system update.`);
+  }
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const current = await entity.get(id);
+    if (!current?.id) throw new Error(`${label} could not verify its Work Order before saving.`);
+    if (current.deleted === true) throw new Error(`${label} was blocked because this Work Order is in Trash. Restore it before saving.`);
+    if (fields.every((field) => sameSystemSyncValue(current[field], nextFields[field]))) return current;
+    for (const field of fields) {
+      if (!sameSystemSyncValue(current[field], expectedFields?.[field]) && !sameSystemSyncValue(current[field], nextFields[field])) {
+        throw new Error(`${label} changed in another session (${field}). Reload before saving.`);
+      }
+    }
+    const expectedUpdatedAt = String(current.updated_date || "").trim();
+    if (!expectedUpdatedAt) throw new Error(`${label} is missing its current Work Order version. Reload before saving.`);
+    let result;
+    try {
+      result = await entity.updateMany({ id, updated_date: expectedUpdatedAt }, { $set: nextFields });
+    } catch (error) {
+      const afterError = await entity.get(id).catch(() => null);
+      if (afterError && fields.every((field) => sameSystemSyncValue(afterError[field], nextFields[field]))) return afterError;
+      throw error;
+    }
+    if (!result || typeof result.updated !== "number") {
+      throw new Error(`${label} conditional update result could not be verified.`);
+    }
+    if (result.updated === 1) {
+      const saved = await entity.get(id).catch(() => null);
+      if (!saved) throw new Error(`${label} was saved but could not be re-read.`);
+      return saved;
+    }
+  }
+  throw new Error(`${label} changed repeatedly in another session. Reload before saving.`);
+}
+
 const CUSTOMER_SYNC_KEYS = ["client_name", "office_phone", "order_contact", "contact_email", "office_phone_ext", "salesperson", "sales_center", "tax_group", "terms", "site_address"];
 const CUSTOMER_PAGE_SIZE = 500;
 const CUSTOMER_CATALOG_LIMIT = 50000;
@@ -81,7 +144,7 @@ export const convergeCreatedEstimateWorkOrder = async ({ estimateId, created, fi
         Object.entries(fields).filter(([k]) => ["estimate_id", "opportunity_id", "estimating_request_id", "in_pipeline"].includes(k)),
       );
       if (!Object.keys(linkFields).length) return canonical;
-      return replaceWorkOrderFieldsIfUnchanged({
+      return replaceSystemWorkOrderFieldsIfUnchanged({
         workOrderId: canonical.id,
         expectedFields: expectedWorkOrderFields(canonical, linkFields),
         nextFields: linkFields,
@@ -301,7 +364,7 @@ export const syncEstimateToPipeline = async (estimate, customer, { previousEstim
 
   let workOrder;
   if (existing) {
-    workOrder = await replaceWorkOrderFieldsIfUnchanged({
+    workOrder = await replaceSystemWorkOrderFieldsIfUnchanged({
       workOrderId: existing.id,
       expectedFields: expectedWorkOrderFields(existing, fields),
       nextFields: fields,
