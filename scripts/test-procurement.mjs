@@ -1,23 +1,23 @@
 import assert from 'node:assert/strict';
 import { buildSync } from 'esbuild';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const outRecv = resolve(here, '.tmp-procurement-recv.mjs');
-const outBill = resolve(here, '.tmp-procurement-bill.mjs');
-buildSync({ entryPoints: [resolve(here, '../src/components/procurement/receivingModel.js')], bundle: true, format: 'esm', outfile: outRecv, logLevel: 'silent' });
-buildSync({ entryPoints: [resolve(here, '../src/components/procurement/progressBillingModel.js')], bundle: true, format: 'esm', outfile: outBill, logLevel: 'silent' });
+function importBundled(path) {
+  const { outputFiles } = buildSync({ entryPoints: [resolve(here, path)], bundle: true, format: 'esm', write: false, logLevel: 'silent' });
+  return import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].text).toString('base64'));
+}
 const {
   LINE_STATUS, PO_ROLLUP, toPoStatus,
   deriveLineReceipt, derivePoReceipt, buildReceiptLines,
   receivingSummaryText, vendorNotifyMailto,
-} = await import(pathToFileURL(outRecv).href);
+} = await importBundled('../src/components/procurement/receivingModel.js');
 const {
   DEFAULT_SCHEDULE, normalizeSchedule, milestoneAmounts,
   deriveBillingState, buildMilestoneInvoicePayload, buildEstimateBillingPayload,
   scheduleToEntity, scheduleFromEntity,
-} = await import(pathToFileURL(outBill).href);
+} = await importBundled('../src/components/procurement/progressBillingModel.js');
 
 // ===================== receivingModel =====================
 
