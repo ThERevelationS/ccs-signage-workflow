@@ -414,7 +414,8 @@ runInNewContext(transformSync(invoiceSource, { loader: "ts", format: "cjs" }).co
     if (name.endsWith("signShopSession.ts")) return { authenticateSignShopSession: async () => ({ email: "staff@example.test" }) };
     if (name.endsWith("docNumberAllocation.ts")) return { allocateDocNumber: async () => `INV-${invoiceRows.length + 1}` };
     if (name.endsWith("opportunityFoundationPersistence.mjs")) return { createFoundationRecordWithRecovery };
-    if (/\/(pagedEntityRows|creditMemoModel|contactRolesModel|templateRender)\.ts$/.test(name)) return {};
+    if (name.endsWith("pagedEntityRows.ts")) return { loadAllEntityRows: ({ entity, query }) => entity.filter(query) };
+    if (/\/(creditMemoModel|contactRolesModel|templateRender)\.ts$/.test(name)) return {};
     throw new Error(`Unexpected import: ${name}`);
   },
 });
