@@ -146,10 +146,11 @@ export function buildMilestoneInvoicePayload({ workOrder, milestone, jobTotal, s
 // which enforces its own remaining-billable cap server-side.
 // Backend: {action:'create_from_estimate', estimate_id, billing_mode,
 // deposit_amount, notes}.
-export function buildEstimateBillingPayload({ estimateId, milestone, isFinal }) {
+export function buildEstimateBillingPayload({ estimateId, milestone, isFinal, requestKey }) {
   return {
     action: "create_from_estimate",
     estimate_id: clean(estimateId),
+    ...(requestKey ? { creation_request_key: requestKey } : {}),
     billing_mode: isFinal ? "final" : "deposit",
     ...(isFinal ? {} : { deposit_amount: money(milestone.amount) }),
     notes: `Progress billing milestone "${milestone.label}" (${milestone.pct}%).`,
