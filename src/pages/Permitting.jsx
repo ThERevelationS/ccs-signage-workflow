@@ -23,7 +23,7 @@ import { useCellHistoryTracker } from "@/components/shared/CellContextMenu";
 import { mutateWorkOrderArrayField, replaceWorkOrderFieldsIfUnchanged, transitionWorkOrderFromLoadedSnapshot } from "@/components/workflow/workOrderPersistence";
 import { ActivityActions } from "@/components/workflow/ActivityLogger";
 import { deleteEntityIfUnchanged, expectedEntityFields, replaceEntityFieldsIfUnchanged } from "@/components/estimator/builder/builderEntityPersistence";
-import { getPermitGroupReadiness, isPermitGroupAssignedToUser, isPermitLineEffectivelyComplete, PERMIT_QUEUE_META, PERMIT_QUEUE_ORDER, summarizePermitQueue } from "@/components/permitting/permitQueue";
+import { getPermitGroupReadiness, isPermitGroupAssignedToUser, isPermitLineEffectivelyComplete, permitLineNeedsBoardAttention, PERMIT_QUEUE_META, PERMIT_QUEUE_ORDER, summarizePermitQueue } from "@/components/permitting/permitQueue";
 import { legacyOfficeLinkOptions, assessOfficeRepairFreshness } from "@/shared/permittingAddressLocality.js";
 import { staffEntities, loadEntitiesBatch } from "@/components/staff/staffEntities";
 import { fetchAllWorkOrders } from "@/lib/workOrderCache";
@@ -231,11 +231,17 @@ export default function Permitting() {
       if (missing.length) setLoadError(`Some helper info could not be loaded (${missing.join(", ")}). The board still works — press Try again to fill it in.`);
 
       // Prefer the explicit workflow stage, while preserving legacy/task-routed jobs.
-      // A disagreement is surfaced in the UI instead of silently rewriting live data.
+      // Estimator-linked permit lines are themselves evidence that the job needs
+      // permit attention: conversion can put the Work Order in production before
+      // fees are recorded, so routing alone must not hide that active line.
+      const estimatorLinkedWOIds = new Set(
+        items.filter((li) => permitLineNeedsBoardAttention(li)).map((li) => li.work_order_id).filter(Boolean)
+      );
       const permittingWOs = wos.reduce((rows, wo) => {
         const taskRoutesToPermitting = !!wo.current_task_description && permittingTaskDescs.includes(wo.current_task_description);
         const stageRoutesToPermitting = wo.current_stage === "permitting" || wo.rider_stage === "permitting";
-        if (!taskRoutesToPermitting && !stageRoutesToPermitting) return rows;
+        const estimatorLinked = estimatorLinkedWOIds.has(wo.id);
+        if (!taskRoutesToPermitting && !stageRoutesToPermitting && !estimatorLinked) return rows;
 
         let routingWarning = "";
         if (taskRoutesToPermitting && !stageRoutesToPermitting) {
