@@ -278,11 +278,21 @@ export async function prepareEstimateConversion({
     }
   }
 
-  const customers = await loadAllCustomers();
-  const resolvedCustomer = await resolveCustomerForEstimate(
-    { ...estimateBefore, customer_id: existing?.customer_id || estimateBefore.customer_id || "" },
-    customers || [],
-  );
+  // A direct customer link is the normal conversion path. Verify it with one
+  // point read instead of paging the entire Customer catalog; the full catalog
+  // scan is only a legacy-name fallback and can fail/rate-limit before a valid
+  // conversion even starts.
+  const linkedCustomerId = str(existing?.customer_id || estimateBefore.customer_id || "");
+  let resolvedCustomer = linkedCustomerId && typeof staffEntities.Customer?.get === "function"
+    ? await staffEntities.Customer.get(linkedCustomerId).catch(() => null)
+    : null;
+  if (!resolvedCustomer?.id) {
+    const customers = await loadAllCustomers();
+    resolvedCustomer = await resolveCustomerForEstimate(
+      { ...estimateBefore, customer_id: linkedCustomerId },
+      customers || [],
+    );
+  }
   const verifiedCustomerId = resolvedCustomer?.id || "";
   return { estimateBefore, existing, resolvedCustomer, verifiedCustomerId };
 }
