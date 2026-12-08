@@ -145,6 +145,24 @@ for (const billing_mode of ["full", "permit_fees", "deposit"]) {
   assert.equal(created.length, 1);
 }
 
+// Legacy invoices may carry null or blank instead of an omitted amount.
+for (const legacyAmount of [undefined, null, "", " "]) {
+  reset();
+  invoices.push({ id: "legacy", estimate_id: "est", status: "sent", total: 250, quote_billed_amount: legacyAmount });
+  assert.equal((await call({ billing_mode: "full" })).status, 409);
+  const response = await call({ billing_mode: "final" });
+  assert.equal(response.status, 200);
+  const result = await response.json();
+  assert.equal(result.billing.previously_billed, 250);
+  assert.equal(result.invoice.quote_billed_amount, 750);
+}
+reset();
+assert.equal((await call({ billing_mode: "permit_fees" })).status, 200);
+const fullAfterFees = await (await call({ billing_mode: "full" })).json();
+assert.equal(fullAfterFees.invoice.quote_billed_amount, 1000);
+assert.equal(fullAfterFees.billing.previously_billed, 0);
+assert.equal(fullAfterFees.invoice.line_items.length, 1);
+
 // --- deposit then final: quote ledger math ------------------------------------
 {
   reset();
