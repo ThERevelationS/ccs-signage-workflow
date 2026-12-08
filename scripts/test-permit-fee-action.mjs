@@ -451,6 +451,9 @@ const viewInvoice = runInNewContext(
   transformSync(portalSource.slice(portalStart, portalEnd + 3), { loader: "ts" }).code + "\ninvoicePortalView;",
   { clean: (value) => String(value ?? "").trim(), num: (value) => Number(value) || 0 },
 );
+// Persisted platform rows may omit the redundant nested line_total — the
+// portal must derive the customer-visible amount from quantity × unit price.
+for (const item of invoice.line_items) delete item.line_total;
 const portal = viewInvoice(invoice);
 assert.equal(portal.line_items[0].permit_fee, false);
 assert.equal(portal.line_items[1].permit_fee, true);
