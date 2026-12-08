@@ -169,3 +169,65 @@ export function planRowPatch(loc, { now = new Date().toISOString() } = {}) {
   const data = { offices: workingLive.offices || [], archived_offices: workingLive.archived_offices || [], office_change_log };
   return { action, reason: action, data, promoted_office: promoted, tombstoned, resolution };
 }
+
+// --- Township zoning N/A from the OTA/OSU 2024 zoning map ---
+
+export const ZONING_MAP_VERIFIER = 'oh-zoning-map';
+export const ZONING_MAP_URL = 'https://assets.noviams.com/novi-file-uploads/ota/pdfs-and-documents/Misc/Township_Zoning_Map_2024.pdf';
+const normCounty = (s) => String(s || '').toLowerCase().replace(/\bcounty\b/g, '').replace(/[^a-z]/g, '');
+const normTwp = (s) => String(s || '').toLowerCase().replace(/\s+township\s*$/i, '').replace(/[^a-z'\- ]/g, '').replace(/\s+/g, ' ').trim();
+
+/** High-confidence "No Zoning" set from the OTA/OSU map extraction. */
+export function noZoningTownshipKeys(extraction) {
+  const out = new Set();
+  for (const r of extraction?.results || []) {
+    if (r.status !== 'no_zoning' || !(r.fracWhite > 0.8) || !(r.fracRed < 0.03)) continue;
+    if (r.ambiguous && !(r.geo_dist_mi < 15 && r.geo_margin_mi > 10)) continue;
+    out.add(`${normTwp(r.name)}|${normCounty(r.county)}`);
+  }
+  return out;
+}
+
+/**
+ * Tombstones zoning as not_applicable on every unverified office of an
+ * unzoned township. No provider is created — no zoning authority exists.
+ */
+export function planZoningNaPatch(loc, noZoningKeys, { now = new Date().toISOString() } = {}) {
+  const skip = (reason, extra = {}) => ({ action: 'skip', reason, data: null, tombstoned: [], ...extra });
+  if (!loc || String(loc.state || '').toUpperCase() !== 'OH') return skip('not_ohio');
+  if (loc.duplicate_of) return skip('duplicate_locality');
+  const type = typeOf(loc);
+  if (type !== 'township') return skip('not_township');
+  if (!noZoningKeys.has(`${normTwp(loc.name)}|${normCounty(loc.county_name)}`)) return skip('not_in_no_zoning_set');
+  const offices = [...(loc.offices || [])];
+  if (offices.some((o) => o.authority_verification_status === 'staff_verified' && hasRole(o, 'zoning'))) return skip('already_verified');
+  if (offices.some((o) => hasNA(o, 'zoning'))) return skip('already_resolved');
+  const targets = offices.filter((o) => o.authority_verification_status !== 'staff_verified' && hasRole(o, 'zoning'));
+  if (!targets.length) return skip('nothing_to_do');
+
+  const quote = `Ohio Township Association / OSU Extension "Township Zoning in Ohio" map (2024): ${clean(loc.name)} (${clean(loc.county_name)}) is classified "No Zoning". Under ORC 519, township zoning applies only where the township has adopted a zoning resolution.`;
+  let workingLive = { ...loc, offices: offices.map((o) => ({ ...o })), archived_offices: (loc.archived_offices || []).map((o) => ({ ...o })), office_change_log: [...(loc.office_change_log || [])] };
+  const tombstoned = [];
+  for (const o of targets) {
+    const id = officeKey(o);
+    if (!(workingLive.offices || []).some((x) => officeKey(x) === id)) continue;
+    const verdict = {
+      verdict: 'not_applicable', confidence: 0.95, roles_resolved: ['zoning'],
+      reason: `${loc.name} is an unzoned township on the 2024 OTA/OSU zoning map; no township zoning resolution exists to administer.`,
+      evidence_quotes: [quote], covering_source_url: ZONING_MAP_URL, cascade_tier: 'oh_zoning_map_na',
+    };
+    const patch = buildResolutionPatch(workingLive, id, verdict, { by: ZONING_MAP_VERIFIER });
+    const check = validateResolutionPatch(workingLive, id, verdict, patch);
+    if (patch.error || !check.ok) return skip('resolution_patch_invalid', { validation_errors: [...(patch.error ? [patch.error] : []), ...(check.errors || [])] });
+    workingLive = { ...workingLive, ...patch.data };
+    const after = (patch.data.offices || []).find((x) => officeKey(x) === id);
+    const arch = !after ? (patch.data.archived_offices || []).find((x) => officeKey(x) === id) : null;
+    tombstoned.push({ office: o.name, office_id: o.id || null, roles: ['zoning'], archived: !!arch });
+  }
+
+  const verifiedCount = (workingLive.offices || []).filter((o) => o.authority_verification_status === 'staff_verified').length;
+  const summary = `${ZONING_MAP_VERIFIER}: zoning not_applicable (unzoned township per OTA/OSU 2024 map) on ${tombstoned.length} office(s)`;
+  const office_change_log = [...(workingLive.office_change_log || []), { at: now, summary, office_count: (workingLive.offices || []).length, verified_count: verifiedCount }].slice(-20);
+  const data = { offices: workingLive.offices || [], archived_offices: workingLive.archived_offices || [], office_change_log };
+  return { action: 'resolve', reason: 'resolve', data, tombstoned, evidence_url: ZONING_MAP_URL, evidence_quote: quote };
+}
