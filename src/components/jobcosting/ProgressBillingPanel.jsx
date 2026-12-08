@@ -75,6 +75,7 @@ export default function ProgressBillingPanel({ sessionToken, job, workOrder, onC
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const estimateAttempt = useRef(null);
 
   // CAS anchor: the record's updated_date as last loaded. After a successful
   // write the record is re-read for the fresh version so consecutive saves in
@@ -184,10 +185,16 @@ export default function ProgressBillingPanel({ sessionToken, job, workOrder, onC
           requestKey: `progress-billing:${workOrderId}:${next.index}:${next.amount}`,
         });
       } else if (clean(workOrder?.estimate_id || job?.estimate_id)) {
+        const estimateId = clean(workOrder?.estimate_id || job?.estimate_id);
+        const intent = JSON.stringify([workOrderId, estimateId, next.index, next.label, next.pct, next.amount, next.is_final]);
+        if (estimateAttempt.current?.intent !== intent) {
+          estimateAttempt.current = { intent, key: crypto.randomUUID() };
+        }
         body = buildEstimateBillingPayload({
-          estimateId: clean(workOrder?.estimate_id || job?.estimate_id),
+          estimateId,
           milestone: next,
           isFinal: next.is_final,
+          requestKey: estimateAttempt.current.key,
         });
       } else {
         throw new Error("This job has no linked customer or approved estimate to bill against.");
@@ -195,6 +202,7 @@ export default function ProgressBillingPanel({ sessionToken, job, workOrder, onC
       const r = await base44.functions.invoke("invoicingAction", { session_token: sessionToken, ...body });
       const data = r?.data || r;
       if (!data?.success) throw new Error(data?.error || "Invoice creation failed.");
+      if (body.action === "create_from_estimate") estimateAttempt.current = null;
       const inv = data.invoice || {};
       setNotice(`Draft invoice ${inv.invoice_number || ""} created for ${usd(next.amount)} — review and send it from Invoices.`);
       onChanged?.();
