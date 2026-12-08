@@ -124,7 +124,7 @@ async function collectPermitFeeCharges({ estimate, liveInvoices, PermitFeeProjec
         total = money(total + amount);
         priorBySectionId.set(sid, money((priorBySectionId.get(sid) || 0) + amount));
       }
-      if (unmatched.size || !Number.isFinite(item.amount) || money(item.amount) !== total) throw invalidLedger();
+      if (unmatched.size || !Number.isFinite(item.line_total) || money(item.line_total) !== total) throw invalidLedger();
     }
   }
   const charges: any[] = [];
