@@ -147,7 +147,7 @@ export default function PermitFeeEditor({ embeddedEstimateId, embeddedProjectId,
     <div className="space-y-4 p-4 text-sm text-slate-800">
       <section className="rounded-md border border-slate-200 bg-white p-4">
         <h2 className="font-bold text-slate-900">Jurisdiction fees</h2>
-        <p className="mt-1 text-slate-600">Billed at actual cost. These amounts are not included in the quote or deposit.</p>
+        <p className="mt-1 text-slate-600">Jurisdiction fees are billed at actual cost. They are not part of the quote or its deposit calculation, but may appear as separate charges on the deposit invoice.</p>
         {project.fee_sections?.length ? (
           <ul className="mt-3 divide-y divide-slate-100">
             {project.fee_sections.map((fee) => {
