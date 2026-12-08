@@ -326,7 +326,7 @@ Deno.serve(async (req) => {
       if (customerId) {
         await base44.asServiceRole.entities.Customer.updateMany(
           { id: customerId },
-          { last_contacted_at: new Date().toISOString() }
+          { $set: { last_contacted_at: new Date().toISOString() } }
         ).catch((e: any) => {
           payload.contact_warning = [payload.contact_warning, `last_contacted_at update failed: ${String(e?.message || e)}`].filter(Boolean).join(" ");
           return null;
