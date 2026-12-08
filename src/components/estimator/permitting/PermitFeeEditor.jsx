@@ -147,6 +147,20 @@ export default function PermitFeeEditor({ embeddedEstimateId, embeddedProjectId,
             })}
           </ul>
         ) : <p className="mt-3 text-slate-500">No offices are linked to this project yet.</p>}
+        {(loaded.reconciliation?.unmapped?.length > 0 || loaded.reconciliation?.incomplete) && (
+          <aside className="mt-3 rounded border border-amber-300 bg-amber-50 p-3 text-amber-950">
+            <h3 className="font-semibold">Permit fees to reconcile</h3>
+            {loaded.reconciliation.incomplete && <p>Could not check all Work Order permit lines. Review the Work Order before billing.</p>}
+            {loaded.reconciliation.unmapped.length > 0 && <>
+              <p>These Work Order fees are not mapped to this product and are not included in its permit-fee billing.</p>
+              <ul className="mt-1 list-disc pl-5">
+                {loaded.reconciliation.unmapped.map((fee) => (
+                  <li key={fee.id}>{fee.name || "Permit line"}: {fee.amount == null ? "Waived" : money(fee.amount)}</li>
+                ))}
+              </ul>
+            </>}
+          </aside>
+        )}
         {canEdit && <PermitOfficePicker sections={project.fee_sections || []} selected={offices} onChange={setOffices} disabled={saving} />}
         {officesDirty && <p className="mt-2 text-slate-600">Save to update TBD offices and recalculate any per-office service charge.</p>}
       </section>
