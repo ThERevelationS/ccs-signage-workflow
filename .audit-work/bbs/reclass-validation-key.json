@@ -1,0 +1,86 @@
+[
+ {
+  "idx": 0,
+  "name": "TROY",
+  "county": "Richland",
+  "kind": "SOLID"
+ },
+ {
+  "idx": 1,
+  "name": "HARLAN",
+  "county": "Warren",
+  "kind": "SOLID"
+ },
+ {
+  "idx": 2,
+  "name": "STOKES",
+  "county": "Madison",
+  "kind": "SOLID"
+ },
+ {
+  "idx": 3,
+  "name": "DARBY",
+  "county": "Union",
+  "kind": "SOLID"
+ },
+ {
+  "idx": 4,
+  "name": "MADISON",
+  "county": "Pickaway",
+  "kind": "SOLID"
+ },
+ {
+  "idx": 5,
+  "name": "SPRINGFIELD",
+  "county": "Summit",
+  "kind": "SOLID"
+ },
+ {
+  "idx": 6,
+  "name": "PAINT",
+  "county": "Wayne",
+  "kind": "WHITE"
+ },
+ {
+  "idx": 7,
+  "name": "CLARK",
+  "county": "Clinton",
+  "kind": "WHITE"
+ },
+ {
+  "idx": 8,
+  "name": "GUYAN",
+  "county": "Gallia",
+  "kind": "WHITE"
+ },
+ {
+  "idx": 9,
+  "name": "HANOVER",
+  "county": "Ashland",
+  "kind": "WHITE"
+ },
+ {
+  "idx": 10,
+  "name": "DALLAS",
+  "county": "Crawford",
+  "kind": "WHITE"
+ },
+ {
+  "idx": 11,
+  "name": "PLYMOUTH",
+  "county": "Richland",
+  "kind": "WHITE"
+ },
+ {
+  "idx": 12,
+  "name": "JEFFERSON",
+  "county": "Mercer",
+  "kind": "PARTIAL"
+ },
+ {
+  "idx": 13,
+  "name": "STOKES",
+  "county": "Logan",
+  "kind": "PARTIAL"
+ }
+]
