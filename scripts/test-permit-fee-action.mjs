@@ -49,6 +49,7 @@ runInNewContext(source, {
         PermitLocality: { get: async () => locality },
         WorkOrder: { get: async () => workOrder },
         PermitLineItem: {
+          get: async (id) => permitLinks.find((row) => row.id === id),
           filter: async (query) => {
             assert.equal(query.permit_fee_project_id, project.id);
             return query.permit_fee_section_id
@@ -430,6 +431,31 @@ permitLinks.push({
 assert.equal((await handoff()).status, 200);
 assert.equal(project.fee_sections[0].permit_line_item_id, "recovered");
 assert.equal(permitCreates, 1);
+
+// Read actuals without changing the quote, fee snapshot or Work Order.
+const feeRead = async () => {
+  const response = await call({}, "get_project");
+  assert.equal(response.status, 200);
+  return response.json();
+};
+const beforeReads = writes.length;
+assert.deepEqual((await feeRead()).actuals, [{ section_id: "planning", status: "placeholder" }]);
+const row = permitLinks[0];
+row.jurisdiction_fee_amount = 57.25;
+row.jurisdiction_fee_status = "paid";
+const recorded = await feeRead();
+assert.deepEqual(recorded.actuals, [{ section_id: "planning", status: "paid", amount: 57.25 }]);
+assert.equal(recorded.project.fee_sections[0].status, "placeholder");
+assert.equal(recorded.price_needs_acceptance, false);
+row.jurisdiction_fee_status = "waived";
+assert.deepEqual((await feeRead()).actuals, [{ section_id: "planning", status: "waived" }]);
+row.jurisdiction_fee_status = "due";
+row.jurisdiction_fee_amount = 0;
+assert.deepEqual((await feeRead()).actuals, [{ section_id: "planning", status: "amount_entered", amount: 0 }]);
+row.permit_fee_section_id = "unrelated";
+assert.deepEqual((await feeRead()).actuals, [{ section_id: "planning", status: "unavailable" }]);
+row.permit_fee_section_id = "planning";
+assert.equal(writes.length, beforeReads);
 
 permitLinks.push({ ...permitLinks[0], id: "duplicate" });
 assert.equal((await handoff()).status, 409, "an ambiguous link is never selected");
