@@ -109,15 +109,22 @@ async function collectPermitFeeCharges({ estimate, liveInvoices, PermitFeeProjec
   for (const inv of liveInvoices) {
     for (const item of Array.isArray(inv?.line_items) ? inv.line_items : []) {
       const ids = Array.isArray(item?.permit_fee_section_ids) ? item.permit_fee_section_ids : [];
-      if (!ids.length) continue;
-      if (!Array.isArray(item?.permit_fee_breakdown)) {
-        throw bad(`Invoice ${clean(inv?.invoice_number) || clean(inv?.id)} has a permit fee line without a section breakdown — reconcile it manually before billing more permit fees.`, 409);
-      }
-      for (const entry of item.permit_fee_breakdown) {
+      const breakdown = Array.isArray(item?.permit_fee_breakdown) ? item.permit_fee_breakdown : [];
+      if (!ids.length && !breakdown.length) continue;
+      const invalidLedger = () => bad(`Invoice ${clean(inv?.invoice_number) || clean(inv?.id)} has an inconsistent permit fee breakdown. Reconcile it before billing more permit fees.`, 409);
+      const unmatched = new Set(ids.map((value: any) => clean(value)));
+      if (!ids.length || unmatched.size !== ids.length || unmatched.has("")) throw invalidLedger();
+      let total = 0;
+      for (const entry of breakdown) {
         const sid = clean(entry?.section_id);
-        if (!sid) continue;
-        priorBySectionId.set(sid, money((priorBySectionId.get(sid) || 0) + num(entry?.amount)));
+        const amount = entry?.amount;
+        if (!unmatched.delete(sid) || typeof amount !== "number" || !Number.isSafeInteger(Math.round(amount * 100))) {
+          throw invalidLedger();
+        }
+        total = money(total + amount);
+        priorBySectionId.set(sid, money((priorBySectionId.get(sid) || 0) + amount));
       }
+      if (unmatched.size || !Number.isFinite(item.amount) || money(item.amount) !== total) throw invalidLedger();
     }
   }
   const charges: any[] = [];
