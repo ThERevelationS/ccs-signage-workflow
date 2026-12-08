@@ -106,11 +106,10 @@ function buildMilestoneInvoicePayload({ workOrder, milestone, jobTotal, schedule
     }
   };
 }
-function buildEstimateBillingPayload({ estimateId, milestone, isFinal, requestKey }) {
+function buildEstimateBillingPayload({ estimateId, milestone, isFinal }) {
   return {
     action: "create_from_estimate",
     estimate_id: clean(estimateId),
-    ...requestKey ? { creation_request_key: requestKey } : {},
     billing_mode: isFinal ? "final" : "deposit",
     ...isFinal ? {} : { deposit_amount: money(milestone.amount) },
     notes: `Progress billing milestone "${milestone.label}" (${milestone.pct}%).`
