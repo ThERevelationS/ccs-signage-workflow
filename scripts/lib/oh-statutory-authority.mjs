@@ -221,7 +221,13 @@ const normTwp = (s) => String(s || '').toLowerCase().replace(/\s+township\s*$/i,
 export function noZoningTownshipKeys(extraction) {
   const out = new Set();
   for (const r of extraction?.results || []) {
-    if (r.status !== 'no_zoning' || !(r.fracWhite > 0.8) || !(r.fracRed < 0.03)) continue;
+    if (r.status !== 'no_zoning') continue;
+    // Noise-corrected entries (v2): red below 10% is boundary-line artifact, already
+    // factored out — the white dominance is the evidence. Original entries need the
+    // strict raw gates.
+    const reclassed = r.reclass === 'boundary_noise_to_white';
+    if (!reclassed && !(r.fracWhite > 0.8 && r.fracRed < 0.03)) continue;
+    if (reclassed && !(r.fracWhite > 0.5)) continue;
     if (r.ambiguous && !(r.geo_dist_mi < 15 && r.geo_margin_mi > 10)) continue;
     out.add(`${normTwp(r.name)}|${normCounty(r.county)}`);
   }
@@ -256,7 +262,7 @@ export function planZoningNaPatch(loc, noZoningKeys, { now = new Date().toISOStr
     if (all.some((o) => hasNA(o, 'zoning'))) return skip('already_resolved');
     return skip('nothing_to_do');
   }
-  const targets = offices.filter((o) => o.authority_verification_status !== 'staff_verified' && o.authority_roles.some((r) => targetRoles.includes(r)));
+  const targets = offices.filter((o) => o.authority_verification_status !== 'staff_verified' && (o.authority_roles || []).some((r) => targetRoles.includes(r)));
 
   const quote = `Ohio Township Association / OSU Extension "Township Zoning in Ohio" map (2024): ${clean(loc.name)} (${clean(loc.county_name)}) is classified "No Zoning". Under ORC 519, township zoning applies only where the township has adopted a zoning resolution.`;
   let workingLive = { ...loc, offices: offices.map((o) => ({ ...o })), archived_offices: (loc.archived_offices || []).map((o) => ({ ...o })), office_change_log: [...(loc.office_change_log || [])] };
@@ -297,7 +303,12 @@ export const ORC_519_QUOTE = 'ORC 519.04(A): "The board of township trustees of 
 export function zonedTownshipKeys(extraction) {
   const out = new Set();
   for (const r of extraction?.results || []) {
-    if (r.status !== 'township_zoning' || !(r.fracSolid > 0.5) || !(r.fracRed < 0.05)) continue;
+    if (r.status !== 'township_zoning') continue;
+    // v2 noise-corrected entries are already red-adjusted (boundary lines); original
+    // entries need the strict raw red gate.
+    const reclassed = r.reclass === 'boundary_noise_to_solid';
+    if (!reclassed && !(r.fracSolid > 0.5 && r.fracRed < 0.05)) continue;
+    if (reclassed && !(r.fracSolid > 0.5)) continue;
     if (r.ambiguous && !(r.geo_dist_mi < 15 && r.geo_margin_mi > 10)) continue;
     out.add(`${normTwp(r.name)}|${normCounty(r.county)}`);
   }
