@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import assert from 'node:assert/strict';
-import { buildRegistryIndex, resolveBuildingProvider, planRegistryPatch, REGISTRY_VERIFIER } from './lib/oh-bbs-registry.mjs';
+import { buildRegistryIndex, resolveBuildingProvider, planRegistryPatch, planElectricalPatch, bureauCounties, REGISTRY_VERIFIER, DIC_NAME, OAC_ELECTRICAL_QUOTE, OAC_ELECTRICAL_URL, ORC_STATUTORY_SENTENCE, ORC_URL } from './lib/oh-bbs-registry.mjs';
 import { decideAction } from './permitting-ai-auditor.mjs';
 
 const NOW = '2026-12-07T12:00:00.000Z';
@@ -190,6 +190,131 @@ ok('auditor discards demotion findings against registry-verified offices', () =>
   const ctx = { demoteAgreed: true, breakerTripped: false, verifiedAudited: 0, verifiedFlagged: 0, demoteTokens: 0, set: { breaker_pct: 5, demote_cap_hr: 50 } };
   assert.equal(decideAction(meta, { office_id: 'o1', type: 'role_not_supported_by_quote', field: 'building' }, ctx), 'discarded_registry_verified');
   assert.equal(decideAction(meta, { office_id: 'o1', type: 'wrong_jurisdiction' }, ctx), 'discarded_registry_verified');
+});
+
+function registryBuildingOffice({ name = 'Test County Building Department', basis = 'county_unincorporated', kind = 'county' } = {}) {
+  return {
+    id: 'registry-building', name, authority_roles: ['building'], office_type: 'Building', office_types: ['Building'],
+    authority_verification_status: 'staff_verified', authority_verified_by: REGISTRY_VERIFIER, verified_by: REGISTRY_VERIFIER,
+    authority_verification_notes: `${basis} (${kind} provider): Ohio Board of Building Standards jurisdiction registry fixture. Source: https://example.test/registry`,
+    contact_notes: '[oh-bbs-registry: building verified 2026-12-07]',
+  };
+}
+const electricalOffice = (roles = ['electrical_permit', 'electrical_inspection'], extra = {}) => ({
+  id: 'electrical-office', name: 'Testville electrical permits', authority_roles: roles,
+  authority_verification_status: 'needs_verification', ...extra,
+});
+const electricalLoc = (offices, extra = {}) => loc('Testville', 'city', 'Test County', offices, extra);
+
+ok('electrical extension promotes registry office roles and archives an emptied office', () => {
+  const l = electricalLoc([registryBuildingOffice(), electricalOffice()]);
+  const p = planElectricalPatch(l, { bureauCounties: new Set(), now: NOW });
+  assert.equal(p.action, 'extend'); assert.deepEqual(p.target_roles, ['electrical_permit', 'electrical_inspection']);
+  const reg = p.data.offices.find((o) => o.id === 'registry-building');
+  assert.deepEqual(reg.authority_roles, ['building', 'electrical_permit', 'electrical_inspection']);
+  assert.deepEqual(reg.office_types, ['Building', 'Electrical permit', 'Electrical inspection']);
+  assert.equal(reg.office_type, 'Building');
+  assert.ok(reg.authority_verification_notes.includes(OAC_ELECTRICAL_QUOTE));
+  assert.ok(reg.authority_verification_notes.includes(OAC_ELECTRICAL_URL));
+  assert.equal(p.data.archived_offices.length, 1);
+  assert.equal(p.data.archived_offices[0].id, 'electrical-office');
+  assert.equal(p.data.archived_offices[0].retired_by, REGISTRY_VERIFIER);
+  assert.equal(p.data.archived_offices[0].not_applicable_roles.electrical_permit.covering_office, 'Test County Building Department');
+  assert.equal(p.tombstoned[0].archived, true);
+});
+
+ok('DIC electrical extension cites ORC rather than the certified-department OAC staffing rule', () => {
+  const l = electricalLoc([
+    registryBuildingOffice({ name: DIC_NAME, basis: 'state_no_certified_dept', kind: 'state' }),
+    electricalOffice(['electrical_permit']),
+  ]);
+  const p = planElectricalPatch(l, { bureauCounties: new Set(), now: NOW });
+  assert.equal(p.action, 'extend');
+  const reg = p.data.offices.find((o) => o.id === 'registry-building');
+  assert.deepEqual(reg.authority_roles, ['building', 'electrical_permit']);
+  assert.ok(reg.authority_verification_notes.includes(ORC_STATUTORY_SENTENCE));
+  assert.ok(reg.authority_verification_notes.includes(ORC_URL));
+  assert.ok(!reg.authority_verification_notes.includes(OAC_ELECTRICAL_QUOTE));
+});
+
+ok('electrical extension skips bureau counties, null counties, and bureau-named offices', () => {
+  const base = () => electricalLoc([registryBuildingOffice(), electricalOffice()]);
+  assert.equal(planElectricalPatch(base(), { bureauCounties: new Set(['test']), now: NOW }).reason, 'bureau_county');
+  assert.equal(planElectricalPatch(electricalLoc([registryBuildingOffice(), electricalOffice()], { county_name: null }), { bureauCounties: new Set(), now: NOW }).reason, 'bureau_county');
+  assert.equal(planElectricalPatch(electricalLoc([registryBuildingOffice(), electricalOffice(), { id: 'ibi', name: 'Inspection Bureau, Inc.', authority_roles: [], contact_notes: '' }]), { bureauCounties: new Set(), now: NOW }).reason, 'bureau_named');
+  assert.equal(planElectricalPatch(electricalLoc([registryBuildingOffice(), electricalOffice()], { archived_offices: [{ name: 'SAFEbuilt', contact_notes: '' }] }), { bureauCounties: new Set(), now: NOW }).reason, 'bureau_named');
+});
+
+ok('electrical roles already verified or tombstoned elsewhere are not targeted', () => {
+  const verifiedElsewhere = { id: 'verified-electric', name: 'State electric', authority_roles: ['electrical_permit'], authority_verification_status: 'staff_verified' };
+  const l = electricalLoc([registryBuildingOffice(), verifiedElsewhere, electricalOffice(['electrical_permit', 'electrical_inspection'])]);
+  const p = planElectricalPatch(l, { bureauCounties: new Set(), now: NOW });
+  assert.equal(p.action, 'extend'); assert.deepEqual(p.target_roles, ['electrical_inspection']);
+  const reg = p.data.offices.find((o) => o.id === 'registry-building');
+  assert.deepEqual(reg.authority_roles, ['building', 'electrical_inspection']);
+
+  const archivedNa = { id: 'old', name: 'Old electric', authority_roles: [], not_applicable_roles: { electrical_permit: { verdict: 'covered_elsewhere' } } };
+  const l2 = electricalLoc([registryBuildingOffice(), electricalOffice(['electrical_permit', 'electrical_inspection'])], { archived_offices: [archivedNa] });
+  const p2 = planElectricalPatch(l2, { bureauCounties: new Set(), now: NOW });
+  assert.equal(p2.action, 'extend'); assert.deepEqual(p2.target_roles, ['electrical_inspection']);
+});
+
+ok('partially emptied electrical office remains active with only non-target roles', () => {
+  const l = electricalLoc([registryBuildingOffice(), electricalOffice(['electrical_permit', 'zoning'])]);
+  const p = planElectricalPatch(l, { bureauCounties: new Set(), now: NOW });
+  assert.equal(p.action, 'extend');
+  const partial = p.data.offices.find((o) => o.id === 'electrical-office');
+  assert.deepEqual(partial.authority_roles, ['zoning']);
+  assert.ok(partial.not_applicable_roles.electrical_permit);
+  assert.equal(p.data.archived_offices.length, 0);
+});
+
+ok('electrical extension is idempotent and reports nothing_to_do without target roles', () => {
+  const l = electricalLoc([registryBuildingOffice(), electricalOffice()]);
+  const p = planElectricalPatch(l, { bureauCounties: new Set(), now: NOW });
+  const after = { ...l, ...p.data };
+  assert.equal(planElectricalPatch(after, { bureauCounties: new Set(), now: NOW }).reason, 'nothing_to_do');
+  assert.equal(planElectricalPatch(electricalLoc([registryBuildingOffice()]), { bureauCounties: new Set(), now: NOW }).reason, 'nothing_to_do');
+});
+
+ok('bureau county scan uses office names, contact notes, and profile office research', () => {
+  const l = electricalLoc([{ id: 'x', name: 'National Inspection Corporation (NIC)', authority_roles: [], contact_notes: '' }]);
+  const counties = bureauCounties([l], [{ state: 'OH', name: 'Elsewhere', parent_county: { name: 'Other County' }, office_research: { roles: [{ office_name: 'SAFEbuilt' }] } }]);
+  assert.ok(counties.has('test'));
+  assert.ok(counties.has('other'));
+});
+
+ok('suffixed electrical duplication artifacts are canonicalized before tombstoning', () => {
+  const l = electricalLoc([registryBuildingOffice(), electricalOffice(['electrical_permit', 'electrical_permit_2', 'electrical_inspection_2'])]);
+  const p = planElectricalPatch(l, { bureauCounties: new Set(), now: NOW });
+  assert.equal(p.action, 'extend');
+  assert.deepEqual(p.target_roles, ['electrical_permit', 'electrical_inspection']);
+  assert.equal(p.data.archived_offices.length, 1);
+  assert.deepEqual(p.data.archived_offices[0].authority_roles, []);
+  assert.ok(p.data.archived_offices[0].not_applicable_roles.electrical_permit);
+  assert.ok(p.data.archived_offices[0].not_applicable_roles.electrical_inspection);
+});
+
+ok('same-name provider scan office is consolidated rather than archived into an active/archive collision', () => {
+  const candidate = electricalOffice(['electrical_permit', 'electrical_inspection'], {
+    id: 'scan-provider', name: 'Test County Building Department',
+    not_applicable_roles: { building: { verdict: 'covered_elsewhere', covering_office: 'Test County Building Department' } },
+    contact_phone: '555-0199', recheck_reason: 'needs proof', auto_verification_gaps: ['electrical_permit:x'],
+  });
+  const l = electricalLoc([registryBuildingOffice(), candidate]);
+  const p = planElectricalPatch(l, { bureauCounties: new Set(), now: NOW });
+  assert.equal(p.action, 'extend');
+  assert.equal(p.consolidated.office_id, 'scan-provider');
+  assert.equal(p.data.archived_offices.length, 0);
+  assert.equal(p.data.offices.filter((o) => o.name === 'Test County Building Department').length, 1);
+  const merged = p.data.offices.find((o) => o.name === 'Test County Building Department');
+  assert.equal(merged.id, 'scan-provider');
+  assert.deepEqual(merged.authority_roles, ['building', 'electrical_permit', 'electrical_inspection']);
+  assert.equal(merged.authority_verification_status, 'staff_verified');
+  assert.equal(merged.contact_phone, '555-0199');
+  assert.equal(merged.not_applicable_roles, undefined);
+  assert.equal(merged.recheck_reason, undefined);
+  assert.equal(merged.auto_verification_gaps, undefined);
 });
 
 console.log(`PASS oh-bbs-registry — ${passed} passed, 0 failed`);

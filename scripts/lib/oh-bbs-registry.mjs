@@ -11,7 +11,16 @@ export const BBS_LAYER_URL = 'https://maps.ohio.gov/arcgis/rest/services/Hosted/
 export const DIC_NAME = 'Ohio Division of Industrial Compliance — Bureau of Building Code Compliance';
 export const DIC_WEBSITE = 'https://com.ohio.gov/divisions-and-programs/industrial-compliance';
 export const ORC_URL = 'https://codes.ohio.gov/ohio-revised-code/section-3791.04';
-export const ORC_QUOTE = 'ORC 3791.04(A)(1)(a): "If no municipal, township, or county building department certified for nonresidential buildings pursuant to division (E) of section 3781.10 of the Revised Code has jurisdiction, the owner shall make the submissions described in division (A)(1) of this section to the superintendent of industrial compliance."';
+export const ORC_STATUTORY_SENTENCE = 'If no municipal, township, or county building department certified for nonresidential buildings pursuant to division (E) of section 3781.10 of the Revised Code has jurisdiction, the owner shall make the submissions described in division (A)(1) of this section to the superintendent of industrial compliance.';
+export const ORC_QUOTE = `ORC 3791.04(A)(1)(a): "${ORC_STATUTORY_SENTENCE}"`;
+export const OAC_ELECTRICAL_URL = 'https://codes.ohio.gov/ohio-administrative-code/rule-4101:7-2-01';
+// Fetched 2026-12-07 from OAC 4101:7-2-01, paragraph (B)(2)(a)(iii)
+// (non-residential building department personnel). The rule formats this as an
+// enumerated item rather than a stand-alone grammatical sentence; this is the
+// complete verbatim item naming the electrical safety inspector specialization.
+export const OAC_ELECTRICAL_QUOTE = '(iii) Level 4 or 6 combination inspector, or level 3 building inspector specialization, level 3 electrical safety inspector specialization, level 3 energy inspector specialization, level 3 fire protection inspector specialization, level 3 mechanical inspector specialization, and level 3 plumbing inspector specialization if the department is certified to enforce plumbing provisions.';
+export const ELECTRICAL_ROLES = ['electrical_permit', 'electrical_inspection', 'electrical'];
+export const ELECTRICAL_BUREAU_RE = /inspection bureau|central electric|national inspection corp|\bNIC\b|\bIBI\b|electric(al)? bureau|safebuilt|middle department/i;
 // DIC contact fields are intentionally blank: the page cited above was fetched
 // with a browser user-agent on 2026-12-07 and returned HTTP 404, so no bureau
 // address/phone/email was verbatim on that page to hard-code.
@@ -314,4 +323,195 @@ export function planRegistryPatch(loc, resolution, { now = new Date().toISOStrin
   const office_change_log = [...(workingLive.office_change_log || []), { at: now, summary, office_count: (workingLive.offices || []).length, verified_count: verifiedCount }].slice(-20);
   const data = { offices: workingLive.offices || [], archived_offices: workingLive.archived_offices || [], office_change_log };
   return { action, reason: action, data, promoted_office: promoted, tombstoned, resolution };
+}
+
+
+const normCountyKey = (county) => normEntity(county || '');
+
+/**
+ * Counties with evidence of private electrical-bureau involvement. The scan is
+ * intentionally conservative: any matching office name/contact note or any
+ * matching office_research JSON marks the whole county unsafe for the blanket
+ * certified-department electrical extension. The empty key represents rows
+ * whose county is null/blank.
+ */
+export function bureauCounties(localities, ohProfiles) {
+  const out = new Set();
+  for (const loc of localities || []) {
+    if (String(loc?.state || '').toUpperCase() !== 'OH') continue;
+    const hit = [...(loc.offices || []), ...(loc.archived_offices || [])].some((o) =>
+      ELECTRICAL_BUREAU_RE.test(String(o?.name || '')) || ELECTRICAL_BUREAU_RE.test(String(o?.contact_notes || '')));
+    if (hit) out.add(normCountyKey(loc.county_name));
+  }
+  for (const profile of ohProfiles || []) {
+    if (String(profile?.state || 'OH').toUpperCase() !== 'OH') continue;
+    if (!ELECTRICAL_BUREAU_RE.test(JSON.stringify(profile?.office_research || {}))) continue;
+    const county = profile.parent_county?.name || profile.county_name || (/county/i.test(String(profile.name || '')) ? profile.name : '');
+    out.add(normCountyKey(county));
+  }
+  return out;
+}
+
+export const AUTHORITY_ROLE_LABELS = {
+  sign_permit: 'Sign permit', zoning: 'Zoning', building: 'Building', electrical: 'Electrical',
+  electrical_permit: 'Electrical permit', electrical_inspection: 'Electrical inspection', right_of_way: 'Right of way',
+  historic_review: 'Historic review', planning: 'Planning', transportation: 'Transportation', other: 'Permitting',
+};
+
+
+function canonicalAuthorityRoles(roles) {
+  if (!Array.isArray(roles)) return roles;
+  const valid = new Set(Object.keys(AUTHORITY_ROLE_LABELS));
+  const out = [];
+  for (const role of roles) {
+    const base = valid.has(role) ? role : String(role || '').replace(/_\d+$/, '');
+    if (valid.has(base) && !out.includes(base)) out.push(base);
+  }
+  return out;
+}
+
+function registryBasisFromNotes(office) {
+  const m = String(office?.authority_verification_notes || '').match(/^(own_certified|contracted|county_unincorporated|state_no_certified_dept)\s*\(/);
+  if (m) return m[1];
+  return office?.name === DIC_NAME ? 'state_no_certified_dept' : null;
+}
+
+/**
+ * Conservative electrical extension of a registry-verified building office.
+ * Target roles must still exist on a non-verified office, must not already be
+ * verified anywhere else, and must not already carry any NA tombstone.
+ */
+export function planElectricalPatch(loc, { bureauCounties: bureauSet = new Set(), now = new Date().toISOString() } = {}) {
+  const skip = (reason, extra = {}) => ({ action: 'skip', reason, data: null, promoted_office: null, tombstoned: [], target_roles: [], basis: null, ...extra });
+  if (!loc || String(loc.state || '').toUpperCase() !== 'OH') return skip('not_ohio');
+  if (loc.duplicate_of) return skip('duplicate_locality');
+  const countyKey = normCountyKey(loc.county_name);
+  if (!countyKey || bureauSet.has(countyKey)) return skip('bureau_county');
+  const allOffices = [...(loc.offices || []), ...(loc.archived_offices || [])];
+  if (allOffices.some((o) => ELECTRICAL_BUREAU_RE.test(String(o?.name || '')) || ELECTRICAL_BUREAU_RE.test(String(o?.contact_notes || '')))) return skip('bureau_named');
+
+  const offices = (loc.offices || []).map((o) => {
+    const roles = canonicalAuthorityRoles(o.authority_roles);
+    return Array.isArray(roles) && JSON.stringify(roles) !== JSON.stringify(o.authority_roles) ? { ...o, authority_roles: roles } : { ...o };
+  });
+  const registryOffices = offices.filter((o) => isRegistryVerified(o) && o.authority_verification_status === 'staff_verified' && hasRole(o, 'building'));
+  if (!registryOffices.length) return skip('no_registry_building_office');
+  if (registryOffices.length > 1) return skip('multiple_registry_building_offices');
+  const registryOffice = registryOffices[0];
+
+  const staffRoles = new Set(offices.filter((o) => o.authority_verification_status === 'staff_verified').flatMap((o) => o.authority_roles || []));
+  const tombstonedRoles = new Set(allOffices.flatMap((o) => Object.keys(o?.not_applicable_roles || {})));
+  const unverifiedPresent = new Set(offices.filter((o) => o.authority_verification_status !== 'staff_verified').flatMap((o) => o.authority_roles || []));
+  const targetRoles = ELECTRICAL_ROLES.filter((role) => unverifiedPresent.has(role) && !staffRoles.has(role) && !tombstonedRoles.has(role));
+  const basis = registryBasisFromNotes(registryOffice);
+  if (!targetRoles.length) return skip('nothing_to_do', { basis });
+
+  const provider = registryOffice.name;
+  const stateProvider = basis === 'state_no_certified_dept' || provider === DIC_NAME;
+  const evidenceQuote = stateProvider ? ORC_STATUTORY_SENTENCE : OAC_ELECTRICAL_QUOTE;
+  const evidenceUrl = stateProvider ? ORC_URL : OAC_ELECTRICAL_URL;
+  const rolesText = targetRoles.join(', ');
+  const extensionNote = stateProvider
+    ? ` Electrical (${rolesText}): same state office per ORC 3791.04 — "${ORC_STATUTORY_SENTENCE}" (${ORC_URL})`
+    : ` Electrical (${rolesText}): same certified department per OAC 4101:7-2-01 — "${OAC_ELECTRICAL_QUOTE}" (${OAC_ELECTRICAL_URL})`;
+
+  const registryKey = officeKey(registryOffice);
+  let working = offices.map((o) => {
+    if (officeKey(o) !== registryKey) return o;
+    const roles = [...(o.authority_roles || [])];
+    for (const role of targetRoles) if (!roles.includes(role)) roles.push(role);
+    return {
+      ...o,
+      authority_roles: roles,
+      office_type: AUTHORITY_ROLE_LABELS[roles[0]] || o.office_type,
+      office_types: roles.map((role) => AUTHORITY_ROLE_LABELS[role] || role),
+      authority_verification_notes: `${clean(o.authority_verification_notes)}${extensionNote}`,
+      contact_notes: `${clean(o.contact_notes)} [oh-bbs-registry: ${rolesText} verified ${String(now).slice(0, 10)} from OAC/ORC electrical staffing rule]`.trim(),
+    };
+  });
+  let extended = working.find((o) => officeKey(o) === registryKey);
+  let providerOfficeKey = registryKey;
+
+  // A same-name scan office is the same real-world department, not a separate
+  // office "covering" the role. Once its remaining roles are exactly the roles
+  // being verified here, consolidate the registry duplicate into that office
+  // instead of archiving it. This also avoids an active-provider/archive-name
+  // collision: archive filtering is deliberately name+role based and would
+  // otherwise remove the verified provider from the write.
+  const providerArchiveName = normalizeOfficeArchiveName(provider);
+  const mergeCandidates = working.filter((o) =>
+    officeKey(o) !== registryKey
+    && o.authority_verification_status !== 'staff_verified'
+    && normalizeOfficeArchiveName(o.name) === providerArchiveName
+    && (o.authority_roles || []).some((role) => targetRoles.includes(role))
+    && (o.authority_roles || []).every((role) => targetRoles.includes(role)));
+  if (mergeCandidates.length > 1) return skip('provider_duplicate_conflict', { basis });
+  let consolidated = null;
+  if (mergeCandidates.length === 1) {
+    const candidate = mergeCandidates[0];
+    const candidateKey = officeKey(candidate);
+    const notApplicable = { ...(candidate.not_applicable_roles || {}) };
+    delete notApplicable.building;
+    for (const role of targetRoles) delete notApplicable[role];
+    const merged = {
+      ...candidate,
+      ...extended,
+      id: candidate.id || extended.id,
+      name: candidate.name || extended.name,
+      authority_roles: [...(extended.authority_roles || [])],
+      office_type: extended.office_type,
+      office_types: [...(extended.office_types || [])],
+      workflow_steps: (candidate.workflow_steps || []).length ? candidate.workflow_steps : extended.workflow_steps,
+      order: candidate.order ?? extended.order,
+      not_applicable_roles: notApplicable,
+    };
+    for (const f of ['contact_address', 'contact_phone', 'contact_email', 'contact_person', 'contact_website']) {
+      if (clean(candidate[f])) merged[f] = candidate[f];
+    }
+    merged.contact_notes = `${clean(candidate.contact_notes)} ${clean(extended.contact_notes)}`.trim();
+    if (!Object.keys(notApplicable).length) delete merged.not_applicable_roles;
+    delete merged.recheck_reason;
+    delete merged.recheck_at;
+    delete merged.auto_verification_gaps;
+    delete merged.unproven_roles;
+    const rows = [];
+    let inserted = false;
+    for (const o of working) {
+      if (officeKey(o) === candidateKey) {
+        if (!inserted) { rows.push(merged); inserted = true; }
+      } else if (officeKey(o) !== registryKey) rows.push(o);
+    }
+    working = rows;
+    extended = merged;
+    providerOfficeKey = candidateKey;
+    consolidated = { office: candidate.name, office_id: candidate.id || null, roles: targetRoles };
+  }
+
+  const tombstoned = [];
+  let workingLive = { ...loc, offices: working, archived_offices: (loc.archived_offices || []).map((o) => ({ ...o })), office_change_log: [...(loc.office_change_log || [])] };
+  for (const original of working) {
+    if (officeKey(original) === providerOfficeKey || original.authority_verification_status === 'staff_verified') continue;
+    const roles = (original.authority_roles || []).filter((role) => targetRoles.includes(role));
+    if (!roles.length) continue;
+    const id = officeKey(original);
+    if (!(workingLive.offices || []).some((o) => officeKey(o) === id)) continue;
+    const verdict = {
+      verdict: 'covered_elsewhere', confidence: 0.97, roles_resolved: roles,
+      reason: `Ohio BBS registry + OAC 4101:7-2-01: electrical for ${loc.name} is enforced by ${provider} (the certified building department / state DIC).`,
+      evidence_quotes: [evidenceQuote], covering_office_name: provider, covering_source_url: evidenceUrl,
+    };
+    const patch = buildResolutionPatch(workingLive, id, verdict, { by: REGISTRY_VERIFIER });
+    const check = validateResolutionPatch(workingLive, id, verdict, patch);
+    if (patch.error || !check.ok) return skip('resolution_patch_invalid', { validation_errors: [...(patch.error ? [patch.error] : []), ...(check.errors || [])], basis });
+    workingLive = { ...workingLive, ...patch.data };
+    const after = (patch.data.offices || []).find((x) => officeKey(x) === id);
+    const arch = !after ? (patch.data.archived_offices || []).find((x) => officeKey(x) === id) : null;
+    tombstoned.push({ office: original.name, office_id: original.id || null, roles, archived: !!arch });
+  }
+
+  const verifiedCount = (workingLive.offices || []).filter((o) => o.authority_verification_status === 'staff_verified').length;
+  const summary = `oh-bbs-registry: electrical authority extended on ${provider} (${targetRoles.join(', ')})${tombstoned.length ? `; tombstoned electrical on ${tombstoned.length} other office(s)` : ''}${consolidated ? '; consolidated duplicate provider office' : ''}`;
+  const office_change_log = [...(workingLive.office_change_log || []), { at: now, summary, office_count: (workingLive.offices || []).length, verified_count: verifiedCount }].slice(-20);
+  const data = { offices: workingLive.offices || [], archived_offices: workingLive.archived_offices || [], office_change_log };
+  return { action: 'extend', reason: 'extend', data, promoted_office: extended, tombstoned, target_roles: targetRoles, basis, evidence_quote: evidenceQuote, evidence_url: evidenceUrl, consolidated };
 }
