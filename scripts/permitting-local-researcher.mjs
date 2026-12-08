@@ -30,6 +30,7 @@ import { quoteEvidences } from './lib/evidence-shape.mjs';
 import { isOfficialSource } from './permitting-authority-verifier.mjs';
 import { proofTargetFor } from './lib/proof-target.mjs';
 import { newOutcomeId, appendResearchOutcome } from './lib/research-outcomes.mjs';
+import { runResearchRedrivePass } from './lib/research-redrive.mjs';
 import { loadOfficeState } from './lib/verify-office-state.mjs';
 
 const args = process.argv.slice(2);
@@ -503,22 +504,24 @@ export function gapTargetScanWithLookup(state, getLocality, cooldowns, now = Dat
     }
     const locality = localityCache.get(rec.locality_id);
     if (!locality.loc || !locality.liveKeys?.has(key)) continue;
-    const t = byLoc.get(rec.locality_id) || { loc: locality.loc, count: 0, roles: new Set(), reasons: new Set(), attempts: 0 };
+    const t = byLoc.get(rec.locality_id) || { loc: locality.loc, count: 0, roles: new Set(), reasons: new Set(), attempts: 0, recycle_active: 0 };
     t.count++;
     for (const r of rec.missing_roles || []) t.roles.add(r);
     for (const r of reasons) if (RESEARCHABLE_REASONS.has(r)) t.reasons.add(r);
     t.attempts = Math.max(t.attempts, rec.attempts || 0);
+    if (rec.recycle_active) t.recycle_active++;
     byLoc.set(rec.locality_id, t);
   }
-  const targets = [], cooling = [], exhausted = [];
+  const targets = [], cooling = [], exhausted = [], exhaustedDetail = [];
   let nextRelease = null;
   for (const [locId, t] of byLoc) {
     const loc = t.loc;
     const cd = cooldowns[`gap-${locId}`];
     const tier = nextTierFor(cd, t.attempts > 0, RESEARCH_GEN);
-    if (tier == null) { exhausted.push(locId); continue; }
+    const detail = { locality_id: locId, loc, jurisdiction: loc?.name || null, state: loc?.state || null, gap_offices: t.count, missing_roles: [...t.roles], reasons: [...t.reasons], attempts: t.attempts, last_try: cd?.at || null, recycle_active: t.recycle_active };
+    if (tier == null) { exhausted.push(locId); exhaustedDetail.push(detail); continue; }
     const release = cd?.at ? new Date(cd.at).getTime() + TIER_CD : 0;
-    const target = { locality_id: locId, loc, gap_offices: t.count, missing_roles: [...t.roles], reasons: [...t.reasons], tier, attempts: t.attempts, last_try: cd?.at || null };
+    const target = { ...detail, tier };
     if (release > now) {
       target.release = release;
       cooling.push(target);
@@ -531,7 +534,7 @@ export function gapTargetScanWithLookup(state, getLocality, cooldowns, now = Dat
   // county verification is worth more than any other research target.
   targets.sort((a, b) => (b.county_provider - a.county_provider) || b.gap_offices - a.gap_offices || a.tier - b.tier);
   cooling.sort((a, b) => String(a.last_try || '').localeCompare(String(b.last_try || '')) || a.tier - b.tier);
-  return { targets, cooling, nextRelease, exhausted };
+  return { targets, cooling, nextRelease, exhausted, exhaustedDetail };
 }
 export function gapTargets(state, locs, cooldowns, now = Date.now()) {
   return gapTargetScan(state, locs, cooldowns, now).targets;
@@ -731,6 +734,11 @@ async function gapPass(profiles, cooldowns, claimed, budget = 8) {
   if (readControl().verification === false) return 0;
   const state = loadOfficeState();
   const scan = gapTargetScanWithLookup(state, (id) => mirrorGet('localities', id), cooldowns);
+  try {
+    runResearchRedrivePass({ scan, cooldowns, claimed, emit, worker: WORKER });
+  } catch (e) {
+    emit({ stage: 'research_redrive_error', ok: false, detail: String(e?.message || e).slice(0, 140) });
+  }
   let open = scan.targets.filter((t) => !claimed.has(`gap-${t.locality_id}`));
   let relaxed = false;
   if (!open.length && scan.cooling.length) {

@@ -173,7 +173,10 @@ export const RESEARCH_GEN = 2;
 // pre-gen legacy) count as untried.
 export function tiersDone(cd, hasAttempts = false, gen = null) {
   if (gen != null && (cd?.gen || 1) < gen) return new Set();
-  if (cd?.tiers?.length) return new Set(cd.tiers);
+  // An explicit tiers array is authoritative even when empty — staged
+  // re-drive rows use []/[1] as a reset marker. Only rows with no tiers
+  // property at all fall back to the pre-tier legacy implication.
+  if (Array.isArray(cd?.tiers)) return new Set(cd.tiers);
   if (cd || hasAttempts) return new Set([1]);
   return new Set();
 }
