@@ -86,6 +86,10 @@
           "permit_line_item_id": {
             "type": "string"
           },
+          "permit_line_create_claimed": {
+            "type": "boolean",
+            "description": "A create was claimed for this section. Retry may recover an existing row, not issue another create."
+          },
           "entered_by": {
             "type": "string"
           },
