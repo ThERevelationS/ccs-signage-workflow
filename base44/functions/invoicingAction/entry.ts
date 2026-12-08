@@ -130,7 +130,16 @@ async function collectPermitFeeCharges({ estimate, liveInvoices, PermitFeeProjec
         total = money(total + amount);
         priorBySectionId.set(sid, money((priorBySectionId.get(sid) || 0) + amount));
       }
-      if (unmatched.size || !Number.isFinite(item.line_total) || money(item.line_total) !== total) throw invalidLedger();
+      // Some persisted invoice rows do not retain the redundant line_total
+      // field (older rows, and platform projection of nested line objects).
+      // The authoritative billable evidence is still the saved quantity ×
+      // unit price; use the persisted total when present and derive the same
+      // value otherwise. A mismatch either way means the breakdown no longer
+      // accounts for the visible customer charge.
+      const ledgerLineTotal = typeof item.line_total === "number"
+        ? item.line_total
+        : money(num(item.quantity, NaN) * num(item.unit_price, NaN));
+      if (unmatched.size || !Number.isFinite(ledgerLineTotal) || money(ledgerLineTotal) !== total) throw invalidLedger();
     }
   }
   const charges: any[] = [];
