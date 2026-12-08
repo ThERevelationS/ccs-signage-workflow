@@ -406,3 +406,108 @@ export function planZoningCommissionPatch(loc, zonedKeys, { now = new Date().toI
   const data = { offices: workingLive.offices || [], archived_offices: workingLive.archived_offices || [], office_change_log };
   return { action, reason: action, data, promoted_office: promoted, tombstoned, evidence_url: ORC_519_URL, evidence_quote: `${ORC_519_QUOTE} ${mapQuote}`, provider_name: providerName };
 }
+
+// --- County-zoned areas: county rural zoning commission (ORC 303.04) + OTA/OSU 2024 map ---
+
+export const COUNTY_ZONING_VERIFIER = 'oh-county-zoning';
+export const ORC_303_URL = 'https://codes.ohio.gov/ohio-revised-code/section-303.04';
+export const ORC_303_QUOTE = 'ORC 303.04: "The board of county commissioners of any county proceeding under sections 303.01 to 303.25 of the Revised Code, shall create and establish a county rural zoning commission."';
+
+/** High-confidence "County Zoning" set — decisive identity only. */
+export function countyZoningKeys(extraction) {
+  const out = new Set();
+  for (const r of extraction?.results || []) {
+    if (r.status !== 'county_zoning') continue;
+    if (r.ambiguous && !(r.geo_dist_mi < 15 && r.geo_margin_mi > 10)) continue;
+    out.add(`${normTwp(r.name)}|${normCounty(r.county)}`);
+  }
+  return out;
+}
+
+/**
+ * Creates/promotes the statutory county rural zoning commission for a township
+ * inside county-zoned territory (ORC 303.04 — mandatory once the county zones),
+ * tombstoning the zoning role on other unverified offices. Zoning-only, same
+ * conservative sign-permit posture as the township lane.
+ */
+export function planCountyZoningPatch(loc, czKeys, { now = new Date().toISOString() } = {}) {
+  const skip = (reason, extra = {}) => ({ action: 'skip', reason, data: null, promoted_office: null, tombstoned: [], ...extra });
+  if (!loc || String(loc.state || '').toUpperCase() !== 'OH') return skip('not_ohio');
+  if (loc.duplicate_of) return skip('duplicate_locality');
+  if (typeOf(loc) !== 'township') return skip('not_township');
+  if (/paper|no permitting authority/i.test(String(loc.name || ''))) return skip('paper_township');
+  if (!czKeys.has(`${normTwp(loc.name)}|${normCounty(loc.county_name)}`)) return skip('not_in_county_zoned_set');
+
+  const offices = [...(loc.offices || [])];
+  const all = [...offices, ...(loc.archived_offices || [])];
+  if (offices.some((o) => o.authority_verification_status === 'staff_verified' && hasRole(o, 'zoning'))) return skip('already_verified');
+  if (all.some((o) => hasNA(o, 'zoning'))) return skip('already_resolved');
+  if (!offices.some((o) => o.authority_verification_status !== 'staff_verified' && hasRole(o, 'zoning'))) return skip('nothing_to_do');
+
+  const countyName = clean(loc.county_name);
+  const providerName = `${countyName} County Rural Zoning Commission`;
+  const providerNorm = normName(providerName);
+  const archivedExisting = [...(loc.archived_offices || [])];
+  if (archivedExisting.some((o) => normalizeOfficeArchiveName(o.name) === normalizeOfficeArchiveName(providerName))) return skip('provider_archived');
+  if (offices.some((o) => normName(o.name) === providerNorm && o.authority_verification_status === 'staff_verified')) return skip('provider_name_conflict');
+
+  const mapQuote = `Ohio Township Association / OSU Extension "Township Zoning in Ohio" map (2024): ${clean(loc.name)} (${countyName}) is classified "County Zoning" — the county administers zoning here under ORC 303.`;
+  const date = String(now).slice(0, 10);
+  const notes = `statutory_county_zoning (county provider): ${ORC_303_QUOTE} ${mapQuote} Sources: ${ORC_303_URL} ; ${ZONING_MAP_URL}. The commission exists by statute once the county zones; zoning certificates issue through the county zoning inspector appointed by the county commissioners (ORC 303.16) — contact the county.`;
+  const fields = {
+    authority_verification_status: 'staff_verified',
+    authority_verified_at: now, verified_at: now,
+    authority_verified_by: COUNTY_ZONING_VERIFIER, verified_by: COUNTY_ZONING_VERIFIER,
+    provider_type: 'government', service_area: loc.name, data_as_of: now,
+    corroboration_tier: 'single_source',
+    authority_verification_notes: notes,
+    contact_notes: `[${COUNTY_ZONING_VERIFIER}: zoning verified ${date} — county rural zoning commission per ORC 303.04 + OTA/OSU 2024 map; county zoning inspector administers (ORC 303.16)]`,
+  };
+  const officeId = `county-zoning-${loc.id}`;
+  const working = offices.map((o) => ({ ...o }));
+  const canPromote = (o) => o.authority_verification_status !== 'staff_verified'
+    && (o.authority_roles || []).every((r) => r === 'zoning');
+  let promoted = null;
+  let action = 'create';
+  const sameName = working.find((o) => normName(o.name) === providerNorm);
+  if (sameName && !canPromote(sameName)) return skip('provider_name_conflict');
+  if (sameName) {
+    action = 'promote_existing';
+    promoted = fillVerificationFields({ ...sameName, authority_roles: ['zoning'], not_applicable_roles: undefined }, fields);
+    delete promoted.not_applicable_roles;
+    working[working.indexOf(sameName)] = promoted;
+  }
+  if (!promoted) {
+    promoted = {
+      id: officeId, name: providerName,
+      authority_roles: ['zoning'],
+      office_type: AUTHORITY_ROLE_LABELS.zoning || 'Zoning',
+      office_types: [AUTHORITY_ROLE_LABELS.zoning || 'Zoning'],
+      workflow_steps: scanSteps(null, null, officeId),
+      order: working.length,
+      completeness_flag: 'no_contact',
+      ...fields,
+    };
+    working.push(promoted);
+  }
+
+  const tombstoned = [];
+  let workingLive = { ...loc, offices: working, archived_offices: archivedExisting.map((o) => ({ ...o })), office_change_log: [...(loc.office_change_log || [])] };
+  for (const o of working) {
+    if (officeKey(o) === officeKey(promoted) || o.authority_verification_status === 'staff_verified' || !hasRole(o, 'zoning')) continue;
+    const verdict = {
+      verdict: 'covered_elsewhere', confidence: 0.95, roles_resolved: ['zoning'],
+      reason: `Statute + map: zoning in ${loc.name} is administered by the ${providerName} (ORC 303; county-zoned per OTA/OSU 2024 map).`,
+      evidence_quotes: [ORC_303_QUOTE, mapQuote], covering_office_name: providerName, covering_source_url: ORC_303_URL,
+      cascade_tier: 'oh_county_zoning',
+    };
+    const patch = buildResolutionPatch(workingLive, officeKey(o), verdict, { by: COUNTY_ZONING_VERIFIER });
+    const check = validateResolutionPatch(workingLive, officeKey(o), verdict, patch);
+    if (patch.error || !check.ok) return skip('resolution_patch_invalid', { validation_errors: [...(patch.error ? [patch.error] : []), ...(check.errors || [])] });
+    workingLive = { ...workingLive, ...patch.data };
+    tombstoned.push({ office: o.name, office_id: o.id || null, roles: ['zoning'], archived: !(patch.data.offices || []).find((x) => officeKey(x) === officeKey(o)) });
+  }
+  const summary = `${COUNTY_ZONING_VERIFIER}: zoning -> ${providerName}; tombstoned ${tombstoned.length} office(s)`;
+  const office_change_log = [...(workingLive.office_change_log || []), { at: now, summary, office_count: (workingLive.offices || []).length, verified_count: (workingLive.offices || []).filter((o) => o.authority_verification_status === 'staff_verified').length }].slice(-20);
+  return { action, reason: 'county_zoning', data: { offices: workingLive.offices, archived_offices: workingLive.archived_offices, office_change_log }, promoted_office: promoted, tombstoned, provider_name: providerName, evidence_url: ORC_303_URL, evidence_quote: ORC_303_QUOTE, target_roles: ['zoning'] };
+}

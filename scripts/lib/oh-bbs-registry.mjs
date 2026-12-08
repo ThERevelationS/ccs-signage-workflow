@@ -30,7 +30,7 @@ export const STATUTORY_ROW_VERIFIER_ID = 'oh-statutory-row';
 // auditor/recheck/retro lanes must not demote for lacking a page quote.
 export const CLG_NA_VERIFIER_ID = 'nps-clg-historic-na';
 export const ZONING_MAP_VERIFIER_ID = 'oh-zoning-map-na';
-export const DETERMINISTIC_VERIFIERS = new Set([REGISTRY_VERIFIER, STATUTORY_ROW_VERIFIER_ID, CLG_NA_VERIFIER_ID, ZONING_MAP_VERIFIER_ID, 'ky-statutory-row', 'ky-state-electrical-default', 'oh-zoning-commission', 'ky-dhbc-building', 'ky-planning-units']);
+export const DETERMINISTIC_VERIFIERS = new Set([REGISTRY_VERIFIER, STATUTORY_ROW_VERIFIER_ID, CLG_NA_VERIFIER_ID, ZONING_MAP_VERIFIER_ID, 'ky-statutory-row', 'ky-state-electrical-default', 'oh-zoning-commission', 'oh-county-zoning', 'ky-dhbc-building', 'ky-planning-units']);
 export const isRegistryVerified = (office) => DETERMINISTIC_VERIFIERS.has(office?.authority_verified_by) || DETERMINISTIC_VERIFIERS.has(office?.verified_by);
 export const normEntity = (s) => String(s || '').toLowerCase().replace(/\b(county|township|city|village|of)\b/g, '').replace(/[^a-z]/g, '');
 export const normAddress = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
