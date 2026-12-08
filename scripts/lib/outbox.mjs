@@ -51,7 +51,7 @@ export function rotateJournalIfBig(file, { maxBytes = JOURNAL_ROTATE_BYTES, keep
     const archive = journalArchivePath(file, now);
     try { fs.rmSync(archive, { force: true }); } catch {}
     try {
-      fs.renameSync(file, archive);
+      try { fs.renameSync(file, archive); } catch {}
     } catch {
       // Windows can transiently deny a rename while another process has the
       // file open for reading. Copy+truncate preserves the rotation invariant;
@@ -73,6 +73,20 @@ export function rotateJournalIfBig(file, { maxBytes = JOURNAL_ROTATE_BYTES, keep
 // Cross-process append mutex — 20+ workers appendFileSync the same file; a
 // torn line would otherwise poison the FIFO head forever. mkdir is the only
 // atomic cross-process lock primitive that works on Windows.
+const sleepSync = (ms) => { try { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms); } catch {} };
+// Windows: rename-over-existing throws EPERM while any AV/indexer/reader holds
+// the target. These callers run inside the outbox mutex (writers serialized)
+// and torn writes are already journaled/recoverable, so retry then fall back
+// to a direct write rather than crashing the flusher.
+function safeRenameSync(tmp, dest) {
+  let lastErr = null;
+  for (let i = 0; i < 5; i++) {
+    try { fs.renameSync(tmp, dest); return; }
+    catch (e) { lastErr = e; if (!/EPERM|EBUSY/i.test(String(e?.code || e))) break; sleepSync(150 * (i + 1)); }
+  }
+  fs.writeFileSync(dest, fs.readFileSync(tmp));
+  try { fs.rmSync(tmp, { force: true }); } catch {}
+}
 const LOCK = '.audit-work/outbox-mutex';
 function withLock(fn) {
   try { fs.mkdirSync('.audit-work', { recursive: true }); } catch {}
@@ -237,7 +251,7 @@ export function takeBatch(limit, saveInflight) {
     if (batchRecs.length) saveInflight?.(batchRecs);
     const tmp = `${OUTBOX}.${process.pid}.tmp`;
     fs.writeFileSync(tmp, rest.length ? rest.join('\n') + '\n' : '');
-    fs.renameSync(tmp, OUTBOX);
+    safeRenameSync(tmp, OUTBOX);
     return batchRecs;
   });
 }
@@ -297,7 +311,7 @@ export function compactOutbox() {
     if (out.length !== before) {
       const tmp = `${OUTBOX}.${process.pid}.tmp`;
       fs.writeFileSync(tmp, out.map((r) => JSON.stringify(r)).join('\n') + '\n');
-      fs.renameSync(tmp, OUTBOX);
+      safeRenameSync(tmp, OUTBOX);
     }
     return { before, after: out.length, dropped: before - out.length };
   });

@@ -71,10 +71,27 @@ function requeueInflight() {
   writeFileSync(INFLIGHT, '');
   emit({ stage: 'outbox_recovered', ok: true, detail: `requeued ${pending.length} in-flight write(s) from a crashed batch` });
 }
+const sleepSync = (ms) => { try { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms); } catch {} };
 const markInflight = (batch) => {
   const tmp = `${INFLIGHT}.${process.pid}.tmp`;
   writeFileSync(tmp, batch.map((r) => JSON.stringify(r)).join('\n') + '\n');
-  renameSync(tmp, INFLIGHT);
+  // Windows: rename-over-existing fails with EPERM while any AV/indexer/reader
+  // holds the target — transient, so retry with backoff; if it never clears,
+  // fall back to a direct write (inflight entries are idempotent re-queues,
+  // so a non-atomic write cannot corrupt ordering — worst case a batch
+  // reprocesses after a crash, which the recovery path already handles).
+  let lastErr = null;
+  for (let i = 0; i < 5; i++) {
+    try { renameSync(tmp, INFLIGHT); return; }
+    catch (e) { lastErr = e; if (!/EPERM|EBUSY|ENOENT/i.test(String(e?.code || e))) break; sleepSync(150 * (i + 1)); }
+  }
+  try {
+    writeFileSync(INFLIGHT, readFileSync(tmp));
+    try { rmSync(tmp, { force: true }); } catch {}
+    emit({ stage: 'inflight_rename_fallback', ok: true, detail: `rename EPERM — direct write used (${String(lastErr).slice(0, 80)})` });
+  } catch (e2) {
+    emit({ stage: 'inflight_write_failed', ok: false, detail: String(e2).slice(0, 120) });
+  }
 };
 const clearInflight = () => { try { writeFileSync(INFLIGHT, ''); } catch {} };
 
