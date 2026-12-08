@@ -308,6 +308,14 @@ for (const corrupt of [
   assert.equal(created.length, 1);
 }
 
+// Platform/legacy rows can lack the redundant nested line_total. The ledger
+// must derive the same customer-visible amount from quantity × unit price
+// rather than misclassifying the invoice as corrupt.
+reset();
+assert.equal((await call({ billing_mode: "deposit", deposit_percent: 50 })).status, 200);
+delete invoices[0].line_items[1].line_total;
+assert.equal((await call({ billing_mode: "final" })).status, 200);
+
 for (const field of ["estimate_id", "work_order_id", "permit_fee_project_id", "permit_fee_section_id"]) {
   reset();
   permitLines["pli-a"][field] = "unrelated";
