@@ -5,7 +5,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { dirname, resolve } from 'node:path';
 
 // Backlog §16 #382: customerSync.syncEstimateToPipeline with stub entities —
-// create path, CAS update path (fieldHistoryAction save gateway + the
+// create path, CAS update path (system WorkOrder updateMany gateway + the
 // estimate sales_stage CAS stamp), and created-duplicate convergence.
 // NOTE: esbuild inlines the stub module into the bundle — per-test behavior is
 // driven through globalThis hooks, never by mutating a re-imported copy.
@@ -23,6 +23,7 @@ globalThis.__woFilterHook = null; // (query) => rows — overrides WorkOrder.fil
 globalThis.__woCreateHook = null; // (data) => row|throw — overrides WorkOrder.create per-case
 globalThis.__permitCreates = [];
 globalThis.__invokeCalls = [];
+globalThis.__woUpdateManyCalls = [];
 globalThis.__fieldHistoryError = null;
 globalThis.__estRow = null;       // the "stored" estimate row the sales_stage stamp lands on
 const matches = (row, q) => Object.entries(q || {}).every(([k, v]) => row?.[k] === v);
@@ -56,6 +57,15 @@ export const staffEntities = {
       const row = { ...d, id: 'wo-created-' + ((globalThis.__woRows || []).length + 1), created_date: '2026-02-01T00:00:00Z', updated_date: 'v-new' };
       globalThis.__woRows = [...(globalThis.__woRows || []), row];
       return row;
+    },
+    updateMany: async (q, patch) => {
+      globalThis.__woUpdateManyCalls.push({ query: q, update: patch });
+      const rows = (globalThis.__woRows || []).slice();
+      const index = rows.findIndex((r) => r.id === q?.id && (!q.updated_date || r.updated_date === q.updated_date));
+      if (index < 0) return { updated: 0 };
+      rows[index] = { ...rows[index], ...(patch?.$set || {}), updated_date: 'v-next-' + index };
+      globalThis.__woRows = rows;
+      return { updated: 1 };
     },
   },
   PermitLineItem: {
@@ -97,6 +107,7 @@ const reset = (est = null) => {
   globalThis.__woCreateHook = null;
   globalThis.__permitCreates = [];
   globalThis.__invokeCalls = [];
+  globalThis.__woUpdateManyCalls = [];
   globalThis.__fieldHistoryError = null;
   globalThis.__estRow = est;
 };
@@ -139,19 +150,19 @@ reset(estimate({ status: 'approved' }));
   assert.equal(wo.sales_status, 'won');
 }
 
-// ---------- CAS update path: existing linked WO -> fieldHistoryAction save. ----------
+// ---------- CAS update path: existing linked WO -> system updateMany save. ----------
 reset(estimate());
 {
   const existing = { id: 'wo-9', estimate_id: 'e1', title: 'Old Title', current_stage: 'estimating', sales_status: 'lead', updated_date: 'v9', created_date: '2026-01-01T00:00:00Z' };
   globalThis.__woRows = [existing];
   const wo = await syncEstimateToPipeline(estimate());
-  const saveCalls = globalThis.__invokeCalls.filter((c) => c.fn === 'fieldHistoryAction');
-  assert.equal(saveCalls.length, 1, 'existing row updated through the CAS save gateway');
-  assert.equal(saveCalls[0].body.entity_type, 'WorkOrder');
-  assert.equal(saveCalls[0].body.entity_id, 'wo-9');
-  assert.equal(saveCalls[0].body.expected_fields.title, 'Old Title', 'CAS baseline is the loaded title');
-  assert.equal(saveCalls[0].body.next_fields.title, 'Monument Sign', 'estimate project name wins');
-  assert.equal(saveCalls[0].body.next_fields.estimate_id, 'e1');
+  const saveCalls = globalThis.__woUpdateManyCalls;
+  assert.equal(saveCalls.length, 1, 'existing row updated through the system CAS gateway');
+  assert.equal(saveCalls[0].query.id, 'wo-9');
+  assert.equal(saveCalls[0].query.updated_date, 'v9', 'CAS anchors the loaded Work Order version');
+  assert.equal(saveCalls[0].update.$set.title, 'Monument Sign', 'estimate project name wins');
+  assert.equal(saveCalls[0].update.$set.estimate_id, 'e1');
+  assert.equal(globalThis.__invokeCalls.filter((c) => c.fn === 'fieldHistoryAction').length, 0, 'system sync does not use the operator field-history editor');
   assert.equal(wo.title, 'Monument Sign');
   assert.equal(globalThis.__permitCreates.length, 0, 'permit auto-seed only runs on create');
 }
@@ -162,8 +173,8 @@ reset(estimate());
   const existing = { id: 'wo-9', estimate_id: 'e1', estimate_amount: 500, current_stage: 'production', sales_status: 'quoted', updated_date: 'v9', created_date: '2026-01-01T00:00:00Z' };
   globalThis.__woRows = [existing];
   await syncEstimateToPipeline(estimate());
-  const call = globalThis.__invokeCalls.find((c) => c.fn === 'fieldHistoryAction');
-  assert.equal(call.body.next_fields.estimate_revision_required, true, 'amount drift flags re-review');
+  const call = globalThis.__woUpdateManyCalls[0];
+  assert.equal(call.update.$set.estimate_revision_required, true, 'amount drift flags re-review');
 }
 
 // ---------- CAS stamp conflict: a moved estimate leaves sales_stage alone. ----------
@@ -218,14 +229,14 @@ reset(estimate());
   assert.equal(delCall.body.expected_updated_date, 'v-new');
   assert.equal(delCall.body.estimate_id, 'e1');
   assert.equal(delCall.body.session_token, 'sess', 'session token forwarded to the delete guard');
-  const convergeSave = globalThis.__invokeCalls.filter((c) => c.fn === 'fieldHistoryAction').pop();
+  const convergeSave = globalThis.__woUpdateManyCalls[0];
   assert.ok(convergeSave, 'linkage fields converge onto the canonical row');
-  assert.equal(convergeSave.body.entity_id, 'wo-old');
-  assert.equal(convergeSave.body.next_fields.estimate_id, 'e1');
-  assert.equal(convergeSave.body.next_fields.in_pipeline, true);
+  assert.equal(convergeSave.query.id, 'wo-old');
+  assert.equal(convergeSave.update.$set.estimate_id, 'e1');
+  assert.equal(convergeSave.update.$set.in_pipeline, true);
   // Convergence writes only linkage fields — the canonical row's user-edited
   // title is never overwritten by estimate defaults.
-  assert.equal(convergeSave.body.next_fields.title, undefined, 'content fields not forced during convergence');
+  assert.equal(convergeSave.update.$set.title, undefined, 'content fields not forced during convergence');
 }
 
 rmSync(stub, { force: true });
