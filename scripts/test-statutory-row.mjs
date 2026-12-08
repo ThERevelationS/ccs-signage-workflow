@@ -33,6 +33,12 @@ ok('counties, non-Ohio, and unknown types are skipped', () => {
   assert.equal(resolveRowProvider({ ...loc('X', 'city', 'Test'), state: 'KY' }).reason, 'not_ohio');
 });
 
+ok('paper townships have no trustees and are skipped', () => {
+  const l = loc('Euclid Village Township (paper — no permitting authority)', 'township', 'Cuyahoga County', [rowOffice('Some ROW office')]);
+  assert.equal(resolveRowProvider(l).reason, 'paper_township');
+  assert.equal(planRowPatch(l, { now: NOW }).reason, 'paper_township');
+});
+
 ok('create patch verifies the statutory office and archives a junk ROW office', () => {
   const l = loc('Ross Township', 'township', 'Butler County', [
     rowOffice('Theft Prevention Tips Road Department'),

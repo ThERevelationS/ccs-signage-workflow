@@ -41,6 +41,9 @@ export function resolveRowProvider(loc) {
   const skip = (reason) => ({ status: 'skip', reason });
   if (!loc || String(loc.state || '').toUpperCase() !== 'OH') return skip('not_ohio');
   const type = typeOf(loc);
+  // Paper townships are nominal only — they have no trustees or government;
+  // their roads are the encompassing municipality's streets.
+  if (/paper|no permitting authority/i.test(String(loc.name || ''))) return skip('paper_township');
   if (type === 'township') {
     return {
       status: 'resolved', basis: 'statutory_township_roads', provider_kind: 'township',
