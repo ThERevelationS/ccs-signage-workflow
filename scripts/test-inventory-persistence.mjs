@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { buildSync } from 'esbuild';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { dirname, resolve } from 'node:path';
-import { writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 
 const here = dirname(fileURLToPath(import.meta.url));
 
@@ -11,7 +12,9 @@ globalThis.window = { location: { href: 'http://test.local' }, addEventListener(
 globalThis.document = { title: '', createElement: () => ({}), querySelector: () => null };
 globalThis.localStorage = globalThis.window.localStorage;
 
-const stub = resolve(here, '.tmp-inv-b44-stub.mjs');
+const scratch = mkdtempSync(resolve(tmpdir(), 'ccs-inventory-persistence-'));
+process.on('exit', () => rmSync(scratch, { recursive: true, force: true }));
+const stub = resolve(scratch, 'base44-stub.mjs');
 writeFileSync(stub, `
 export const base44 = { entities: new Proxy({}, { get: () => new Proxy({}, { get: () => async () => ({}) }) }), functions: { invoke: async () => ({}) }, auth: { me: async () => null } };
 export const staffEntities = base44.entities;
@@ -20,7 +23,7 @@ export const appParams = {};
 `);
 
 const bundle = (name, dir = 'masterInventory') => {
-  const out = resolve(here, `.tmp-${name}.mjs`);
+  const out = resolve(scratch, `${name}.mjs`);
   buildSync({ entryPoints: [resolve(here, `../src/components/${dir}/${name}.js`)], bundle: true, format: 'esm', outfile: out, logLevel: 'silent',
     alias: { '@/api/base44Client': stub, '@/lib/app-params': stub } });
   return pathToFileURL(out).href;
