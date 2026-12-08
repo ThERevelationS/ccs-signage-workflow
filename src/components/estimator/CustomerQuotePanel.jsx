@@ -10,6 +10,8 @@ import { computeEstimateProfitability, DEFAULT_MARGIN_FLOOR_PERCENT } from "./pr
 import { estimateQuoteExpiration, formatQuoteIssueDate, localDateStamp, resolveQuoteIssueMetadata } from "./quoteLifecycle";
 import { generateCustomerQuotePdf } from "./quotePdf";
 import { approveEstimateQuote, defaultQuoteEmailMessage, defaultQuoteEmailSubject, deliverEstimateQuote } from "./quoteDeliveryService";
+import { findUntrackedInitialDelivery, quoteDeliveryRecoveryPayload } from "./quoteDeliveryRecovery";
+import { listEstimateRevisions } from "./estimateRevisionService";
 import { quoteSendEventCompletion, quoteSendEventNotes } from "./quoteCrmLoop";
 import { createCrmEvent } from "@/components/crm/crmActivityPersistence";
 import { fbCall } from "@/components/files/fileBridgeClient";
@@ -131,6 +133,11 @@ export default function CustomerQuotePanel({
   const [emailSubject, setEmailSubject] = useState("");
   const [emailMessage, setEmailMessage] = useState("");
   const [currentVersionDelivered, setCurrentVersionDelivered] = useState(false);
+  const [deliveryRows, setDeliveryRows] = useState([]);
+  const [revisionRows, setRevisionRows] = useState([]);
+  const [deliveryAuditReloadKey, setDeliveryAuditReloadKey] = useState(0);
+  const [recoveringDeliveryId, setRecoveringDeliveryId] = useState("");
+  const [trackingRecoveryError, setTrackingRecoveryError] = useState("");
   const [applyingDefaults, setApplyingDefaults] = useState(false);
   const [quoteApprovalThreshold, setQuoteApprovalThreshold] = useState(DEFAULT_QUOTE_APPROVAL_THRESHOLD);
   const [marginFloorPct, setMarginFloorPct] = useState(DEFAULT_MARGIN_FLOOR_PERCENT);
@@ -140,23 +147,46 @@ export default function CustomerQuotePanel({
 
   useEffect(() => {
     let active = true;
-    if (!estimate?.id || quoteVersion <= 0 || issuingNewQuote) {
+    if (!estimate?.id) {
       setCurrentVersionDelivered(false);
+      setDeliveryRows([]);
+      setRevisionRows([]);
       return () => { active = false; };
     }
-    loadAllEntityRows({
-      entity: staffEntities.EstimateQuoteDelivery,
-      query: { estimate_id: estimate.id },
-      sort: "sent_at",
-      label: "Estimate quote deliveries",
-    })
-      .then((rows) => {
+    Promise.all([
+      loadAllEntityRows({
+        entity: staffEntities.EstimateQuoteDelivery,
+        query: { estimate_id: estimate.id },
+        sort: "sent_at",
+        label: "Estimate quote deliveries",
+      }),
+      listEstimateRevisions(estimate.id, { strict: true }),
+    ])
+      .then(([deliveries, revisions]) => {
         if (!active) return;
-        setCurrentVersionDelivered((rows || []).some((row) => Number(row.quote_version || 0) === quoteVersion));
+        const rows = (deliveries || []).slice().sort((a, b) => (Date.parse(b?.sent_at || b?.created_date || "") || 0) - (Date.parse(a?.sent_at || a?.created_date || "") || 0));
+        setDeliveryRows(rows);
+        setRevisionRows(revisions || []);
+        setCurrentVersionDelivered(rows.some((row) => Number(row.quote_version || 0) === quoteVersion));
       })
-      .catch(() => { if (active) setCurrentVersionDelivered(false); });
+      .catch(() => {
+        if (!active) return;
+        // Fail closed: without complete delivery and lifecycle evidence, an
+        // already-accepted initial send cannot be distinguished from a fresh quote.
+        setDeliveryRows([]);
+        setRevisionRows([]);
+        setCurrentVersionDelivered(false);
+      });
     return () => { active = false; };
-  }, [estimate?.id, quoteVersion, issuingNewQuote]);
+  }, [estimate?.id, quoteVersion, issuingNewQuote, persistedStatus, deliveryAuditReloadKey]);
+
+  const untrackedInitialDelivery = findUntrackedInitialDelivery({
+    deliveryRows,
+    revisionRows,
+    quoteVersion,
+    issuingNewQuote,
+  });
+  const sendRecoveryBusy = !!untrackedInitialDelivery && recoveringDeliveryId === untrackedInitialDelivery.id;
 
   // Load the internal quote-approval threshold and whether the signed-in user
   // may approve over-threshold quotes. The gate is enforced server-side; these
@@ -267,6 +297,37 @@ export default function CustomerQuotePanel({
     }
   };
 
+  const recoverTrackedDelivery = async (row = untrackedInitialDelivery) => {
+    if (!row?.id || recoveringDeliveryId) return;
+    setRecoveringDeliveryId(row.id);
+    setTrackingRecoveryError("");
+    try {
+      if (!String(sessionToken || "").trim()) {
+        throw new Error("Your sign-shop session is no longer available. Sign in again before finalizing quote tracking.");
+      }
+      if (typeof onQuoteDelivered !== "function") throw new Error("Quote tracking recovery is unavailable on this estimate.");
+      const trackingResult = await onQuoteDelivered({
+        ...quoteDeliveryRecoveryPayload(row),
+        recoveredDelivery: true,
+      });
+      setSendOpen(false);
+      setSendError("");
+      setDeliveryAuditReloadKey((value) => value + 1);
+      window.alert(trackingResult?.warning
+        ? `Quote tracking recovered without resending the email.
+
+${trackingResult.warning}`
+        : "Quote tracking recovered without resending the email.");
+    } catch (error) {
+      const message = error?.message || "Quote tracking could not be finalized.";
+      setTrackingRecoveryError(message);
+      setSendError(message);
+      setDeliveryAuditReloadKey((value) => value + 1);
+    } finally {
+      setRecoveringDeliveryId("");
+    }
+  };
+
   const set = (key, value) => onChange?.({ [key]: value });
 
   const openSendDialog = async () => {
@@ -312,6 +373,40 @@ export default function CustomerQuotePanel({
     try {
       if (!String(sessionToken || "").trim()) {
         throw new Error("Your sign-shop session is no longer available. Sign in again before emailing a customer quote.");
+      }
+      let preDeliveryEstimate = null;
+      if (issuingNewQuote) {
+        preDeliveryEstimate = await staffEntities.AllInOneEstimate.get(estimate.id).catch(() => null);
+        if (preDeliveryEstimate?.id !== estimate.id) {
+          throw new Error("This estimate could not be re-read before sending. No email was sent.");
+        }
+        if (!["draft", "calculated"].includes(String(preDeliveryEstimate.status || "draft"))) {
+          throw new Error("This estimate changed lifecycle status before sending. Reload it before emailing the customer quote. No email was sent.");
+        }
+        const serverQuoteVersion = Math.max(0, Math.floor(Number(preDeliveryEstimate.quote_version || 0)));
+        if (serverQuoteVersion !== quoteVersion) {
+          throw new Error("This estimate changed quote version before sending. Reload it before emailing the customer quote. No email was sent.");
+        }
+        const [existingDeliveries, existingRevisions] = await Promise.all([
+          loadAllEntityRows({
+            entity: staffEntities.EstimateQuoteDelivery,
+            query: { estimate_id: estimate.id },
+            sort: "sent_at",
+            label: "Estimate quote deliveries",
+          }),
+          listEstimateRevisions(estimate.id, { strict: true }),
+        ]);
+        const alreadyAcceptedDelivery = findUntrackedInitialDelivery({
+          deliveryRows: existingDeliveries || [],
+          revisionRows: existingRevisions || [],
+          quoteVersion: serverQuoteVersion,
+          issuingNewQuote: true,
+        });
+        setDeliveryRows((existingDeliveries || []).slice().sort((a, b) => (Date.parse(b?.sent_at || b?.created_date || "") || 0) - (Date.parse(a?.sent_at || a?.created_date || "") || 0)));
+        setRevisionRows(existingRevisions || []);
+        if (alreadyAcceptedDelivery) {
+          throw new Error(`Gmail already accepted Quote Version ${alreadyAcceptedDelivery.quote_version} for this estimate, but tracking was not finalized. Use Finalize tracking instead — no customer email will be resent.`);
+        }
       }
       const issueMetadata = issuingNewQuote
         ? resolveQuoteIssueMetadata({
@@ -428,6 +523,7 @@ export default function CustomerQuotePanel({
             sentAt: deliveryResult.sentAt,
             deliveryId: deliveryResult.deliveryId,
             archive: deliveryResult.archive,
+            preDeliveryEstimate,
           })
         : {};
       const evidenceResult = !issuingNewQuote
@@ -445,7 +541,8 @@ export default function CustomerQuotePanel({
       window.alert(warnings.length ? `Quote emailed successfully.\n\n${warnings.join("\n")}` : "Quote emailed successfully.");
     } catch (error) {
       const detail = error?.message || "Quote could not be emailed.";
-      setSendError(emailWasSent ? `The email was sent, but estimate tracking could not be finalized: ${detail}` : detail);
+      if (emailWasSent) setDeliveryAuditReloadKey((value) => value + 1);
+      setSendError(emailWasSent ? `The email was sent, but estimate tracking could not be finalized: ${detail} Use Finalize tracking; do not press Send Quote again.` : detail);
     } finally {
       sendingRef.current = false;
       setSending(false);
@@ -486,13 +583,23 @@ export default function CustomerQuotePanel({
           )}
           <Button
             type="button"
-            onClick={() => openSendDialog().catch((e) => setSendError(e?.message || "Could not open the send dialog."))}
-            disabled={!canEmailQuote || sending || sendNeedsApproval}
-            title={sendNeedsApproval ? `Over ${approvalThresholdLabel} — manager approval required` : revisionInProgress ? "Save the open revision before emailing the customer quote." : persistedStatus === "cancelled" ? "Cancelled estimates cannot be emailed." : !issuingNewQuote && quoteVersion === 0 ? "This protected estimate has no issued customer quote version to send." : issuingNewQuote ? "Email this quote as the next issued customer version." : currentVersionDelivered ? "Email the currently issued quote version again." : "Email the currently issued quote version for the first time."}
+            onClick={() => untrackedInitialDelivery
+              ? recoverTrackedDelivery(untrackedInitialDelivery)
+              : openSendDialog().catch((e) => setSendError(e?.message || "Could not open the send dialog."))}
+            disabled={untrackedInitialDelivery
+              ? (sendRecoveryBusy || revisionInProgress || readOnly)
+              : (!canEmailQuote || sending || sendNeedsApproval)}
+            title={untrackedInitialDelivery
+              ? "Gmail already accepted this quote email. Finalize estimate tracking without sending another email."
+              : sendNeedsApproval ? `Over ${approvalThresholdLabel} — manager approval required` : revisionInProgress ? "Save the open revision before emailing the customer quote." : persistedStatus === "cancelled" ? "Cancelled estimates cannot be emailed." : !issuingNewQuote && quoteVersion === 0 ? "This protected estimate has no issued customer quote version to send." : issuingNewQuote ? "Email this quote as the next issued customer version." : currentVersionDelivered ? "Email the currently issued quote version again." : "Email the currently issued quote version for the first time."}
             className="h-[31px] text-[11px] bg-gray-800 hover:bg-gray-900 text-white"
           >
-            <Mail className="w-3.5 h-3.5 mr-1.5" aria-hidden="true" />
-            {revisionInProgress ? "Save Revision Before Sending" : emailActionLabel}
+            {untrackedInitialDelivery
+              ? <RefreshCw className={`w-3.5 h-3.5 mr-1.5 ${sendRecoveryBusy ? "animate-spin" : ""}`} aria-hidden="true" />
+              : <Mail className="w-3.5 h-3.5 mr-1.5" aria-hidden="true" />}
+            {untrackedInitialDelivery
+              ? (sendRecoveryBusy ? "Finalizing…" : "Finalize Tracking")
+              : revisionInProgress ? "Save Revision Before Sending" : emailActionLabel}
           </Button>
           <Button type="button" variant="outline" onClick={previewPdf} disabled={revisionInProgress || previewBusy} title={revisionInProgress ? "Save the open revision before previewing the customer quote PDF." : "Generate and preview the customer quote PDF in a new tab before downloading or emailing."} className="h-[31px] text-[11px]">{previewBusy ? <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" aria-hidden="true" /> : <FileText className="w-3.5 h-3.5 mr-1.5" aria-hidden="true" />} {previewBusy ? "Generating…" : revisionInProgress ? "Save Revision Before Preview" : "Preview PDF"}</Button>
           <Button type="button" variant="outline" onClick={printQuote} disabled={revisionInProgress} title={revisionInProgress ? "Save the open revision before printing the customer quote." : "Print Quote"} className="h-[31px] text-[11px]"><Printer className="w-3.5 h-3.5 mr-1.5" aria-hidden="true" /> {revisionInProgress ? "Save Revision Before Printing" : "Print Quote"}</Button>
@@ -504,6 +611,20 @@ export default function CustomerQuotePanel({
         <div className="no-print px-4 py-2 border-b border-emerald-200 bg-emerald-50 text-[10px] text-emerald-800 flex items-center gap-2">
           <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
           <span>Manager approval recorded{quoteApproval.approved_by_email ? ` by ${quoteApproval.approved_by_email}` : ""}{approvalWhenLabel ? ` on ${approvalWhenLabel}` : ""}{Number(quoteApproval.threshold_at_approval) > 0 ? ` (threshold ${fmt(quoteApproval.threshold_at_approval, true)})` : ""}.</span>
+        </div>
+      )}
+
+      {untrackedInitialDelivery && (
+        <div className="no-print px-4 py-3 border-b border-amber-200 bg-amber-50 text-[10px] text-amber-900 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <div className="font-bold">Quote email accepted — tracking incomplete.</div>
+            <div className="mt-0.5">Gmail accepted Quote Version {untrackedInitialDelivery.quote_version} for {untrackedInitialDelivery.recipient_email} at {new Date(untrackedInitialDelivery.sent_at).toLocaleString()}. Finalize the estimate without sending another email.</div>
+            {trackingRecoveryError && <div className="mt-1 font-semibold text-red-700">{trackingRecoveryError}</div>}
+          </div>
+          <Button type="button" variant="outline" onClick={() => recoverTrackedDelivery(untrackedInitialDelivery)} disabled={sendRecoveryBusy || revisionInProgress || readOnly} className="h-[30px] text-[11px] border-amber-300 bg-white">
+            {sendRecoveryBusy ? <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" aria-hidden="true" /> : <RefreshCw className="w-3.5 h-3.5 mr-1.5" aria-hidden="true" />}
+            {sendRecoveryBusy ? "Finalizing…" : "Finalize without resending"}
+          </Button>
         </div>
       )}
 
@@ -683,7 +804,16 @@ export default function CustomerQuotePanel({
                 <strong>Minimum quote floor:</strong> {fmt(minQuoteFloor, true)}{belowMinQuote ? ` — this quote (${fmt(quoteTotalNow)}) is below the floor` : ""}
               </div>
             )}
-            {sendError && <div className="rounded border border-red-200 bg-red-50 px-3 py-2 text-[10px] text-red-700">{sendError}</div>}
+            {sendError && (
+              <div className="rounded border border-red-200 bg-red-50 px-3 py-2 text-[10px] text-red-700">
+                <div>{sendError}</div>
+                {untrackedInitialDelivery && (
+                  <button type="button" onClick={() => recoverTrackedDelivery(untrackedInitialDelivery)} disabled={sendRecoveryBusy} className="mt-2 h-[28px] px-3 rounded border border-amber-300 bg-amber-100 font-bold text-amber-900 disabled:opacity-50">
+                    {sendRecoveryBusy ? "Finalizing…" : "Finalize tracking without resending"}
+                  </button>
+                )}
+              </div>
+            )}
             <div className="flex justify-end gap-2 pt-1">
               <button type="button" disabled={sending} onClick={() => setSendOpen(false)} className="h-[32px] px-4 rounded border border-gray-300 bg-white text-[11px] font-semibold text-gray-600 disabled:opacity-50">Cancel</button>
               <button type="button" disabled={sending || !recipientEmail.trim() || !emailSubject.trim() || !emailMessage.trim()} onClick={sendQuote} className="h-[32px] px-4 rounded border border-lime-400 bg-lime-200 text-[11px] font-bold text-gray-900 hover:bg-lime-300 disabled:opacity-50 inline-flex items-center gap-1.5">
