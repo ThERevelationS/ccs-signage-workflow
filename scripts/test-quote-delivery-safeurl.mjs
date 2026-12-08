@@ -143,5 +143,5 @@ for (const [label, input, expected] of [
 rmSync(stubFile, { force: true });
 rmSync(outDelivery, { force: true });
 rmSync(outAudit, { force: true });
-console.log('PASS quote delivery safeUrl sanitizers (10 cases)');
+console.log('PASS quote delivery safeUrl sanitizers and issuance-version contract (14 cases)');
 process.exit(0);
