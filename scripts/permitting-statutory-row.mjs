@@ -149,7 +149,7 @@ async function applyPlan(limit = 0) {
       enqueue({ entity: 'PermitLocality', op: 'update', id: live.id, data: plan.data, mirror: 'localities', note: `${live.name}, ${live.state} — statutory right-of-way`, priority: 2 });
       fs.appendFileSync(PROMOTIONS_LOG, JSON.stringify({
         at: Date.now(), locality_id: live.id, jurisdiction: `${live.name}, ${live.state}`,
-        office_id: plan.promoted_office.id, office: plan.promoted_office.name, roles: ['right_of_way'], timing: [], via: STATUTORY_ROW_VERIFIER,
+        office_id: plan.promoted_office.id, office: plan.promoted_office.name, roles: ['right_of_way'], timing: [], via: plan.promoted_office.authority_verified_by || STATUTORY_ROW_VERIFIER,
       }) + '\n');
       for (const t of plan.tombstoned || []) {
         fs.appendFileSync(CASCADE_LOG, JSON.stringify({

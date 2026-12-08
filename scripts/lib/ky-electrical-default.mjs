@@ -23,7 +23,11 @@ const clean = (s) => String(s || '').trim();
 const normName = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
 const officeKey = (o) => o?.id || o?.name;
 const hasRole = (o, role) => (o?.authority_roles || []).includes(role);
-const hasNA = (o, role) => Object.prototype.hasOwnProperty.call(o?.not_applicable_roles || {}, role);
+// Only a true not_applicable verdict blocks re-resolution — a covered_elsewhere
+// tombstone is just role cleanup pointing at the covering office, and must not
+// prevent re-verifying that office if it was later demoted.
+const hasNA = (o, role) => o?.not_applicable_roles?.[role]?.verdict === 'not_applicable'
+  || (Object.prototype.hasOwnProperty.call(o?.not_applicable_roles || {}, role) && !o.not_applicable_roles[role]?.covering_office && o.not_applicable_roles[role]?.verdict !== 'covered_elsewhere');
 // A local certified electrical inspector/inspection office. State-level
 // references (the fallback itself) are not local evidence.
 const LOCAL_ELECTRICAL_RE = /electrical inspect/i;
