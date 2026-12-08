@@ -3,6 +3,11 @@ import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
 import { transformSync } from "esbuild";
 
+const pagingModule = { exports: {} };
+runInNewContext(transformSync(readFileSync("base44/shared/pagedEntityRows.ts", "utf8"), {
+  loader: "ts", format: "cjs",
+}).code, { module: pagingModule });
+
 const source = transformSync(readFileSync("base44/functions/invoicingAction/entry.ts", "utf8"), {
   loader: "ts", format: "cjs",
 }).code;
@@ -41,8 +46,8 @@ const reset = () => {
 reset();
 
 const invoiceEntity = {
-  filter: async (query) => invoices.filter((inv) =>
-    Object.entries(query).every(([key, value]) => inv[key] === value)),
+  filter: async (query, _sort, limit, skip = 0) => invoices.filter((inv) =>
+    Object.entries(query).every(([key, value]) => inv[key] === value)).slice(skip, limit == null ? undefined : skip + limit),
   create: async (data) => {
     const row = structuredClone(data);
     row.id = `inv-${++invoiceSeq}`;
@@ -78,7 +83,7 @@ runInNewContext(source, {
       expectedFoundationFields: () => ({}),
       replaceFoundationFieldsIfUnchanged: async () => ({}),
     };
-    if (name.endsWith("pagedEntityRows.ts")) return { loadAllEntityRows: async () => [] };
+    if (name.endsWith("pagedEntityRows.ts")) return pagingModule.exports;
     if (name.endsWith("creditMemoModel.ts")) return { creditMemoLedgerRow: () => ({}), creditBalanceCents: () => 0, creditMemoNotificationDraft: () => ({}) };
     if (name.endsWith("contactRolesModel.ts")) return { contactMailable: () => false, resolveBillingContact: () => null };
     if (name.endsWith("templateRender.ts")) return { renderTemplate: (x) => x };
@@ -144,6 +149,16 @@ for (const billing_mode of ["full", "permit_fees", "deposit"]) {
   assert.equal((await call(request)).status, 409);
   assert.equal(created.length, 1);
 }
+
+// An older non-void invoice still counts when the first page is all voids.
+reset();
+for (let i = 0; i < 500; i++) {
+  invoices.push({ id: "void-" + i, estimate_id: "est", status: "void", total: 1000 });
+}
+invoices.push({ id: "older", estimate_id: "est", status: "sent", quote_billed_amount: 250 });
+assert.equal((await call({ billing_mode: "full" })).status, 409);
+const afterOlderInvoice = await (await call({ billing_mode: "final" })).json();
+assert.equal(afterOlderInvoice.invoice.quote_billed_amount, 750);
 
 // Legacy invoices may carry null or blank instead of an omitted amount.
 for (const legacyAmount of [undefined, null, "", " "]) {
