@@ -1,8 +1,15 @@
-import { ESTIMATOR_MODULES as SHARED_MODULES } from "../../../base44/shared/estimatorModules.js";
+import { ESTIMATOR_MODULES as SHARED_MODULES, PERMITTING_MODULE as SHARED_PERMITTING_MODULE } from "../../../base44/shared/estimatorModules.js";
 
 export const ESTIMATOR_MODULES = SHARED_MODULES.map(({ key, label, projectEntity, builderPath }) => ({
   key, label, entity: projectEntity, page: builderPath.slice(1),
 }));
+
+export const PERMITTING_MODULE = {
+  key: SHARED_PERMITTING_MODULE.key,
+  label: SHARED_PERMITTING_MODULE.label,
+  entity: SHARED_PERMITTING_MODULE.projectEntity,
+  page: SHARED_PERMITTING_MODULE.builderPath.slice(1),
+};
 
 // Field on the sub-estimate record holding its grand total. Foundation projects
 // keep their totals split across several fields, so their snapshot is written by
