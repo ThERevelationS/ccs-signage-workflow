@@ -6,8 +6,7 @@ import { ensureEstimateLifecycleRevision } from "./estimateRevisionService";
 import { getPendingEstimatePriceAcceptance } from "./estimateMutationGuard";
 import { localDateStamp } from "./quoteLifecycle";
 import { loadAllEntityRows } from "./loadAllEntityRows";
-import { convergeCreatedEstimateWorkOrder, loadAllCustomers, resolveCustomerForEstimate } from "./customerSync";
-import { replaceWorkOrderFieldsIfUnchanged } from "@/components/workflow/workOrderPersistence";
+import { convergeCreatedEstimateWorkOrder, loadAllCustomers, resolveCustomerForEstimate, replaceSystemWorkOrderFieldsIfUnchanged } from "./customerSync";
 import { createEstimateLinkedWorkOrderWithRecovery, expectedWorkOrderFields } from "./workOrderSyncPersistence";
 import { expectedEstimateFields, replaceEstimateFieldsIfUnchanged } from "./estimatePersistence";
 import { staffEntities } from "@/components/staff/staffEntities";
@@ -417,7 +416,7 @@ export async function commitEstimateConversion({
 
   let workOrder;
   if (existing?.id) {
-    workOrder = await replaceWorkOrderFieldsIfUnchanged({
+    workOrder = await replaceSystemWorkOrderFieldsIfUnchanged({
       workOrderId: existing.id,
       expectedFields: expectedWorkOrderFields(existing, workOrderFields),
       nextFields: workOrderFields,
