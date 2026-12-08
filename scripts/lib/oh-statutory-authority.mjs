@@ -19,6 +19,10 @@ export const ORC_ROW_MUNICIPAL_QUOTE = 'ORC 723.01: "the legislative authority o
 export const KRS_ROW_MUNICIPAL_URL = 'https://law.justia.com/codes/kentucky/2024/chapter-178/section-178-010/';
 export const KRS_ROW_MUNICIPAL_QUOTE = 'KRS 178.010(2): "Nothing in this chapter shall be construed to take from the jurisdiction or control of the legislative body of any incorporated city any road, bridge, landing or wharf, or any other thing exclusively under the jurisdiction or control of the city." (City streets are under the exclusive control of the city — City of Pioneer Village v. Bullitt County, 104 S.W.3d 757 (Ky. 2003).)';
 export const KY_ROW_VERIFIER = 'ky-statutory-row';
+export const ORC_ROW_COUNTY_URL = 'https://codes.ohio.gov/ohio-revised-code/section-5543.01';
+export const ORC_ROW_COUNTY_QUOTE = 'ORC 5543.01(A)(1): the county engineer has general charge of "Construction, reconstruction, improvement, maintenance, and repair of all bridges and highways within the engineer\'s county, under the jurisdiction of the board of county commissioners".';
+export const KRS_ROW_COUNTY_URL = 'https://law.justia.com/codes/kentucky/2024/chapter-178/section-178-010/';
+export const KRS_ROW_COUNTY_QUOTE = 'KRS 178.010(1)(b): "County roads are public roads which have been formally accepted by the fiscal court of the county as a part of the county road system" — the fiscal court holds jurisdiction over county roads (City of Pioneer Village v. Bullitt County, 104 S.W.3d 757 (Ky. 2003)).';
 
 export const isStatutoryVerified = (office) => office?.authority_verified_by === STATUTORY_ROW_VERIFIER || office?.verified_by === STATUTORY_ROW_VERIFIER;
 
@@ -58,7 +62,15 @@ export function resolveRowProvider(loc) {
         quote: KRS_ROW_MUNICIPAL_QUOTE, source_url: KRS_ROW_MUNICIPAL_URL, verifier: KY_ROW_VERIFIER,
       };
     }
-    return skip(type === 'county' ? 'county_uses_fiscal_court_path' : 'unknown_jurisdiction_type');
+    if (type === 'county') {
+      const cname = clean(loc.name).replace(/\s+county\s*$/i, '');
+      return {
+        status: 'resolved', basis: 'statutory_county_roads_ky', provider_kind: 'county',
+        provider_name: `${cname} County Fiscal Court — Road Department`, provider_type: 'government',
+        quote: KRS_ROW_COUNTY_QUOTE, source_url: KRS_ROW_COUNTY_URL, verifier: KY_ROW_VERIFIER,
+      };
+    }
+    return skip('unknown_jurisdiction_type');
   }
   if (type === 'township') {
     return {
@@ -74,7 +86,15 @@ export function resolveRowProvider(loc) {
       quote: ORC_ROW_MUNICIPAL_QUOTE, source_url: ORC_ROW_MUNICIPAL_URL, verifier: STATUTORY_ROW_VERIFIER,
     };
   }
-  return skip(type === 'county' ? 'county_uses_engineer_path' : 'unknown_jurisdiction_type');
+  if (type === 'county') {
+    const cname = clean(loc.name).replace(/\s+county\s*$/i, '');
+    return {
+      status: 'resolved', basis: 'statutory_county_roads', provider_kind: 'county',
+      provider_name: `${cname} County Engineer`, provider_type: 'government',
+      quote: ORC_ROW_COUNTY_QUOTE, source_url: ORC_ROW_COUNTY_URL, verifier: STATUTORY_ROW_VERIFIER,
+    };
+  }
+  return skip('unknown_jurisdiction_type');
 }
 
 function rowVerificationFields(loc, resolution, now) {

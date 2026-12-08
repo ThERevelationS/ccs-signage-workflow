@@ -93,6 +93,22 @@ export function planKyBuildingPatch(loc, sheets, { now = new Date().toISOString(
     sourceUrl = `https://dhbc.ky.gov/Documents/${encodeURIComponent(cname)}%20County.pdf`;
     notes = `county_building_program (county provider): ${quote} Source: ${sourceUrl}.`;
     contact = info;
+  } else if (cls === 'county_program_explicit' && !countyRow) {
+    // City rows are covered only where the sheet explicitly names them in the
+    // county program's include-list (e.g. "Includes cities of Florence, Union").
+    const inc = sheet.lb.match(/includ\w*\s+(?:the\s+)?(?:cities|city)\s+of[:\s]+([^)&]+)/i)
+      || sheet.lb.match(/cities of[:\s]+([^)&]+)/i);
+    if (!inc) return skip('city_not_in_include_list');
+    const cityNames = inc[1].replace(/\band\b/gi, ',').split(',').map((x) => x.trim().toLowerCase().replace(/\s+city$/i, '')).filter((x) => x.length > 2);
+    const rowName = clean(loc.name).replace(/^(city of|village of)\s+/i, '').replace(/\s+(city|village)$/i, '').trim().toLowerCase();
+    if (!cityNames.some((cn) => rowName === cn || rowName.startsWith(`${cn} `))) return skip('city_not_in_include_list');
+    const info = parseInspectorContact(sheet.lb);
+    const cname = clean(loc.county_name).replace(/\s*\/.*$/, '').replace(/\s+County$/i, '');
+    providerName = `${cname} County Building Inspector`;
+    quote = `Kentucky DHBC ${cname} County inspector sheet: "Local Building Inspector: ${info.body.slice(0, 180)}" — the sheet explicitly includes ${loc.name} in the county program.`;
+    sourceUrl = `https://dhbc.ky.gov/Documents/${encodeURIComponent(cname)}%20County.pdf`;
+    notes = `county_building_program (county provider, city explicitly included): ${quote} Source: ${sourceUrl}.`;
+    contact = info;
   } else if (cls === 'city_only' || cls === 'city_only?') {
     // A named city has the only program; every other row falls to the state.
     const info = parseInspectorContact(sheet.lb);

@@ -27,8 +27,12 @@ ok('villages and cities resolve to the municipal street authority with ORC 723.0
   assert.equal(c.source_url, ORC_ROW_MUNICIPAL_URL);
 });
 
-ok('counties, non-Ohio, and unknown types are skipped', () => {
-  assert.equal(resolveRowProvider(loc('Stark County', 'county', 'Stark County')).reason, 'county_uses_engineer_path');
+ok('counties resolve to county road authority; non-OH/KY and unknown types skip', () => {
+  const oh = resolveRowProvider(loc('Stark County', 'county', 'Stark County'));
+  assert.equal(oh.provider_name, 'Stark County Engineer');
+  assert.match(oh.quote, /5543\.01/);
+  const ky = resolveRowProvider({ ...loc('Boone County', 'county', 'Boone County'), state: 'KY' });
+  assert.equal(ky.provider_name, 'Boone County Fiscal Court — Road Department');
   assert.equal(resolveRowProvider(loc('Mystery', null, 'Test County')).reason, 'unknown_jurisdiction_type');
   assert.equal(resolveRowProvider({ ...loc('X', 'city', 'Test'), state: 'IN' }).reason, 'unsupported_state');
 });
@@ -39,7 +43,6 @@ ok('Kentucky cities resolve to municipal street authority under KRS 178.010(2)',
   assert.equal(c.provider_name, 'City of River Bluff — Streets & Right-of-Way');
   assert.match(c.quote, /KRS 178\.010\(2\)/);
   assert.equal(c.verifier, 'ky-statutory-row');
-  assert.equal(resolveRowProvider({ ...loc('Boone County', 'county', 'Boone County'), state: 'KY' }).reason, 'county_uses_fiscal_court_path');
   const plan = planRowPatch({ ...loc('River Bluff', 'city', 'Jefferson County', [rowOffice('River Bluff ROW office')]), state: 'KY' }, { now: NOW });
   assert.equal(plan.action, 'create');
   assert.equal(plan.promoted_office.authority_verified_by, 'ky-statutory-row');
