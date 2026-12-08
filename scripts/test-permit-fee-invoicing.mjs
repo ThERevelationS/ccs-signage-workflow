@@ -41,7 +41,8 @@ const reset = () => {
 reset();
 
 const invoiceEntity = {
-  filter: async (query) => invoices.filter((inv) => inv.estimate_id === query.estimate_id),
+  filter: async (query) => invoices.filter((inv) =>
+    Object.entries(query).every(([key, value]) => inv[key] === value)),
   create: async (data) => {
     const row = structuredClone(data);
     row.id = `inv-${++invoiceSeq}`;
@@ -120,6 +121,28 @@ const call = (patch, action = "create_from_estimate") => handler(new Request("ht
   const res2 = await call({ billing_mode: "permit_fees" });
   assert.equal(res2.status, 409);
   assert.match((await res2.json()).error, /No uninvoiced permit fees/);
+}
+
+// A lost response must recover the saved invoice before it affects billing math.
+for (const billing_mode of ["full", "permit_fees", "deposit"]) {
+  reset();
+  const request = { billing_mode, deposit_percent: 50, creation_request_key: "original-request" };
+  const first = await (await call(request)).json();
+  assert.equal(first.success, true);
+  permitLines["pli-a"].jurisdiction_fee_amount = 999;
+  const recovered = await (await call(request)).json();
+  assert.equal(recovered.replayed, true);
+  assert.deepEqual(recovered.invoice, first.invoice);
+  assert.deepEqual(recovered.billing, first.billing);
+  assert.deepEqual(recovered.permit_fees, first.permit_fees);
+  assert.equal(created.length, 1);
+  assert.equal((await call({ ...request, billing_mode: "final" })).status, 409);
+  invoices[0].estimate_id = "unrelated-estimate";
+  assert.equal((await call(request)).status, 409);
+  invoices[0].estimate_id = "est";
+  invoices[0].status = "void";
+  assert.equal((await call(request)).status, 409);
+  assert.equal(created.length, 1);
 }
 
 // --- deposit then final: quote ledger math ------------------------------------
