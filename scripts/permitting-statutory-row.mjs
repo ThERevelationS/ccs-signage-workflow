@@ -111,7 +111,7 @@ async function applyZoningPlan(noZoningKeys, limit = 0) {
       for (const t of plan.tombstoned || []) {
         fs.appendFileSync(CASCADE_LOG, JSON.stringify({
           at: Date.now(), locality_id: live.id, jurisdiction: `${live.name}, ${live.state}`,
-          office_id: t.office_id, office: t.office, roles: ['zoning'], covering_office: null,
+          office_id: t.office_id, office: t.office, roles: t.roles || ['zoning'], covering_office: null,
           source_url: ZONING_MAP_URL, cascade_tier: 'oh_zoning_map_na', evidence: [plan.evidence_quote], archived: !!t.archived,
         }) + '\n');
         recordState(live, { id: t.office_id, name: t.office }, 'not_applicable', ['not_applicable']);

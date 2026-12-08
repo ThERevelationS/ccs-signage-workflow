@@ -195,6 +195,12 @@ export function noZoningTownshipKeys(extraction) {
  * Tombstones zoning as not_applicable on every unverified office of an
  * unzoned township. No provider is created — no zoning authority exists.
  */
+// In an unzoned township, sign permits and local historic/design review share
+// the same fate as zoning: those authorities only exist through an adopted
+// zoning resolution (or a local preservation ordinance no unzoned township
+// has). All three are tombstoned not_applicable together.
+const UNZONED_NA_ROLES = ['zoning', 'sign_permit', 'historic_review'];
+
 export function planZoningNaPatch(loc, noZoningKeys, { now = new Date().toISOString() } = {}) {
   const skip = (reason, extra = {}) => ({ action: 'skip', reason, data: null, tombstoned: [], ...extra });
   if (!loc || String(loc.state || '').toUpperCase() !== 'OH') return skip('not_ohio');
@@ -203,10 +209,17 @@ export function planZoningNaPatch(loc, noZoningKeys, { now = new Date().toISOStr
   if (type !== 'township') return skip('not_township');
   if (!noZoningKeys.has(`${normTwp(loc.name)}|${normCounty(loc.county_name)}`)) return skip('not_in_no_zoning_set');
   const offices = [...(loc.offices || [])];
-  if (offices.some((o) => o.authority_verification_status === 'staff_verified' && hasRole(o, 'zoning'))) return skip('already_verified');
-  if (offices.some((o) => hasNA(o, 'zoning'))) return skip('already_resolved');
-  const targets = offices.filter((o) => o.authority_verification_status !== 'staff_verified' && hasRole(o, 'zoning'));
-  if (!targets.length) return skip('nothing_to_do');
+  const all = [...offices, ...(loc.archived_offices || [])];
+  const targetRoles = UNZONED_NA_ROLES.filter((role) =>
+    offices.some((o) => o.authority_verification_status !== 'staff_verified' && hasRole(o, role))
+    && !offices.some((o) => o.authority_verification_status === 'staff_verified' && hasRole(o, role))
+    && !all.some((o) => hasNA(o, role)));
+  if (!targetRoles.length) {
+    if (offices.some((o) => o.authority_verification_status === 'staff_verified' && hasRole(o, 'zoning'))) return skip('already_verified');
+    if (all.some((o) => hasNA(o, 'zoning'))) return skip('already_resolved');
+    return skip('nothing_to_do');
+  }
+  const targets = offices.filter((o) => o.authority_verification_status !== 'staff_verified' && o.authority_roles.some((r) => targetRoles.includes(r)));
 
   const quote = `Ohio Township Association / OSU Extension "Township Zoning in Ohio" map (2024): ${clean(loc.name)} (${clean(loc.county_name)}) is classified "No Zoning". Under ORC 519, township zoning applies only where the township has adopted a zoning resolution.`;
   let workingLive = { ...loc, offices: offices.map((o) => ({ ...o })), archived_offices: (loc.archived_offices || []).map((o) => ({ ...o })), office_change_log: [...(loc.office_change_log || [])] };
@@ -214,9 +227,11 @@ export function planZoningNaPatch(loc, noZoningKeys, { now = new Date().toISOStr
   for (const o of targets) {
     const id = officeKey(o);
     if (!(workingLive.offices || []).some((x) => officeKey(x) === id)) continue;
+    const roles = (o.authority_roles || []).filter((r) => targetRoles.includes(r));
+    if (!roles.length) continue;
     const verdict = {
-      verdict: 'not_applicable', confidence: 0.95, roles_resolved: ['zoning'],
-      reason: `${loc.name} is an unzoned township on the 2024 OTA/OSU zoning map; no township zoning resolution exists to administer.`,
+      verdict: 'not_applicable', confidence: 0.95, roles_resolved: roles,
+      reason: `${loc.name} is an unzoned township on the 2024 OTA/OSU zoning map; no township zoning resolution (or preservation ordinance) exists to administer.`,
       evidence_quotes: [quote], covering_source_url: ZONING_MAP_URL, cascade_tier: 'oh_zoning_map_na',
     };
     const patch = buildResolutionPatch(workingLive, id, verdict, { by: ZONING_MAP_VERIFIER });
@@ -225,11 +240,11 @@ export function planZoningNaPatch(loc, noZoningKeys, { now = new Date().toISOStr
     workingLive = { ...workingLive, ...patch.data };
     const after = (patch.data.offices || []).find((x) => officeKey(x) === id);
     const arch = !after ? (patch.data.archived_offices || []).find((x) => officeKey(x) === id) : null;
-    tombstoned.push({ office: o.name, office_id: o.id || null, roles: ['zoning'], archived: !!arch });
+    tombstoned.push({ office: o.name, office_id: o.id || null, roles, archived: !!arch });
   }
 
   const verifiedCount = (workingLive.offices || []).filter((o) => o.authority_verification_status === 'staff_verified').length;
-  const summary = `${ZONING_MAP_VERIFIER}: zoning not_applicable (unzoned township per OTA/OSU 2024 map) on ${tombstoned.length} office(s)`;
+  const summary = `${ZONING_MAP_VERIFIER}: ${targetRoles.join('+')} not_applicable (unzoned township per OTA/OSU 2024 map) on ${tombstoned.length} office(s)`;
   const office_change_log = [...(workingLive.office_change_log || []), { at: now, summary, office_count: (workingLive.offices || []).length, verified_count: verifiedCount }].slice(-20);
   const data = { offices: workingLive.offices || [], archived_offices: workingLive.archived_offices || [], office_change_log };
   return { action: 'resolve', reason: 'resolve', data, tombstoned, evidence_url: ZONING_MAP_URL, evidence_quote: quote };
