@@ -316,6 +316,18 @@ assert.equal((await call({ billing_mode: "deposit", deposit_percent: 50 })).stat
 delete invoices[0].line_items[1].line_total;
 assert.equal((await call({ billing_mode: "final" })).status, 200);
 
+// The replay receipt uses the same fallback: a persisted row without
+// line_total still reports the permit-fee amount it actually billed.
+reset();
+const replayRequest = { billing_mode: "permit_fees", creation_request_key: "line-total-replay" };
+const original = await (await call(replayRequest)).json();
+assert.equal(original.permit_fees.total, 450);
+for (const line of invoices[0].line_items) delete line.line_total;
+const recovered = await (await call(replayRequest)).json();
+assert.equal(recovered.replayed, true);
+assert.equal(recovered.invoice.id, original.invoice.id);
+assert.equal(recovered.permit_fees.total, 450);
+
 for (const field of ["estimate_id", "work_order_id", "permit_fee_project_id", "permit_fee_section_id"]) {
   reset();
   permitLines["pli-a"][field] = "unrelated";
