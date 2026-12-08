@@ -144,7 +144,7 @@ Deno.serve(async (req: Request) => {
         project = claimed;
       }
 
-      const sections = project.fee_sections ?? [];
+      let sections = project.fee_sections ?? [];
       if (!Array.isArray(sections)) return fail(409, "Permit sections could not be verified.");
       const active = sections.filter((section: any) => section?.status !== "removed");
       if (active.some((section: any) => !id(section?.id) || !id(section.locality_id) || !id(section.locality_office_id)) ||
@@ -169,8 +169,26 @@ Deno.serve(async (req: Request) => {
       for (const section of active) {
         let row = await lookup(section);
         if (!row) {
+          // An existing Work Order link is not a create claim for this section.
+          // Claim once, and recover by lookup only if the outcome is unknown.
+          if (sections.find((candidate: any) => candidate.id === section.id)?.permit_line_create_claimed === true) {
+            return fail(409, "Permit line creation could not be verified and needs reconciliation before another create.");
+          }
+          const claim = await PermitFeeProject.updateMany(
+            { id: projectId, estimate_id: estimateId, updated_date: project.updated_date },
+            { $set: { fee_sections: sections.map((candidate: any) => candidate.id === section.id
+              ? { ...candidate, permit_line_create_claimed: true } : candidate) } },
+          );
+          if (claim?.updated !== 1) return fail(409, "The permit project changed during handoff. Retry to recover its permit lines.");
+          const claimed = await PermitFeeProject.get(projectId);
+          if (claimed?.id !== projectId || claimed.work_order_id !== workOrderId || !claimed.updated_date ||
+              claimed.updated_date === project.updated_date || !Array.isArray(claimed.fee_sections) ||
+              !claimed.fee_sections.some((candidate: any) => candidate.id === section.id && candidate.permit_line_create_claimed === true)) {
+            return fail(409, "Permit line creation could not be verified and needs reconciliation before another create.");
+          }
+          project = claimed;
+          sections = claimed.fee_sections;
           let created;
-          let createError;
           try {
             created = await client.asServiceRole.entities.PermitLineItem.create({
               work_order_id: workOrderId, work_order_title: workOrder.title || "",
@@ -181,12 +199,11 @@ Deno.serve(async (req: Request) => {
               status: "active", estimate_id: estimateId,
               permit_fee_project_id: projectId, permit_fee_section_id: section.id,
             });
-          } catch (error) {
-            createError = error;
+          } catch {
+            // The write may have succeeded even if its receipt was lost.
           }
           row = await lookup(section);
-          if (!row && createError) throw createError;
-          if (!row || (created?.id && row.id !== created.id)) return fail(409, "The permit line receipt could not be verified.");
+          if (!row || (created?.id && row.id !== created.id)) return fail(409, "Permit line creation could not be verified and needs reconciliation before another create.");
         }
         links.set(section.id, row.id);
       }
