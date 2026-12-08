@@ -307,6 +307,7 @@ project.fee_sections = [
   { id: "building", status: "placeholder", locality_id: "city", locality_office_id: "building" },
   { id: "removed", status: "removed", locality_id: "city", locality_office_id: "sign" },
 ];
+estimate.tax_percent = 10;
 const approved = structuredClone(estimate);
 delete estimate.work_order_id;
 workOrder = null;
@@ -385,6 +386,80 @@ assert.equal(project.fee_sections[2].permit_line_item_id, undefined);
 assert.ok(permitLinks.every((row) => row.jurisdiction_fee_amount === undefined && row.estimate_id === estimate.id));
 assert.equal((await handoff()).status, 200);
 assert.equal(permitCreates, 2);
+
+// Feed the actual conversion rows into invoicing and then the portal projection.
+const invoiceRows = [];
+const invoiceEntity = {
+  filter: async (query) => invoiceRows.filter((row) => Object.entries(query).every(([key, value]) => row[key] === value)),
+  get: async (id) => invoiceRows.find((row) => row.id === id),
+  create: async (payload) => {
+    const row = { ...structuredClone(payload), id: `invoice-${invoiceRows.length + 1}` };
+    invoiceRows.push(row);
+    return row;
+  },
+};
+const { createFoundationRecordWithRecovery } = await import("../base44/shared/opportunityFoundationPersistence.mjs");
+let invoiceHandler;
+const invoiceSource = readFileSync("base44/functions/invoicingAction/entry.ts", "utf8");
+runInNewContext(transformSync(invoiceSource, { loader: "ts", format: "cjs" }).code, {
+  Deno: { serve: (fn) => { invoiceHandler = fn; } }, Response, console, setTimeout,
+  require: (name) => {
+    if (name.startsWith("npm:")) return { createClientFromRequest: () => ({ asServiceRole: { entities: {
+      Invoice: invoiceEntity,
+      AllInOneEstimate: { get: async (id) => id === estimate.id ? structuredClone(estimate) : null },
+      PermitFeeProject: { get: async (id) => id === project.id ? structuredClone(project) : null },
+      PermitLineItem: { get: async (id) => structuredClone(permitLinks.find((row) => row.id === id)) },
+    } } }) };
+    if (name.endsWith("entityRateLimitRetry.ts")) return { withEntityRateLimitRetry: (client) => client };
+    if (name.endsWith("signShopSession.ts")) return { authenticateSignShopSession: async () => ({ email: "staff@example.test" }) };
+    if (name.endsWith("docNumberAllocation.ts")) return { allocateDocNumber: async () => `INV-${invoiceRows.length + 1}` };
+    if (name.endsWith("opportunityFoundationPersistence.mjs")) return { createFoundationRecordWithRecovery };
+    if (/\/(pagedEntityRows|creditMemoModel|contactRolesModel|templateRender)\.ts$/.test(name)) return {};
+    throw new Error(`Unexpected import: ${name}`);
+  },
+});
+const bill = (patch) => invoiceHandler(new Request("https://example.test", {
+  method: "POST",
+  body: JSON.stringify({ action: "create_from_estimate", session_token: "staff", estimate_id: estimate.id, ...patch }),
+}));
+const fixtureFee = permitLinks[0];
+Object.assign(fixtureFee, { jurisdiction_fee_amount: 57.25, jurisdiction_fee_status: "due" });
+const actual = await (await call({}, "get_project")).json();
+assert.deepEqual(actual.actuals.find((fee) => fee.section_id === "planning"),
+  { section_id: "planning", status: "amount_entered", amount: 57.25 });
+const deposit = { billing_mode: "deposit", deposit_amount: 25, creation_request_key: "permit-chain-deposit" };
+const depositResponse = await bill(deposit);
+const depositData = await depositResponse.json();
+assert.equal(depositResponse.status, 200, JSON.stringify(depositData));
+const invoice = depositData.invoice;
+assert.equal(invoice.quote_billed_amount, 25);
+assert.equal(invoice.tax_amount, 5.73);
+assert.equal(invoice.total, 87.98);
+assert.deepEqual(invoice.line_items[1].permit_fee_breakdown, [{ section_id: "planning", amount: 57.25 }]);
+const replay = await (await bill(deposit)).json();
+assert.equal(replay.replayed, true);
+assert.equal(replay.invoice.id, invoice.id);
+assert.equal((await bill({ billing_mode: "permit_fees" })).status, 409);
+assert.equal(invoiceRows.length, 1);
+const portalSource = readFileSync("base44/functions/customerPortalAction/entry.ts", "utf8");
+const portalStart = portalSource.indexOf("function invoicePortalView(");
+assert.ok(portalStart >= 0);
+const portalEnd = portalSource.indexOf("\n}\n", portalStart);
+assert.ok(portalEnd > portalStart);
+const viewInvoice = runInNewContext(
+  transformSync(portalSource.slice(portalStart, portalEnd + 3), { loader: "ts" }).code + "\ninvoicePortalView;",
+  { clean: (value) => String(value ?? "").trim(), num: (value) => Number(value) || 0 },
+);
+const portal = viewInvoice(invoice);
+assert.equal(portal.line_items[0].permit_fee, false);
+assert.equal(portal.line_items[1].permit_fee, true);
+assert.equal(portal.line_items[1].amount, 57.25);
+assert.equal(portal.tax, 5.73);
+assert.equal(portal.total, 87.98);
+assert.deepEqual(estimate, convertedEstimate, "actual fee, billing and portal projection leave the approved estimate unchanged");
+delete fixtureFee.jurisdiction_fee_amount;
+delete fixtureFee.jurisdiction_fee_status;
+console.log("PASS synthetic handoff to estimator actuals, taxed deposit, replay and portal projection");
 
 // Concurrent first handoff: both callers pass validation before either
 // claims; the CAS claim admits exactly one writer.
