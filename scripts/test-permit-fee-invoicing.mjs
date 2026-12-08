@@ -225,6 +225,16 @@ const call = (patch, action = "create_from_estimate") => handler(new Request("ht
   assert.deepEqual(invoice.line_items[0].permit_fee_section_ids, ["sec-a"], "unlinked section skipped");
 }
 
+// A claimed create without a stamp is not the same as an unlinked TBD office.
+reset();
+project.fee_sections.push({ id: "sec-c", status: "placeholder", permit_line_create_claimed: true });
+const unresolved = await call({ billing_mode: "deposit", deposit_percent: 50 });
+assert.equal(unresolved.status, 409);
+assert.match((await unresolved.json()).error, /creation is unresolved/);
+assert.equal(created.length, 0);
+project.fee_sections.at(-1).status = "removed";
+assert.equal((await call({ billing_mode: "permit_fees" })).status, 200);
+
 for (const field of ["estimate_id", "work_order_id", "permit_fee_project_id", "permit_fee_section_id"]) {
   reset();
   permitLines["pli-a"][field] = "unrelated";
