@@ -8,6 +8,7 @@ import {
   Hammer,
   Sticker,
   Paintbrush,
+  FileKey2,
   Plus,
   Search,
   ArrowRight,
@@ -15,7 +16,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { ESTIMATOR_MODULES } from "@/components/estimator/moduleRegistry";
+import { ESTIMATOR_MODULES, PERMITTING_MODULE } from "@/components/estimator/moduleRegistry";
 import { listQuickProducts } from "@/components/estimator/products/quickProductService";
 import { listInventoryKits, kitLabel } from "@/components/estimator/products/kitService";
 import { money } from "@/components/estimator/aioPricing";
@@ -23,6 +24,7 @@ import { useEstimatorMode } from "@/components/estimator/experience/useEstimator
 import { useWorkspacePreferences } from "@/components/layout/WorkspacePreferencesProvider";
 
 const EMPTY_COUNTS = {};
+const ADD_PRODUCT_MODULES = [...ESTIMATOR_MODULES, PERMITTING_MODULE];
 
 const META = {
   channel_letters: {
@@ -96,6 +98,14 @@ const META = {
     accent: "border-sky-200 hover:border-sky-400 hover:bg-sky-50/60",
     blurb: "Paint panels, dimensional lettering and complex shapes with paint, mask, supplies and labor.",
     keywords: "paint painting finish finishing spray color pms panel lettering letters dimensional mask primer",
+  },
+  permitting: {
+    icon: FileKey2,
+    color: "text-cyan-700",
+    iconBg: "bg-cyan-100",
+    accent: "border-cyan-200 hover:border-cyan-400 hover:bg-cyan-50/60",
+    blurb: "Permit offices, jurisdiction fees, inspections and closeout tracking. Fees stay TBD on the quote and bill at actual cost.",
+    keywords: "permit permits permitting jurisdiction office zoning building fee fees inspection closeout municipality city county",
   },
 };
 
@@ -194,9 +204,9 @@ export default function AddProductGrid({ counts = EMPTY_COUNTS, onAdd, onAddCust
 
   const results = useMemo(() => {
     const q = query.trim().toLowerCase();
-    const registryOrder = Object.fromEntries(ESTIMATOR_MODULES.map((m, i) => [m.key, i]));
+    const registryOrder = Object.fromEntries(ADD_PRODUCT_MODULES.map((m, i) => [m.key, i]));
 
-    return ESTIMATOR_MODULES.filter((mod) => {
+    return ADD_PRODUCT_MODULES.filter((mod) => {
       if (!q) return true;
       const meta = getMeta(mod.key);
       const haystack = `${mod.label} ${mod.key} ${meta.blurb} ${meta.keywords}`.toLowerCase();
@@ -299,13 +309,13 @@ export default function AddProductGrid({ counts = EMPTY_COUNTS, onAdd, onAddCust
     else handleAddQuick(quickResults[0]);
   };
 
-  const usedCount = ESTIMATOR_MODULES.filter((mod) => Number(counts[mod.key] || 0) > 0).length;
+  const usedCount = ADD_PRODUCT_MODULES.filter((mod) => Number(counts[mod.key] || 0) > 0).length;
 
   // Recents resolve to live entries: a module key to its registry module, a
   // quick id to the loaded library row (absent → hidden, never a dead click).
   const recentChips = useMemo(() => recentProducts.map((r) => {
     if (r?.kind === "module") {
-      const mod = ESTIMATOR_MODULES.find((m) => m.key === r.key);
+      const mod = ADD_PRODUCT_MODULES.find((m) => m.key === r.key);
       return mod ? { ...r, mod } : null;
     }
     if (r?.kind === "quick") {
@@ -370,7 +380,7 @@ export default function AddProductGrid({ counts = EMPTY_COUNTS, onAdd, onAddCust
                   <span className="text-[10px] text-slate-500">• types already used on this estimate are shown first</span>
                 )}
               </div>
-              <span className="text-[10px] text-slate-500 whitespace-nowrap">{ESTIMATOR_MODULES.length} builders · {quickProducts.length} Quick Products</span>
+              <span className="text-[10px] text-slate-500 whitespace-nowrap">{ADD_PRODUCT_MODULES.length} builders · {quickProducts.length} Quick Products</span>
             </div>
 
             <div className="p-3 max-h-[520px] overflow-y-auto">
