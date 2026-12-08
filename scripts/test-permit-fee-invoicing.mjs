@@ -235,6 +235,23 @@ assert.equal(created.length, 0);
 project.fee_sections.at(-1).status = "removed";
 assert.equal((await call({ billing_mode: "permit_fees" })).status, 200);
 
+// Corrupt prior ledger evidence must not turn an already billed fee into a new charge.
+for (const corrupt of [
+  (line) => line.permit_fee_breakdown.pop(),
+  (line) => line.permit_fee_breakdown.push({ ...line.permit_fee_breakdown[0] }),
+  (line) => { line.permit_fee_breakdown[0].amount = null; },
+  (line) => { line.permit_fee_section_ids = []; },
+  (line) => { line.permit_fee_breakdown[0].amount -= 1; },
+]) {
+  reset();
+  assert.equal((await call({ billing_mode: "deposit", deposit_percent: 50 })).status, 200);
+  corrupt(invoices[0].line_items[1]);
+  const blocked = await call({ billing_mode: "final" });
+  assert.equal(blocked.status, 409);
+  assert.match((await blocked.json()).error, /inconsistent permit fee breakdown/);
+  assert.equal(created.length, 1);
+}
+
 for (const field of ["estimate_id", "work_order_id", "permit_fee_project_id", "permit_fee_section_id"]) {
   reset();
   permitLines["pli-a"][field] = "unrelated";
