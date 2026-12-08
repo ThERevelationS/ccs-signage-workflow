@@ -122,19 +122,9 @@ export async function buildEstimateMaterialsManifest(estimate, { parts = null } 
   if (!Array.isArray(allParts)) {
     allParts = [];
     const seen = new Set();
-    // Primary path: parts stamped with estimate_id (partSync writes it).
-    const byEstimate = await loadAllEntityRows({
-      entity: staffEntities.BuilderPart,
-      query: { estimate_id: estimateId },
-      sort: "created_date",
-      label: "Conversion materials manifest",
-    });
-    for (const p of byEstimate) {
-      const id = str(p?.id);
-      if (id && !seen.has(id)) { seen.add(id); allParts.push(p); }
-    }
-    // A Product can mix stamped and older Parts. Read every linked Product,
-    // paging legacy rows too, rather than treating one stamped Part as complete.
+    // BuilderPart has no queryable estimate_id schema field. Read through the
+    // estimate lines' linked BuilderProducts; that is the durable ownership
+    // path and covers both current and legacy Parts.
     for (const bpid of lineByProduct.keys()) {
       const rows = await loadAllEntityRows({
         entity: staffEntities.BuilderPart,
