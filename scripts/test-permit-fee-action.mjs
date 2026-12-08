@@ -27,6 +27,8 @@ let workOrder = null;
 let losePermitReceipt = false;
 let loseStampCas = false;
 let permitCreates = 0;
+let failPermitBeforeWrite = false;
+let failedPermitAttempts = 0;
 const estimateWrites = [];
 let estimateCasCount = 1;
 let persistProjectChanges = false;
@@ -54,6 +56,10 @@ runInNewContext(source, {
               : permitLinks;
           },
           create: async (payload) => {
+            if (failPermitBeforeWrite) {
+              failedPermitAttempts++;
+              throw new Error("Unknown create outcome");
+            }
             const row = { ...payload, id: `permit-line-${++permitCreates}` };
             permitLinks.push(row);
             if (losePermitReceipt) throw new Error("Permit create receipt lost");
@@ -71,7 +77,7 @@ runInNewContext(source, {
           get: async () => { reads.push("project"); return structuredClone(project); },
           updateMany: async (query, patch) => {
             writes.push(structuredClone({ query, patch }));
-            if (loseStampCas && patch?.$set?.fee_sections) return { updated: 0 };
+            if (loseStampCas && patch?.$set?.fee_sections?.some((section) => section.permit_line_item_id)) return { updated: 0 };
             if (persistProjectChanges) {
               if (casCount !== 1 || query.updated_date !== project.updated_date) return { updated: 0 };
               Object.assign(project, structuredClone(patch.$set), { updated_date: `${project.updated_date}-next` });
@@ -390,6 +396,40 @@ assert.equal(permitCreates, 2, "the racing loser creates no duplicate rows");
 assert.equal(new Set(permitLinks.map((row) => row.permit_fee_section_id)).size, 2);
 assert.equal((await handoff()).status, 200, "the loser recovers on retry without duplicating rows");
 assert.equal(permitCreates, 2);
+
+// Two retries after the Work Order has already been claimed still get
+// only one creator per section, even if a loser sees no receipt yet.
+project.fee_sections = [{ id: "planning", status: "placeholder", locality_id: "city", locality_office_id: "planning" }];
+permitLinks = [];
+permitCreates = 0;
+const retryOutcomes = await Promise.all([handoff(), handoff()]);
+assert.ok(retryOutcomes.some((response) => response.status === 200));
+assert.equal(permitCreates, 1);
+assert.equal((await handoff()).status, 200);
+assert.equal(permitCreates, 1);
+
+// An ambiguous create with no correlated row must not be reissued.
+project.fee_sections = [{ id: "planning", status: "placeholder", locality_id: "city", locality_office_id: "planning" }];
+permitLinks = [];
+failPermitBeforeWrite = true;
+assert.equal((await handoff()).status, 409);
+assert.equal(project.fee_sections[0].permit_line_create_claimed, true);
+failPermitBeforeWrite = false;
+const ambiguousRetry = await handoff();
+assert.equal(ambiguousRetry.status, 409);
+assert.match((await ambiguousRetry.json()).error, /needs reconciliation/);
+assert.equal(failedPermitAttempts, 1);
+assert.equal(permitLinks.length, 0);
+assert.equal(permitCreates, 1);
+
+// A row that becomes visible later can still be linked without creating again.
+permitLinks.push({
+  id: "recovered", work_order_id: "job", estimate_id: estimate.id,
+  permit_fee_project_id: project.id, permit_fee_section_id: "planning",
+});
+assert.equal((await handoff()).status, 200);
+assert.equal(project.fee_sections[0].permit_line_item_id, "recovered");
+assert.equal(permitCreates, 1);
 
 permitLinks.push({ ...permitLinks[0], id: "duplicate" });
 assert.equal((await handoff()).status, 409, "an ambiguous link is never selected");
