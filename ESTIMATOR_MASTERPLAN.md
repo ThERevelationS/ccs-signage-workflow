@@ -976,6 +976,10 @@ Each item follows the existing §0.2 cycle:
 
 Each phase ends with a publish and a live verification on EST-00009/EST-00010 (the test estimates).
 
+**Operating instruction from Brett (2026-12-08): batch WS-X work in larger runs.** Carry related implementation, tests, checkpoint, release, live verification, and ledger updates through in one run where practical. Do not stop after each small checkpoint or wait on a blocked item if other scoped work can proceed. Brett grants standing app-scope permission to publish, send, update, delete, and create as needed to move CCS Signage Workflow forward; this supersedes earlier sandbox-only defaults for WS-X. Keep the exact-target confirmation required for irreversible actions and real-world side effects (including sends and deletes); batch those confirmations where practical and keep moving on independent work. Use designated test records and verified internal recipients for live tests; preserve concurrent edits and report what actually changed.
+
+**X6 verification sweep (2026-12-08):** At sandbox commit `da7d687e6`, 49 estimator, quote, Builder, inventory, AI, handoff, navigation, and workspace suite commands passed in a disposable checkout (no generated-file changes to sandbox source). On published checkpoint `6b17d2d87de13bc1e0aada4a`, live Chromium opened `EST-00009` and `EST-00010` in Guided and Pro and found the Products workspace on each. No email, live quote acceptance, or business-record changes occurred in this sweep; the end-to-end stock check remains open.
+
 ---
 
 #### 3. X0 — Baseline & guardrails (first session)
