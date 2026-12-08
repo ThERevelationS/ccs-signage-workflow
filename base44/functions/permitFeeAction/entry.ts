@@ -246,12 +246,39 @@ Deno.serve(async (req: Request) => {
     }
     const pending = lines.some((line: any) => line?.price_acceptance_pending?.key);
     const permitLines = lines.filter((line: any) => line?.module_key === "permitting" && line.project_id === projectId);
-    if (action === "get_project") return Response.json({
-      success: true, project, can_edit_service: editable && !pending, estimate_updated_date: estimate.updated_date,
-      price_needs_acceptance: permitLines.length === 1 &&
-        (permitLines[0].updated_date_snapshot !== project.updated_date ||
-          typeof permitLines[0].permit_service_taxable_snapshot !== "boolean" || !permitLines[0].permit_actuals_snapshot),
-    });
+    if (action === "get_project") {
+      const sections = Array.isArray(project.fee_sections) ? project.fee_sections : [];
+      const linked = sections.filter((section: any) => section?.status !== "removed" && id(section?.permit_line_item_id));
+      const actuals = [];
+      for (let offset = 0; offset < linked.length; offset += 5) {
+        const batch = await Promise.all(linked.slice(offset, offset + 5).map(async (section: any) => {
+          const lineId = id(section.permit_line_item_id);
+          const workOrderId = id(project.work_order_id);
+          const row = workOrderId && estimate.work_order_id === workOrderId
+            ? await base44.asServiceRole.entities.PermitLineItem.get(lineId).catch(() => null)
+            : null;
+          const section_id = section.id;
+          if (row?.id !== lineId || row.work_order_id !== workOrderId || row.estimate_id !== estimateId ||
+              row.permit_fee_project_id !== projectId || row.permit_fee_section_id !== section_id) {
+            return { section_id, status: "unavailable" };
+          }
+          if (row.jurisdiction_fee_status === "waived") return { section_id, status: "waived" };
+          const amount = row.jurisdiction_fee_amount;
+          if (amount == null) return { section_id, status: "placeholder" };
+          if (typeof amount !== "number" || !Number.isFinite(amount) || amount < 0) {
+            return { section_id, status: "unavailable" };
+          }
+          return { section_id, status: row.jurisdiction_fee_status === "paid" ? "paid" : "amount_entered", amount };
+        }));
+        actuals.push(...batch);
+      }
+      return Response.json({
+        success: true, project, actuals, can_edit_service: editable && !pending, estimate_updated_date: estimate.updated_date,
+        price_needs_acceptance: editable && permitLines.length === 1 &&
+          (permitLines[0].updated_date_snapshot !== project.updated_date ||
+            typeof permitLines[0].permit_service_taxable_snapshot !== "boolean" || !permitLines[0].permit_actuals_snapshot),
+      });
+    }
 
     if (!editable) {
       return fail(409, "Permit setup edits require an unconverted draft or calculated estimate.");
