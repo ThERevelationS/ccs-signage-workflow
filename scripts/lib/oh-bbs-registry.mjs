@@ -339,7 +339,7 @@ const normCountyKey = (county) => normEntity(county || '');
  * certified-department electrical extension. The empty key represents rows
  * whose county is null/blank.
  */
-export function bureauCounties(localities, ohProfiles) {
+export function bureauCounties(localities, ohProfiles, { officeOnly = false } = {}) {
   const out = new Set();
   for (const loc of localities || []) {
     if (String(loc?.state || '').toUpperCase() !== 'OH') continue;
@@ -347,11 +347,17 @@ export function bureauCounties(localities, ohProfiles) {
       ELECTRICAL_BUREAU_RE.test(String(o?.name || '')) || ELECTRICAL_BUREAU_RE.test(String(o?.contact_notes || '')));
     if (hit) out.add(normCountyKey(loc.county_name));
   }
-  for (const profile of ohProfiles || []) {
-    if (String(profile?.state || 'OH').toUpperCase() !== 'OH') continue;
-    if (!ELECTRICAL_BUREAU_RE.test(JSON.stringify(profile?.office_research || {}))) continue;
-    const county = profile.parent_county?.name || profile.county_name || (/county/i.test(String(profile.name || '')) ? profile.name : '');
-    out.add(normCountyKey(county));
+  // Free-text research mentions prove only that SOME municipality in the county
+  // may use a bureau — bureaus contract per-municipality, so they must not
+  // exclude the county. The per-locality bureau_named check still protects the
+  // specific locality. officeOnly narrows the county set to named offices.
+  if (!officeOnly) {
+    for (const profile of ohProfiles || []) {
+      if (String(profile?.state || 'OH').toUpperCase() !== 'OH') continue;
+      if (!ELECTRICAL_BUREAU_RE.test(JSON.stringify(profile?.office_research || {}))) continue;
+      const county = profile.parent_county?.name || profile.county_name || (/county/i.test(String(profile.name || '')) ? profile.name : '');
+      out.add(normCountyKey(county));
+    }
   }
   return out;
 }

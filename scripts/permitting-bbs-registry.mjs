@@ -228,7 +228,7 @@ async function main() {
   }
   const { registryRows, localities, profiles } = loadInputs();
   if (ELECTRICAL) {
-    const bureauSet = bureauCounties(localities, profiles);
+    const bureauSet = bureauCounties(localities, profiles, { officeOnly: true });
     if (APPLY) {
       const stats = await applyElectricalPlan(bureauSet, LIMIT);
       console.log(JSON.stringify(stats, null, 1));
