@@ -36,7 +36,7 @@ function sameSystemSyncValue(a, b) {
 // excludes from ordinary operator editing. Keep the same CAS discipline here,
 // but write through the staff entity gateway instead of the Sales field-history
 // editor lane.
-async function replaceSystemWorkOrderFieldsIfUnchanged({ workOrderId, expectedFields, nextFields, label }) {
+export async function replaceSystemWorkOrderFieldsIfUnchanged({ workOrderId, expectedFields, nextFields, label }) {
   const entity = staffEntities.WorkOrder;
   const id = String(workOrderId || "").trim();
   const fields = Object.keys(nextFields || {});
