@@ -23,6 +23,7 @@ const emit = (e) => { try { fs.writeFileSync(evFd, JSON.stringify({ t: Date.now(
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const writeBacklogDelay = (ms) => (outboxDepth() >= 2500 ? ms * 3 : outboxDepth() >= 1000 ? ms * 2 : ms);
 const readJSON = (f, d) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return d; } };
+const SHEET_LOCAL = new Set(Object.entries(readJSON('.audit-work/ky-dhbc/local-electrical.json', {})).filter(([, v]) => v).map(([c]) => c.toLowerCase()));
 
 const VOLATILE = new Set(['at', 'authority_verified_at', 'verified_at', 'recheck_at', 'na_at', 'retired_at', 'contact_notes']);
 const stableJson = (v) => JSON.stringify(v, (k, x) => {
@@ -44,7 +45,7 @@ function planAll(localities) {
   const counts = { total: 0, actions: {}, reasons: {} };
   for (const loc of localities) {
     counts.total++;
-    const plan = planKyElectricalPatch(loc, { now: new Date().toISOString() });
+    const plan = planKyElectricalPatch(loc, { now: new Date().toISOString(), sheetLocalCounties: SHEET_LOCAL });
     counts.actions[plan.action] = (counts.actions[plan.action] || 0) + 1;
     counts.reasons[plan.reason] = (counts.reasons[plan.reason] || 0) + 1;
     entries.push({
@@ -72,7 +73,7 @@ async function applyPlan(limit = 0) {
     try {
       const live = mirrorGet('localities', row.locality_id);
       if (!live) { stats.skipped++; continue; }
-      const plan = planKyElectricalPatch(live, { now: new Date().toISOString() });
+      const plan = planKyElectricalPatch(live, { now: new Date().toISOString(), sheetLocalCounties: SHEET_LOCAL });
       if (!['create', 'promote_existing'].includes(plan.action) || plan.data?.offices?.length == null) { stats.changed++; continue; }
       enqueue({ entity: 'PermitLocality', op: 'update', id: live.id, data: plan.data, mirror: 'localities', note: `${live.name}, KY — state electrical fallback`, priority: 2 });
       fs.appendFileSync(PROMOTIONS_LOG, JSON.stringify({

@@ -44,11 +44,15 @@ const isLocalElectricalEvidence = (o) => {
   return LOCAL_ELECTRICAL_RE.test(notes) && !/state inspect|department shall inspect|division of electrical|state electrical inspector/i.test(notes);
 };
 
-export function planKyElectricalPatch(loc, { now = new Date().toISOString() } = {}) {
+export function planKyElectricalPatch(loc, { now = new Date().toISOString(), sheetLocalCounties = null } = {}) {
   const skip = (reason, extra = {}) => ({ action: 'skip', reason, data: null, promoted_office: null, tombstoned: [], ...extra });
   if (!loc || String(loc.state || '').toUpperCase() !== 'KY') return skip('not_kentucky');
   if (loc.duplicate_of) return skip('duplicate_locality');
   if (/county/i.test(String(loc?.jurisdiction_type || '')) || /county/i.test(String(loc?.name || ''))) return skip('county_row');
+  if (sheetLocalCounties) {
+    const cn = String(loc.county_name || '').replace(/\s*\/.*$/, '').replace(/\s+County$/i, '').trim().toLowerCase();
+    if (sheetLocalCounties.has(cn)) return skip('sheet_local_inspector');
+  }
   const offices = [...(loc.offices || [])];
   const all = [...offices, ...(loc.archived_offices || [])];
   const evidence = all.filter(isLocalElectricalEvidence);
