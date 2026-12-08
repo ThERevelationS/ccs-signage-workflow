@@ -343,7 +343,7 @@ const conversionStubs = {
   "./estimateRevisionService": "export const ensureEstimateLifecycleRevision = globalThis.__permitConversionFixture.recordRevision;",
   "./estimateMutationGuard": "export const getPendingEstimatePriceAcceptance = () => null;",
   "./loadAllEntityRows": "export const loadAllEntityRows = async () => [];",
-  "./customerSync": "export const convergeCreatedEstimateWorkOrder = null, loadAllCustomers = null, resolveCustomerForEstimate = null;",
+  "./customerSync": "export const convergeCreatedEstimateWorkOrder = null, loadAllCustomers = null, resolveCustomerForEstimate = null, replaceSystemWorkOrderFieldsIfUnchanged = null;",
   "./workOrderSyncPersistence": "export const createEstimateLinkedWorkOrderWithRecovery = globalThis.__permitConversionFixture.createJob, expectedWorkOrderFields = null;",
   "./estimatePersistence": "export const replaceEstimateFieldsIfUnchanged = globalThis.__permitConversionFixture.saveEstimate, expectedEstimateFields = () => ({});",
   "@/components/workflow/NotificationService": "export const NotificationTriggers = {};",
