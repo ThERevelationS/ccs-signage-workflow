@@ -591,6 +591,35 @@ Deno.serve(async (req) => {
       const estimateId = clean(body?.estimate_id);
       const estimate = await Estimate.get(estimateId).catch(() => null);
       if (!estimate?.id) throw bad("Estimate not found.", 404);
+      const mode = clean(body?.billing_mode) || "full";
+      const requestKey = clean(body?.creation_request_key);
+      const recoverReceipt = (invoice: any) => {
+        if (!invoice?.id || clean(invoice.creation_request_key) !== requestKey ||
+            invoice.estimate_id !== estimateId || invoice.source_summary?.kind !== "create_from_estimate" ||
+            invoice.source_summary?.billing_mode !== mode || invoice.status === "void") {
+          throw bad("The invoice request key is linked to a different or void invoice. Review it before starting a new request.", 409);
+        }
+        const { quote_total, previously_billed } = invoice.source_summary;
+        const amount = num(invoice.quote_billed_amount);
+        const permitLines = (Array.isArray(invoice.line_items) ? invoice.line_items : [])
+          .filter((line: any) => Array.isArray(line?.permit_fee_section_ids) && line.permit_fee_section_ids.length);
+        return Response.json({
+          success: true, action, invoice, replayed: true,
+          billing: { mode, amount, quote_total, previously_billed, remaining_after: money(num(quote_total) - num(previously_billed) - amount) },
+          permit_fees: {
+            line_count: permitLines.length,
+            total: money(permitLines.reduce((sum: number, line: any) => sum + num(line.line_total), 0)),
+            detail: invoice.source_summary.permit_invoice_detail ?? null,
+          },
+          warnings: [],
+        });
+      };
+      // Check the receipt before the existing draft can make this request look fully billed.
+      if (requestKey) {
+        const matches = await findByCreationKey(Invoice, requestKey);
+        if (matches.length > 1) throw bad("Multiple invoices have this request key. Reconcile them before retrying.", 409);
+        if (matches.length === 1) return recoverReceipt(matches[0]);
+      }
       if (clean(estimate.status) !== "approved") throw bad("Only approved estimates can be invoiced.", 409);
       const quoteTotal = num(estimate.quote_total);
 
@@ -608,7 +637,6 @@ Deno.serve(async (req) => {
       }, 0));
       const remaining = money(quoteTotal - billed);
 
-      const mode = clean(body?.billing_mode) || "full";
       const projectName = clean(estimate.project_name) || `Estimate ${clean(estimate.estimate_number)}`;
       const ref = clean(estimate.estimate_number) ? `Estimate ${clean(estimate.estimate_number)}` : "Approved estimate";
       let amount = 0;
@@ -672,7 +700,7 @@ Deno.serve(async (req) => {
         }
       }
       const invoiceNumber = await nextInvoiceNumber(Invoice, base44.asServiceRole);
-      const invoiceKey = clean(body?.creation_request_key)
+      const invoiceKey = requestKey
         || `invoice-from-estimate:${estimateId}:${mode}:${Date.now()}`;
       const lumpLines = mode === "permit_fees" ? [] : [{ description: lineDescription, quantity: 1, unit_price: amount, taxable: false }];
       const lineItems = sanitizeLineItems([...lumpLines, ...permitLines]) || [];
@@ -711,6 +739,7 @@ Deno.serve(async (req) => {
             estimate_id: estimateId,
             estimate_number: clean(estimate.estimate_number),
             billing_mode: mode,
+            permit_invoice_detail: permitDetail,
             quote_total: quoteTotal,
             previously_billed: billed,
           },
@@ -718,6 +747,7 @@ Deno.serve(async (req) => {
         readMatches: () => findByCreationKey(Invoice, invoiceKey),
         label: "Invoice",
       });
+      if (requestKey && createdResult.status === "reused") return recoverReceipt(createdResult.record);
       return Response.json({
         success: true,
         action,
