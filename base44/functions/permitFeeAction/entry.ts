@@ -22,7 +22,7 @@ Deno.serve(async (req: Request) => {
     if (!actor?.email) return fail(401, "Authentication required.");
 
     const { action } = body;
-    if (!["get_project", "save_service", "save_offices", "provision_project", "check_removal", "accept_price", "link_work_order"].includes(action)) return fail(400, "Unknown permit fee action.");
+    if (!["get_project", "save_service", "save_offices", "provision_project", "check_removal", "accept_price", "link_work_order", "attach_work_order_fee"].includes(action)) return fail(400, "Unknown permit fee action.");
     const estimateId = id(body.estimate_id);
     const projectId = id(body.project_id);
     if (!estimateId || (action !== "provision_project" && !projectId)) return fail(400, "Estimate and project IDs are required.");
@@ -246,6 +246,72 @@ Deno.serve(async (req: Request) => {
     }
     const pending = lines.some((line: any) => line?.price_acceptance_pending?.key);
     const permitLines = lines.filter((line: any) => line?.module_key === "permitting" && line.project_id === projectId);
+    if (action === "attach_work_order_fee") {
+      const workOrderId = id(estimate.work_order_id);
+      const rowId = id(body.permit_line_item_id);
+      if (!rowId || estimate.status !== "approved" || !workOrderId || project.work_order_id !== workOrderId ||
+          pending || permitLines.length !== 1 || permitLines[0].owned !== true ||
+          lines.filter((line: any) => line?.module_key === "permitting").length !== 1) {
+        return fail(409, "An approved estimate with one owned Permitting product and a completed Work Order handoff is required.");
+      }
+      const { WorkOrder, PermitLineItem } = base44.asServiceRole.entities;
+      const job = await WorkOrder.get(workOrderId).catch(() => null);
+      const combined = Array.isArray(job?.estimate_ids) ? job.estimate_ids : [];
+      if (job?.id !== workOrderId || job.deleted === true ||
+          (job.estimate_id !== estimateId && !combined.includes(estimateId))) {
+        return fail(409, "The Work Order does not link back to this estimate.");
+      }
+      const combinedJob = combined.some((candidate: string) => candidate !== estimateId) ||
+        !!(job.estimate_id && job.estimate_id !== estimateId);
+      const sectionId = `work-order-fee:${rowId}`;
+      const scope = (row: any) => row?.id === rowId && row.work_order_id === workOrderId && row.deleted !== true &&
+        (!row.estimate_id || row.estimate_id === estimateId) && (!combinedJob || row.estimate_id === estimateId);
+      const stamped = (row: any) => scope(row) && row.estimate_id === estimateId &&
+        row.permit_fee_project_id === projectId && row.permit_fee_section_id === sectionId;
+      let row = await PermitLineItem.get(rowId).catch(() => null);
+      if (!scope(row) || !id(row.locality_id) || !id(row.locality_office_id) ||
+          (!stamped(row) && (row.permit_fee_project_id || row.permit_fee_section_id)) ||
+          (row.jurisdiction_fee_status !== "waived" &&
+            !(typeof row.jurisdiction_fee_amount === "number" && Number.isFinite(row.jurisdiction_fee_amount) && row.jurisdiction_fee_amount >= 0))) {
+        return fail(409, "This permit line does not have a verified office, actual fee, and unambiguous estimate link.");
+      }
+      const sections = project.fee_sections;
+      if (!Array.isArray(sections) || !project.updated_date ||
+          sections.some((section: any) => section?.status !== "removed" && !section?.permit_line_item_id)) {
+        return fail(409, "Finish the Work Order permit handoff before linking another fee.");
+      }
+      const matches = sections.filter((section: any) => section?.id === sectionId || section?.permit_line_item_id === rowId);
+      if (matches.length) {
+        if (matches.length === 1 && matches[0].id === sectionId && matches[0].permit_line_item_id === rowId &&
+            matches[0].status !== "removed" && stamped(row)) return Response.json({ success: true });
+        return fail(409, "The permit line already has a conflicting section link.");
+      }
+      if (!stamped(row)) {
+        if (!row.updated_date) return fail(409, "The permit line version is missing. Reload before linking.");
+        try {
+          await PermitLineItem.updateMany(
+            { id: rowId, work_order_id: workOrderId, updated_date: row.updated_date },
+            { $set: { estimate_id: estimateId, permit_fee_project_id: projectId, permit_fee_section_id: sectionId } },
+          );
+        } catch {
+          // Confirm the link by reading it back, including after a lost receipt.
+        }
+        row = await PermitLineItem.get(rowId).catch(() => null);
+        if (!stamped(row)) return fail(409, "The permit line link could not be verified. Reload and retry.");
+      }
+      const section = {
+        id: sectionId, status: "placeholder", permit_line_item_id: rowId,
+        locality_id: row.locality_id, locality_office_id: row.locality_office_id,
+        locality_name: typeof row.locality_name === "string" ? row.locality_name : "",
+        office_name: typeof row.row_name === "string" ? row.row_name : "",
+      };
+      const saved = await PermitFeeProject.updateMany(
+        { id: projectId, estimate_id: estimateId, work_order_id: workOrderId, updated_date: project.updated_date },
+        { $set: { fee_sections: [...sections, section] } },
+      );
+      if (saved?.updated !== 1) return fail(409, "The project changed. Retry to finish linking this permit line.");
+      return Response.json({ success: true });
+    }
     if (action === "get_project") {
       const sections = Array.isArray(project.fee_sections) ? project.fee_sections : [];
       const linked = sections.filter((section: any) => section?.status !== "removed" && id(section?.permit_line_item_id));
@@ -296,6 +362,12 @@ Deno.serve(async (req: Request) => {
               (row.jurisdiction_fee_status === "waived" ||
                 (typeof row.jurisdiction_fee_amount === "number" && Number.isFinite(row.jurisdiction_fee_amount) && row.jurisdiction_fee_amount >= 0)))
             .map((row: any) => ({
+              can_attach: estimate.status === "approved" && !pending && permitLines.length === 1 &&
+                permitLines[0].owned === true && lines.filter((line: any) => line?.module_key === "permitting").length === 1 &&
+                project.work_order_id === workOrderId && sections.every((section: any) => section?.status === "removed" || section?.permit_line_item_id) &&
+                !!id(row.locality_id) && !!id(row.locality_office_id) &&
+                ((!row.permit_fee_project_id && !row.permit_fee_section_id) ||
+                  (row.estimate_id === estimateId && row.permit_fee_project_id === projectId && row.permit_fee_section_id === `work-order-fee:${row.id}`)),
               id: row.id,
               name: typeof row.row_name === "string" ? row.row_name.slice(0, 160) : "",
               amount: row.jurisdiction_fee_status === "waived" ? null : row.jurisdiction_fee_amount,
