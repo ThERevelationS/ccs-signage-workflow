@@ -272,8 +272,38 @@ Deno.serve(async (req: Request) => {
         }));
         actuals.push(...batch);
       }
+      const reconciliation = { unmapped: [], incomplete: false };
+      const workOrderId = id(estimate.work_order_id);
+      if (workOrderId) {
+        const { WorkOrder, PermitLineItem } = base44.asServiceRole.entities;
+        const job = await WorkOrder.get(workOrderId).catch(() => null);
+        const combined = Array.isArray(job?.estimate_ids) ? job.estimate_ids : [];
+        if (job?.id !== workOrderId || job.deleted === true ||
+            (job.estimate_id !== estimateId && !combined.includes(estimateId))) {
+          reconciliation.incomplete = true;
+        } else {
+          const limit = 100;
+          const rows = await PermitLineItem.filter({ work_order_id: workOrderId }, "id", limit).catch(() => null);
+          const mapped = new Set(sections.map((section: any) => id(section?.permit_line_item_id)).filter(Boolean));
+          const combinedJob = combined.some((candidate: string) => candidate !== estimateId) ||
+            !!(job.estimate_id && job.estimate_id !== estimateId);
+          reconciliation.incomplete = !Array.isArray(rows) || rows.length >= limit;
+          reconciliation.unmapped = (Array.isArray(rows) ? rows.slice(0, limit) : [])
+            .filter((row: any) => id(row?.id) && row.work_order_id === workOrderId && row.deleted !== true &&
+              !mapped.has(row.id) && (!row.estimate_id || row.estimate_id === estimateId) &&
+              (!row.permit_fee_project_id || row.permit_fee_project_id === projectId) &&
+              (!combinedJob || row.estimate_id === estimateId) &&
+              (row.jurisdiction_fee_status === "waived" ||
+                (typeof row.jurisdiction_fee_amount === "number" && Number.isFinite(row.jurisdiction_fee_amount) && row.jurisdiction_fee_amount >= 0)))
+            .map((row: any) => ({
+              id: row.id,
+              name: typeof row.row_name === "string" ? row.row_name.slice(0, 160) : "",
+              amount: row.jurisdiction_fee_status === "waived" ? null : row.jurisdiction_fee_amount,
+            }));
+        }
+      }
       return Response.json({
-        success: true, project, actuals, can_edit_service: editable && !pending, estimate_updated_date: estimate.updated_date,
+        success: true, project, actuals, reconciliation, can_edit_service: editable && !pending, estimate_updated_date: estimate.updated_date,
         price_needs_acceptance: editable && permitLines.length === 1 &&
           (permitLines[0].updated_date_snapshot !== project.updated_date ||
             typeof permitLines[0].permit_service_taxable_snapshot !== "boolean" || !permitLines[0].permit_actuals_snapshot),
