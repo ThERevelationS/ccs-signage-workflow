@@ -1,6 +1,16 @@
 import assert from "node:assert/strict";
 import { buildSync } from "esbuild";
 import { hasPermitFeeQuoteNotice, PERMIT_FEE_QUOTE_NOTICE, pricePermitFeeProject, summarizePermitFees } from "../base44/shared/permitFeeModel.mjs";
+import { permitLineNeedsBoardAttention } from "../src/components/permitting/permitQueue.js";
+
+assert.equal(permitLineNeedsBoardAttention({
+  estimate_id: "est", permit_fee_project_id: "project", permit_fee_section_id: "section", status: "active",
+}), true, "an estimator-linked active line must stay visible even when the WO is already in production");
+assert.equal(permitLineNeedsBoardAttention({ status: "active" }), false, "legacy unrouted lines keep the existing board filter");
+assert.equal(permitLineNeedsBoardAttention({
+  estimate_id: "est", permit_fee_project_id: "project", permit_fee_section_id: "section",
+  status: "completed", permit_received_date: "2026-01-01", jurisdiction_fee_status: "paid",
+}), false, "fully closed estimator-linked lines do not reopen the board group");
 
 const sections = [
   { locality_id: "a", locality_office_id: "planning", status: "placeholder", actual_amount: 5000 },
