@@ -784,19 +784,24 @@ function FromEstimateDialog({ sessionToken, onClose, onSaved }) {
                   <input className={inputCls} type="number" min="0" step="0.01" placeholder={depositPreview.toFixed(2)} value={depositAmount} onChange={(e) => setDepositAmount(e.target.value)} />
                 </div>
                 <div className="col-span-2 rounded-xl bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">
-                  Deposit invoice: {usd(depositPreview)}
+                  Quote deposit: {usd(depositPreview)}
                 </div>
               </div>
             )}
             {mode === "final" && (
               <div className="mt-3 rounded-xl bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">
-                Final invoice: {usd(selected.remaining_billable)}
+                Remaining quote balance: {usd(selected.remaining_billable)}
               </div>
             )}
             {mode === "full" && (
               <div className="mt-3 rounded-xl bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">
-                Invoice: {usd(selected.quote_total)}
+                Approved quote amount: {usd(selected.quote_total)}
               </div>
+            )}
+            {mode !== "permit_fees" && (
+              <p className="mt-2 text-xs text-slate-600 dark:text-slate-300">
+                This is the quote portion only. The draft invoice may also include separate permit fees or credits and any applicable tax. Review the draft total before sending.
+              </p>
             )}
             {mode === "permit_fees" && (
               <div className="mt-3 rounded-xl bg-sky-50 px-3 py-2 text-sm text-sky-800 dark:bg-sky-950/40 dark:text-sky-300">
