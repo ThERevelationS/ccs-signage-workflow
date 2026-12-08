@@ -126,7 +126,13 @@ async function collectPermitFeeCharges({ estimate, liveInvoices, PermitFeeProjec
     const project = await PermitFeeProject.get(clean(line.project_id)).catch(() => null);
     if (project?.id !== clean(line.project_id) || project.estimate_id !== estimate.id) throw bad("A linked Permit Fee Project could not be verified. Resolve the estimate link before invoicing.", 409);
     for (const section of Array.isArray(project.fee_sections) ? project.fee_sections : []) {
-      if (section?.status === "removed" || !clean(section?.permit_line_item_id)) continue;
+      if (section?.status === "removed") continue;
+      if (!clean(section?.permit_line_item_id)) {
+        if (section?.permit_line_create_claimed === true) {
+          throw bad("A permit line creation is unresolved. Recover the permit handoff before invoicing.", 409);
+        }
+        continue;
+      }
       const permitLine = await PermitLineItem.get(clean(section.permit_line_item_id)).catch(() => null);
       const sectionId = clean(section.id);
       if (!sectionId || seen.has(sectionId) || !estimate.work_order_id || project.work_order_id !== estimate.work_order_id ||
