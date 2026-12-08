@@ -192,8 +192,9 @@ assert.equal(payload.fields.source_summary.kind, 'progress_billing');
 assert.equal(payload.fields.source_summary.milestone_label, 'Deposit');
 
 // --- buildEstimateBillingPayload: deposit vs final fallback
-let fb = buildEstimateBillingPayload({ estimateId: 'e1', milestone: { label: 'Deposit', pct: 50, amount: 5000 }, isFinal: false });
+let fb = buildEstimateBillingPayload({ estimateId: 'e1', milestone: { label: 'Deposit', pct: 50, amount: 5000 }, isFinal: false, requestKey: 'milestone-attempt' });
 assert.equal(fb.action, 'create_from_estimate');
+assert.equal(fb.creation_request_key, 'milestone-attempt');
 assert.equal(fb.billing_mode, 'deposit');
 assert.equal(fb.deposit_amount, 5000);
 fb = buildEstimateBillingPayload({ estimateId: 'e1', milestone: { label: 'Completion', pct: 50, amount: 5000 }, isFinal: true });
