@@ -4,7 +4,7 @@
 
 import assert from 'node:assert/strict';
 import { buildSync } from 'esbuild';
-import { rmSync } from 'node:fs';
+import { readFileSync, rmSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { dirname, resolve } from 'node:path';
 
@@ -121,6 +121,14 @@ for (const input of [
   assert.equal(canonicalModuleKey(input), null, `${String(input)} does not resolve`);
   assert.equal(isEstimatorModule(input), false, `${String(input)} is not an estimator module`);
 }
+
+const moduleRegistrySource = readFileSync(resolve(here, '../src/components/estimator/moduleRegistry.js'), 'utf8');
+const addProductGridSource = readFileSync(resolve(here, '../src/components/estimator/aio/AddProductGrid.jsx'), 'utf8');
+assert.match(moduleRegistrySource, /export const PERMITTING_MODULE = \{/, 'module registry exports the permitting tile metadata');
+assert.match(addProductGridSource, /const ADD_PRODUCT_MODULES = \[\.\.\.ESTIMATOR_MODULES, PERMITTING_MODULE\];/, 'Add Product includes the verified permitting module');
+assert.match(addProductGridSource, /permitting: \{\s*icon: FileKey2/, 'Add Product has permitting tile metadata');
+assert.match(addProductGridSource, /return ADD_PRODUCT_MODULES\.filter\(\(mod\) => \{/, 'Add Product search results include permitting');
+assert.match(addProductGridSource, /ADD_PRODUCT_MODULES\.length\} builders/, 'Add Product builder count includes permitting');
 
 rmSync(outPath, { force: true });
 console.log('PASS estimator-modules');
