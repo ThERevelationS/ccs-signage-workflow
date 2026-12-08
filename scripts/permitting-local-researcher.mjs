@@ -30,7 +30,7 @@ import { quoteEvidences } from './lib/evidence-shape.mjs';
 import { isOfficialSource } from './permitting-authority-verifier.mjs';
 import { proofTargetFor } from './lib/proof-target.mjs';
 import { newOutcomeId, appendResearchOutcome } from './lib/research-outcomes.mjs';
-import { runResearchRedrivePass } from './lib/research-redrive.mjs';
+import { runResearchRedrivePass, readRedriveState, REDRIVE_PASS_MS } from './lib/research-redrive.mjs';
 import { loadOfficeState } from './lib/verify-office-state.mjs';
 
 const args = process.argv.slice(2);
@@ -841,9 +841,40 @@ async function gapPass(profiles, cooldowns, claimed, budget = 8) {
   return worked;
 }
 
+// Redrive admissions must not depend on how long the one active researcher is
+// busy crawling boost targets. This timer runs alongside the work loop; the
+// fleet-wide pass lock does the dedupe, while lastScan bounds the expensive
+// locality scan to at most once per REDRIVE_PASS_MS in this process.
+function startResearchRedriveTimer() {
+  let scanning = false;
+  let lastScan = 0;
+  const tick = () => {
+    const now = Date.now();
+    if (scanning || now - lastScan < REDRIVE_PASS_MS) return;
+    const control = readControl();
+    if (control.state !== 'running' || control.verification === false || (control.guard_paused || []).includes(WORKER)) return;
+    if (now < (readRedriveState().next_pass_at || 0)) return;
+    scanning = true;
+    lastScan = now;
+    try {
+      const cooldownsNow = readCooldowns();
+      const scan = gapTargetScanWithLookup(loadOfficeState(), (id) => mirrorGet('localities', id), cooldownsNow, now);
+      runResearchRedrivePass({ scan, cooldowns: cooldownsNow, claimed: claimedIds(), now, emit, worker: WORKER });
+    } catch (e) {
+      emit({ stage: 'research_redrive_error', ok: false, detail: String(e?.message || e).slice(0, 140) });
+    } finally {
+      scanning = false;
+    }
+  };
+  const timer = setInterval(tick, Math.min(5000, REDRIVE_PASS_MS));
+  timer.unref?.();
+  tick();
+}
+
 async function main() {
   const migrated = migrateSliceClaims();
   emit({ stage: 'office_res_boot', address: 'local researcher', ok: true, start: true, detail: `deterministic local research v2 — sitemap + PDF evidence + directory parse + county fallback · ZERO spend · shared claims${migrated ? ` (migrated ${migrated} slice cooldowns)` : ''}` });
+  startResearchRedriveTimer();
   do {
     await waitWhilePaused(WORKER, { item: 'research pass' });
     const profiles = createProfileReader();

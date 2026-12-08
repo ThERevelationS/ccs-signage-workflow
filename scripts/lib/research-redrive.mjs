@@ -3,9 +3,9 @@
 // A locality is "exhausted" only when its gap cooldown row carries every tier
 // for the current RESEARCH_GEN. The redrive campaign does NOT bump the global
 // generation: that would instantly regenerate both the exhausted backlog and
-// every half-finished in-flight ladder. Instead one locality at a time has its
-// tier bitmap reset to [1] (T1 is known to have run — exhaustion requires it),
-// so it re-enters the ordinary gap queue at T2. Claims, the normal tier
+// every half-finished in-flight ladder. Instead a bounded buffer of localities
+// has its tier bitmap reset to [1] (T1 is known to have run — exhaustion requires it),
+// so they re-enter the ordinary gap queue at T2. Claims, the normal tier
 // cooldown, boost precedence, verification, and adjudication are unchanged.
 //
 // Fleet-wide singleton behavior comes from the existing claim-lock primitive:
@@ -29,12 +29,14 @@ export const REDRIVE_CAMPAIGN = 'fixed-pipeline-2026-12-02';
 export const REDRIVE_FILE = `${AUDIT_DIR}/research-redrive.json`;
 export const REDRIVE_STATUS_FILE = `${AUDIT_DIR}/research-redrive-status.json`;
 export const REDRIVE_PASS_LOCK = 'research-redrive-pass';
-// One admission every 60s = 60/hour. There is no catch-up burst after a
-// controller or fleet pause: each pass may admit at most one locality.
+// Legacy compatibility knob. Admissions are now buffer-driven rather than
+// one-per-interval, so this value is exported but intentionally unused.
 export const REDRIVE_INTERVAL_MS = Number(process.env.RESEARCH_REDRIVE_INTERVAL_MS || 60000);
 export const REDRIVE_PASS_MS = Number(process.env.RESEARCH_REDRIVE_PASS_MS || 30000);
-// The rate limit is the real pacing mechanism. This high cap is only a
+// Keep this many admitted-but-not-yet-claimed T2 localities waiting for the
+// researcher pool. One pass may fill the whole buffer; MAX_ACTIVE remains the
 // safety valve for a future backlog shape where redriven rows dominate demand.
+export const REDRIVE_BUFFER = Number(process.env.RESEARCH_REDRIVE_BUFFER || 40);
 export const REDRIVE_MAX_ACTIVE = Number(process.env.RESEARCH_REDRIVE_MAX_ACTIVE || 400);
 
 const iso = (ms) => new Date(ms).toISOString();
@@ -288,10 +290,11 @@ export function admitRedriveCandidate(candidate, state, {
 
 export function buildRedriveStatus(state, {
   now = Date.now(),
-  intervalMs = REDRIVE_INTERVAL_MS,
+  buffer = REDRIVE_BUFFER,
   maxActive = REDRIVE_MAX_ACTIVE,
   scanCounts = {},
   activeCount = null,
+  waitingCount = null,
   hold = null,
 } = {}) {
   const rows = Object.values(state.admissions || {});
@@ -301,7 +304,8 @@ export function buildRedriveStatus(state, {
   return {
     at: iso(now),
     campaign: state.campaign,
-    rate_per_hour: Math.round((3600000 / intervalMs) * 100) / 100,
+    buffer,
+    waiting: waitingCount,
     max_active: maxActive,
     admitted: rows.length,
     active: activeCount ?? activeRows.length,
@@ -310,11 +314,22 @@ export function buildRedriveStatus(state, {
     re_exhausted: countOutcome('re_exhausted'),
     extract_resets: rows.filter((r) => r.extract_reset).length,
     recovered: rows.filter((r) => r.recovered).length,
-    next_admission_at: state.next_admission_at ? iso(state.next_admission_at) : null,
     last_admission_at: lastAdmission ? iso(lastAdmission) : null,
     hold,
     scan: scanCounts,
   };
+}
+
+// Admitted localities waiting for a researcher are active admissions that are
+// ready in the current target scan and not currently claimed. Cooling rows do
+// not count: they cannot yet scale the pool because no worker may start them.
+export function countRedriveWaiting(state, scan, claimed = new Set()) {
+  const targetIds = new Set((scan?.targets || []).map((t) => String(t.locality_id)));
+  let waiting = 0;
+  for (const [id, rec] of Object.entries(state.admissions || {})) {
+    if (rec.status === 'active' && targetIds.has(id) && !claimed.has(`gap-${id}`)) waiting++;
+  }
+  return waiting;
 }
 
 // One fleet-wide pass. Cheap path: every researcher stats the tiny state file;
@@ -329,8 +344,8 @@ export function runResearchRedrivePass({
   emit = () => {},
   stateFile = REDRIVE_FILE,
   statusFile = REDRIVE_STATUS_FILE,
-  intervalMs = REDRIVE_INTERVAL_MS,
   passMs = REDRIVE_PASS_MS,
+  buffer = REDRIVE_BUFFER,
   maxActive = REDRIVE_MAX_ACTIVE,
   force = false,
   pendingBoostRows = null,
@@ -361,49 +376,63 @@ export function runResearchRedrivePass({
     const pendingBoostIds = new Set((boostRows || []).map((b) => String(b.locality_id)));
     const eligibility = redriveEligibility(scan, { admissions: state.admissions, pendingBoostIds, claimed });
     let activeCount = progress.active;
-    let admission = null;
+    let waiting = countRedriveWaiting(state, scan, claimed);
+    const admissions = [];
     let hold = null;
-    if (now < (state.next_admission_at || 0)) hold = 'admission_paced';
+    let lastFailure = null;
+    const needed = Math.max(0, buffer - waiting);
+    const activeCapacity = Math.max(0, maxActive - activeCount);
+    const admissionLimit = Math.min(buffer, needed, activeCapacity);
+    if (waiting >= buffer) hold = 'buffer_full';
     else if (activeCount >= maxActive) hold = 'active_cap';
     else if (!eligibility.candidates.length) hold = 'no_eligible';
 
-    if (!hold) {
-      for (const candidate of eligibility.candidates.slice(0, 8)) {
+    if (admissionLimit > 0) {
+      for (const candidate of eligibility.candidates) {
+        if (admissions.length >= admissionLimit) break;
         const invalid = validateCandidate ? validateCandidate(candidate) : null;
-        if (invalid) { hold = `deferred_${invalid}`; continue; }
+        if (invalid) { lastFailure = `deferred_${invalid}`; continue; }
         const key = `gap-${candidate.locality_id}`;
-        if (!claim(key, worker)) { hold = 'claim_race'; continue; }
+        if (!claim(key, worker)) { lastFailure = 'claim_race'; continue; }
         try {
           const result = admitRedriveCandidate(candidate, state, { now });
-          if (!result.ok) { hold = result.reason; continue; }
-          admission = { ...result, candidate };
-          state.next_admission_at = now + intervalMs;
+          if (!result.ok) { lastFailure = result.reason; continue; }
+          admissions.push({ ...result, candidate });
+          waiting++;
           activeCount++;
-          hold = null;
-          const label = candidate.loc ? `${candidate.loc.name}, ${candidate.loc.state}` : candidate.locality_id;
-          const releaseIn = Math.max(0, parseMs(result.entry.at) + (2 * 3600e3) - now);
-          emit({
-            stage: 'research_redrive_admitted',
-            address: label,
-            ok: true,
-            detail: `reset exhausted tiers → T2 normal queue · ${result.extract_reset ? 'extract memory reset' : 'no extract memory'} · ${releaseIn ? `cooldown ${Math.ceil(releaseIn / 60000)}m` : 'claimable now'} · ${state.stats.admissions} admitted`,
-          });
-          break;
         } finally { releaseClaim(key); }
       }
     }
 
+    if (admissions.length) {
+      const names = admissions.slice(0, 3).map(({ candidate }) => candidate.loc ? `${candidate.loc.name}, ${candidate.loc.state}` : candidate.locality_id);
+      const extractResets = admissions.filter((a) => a.extract_reset).length;
+      emit({
+        stage: 'research_redrive_admitted',
+        address: names[0],
+        ok: true,
+        detail: `admitted ${admissions.length} exhausted localit${admissions.length === 1 ? 'y' : 'ies'} → T2 buffer ${waiting}/${buffer} · first: ${names.join('; ')}${extractResets ? ` · ${extractResets} extract reset${extractResets === 1 ? '' : 's'}` : ''}`,
+      });
+    }
+    if (!hold) {
+      if (waiting >= buffer) hold = null;
+      else if (activeCount >= maxActive) hold = 'active_cap';
+      else if (lastFailure) hold = lastFailure;
+      else if (waiting < buffer) hold = 'no_eligible';
+    }
+
     const status = buildRedriveStatus(state, {
       now,
-      intervalMs,
+      buffer,
       maxActive,
       activeCount,
+      waitingCount: waiting,
       hold,
       scanCounts: { ...eligibility.counts, recovered },
     });
     writeRedriveState(state, stateFile);
     writeJsonAtomic(statusFile, status);
-    return { ran: true, state, status, admission, hold, progress, eligibility };
+    return { ran: true, state, status, admission: admissions[0] || null, admissions, waiting, hold, progress, eligibility };
   } finally {
     releaseClaim(REDRIVE_PASS_LOCK);
   }
