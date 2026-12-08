@@ -214,6 +214,7 @@ reset(estimate());
     filterCalls += 1;
     if (filterCalls <= 2) return []; // sync pre-scan + create preflight
     const pool = [...concurrent, older];
+    globalThis.__woRows = pool.slice();
     return pool.filter((r) => Object.entries(q || {}).every(([k, v]) => r[k] === v));
   };
   globalThis.__woCreateHook = async (d) => {
