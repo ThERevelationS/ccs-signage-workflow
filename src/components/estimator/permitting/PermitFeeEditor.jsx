@@ -8,6 +8,7 @@ import PermitOfficePicker, { draftOfficeSelections } from "./PermitOfficePicker"
 
 const statusLabels = {
   placeholder: "TBD", amount_entered: "Recorded", paid: "Paid", waived: "Waived", removed: "Removed",
+  unavailable: "Could not verify linked fee",
 };
 const serviceFields = (project) => ({
   enabled: project.service_section?.enabled === true,
@@ -125,6 +126,7 @@ export default function PermitFeeEditor({ embeddedEstimateId, embeddedProjectId,
   </div>;
   if (!project || !draft) return <div role="status" className="p-4 text-sm text-slate-500">Loading permit fees...</div>;
   const set = (field, value) => setDraft((previous) => ({ ...previous, [field]: value }));
+  const actuals = new Map((loaded.actuals || []).map((fee) => [fee.section_id, fee]));
   return (
     <div className="space-y-4 p-4 text-sm text-slate-800">
       <section className="rounded-md border border-slate-200 bg-white p-4">
@@ -132,12 +134,17 @@ export default function PermitFeeEditor({ embeddedEstimateId, embeddedProjectId,
         <p className="mt-1 text-slate-600">Billed at actual cost. These amounts are not included in the quote or deposit.</p>
         {project.fee_sections?.length ? (
           <ul className="mt-3 divide-y divide-slate-100">
-            {project.fee_sections.map((fee) => (
-              <li key={fee.id} className="flex flex-wrap justify-between gap-2 py-2">
-                <span>{[fee.locality_name, fee.office_name, fee.permit_type].filter(Boolean).join(" / ") || "Permit office"}</span>
-                <span>{statusLabels[fee.status] || "Unknown"}{["amount_entered", "paid"].includes(fee.status) && typeof fee.actual_amount === "number" ? ` · ${money(fee.actual_amount)}` : ""}</span>
-              </li>
-            ))}
+            {project.fee_sections.map((fee) => {
+              const actual = actuals.get(fee.id);
+              const status = actual?.status ?? fee.status;
+              const amount = actual ? actual.amount : fee.actual_amount;
+              return (
+                <li key={fee.id} className="flex flex-wrap justify-between gap-2 py-2">
+                  <span>{[fee.locality_name, fee.office_name, fee.permit_type].filter(Boolean).join(" / ") || "Permit office"}</span>
+                  <span>{statusLabels[status] || "Unknown"}{["amount_entered", "paid"].includes(status) && typeof amount === "number" ? ` · ${money(amount)}` : ""}</span>
+                </li>
+              );
+            })}
           </ul>
         ) : <p className="mt-3 text-slate-500">No offices are linked to this project yet.</p>}
         {canEdit && <PermitOfficePicker sections={project.fee_sections || []} selected={offices} onChange={setOffices} disabled={saving} />}
