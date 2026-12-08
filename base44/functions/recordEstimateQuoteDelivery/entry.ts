@@ -208,8 +208,15 @@ Deno.serve(async (req) => {
     // an arbitrary version or foreign work order would let a session forge the
     // immutable delivery/audit trail.
     const issuedVersion = Math.max(0, whole(estimate.quote_version));
-    if (!quoteVersion || quoteVersion !== issuedVersion) {
-      return Response.json({ error: 'Quote delivery does not match the issued quote version.' }, { status: 409 });
+    // Initial issuance is intentionally audited before the estimate is
+    // finalized to Sent: if that finalization fails, the accepted email still
+    // needs its durable delivery row. In draft/calculated the only legitimate
+    // unaudited version is therefore the next lifecycle version. Once Sent,
+    // resends must match the already-issued version exactly.
+    const status = cleanText(estimate.status, 64);
+    const expectedVersion = ["draft", "calculated"].includes(status) ? issuedVersion + 1 : issuedVersion;
+    if (!quoteVersion || quoteVersion !== expectedVersion) {
+      return Response.json({ error: 'Quote delivery does not match the issued or pending initial quote version.' }, { status: 409 });
     }
     const claimedWo = cleanText(input.work_order_id, 128);
     if (claimedWo && String(estimate.work_order_id || '') !== claimedWo) {
