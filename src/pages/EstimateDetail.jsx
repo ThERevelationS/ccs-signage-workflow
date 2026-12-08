@@ -967,7 +967,7 @@ export default function EstimateDetail() {
     }
   };
 
-  const handleQuoteDelivered = async ({ recipientEmail, issueMetadata, quoteVersion, gmailMessageId, sentAt, deliveryId, archive }) => {
+  const handleQuoteDelivered = async ({ recipientEmail, issueMetadata, quoteVersion, gmailMessageId, sentAt, deliveryId, archive, preDeliveryEstimate = null }) => {
     // Re-read after Gmail accepts the message so a concurrent lifecycle change
     // cannot silently be overwritten by the delivery finalization.
     const before = await staffEntities.AllInOneEstimate.get(estimate.id);
@@ -977,7 +977,12 @@ export default function EstimateDetail() {
     if (!issuingNewQuote) {
       throw new Error("The quote email was sent, but this estimate changed lifecycle status during delivery. The delivery was logged, but the estimate was not auto-finalized.");
     }
-    if (hasServerConflict(before)) {
+    const deliveryBaseline = preDeliveryEstimate?.id === estimate.id ? preDeliveryEstimate : estimate;
+    const serverMatchesDeliveryBaseline = estimateServerMatchesIntendedSave(before, deliveryBaseline);
+    if (preDeliveryEstimate?.id === estimate.id && !serverMatchesDeliveryBaseline) {
+      throw new Error("The quote email was sent, but this estimate was edited by another session during delivery. The delivery was logged, but the estimate was not overwritten or auto-finalized.");
+    }
+    if (hasServerConflict(before) && !serverMatchesDeliveryBaseline) {
       throw new Error("The quote email was sent, but this estimate was edited by another session during delivery. The delivery was logged, but the estimate was not overwritten or auto-finalized.");
     }
     if (openRevision || isEstimateProtected(sourceStatus)) {
