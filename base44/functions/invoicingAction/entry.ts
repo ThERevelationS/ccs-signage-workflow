@@ -628,8 +628,13 @@ Deno.serve(async (req) => {
       if (clean(estimate.status) !== "approved") throw bad("Only approved estimates can be invoiced.", 409);
       const quoteTotal = num(estimate.quote_total);
 
-      const prior = await Invoice.filter({ estimate_id: estimateId }, undefined, 500);
-      if (!Array.isArray(prior)) throw bad("Prior invoice lookup failed.", 500);
+      const prior = await loadAllEntityRows({
+        entity: Invoice,
+        query: { estimate_id: estimateId },
+        sort: "id",
+        pageSize: 500,
+        label: "Prior estimate invoices",
+      });
       const live = prior.filter((inv: any) => clean(inv?.status) !== "void");
       // The quote ledger counts only quote amounts. Permit fees ride the same
       // invoices but are a separate ledger, so inv.total is no longer a safe
