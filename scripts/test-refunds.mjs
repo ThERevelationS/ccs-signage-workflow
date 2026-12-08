@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
-import { readFileSync, rmSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { buildSync } from "esbuild";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -56,7 +56,7 @@ assert.match(service, /netCollected > 0\.005/, "void guarded by net collected ba
 
 // Restock: honest reporting — linkage check + explicit no-linkage note, no fake movement.
 assert.match(refundBlock, /inventory_item_id \|\| li\?\.item_id/, "restock requires line↔inventory linkage");
-assert.match(refundBlock, /No restock performed: invoice line items do not reference inventory items/, "honest restock note");
+assert.match(refundBlock, /No restock performed: these invoice lines carry no inventory_item_id[/]item_id linkage/, "honest restock note");
 assert.match(refundBlock, /reason: "return"/, "restock movement uses InventoryMovement return shape when linkage exists");
 
 // --- 2. Payment schema ---------------------------------------------------------
@@ -82,16 +82,15 @@ assert.match(dialogs, /disabled=\{!RESTOCK_AVAILABLE\}/, "restock checkbox disab
 assert.match(dialogs, /Issue credit memo/, "credit dialog title");
 
 // --- 4. Penny-safe math model (dynamic) ------------------------------------------
-const out = resolve(here, ".tmp-refundmath.mjs");
-buildSync({
+const { outputFiles } = buildSync({
   entryPoints: [resolve(here, "../src/components/invoicing/refundMath.js")],
-  bundle: true, format: "esm", outfile: out, logLevel: "silent",
+  bundle: true, format: "esm", write: false, logLevel: "silent",
 });
 const {
   netCollected, creditableAmount, paymentRefundable,
   creditedTotal, refundedTotal, usdSigned,
   isCreditMemoRow, isRefundRow, RESTOCK_AVAILABLE, RESTOCK_NOTE,
-} = await import(pathToFileURL(out).href);
+} = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].text).toString("base64")}`);
 
 // Paid $100 → collected 100 → full credit default = 100.
 {
@@ -160,5 +159,4 @@ const {
   assert.match(RESTOCK_NOTE, /not linked to inventory items/, "restock note is honest");
 }
 
-rmSync(out, { force: true });
 console.log("PASS refunds + credit memos (45 assertions)");
