@@ -182,6 +182,7 @@ export async function deliverEstimateQuote({
   let response;
   try {
     response = await sendGmail({
+      session_token: sessionToken,
       to: recipientEmail,
       cc: ccEmails || "",
       bcc: bccEmails || "",
