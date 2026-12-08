@@ -1,5 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.23';
 import { hasWorkflowInvocationCapability } from '../../shared/workflowInvocationCapability.ts';
+import { authenticateSignShopSession } from '../../shared/signShopSession.ts';
 const boundedFetch=(input:any,init:any={})=>fetch(input,{signal:AbortSignal.timeout(30_000),...init});
 
 const cleanHeader = (value: unknown) => String(value || '').replace(/[\r\n]+/g, ' ').trim();
@@ -35,7 +36,8 @@ Deno.serve(async (req) => {
         const isInternalService = await hasWorkflowInvocationCapability({ _workflow_capability: payload?._workflow_capability }, 'sendGmail');
         if (!isInternalService) {
           const user = await base44.auth.me().catch(() => null);
-          if (!user) {
+          const staffUser = user ? null : await authenticateSignShopSession(base44, payload?.session_token).catch(() => null);
+          if (!user && !staffUser) {
             return Response.json({ error: 'Authentication required' }, { status: 401 });
           }
         }
