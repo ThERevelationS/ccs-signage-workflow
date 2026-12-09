@@ -106,7 +106,9 @@ assert.match(panel, /Finalize tracking without resending/, 'dialog recovery acti
 assert.match(panel, /Finalize without resending/, 'banner recovery action is explicit');
 assert.match(panel, /Gmail already accepted Quote Version/, 'pre-send guard blocks a duplicate email');
 assert.match(panel, /preDeliveryEstimate,/, 'initial send passes its server baseline into finalization');
-assert.ok(panel.indexOf('alreadyAcceptedDelivery') < panel.indexOf('generateCustomerQuotePdf'), 'orphan audit check runs before PDF generation and Gmail send');
+const sendQuoteStart = panel.indexOf('  const sendQuote = async');
+assert.ok(sendQuoteStart > 0, 'sendQuote located');
+assert.ok(panel.indexOf('alreadyAcceptedDelivery', sendQuoteStart) < panel.indexOf('await generateCustomerQuotePdf({', sendQuoteStart), 'orphan audit check runs before PDF generation and Gmail send');
 const recoveryStart = panel.indexOf('const recoverTrackedDelivery');
 const recoveryEnd = panel.indexOf('  const set =', recoveryStart);
 assert.ok(recoveryStart > 0 && recoveryEnd > recoveryStart, 'recovery function located');
