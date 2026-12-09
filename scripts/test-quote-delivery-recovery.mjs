@@ -148,6 +148,8 @@ assert.ok(recoveryStart > 0 && recoveryEnd > recoveryStart, 'recovery function l
 const recoveryBody = panel.slice(recoveryStart, recoveryEnd);
 assert.equal(recoveryBody.includes('deliverEstimateQuote'), false, 'recovery never invokes the email transport');
 assert.equal(recoveryBody.includes('sendGmail'), false, 'recovery never invokes Gmail directly');
+assert.equal(panel.includes('sendRecoveryBusy || revisionInProgress || readOnly'), false, 'protected sent estimates can use audit-only recovery while ordinary quote fields stay read-only');
+assert.match(panel, /alreadyIssued: alreadyIssuedQuote/, 'recovery re-verification keeps the already-issued quote path');
 
 const detail = readFileSync(resolve(here, '../src/pages/EstimateDetail.jsx'), 'utf8');
 assert.match(detail, /preDeliveryEstimate = null/, 'quote finalization accepts the pre-send server baseline');
