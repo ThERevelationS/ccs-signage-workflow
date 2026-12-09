@@ -19,7 +19,20 @@ deep-verify**.
 
 ## Design
 
-### 1. Cloud instant pass — new function `manualLocalityResearch`
+### 1. Cloud instant pass — ALREADY EXISTS: `jurisdiction_research`
+
+**Discovery (2026-12-08, remote sandbox):** the instant pass does not need building.
+`base44/functions/jurisdiction_research/entry.ts` is live in production and takes
+`{jurisdictionName, jurisdictionState, jurisdictionType, includeParentCounty}` — an
+ARBITRARY place by name, no pre-existing locality row required. It runs InvokeLLM
+with `add_context_from_internet: true`, returns `{success, data}` with structured
+`office_research` (officeResearchResponseSchema), contact_info, documents,
+authority_candidate, data_quality — sanitized. It returns research data only;
+it does not write offices anywhere — consumption is the caller's job.
+The wizard never invokes it today — the only missing pieces are the UI hook,
+the consume/apply path, and the fleet queue.
+
+Original plan for a new function (superseded, kept for the input contract notes):
 
 Input: `{ place_name, county, state, address?, session_token }`.
 - Authenticate like other session functions; read/write with `asServiceRole`.
@@ -38,7 +51,20 @@ Input: `{ place_name, county, state, address?, session_token }`.
   confidence + sources. Nothing is written as verified — the instant pass is
   advisory display data only.
 
-### 2. Wizard UI hook (PermitSetupWizard.jsx)
+### 2. Wizard UI hook (PermitSetupWizard.jsx) — exact anchor verified
+
+Empty-state anchor: `PermitSetupWizard.jsx` line ~1351 — the plain dead-end div
+"No jurisdictions match this search." inside the locality picker CommandList.
+Resolution data available in scope: `resolution.ai_locality_name`, geocode
+county/state. The wizard currently has NO invocation of jurisdiction_research
+anywhere — this is a greenfield hook, not an extension.
+
+OPEN DESIGN QUESTION for the implementer: how do research results become usable
+offices in the permit plan? Investigate how the review/office-management UI
+consumes jurisdiction_research output today (something must — check
+PermitSetupReview.jsx, AIOfficeResearchDialog parentage, office picker flows)
+and reuse that path rather than inventing a second one. Fallback: manual-office
+mechanics already in the wizard (manualOffice ref, line ~576).
 
 - In the locality picker empty state ("No jurisdictions match this search"),
   render a **"Research this place"** button using the resolved
