@@ -987,7 +987,7 @@ export default function EstimateDetail() {
       throw new Error("The quote email was sent, but this estimate was edited by another session during delivery. The delivery was logged, but the estimate was not overwritten or auto-finalized.");
     }
     if (recoveredDelivery) {
-      if (!estimateServerMatchesIntendedSave(before, estimate)) {
+      if (persistedEstimate && !estimateServerMatchesIntendedSave(estimate, persistedEstimate)) {
         throw new Error("The quote email was already sent, but this browser has unsaved estimate edits. Reload the estimate before finalizing tracking so those edits are not written into the issued quote.");
       }
       if (Number.isFinite(Number(deliveryQuoteTotal)) && Math.abs(Number(before.quote_total || 0) - Number(deliveryQuoteTotal)) > 0.005) {
