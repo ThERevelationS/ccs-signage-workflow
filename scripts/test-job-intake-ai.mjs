@@ -71,9 +71,12 @@ test('phantom module keys are rejected loudly, never aliased in', () => {
   assert.match(block, /rejected_products: rejected/);
 });
 
-test('every surviving draft passes through the D3 price stripper', () => {
+test('every surviving draft is parsed from bounded JSON and passes through the D3 price stripper', () => {
   const block = entry.match(/if \(action === "job_plan"\) \{[\s\S]*?\n  \}/)[0];
-  assert.match(block, /draft: stripPriceFields\(/);
+  assert.match(block, /draftText\.length <= 20000/);
+  assert.match(block, /JSON\.parse\(draftText\)/);
+  assert.match(block, /reason: "invalid_draft_json"/);
+  assert.match(block, /draft: stripPriceFields\(parsedDraft\)/);
 });
 
 test('stripPriceFields removes price-shaped keys recursively', () => {
@@ -98,8 +101,9 @@ test('stripPriceFields leaves scalars and arrays of scalars alone', () => {
   assert.equal(stripPriceFields(null), null);
 });
 
-test('the plan prompt pins the canonical module keys and bans prices', () => {
+test('the plan prompt pins the canonical module keys, uses draft_json, and bans prices', () => {
   assert.match(entry, /Use ONLY these module keys/);
+  assert.match(entry, /draft_json must be a string containing one compact JSON object/);
   assert.match(entry, /Never generate prices, rates, costs, totals/);
 });
 
