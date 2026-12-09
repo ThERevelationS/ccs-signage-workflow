@@ -13,11 +13,11 @@ Deno.serve(async (req) => {
     let researchInput;
     try {
       researchInput = normalizePermittingResearchInput(body);
-    } catch (validationError) {
+    } catch (validationError: any) {
       return Response.json({ error: validationError?.message || 'Invalid permitting research input' }, { status: 400 });
     }
     return Response.json(await runJurisdictionResearch(base44, user, { ...body, ...researchInput }));
-  } catch (error) {
+  } catch (error: any) {
     console.error('jurisdiction_research error:', error?.message || error);
     if (error?.code === 'SOURCE_IDENTITY_REVIEW_REQUIRED') return Response.json({error:error.message,code:error.code},{status:409});
     return Response.json({ error: 'Jurisdiction research could not be completed safely' }, { status: 500 });
