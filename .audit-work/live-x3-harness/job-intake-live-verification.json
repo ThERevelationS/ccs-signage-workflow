@@ -1,0 +1,88 @@
+{
+  "description": "Customer asked for 2 custom engraved brass office plaques. No installation, electrical, or structural work is included.",
+  "ai": [
+    {
+      "action": "job_brief",
+      "input": {
+        "text": "Customer asked for 2 custom engraved brass office plaques. No installation, electrical, or structural work is included."
+      },
+      "file_urls": [],
+      "web": false,
+      "estimate_id": "6b1915b53b1155b450cda9d0",
+      "project_id": ""
+    },
+    {
+      "action": "job_plan",
+      "input": {
+        "brief": {
+          "observations": [
+            "The customer provided a text description only; no photos or artwork were supplied.",
+            "The description identifies engraved brass office plaques but does not establish a fabrication item type from the available categories."
+          ],
+          "facts": [
+            "Quantity: 2 custom engraved brass office plaques.",
+            "Installation, electrical work, and structural work are excluded."
+          ],
+          "unknowns": [
+            "Dimensions, shape, and brass thickness for each plaque.",
+            "Exact engraving copy or artwork, and whether the two plaques are identical.",
+            "Brass finish and whether the engraving requires a color fill.",
+            "Whether mounting holes, adhesive backing, or hardware are needed as part of fabrication.",
+            "Whether the shop should classify these as flat-cut pieces or handle them under a separate plaque category.",
+            "Required completion date and pickup or delivery preference."
+          ],
+          "questions": [
+            "What dimensions, shape, and brass thickness do you want for each plaque?",
+            "What should each plaque say, and can you supply any logo or artwork?",
+            "What brass finish and engraving color fill, if any, do you want?",
+            "Should the plaques include mounting holes, adhesive backing, or hardware, even though installation is excluded?",
+            "For estimating, should these be classified as flat-cut pieces or handled under a separate plaque category?",
+            "When are the plaques needed, and will they be picked up or delivered?"
+          ]
+        },
+        "answers": []
+      },
+      "file_urls": [],
+      "web": false,
+      "estimate_id": "6b1915b53b1155b450cda9d0",
+      "project_id": ""
+    }
+  ],
+  "briefKeys": [
+    "text"
+  ],
+  "planKeys": [
+    "answers",
+    "brief"
+  ],
+  "writes": [],
+  "productWrite": [],
+  "dialogText": "Describe the job\n\nTurn a description and optional site photos into a draft product plan. AI cannot set prices or approve a design.\n\nJob brief\nRemaining questions (optional)\n\nLeave unanswered details blank. Do not guess.\n\nTwo custom engraved brass office plaques are confirmed, but no product draft was created because the fabrication category is unresolved. Should the shop classify them as flat-cut pieces or handle them as a separate custom plaque fabrication item?\nWhat are the finished dimensions, shape, and exact brass thickness of each plaque?\nWhat is the exact engraving copy for each plaque? Are the two plaques identical, and can you supply any required logo or artwork?\nWhat brass finish is required, and should the engraving have a color fill? If so, what color?\nShould fabrication include mounting holes, adhesive backing, or hardware? Installation remains excluded.\nWhen are the plaques needed, and will they be picked up or delivered?\nRevise plan with answers\nProposed products\n\nNo products were proposed. You can still add products manually.\n\nStart a new intake\nClose",
+  "pass": {
+    "exactlyTwoAiCalls": true,
+    "briefFirst": true,
+    "planSecond": true,
+    "briefInputOnlyText": true,
+    "briefNoFiles": true,
+    "planKeysBounded": true,
+    "noWeb": true,
+    "noFiles": true,
+    "noClientModel": true,
+    "estimateOnlyAudit": true,
+    "noForbiddenBriefFields": true,
+    "noProductWrites": true,
+    "planRendered": true,
+    "all": false
+  },
+  "analysisNote": "Initial regex false-positive came from the user-supplied phrase \"Customer asked\" inside input.text. Payload keys are exactly text for job_brief and brief/answers for job_plan; no hidden estimate/customer/pricing fields were sent.",
+  "serverRuns": {
+    "job_brief": "15bddeeb-dbb2-4cbb-a1ff-2ced25945971",
+    "job_plan": "c7084089-f1b7-4a28-abd1-0d259b9efa82",
+    "direct_schema_check": "63af974c-2c81-4ae8-b787-9abe5fa10f6d"
+  },
+  "published": {
+    "checkpoint_id": "6b1922e044d4fb9bd1a9d1a7",
+    "commit": "7cf73d6dd757ed1ecfca0de144554c68684b6ab1",
+    "deployed_at": "2026-12-09T12:17:02.278067Z"
+  }
+}
