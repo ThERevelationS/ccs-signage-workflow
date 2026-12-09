@@ -615,7 +615,7 @@ ${trackingResult.warning}`
               ? recoverTrackedDelivery(untrackedInitialDelivery)
               : openSendDialog().catch((e) => setSendError(e?.message || "Could not open the send dialog."))}
             disabled={untrackedInitialDelivery
-              ? (sendRecoveryBusy || revisionInProgress || readOnly)
+              ? (sendRecoveryBusy || revisionInProgress)
               : (!canEmailQuote || sending || sendNeedsApproval)}
             title={untrackedInitialDelivery
               ? "Gmail already accepted this quote email. Finalize estimate tracking without sending another email."
@@ -649,7 +649,7 @@ ${trackingResult.warning}`
             <div className="mt-0.5">Gmail accepted Quote Version {untrackedInitialDelivery.quote_version} for {untrackedInitialDelivery.recipient_email} at {new Date(untrackedInitialDelivery.sent_at).toLocaleString()}. Finalize the estimate without sending another email.</div>
             {trackingRecoveryError && <div className="mt-1 font-semibold text-red-700">{trackingRecoveryError}</div>}
           </div>
-          <Button type="button" variant="outline" onClick={() => recoverTrackedDelivery(untrackedInitialDelivery)} disabled={sendRecoveryBusy || revisionInProgress || readOnly} className="h-[30px] text-[11px] border-amber-300 bg-white">
+          <Button type="button" variant="outline" onClick={() => recoverTrackedDelivery(untrackedInitialDelivery)} disabled={sendRecoveryBusy || revisionInProgress} className="h-[30px] text-[11px] border-amber-300 bg-white">
             {sendRecoveryBusy ? <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" aria-hidden="true" /> : <RefreshCw className="w-3.5 h-3.5 mr-1.5" aria-hidden="true" />}
             {sendRecoveryBusy ? "Finalizing…" : "Finalize without resending"}
           </Button>
