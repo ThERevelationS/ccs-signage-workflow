@@ -6,6 +6,7 @@ import {
   findUntrackedInitialDelivery,
   isSuccessfulQuoteDelivery,
   quoteDeliveryRecoveryPayload,
+  quoteDeliveryServerTimeMs,
   quoteIssuanceRevisionMatchesDelivery,
 } from '../src/components/estimator/quoteDeliveryRecovery.js';
 import { estimateServerMatchesIntendedSave } from '../src/components/estimator/estimateSaveRecovery.js';
@@ -18,6 +19,7 @@ const delivery = {
   quote_issue_key: 'estimate:estimate-1:quote:v1',
   quote_issue_date: '2026-12-08',
   recipient_email: 'buyer@example.com',
+  quote_total: 27.825,
   gmail_message_id: 'gmail-1',
   sent_at: '2026-12-08T19:18:01.962Z',
   delivery_status: 'sent',
@@ -86,6 +88,7 @@ assert.equal(payload.recipientEmail, 'buyer@example.com');
 assert.equal(payload.quoteVersion, 1);
 assert.equal(payload.issueMetadata.quote_issue_date, '2026-12-08');
 assert.equal(payload.deliveryId, 'delivery-1');
+assert.equal(payload.deliveryQuoteTotal, 27.825);
 assert.equal(payload.gmailMessageId, 'gmail-1');
 assert.deepEqual(payload.archive, {
   fileUrl: 'https://files.example.com/quote.pdf',
@@ -99,6 +102,8 @@ const staleBrowser = { ...serverBefore, updated_date: 'older-browser-version' };
 const concurrentEdit = { ...serverBefore, customer_id: 'someone-else' };
 assert.equal(estimateServerMatchesIntendedSave(serverBefore, staleBrowser), true, 'system-version-only staleness does not look like a business edit');
 assert.equal(estimateServerMatchesIntendedSave(serverBefore, concurrentEdit), false, 'real concurrent business edits still fail closed');
+assert.equal(new Date(quoteDeliveryServerTimeMs('2026-12-08T19:12:02.108000')).toISOString(), '2026-12-08T19:12:02.108Z', 'zone-less Base44 timestamps parse as UTC');
+assert.equal(new Date(quoteDeliveryServerTimeMs('2026-12-08T19:18:01.962Z')).toISOString(), '2026-12-08T19:18:01.962Z', 'zoned delivery timestamps keep their zone');
 
 const panel = readFileSync(resolve(here, '../src/components/estimator/CustomerQuotePanel.jsx'), 'utf8');
 assert.match(panel, /findUntrackedInitialDelivery/, 'panel detects orphaned initial deliveries');
@@ -120,6 +125,9 @@ const detail = readFileSync(resolve(here, '../src/pages/EstimateDetail.jsx'), 'u
 assert.match(detail, /preDeliveryEstimate = null/, 'quote finalization accepts the pre-send server baseline');
 assert.match(detail, /estimateServerMatchesIntendedSave\(before, deliveryBaseline\)/, 'finalization compares business state instead of trusting a stale browser version');
 assert.match(detail, /hasServerConflict\(before\) && !serverMatchesDeliveryBaseline/, 'real version conflicts still fail closed');
+assert.match(detail, /persistedEstimate && !estimateServerMatchesIntendedSave\(estimate, persistedEstimate\)/, 'recovery blocks unsaved browser edits');
+assert.match(detail, /deliveryQuoteTotal/, 'recovery verifies the delivered quote total');
+assert.match(detail, /quoteDeliveryServerTimeMs\(before\.updated_date\)/, 'recovery blocks post-delivery server edits');
 
 console.log('PASS quote delivery recovery (24 assertions)');
 process.exit(0);
