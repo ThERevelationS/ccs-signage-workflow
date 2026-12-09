@@ -1,4 +1,4 @@
-import { estimateServerMatchesIntendedSave } from "./estimateSaveRecovery";
+import { estimateServerMatchesIntendedSave } from "./estimateSaveRecovery.js";
 
 const whole = (value, fallback = 0) => {
   const parsed = Math.floor(Number(value));
