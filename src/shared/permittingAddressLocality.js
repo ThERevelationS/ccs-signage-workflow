@@ -199,7 +199,7 @@ function summarizeResolvedOfficeAuthority(office, locality, fallbackName) {
  * locality named Deerfield from being treated as the township's permitting authority.
  */
 export function addressLocalityIdentityMatches(locality, candidate) {
-  if (!locality?.id || !candidate?.name) return false;
+  if (!locality?.id || locality.research_identity_pending || !candidate?.name) return false;
   const stored = placeIdentity(locality.name);
   const incoming = placeIdentity(candidate.name);
   if (!stored.name || stored.name !== incoming.name) return false;
@@ -238,6 +238,12 @@ function officeHasRole(office, role) {
  */
 export function officeResearchStatusLine(locality, profile) {
   const name = String(locality?.name || 'This office').trim();
+  if (locality?.research_request_reason === 'manual_search' && locality.research_requested_at) {
+    return `${name}: deep verification queued.`;
+  }
+  if (locality?.research_request_outcome === 'identity_review') {
+    return `${name}: the fleet could not confirm the locality identity. Staff review is needed.`;
+  }
   const offices = Array.isArray(locality?.offices) ? locality.offices : [];
   const roles = Array.isArray(profile?.office_research?.roles) ? profile.office_research.roles : [];
   const researchedRoles = new Set(
@@ -247,6 +253,9 @@ export function officeResearchStatusLine(locality, profile) {
   const onFile = (role) => offices.some((o) => officeHasRole(o, role)) || researchedRoles.has(role);
   const sign = verified('sign_permit');
   const zoning = verified('zoning');
+  if (locality?.research_request_outcome === 'no_evidence' && !sign && !zoning) {
+    return `${name}: the fleet found no new office evidence. Confirm with the local authority.`;
+  }
 
   const parts = [];
   if (!roles.length && !offices.length) {
