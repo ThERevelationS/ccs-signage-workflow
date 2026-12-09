@@ -34,6 +34,26 @@
       "type": "string",
       "description": "Optional canonical JurisdictionProfile ID this tracker locality was explicitly created from. Existing legacy localities may remain unlinked until staff verifies the relationship."
     },
+    "research_requested_at": {
+      "type": "string",
+      "description": "ISO timestamp of an outstanding manual-locality fleet request. Empty once processed."
+    },
+    "research_request_reason": {
+      "type": "string",
+      "description": "manual_search while a staff-initiated locality research request is outstanding."
+    },
+    "research_completed_at": {
+      "type": "string",
+      "description": "ISO timestamp when the fleet processed the request. Does not certify office authority."
+    },
+    "research_request_outcome": {
+      "type": "string",
+      "description": "Fleet outcome: handed_to_verifier, no_evidence, or identity_review. Not a verification status."
+    },
+    "research_identity_pending": {
+      "type": "boolean",
+      "description": "A provisional manual-search locality; do not seed offices until canonical geographic identity is linked."
+    },
     "office_change_log": {
       "type": "array",
       "description": "Append-only (cap 20) log of detected changes to this locality's offices[] \u2014 entries {at, summary, office_count, verified_count} written by the office-diff worker. Powers the 'offices updated' alerts.",
