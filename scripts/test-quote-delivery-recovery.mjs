@@ -11,6 +11,11 @@ import {
   quoteIssuanceRevisionMatchesDelivery,
 } from '../src/components/estimator/quoteDeliveryRecovery.js';
 import { estimateServerMatchesIntendedSave } from '../src/components/estimator/estimateSaveRecovery.js';
+import { hasEstimateVersionConflict } from '../src/components/estimator/estimateConcurrency.js';
+import { isEstimateProtected } from '../src/components/estimator/estimateLifecycle.js';
+import { expectedEstimateFields, replaceEstimateFieldsIfUnchanged } from '../src/components/estimator/estimatePersistence.js';
+import { computeEstimateFollowUpDate } from '../src/components/estimator/quoteCrmLoop.js';
+import { localDateStamp, quoteIssueKey, resolveQuoteIssueMetadata } from '../src/components/estimator/quoteLifecycle.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const delivery = {
@@ -153,5 +158,104 @@ assert.match(detail, /deliveryQuoteTotal/, 'recovery verifies the delivered quot
 assert.match(detail, /quoteDeliveryServerTimeMs\(before\.updated_date\)/, 'recovery blocks post-delivery server edits');
 assert.match(detail, /alreadyFinalizedRecovery/, 'partially finalized sent estimates can complete missing tracking without another write');
 
-console.log('PASS quote delivery recovery');
-process.exit(0);
+// Run the page handler without mounting EstimateDetail or invoking any service.
+const handlerStart = detail.indexOf('  const handleQuoteDelivered = async');
+const handlerEnd = detail.indexOf('  const handleDeliveryEvidenceReady = async', handlerStart);
+assert.ok(handlerStart >= 0 && handlerEnd > handlerStart, 'quote finalization handler located');
+const handlerSource = detail.slice(handlerStart, handlerEnd);
+
+function finalizationFixture({ beforeSend, afterDelivery, beforeCas = afterDelivery, browser = staleBrowser }) {
+  let record = structuredClone(afterDelivery);
+  let knownVersion = browser.updated_date;
+  let reads = 0;
+  const writes = [];
+  const revisions = [];
+  const syncs = [];
+  const conflicts = [];
+  const entity = {
+    get: async (id) => {
+      assert.equal(id, record.id);
+      if (++reads === 2) record = structuredClone(beforeCas);
+      return structuredClone(record);
+    },
+    updateMany: async (query, { $set }) => {
+      assert.deepEqual(query, { id: record.id, updated_date: record.updated_date });
+      writes.push(query);
+      record = { ...record, ...$set, updated_date: 'after-finalization' };
+      return { updated: 1 };
+    },
+  };
+  const bindings = {
+    estimate: browser,
+    openRevision: null,
+    staffEntities: { AllInOneEstimate: entity },
+    assertNoPendingPriceAcceptance: () => {},
+    estimateServerMatchesIntendedSave,
+    hasServerConflict: (current) => {
+      const conflict = hasEstimateVersionConflict(knownVersion, current.updated_date);
+      conflicts.push(conflict);
+      return conflict;
+    },
+    isEstimateProtected,
+    resolveQuoteIssueMetadata,
+    localDateStamp,
+    quoteIssueKey,
+    acceptedInternalEstimateCost: () => 26.25,
+    loadSingleGlobalSetting: async () => { throw new Error('No follow-up settings in fixture'); },
+    GlobalSettings: {},
+    computeEstimateFollowUpDate,
+    pricing: { quoteTotal: 27.825 },
+    saveEstimateFieldsSafely: ({ baseline, nextFields, label, guardWholeVersion }) =>
+      replaceEstimateFieldsIfUnchanged({
+        entity,
+        estimateId: browser.id,
+        expectedFields: expectedEstimateFields(baseline, nextFields),
+        guardFields: guardWholeVersion ? { updated_date: baseline.updated_date } : {},
+        nextFields,
+        label,
+      }),
+    rememberServerVersion: async (row) => { knownVersion = row.updated_date; },
+    ensureEstimateLifecycleRevision: async (revision) => { revisions.push(revision); },
+    syncEstimateEverywhere: async (row) => { syncs.push(row); },
+    setEstimate: () => {},
+    setPersistedEstimate: () => {},
+    setRevisionRefreshKey: () => {},
+    sessionToken: 'synthetic-test-session',
+  };
+  const finalize = new Function(...Object.keys(bindings), `${handlerSource}\nreturn handleQuoteDelivered;`)(...Object.values(bindings));
+  return {
+    run: () => finalize({ ...payload, preDeliveryEstimate: beforeSend }),
+    readback: () => record,
+    writes,
+    revisions,
+    syncs,
+    conflicts,
+  };
+}
+
+const afterVersionBump = { ...serverBefore, updated_date: 'server-after-delivery' };
+const stale = finalizationFixture({ beforeSend: serverBefore, afterDelivery: afterVersionBump });
+assert.deepEqual(await stale.run(), { warning: '' });
+assert.deepEqual(stale.conflicts, [true], 'the browser version really was stale at finalization');
+assert.deepEqual(stale.writes, [{ id: serverBefore.id, updated_date: afterVersionBump.updated_date }]);
+assert.equal(stale.readback().status, 'sent');
+assert.equal(stale.readback().quote_version, 1);
+assert.equal(stale.readback().quote_issue_date, delivery.quote_issue_date);
+assert.equal(stale.readback().quote_total, delivery.quote_total);
+assert.equal(stale.revisions.length, 1);
+assert.equal(stale.revisions[0].idempotencyKey, `quote_issuance:${delivery.id}`);
+assert.equal(stale.revisions[0].deliveryEvidence.delivery_id, delivery.id);
+assert.equal(stale.syncs.length, 1);
+
+const edited = { ...afterVersionBump, customer_id: 'another-customer' };
+const concurrent = finalizationFixture({ beforeSend: serverBefore, afterDelivery: edited });
+await assert.rejects(concurrent.run(), /edited by another session during delivery/);
+assert.deepEqual(concurrent.readback(), edited);
+assert.deepEqual([concurrent.writes, concurrent.revisions, concurrent.syncs], [[], [], []]);
+
+const raced = finalizationFixture({ beforeSend: serverBefore, afterDelivery: afterVersionBump, beforeCas: { ...edited, updated_date: 'server-after-guard' } });
+await assert.rejects(raced.run(), /changed in another session \(updated_date\)/);
+assert.equal(raced.readback().customer_id, edited.customer_id);
+assert.deepEqual([raced.writes, raced.revisions, raced.syncs], [[], [], []]);
+
+console.log('PASS quote delivery recovery and synthetic finalization');
