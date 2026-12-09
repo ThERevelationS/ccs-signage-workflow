@@ -974,7 +974,8 @@ export default function EstimateDetail() {
     const before = await staffEntities.AllInOneEstimate.get(estimate.id);
     assertNoPendingPriceAcceptance(before, "finalizing quote delivery");
     const sourceStatus = before.status || "draft";
-    const issuingNewQuote = ["draft", "calculated"].includes(sourceStatus);
+    const alreadyFinalizedRecovery = recoveredDelivery && sourceStatus === "sent" && Number(before.quote_version || 0) === Number(quoteVersion || 0);
+    const issuingNewQuote = ["draft", "calculated"].includes(sourceStatus) || alreadyFinalizedRecovery;
     if (!issuingNewQuote) {
       throw new Error("The quote email was sent, but this estimate changed lifecycle status during delivery. The delivery was logged, but the estimate was not auto-finalized.");
     }
@@ -995,7 +996,7 @@ export default function EstimateDetail() {
       }
       const estimateUpdatedMs = quoteDeliveryServerTimeMs(before.updated_date);
       const deliverySentMs = quoteDeliveryServerTimeMs(sentAt);
-      if (Number.isFinite(estimateUpdatedMs) && Number.isFinite(deliverySentMs) && estimateUpdatedMs > deliverySentMs + 2000) {
+      if (!alreadyFinalizedRecovery && Number.isFinite(estimateUpdatedMs) && Number.isFinite(deliverySentMs) && estimateUpdatedMs > deliverySentMs + 2000) {
         throw new Error("The estimate changed after Gmail accepted this email. Review the estimate and delivery history before finalizing tracking.");
       }
     }
@@ -1003,12 +1004,17 @@ export default function EstimateDetail() {
       throw new Error("The quote email was sent, but this estimate is no longer eligible for an automatic Sent transition. Review the estimate status and delivery history before changing it manually.");
     }
 
-    const expectedMetadata = resolveQuoteIssueMetadata({
-      previousStatus: sourceStatus,
-      nextStatus: "sent",
-      currentVersion: before.quote_version || 0,
-      today: issueMetadata?.quote_issue_date || localDateStamp(),
-    });
+    const expectedMetadata = alreadyFinalizedRecovery
+      ? {
+          quote_version: Math.max(0, Math.floor(Number(before.quote_version || 0))),
+          quote_issue_date: before.quote_issue_date || "",
+        }
+      : resolveQuoteIssueMetadata({
+          previousStatus: sourceStatus,
+          nextStatus: "sent",
+          currentVersion: before.quote_version || 0,
+          today: issueMetadata?.quote_issue_date || localDateStamp(),
+        });
     if (
       Number(expectedMetadata.quote_version || 0) !== Number(issueMetadata?.quote_version || 0) ||
       Number(expectedMetadata.quote_version || 0) !== Number(quoteVersion || 0) ||
@@ -1043,12 +1049,15 @@ export default function EstimateDetail() {
       total_cost: internalCost,
       quote_total: finalizedQuoteTotal,
     };
-    const refreshed = await saveEstimateFieldsSafely({
-      baseline: before,
-      nextFields: persistedData,
-      label: "Quote delivery Estimate finalization",
-      guardWholeVersion: true,
-    });
+    let refreshed = before;
+    if (!alreadyFinalizedRecovery) {
+      refreshed = await saveEstimateFieldsSafely({
+        baseline: before,
+        nextFields: persistedData,
+        label: "Quote delivery Estimate finalization",
+        guardWholeVersion: true,
+      });
+    }
     let saved = { ...(recoveredDelivery ? before : estimate), ...persistedData, ...(refreshed || {}), id: estimate.id };
     await rememberServerVersion(saved);
 
