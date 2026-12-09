@@ -10,7 +10,7 @@ import { computeEstimateProfitability, DEFAULT_MARGIN_FLOOR_PERCENT } from "./pr
 import { estimateQuoteExpiration, formatQuoteIssueDate, localDateStamp, resolveQuoteIssueMetadata } from "./quoteLifecycle";
 import { generateCustomerQuotePdf } from "./quotePdf";
 import { approveEstimateQuote, defaultQuoteEmailMessage, defaultQuoteEmailSubject, deliverEstimateQuote } from "./quoteDeliveryService";
-import { findUntrackedInitialDelivery, quoteDeliveryRecoveryPayload } from "./quoteDeliveryRecovery";
+import { estimateMatchesQuoteDeliveryBaseline, findUntrackedInitialDelivery, quoteDeliveryRecoveryPayload } from "./quoteDeliveryRecovery";
 import { listEstimateRevisions } from "./estimateRevisionService";
 import { quoteSendEventCompletion, quoteSendEventNotes } from "./quoteCrmLoop";
 import { createCrmEvent } from "@/components/crm/crmActivityPersistence";
@@ -110,6 +110,7 @@ export default function CustomerQuotePanel({
   readOnly = false,
   revisionInProgress = false,
   persistedStatus = "draft",
+  persistedEstimate = null,
   sessionToken = "",
   onQuoteDelivered,
   onDeliveryLogged,
@@ -122,6 +123,7 @@ export default function CustomerQuotePanel({
   const quoteExpiration = estimateQuoteExpiration(estimate);
   const quoteExpirationLabel = quoteExpiration ? formatQuoteIssueDate(quoteExpiration) : "";
   const issuingNewQuote = ["draft", "calculated"].includes(String(persistedStatus || "draft"));
+  const alreadyIssuedQuote = !issuingNewQuote && String(persistedStatus || "") === "sent" && quoteVersion > 0;
   const canEmailQuote = !revisionInProgress && persistedStatus !== "cancelled" && (issuingNewQuote || quoteVersion > 0);
   const [sendOpen, setSendOpen] = useState(false);
   const [sending, setSending] = useState(false);
@@ -185,6 +187,7 @@ export default function CustomerQuotePanel({
     revisionRows,
     quoteVersion,
     issuingNewQuote,
+    alreadyIssued: alreadyIssuedQuote,
   });
   const sendRecoveryBusy = !!untrackedInitialDelivery && recoveringDeliveryId === untrackedInitialDelivery.id;
 
@@ -306,8 +309,30 @@ export default function CustomerQuotePanel({
         throw new Error("Your sign-shop session is no longer available. Sign in again before finalizing quote tracking.");
       }
       if (typeof onQuoteDelivered !== "function") throw new Error("Quote tracking recovery is unavailable on this estimate.");
+      const [freshDeliveries, freshRevisions] = await Promise.all([
+        loadAllEntityRows({
+          entity: staffEntities.EstimateQuoteDelivery,
+          query: { estimate_id: estimate.id },
+          sort: "sent_at",
+          label: "Estimate quote deliveries",
+        }),
+        listEstimateRevisions(estimate.id, { strict: true }),
+      ]);
+      const sortedFreshDeliveries = (freshDeliveries || []).slice().sort((a, b) => (Date.parse(b?.sent_at || b?.created_date || "") || 0) - (Date.parse(a?.sent_at || a?.created_date || "") || 0));
+      const freshCandidate = findUntrackedInitialDelivery({
+        deliveryRows: sortedFreshDeliveries,
+        revisionRows: freshRevisions || [],
+        quoteVersion,
+        issuingNewQuote,
+        alreadyIssued: alreadyIssuedQuote,
+      });
+      if (freshCandidate?.id !== row.id) {
+        throw new Error("Quote delivery tracking changed while recovery was being verified. Reload the estimate before finalizing it.");
+      }
+      setDeliveryRows(sortedFreshDeliveries);
+      setRevisionRows(freshRevisions || []);
       const trackingResult = await onQuoteDelivered({
-        ...quoteDeliveryRecoveryPayload(row),
+        ...quoteDeliveryRecoveryPayload(freshCandidate),
         recoveredDelivery: true,
       });
       setSendOpen(false);
@@ -386,6 +411,9 @@ ${trackingResult.warning}`
         const serverQuoteVersion = Math.max(0, Math.floor(Number(preDeliveryEstimate.quote_version || 0)));
         if (serverQuoteVersion !== quoteVersion) {
           throw new Error("This estimate changed quote version before sending. Reload it before emailing the customer quote. No email was sent.");
+        }
+        if (persistedEstimate?.id === estimate.id && !estimateMatchesQuoteDeliveryBaseline(preDeliveryEstimate, persistedEstimate)) {
+          throw new Error("This estimate changed on the server before sending. Reload it before emailing the customer quote. No email was sent.");
         }
         const [existingDeliveries, existingRevisions] = await Promise.all([
           loadAllEntityRows({
