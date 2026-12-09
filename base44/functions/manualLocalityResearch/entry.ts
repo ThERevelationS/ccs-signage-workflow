@@ -162,6 +162,7 @@ Deno.serve(async (req) => {
     const body = await req.json().catch(() => null);
     const base44 = withEntityRateLimitRetry(createClientFromRequest(req));
     const user = await authenticateSignShopSession(base44, body?.session_token);
+    if (!user?.email) throw fail("Authentication required.", 401);
     const entities = base44.asServiceRole.entities;
     if (body.action === "prepare" || body.action === "complete") {
       if (user.role !== "admin" || String(user.email).toLowerCase() !== "permitbot@cincisigns.com") throw fail("Fleet access required.", 403);
@@ -173,7 +174,7 @@ Deno.serve(async (req) => {
     let queueError = "";
     if (FLEET_STATES.includes(target.state)) {
       try { locality = await queueLocality(entities, target); }
-      catch (error) {
+      catch (error: any) {
         console.error("Manual locality queue:", error?.message);
         queueError = error?.status === 409 ? error.message : "Deep verification could not be queued. Retry to send it to the fleet.";
       }
@@ -190,12 +191,12 @@ Deno.serve(async (req) => {
         jurisdictionCounty: target.county,
         includeParentCounty: target.type !== "county",
       }));
-    } catch (error) {
+    } catch (error: any) {
       console.error("Manual locality instant pass:", error?.message);
       researchError = "Instant research could not be completed safely.";
     }
     return Response.json({ success: true, locality, queue_error: queueError, data, research_error: researchError });
-  } catch (error) {
+  } catch (error: any) {
     const status = [400, 401, 403, 409, 429, 503].includes(error?.status) ? error.status : 500;
     if (status === 500) console.error("manualLocalityResearch:", error?.message);
     return Response.json({ error: status === 500 ? "Locality research is temporarily unavailable." : error.message }, { status });
