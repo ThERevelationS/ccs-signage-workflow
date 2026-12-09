@@ -5,6 +5,14 @@ const whole = (value, fallback = 0) => {
 
 const timeOf = (row) => Date.parse(row?.sent_at || row?.created_date || "") || 0;
 
+export function quoteDeliveryServerTimeMs(value) {
+  const text = String(value || "").trim();
+  if (!text) return NaN;
+  // Base44 entity timestamps are UTC but often omit the trailing zone designator.
+  const hasZone = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(text);
+  return Date.parse(hasZone ? text : `${text}Z`);
+}
+
 export function isSuccessfulQuoteDelivery(row) {
   return !!row && row.delivery_status !== "failed" && !!row.sent_at;
 }
@@ -62,6 +70,7 @@ export function quoteDeliveryRecoveryPayload(row) {
       quote_issue_date: row.quote_issue_date || "",
     },
     quoteVersion,
+    deliveryQuoteTotal: Number.isFinite(Number(row.quote_total)) ? Number(row.quote_total) : null,
     gmailMessageId: row.gmail_message_id || "",
     sentAt: row.sent_at,
     deliveryId: row.id,
