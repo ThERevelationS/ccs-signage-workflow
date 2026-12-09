@@ -1,0 +1,478 @@
+[
+ {
+  "locality_id": "6ae9b7ace61d8714a665052d",
+  "name": "Perryville",
+  "state": "KY",
+  "phone": "859-265-1036",
+  "source_office": "Arthur Elliott (Electrical Inspector)"
+ },
+ {
+  "locality_id": "6ae9b56313de030f17ab3d78",
+  "name": "Venedocia",
+  "state": "OH",
+  "phone": "419-667-2222",
+  "source_office": "Village Zoning Inspector"
+ },
+ {
+  "locality_id": "6ae9b55232963c6bb20bfc73",
+  "name": "Unionville Center",
+  "state": "OH",
+  "phone": "937-645-3077",
+  "source_office": "Unionville Center Historic review office"
+ },
+ {
+  "locality_id": "6ae9b54030530737e13bcdcd",
+  "name": "Gamaliel",
+  "state": "KY",
+  "phone": "270.781.2381",
+  "source_office": "Gamaliel Historic review office"
+ },
+ {
+  "locality_id": "6ae9b535b7f5b5b0d18a67d2",
+  "name": "Struthers",
+  "state": "OH",
+  "phone": "330.755.9849",
+  "source_office": "Struthers Historic review office"
+ },
+ {
+  "locality_id": "6ae9b51706ffcab6d9075e10",
+  "name": "Windy Hills",
+  "state": "KY",
+  "phone": "502-574-3321",
+  "source_office": "Louisville Metro Construction Review"
+ },
+ {
+  "locality_id": "6ae9b474effb8920d76a6978",
+  "name": "Richfield",
+  "state": "OH",
+  "phone": "(330) 659-9201",
+  "source_office": "Historic/design review authority"
+ },
+ {
+  "locality_id": "6ae9b3cf3d1887113f8fa774",
+  "name": "Caneyville",
+  "state": "KY",
+  "phone": "270-535-5256",
+  "source_office": "Grayson County Building Inspector"
+ },
+ {
+  "locality_id": "6ae9b2f108182137ffb9237f",
+  "name": "Weston",
+  "state": "OH",
+  "phone": "419-669-6263",
+  "source_office": "Village of Weston Zoning Inspector"
+ },
+ {
+  "locality_id": "6ae9b2d9936eae67bc97d985",
+  "name": "West Liberty",
+  "state": "OH",
+  "phone": "(937) 465-2716",
+  "source_office": "Historic/design review authority"
+ },
+ {
+  "locality_id": "6ae9b199a8770ae05c797216",
+  "name": "Milledgeville",
+  "state": "OH",
+  "phone": "740-948-2536",
+  "source_office": "Village of Milledgeville Zoning Official"
+ },
+ {
+  "locality_id": "6ae9b18fb1bf8ee8716924b4",
+  "name": "Empire",
+  "state": "OH",
+  "phone": "(740) 537-1802",
+  "source_office": "Electrical inspection office"
+ },
+ {
+  "locality_id": "6ae9b0b88e51041bbc8d1d97",
+  "name": "Perry",
+  "state": "OH",
+  "phone": "440-259-2671",
+  "source_office": "Perry Village Zoning Department"
+ },
+ {
+  "locality_id": "6ae9b09c1fd21d7cc5dc6637",
+  "name": "Holiday City",
+  "state": "OH",
+  "phone": "419-636-2454",
+  "source_office": "Holiday City Electrical permit office"
+ },
+ {
+  "locality_id": "6ae9b091b47369caaa2a5850",
+  "name": "Hiram",
+  "state": "OH",
+  "phone": "330-569-7677",
+  "source_office": "Hiram Zoning office"
+ },
+ {
+  "locality_id": "6ae9b07bc326e0121f5727a5",
+  "name": "Haviland",
+  "state": "OH",
+  "phone": "419-670-1515",
+  "source_office": "Haviland Building office"
+ },
+ {
+  "locality_id": "6ae9b054d7903f21da30c04f",
+  "name": "Vanlue",
+  "state": "OH",
+  "phone": "(419) 721-8557",
+  "source_office": "Village of Vanlue Zoning Inspector"
+ },
+ {
+  "locality_id": "6ae9b032b0423a9c0d39c53c",
+  "name": "North Baltimore",
+  "state": "OH",
+  "phone": "419-354-9190",
+  "source_office": "Directors Historical Society Board"
+ },
+ {
+  "locality_id": "6ae9affbeb3046cb257b1cf1",
+  "name": "Vinton Township",
+  "state": "OH",
+  "phone": "740-441-2036",
+  "source_office": "Historic/design review authority"
+ },
+ {
+  "locality_id": "6ae9af2a96bade458d7da0a2",
+  "name": "Port Washington",
+  "state": "OH",
+  "phone": "(330) 364-3164",
+  "source_office": "East Central Ohio Building Authority"
+ },
+ {
+  "locality_id": "6ae9ae4f89cad3fdaa874616",
+  "name": "Holmes Township",
+  "state": "OH",
+  "phone": "513.791.3230",
+  "source_office": "Holmes Township Sign permit office"
+ },
+ {
+  "locality_id": "6ae9ae4ba1687c44ae4d94c5",
+  "name": "Fulton",
+  "state": "OH",
+  "phone": "(419) 337-9214",
+  "source_office": "Fulton County Regional Planning Commission"
+ },
+ {
+  "locality_id": "6ae9ae45dd0eaf1a7ae41896",
+  "name": "Dallas Township",
+  "state": "OH",
+  "phone": "419-562-7731",
+  "source_office": "Dallas Township Zoning office"
+ },
+ {
+  "locality_id": "6ae9ae39c32c59158b23f0a5",
+  "name": "Chatfield Township",
+  "state": "OH",
+  "phone": "419-562-2811",
+  "source_office": "Chatfield Zoning office"
+ },
+ {
+  "locality_id": "6ae9adfd0a5941aef771673c",
+  "name": "Highland Township",
+  "state": "OH",
+  "phone": "419-783-4351",
+  "source_office": "Highland Historic review office"
+ },
+ {
+  "locality_id": "6ae9adfa565b11a481cd731c",
+  "name": "Newcastle Township",
+  "state": "OH",
+  "phone": "(740) 439-4471",
+  "source_office": "Sign permit issuer"
+ },
+ {
+  "locality_id": "6ae9ade08cb04d58d81f1ee4",
+  "name": "Clarksburg",
+  "state": "OH",
+  "phone": "740-702-3023",
+  "source_office": "Clarksburg Historic review office"
+ },
+ {
+  "locality_id": "6ae9adce76b41dd7bb9bdc51",
+  "name": "Mentor",
+  "state": "OH",
+  "phone": "(440) 974-5740",
+  "source_office": "Mentor Historic review office"
+ },
+ {
+  "locality_id": "6ae9ada3071e24a6615e9b55",
+  "name": "Cecil",
+  "state": "OH",
+  "phone": "419-399-4923",
+  "source_office": "Cecil Building office"
+ },
+ {
+  "locality_id": "6ae9ad8a1433c6ba01f6298f",
+  "name": "Ludlow Falls",
+  "state": "OH",
+  "phone": "(937) 698-6049",
+  "source_office": "Village of Ludlow Falls"
+ },
+ {
+  "locality_id": "6ae9ad771be806a7f9eccf3b",
+  "name": "Parkman Township",
+  "state": "OH",
+  "phone": "(440) 279-1660",
+  "source_office": "Parkman Township Zoning office"
+ },
+ {
+  "locality_id": "6ae9acf789eb59ea4d173ef4",
+  "name": "Pittsfield Township",
+  "state": "OH",
+  "phone": "440-323-5726",
+  "source_office": "Planning Commission"
+ },
+ {
+  "locality_id": "6ae9ac52d8371d5fcb516bef",
+  "name": "Gnadenhutten",
+  "state": "OH",
+  "phone": "(330) 364-3164",
+  "source_office": "East Central Ohio Building Authority"
+ },
+ {
+  "locality_id": "6ae9ac3d9b9be910499d0337",
+  "name": "Brighton Township",
+  "state": "OH",
+  "phone": "(440) 662-3300",
+  "source_office": "Brighton Township Zoning Inspector (Cathy McClaflin)"
+ },
+ {
+  "locality_id": "6ae9abffd61aad2c8782db9e",
+  "name": "Freeport",
+  "state": "OH",
+  "phone": "740-658-3897",
+  "source_office": "Freeport Township Zoning"
+ },
+ {
+  "locality_id": "6ae9aafd0292435d735a29dd",
+  "name": "Bairdstown",
+  "state": "OH",
+  "phone": "(419) 601-4039",
+  "source_office": "Bairdstown Village Zoning Authority (Rick Plouck)"
+ },
+ {
+  "locality_id": "6ae9aad8fca417a4848237b5",
+  "name": "Ashtabula",
+  "state": "OH",
+  "phone": "440.992.7143",
+  "source_office": "Harbor Historical District"
+ },
+ {
+  "locality_id": "6ae9aa9a9a5bbfd716404db3",
+  "name": "Byrd Township",
+  "state": "OH",
+  "phone": "(937) 378-5746",
+  "source_office": "Office Employees Michael Scott Moore Bridge Inspector"
+ },
+ {
+  "locality_id": "6ae9a97eccc768b09f702358",
+  "name": "Suffield Township",
+  "state": "OH",
+  "phone": "330-628-4974",
+  "source_office": "Suffield Township Road Department"
+ },
+ {
+  "locality_id": "6ae9a930d114910cf4ea0027",
+  "name": "Randolph Township",
+  "state": "OH",
+  "phone": "(330) 931-6161",
+  "source_office": "Randolph Zoning office"
+ },
+ {
+  "locality_id": "6ae9a8fe12538fea068db533",
+  "name": "Benton Township",
+  "state": "OH",
+  "phone": "419-343-8587",
+  "source_office": "Benton Historic review office"
+ },
+ {
+  "locality_id": "6ae9a8f3c4a70e2a1ff80d4a",
+  "name": "Lincoln Township",
+  "state": "OH",
+  "phone": "989.619.1726",
+  "source_office": "Planning Commission"
+ },
+ {
+  "locality_id": "6ae9a8d2086121ff5f1b7871",
+  "name": "Lick Township",
+  "state": "OH",
+  "phone": "(740) 670-5000",
+  "source_office": "Licking County Regional Airport Authority Board"
+ },
+ {
+  "locality_id": "6ae9a87869b32a34d444d822",
+  "name": "Coal Township",
+  "state": "OH",
+  "phone": "(740) 286-7262",
+  "source_office": "Coal Historic review office"
+ },
+ {
+  "locality_id": "6ae9a869ab8dcc9fe62ecfaa",
+  "name": "Cheshire Township",
+  "state": "OH",
+  "phone": "740-446-4612",
+  "source_office": "Cheshire Sign permit office"
+ },
+ {
+  "locality_id": "6ae9a84cb20a0300fd99dd17",
+  "name": "Valley Township",
+  "state": "OH",
+  "phone": "334-756-5220",
+  "source_office": "Recreation Department"
+ },
+ {
+  "locality_id": "6ae9a83fae17d9886102146b",
+  "name": "Huntsburg Township",
+  "state": "OH",
+  "phone": "(440) 636-5486",
+  "source_office": "Huntsburg Township Zoning Inspector"
+ },
+ {
+  "locality_id": "6ae9a7f25306aea3c7ac5935",
+  "name": "Rumley Township",
+  "state": "OH",
+  "phone": "740.942.2197",
+  "source_office": "Zoning Coroner's Office"
+ },
+ {
+  "locality_id": "6ae9a79761a63343c6c73a7d",
+  "name": "Lodi Township",
+  "state": "OH",
+  "phone": "740-762-6165",
+  "source_office": "Lodi Building office"
+ },
+ {
+  "locality_id": "6ae9a788bc5cc26ed1761cfa",
+  "name": "Lee Township",
+  "state": "OH",
+  "phone": "815-758-6673",
+  "source_office": "Public Works Department"
+ },
+ {
+  "locality_id": "6ae9a779a67af9801f338332",
+  "name": "Saline Township",
+  "state": "OH",
+  "phone": "(734) 429-4907",
+  "source_office": "Rental Housing) Department"
+ },
+ {
+  "locality_id": "6ae9a70663606db473d2af03",
+  "name": "Elkrun Township",
+  "state": "OH",
+  "phone": "(330) 424-1944",
+  "source_office": "Elkrun Township Road Department (Kurt Seachrist, Supervisor)"
+ },
+ {
+  "locality_id": "6ae9a65de364d48e305bcc80",
+  "name": "Crane Township",
+  "state": "OH",
+  "phone": "419-557-4683",
+  "source_office": "Crane Township Roads Department"
+ },
+ {
+  "locality_id": "6ae9a65572c479feeb5fce21",
+  "name": "Knox Township",
+  "state": "OH",
+  "phone": "614-644-2223",
+  "source_office": "Knox Building office"
+ },
+ {
+  "locality_id": "6ae99fe1d62e815e678396dd",
+  "name": "Gustavus Township",
+  "state": "OH",
+  "phone": "(330)240-1904",
+  "source_office": "Gustavus Township Zoning Inspector"
+ },
+ {
+  "locality_id": "6ae99fc0623fb1fb5c9cdb66",
+  "name": "Orwell Township",
+  "state": "OH",
+  "phone": "(440) 576-6010",
+  "source_office": "Residential Permit Requirements Zoning Inspector"
+ },
+ {
+  "locality_id": "6ae99f48a8d1db442c718d45",
+  "name": "Williamsfield Township",
+  "state": "OH",
+  "phone": "440-855-2945",
+  "source_office": "Williamsfield Township Zoning Inspector"
+ },
+ {
+  "locality_id": "6ae99eb1af439e1798bd2c7b",
+  "name": "Williams County",
+  "state": "OH",
+  "phone": "419-636-2454",
+  "source_office": "Contact Zoning Inspector"
+ },
+ {
+  "locality_id": "6ae99e669fcd56e2c0770f74",
+  "name": "Ashtabula Township",
+  "state": "OH",
+  "phone": "(440) 997-9221",
+  "source_office": "Historic/design review authority"
+ },
+ {
+  "locality_id": "6ae909bcd317e72c56c918e1",
+  "name": "Carlisle township",
+  "state": "OH",
+  "phone": "(937) 746-0555",
+  "source_office": "Carlisle Electrical permit office"
+ },
+ {
+  "locality_id": "6ae9033b6e12e7e015f27603",
+  "name": "Buck township",
+  "state": "OH",
+  "phone": "570-472-3344",
+  "source_office": "Historic/design review authority"
+ },
+ {
+  "locality_id": "6ae88b0c9401ff1e9ba772af",
+  "name": "Chippewa township",
+  "state": "OH",
+  "phone": "330-351-1050",
+  "source_office": "Chippewa Township Zoning Department"
+ },
+ {
+  "locality_id": "6ae861309940fa8c92bcdce3",
+  "name": "Pleasant township",
+  "state": "OH",
+  "phone": "220-221-5560",
+  "source_office": "Pleasant Township Zoning Department"
+ },
+ {
+  "locality_id": "6ae856d6f2ea8dc03b045a9c",
+  "name": "Spencerville",
+  "state": "OH",
+  "phone": "419-647-6263",
+  "source_office": "Village of Spencerville Zoning Administrator"
+ },
+ {
+  "locality_id": "6ae852fecc67ab3b7350c877",
+  "name": "Hodgenville",
+  "state": "KY",
+  "phone": "270-358-3502",
+  "source_office": "LaRue County Highway Department"
+ },
+ {
+  "locality_id": "6ae82b1cf88b7c974cd50736",
+  "name": "Whitehall",
+  "state": "OH",
+  "phone": "614-237-8612",
+  "source_office": "Whitehall Public Service Department"
+ },
+ {
+  "locality_id": "6ae80f441b605e64e0f2ca80",
+  "name": "Columbia township",
+  "state": "OH",
+  "phone": "(440) 236-8802",
+  "source_office": "ZONING COMMISSION"
+ },
+ {
+  "locality_id": "6ae802df87d786b6dc9fb775",
+  "name": "Canton",
+  "state": "OH",
+  "phone": "330-430-7800",
+  "source_office": "Canton Building Department"
+ }
+]
