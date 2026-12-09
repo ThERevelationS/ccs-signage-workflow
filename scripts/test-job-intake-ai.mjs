@@ -38,7 +38,8 @@ test('both actions are in the action-name type union', () => {
 
 test('job_plan response schema satisfies structured-output required-field rules', () => {
   const schema = entry.slice(entry.indexOf('const JOB_PLAN_SCHEMA'), entry.indexOf('const jobBriefPrompt'));
-  assert.match(schema, /required: \["module_key", "label", "draft", "assumptions"\]/);
+  assert.match(schema, /draft_json: \{ type: "string"/);
+  assert.match(schema, /required: \["module_key", "label", "draft_json", "assumptions"\]/);
   assert.match(schema, /required: \["products", "questions_remaining"\]/);
   assert.doesNotMatch(schema, /required: \["products"\]/);
 });
