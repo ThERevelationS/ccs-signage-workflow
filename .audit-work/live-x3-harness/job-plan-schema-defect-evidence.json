@@ -1,0 +1,32 @@
+{
+  "date": "2026-12-09",
+  "controlled_probe": {
+    "estimate_id": "6b1915b53b1155b450cda9d0",
+    "description": "Customer asked for 2 custom engraved brass office plaques. No installation, electrical, or structural work is included.",
+    "no_apply_clicked": true,
+    "harness_result": "timed out waiting for Proposed products because job_plan failed before model completion"
+  },
+  "live_failure": {
+    "job_brief_run_id": "f77d0d9d-03f7-40f0-b2aa-5a873f949974",
+    "job_brief_status": "success",
+    "job_plan_run_id": "cd6cf9da-afbb-429c-90b0-4dd9af3756a3",
+    "job_plan_status": "blocked_validation",
+    "job_plan_error": "Invalid schema: products.items required did not include every key in properties; free-form draft object also could not satisfy strict structured-output constraints"
+  },
+  "fix": {
+    "checkpoint": "6b192286fb0975616da4f7d3",
+    "commit": "f328ebb10627a61af6f821de26c7f3617b2bbd48",
+    "schema": "draft_json bounded JSON string; server parses to existing draft object contract, rejects malformed drafts, strips price-shaped keys recursively",
+    "ui": "rejected malformed drafts are labeled distinctly from unknown modules"
+  },
+  "sandbox_checks": {
+    "test_job_intake_ai": "14/14 passed",
+    "test_job_intake_ui": "22/22 passed",
+    "test_estimator_ai_gateway": "passed",
+    "test_estimator_ai_client_migration": "passed",
+    "esbuild_entry_syntax": "passed",
+    "vite_build": "passed",
+    "test_job_intake_browser": "not run: sandbox lacks playwright-core (pre-existing environment limitation)"
+  },
+  "publish_boundary": "Preview function invocation with base44_data_env=prod still executed the previously deployed backend and repeated the old draft-schema error; unpublished backend fix remains unverified against InvokeLLM until function deployment/publish."
+}
