@@ -37,10 +37,10 @@ test('both actions are in the action-name type union', () => {
 });
 
 test('job_plan response schema satisfies structured-output required-field rules', () => {
-  assert.match(entry, /required: \["module_key", "label", "draft", "assumptions"\]/);
-  assert.match(entry, /required: \["products", "questions_remaining"\]/);
-  assert.doesNotMatch(entry.match(/const JOB_PLAN_SCHEMA[\s\S]*?
-\};/)[0], /required: \["products"\]/);
+  const schema = entry.slice(entry.indexOf('const JOB_PLAN_SCHEMA'), entry.indexOf('const jobBriefPrompt'));
+  assert.match(schema, /required: \["module_key", "label", "draft", "assumptions"\]/);
+  assert.match(schema, /required: \["products", "questions_remaining"\]/);
+  assert.doesNotMatch(schema, /required: \["products"\]/);
 });
 
 test('job_brief requires text or photos — empty input is invalid', () => {
