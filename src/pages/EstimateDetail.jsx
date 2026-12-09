@@ -1925,6 +1925,7 @@ export default function EstimateDetail() {
                   readOnly={readOnly}
                   revisionInProgress={!!openRevision}
                   persistedStatus={persistedStatus}
+                  persistedEstimate={persistedEstimate}
                   sessionToken={sessionToken}
                   onQuoteDelivered={handleQuoteDelivered}
                   onDeliveryLogged={() => setDeliveryRefreshKey((value) => value + 1)}
