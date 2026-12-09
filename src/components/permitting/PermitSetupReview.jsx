@@ -44,7 +44,7 @@ const Notice = ({ tone, children }) => {
 // Final-step summary: the site, the offices that will become permit lines, the
 // signage the plan is built on, and every odd selection worth a second look.
 export default function PermitSetupReview({
-  address, addressSource, locality, offices = [], excludeElectrical,
+  address, addressSource, locality, offices = [], excludeElectrical, researchLead,
   electricalOfficeCount = 0, signs = [], plan, planSteps = [], planSaved, installDate,
 }) {
   const units = [];
@@ -88,7 +88,15 @@ export default function PermitSetupReview({
               </li>
             ))}
           </ul>
-        ) : <p className="text-gray-500">No office list configured — one general line will be created.</p>}
+        ) : <p className="text-gray-500">{researchLead ? "No confirmed offices selected. No permit lines will be created from this lead." : "No office list configured — one general line will be created."}</p>}
+        {researchLead && (
+          <Notice tone="warn">
+            Plan only: <strong>{researchLead.name}</strong> is unverified. Confirm by phone before filing.
+            {(researchLead.sources || []).map((url, i) => /^https?:\/\//i.test(url) && (
+              <a key={url} href={url} target="_blank" rel="noreferrer" className="ml-2 underline">Source {i + 1}</a>
+            ))}
+          </Notice>
+        )}
         {excludeElectrical && electricalOfficeCount > 0 && (
           <p className="mt-1.5 flex items-center gap-1 text-[11px] font-semibold text-amber-800">
             <Zap className="h-3 w-3" /> {electricalOfficeCount} electrical office{electricalOfficeCount === 1 ? "" : "s"} excluded
