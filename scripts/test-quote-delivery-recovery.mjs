@@ -157,6 +157,7 @@ assert.match(detail, /persistedEstimate && !estimateServerMatchesIntendedSave\(e
 assert.match(detail, /deliveryQuoteTotal/, 'recovery verifies the delivered quote total');
 assert.match(detail, /quoteDeliveryServerTimeMs\(before\.updated_date\)/, 'recovery blocks post-delivery server edits');
 assert.match(detail, /alreadyFinalizedRecovery/, 'partially finalized sent estimates can complete missing tracking without another write');
+assert.match(detail, /isEstimateProtected\(sourceStatus\) && !alreadyFinalizedRecovery/, 'the protected-status guard exempts only matching-version partial recovery');
 
 // Run the page handler without mounting EstimateDetail or invoking any service.
 const handlerStart = detail.indexOf('  const handleQuoteDelivered = async');
@@ -187,6 +188,7 @@ function finalizationFixture({ beforeSend, afterDelivery, beforeCas = afterDeliv
   };
   const bindings = {
     estimate: browser,
+    persistedEstimate: browser,
     openRevision: null,
     staffEntities: { AllInOneEstimate: entity },
     assertNoPendingPriceAcceptance: () => {},
@@ -224,7 +226,7 @@ function finalizationFixture({ beforeSend, afterDelivery, beforeCas = afterDeliv
   };
   const finalize = new Function(...Object.keys(bindings), `${handlerSource}\nreturn handleQuoteDelivered;`)(...Object.values(bindings));
   return {
-    run: () => finalize({ ...payload, preDeliveryEstimate: beforeSend }),
+    run: (overrides = {}) => finalize({ ...payload, preDeliveryEstimate: beforeSend, ...overrides }),
     readback: () => record,
     writes,
     revisions,
@@ -257,5 +259,35 @@ const raced = finalizationFixture({ beforeSend: serverBefore, afterDelivery: aft
 await assert.rejects(raced.run(), /changed in another session \(updated_date\)/);
 assert.equal(raced.readback().customer_id, edited.customer_id);
 assert.deepEqual([raced.writes, raced.revisions, raced.syncs], [[], [], []]);
+
+const partialServer = {
+  ...serverBefore,
+  status: 'sent',
+  quote_version: 1,
+  quote_issue_date: delivery.quote_issue_date,
+  quote_total: delivery.quote_total,
+  total_cost: 26.25,
+  edit_reason: '',
+  updated_date: 'server-after-finalized-write',
+};
+const partial = finalizationFixture({ beforeSend: null, afterDelivery: partialServer, browser: partialServer });
+assert.deepEqual(await partial.run({ preDeliveryEstimate: null, recoveredDelivery: true }), { warning: '' });
+assert.deepEqual(partial.writes, [], 'matching-version partial recovery does not rewrite the sent estimate');
+assert.equal(partial.readback().updated_date, partialServer.updated_date);
+assert.equal(partial.readback().status, 'sent');
+assert.equal(partial.revisions.length, 1);
+assert.equal(partial.revisions[0].idempotencyKey, `quote_issuance:${delivery.id}`);
+assert.equal(partial.revisions[0].deliveryEvidence.gmail_message_id, delivery.gmail_message_id);
+assert.equal(partial.revisions[0].estimateBefore.status, 'sent');
+assert.equal(partial.revisions[0].estimateAfter.quote_version, 1);
+assert.equal(partial.syncs.length, 1);
+
+const partialEditedServer = { ...partialServer, customer_id: 'another-customer', updated_date: 'server-after-partial-edit' };
+const partialEdited = finalizationFixture({ beforeSend: null, afterDelivery: partialEditedServer, browser: partialServer });
+await assert.rejects(
+  partialEdited.run({ preDeliveryEstimate: null, recoveredDelivery: true }),
+  /edited by another session during delivery/,
+);
+assert.deepEqual([partialEdited.writes, partialEdited.revisions, partialEdited.syncs], [[], [], []], 'a stale partial-recovery browser cannot create audit from outdated content');
 
 console.log('PASS quote delivery recovery and synthetic finalization');
