@@ -48,9 +48,10 @@ export function findUntrackedInitialDelivery({
   revisionRows = [],
   quoteVersion = 0,
   issuingNewQuote = false,
+  alreadyIssued = false,
 } = {}) {
-  if (!issuingNewQuote) return null;
-  const expectedVersion = whole(quoteVersion) + 1;
+  if (!issuingNewQuote && !alreadyIssued) return null;
+  const expectedVersion = whole(quoteVersion) + (issuingNewQuote ? 1 : 0);
   return (deliveryRows || [])
     .filter((row) => isSuccessfulQuoteDelivery(row))
     .filter((row) => whole(row?.quote_version) === expectedVersion)
