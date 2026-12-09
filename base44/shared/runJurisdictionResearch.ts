@@ -6,7 +6,7 @@ import {officeResearchPrompt,officeResearchResponseSchema,normalizeOfficeResearc
 
 export async function runJurisdictionResearch(base44: any, user: any, body: any) {
   const researchInput = normalizePermittingResearchInput(body);
-  const county = typeof body.jurisdictionCounty === 'string' && /^[\p{L}\p{M} .’'-]{1,110}$/u.test(body.jurisdictionCounty)
+  const county = typeof body.jurisdictionCounty === 'string' && /^[\p{L}\p{M}\d .\u2019'-]{1,110}$/u.test(body.jurisdictionCounty)
     ? body.jurisdictionCounty : '';
   const { jurisdictionName, jurisdictionState, jurisdictionType, includeParentCounty } = researchInput;
 
