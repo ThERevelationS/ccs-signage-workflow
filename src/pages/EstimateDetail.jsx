@@ -59,6 +59,7 @@ import { statusTransitionMap } from "@/components/estimator/estimateStatusTransi
 import { attachQuoteDeliveryEvidenceToIssuanceRevision, ensureEstimateLifecycleRevision, getOpenEstimateRevision, quoteRejectRevisionKey, startEstimateRevision, supersedeAcceptanceRevisionKey } from "@/components/estimator/estimateRevisionService";
 import { formatQuoteIssueDate, localDateStamp, quoteExpirationDate, quoteIssueKey, resolveQuoteIssueMetadata } from "@/components/estimator/quoteLifecycle";
 import { estimateServerMatchesIntendedSave } from "@/components/estimator/estimateSaveRecovery";
+import { quoteDeliveryServerTimeMs } from "@/components/estimator/quoteDeliveryRecovery";
 import { getPendingEstimatePriceAcceptance } from "@/components/estimator/estimateMutationGuard";
 import { expectedEstimateFields, replaceEstimateFieldsIfUnchanged, softDeleteEstimateFromLoadedSnapshot, restoreEstimateFromLoadedTrashSnapshot } from "@/components/estimator/estimatePersistence";
 import { duplicateEstimate, splitEstimate, newEstimateCreationKey, estimateLineSelectionKey } from "@/components/estimator/estimateCreationService";
@@ -967,7 +968,7 @@ export default function EstimateDetail() {
     }
   };
 
-  const handleQuoteDelivered = async ({ recipientEmail, issueMetadata, quoteVersion, gmailMessageId, sentAt, deliveryId, archive, preDeliveryEstimate = null }) => {
+  const handleQuoteDelivered = async ({ recipientEmail, issueMetadata, quoteVersion, gmailMessageId, sentAt, deliveryId, archive, preDeliveryEstimate = null, recoveredDelivery = false, deliveryQuoteTotal = null }) => {
     // Re-read after Gmail accepts the message so a concurrent lifecycle change
     // cannot silently be overwritten by the delivery finalization.
     const before = await staffEntities.AllInOneEstimate.get(estimate.id);
@@ -984,6 +985,19 @@ export default function EstimateDetail() {
     }
     if (hasServerConflict(before) && !serverMatchesDeliveryBaseline) {
       throw new Error("The quote email was sent, but this estimate was edited by another session during delivery. The delivery was logged, but the estimate was not overwritten or auto-finalized.");
+    }
+    if (recoveredDelivery) {
+      if (!estimateServerMatchesIntendedSave(before, estimate)) {
+        throw new Error("The quote email was already sent, but this browser has unsaved estimate edits. Reload the estimate before finalizing tracking so those edits are not written into the issued quote.");
+      }
+      if (Number.isFinite(Number(deliveryQuoteTotal)) && Math.abs(Number(before.quote_total || 0) - Number(deliveryQuoteTotal)) > 0.005) {
+        throw new Error("The quote total changed after Gmail accepted this email. Review the estimate and delivery history before finalizing tracking.");
+      }
+      const estimateUpdatedMs = quoteDeliveryServerTimeMs(before.updated_date);
+      const deliverySentMs = quoteDeliveryServerTimeMs(sentAt);
+      if (Number.isFinite(estimateUpdatedMs) && Number.isFinite(deliverySentMs) && estimateUpdatedMs > deliverySentMs + 2000) {
+        throw new Error("The estimate changed after Gmail accepted this email. Review the estimate and delivery history before finalizing tracking.");
+      }
     }
     if (openRevision || isEstimateProtected(sourceStatus)) {
       throw new Error("The quote email was sent, but this estimate is no longer eligible for an automatic Sent transition. Review the estimate status and delivery history before changing it manually.");
@@ -1003,8 +1017,9 @@ export default function EstimateDetail() {
       throw new Error("The estimate changed while the quote was being sent. The email was delivered, but the estimate was not auto-finalized to avoid recording the wrong quote version.");
     }
 
-    const { id: _id, created_date: _created_date, updated_date: _updated_date, created_by_id: _created_by_id, created_by: _created_by, estimate_number: _estimate_number, ...data } = estimate;
-    const internalCost = acceptedInternalEstimateCost(estimate.line_items || []);
+    const estimateToFinalize = recoveredDelivery ? before : estimate;
+    const { id: _id, created_date: _created_date, updated_date: _updated_date, created_by_id: _created_by_id, created_by: _created_by, estimate_number: _estimate_number, ...data } = estimateToFinalize;
+    const internalCost = acceptedInternalEstimateCost(estimateToFinalize.line_items || []);
     // X4-02: the first send schedules the sales follow-up — quote issue date
     // plus the first-nudge cadence from Settings (followupAutomationRules,
     // default +3 days). Fail-soft: no rules row just means the default.
@@ -1018,6 +1033,7 @@ export default function EstimateDetail() {
       followUpDate = computeEstimateFollowUpDate(expectedMetadata.quote_issue_date, normalizeFollowupRules(rulesRecord?.setting_value).quote1);
     } catch { /* default below */ }
     if (!followUpDate) followUpDate = computeEstimateFollowUpDate(expectedMetadata.quote_issue_date, 3);
+    const finalizedQuoteTotal = recoveredDelivery && Number.isFinite(Number(deliveryQuoteTotal)) ? Number(deliveryQuoteTotal) : pricing.quoteTotal;
     const persistedData = {
       ...data,
       status: "sent",
@@ -1025,7 +1041,7 @@ export default function EstimateDetail() {
       ...(followUpDate ? { follow_up_date: followUpDate } : {}),
       edit_reason: "",
       total_cost: internalCost,
-      quote_total: pricing.quoteTotal,
+      quote_total: finalizedQuoteTotal,
     };
     const refreshed = await saveEstimateFieldsSafely({
       baseline: before,
@@ -1033,7 +1049,7 @@ export default function EstimateDetail() {
       label: "Quote delivery Estimate finalization",
       guardWholeVersion: true,
     });
-    let saved = { ...estimate, ...persistedData, ...(refreshed || {}), id: estimate.id };
+    let saved = { ...(recoveredDelivery ? before : estimate), ...persistedData, ...(refreshed || {}), id: estimate.id };
     await rememberServerVersion(saved);
 
     const warnings = [];
@@ -1047,7 +1063,7 @@ export default function EstimateDetail() {
         reason: `Quote emailed to ${recipientEmail}`,
         revisionType: "status_transition",
         quoteTotalBefore: before.quote_total,
-        quoteTotalAfter: pricing.quoteTotal,
+        quoteTotalAfter: finalizedQuoteTotal,
         internalCostBefore: before.total_cost,
         internalCostAfter: internalCost,
         workOrderId: saved.work_order_id || "",
