@@ -117,6 +117,7 @@ function catalog() {
   const w = [
     { name: 'write-flusher', group: 'core', script: 'scripts/permitting-write-flusher.mjs', args: ['--rate', '35', '--max-rate', '120'], events: ['flusher', 'write-flusher'] },
     { name: 'mirror-sync', group: 'core', script: 'scripts/permitting-mirror-sync.mjs', events: ['mirror-sync'] },
+    { name: 'manual-locality-research', group: 'verification', script: 'scripts/permitting-manual-locality-research.mjs', events: ['manual-locality-research'] },
     { name: 'seed-scan', group: 'verification', script: 'scripts/permitting-office-seed-scan.mjs', events: ['sweep-seed', 'seed-scan'] },
     // Tiny event→trigger bridge: research completion wakes seed/verify in
     // seconds instead of waiting for their ten-minute fallback sleeps.

@@ -210,7 +210,7 @@ function loadData() {
     if (age > 25 * 60 * 1000) console.warn(`warn: mirror ${m} is ${Math.round(age / 60000)}min old — waiting for mirror-sync freshness is safer`);
   }
   const profiles = [...(getMirror('profiles-oh.slim')?.rows || []), ...(getMirror('profiles-ky.slim')?.rows || [])];
-  const locs = (getMirror('localities')?.rows || []).filter((r) => !r.duplicate_of);
+  const locs = (getMirror('localities')?.rows || []).filter((r) => !r.duplicate_of && !r.research_identity_pending);
   return { profiles, locs };
 }
 

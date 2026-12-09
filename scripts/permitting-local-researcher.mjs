@@ -722,12 +722,29 @@ async function tierResearch(t, profile, profiles) {
   const row = {
     id: `gap-${loc.id}`, jurisdiction_name: loc.name, state: loc.state,
     jurisdiction_type: loc.jurisdiction_type,
-    parent_county_name: loc.parent_county_name || profile?.parent_county?.name || profile?.county_name,
+    parent_county_name: loc.parent_county_name || profile?.parent_county?.name || profile?.county_name || loc.county_name,
     demand_weight: 10,
   };
   if (tier <= 2) return research(row, profile, profiles, { wanted, queueClose: false, merge: true, maxPages: tier === 2 ? 40 : 9, deep: tier === 2, proofTarget });
   if (tier === 3) return countyRegionalResearch(row, profile, profiles, wanted, t, proofTarget);
   return altSiteResearch(row, profile, profiles, wanted, proofTarget);
+}
+
+export async function researchManualLocality(loc, profile, beforeTier) {
+  const profiles = createProfileReader();
+  const missing_roles = ['sign_permit', 'zoning', 'building', 'electrical_permit', 'electrical_inspection', 'right_of_way', 'historic_review'];
+  let handedOff = false;
+  for (const tier of [2, 3, 4]) {
+    if (!(await beforeTier(tier))) return null;
+    const target = { loc, tier, locality_id: loc.id, missing_roles, reasons: ['no_research'] };
+    const { added, pages, rolesGained = [] } = await tierResearch(target, profile, profiles);
+    handedOff ||= added > 0;
+    if (rolesGained.length < missing_roles.length) {
+      handedOff = feedExtractUnit(target, pages, profile, loadOfficeState()) || handedOff;
+    }
+    if (rolesGained.includes('sign_permit') && rolesGained.includes('zoning')) break;
+  }
+  return handedOff ? 'handed_to_verifier' : 'no_evidence';
 }
 
 async function gapPass(profiles, cooldowns, claimed, budget = 8) {

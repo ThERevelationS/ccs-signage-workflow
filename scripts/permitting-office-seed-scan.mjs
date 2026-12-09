@@ -237,7 +237,7 @@ async function sweep(onlyNames = null) {
   const targets = only ? locRows.filter((l) => only.has(`${String(l.name || '').toLowerCase().trim()}|${String(l.state || '').toUpperCase().trim()}`)) : locRows;
   let done = 0;
   for (const loc of targets) {
-    if (loc?.duplicate_of) continue; // tombstoned — the real row carries the work
+    if (loc?.duplicate_of || loc?.research_identity_pending) continue;
     const label = `${loc.name}, ${loc.state}`;
     await waitWhilePaused('seed-scan', { item: label });
     try {
