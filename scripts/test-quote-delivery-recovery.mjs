@@ -206,6 +206,7 @@ function finalizationFixture({ beforeSend, afterDelivery, beforeCas = afterDeliv
     loadSingleGlobalSetting: async () => { throw new Error('No follow-up settings in fixture'); },
     GlobalSettings: {},
     computeEstimateFollowUpDate,
+    quoteDeliveryServerTimeMs,
     pricing: { quoteTotal: 27.825 },
     saveEstimateFieldsSafely: ({ baseline, nextFields, label, guardWholeVersion }) =>
       replaceEstimateFieldsIfUnchanged({
