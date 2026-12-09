@@ -196,7 +196,7 @@ Before returning:
   const data = sanitizeJurisdictionResearch(typeof result === 'string' ? JSON.parse(result) : result);
   assertResearchSourceIdentity({name:jurisdictionName,state:jurisdictionState},data);
   data.office_research = normalizeOfficeResearch(data.office_research,{jurisdiction:{name:jurisdictionName,state:jurisdictionState,type:jurisdictionType}});
-  
+
   return {
     success: true,
     data,
