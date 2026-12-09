@@ -281,12 +281,12 @@ const JOB_PLAN_SCHEMA = {
           draft: { type: "object" },
           assumptions: { type: "array", items: { type: "string" } },
         },
-        required: ["module_key", "draft"],
+        required: ["module_key", "label", "draft", "assumptions"],
       },
     },
     questions_remaining: { type: "array", items: { type: "string" } },
   },
-  required: ["products"],
+  required: ["products", "questions_remaining"],
 };
 
 const jobBriefPrompt = (text, photoCount) => `You are a sign-shop estimating assistant doing the first read of a customer's job description${photoCount ? " and site photos" : ""}.
