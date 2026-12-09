@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
+  estimateMatchesQuoteDeliveryBaseline,
   findUntrackedInitialDelivery,
   isSuccessfulQuoteDelivery,
   quoteDeliveryRecoveryPayload,
@@ -73,6 +74,20 @@ assert.equal(findUntrackedInitialDelivery({
   quoteVersion: 0,
   issuingNewQuote: false,
 }), null, 'resend states do not use initial-issuance recovery');
+assert.equal(findUntrackedInitialDelivery({
+  deliveryRows: [delivery],
+  revisionRows: [],
+  quoteVersion: 1,
+  issuingNewQuote: false,
+  alreadyIssued: true,
+})?.id, delivery.id, 'a partially finalized sent estimate can finish missing audit/pipeline tracking');
+assert.equal(findUntrackedInitialDelivery({
+  deliveryRows: [delivery],
+  revisionRows: [{ revision_status: 'completed', revision_type: 'status_transition', quote_version: 1, idempotency_key: 'quote_issuance:delivery-1' }],
+  quoteVersion: 1,
+  issuingNewQuote: false,
+  alreadyIssued: true,
+}), null, 'partial recovery is suppressed once the issuance revision exists');
 
 const older = { ...delivery, id: 'delivery-old', sent_at: '2026-12-08T19:00:00.000Z' };
 const newer = { ...delivery, id: 'delivery-new', sent_at: '2026-12-08T19:20:00.000Z' };
@@ -104,6 +119,12 @@ assert.equal(estimateServerMatchesIntendedSave(serverBefore, staleBrowser), true
 assert.equal(estimateServerMatchesIntendedSave(serverBefore, concurrentEdit), false, 'real concurrent business edits still fail closed');
 assert.equal(new Date(quoteDeliveryServerTimeMs('2026-12-08T19:12:02.108000')).toISOString(), '2026-12-08T19:12:02.108Z', 'zone-less Base44 timestamps parse as UTC');
 assert.equal(new Date(quoteDeliveryServerTimeMs('2026-12-08T19:18:01.962Z')).toISOString(), '2026-12-08T19:18:01.962Z', 'zoned delivery timestamps keep their zone');
+const browserRefreshedBaseline = {
+  ...serverBefore,
+  line_items: [{ line_id: 'l1', total: 25, project_name: 'Refreshed name', live_total_snapshot: 26.25, live_customer_price_snapshot: 27.825, price_state: 'current', last_price_check_at: '2026-12-08T19:17:00Z', updated_date_snapshot: 'project-version' }],
+};
+assert.equal(estimateMatchesQuoteDeliveryBaseline(serverBefore, browserRefreshedBaseline), true, 'price-sync display fields do not look like a concurrent estimate edit');
+assert.equal(estimateMatchesQuoteDeliveryBaseline(serverBefore, { ...browserRefreshedBaseline, customer_id: 'changed-on-server' }), false, 'business differences still block quote sending');
 
 const panel = readFileSync(resolve(here, '../src/components/estimator/CustomerQuotePanel.jsx'), 'utf8');
 assert.match(panel, /findUntrackedInitialDelivery/, 'panel detects orphaned initial deliveries');
@@ -111,6 +132,8 @@ assert.match(panel, /Finalize tracking without resending/, 'dialog recovery acti
 assert.match(panel, /Finalize without resending/, 'banner recovery action is explicit');
 assert.match(panel, /Gmail already accepted Quote Version/, 'pre-send guard blocks a duplicate email');
 assert.match(panel, /preDeliveryEstimate,/, 'initial send passes its server baseline into finalization');
+assert.match(panel, /estimateMatchesQuoteDeliveryBaseline\(preDeliveryEstimate, persistedEstimate\)/, 'send blocks when the visible quote is based on stale server content');
+assert.match(panel, /freshCandidate\?\.id !== row\.id/, 'recovery re-verifies durable delivery evidence before finalizing');
 const sendQuoteStart = panel.indexOf('  const sendQuote = async');
 assert.ok(sendQuoteStart > 0, 'sendQuote located');
 assert.ok(panel.indexOf('alreadyAcceptedDelivery', sendQuoteStart) < panel.indexOf('await generateCustomerQuotePdf({', sendQuoteStart), 'orphan audit check runs before PDF generation and Gmail send');
@@ -128,6 +151,7 @@ assert.match(detail, /hasServerConflict\(before\) && !serverMatchesDeliveryBasel
 assert.match(detail, /persistedEstimate && !estimateServerMatchesIntendedSave\(estimate, persistedEstimate\)/, 'recovery blocks unsaved browser edits');
 assert.match(detail, /deliveryQuoteTotal/, 'recovery verifies the delivered quote total');
 assert.match(detail, /quoteDeliveryServerTimeMs\(before\.updated_date\)/, 'recovery blocks post-delivery server edits');
+assert.match(detail, /alreadyFinalizedRecovery/, 'partially finalized sent estimates can complete missing tracking without another write');
 
-console.log('PASS quote delivery recovery (24 assertions)');
+console.log('PASS quote delivery recovery');
 process.exit(0);
