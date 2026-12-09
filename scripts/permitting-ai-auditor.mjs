@@ -421,14 +421,17 @@ function feedAdjudicationUnits(localities, profById, ctrl) {
     const unit = buildAdjudicationUnit(t.row, t.loc, t.office, officeState, profile, countyProfile);
     const key = `${t.loc.id}:${unit.meta.office_id}`;
     const prior = adj.offices?.[key];
-    if (prior?.hash === unit.meta.hash && (prior.confirmed || (prior.attempts || 1) >= 3)) continue;
+    if (prior?.hash === unit.meta.hash && (prior.confirmed || (prior.attempts || 1) >= 3 || (prior.infra_attempts || 0) >= 6)) continue;
     // Hopelessness cap: three adjudications is the per-office machine budget.
     // Evidence from the full fleet history: 96% of resolutions land on the
     // first adjudication, 3% on the second, under 1% on the third — attempts
     // four and five produced two resolutions ever across thousands of offices.
     // The recycling round cap surfaces these offices to human review instead,
     // which is the cheaper channel for genuinely hopeless evidence states.
-    if (!prior?.confirmed && (prior?.attempts || 0) >= 3) continue;
+    // Infrastructure failures (session errors, live-read/write pipeline
+    // faults) never consumed that budget — they are capped separately at six
+    // so a persistently unwritable office still cannot loop forever.
+    if (!prior?.confirmed && ((prior?.attempts || 0) >= 3 || (prior?.infra_attempts || 0) >= 6)) continue;
     if (unitPending(unit.id) || existsSync(`.audit-work/audit-out/${unit.id}.json`)) continue;
     enqueueUnit(unit);
     queueFiles.push(`${unit.id}.json`); // do not re-feed inside this same pass
@@ -654,9 +657,18 @@ async function processAdjudicationOutput(id) {
   }
   const at = new Date().toISOString();
   const priorEntry = state.offices[key];
+  // Only genuine verdict judgments consume the 3-adjudication evidence budget.
+  // Infrastructure failures — the model session errored, the verdict never
+  // reached guard evaluation because the live read failed, or the write
+  // pipeline itself broke — are accounted separately under infra_attempts
+  // (with their own higher cap in the feed gates) so an office is never
+  // locked out of adjudication by accidents rather than evidence.
+  const infraFailure = Boolean(out?.output?.error)
+    || (result.errors || []).some((e) => /live point read failed|pending confirmation write failed|invalid or missing verdict/i.test(String(e)));
   state.offices[key] = {
     at, hash: meta.hash, verdict: result.verdict, action: result.action,
-    attempts: (priorEntry?.attempts || 0) + 1,
+    attempts: (priorEntry?.attempts || 0) + (infraFailure ? 0 : 1),
+    infra_attempts: (priorEntry?.infra_attempts || 0) + (infraFailure ? 1 : 0),
     roles_resolved: verdict.roles_resolved || [], office_name: meta.office_name,
     errors: result.errors || [], confirmed: result.action === 'write_confirmed' || result.action === 'boosted' || result.action === 'boost_already_pending', write_pending: result.action === 'write_queued',
     proof_expectation: result.proof_expectation || null, boost_id: result.boost_id || null,
