@@ -10,7 +10,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { addBoostOnce, pendingBoosts } from './research-boost.mjs';
+import { addBoostOnce, addBoostsOnce, pendingBoosts } from './research-boost.mjs';
 import { readCooldowns, tierExhausted, RESEARCH_GEN } from './research-claims.mjs';
 import { collapseOutcomes } from './research-outcomes.mjs';
 import { mirrorGet } from './entity-mirror.mjs';
@@ -335,18 +335,28 @@ export function runReviewRecyclePass({ localities = [], emit = () => {}, maxNewB
     dueByLoc.get(rec.locality_id).push([key, rec]);
   }
 
+  // Prepare all boosts first, then append them in ONE batched journal pass.
+  // Per-item addBoostOnce re-read the multi-megabyte journal on every locality
+  // (measured ~0.25s + a fresh 44MB parse each) — a 60-locality recycling pass
+  // churned gigabytes of allocations and contributed to the verifier's
+  // out-of-memory crashes.
+  const prepared = [];
   for (const [localityId, rows] of dueByLoc.entries()) {
     const feedbackText = rows.map(([, r]) => r.user_feedback_pending?.text).filter(Boolean).join('\n');
     // User guidance is a direct request and always gets a fresh round, even
     // when the automatic recycling backlog is at its protective cap.
-    if (!feedbackText && summary.queued >= newBoostBudget) break;
+    if (!feedbackText && summary.queued + prepared.length >= newBoostBudget) break;
     const loc = liveLocality(rows[0][1], locMap);
     if (!loc || loc.duplicate_of) continue;
     const source = feedbackText ? 'user' : 'automatic';
     const round = feedbackText ? 1 : Math.max(...rows.map(([, r]) => (Number(r.recycle_count) || 0) + 1));
     const boostRec = buildReviewBoost(rows.map(([, r]) => r), loc, { source, userFeedback: feedbackText, round });
-    const added = addBoostOnce(boostRec);
-    if (!added?.bid) continue;
+    prepared.push({ localityId, rows, loc, source, round, feedbackText, boostRec });
+  }
+  const results = addBoostsOnce(prepared.map((p) => p.boostRec));
+  prepared.forEach(({ rows, loc, source, round, boostRec }, i) => {
+    const added = results[i];
+    if (!added?.bid) return;
     for (const [key, rec] of rows) {
       const recRound = source === 'user' ? 1 : (Number(rec.recycle_count) || 0) + 1;
       rec.recycle_active = {
@@ -365,7 +375,7 @@ export function runReviewRecyclePass({ localities = [], emit = () => {}, maxNewB
     }
     summary.queued++;
     emit({ stage: 'review_recycle_queued', ok: true, detail: `${loc.name}, ${loc.state}: ${rows.length} office(s), round ${round}${source === 'user' ? ' from user feedback' : ''}` });
-  }
+  });
 
   for (const key of dirty) if (officeState[key]) writeOfficeStateRecord(key, officeState[key]);
   return summary;

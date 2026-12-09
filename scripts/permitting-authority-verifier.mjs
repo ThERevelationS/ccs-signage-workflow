@@ -38,7 +38,7 @@ import { sourcePageIdentityVerdict } from './lib/office-research.mjs';
 import { readCooldowns, tierExhausted, tiersDone, RESEARCH_GEN, claim, releaseClaim } from './lib/research-claims.mjs';
 import { cleanOfficeName, isGenericOfficeName, isNonPermitOfficeName, isPlaceholderOffice, isConcatenatedOfficeName, isSeedTemplateOfficeName } from './lib/office-name-clean.mjs';
 import { appendCandidates, verdictMap, pendingCandidates, boundCandidateHash, vkey, resolveJudged, promotable } from './lib/promote-judge.mjs';
-import { addBoostOnce } from './lib/research-boost.mjs';
+import { addBoostsOnce } from './lib/research-boost.mjs';
 import { buildResolutionPatch, validateResolutionPatch } from './lib/needs-review-adjudication.mjs';
 import { matchingArchiveFor } from './lib/office-archive.mjs';
 import { buildCountyOfficeIndex, countyProvidersFor, countyCoverageForOffice, coverageVerdicts } from './lib/county-cascade.mjs';
@@ -869,9 +869,10 @@ export async function pass(onlyNames = null) {
   // Judge verdicts target re-research on exactly the affected roles. A 'no'
   // says the evidence is for something/somewhere else; an 'unclear' never
   // promotes but still sends researchers back for a stronger verbatim quote.
-  for (const [kind, list, type, label] of [
-    ['no', judgeNoBoosts, 'needs_recheck', 'evidence rejected'],
-    ['unclear', judgeUnclearBoosts, 'judge_unclear', 'evidence unclear'],
+  const proposedBoosts = [];
+  for (const [list, type, label] of [
+    [judgeNoBoosts, 'needs_recheck', 'evidence rejected'],
+    [judgeUnclearBoosts, 'judge_unclear', 'evidence unclear'],
   ]) {
     if (!list.length) continue;
     const byLoc = new Map();
@@ -879,18 +880,21 @@ export async function pass(onlyNames = null) {
       const cur = byLoc.get(b.locality_id) || { roles: new Set(), offices: new Set(), jurisdiction: b.jurisdiction, state: b.state, cand_hash: b.cand_hash || null };
       cur.roles.add(b.role); cur.offices.add(b.office_name); byLoc.set(b.locality_id, cur);
     }
-    let loopCapped = 0;
     for (const [locality_id, b] of byLoc) {
-      const r = addBoostOnce({
+      proposedBoosts.push({
         locality_id, jurisdiction: b.jurisdiction, state: b.state, type,
         finding: { type, roles: [...b.roles], offices: [...b.offices], cand_hash: b.cand_hash, reason: `AI judge: ${label} for ${[...b.roles].join(', ')}` },
       });
-      if (r.loop_capped) loopCapped++;
     }
-    // Loop-capped localities have proven the crawl-judge loop does not
-    // converge for them — they stay visible in ledger tallies for the
-    // adjudication path instead of re-crawling forever.
-    if (loopCapped) emit({ stage: 'auth_verify_step', detail: `${loopCapped} ${type} boost(s) suppressed — loop cap reached (non-converging re-research)` });
+  }
+  const cappedByType = new Map();
+  for (const [i, result] of addBoostsOnce(proposedBoosts).entries()) {
+    if (!result.loop_capped) continue;
+    const type = proposedBoosts[i].type;
+    cappedByType.set(type, (cappedByType.get(type) || 0) + 1);
+  }
+  for (const [type, count] of cappedByType) {
+    emit({ stage: 'auth_verify_step', detail: `${count} ${type} boost(s) suppressed — loop cap reached (non-converging re-research)` });
   }
   flushOfficeStateRecords(officeState, dirtyOfficeKeys);
   if (INSTANCE === 0 && !DRY && Date.now() - lastReviewRecycleAt >= REVIEW_RECYCLE_PASS_MS) {
@@ -1061,6 +1065,15 @@ function writeVerificationLedger(localities, officeState, passStart, dirtyOffice
     const ledgerTmp = `${LEDGER_FILE}.tmp`;
     writeFileSync(ledgerTmp, JSON.stringify(ledger, null, 1));
     try { renameSync(ledgerTmp, LEDGER_FILE); } catch { writeFileSync(LEDGER_FILE, JSON.stringify(ledger, null, 1)); }
+    // Machine-readable full needs-review population. The ledger's needs_review
+    // list is display-capped at 200 rows for the dashboard, which hid 85%+ of
+    // the review population from the adjudication feed — 1,355 offices had
+    // never been adjudicated at all because target selection reads this file.
+    try {
+      const fullTmp = '.audit-work/needs-review-full.json.tmp';
+      writeFileSync(fullTmp, JSON.stringify({ at: ledger.at, rows: held }));
+      try { renameSync(fullTmp, '.audit-work/needs-review-full.json'); } catch { writeFileSync('.audit-work/needs-review-full.json', JSON.stringify({ at: ledger.at, rows: held })); }
+    } catch {}
   } catch (e) {
     emit({ stage: 'verify_ledger_error', ok: false, detail: String(e?.message || e).slice(0, 160) });
   }

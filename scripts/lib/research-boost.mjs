@@ -42,8 +42,7 @@ export function effectiveBoostClass(b) {
 
 export function addBoost(rec) {
   const bid = `b${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
-  append(BOOST_FILE, { bid, cls: boostClassFor(rec.finding?.type || rec.type || 'contact'), at: new Date().toISOString(), gen: RESEARCH_GEN, ...rec });
-  return bid;
+  return append(BOOST_FILE, { bid, cls: boostClassFor(rec.finding?.type || rec.type || 'contact'), at: new Date().toISOString(), gen: RESEARCH_GEN, ...rec }) ? bid : null;
 }
 
 // ── Loop memory ──────────────────────────────────────────────────────────
@@ -92,18 +91,40 @@ const boostFingerprint = (b) => JSON.stringify({
   proof: (b.finding?.type || b.type) === 'review_recycle' ? String(b.finding?.missing_proof || '') : null,
 });
 export function addBoostOnce(rec) {
-  const fp = boostFingerprint(rec);
-  for (const b of pendingBoosts()) {
-    if (boostFingerprint(b) === fp) return { bid: b.bid, already: true };
+  return addBoostsOnce([rec])[0];
+}
+
+export function addBoostsOnce(records) {
+  if (!records.length) return [];
+  const done = boostDoneSet();
+  const pendingByFingerprint = new Map();
+  const repetitions = new Map();
+  const repetitionKey = (id, type) => JSON.stringify([String(id), type]);
+  const count = (rec, type) => {
+    const key = repetitionKey(rec.locality_id, type);
+    repetitions.set(key, (repetitions.get(key) || 0) + 1);
+  };
+  // A verifier pass can propose hundreds of boosts. Read the history once
+  // and update both indexes as this batch appends new records.
+  for (const row of readJsonl(BOOST_FILE)) {
+    if ((row.gen || 1) === RESEARCH_GEN) count(row, row.finding?.type || row.type);
+    if (!row.bid || done.has(row.bid)) continue;
+    const fp = boostFingerprint(row);
+    if (!pendingByFingerprint.has(fp)) pendingByFingerprint.set(fp, row.bid);
   }
-  // Loop memory: the same locality+type may only re-boost a bounded number of
-  // times per research generation. Beyond the cap the loop has proven it does
-  // not converge — the office stays visible in its honest state (needs_recheck
-  // / ledger tallies) for the adjudication path instead of burning the fleet.
-  const type = rec.finding?.type || rec.type || 'contact';
-  const reps = boostRepetitionCount(rec.locality_id, type);
-  if (reps >= boostLoopCap(type)) return { bid: null, already: false, loop_capped: true, repetitions: reps };
-  return { bid: addBoost(rec), already: false };
+  return records.map((rec) => {
+    const fp = boostFingerprint(rec);
+    if (pendingByFingerprint.has(fp)) return { bid: pendingByFingerprint.get(fp), already: true };
+    const type = rec.finding?.type || rec.type || 'contact';
+    const reps = repetitions.get(repetitionKey(rec.locality_id, type)) || 0;
+    if (reps >= boostLoopCap(type)) return { bid: null, already: false, loop_capped: true, repetitions: reps };
+    const bid = addBoost(rec);
+    if (bid) {
+      pendingByFingerprint.set(fp, bid);
+      if ((Object.hasOwn(rec, 'gen') ? rec.gen || 1 : RESEARCH_GEN) === RESEARCH_GEN) count(rec, rec.finding?.type || rec.type);
+    }
+    return { bid, already: false };
+  });
 }
 
 // Incremental done-set reader. The production done log is multi-megabyte and

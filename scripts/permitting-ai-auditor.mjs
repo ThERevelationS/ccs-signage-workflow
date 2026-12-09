@@ -394,8 +394,13 @@ function countyProfileForAdjudication(loc, profiles) {
 function feedAdjudicationUnits(localities, profById, ctrl) {
   const limit = adjudicationLimit(ctrl);
   if (!limit) return 0;
-  const ledger = readJSON(NEEDS_LEDGER, null);
-  const rows = ledger?.needs_review || [];
+  // The verifier writes the full population to needs-review-full.json; the
+  // ledger's own needs_review list is display-capped at 200 rows for the
+  // dashboard. Feeding from the capped list starved the lane — offices past
+  // the first 200 were never adjudicated at all.
+  const full = readJSON('.audit-work/needs-review-full.json', null);
+  const ledger = full ? null : readJSON(NEEDS_LEDGER, null);
+  const rows = full?.rows || ledger?.needs_review || [];
   if (!rows.length) return 0;
   const officeState = loadOfficeState();
   const adj = adjudicationState();

@@ -69,8 +69,13 @@ export const GENERIC_OK = /^\/[^?#]{0,60}$|government|department|about|community
 export const GENERIC_SKIP = /\.(jpg|jpeg|png|gif|svg|css|js|zip|docx?|xlsx?|pptx?|mp4|webm)(\?|$)|login|logout|sign.?in|cart|checkout|facebook|twitter|youtube|mailto:|tel:|calendar|events|news|article|photo|video|search|sitemap\.xml|wp-login|wp-admin|feed|rss|#|javascript:/i;
 // mailto: hrefs are links, not text — stripHtml destroys them before any
 // regex can see the address. Capture from raw HTML separately.
+// Percent-encoding in the wild is frequently malformed ("%20" truncated to
+// "%2", stray "%" in filenames). decodeURIComponent throws "URI malformed" on
+// those, and one bad link used to kill the whole crawl target. Decode what we
+// can, keep the raw string otherwise.
+export const safeDecodeURIComponent = (s) => { try { return decodeURIComponent(s); } catch { return String(s || ''); } };
 export const mailtoLinks = (html) =>
-  [...String(html || '').matchAll(/href\s*=\s*["']mailto:([^"'?>\s]+)/gi)].map((m) => decodeURIComponent(m[1]).trim()).filter((e) => /@/.test(e));
+  [...String(html || '').matchAll(/href\s*=\s*["']mailto:([^"'?>\s]+)/gi)].map((m) => safeDecodeURIComponent(m[1]).trim()).filter((e) => /@/.test(e));
 // MP-3.6 — tel: links die the same way mailto: did.
 export const telLinks = (html) =>
   [...String(html || '').matchAll(/href\s*=\s*["']tel:([^"'?>\s]+)/gi)].map((m) => m[1].replace(/[^\d+]/g, '')).filter((t) => t.replace(/\D/g, '').length >= 10);
@@ -173,7 +178,7 @@ export function pdfEvidence(links, { proofTarget = null } = {}) {
     const u = typeof item === 'string' ? item : item?.url;
     const anchor = typeof item === 'string' ? '' : item?.text || '';
     if (!u || !/\.pdf(\?|$)/i.test(u)) continue;
-    const fname = decodeURIComponent(u.split('/').pop() || '').replace(/[-_+.]/g, ' ');
+    const fname = safeDecodeURIComponent(u.split('/').pop() || '').replace(/[-_+.]/g, ' ');
     const targetScore = scoreProofTarget(proofTarget, `${fname} ${anchor} ${u}`);
     if (!/permit|application|form|inspection/i.test(fname) && !targetScore) continue;
     let role = null;

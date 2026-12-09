@@ -41,7 +41,15 @@ export const SCALE_TYPES = {
   verify: {
     scalable: 'instances', tier: 0, priority: 90,
     demandKey: 'verify_backlog', unknownDesired: 1,
-    unitRssBytes: 320 * MB, throughputPerHour: 250, horizonHours: 8,
+    // Scan-honest throughput: ONE verifier instance evaluates ~6,500 offices
+    // in a ~7-minute full pass (~55k/hour measured; derated here for mirror
+    // loads, restarts, and trigger passes). The old 250/hr treated scanning
+    // as if it were resolution production and demanded 3-5 parallel instances
+    // at a 4k backlog — each 400-600MB of RSS — while measured promotions
+    // stayed at zero because verification is evidence-bound, not scan-bound.
+    // Parallel instances cannot manufacture missing evidence; the memory is
+    // worth more in the research/extraction lanes that produce it.
+    unitRssBytes: 320 * MB, throughputPerHour: 20000, horizonHours: 8,
   },
   extract: {
     scalable: 'sessions', tier: 1, priority: 80,

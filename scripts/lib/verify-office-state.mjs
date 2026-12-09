@@ -7,7 +7,7 @@
 // module keeps a per-process cache so researchers do not reparse thousands of
 // shards on every work loop; writes through this module update the cache
 // immediately.
-import { existsSync, mkdirSync, readFileSync, writeFileSync, readdirSync, statSync, renameSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync, readdirSync, statSync, renameSync, unlinkSync } from 'node:fs';
 import path from 'node:path';
 
 export const OFFICE_STATE_FILE = '.audit-work/verify-office-state.json';
@@ -140,12 +140,28 @@ export function loadOfficeState({ force = false } = {}) {
   return { offices: state.merged };
 }
 
+const sleepSync = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+
 export function writeOfficeStateRecord(key, rec) {
   mkdirSync(OFFICE_STATE_DIR, { recursive: true });
   const full = officeShardPath(key);
   const tmp = `${full}.tmp-${process.pid}-${Date.now()}`;
   writeFileSync(tmp, JSON.stringify(rec) + '\n');
-  renameSync(tmp, full);
+  // Windows transiently refuses renames while the indexer/antivirus or a
+  // sibling worker holds the destination open (EPERM). The record is small
+  // and rewritten every pass, so retry briefly and then fall back to a direct
+  // overwrite — dropping the row entirely is worse than a non-atomic write.
+  let renamed = false;
+  for (let attempt = 0; attempt < 5 && !renamed; attempt++) {
+    try { renameSync(tmp, full); renamed = true; } catch (error) {
+      if (error?.code !== 'EPERM' && error?.code !== 'EBUSY') break;
+      sleepSync(25 * (attempt + 1));
+    }
+  }
+  if (!renamed) {
+    try { writeFileSync(full, readFileSync(tmp)); } catch {}
+    try { unlinkSync(tmp); } catch {}
+  }
   if (cache) {
     const file = path.basename(full);
     const sig = sigFor(full);
