@@ -230,7 +230,7 @@ export default function JobIntakeDialog({ open, onOpenChange, estimateId, custom
                     onClick={buildPlan}>Revise plan with answers</Button>
                 ) : <Notes title="Still unknown" items={questions} />}
                 <Notes title="Rejected products"
-                  items={(plan.rejected_products || []).map((row) => `${row.module_key || "Unnamed"}: unknown module`)} />
+                  items={(plan.rejected_products || []).map((row) => `${row.module_key || "Unnamed"}: ${row.reason === "invalid_draft_json" ? "malformed draft — try again" : "unknown module"}`)} />
                 <h4 className="font-semibold">Proposed products</h4>
                 {!plan.products.length && <p>No products were proposed. You can still add products manually.</p>}
                 {plan.products.map((row, i) => {
