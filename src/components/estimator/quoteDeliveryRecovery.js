@@ -1,9 +1,38 @@
+import { estimateServerMatchesIntendedSave } from "./estimateSaveRecovery";
+
 const whole = (value, fallback = 0) => {
   const parsed = Math.floor(Number(value));
   return Number.isFinite(parsed) ? parsed : fallback;
 };
 
 const timeOf = (row) => Date.parse(row?.sent_at || row?.created_date || "") || 0;
+
+const REFRESHED_LINE_SYNC_FIELDS = new Set([
+  "project_name",
+  "live_total_snapshot",
+  "live_customer_price_snapshot",
+  "price_state",
+  "last_price_check_at",
+  "updated_date_snapshot",
+]);
+
+const stripRefreshedLineSyncFields = (estimate) => ({
+  ...(estimate || {}),
+  line_items: (estimate?.line_items || []).map((line) => {
+    if (!line || typeof line !== "object" || Array.isArray(line)) return line;
+    const copy = { ...line };
+    for (const key of REFRESHED_LINE_SYNC_FIELDS) delete copy[key];
+    return copy;
+  }),
+});
+
+export function estimateMatchesQuoteDeliveryBaseline(serverEstimate, browserBaseline) {
+  if (!serverEstimate || !browserBaseline) return false;
+  return estimateServerMatchesIntendedSave(
+    stripRefreshedLineSyncFields(serverEstimate),
+    stripRefreshedLineSyncFields(browserBaseline),
+  );
+}
 
 export function quoteDeliveryServerTimeMs(value) {
   const text = String(value || "").trim();
