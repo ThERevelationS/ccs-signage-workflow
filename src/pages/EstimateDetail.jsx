@@ -1000,7 +1000,7 @@ export default function EstimateDetail() {
         throw new Error("The estimate changed after Gmail accepted this email. Review the estimate and delivery history before finalizing tracking.");
       }
     }
-    if (openRevision || isEstimateProtected(sourceStatus)) {
+    if (openRevision || (isEstimateProtected(sourceStatus) && !alreadyFinalizedRecovery)) {
       throw new Error("The quote email was sent, but this estimate is no longer eligible for an automatic Sent transition. Review the estimate status and delivery history before changing it manually.");
     }
 
