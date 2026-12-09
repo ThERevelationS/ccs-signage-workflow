@@ -15,6 +15,7 @@ import SiteMapWindows from "./SiteMapWindows";
 import PermitScanOverlay from "./PermitScanOverlay";
 import ExcludeElectricalToggle from "./ExcludeElectricalToggle";
 import PermitSetupReview from "./PermitSetupReview";
+import ManualLocalityResearch from "./ManualLocalityResearch";
 import ScanProductsList from "./ScanProductsList";
 import OfficeContactDetails from "./OfficeContactDetails";
 import { base44 } from "@/api/base44Client";
@@ -22,6 +23,7 @@ import { useAuth } from "@/components/auth/EmailGate";
 import { staffEntities } from "@/components/staff/staffEntities";
 import { estimateIdsOf, loadEstimateSiteAddress, workOrderSiteAddress } from "./jobSiteAddress";
 import { summarizeMatchedLocalityAuthority } from "@/shared/permittingAddressLocality.js";
+import { normalizeAddressState } from "@/shared/permittingAddressState.js";
 import { runDesignerPipeline, saveWorkflowDraft, loadWorkflowDrafts } from "./permitWorkflowDesigner";
 import {
   EXTRA_LABELS, SIGN_SCOPES, SIGN_TYPE_MAP, SIGN_TYPES,
@@ -457,6 +459,8 @@ export default function PermitSetupWizard({
   const [localitySearchQuery, setLocalitySearchQuery] = useState("");
   const [localitySearchOpen, setLocalitySearchOpen] = useState(false);
   const [candidateMatchNote, setCandidateMatchNote] = useState("");
+  const [researchSelection, setResearchSelection] = useState(null);
+  const [finishError, setFinishError] = useState("");
   const [excludeElectrical, setExcludeElectrical] = useState(false);
   const [deselectedOffices, setDeselectedOffices] = useState(new Set());
   const [unverifiedOpen, setUnverifiedOpen] = useState(false);
@@ -506,9 +510,10 @@ export default function PermitSetupWizard({
   }, [isOpen, siteAddress, estimateIdsKey]);
 
   const locality = useMemo(
-    () => localities.find(l => l.id === localityId) || null,
-    [localities, localityId],
+    () => localities.find(l => l.id === localityId) || researchSelection?.locality || null,
+    [localities, localityId, researchSelection],
   );
+  const researchLead = researchSelection?.lead || null;
 
   useEffect(() => {
     if (!isOpen) return;
@@ -683,7 +688,7 @@ export default function PermitSetupWizard({
       return sameState && sameCounty ? 0 : sameState ? 1 : 2;
     };
     return localities
-      .filter((item) => !String(item?.duplicate_of || "").trim())
+      .filter((item) => !item.research_identity_pending && !String(item?.duplicate_of || "").trim())
       .filter((item) => {
         const county = localityCounty(item);
         const haystack = `${item.name || ""} ${county} ${item.state || ""}`.toLowerCase();
@@ -695,6 +700,32 @@ export default function PermitSetupWizard({
         || normalizePlaceName(a.state).localeCompare(normalizePlaceName(b.state)))
       .slice(0, 40);
   }, [localities, localitySearchQuery, resolution]);
+  const researchGeo = resolution?.geocode?.address_parts || {};
+  const researchName = localitySearchQuery.trim() || pickedCandidate?.name || resolution?.ai_locality_name || "";
+  const researchType = pickedCandidate?.type || resolution?.location_resolution?.target?.type;
+  const namedType = researchName.match(/^(city|village|township|county) of /i)?.[1]
+    || researchName.match(/ (city|village|township|county)$/i)?.[1];
+  const researchTarget = {
+    name: researchName,
+    county: pickedCandidate?.county || resolution?.location_resolution?.target?.county
+      || researchGeo.administrative_area_level_2 || resolution?.ai_county || "",
+    state: normalizeAddressState(pickedCandidate?.state || researchGeo.administrative_area_level_1 || resolution?.ai_state || "").toUpperCase(),
+    type: namedType?.toLowerCase() || (["city", "village", "township", "county"].includes(researchType) ? researchType : "municipality"),
+  };
+
+  const useResearchLead = (row, lead, target) => {
+    setResearchSelection({ lead, locality: row || {
+      id: "", name: target.name.trim(), state: target.state,
+      county_name: target.county.trim(), jurisdiction_type: target.type,
+    } });
+    setLocalityId(row?.id || "");
+    setLocalitySearchOpen(false);
+    setCandidateMatchNote("");
+    setPlan(null);
+    setPlanSteps([]);
+    setPlanSaved(false);
+    setFinishError("");
+  };
 
   const sameLocalityLines = useMemo(
     () => existingLines.filter(line => String(line.locality_id || "") === String(localityId || "")),
@@ -743,6 +774,13 @@ export default function PermitSetupWizard({
     const seq = ++searchSeq.current;
     setResolving(true); setResolveError(""); setResolution(null); setPickedCandidate(null); setSuggestions([]);
     setLocalityId(""); setCandidateMatchNote("");
+    if (researchSelection) {
+      setResearchSelection(null);
+      setPlan(null);
+      setPlanSteps([]);
+      setPlanSaved(false);
+    }
+    setFinishError("");
     try {
       let data;
       for (let attempt = 0; ; attempt++) {
@@ -760,7 +798,7 @@ export default function PermitSetupWizard({
       } else {
         setResolution(data);
         const suggested = data?.suggested_locality?.id;
-        if (suggested && localities.some(l => l.id === suggested)) {
+        if (suggested && localities.some(l => l.id === suggested && !l.research_identity_pending)) {
           setLocalityId(suggested);
           setLocalitySearchQuery("");
           setLocalitySearchOpen(false);
@@ -784,11 +822,12 @@ export default function PermitSetupWizard({
 
   // A boundary pick behaves like a detected target — match it to a configured locality.
   useEffect(() => {
+    if (researchSelection) return;
     if (!pickedCandidate?.name) {
       setCandidateMatchNote("");
       return;
     }
-    const matches = matchCandidateLocality(pickedCandidate, localities);
+    const matches = matchCandidateLocality(pickedCandidate, localities).filter(row => !row.research_identity_pending);
     if (matches.length === 1) {
       setLocalityId(matches[0].id);
       setLocalitySearchOpen(false);
@@ -801,7 +840,7 @@ export default function PermitSetupWizard({
     setCandidateMatchNote(matches.length
       ? `${matches.length} configured places named ${pickedCandidate.name} — pick the right one below`
       : `No configured jurisdiction matches ${pickedCandidate.name} yet — search below`);
-  }, [pickedCandidate, localities]);
+  }, [pickedCandidate, localities, researchSelection]);
 
   // Signs — planForm.signs is the source of truth; the legacy flat keys are
   // re-derived on every change so saved drafts and the old designer still work.
@@ -1012,7 +1051,7 @@ export default function PermitSetupWizard({
       } : null;
       const officeRecords = Array.isArray(locality?.offices) ? locality.offices : [];
       const options = {
-        offices: chosenOffices.map(o => {
+        offices: [...chosenOffices.map(o => {
           const rec = officeRecords.find(r => String(r?.id || "") === String(o.officeId || ""))
             || officeRecords.find(r => r?.name === o.name)
             || {};
@@ -1025,7 +1064,10 @@ export default function PermitSetupWizard({
             website: rec.contact_website || "",
             submission_url: rec.submission_url || rec.online_portal_url || "",
           };
-        }),
+        }), ...(researchLead ? [{
+          name: researchLead.name, roles: researchLead.roles, verified: false,
+          phone: researchLead.phone, email: researchLead.email, website: researchLead.sources[0] || "",
+        }] : [])],
         signs: planForm.signs || [],
         profileId: locality?.jurisdiction_profile_id || "",
         profile: loadedPlanProfile,
@@ -1047,6 +1089,7 @@ export default function PermitSetupWizard({
   const cleanedPlan = () => plan
     ? {
         ...plan,
+        ...(researchLead ? { manual_office_lead: researchLead } : {}),
         steps: planSteps.map(s => ({
           ...s,
           signs: Array.isArray(s.signs)
@@ -1054,7 +1097,17 @@ export default function PermitSetupWizard({
             : [],
         })),
       }
-    : null;
+    : researchLead ? {
+      jurisdiction: {
+        jurisdiction_id: locality?.jurisdiction_profile_id || "", jurisdiction_name: locality?.name || "",
+        state: locality?.state || "", locality_id: locality?.id || "",
+      },
+      steps: [],
+      gaps: [{ description: `Confirm ${researchLead.name} by phone before filing.`, reason: "Unverified locality research." }],
+      summary: "Manual office research lead for staff review.",
+      generated_at: new Date().toISOString(),
+      manual_office_lead: researchLead,
+    } : null;
 
   const savePlan = async () => {
     if (!plan || planSaved) return;
@@ -1072,8 +1125,9 @@ export default function PermitSetupWizard({
   const finish = async () => {
     if (!locality || creating || (!isEdit && officePreview.length && hasVerifiedOffices && !chosenOffices.length)) return;
     setCreating(true);
+    setFinishError("");
     try {
-      if (pickedCandidate?.name && normalizePlaceName(locality.name) === normalizePlaceName(pickedCandidate.name)) {
+      if (!researchSelection && pickedCandidate?.name && normalizePlaceName(locality.name) === normalizePlaceName(pickedCandidate.name)) {
         mintResolutionRule({
           address,
           resolution,
@@ -1083,7 +1137,10 @@ export default function PermitSetupWizard({
           forCity: rememberForCity,
         });
       }
-      if (plan && !plan.jurisdiction_unresolved && !planSaved) {
+      if (researchLead && !planSaved) {
+        await saveWorkflowDraft(cleanedPlan(), planForm, `${locality.name} - ${wo.client_name || "job"}`, "Unverified office lead. Confirm before filing.");
+        setPlanSaved(true);
+      } else if (plan && !plan.jurisdiction_unresolved && !planSaved) {
         await saveWorkflowDraft(cleanedPlan(), planForm,
           `${locality.name || "Permit"} — ${wo.client_name || "job"}`, "").catch(() => {});
       }
@@ -1105,7 +1162,7 @@ export default function PermitSetupWizard({
             skip_office_keys: officePreview.filter(office => !addKeys.has(office.key)).map(office => office.key),
           });
         }
-      } else {
+      } else if (locality.id) {
         const apply = applyReady ? onApply : onPendingApply;
         await (apply || onApply)?.(locality.id, {
           excludeElectrical, locality,
@@ -1114,6 +1171,8 @@ export default function PermitSetupWizard({
       }
       setDone(true);
       setTimeout(() => { setDone(false); onClose(); }, 1400);
+    } catch (error) {
+      setFinishError(error?.message || "Could not save permit setup. Try again.");
     } finally {
       setCreating(false);
     }
@@ -1310,7 +1369,16 @@ export default function PermitSetupWizard({
                     </p>
                   </div>
                   <Button type="button" size="sm" variant="outline" className="h-7 shrink-0 text-xs"
-                    onClick={() => setLocalitySearchOpen(true)}>
+                    onClick={() => {
+                      if (researchSelection) {
+                        setResearchSelection(null);
+                        setLocalityId("");
+                        setPlan(null);
+                        setPlanSteps([]);
+                        setPlanSaved(false);
+                      }
+                      setLocalitySearchOpen(true);
+                    }}>
                     Change
                   </Button>
                 </div>
@@ -1354,6 +1422,15 @@ export default function PermitSetupWizard({
                   </CommandList>
                 </Command>
               )}
+              {!isEdit && (!locality || localitySearchOpen) && !searchResults.length && !resolving && (
+                <ManualLocalityResearch
+                  key={`${address}|${researchTarget.name}|${researchTarget.county}|${researchTarget.state}|${researchTarget.type}`}
+                  initialTarget={researchTarget} sessionToken={sessionToken} onUse={useResearchLead}
+                />
+              )}
+              {researchLead && <p className="rounded-md bg-amber-50 p-2 text-xs text-amber-900">
+                Plan lead: <strong>{researchLead.name}</strong> (unverified). Confirm by phone before filing.
+              </p>}
               {candidateMatchNote && (
                 <p className="text-xs text-amber-800">{candidateMatchNote}</p>
               )}
@@ -1620,7 +1697,7 @@ export default function PermitSetupWizard({
                 {planSaved && <p className="text-xs text-emerald-700 font-medium flex items-center gap-1"><CheckCircle2 className="w-3 h-3" /> Saved to workflow drafts</p>}
               </>
             )}
-            {!plan && drafts.length > 0 && (
+            {!plan && !researchSelection && drafts.length > 0 && (
               <div className="rounded-lg border border-gray-200 divide-y">
                 <div className="px-3 py-1.5 text-[11px] font-bold uppercase tracking-wide text-gray-500">
                   Saved plans for {locality?.name} — reuse instead of regenerating
@@ -1737,6 +1814,7 @@ export default function PermitSetupWizard({
                 addressSource={addressSource}
                 locality={locality}
                 offices={chosenOffices}
+                researchLead={researchLead || plan?.manual_office_lead}
                 excludeElectrical={excludeElectrical}
                 electricalOfficeCount={officePreview.filter(o => o.electrical).length}
                 signs={planForm.signs || []}
@@ -1748,6 +1826,7 @@ export default function PermitSetupWizard({
             )}
 
             {locality && <p className="text-xs text-slate-600">Confirm The Selected Offices With Local Authorities Before Filing.</p>}
+            {finishError && <p role="alert" className="text-sm text-red-700">{finishError}</p>}
 
             <div className="flex justify-between items-center">
               <Button variant="ghost" size="sm" onClick={() => goTo(isEdit ? 1 : 2)} className="gap-1"><ArrowLeft className="w-3.5 h-3.5" /> Back</Button>
@@ -1776,7 +1855,7 @@ export default function PermitSetupWizard({
                   <Button size="sm" onClick={finish} disabled={!locality || creating}
                     className={`gap-1.5 ${applyReady ? "bg-emerald-600 hover:bg-emerald-700" : "bg-amber-500 hover:bg-amber-600"}`}>
                     {creating ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <CheckCircle2 className="w-3.5 h-3.5" />}
-                    {done ? "Created!" : applyReady ? `Create ${chosenOffices.length || 1} permit line${(chosenOffices.length || 1) === 1 ? "" : "s"}` : "Queue setup"}
+                    {done ? (locality?.id ? "Saved!" : "Draft saved!") : !locality?.id ? "Save plan draft" : applyReady ? `Create ${chosenOffices.length || 1} permit line${(chosenOffices.length || 1) === 1 ? "" : "s"}` : "Queue setup"}
                   </Button>
                 )}
               </div>
