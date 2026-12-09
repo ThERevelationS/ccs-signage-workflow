@@ -265,9 +265,11 @@ const JOB_BRIEF_SCHEMA = {
   required: ["observations", "facts", "unknowns", "questions"],
 };
 
-// job_plan output: draft products keyed by module. The draft payload is
-// intentionally free-form here — the server strips price/cost fields
-// recursively and the module adapter (X5-02) owns the field allowlist.
+// job_plan output: draft products keyed by module. Structured-output schemas
+// cannot represent an open-ended draft object, so the model returns draft_json
+// as a bounded JSON string; the server parses it back into the existing draft
+// object contract. The server then strips price/cost fields recursively and
+// the module adapter (X5-02) owns the field allowlist.
 const JOB_PLAN_SCHEMA = {
   type: "object",
   properties: {
@@ -278,10 +280,10 @@ const JOB_PLAN_SCHEMA = {
         properties: {
           module_key: { type: "string" },
           label: { type: "string" },
-          draft: { type: "object" },
+          draft_json: { type: "string", description: "A compact JSON object containing only design-level draft fields for this module" },
           assumptions: { type: "array", items: { type: "string" } },
         },
-        required: ["module_key", "label", "draft", "assumptions"],
+        required: ["module_key", "label", "draft_json", "assumptions"],
       },
     },
     questions_remaining: { type: "array", items: { type: "string" } },
@@ -303,7 +305,7 @@ const jobPlanPrompt = (briefJson, answersJson, moduleKeys) => `You are a sign-sh
 Rules:
 - Use ONLY these module keys, exactly: ${moduleKeys}.
 - Never generate prices, rates, costs, totals, or quantity-price math. Drafts describe WHAT to build, never what it costs.
-- Each product's draft holds only design-level fields a careful estimator could defend from the brief; put everything you assumed instead of knowing into that product's assumptions list.
+- Each product's draft_json must be a string containing one compact JSON object with only design-level fields a careful estimator could defend from the brief; put everything you assumed instead of knowing into that product's assumptions list.
 - For foundation, use draft.items with foundation_type (spread_foot or pillar only), quantity if known, and numeric dimensions in inches: length_inches, width_inches and depth_inches for a spread footing; diameter and depth_inches for a pillar/caisson. If another type is needed, flag that it requires manual entry; do not substitute. Use draft.poles with height_inches and optionally mounts_to (a 1-based index into draft.items only when the connection is explicitly stated). Omit unknown values and ask for them instead of inferring dimensions from photos.
 - For channel_letters, use draft.project_scope "install_only" ONLY when the customer explicitly supplies the letters and requests installation only. Use draft.interview for one letter set per product: letter_text, letter_count, letter_height_inches, letter_type (channel_flush_mounted, channel_halo_lit, channel_raceway_mounted, or dimensional_letters), illumination (front_lit, halo_lit, front_and_halo, or unlit), installation_type (flush_mount, halo_lit, raceway, dimensional_lettering, or dimensional_lettering_with_backer), mounting_substrate (eifs, brick for brick veneer, concrete for solid poured concrete, or metal_panel), electrical_access (accessible_unverified, poor, or none), install_environment (interior or exterior), installation_height_feet, wall_construction (true for thick/hollow), poor_site_access, after_hours, and parapet_routing (none or roof). Only when stated, include raceway_length_feet, backer_panel, font_name, letter_depth_inches, faces_included, returns_included, backs_included, finish_color, or illumination_powered. Ask about missing required conditions instead of assuming no access or labor modifiers. Never mark electrical or structural conditions verified or create any purchase fields.
 - When the brief cannot support a product at all, omit it and explain in questions_remaining rather than guessing.
@@ -731,10 +733,19 @@ async function handleGeneralized(llm: any, action: string, input: any, files: st
         rejected.push({ module_key: clean(prod?.module_key, 100), reason: "unknown_module" });
         continue;
       }
+      const draftText = typeof prod?.draft_json === "string" ? prod.draft_json.trim() : "";
+      let parsedDraft = null;
+      if (draftText && draftText.length <= 20000) {
+        try { parsedDraft = JSON.parse(draftText); } catch { parsedDraft = null; }
+      }
+      if (!parsedDraft || typeof parsedDraft !== "object" || Array.isArray(parsedDraft)) {
+        rejected.push({ module_key: key, reason: "invalid_draft_json" });
+        continue;
+      }
       products.push({
         module_key: key,
         label: clean(prod?.label, 200),
-        draft: stripPriceFields(prod?.draft && typeof prod.draft === "object" ? prod.draft : {}),
+        draft: stripPriceFields(parsedDraft),
         assumptions: (Array.isArray(prod?.assumptions) ? prod.assumptions : []).map((a) => clean(a, 500)).filter(Boolean).slice(0, 20),
       });
     }
