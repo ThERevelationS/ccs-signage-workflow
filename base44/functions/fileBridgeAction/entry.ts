@@ -276,6 +276,15 @@ Deno.serve(async (req) => {
     if (!dest.ok || !name || !file_url || !root_key || size <= 0 || !/^[0-9a-f]{64}$/.test(sha256)) {
       return Response.json({ error: 'root_key, dest_dir, name, file_url, size and sha256 are required' }, { status: 400 });
     }
+    // The on-premise agent fetches file_url from INSIDE the shop network, so it
+    // must never point at a LAN/loopback/link-local host. Same guard every other
+    // outbound fetch in this app uses, applied at enqueue time: public https only.
+    try {
+      const safe = await assertSafeExternalUrl(file_url);
+      if (safe.protocol !== 'https:') throw new Error('https required');
+    } catch {
+      return Response.json({ error: 'file_url must be a public https URL' }, { status: 400 });
+    }
     if (!(await rateOk(sr, user.email, 'upload_apply'))) {
       return Response.json({ error: 'Rate limit — slow down.' }, { status: 429 });
     }
