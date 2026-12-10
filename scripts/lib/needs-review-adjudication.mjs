@@ -11,8 +11,8 @@ import { createHash } from 'node:crypto';
 import { ohioCertifiedDept, kyElectricalRoster } from './rosters/certified-depts.mjs';
 import { regionalProvidersFor } from '../../base44/shared/regionalProviders.mjs';
 
-export const ADJUDICATION_PROMPT_VERSION = 'needs-review-adjudication-v1';
-export const VERDICTS = ['not_applicable', 'covered_elsewhere', 'exists_unproven'];
+export const ADJUDICATION_PROMPT_VERSION = 'needs-review-adjudication-v2';
+export const VERDICTS = ['not_applicable', 'covered_elsewhere', 'exists_unproven', 'phantom'];
 export const MIN_CONFIDENCE = 0.8;
 
 const sha1 = (v) => createHash('sha1').update(typeof v === 'string' ? v : JSON.stringify(v)).digest('hex');
@@ -127,7 +127,8 @@ export function buildAdjudicationUnit(row, loc, office, officeState, profile = n
     '1. not_applicable — the missing role structurally does not exist as a separate local responsibility for this jurisdiction. Use only when a provided structural fact or quoted official evidence proves the negative (examples: no local historic/design-review district or ordinance; building/electrical enforcement is not local because the jurisdiction is not certified). Never use not_applicable merely because research failed.',
     '2. covered_elsewhere — the duty exists for this jurisdiction, but a sibling office or an identified county/regional/state provider already covers it. The covering office/provider must be named and must plausibly cover at least one missing role. Never invent a provider.',
     '3. exists_unproven — the office/role may exist locally, but available evidence is insufficient. Use this whenever evidence is ambiguous or silent. This verdict causes targeted research; it does not write entity data.',
-    'Hard rules: absence of evidence is not evidence of absence; do not infer from town size; do not mark right-of-way/street duties not applicable unless evidence says the jurisdiction has no such local permitting authority; do not mark historic review not applicable unless evidence proves there is no local historic district/design-review/landmark ordinance or authority; do not mark building/electrical not applicable in an Ohio BBS-certified jurisdiction; Kentucky electrical may be structurally covered by DHBC-certified inspectors rather than a city office.',
+    '4. phantom — the office itself does not exist: repeated official-source research found no trace of it (no such department, no such address or phone on any official page, or it is plainly a duplicate/mis-seed of another office in the same record). Use only with high confidence; never use it merely because research was thin. When in doubt choose exists_unproven instead.',
+    'Hard rules: absence of evidence is not evidence of absence; do not infer from town size; do not mark right-of-way/street duties not applicable unless evidence says the jurisdiction has no such local permitting authority; do not mark historic review not applicable unless evidence proves there is no local historic district/design-review/landmark ordinance or authority; do not mark building/electrical not applicable in an Ohio BBS-certified jurisdiction; Kentucky electrical may be structurally covered by DHBC-certified inspectors rather than a city office. Ohio jurisdictions NOT on the BBS certified roster fall under county or state building/electrical enforcement by law — naming the county or state provider for those roles is structural coverage, not a guess.',
     'Evidence quotes must be copied verbatim from supplied office evidence or structural facts. If you rely on a structural fact, list its key in structural_fact_keys.',
     'roles_resolved must contain only roles from missing_roles that this verdict classifies. For exists_unproven, list the roles researchers should keep pursuing. If no role can be classified with high confidence, verdict must be exists_unproven with every ambiguous missing role listed.',
     'Return JSON matching the schema exactly.',
@@ -151,7 +152,7 @@ export function buildAdjudicationUnit(row, loc, office, officeState, profile = n
     instructions,
     data: { context },
     schema: {
-      verdict: 'not_applicable|covered_elsewhere|exists_unproven',
+      verdict: 'not_applicable|covered_elsewhere|exists_unproven|phantom',
       confidence: 'number 0..1',
       roles_resolved: ['subset of missing_roles'],
       reason: 'specific evidence-based explanation',
@@ -228,7 +229,22 @@ export function validateAdjudicationVerdict(verdict, meta, loc) {
   if (!subset(roles, missing)) errors.push('roles_resolved outside missing_roles');
   if (String(verdict?.reason || '').trim().length < 35) errors.push('reason too short or missing');
   const quotes = Array.isArray(verdict?.evidence_quotes) ? verdict.evidence_quotes.filter(Boolean) : [];
-  if (verdict?.verdict !== 'exists_unproven' && !quotes.length) errors.push('positive resolution requires evidence');
+  // Ohio legal cascade (ORC 3781): a jurisdiction absent from the BBS
+  // certified roster has no local building/electrical enforcement — it falls
+  // to the county or the state by law. When the verdict relies on that
+  // structural fact (citing its key) and names the county/state provider, the
+  // fact itself is the evidence; no quotable web sentence exists because the
+  // coverage is legal rather than advertised.
+  const cascadeRoleSet = ['building', 'electrical_permit', 'electrical_inspection'];
+  const ohCertFact0 = facts.find((f) => f.key === 'ohio_bbs_certification');
+  const ohioCascade = Boolean(
+    verdict?.verdict === 'covered_elsewhere'
+    && ohCertFact0 && ohCertFact0.certified === false
+    && roles.length && roles.every((r) => cascadeRoleSet.includes(r))
+    && uniq(verdict?.structural_fact_keys).includes('ohio_bbs_certification')
+    && /county|state|industrial compliance|dept\.? of commerce|division of/i.test(String(verdict?.covering_office_name || ''))
+  );
+  if (verdict?.verdict !== 'exists_unproven' && verdict?.verdict !== 'phantom' && !quotes.length && !ohioCascade) errors.push('positive resolution requires evidence');
   for (const q of quotes) if (badEvidence(q)) errors.push('weak or non-verbatim evidence quote');
   const citedFacts = uniq(verdict?.structural_fact_keys).map((k) => facts.find((f) => f.key === k)).filter(Boolean);
   for (const k of uniq(verdict?.structural_fact_keys)) if (!factKeys.has(k)) errors.push(`unknown structural fact key ${k}`);
@@ -259,12 +275,12 @@ export function validateAdjudicationVerdict(verdict, meta, loc) {
     const sibling = siblingByIdOrName(loc, verdict?.covering_office_id, verdict?.covering_office_name);
     const providerFact = verdict?.covering_office_name ? facts.find((f) => f.provider && norm(f.provider) === norm(verdict.covering_office_name)) : null;
     const providerNamed = Boolean(providerFact);
-    if (!sibling && !providerNamed) errors.push('covering office/provider not found in supplied siblings or structural facts');
+    if (!sibling && !providerNamed && !ohioCascade) errors.push('covering office/provider not found in supplied siblings or structural facts');
     if (sibling) {
       if (sibling.authority_verification_status !== 'staff_verified') errors.push('covering sibling is not staff_verified');
       if (!roles.some((r) => (sibling.authority_roles || []).includes(r))) errors.push('covering sibling lacks the resolved role');
     }
-    if (!providerNamed && !verdict?.covering_source_url && !(sibling?.authority_evidence || []).length) errors.push('coverage lacks source/evidence');
+    if (!providerNamed && !ohioCascade && !verdict?.covering_source_url && !(sibling?.authority_evidence || []).length) errors.push('coverage lacks source/evidence');
     const ohFact = facts.find((f) => f.key === 'ohio_bbs_certification');
     if (!sibling && providerFact) {
       // Non-certification proves only that the LOCAL office is absent; it does
@@ -283,6 +299,20 @@ export function validateAdjudicationVerdict(verdict, meta, loc) {
     }
     if (ohFact?.certified && roles.some((r) => ['building', 'electrical_permit', 'electrical_inspection'].includes(r)) && /county|state/i.test(String(verdict?.covering_office_name || ''))) {
       errors.push('Ohio certified jurisdiction building/electrical cannot be pushed to county/state');
+    }
+  }
+  if (verdict?.verdict === 'phantom') {
+    // Phantom is a positive resolution (the office row is archived), so it
+    // needs the same high confidence as other writes. It is a judgment about
+    // the office's existence, so it must cover every missing role — a
+    // partially phantom office is incoherent. Proof of a negative cannot be
+    // quotable by definition; what we require instead is a specific reason
+    // recounting what research failed to find, and the no-evidence quote rule
+    // is waived because there is nothing to quote.
+    if (!subset(missing, roles) || roles.length !== missing.length) errors.push('phantom must resolve every missing role — partial phantom is incoherent');
+    if ((verdict?.confidence ?? 0) < MIN_CONFIDENCE) errors.push('phantom requires high confidence');
+    if (!/no (trace|mention|listing|record|sign)|does not exist|not (a|an) (real|actual)|duplicate|mis-?seed|no such|never existed|cannot be found|no official (page|presence|department)/i.test(String(verdict?.reason || ''))) {
+      errors.push('phantom reason must state what research failed to find (no trace/duplicate/no such office)');
     }
   }
   if (verdict?.verdict === 'exists_unproven') {

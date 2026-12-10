@@ -629,7 +629,7 @@ async function processAdjudicationOutput(id) {
       });
       result = { verdict: 'exists_unproven', action: boost.already ? 'boost_already_pending' : 'boosted', errors: [], proof_expectation: proof, boost_id: boost.bid || null };
     } else result.errors = check.errors;
-  } else if (verdict.verdict === 'not_applicable' || verdict.verdict === 'covered_elsewhere') {
+  } else if (verdict.verdict === 'not_applicable' || verdict.verdict === 'covered_elsewhere' || verdict.verdict === 'phantom') {
     const wr = await writeResolutionWithReadback(meta, verdict);
     if (wr.ok) {
       result = { verdict: verdict.verdict, action: wr.pending ? 'write_queued' : 'write_confirmed', errors: [], archived: wr.patch.archived === true };
