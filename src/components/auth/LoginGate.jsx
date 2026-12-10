@@ -14,7 +14,7 @@ import { Button } from "@/components/ui/button";
  * Reading / scrolling is still allowed so users can "browse" the app.
  */
 export default function LoginGate({ children, exempt = false }) {
-  const { currentUser, showLoginDialog } = useAuth();
+  const { currentUser, showLoginDialog, staffLinkError } = useAuth();
 
   // Exempt pages (the Time Clock kiosk) are fully usable by guests: no click
   // interception and no guest banner. The top-nav Sign In button still works.

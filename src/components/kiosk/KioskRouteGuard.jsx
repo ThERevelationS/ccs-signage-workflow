@@ -6,7 +6,7 @@ import { kioskPageForPath } from "@/components/kiosk/kioskClient";
 // Second line of defence. The backend refuses disallowed reads and writes on
 // its own; this keeps a kiosk device from ever reaching a screen it cannot use.
 export default function KioskRouteGuard({ children }) {
-  const { status, pages } = useKiosk();
+  const { status, pages, deactivate } = useKiosk();
   const location = useLocation();
 
   if (status === "revoked") {

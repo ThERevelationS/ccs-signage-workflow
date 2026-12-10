@@ -105,7 +105,6 @@ import {
   storeAdminSettingsAuthorization,
   useAuth,
 } from "@/components/auth/EmailGate";
-import { verifyLogin } from "@/functions/verifyLogin";
 import { IDENTIFY_CAMERA_BLURB } from "@/components/timeclock/timeClockIdentifyCopy";
 import {
   createAutomationRuleIfAbsent,
@@ -917,8 +916,6 @@ export default function AdminSettings() {
   // backend-issued Admin Settings capability is still present and unexpired.
   // Admin Settings authorization lives in sessionStorage; write paths read
   // the current value at dispatch time instead of holding a snapshot here.
-  const [usernameInput, setUsernameInput] = useState("");
-  const [passwordInput, setPasswordInput] = useState("");
   const [passwordError, setPasswordError] = useState("");
   const [isVerifying, setIsVerifying] = useState(false);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
@@ -1106,39 +1103,27 @@ export default function AdminSettings() {
     } finally { setTestEmailBusy(false); }
   };
 
-  const handlePasswordSubmit = async () => {
-    if (!usernameInput.trim() || !passwordInput.trim()) {
-      setPasswordError("Please enter both username and password");
+  // Unlock with the admin session the person already signed in with — the
+  // platform login is the app's sign-in, so no second credential form.
+  const handleSessionUnlock = async () => {
+    if (!sessionToken) {
+      setPasswordError("Your staff session is not active on this device. Sign in again to continue.");
       return;
     }
-
     setIsVerifying(true);
     setPasswordError("");
-
     try {
-      const res = await verifyLogin({ username: usernameInput.trim(), password: passwordInput });
-      const loginData = res?.data || res;
-      if (loginData?.success && loginData.user) {
-        if (loginData.user.role === 'admin' && loginData.token) {
-          const accessRes = await base44.functions.invoke("issueAdminSettingsAccess", { session_token: loginData.token });
-          const accessData = accessRes?.data || accessRes;
-          if (!accessData?.success || !accessData?.capability) {
-            throw new Error(accessData?.error || "Admin Settings authorization could not be issued.");
-          }
-          applyAdminAccess(accessData);
-          setUsernameInput("");
-          setPasswordInput("");
-        } else {
-          setPasswordError("Access denied - admin privileges required");
-        }
-      } else {
-        setPasswordError(loginData?.error || "Invalid username or password");
+      const accessRes = await base44.functions.invoke("issueAdminSettingsAccess", { session_token: sessionToken });
+      const accessData = accessRes?.data || accessRes;
+      if (!accessData?.success || !accessData?.capability) {
+        throw new Error(accessData?.error || "Admin Settings authorization could not be issued.");
       }
+      applyAdminAccess(accessData);
     } catch (e) {
-      setPasswordError(e?.response?.data?.error || e?.message || "Login failed");
+      setPasswordError(e?.response?.data?.error || e?.message || "Admin unlock failed");
+    } finally {
+      setIsVerifying(false);
     }
-
-    setIsVerifying(false);
   };
 
   const loadAutomations = async () => {
@@ -2363,50 +2348,25 @@ export default function AdminSettings() {
 
             {passwordError && <p className="text-red-500 text-sm text-center">{passwordError}</p>}
 
-            <div className="relative flex items-center gap-3">
-              <div className="flex-1 h-px bg-gray-200" />
-              <span className="text-xs text-gray-400">or enter credentials</span>
-              <div className="flex-1 h-px bg-gray-200" />
-            </div>
+            {currentUser?.role === "admin" && (
+              <>
+                <div className="relative flex items-center gap-3">
+                  <div className="flex-1 h-px bg-gray-200" />
+                  <span className="text-xs text-gray-400">or continue as the signed-in admin</span>
+                  <div className="flex-1 h-px bg-gray-200" />
+                </div>
 
-            <div>
-              <Label>Username</Label>
-              <Input
-                type="text"
-                placeholder="Enter your username"
-                value={usernameInput}
-                onChange={(e) => { setUsernameInput(e.target.value); setPasswordError(""); }}
-                onKeyDown={(e) => e.key === "Enter" && handlePasswordSubmit()}
-                className="mt-1"
-                autoComplete="off"
-                data-lpignore="true"
-                data-form-type="other"
-              />
-            </div>
-            <div>
-              <Label>Password</Label>
-              <Input
-                type="password"
-                placeholder="Enter your Time Clock password"
-                value={passwordInput}
-                onChange={(e) => { setPasswordInput(e.target.value); setPasswordError(""); }}
-                onKeyDown={(e) => e.key === "Enter" && handlePasswordSubmit()}
-                className="mt-1"
-                autoComplete="new-password"
-                data-lpignore="true"
-                data-form-type="other"
-              />
-            </div>
-
-            <Button
-              onClick={handlePasswordSubmit}
-              disabled={isVerifying}
-              className="w-full clay-button border-none"
-              style={{ background: 'linear-gradient(135deg, #E0D4F7 0%, #D4E9F7 100%)' }}
-            >
-              {isVerifying ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
-              Unlock Admin Settings
-            </Button>
+                <Button
+                  onClick={handleSessionUnlock}
+                  disabled={isVerifying}
+                  className="w-full clay-button border-none"
+                  style={{ background: 'linear-gradient(135deg, #E0D4F7 0%, #D4E9F7 100%)' }}
+                >
+                  {isVerifying ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
+                  Unlock as {currentUser.full_name || currentUser.email}
+                </Button>
+              </>
+            )}
             {currentUser && currentUser.role !== "admin" && (
               <div className="border-t border-gray-100 pt-3 text-center">
                 <p className="text-xs text-gray-500">Signed in as {currentUser.email} — this account is not an admin.</p>

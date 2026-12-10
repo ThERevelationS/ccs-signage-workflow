@@ -1,11 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState, useCallback } from "react";
 import { base44 } from "@/api/base44Client";
-import { readKioskKey } from "@/components/kiosk/kioskClient";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Loader2, LogIn, Eye, AlertCircle } from "lucide-react";
+import { Loader2 } from "lucide-react";
 
 const TOKEN_KEY = "sss_session_token";
 const ADMIN_UNLOCKED_KEY = "adminUnlocked";
@@ -84,17 +79,6 @@ export function storeAdminSettingsAuthorization(capability, expiresAt) {
   sessionStorage.setItem(ADMIN_CAPABILITY_EXPIRES_KEY, expiresAt);
 }
 
-// The Time Clock kiosk page is guest-facing: app-level Sign In dialogs must
-// never appear there on their own (auto-pop on mount or after a sign-out).
-const isTimeClockKioskPath = () => {
-  try {
-    const path = String(window.location.pathname || "").replace(/\/+$/, "").toLowerCase();
-    return path === "/timeclock";
-  } catch {
-    return false;
-  }
-};
-
 const AuthContext = createContext(null);
 
 export const useAuth = () => {
@@ -106,43 +90,67 @@ export const useAuth = () => {
 export function AuthProvider({ children }) {
   const [currentUser, setCurrentUserState] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
-  const [showLogin, setShowLogin] = useState(false);
-  const [browseOnly, setBrowseOnly] = useState(false);
+  const [staffLinkError, setStaffLinkError] = useState("");
 
   const setCurrentUser = useCallback((user) => {
     lastSessionUser = user || null;
     setCurrentUserState(user || null);
   }, []);
 
-  // Restore session from stored token
+  // The app signs in through the platform login. With no stored staff session,
+  // the verified platform identity is exchanged for one on the server — the
+  // old separate username/password prompt is never shown.
+  const bootstrapStaffSession = useCallback(async () => {
+    try {
+      const res = await base44.functions.invoke("verifySession", { action: "bootstrap" });
+      const data = res?.data || res;
+      if (data?.valid && data.token && data.user) {
+        localStorage.setItem(TOKEN_KEY, data.token);
+        setCurrentUser(data.user);
+        setStaffLinkError("");
+        return true;
+      }
+      setStaffLinkError(data?.error || "");
+      return false;
+    } catch (error) {
+      setStaffLinkError(error?.response?.data?.error || "Your sign-in is not linked to a staff account yet.");
+      return false;
+    }
+  }, [setCurrentUser]);
+
+  // Restore session from stored token, otherwise adopt the platform sign-in.
   const restoreSession = useCallback(async () => {
     const token = localStorage.getItem(TOKEN_KEY);
     if (!token) {
       clearAdminSettingsAuthorization();
+      await bootstrapStaffSession();
       setIsLoading(false);
       return;
     }
+    const dropAndBootstrap = async () => {
+      localStorage.removeItem(TOKEN_KEY);
+      clearAdminSettingsAuthorization();
+      setCurrentUser(null);
+      await bootstrapStaffSession();
+    };
     try {
       const res = await base44.functions.invoke("verifySession", { token });
       const data = res?.data || res;
       if (data?.valid && data.user) {
         setCurrentUser(data.user);
+        setStaffLinkError("");
       } else if (data?.valid === false) {
-        localStorage.removeItem(TOKEN_KEY);
-        clearAdminSettingsAuthorization();
-        setCurrentUser(null);
+        await dropAndBootstrap();
       }
     } catch (error) {
       // A temporary service failure is not session revocation. Keep the token
       // for the next verification, but do not grant access without verification.
       if ([401, 409].includes(Number(error?.response?.status ?? error?.status))) {
-        localStorage.removeItem(TOKEN_KEY);
-        clearAdminSettingsAuthorization();
-        setCurrentUser(null);
+        await dropAndBootstrap();
       }
     }
     setIsLoading(false);
-  }, [setCurrentUser]);
+  }, [setCurrentUser, bootstrapStaffSession]);
 
   useEffect(() => {
     restoreSession();
@@ -162,7 +170,6 @@ export function AuthProvider({ children }) {
       localStorage.removeItem(TOKEN_KEY);
       clearAdminSettingsAuthorization();
       setCurrentUser(null);
-      setBrowseOnly(false);
     };
     try {
       const token = getSessionToken();
@@ -193,9 +200,9 @@ export function AuthProvider({ children }) {
   }, [resolveSessionRejection]);
 
   const logout = useCallback(() => {
-    // Server-side revoke: invalidate the session token so it can't be reused
-    // from a copied/localStorage token. Fire-and-forget — logout proceeds
-    // locally even if the network call fails.
+    // Server-side revoke: invalidate the staff session token so it can't be
+    // reused from a copied/localStorage token. Fire-and-forget — logout
+    // proceeds locally even if the network call fails.
     const token = localStorage.getItem(TOKEN_KEY);
     if (token) {
       base44.functions.invoke("verifySession", { token, action: "logout" }).catch(() => {});
@@ -203,33 +210,9 @@ export function AuthProvider({ children }) {
     localStorage.removeItem(TOKEN_KEY);
     clearAdminSettingsAuthorization();
     setCurrentUser(null);
-    setBrowseOnly(false);
-    setShowLogin(!isTimeClockKioskPath());
-  }, [setCurrentUser]);
-
-  const loginWithCredentials = useCallback(async (username, password) => {
-    try {
-      const res = await base44.functions.invoke("verifyLogin", { username, password });
-      const data = res?.data || res;
-      if (data?.success && data.token) {
-        clearAdminSettingsAuthorization();
-        localStorage.setItem(TOKEN_KEY, data.token);
-        setCurrentUser(data.user);
-        setBrowseOnly(false);
-        setShowLogin(false);
-        return { success: true };
-      }
-      return { success: false, error: data?.error || "Invalid username or password" };
-    } catch (err) {
-      const status = err?.response?.status ?? err?.status;
-      const apiError = err?.response?.data?.error;
-      // A 5xx (or a request that never completed) means sign-in was never
-      // evaluated — say so plainly instead of showing a raw server error name.
-      if (typeof status !== "number" || status >= 500) {
-        return { success: false, error: "Sign in hit a temporary server problem. Please try again." };
-      }
-      return { success: false, error: apiError || "Invalid username or password" };
-    }
+    // The platform login is the app's sign-in, so end that session too. It
+    // redirects to the login page; no second sign-in form is ever shown.
+    base44.auth.logout();
   }, [setCurrentUser]);
 
   const getUserFirstName = useCallback(() => {
@@ -237,29 +220,20 @@ export function AuthProvider({ children }) {
     return currentUser.full_name.split(" ")[0];
   }, [currentUser]);
 
-  // Show login dialog automatically when not authenticated and not in browse
-  // mode — except on the Time Clock kiosk, where guests must be left alone.
-  // Explicit Sign In clicks still open it through showLoginDialog().
-  // A shared kiosk device holds its own revocable access key instead of a
-  // personal sign-in. Never pop the staff login dialog on that machine — the
-  // kiosk provider validates the key and the route guard handles a revoked
-  // device. Checked from storage so this holds before validation completes.
-  const isKioskDevice = () => !!readKioskKey();
+  // Sign-in is the platform login: retry the staff link, and only if this
+  // account still has no staff record send the person to the platform login.
+  const showLoginDialog = useCallback(async () => {
+    const linked = await bootstrapStaffSession();
+    if (!linked) base44.auth.redirectToLogin(window.location.href);
+  }, [bootstrapStaffSession]);
 
-  useEffect(() => {
-    if (!isLoading && !currentUser && !browseOnly && !isTimeClockKioskPath() && !isKioskDevice()) {
-      setShowLogin(true);
-    }
-  }, [isLoading, currentUser, browseOnly]);
-
-  // Gate used by pages/components: if not logged in, pop the login dialog and
-  // return false so the caller can abort the action.
+  // Gate used by pages/components: if not logged in, start the platform
+  // sign-in and return false so the caller can abort the action.
   const requireLogin = useCallback(() => {
     if (currentUser) return true;
-    setBrowseOnly(false);
-    setShowLogin(true);
+    showLoginDialog();
     return false;
-  }, [currentUser]);
+  }, [currentUser, showLoginDialog]);
 
   const value = {
     currentUser,
@@ -267,9 +241,9 @@ export function AuthProvider({ children }) {
     isRegistered: !!currentUser,
     isLoading,
     logout,
-    loginWithCredentials,
     getUserFirstName,
-    showLoginDialog: () => { setBrowseOnly(false); setShowLogin(true); },
+    staffLinkError,
+    showLoginDialog,
     requireLogin,
   };
 
@@ -281,102 +255,5 @@ export function AuthProvider({ children }) {
     );
   }
 
-  return (
-    <AuthContext.Provider value={value}>
-      {children}
-      <LoginDialog
-        open={showLogin && !currentUser}
-        onLogin={loginWithCredentials}
-        onBrowse={() => { setBrowseOnly(true); setShowLogin(false); }}
-      />
-    </AuthContext.Provider>
-  );
-}
-
-function LoginDialog({ open, onLogin, onBrowse }) {
-  const [username, setUsername] = useState("");
-  const [password, setPassword] = useState("");
-  const [error, setError] = useState("");
-  const [submitting, setSubmitting] = useState(false);
-
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    setError("");
-    setSubmitting(true);
-    const res = await onLogin(username.trim(), password);
-    setSubmitting(false);
-    if (!res.success) setError(res.error);
-    else {
-      setUsername("");
-      setPassword("");
-    }
-  };
-
-  return (
-    <Dialog open={open} onOpenChange={(isOpen) => {
-      // A backdrop tap or browser Back must not silently switch staff into guest mode.
-      // The separate browse button below is the only intentional dismissal path.
-      if (isOpen) return;
-    }}>
-      <DialogContent
-        className="sm:max-w-md"
-        onInteractOutside={(event) => event.preventDefault()}
-        onEscapeKeyDown={(event) => event.preventDefault()}
-      >
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <LogIn className="w-5 h-5 text-purple-600" /> Sign In
-          </DialogTitle>
-          <DialogDescription>
-            Enter your username and password to access the Sign Shop Workflow.
-          </DialogDescription>
-        </DialogHeader>
-
-        <form onSubmit={handleSubmit} className="space-y-3 pt-2">
-          <div>
-            <Label htmlFor="login-username">Username</Label>
-            <Input
-              id="login-username"
-              value={username}
-              onChange={(e) => setUsername(e.target.value)}
-              autoComplete="username"
-              autoFocus
-              required
-            />
-          </div>
-          <div>
-            <Label htmlFor="login-password">Password</Label>
-            <Input
-              id="login-password"
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              autoComplete="current-password"
-              required
-            />
-          </div>
-
-          {error && (
-            <div className="flex items-start gap-2 p-2 bg-red-50 border border-red-200 rounded text-sm text-red-700">
-              <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5" />
-              <span>{error}</span>
-            </div>
-          )}
-
-          <Button type="submit" disabled={submitting} className="w-full bg-purple-600 hover:bg-purple-700">
-            {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : "Sign In"}
-          </Button>
-        </form>
-
-        <Button
-          type="button"
-          variant="ghost"
-          className="w-full text-slate-500 hover:text-slate-700"
-          onClick={onBrowse}
-        >
-          <Eye className="w-4 h-4 mr-2" /> Continue browsing as guest
-        </Button>
-      </DialogContent>
-    </Dialog>
-  );
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

@@ -62,6 +62,10 @@ export function KioskProvider({ children }) {
       // The server answered and refused: the key is dead. Stop trusting it so
       // this device can never keep working from a cached policy.
       if (data?.reason === "revoked") {
+        // Drop the dead key immediately: a revoked device must not keep this
+        // browser pinned to the revoked screen on every future load. A person
+        // can still sign in normally on this computer afterwards.
+        clearKioskKey();
         apply({ ...EMPTY, status: "revoked", device: data.device || null });
         return { status: "revoked", message: data.message || "" };
       }
