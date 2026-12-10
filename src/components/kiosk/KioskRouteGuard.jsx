@@ -21,6 +21,13 @@ export default function KioskRouteGuard({ children }) {
           <Link to="/kiosk" className="mt-4 inline-block rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white">
             Open kiosk setup
           </Link>
+          <button
+            type="button"
+            onClick={deactivate}
+            className="mt-2 block w-full rounded-lg border border-red-300 px-4 py-2 text-sm font-semibold text-red-800"
+          >
+            Use this computer without kiosk access
+          </button>
         </div>
       </div>
     );
