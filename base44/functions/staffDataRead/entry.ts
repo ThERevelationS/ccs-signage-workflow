@@ -1,5 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 import { resolveFleetStaffUser } from '../../shared/fleetStaffSession.ts';
+import { resolveKioskPrincipal } from '../../shared/kioskAccess.ts';
 import { withEntityRateLimitRetry, entityCallIsolateStats } from '../../shared/entityRateLimitRetry.ts';
 import { loadVisibleLibraryRows } from '../../shared/libraryFilteredRead.ts';
 
@@ -537,6 +538,15 @@ async function readOne(base44: any, user: any, body: any) {
     if (!STAFF_READABLE.has(entityName) && !ADMIN_READABLE.has(entityName)) {
       return { status: 403, body: { error: 'This record type cannot be read here.' } };
     }
+    // Kiosk devices read only what their allowed pages need. Admin-tier and
+    // owner-scoped entities are refused outright: a shared device has no
+    // identity to own a payroll row, and no business seeing admin data.
+    if (user?.role === 'kiosk') {
+      const allowed = Array.isArray(user.kiosk_read_entities) ? user.kiosk_read_entities : [];
+      if (!allowed.includes(entityName) || ADMIN_READABLE.has(entityName) || OWNER_SCOPED.has(entityName)) {
+        return { status: 403, body: { error: 'This record type is not available on this kiosk.' } };
+      }
+    }
     if (ADMIN_READABLE.has(entityName) && user.role !== 'admin') {
       return { status: 403, body: { error: 'This record type requires a CCS admin.' } };
     }
@@ -660,12 +670,30 @@ Deno.serve(async (req) => {
     const entityStatsStart = entityCallIsolateStats();
     const entityCalls = () => entityCallIsolateStats().calls - entityStatsStart.calls;
     const body = await req.json().catch(() => ({}));
-    const user = await resolveFleetStaffUser(base44, body?.session_token);
-    if (!user?.email) return Response.json({ error: 'Authentication required' }, { status: 401 });
+    // A shared kiosk device presents its own revocable key instead of a staff
+    // session. It resolves to a kiosk principal whose read set is the union of
+    // the entities its allowed pages need — nothing else is readable.
+    let user: any = await resolveFleetStaffUser(base44, body?.session_token);
+    let kioskScope = '';
+    if (!user?.email) {
+      const kiosk = await resolveKioskPrincipal(base44, body?.kiosk_token);
+      if (!kiosk?.device) return Response.json({ error: 'Authentication required' }, { status: 401 });
+      user = {
+        id: `kiosk:${kiosk.device.id}`,
+        email: '',
+        full_name: `Kiosk: ${kiosk.device.label || 'device'}`,
+        role: 'kiosk',
+        kiosk_device_id: kiosk.device.id,
+        kiosk_read_entities: kiosk.readEntities,
+      };
+      kioskScope = `|kiosk:${kiosk.policy?.id || kiosk.device.policy_id || ''}`;
+    }
     // Per-admin denied_fields change the field projection, so they scope the
-    // per-entry cache alongside the role tier and owner-scoped email.
-    const deniedFieldScope = user?.admin_permissions?.denied_fields
-      ? JSON.stringify(user.admin_permissions.denied_fields) : '';
+    // per-entry cache alongside the role tier and owner-scoped email. The kiosk
+    // policy scopes it too — two devices with different policies must never
+    // share a cached page.
+    const deniedFieldScope = (user?.admin_permissions?.denied_fields
+      ? JSON.stringify(user.admin_permissions.denied_fields) : '') + kioskScope;
 
     // Batch: many reads behind a single session verification. The "entities"
     // shape returns rows keyed by entity name with per-entity errors beside

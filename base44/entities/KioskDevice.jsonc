@@ -1,0 +1,84 @@
+{
+  "name": "KioskDevice",
+  "type": "object",
+  "description": "One shared kiosk computer. Holds only a hash of its access key plus the policy it runs under; revoking the row immediately ends that device's access. Written and read only by backend functions.",
+  "properties": {
+    "company_id": {
+      "type": "string",
+      "description": "Company this device belongs to."
+    },
+    "label": {
+      "type": "string",
+      "description": "Human label for the device (e.g. 'Front counter tablet')."
+    },
+    "token_hash": {
+      "type": "string",
+      "description": "SHA-256 hash of the device access key. The key itself is never stored."
+    },
+    "key_preview": {
+      "type": "string",
+      "description": "First few characters of the key so an admin can tell devices apart."
+    },
+    "device_status": {
+      "type": "string",
+      "enum": [
+        "active",
+        "revoked"
+      ],
+      "default": "active",
+      "description": "Revoked devices are refused on every request."
+    },
+    "policy_id": {
+      "type": "string",
+      "description": "KioskPolicy this device runs under."
+    },
+    "created_by_email": {
+      "type": "string"
+    },
+    "created_by_name": {
+      "type": "string"
+    },
+    "last_seen_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "rotated_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "revoked_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "revoked_by": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "company_id",
+    "label",
+    "token_hash"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "__kioskdevice_backend_only__"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "__kioskdevice_backend_only__"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "__kioskdevice_backend_only__"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "__kioskdevice_backend_only__"
+      }
+    }
+  }
+}

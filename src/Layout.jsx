@@ -69,6 +69,9 @@ import SmartsheetSyncWidget from "@/components/admin/SmartsheetSyncWidget";
 import SyncConflictAlert from '@/components/admin/SyncConflictAlert';
 import { DragDropContext, Droppable, Draggable } from "@hello-pangea/dnd";
 import NavPageLink from "@/components/layout/NavPageLink";
+import ShellViewControls from "@/components/layout/ShellViewControls";
+import { SHELL_DARK_CSS } from "@/components/layout/shellDarkCss";
+import { useKiosk } from "@/components/kiosk/KioskContext";
 import NavFlyoutMenu from "@/components/layout/NavFlyoutMenu";
 import SidebarNavGroup from "@/components/layout/SidebarNavGroup";
 import NavContextMenu from "@/components/layout/NavContextMenu";
@@ -170,58 +173,6 @@ const SHELL_SPRING = {
   mass: 0.82,
 };
 
-function ShellViewControls({
-  compactView,
-  onToggleCompact,
-  collapsed,
-  onToggleCollapsed,
-  navLayout,
-} = {}) {
-  const CollapseIcon = navLayout === "side"
-    ? (collapsed ? ChevronsRight : ChevronsLeft)
-    : (collapsed ? ChevronsDown : ChevronsUp);
-
-  return (
-    <div
-      data-shell-view-controls
-      className={`ccs-glass-strip mt-1 flex items-center gap-0.5 rounded-xl ${compactView ? "h-[17px] p-px" : "h-[20px] p-px"}`}
-    >
-      <motion.button
-        type="button"
-        data-shell-compact-toggle
-        onClick={onToggleCompact}
-        aria-pressed={compactView}
-        title={compactView ? "Return navigation to comfortable spacing" : "Use compact navigation spacing"}
-        className={`flex h-full min-w-0 flex-1 items-center justify-center rounded-lg font-bold tracking-tight outline-none transition-colors focus-visible:ring-2 focus-visible:ring-violet-500 ${compactView ? "gap-0.5 px-1 text-[10px] whitespace-nowrap" : "gap-1 px-1.5 text-[10px] whitespace-nowrap"} ${compactView
-          ? "bg-violet-400/20 text-violet-100 shadow-inner"
-          : "text-slate-200 hover:bg-white/10"}`}
-        whileHover={{ y: -1, scale: 1.025 }}
-        whileTap={{ scale: 0.96 }}
-        transition={{ duration: 0.12 }}
-      >
-        <Minimize2 className="h-3 w-3" />
-        <span>{compactView ? "Roomy" : "Compact"}</span>
-      </motion.button>
-      <motion.button
-        type="button"
-        data-shell-collapse-toggle
-        onClick={onToggleCollapsed}
-        aria-pressed={collapsed}
-        title={collapsed ? "Pin navigation open" : "Collapse navigation; hover the screen edge to peek"}
-        className={`flex h-full min-w-0 flex-1 items-center justify-center rounded-lg font-bold tracking-tight outline-none transition-colors focus-visible:ring-2 focus-visible:ring-violet-500 ${compactView ? "gap-0.5 px-1 text-[10px] whitespace-nowrap" : "gap-1 px-1.5 text-[10px] whitespace-nowrap"} ${collapsed
-          ? "bg-cyan-400/15 text-cyan-100 shadow-inner"
-          : "text-slate-200 hover:bg-white/10"}`}
-        whileHover={{ y: -1, scale: 1.025 }}
-        whileTap={{ scale: 0.96 }}
-        transition={{ duration: 0.12 }}
-      >
-        <CollapseIcon className="h-3 w-3" />
-        <span>{collapsed ? "Pin" : "Collapse"}</span>
-      </motion.button>
-    </div>
-  );
-}
-
 const getFullscreenStyles = (isFullscreen) => `
   html, body, #root {
     height: 100%;
@@ -280,6 +231,9 @@ function LayoutContent({ children }) {
   const [showAddTaskDialog, setShowAddTaskDialog] = useState(false);
   const [showAnnouncementManager, setShowAnnouncementManager] = useState(false);
   const { currentUser, sessionToken, isRegistered, logout, getUserFirstName, showLoginDialog } = useAuth();
+  // Kiosk devices run on a revocable device key, not a person. They see only
+  // the screens their policy allows; the backend refuses everything else.
+  const { isKiosk, pages: kioskPages, canOp: kioskCanOp } = useKiosk();
   const { prefs: workspacePrefs, reportNavOrder, updatePrefs: updateWorkspacePrefs, loaded: workspacePrefsLoaded } = useWorkspacePreferences();
   const navPrefs = workspacePrefs.navigation || {};
   const navHidden = navPrefs.hidden || [];
@@ -314,7 +268,11 @@ function LayoutContent({ children }) {
     document.title = name + " - Workflow Manager";
   }, [location.pathname]);
 
-  const orderedNavItems = useMemo(() => applyNavOrder(navigationItems, navOrder), [navOrder]);
+  const navPageKey = (url) => String(url || "").split("?")[0].split("/").filter(Boolean).pop() || "";
+  const orderedNavItems = useMemo(() => {
+    const ordered = applyNavOrder(navigationItems, navOrder);
+    return isKiosk ? ordered.filter((item) => kioskPages.includes(navPageKey(item.url))) : ordered;
+  }, [navOrder, isKiosk, kioskPages]);
   // Hidden buttons are a render filter only — order/permissions untouched.
   const visibleNavItems = useMemo(() => orderedNavItems.filter((i) => !navHidden.includes(i.url)), [orderedNavItems, navHidden]);
 
@@ -335,10 +293,11 @@ function LayoutContent({ children }) {
     () => new Set([...ALL_NAV_PAGES.keys()].filter((u) => !folderMemberUrls.has(u) && !navHidden.includes(u))),
     [folderMemberUrls, navHidden]
   );
-  const topEntries = useMemo(
-    () => resolveTopLevel(navOrder, effectiveFolders, barPageUrls),
-    [navOrder, effectiveFolders, barPageUrls]
-  );
+  const topEntries = useMemo(() => {
+    const entries = resolveTopLevel(navOrder, effectiveFolders, barPageUrls);
+    // Kiosk devices get a flat bar of allowed pages only — no folders.
+    return isKiosk ? entries.filter((e) => e.type === "page" && kioskPages.includes(navPageKey(e.url))) : entries;
+  }, [navOrder, effectiveFolders, barPageUrls, isKiosk, kioskPages]);
   // Page button with user style overrides applied.
   const styledPage = useCallback((url) => {
     const base = ALL_NAV_PAGES.get(url);
@@ -1082,125 +1041,7 @@ function LayoutContent({ children }) {
           overscroll-behavior: none;
         }
 
-        /* Dark mode CSS variable overrides */
-        .dark {
-          --background: 231 39% 10%;
-          --foreground: 210 40% 92%;
-          --card: 231 35% 13%;
-          --card-foreground: 210 40% 92%;
-          --popover: 231 35% 13%;
-          --popover-foreground: 210 40% 92%;
-          --primary: 210 40% 92%;
-          --primary-foreground: 231 39% 10%;
-          --secondary: 231 30% 18%;
-          --secondary-foreground: 210 40% 92%;
-          --muted: 231 30% 18%;
-          --muted-foreground: 215 20% 60%;
-          --accent: 231 30% 20%;
-          --accent-foreground: 210 40% 92%;
-          --destructive: 0 62.8% 40%;
-          --destructive-foreground: 0 0% 98%;
-          --border: 231 30% 22%;
-          --input: 231 30% 18%;
-          --ring: 215 60% 60%;
-        }
-
-        /* Dark mode overrides for clay/custom styles */
-        .dark body,
-        .dark #root {
-          background: #131929 !important;
-          color: #e2e8f0 !important;
-        }
-
-        .dark .clay-card {
-          background: linear-gradient(145deg, rgba(40, 44, 68, 0.95), rgba(30, 33, 55, 0.9)) !important;
-          box-shadow:
-            8px 8px 20px rgba(0, 0, 0, 0.4),
-            -8px -8px 20px rgba(255, 255, 255, 0.03),
-            inset 2px 2px 8px rgba(255, 255, 255, 0.05),
-            inset -2px -2px 8px rgba(0, 0, 0, 0.3) !important;
-        }
-
-        .dark .clay-button {
-          box-shadow:
-            4px 4px 12px rgba(0, 0, 0, 0.4),
-            -4px -4px 12px rgba(255, 255, 255, 0.03),
-            inset 1px 1px 4px rgba(255, 255, 255, 0.05),
-            inset -1px -1px 4px rgba(0, 0, 0, 0.2) !important;
-        }
-
-        /* General dark mode overrides */
-        .dark input,
-        .dark textarea {
-          background-color: hsl(231, 35%, 16%) !important;
-          color: hsl(210, 40%, 92%) !important;
-          border-color: hsl(231, 30%, 28%) !important;
-        }
-
-        .dark th {
-          background-color: hsl(231, 35%, 15%) !important;
-          color: hsl(210, 40%, 85%) !important;
-          border-color: hsl(231, 30%, 22%) !important;
-        }
-
-        .dark td {
-          border-color: hsl(231, 30%, 22%) !important;
-        }
-
-        .dark .bg-white {
-          background-color: hsl(231, 35%, 13%) !important;
-          color: hsl(210, 40%, 92%) !important;
-        }
-
-        .dark [class*="bg-white"] {
-          background-color: hsl(231, 35%, 13%) !important;
-        }
-
-        .dark [class*="bg-gray-50"] {
-          background-color: hsl(231, 35%, 11%) !important;
-        }
-
-        .dark [class*="bg-gray-100"] {
-          background-color: hsl(231, 35%, 15%) !important;
-        }
-
-        .dark [class*="bg-gray-200"] {
-          background-color: hsl(231, 30%, 20%) !important;
-        }
-
-        .dark [class*="text-gray-900"],
-        .dark [class*="text-gray-800"] {
-          color: hsl(210, 40%, 88%) !important;
-        }
-
-        .dark [class*="text-gray-700"],
-        .dark [class*="text-gray-600"] {
-          color: hsl(215, 20%, 65%) !important;
-        }
-
-        .dark [class*="text-gray-500"],
-        .dark [class*="text-gray-400"] {
-          color: hsl(215, 20%, 55%) !important;
-        }
-
-        .dark [class*="border-gray-100"],
-        .dark [class*="border-gray-200"],
-        .dark [class*="border-gray-300"] {
-          border-color: hsl(231, 30%, 25%) !important;
-        }
-
-        .dark [class*="divide-gray"] > * + * {
-          border-color: hsl(231, 30%, 25%) !important;
-        }
-
-        .dark [style*="background: white"],
-        .dark [style*="background: #fff"],
-        .dark [style*="background: #ffffff"],
-        .dark [style*="background-color: white"],
-        .dark [style*="background-color: #fff"],
-        .dark [style*="background-color: #ffffff"] {
-          background: hsl(231, 35%, 13%) !important;
-        }
+        ${SHELL_DARK_CSS}
 
         button, a {
           user-select: none;
@@ -1789,8 +1630,8 @@ function LayoutContent({ children }) {
 
               {/* Time Clock + Add Task side by side, Search full width below */}
               <div className={`${compactView ? "mb-2 space-y-1" : "mb-4 space-y-2"}`}>
-                {/* Login / Logout button */}
-                {!currentUser ? (
+                {/* Login / Logout button — a kiosk device never shows a sign-in prompt */}
+                {isKiosk ? null : !currentUser ? (
                   <button type="button"
                     data-login-gate-allow
                     onClick={showLoginDialog}
@@ -1840,6 +1681,7 @@ function LayoutContent({ children }) {
                     <span className={`${compactView ? "text-[11px]" : "text-sm"} font-bold`}>Time Clock</span>
                   </Link>
 
+                  {(!isKiosk || kioskCanOp("task.create")) && (
                   <button type="button"
                     onClick={() => setShowAddTaskDialog(true)}
                     className={`ccs-glass-control ccs-glass-blue flex flex-1 items-center justify-center rounded-xl text-blue-200 ${compactView ? "h-7 gap-1 px-1.5 text-[11px]" : "gap-2 px-3 py-2 text-sm"}`}
@@ -1847,12 +1689,15 @@ function LayoutContent({ children }) {
                     <ClipboardList className="w-4 h-4 text-blue-600" />
                     <span className={`${compactView ? "text-[11px]" : "text-sm"} font-bold`}>+ Task</span>
                   </button>
+                  )}
                 </div>
 
-                <div className="flex items-center gap-1.5">
-                  <GlobalSearch className="w-full justify-center" compact={compactView} shellGlass />
-                  <AttentionBell compact={compactView} shellGlass />
-                </div>
+                {!isKiosk && (
+                  <div className="flex items-center gap-1.5">
+                    <GlobalSearch className="w-full justify-center" compact={compactView} shellGlass />
+                    <AttentionBell compact={compactView} shellGlass />
+                  </div>
+                )}
               </div>
             </div>
 
@@ -1993,8 +1838,8 @@ function LayoutContent({ children }) {
                 {/* Keep utilities available at tablet widths as well as desktop. */}
                 <div className={`ccs-topbar-utilities hidden md:flex flex-wrap items-center ${topBarCompact ? "gap-1" : "gap-2"}`}>
                   <div className={`flex flex-wrap items-stretch ${topBarCompact ? "gap-1" : "gap-2"}`}>
-                    {/* Login / Logout button */}
-                    {!currentUser ? (
+                    {/* Login / Logout button — a kiosk device never shows a sign-in prompt */}
+                    {isKiosk ? null : !currentUser ? (
                       <button type="button"
                         data-login-gate-allow
                         onClick={showLoginDialog}
@@ -2037,6 +1882,7 @@ function LayoutContent({ children }) {
                       <span className={`${topBarCompact ? "text-[11px]" : "text-sm"} font-bold`}>Time Clock</span>
                     </Link>
 
+                    {(!isKiosk || kioskCanOp("task.create")) && (
                     <button type="button"
                       onClick={() => setShowAddTaskDialog(true)}
                       className={`ccs-glass-control ccs-glass-blue flex items-center rounded-xl text-blue-200 ${topBarCompact ? "h-7 gap-1 px-2 text-[11px]" : "gap-2 px-3 py-1.5 text-sm"}`}
@@ -2044,12 +1890,15 @@ function LayoutContent({ children }) {
                       <ClipboardList className={topBarCompact ? "h-3.5 w-3.5" : "h-4 w-4"} />
                       <span className={`${topBarCompact ? "text-[11px]" : "text-sm"} font-bold`}>+ Task</span>
                     </button>
+                    )}
                   </div>
 
-                  <div className="flex items-center gap-1.5">
-                    <GlobalSearch className={topBarCompact ? "w-[116px] justify-center" : "w-56 justify-center"} compact={topBarCompact} shellGlass />
-                    <AttentionBell compact={topBarCompact} shellGlass />
-                  </div>
+                  {!isKiosk && (
+                    <div className="flex items-center gap-1.5">
+                      <GlobalSearch className={topBarCompact ? "w-[116px] justify-center" : "w-56 justify-center"} compact={topBarCompact} shellGlass />
+                      <AttentionBell compact={topBarCompact} shellGlass />
+                    </div>
+                  )}
                 </div>
 
                 {/* Links use the space between the brand and utilities when available. */}
@@ -2416,8 +2265,8 @@ function LayoutContent({ children }) {
                     { label: 'Timeclock', icon: Clock, url: createPageUrl('TimeClock') },
                     currentUser
                       ? { label: 'Settings', icon: Settings, url: createPageUrl('UserSettings') }
-                      : { label: 'Sign In', icon: LogIn, action: showLoginDialog },
-                  ].map((item) => {
+                      : isKiosk ? null : { label: 'Sign In', icon: LogIn, action: showLoginDialog },
+                  ].filter((item) => item && (!isKiosk || kioskPages.includes(String(item.url || "").split("/").filter(Boolean).pop()))).map((item) => {
                     if (item.action) {
                       return (
                         <button type="button"

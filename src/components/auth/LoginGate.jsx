@@ -1,5 +1,6 @@
 import React from "react";
 import { useAuth } from "@/components/auth/EmailGate";
+import { readKioskKey } from "@/components/kiosk/kioskClient";
 import { Lock, LogIn } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
@@ -17,7 +18,10 @@ export default function LoginGate({ children, exempt = false }) {
 
   // Exempt pages (the Time Clock kiosk) are fully usable by guests: no click
   // interception and no guest banner. The top-nav Sign In button still works.
-  if (currentUser || exempt) return <>{children}</>;
+  // A shared kiosk device is also never gated: its revocable device key — not
+  // a personal sign-in — is what authorizes it, and the backend enforces the
+  // policy on every read and write.
+  if (currentUser || exempt || readKioskKey()) return <>{children}</>;
 
   const intercept = (e) => {
     // Allow clicks on elements that explicitly opt out of the gate

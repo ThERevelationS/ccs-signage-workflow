@@ -37,6 +37,12 @@ export const DEFAULT_KIOSK_OPERATIONS = ["timeclock.use", "task.create", "task.e
 
 export const kioskPageLabel = (value) => KIOSK_PAGES.find((p) => p.value === value)?.label || value;
 
+// Synchronous flag for code that runs outside the kiosk provider (login gates,
+// navigation). Only ever set from a server-validated policy.
+let kioskActive = false;
+export const kioskIsActive = () => kioskActive;
+export const setKioskActive = (value) => { kioskActive = !!value; };
+
 export function readKioskKey() {
   try {
     return String(localStorage.getItem(KIOSK_KEY_STORAGE) || "").trim();

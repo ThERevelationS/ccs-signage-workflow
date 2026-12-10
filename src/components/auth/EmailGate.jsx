@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState, useCallback } from "react";
 import { base44 } from "@/api/base44Client";
+import { readKioskKey } from "@/components/kiosk/kioskClient";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -239,8 +240,14 @@ export function AuthProvider({ children }) {
   // Show login dialog automatically when not authenticated and not in browse
   // mode — except on the Time Clock kiosk, where guests must be left alone.
   // Explicit Sign In clicks still open it through showLoginDialog().
+  // A shared kiosk device holds its own revocable access key instead of a
+  // personal sign-in. Never pop the staff login dialog on that machine — the
+  // kiosk provider validates the key and the route guard handles a revoked
+  // device. Checked from storage so this holds before validation completes.
+  const isKioskDevice = () => !!readKioskKey();
+
   useEffect(() => {
-    if (!isLoading && !currentUser && !browseOnly && !isTimeClockKioskPath()) {
+    if (!isLoading && !currentUser && !browseOnly && !isTimeClockKioskPath() && !isKioskDevice()) {
       setShowLogin(true);
     }
   }, [isLoading, currentUser, browseOnly]);

@@ -1,5 +1,6 @@
 import { invokeFleet, isFleetCoolingDown } from "@/components/fleet/fleetInvoke";
 import { getSessionToken } from "@/components/auth/EmailGate";
+import { readKioskKey } from "@/components/kiosk/kioskClient";
 import { noteRateLimit } from "@/api/rateLimitCooldown";
 
 // Read facade for role-gated non-Fleet entities. Staff sessions are EmailGate
@@ -13,10 +14,18 @@ import { noteRateLimit } from "@/api/rateLimitCooldown";
 // the same synchronous burst now coalesce into one batch invoke (the gateway
 // supports up to 16 entities per call), and identical simultaneous reads share a
 // single request entirely.
-// Guests (no EmailGate session) must never reach the gateways — every call
-// is a guaranteed 401 that burns budget and spams the console.
-const hasSession = () => !!getSessionToken();
+// Guests (no EmailGate session and no kiosk device) must never reach the
+// gateways — every call is a guaranteed 401 that burns budget and spams the
+// console. A shared kiosk device presents its own revocable key instead of a
+// staff session; the gateway then applies that device's policy.
+const hasSession = () => !!getSessionToken() || !!readKioskKey();
 const NO_SESSION_ERR = () => new Error("Sign-in required");
+// Gateway call that carries the kiosk device key only when no staff session is
+// signed in on this browser.
+const invokeGateway = (name, payload) => {
+  const kioskKey = getSessionToken() ? "" : readKioskKey();
+  return invokeFleet(name, kioskKey ? { ...(payload || {}), kiosk_token: kioskKey } : payload);
+};
 const ESTIMATOR_WRITE_ENTITIES = new Set([
   "FoundationProject", "ChannelLetterInstallation", "VinylProject", "CNCProject", "LaserProject",
   "MetalProject", "BrickStoneProject", "MaintenanceProject", "Project", "CustomItemsProject",
@@ -100,7 +109,7 @@ const bustReadCache = (entity) => {
 };
 const writeEntity = (entity, payload) => {
   bustReadCache(entity);
-  return (hasSession() ? invokeFleet(writeFunction(entity), payload) : Promise.reject(NO_SESSION_ERR()))
+  return (hasSession() ? invokeGateway(writeFunction(entity), payload) : Promise.reject(NO_SESSION_ERR()))
     .catch((err) => {
       // The gateway explains every refusal in its JSON body; the HTTP client's
       // "Request failed with status code 403" hides it from staff. Surface it.
@@ -157,7 +166,7 @@ let flushScheduled = false;
 const BATCH_WINDOW_MS = 30;
 
 const singleRead = (entity, args) =>
-  invokeFleet("staffDataRead", { entity, ...args }).then(asRows, (err) => {
+  invokeGateway("staffDataRead", { entity, ...args }).then(asRows, (err) => {
     if (isForbidden(err)) markDenied(entity);
     throw err;
   });
@@ -182,7 +191,7 @@ async function flushBatch() {
       // Each entry must carry its own entity name — the gateway rejects a batch
       // whose entries lack it, which used to fan every burst back out into
       // ~16 individual calls and saturate the function budget.
-      const r = await invokeFleet("staffDataRead", { entities: chunk.map((e) => ({ entity: e.entity, ...e.args })) });
+      const r = await invokeGateway("staffDataRead", { entities: chunk.map((e) => ({ entity: e.entity, ...e.args })) });
       const body = bodyOf(r);
       const out = body.entities || {};
       const errs = body.errors || {};
@@ -288,7 +297,7 @@ const METHODS = {
   // reads) keeps a 45s-old copy from being served after a save.
   get: (entity, id) => {
     if (!hasSession() || isDenied(entity)) return Promise.resolve(null);
-    return invokeFleet("staffDataRead", { entity, id, cursor: `point-${Date.now()}-${++pointReadSeq}` }).then(
+    return invokeGateway("staffDataRead", { entity, id, cursor: `point-${Date.now()}-${++pointReadSeq}` }).then(
       (r) => bodyOf(r).item ?? null,
       (err) => { if (isForbidden(err)) markDenied(entity); throw err; },
     );
@@ -296,7 +305,7 @@ const METHODS = {
   count: (entity, query, sortOrOptions, limit, skip) => {
     const args = readArgs(sortOrOptions, limit, skip);
     if (!hasSession() || isDenied(entity)) return Promise.resolve(0);
-    return invokeFleet("staffDataRead", { entity, query, sort: args.sort, limit: args.limit, skip: args.skip, count: true }).then(
+    return invokeGateway("staffDataRead", { entity, query, sort: args.sort, limit: args.limit, skip: args.skip, count: true }).then(
       (r) => bodyOf(r).count ?? 0,
       (err) => { if (isForbidden(err)) markDenied(entity); throw err; },
     );
@@ -328,7 +337,7 @@ const METHODS = {
         // -updated_date puts mutations into the 50 most-recently-updated rows —
         // an unsorted default order would cap the digest to the oldest rows and
         // silently drop change events for anything past position 50.
-        const r = await invokeFleet("staffDataRead", { entity, limit: 50, sort: "-updated_date" });
+        const r = await invokeGateway("staffDataRead", { entity, limit: 50, sort: "-updated_date" });
         const rows = Array.isArray(bodyOf(r).items) ? bodyOf(r).items : [];
         const stamp = rows.map((r) => `${r?.id}:${r?.updated_date}`).join("|");
         if (last && stamp !== last && !stopped) callback({ type: "update", data: null });
@@ -373,7 +382,7 @@ export const loadEntitiesBatch = (requests) => {
   if (!hasSession()) return Promise.resolve({});
   const live = (requests || []).filter((r) => !isDenied(r?.entity));
   if (live.length === 0) return Promise.resolve({});
-  return invokeFleet("staffDataRead", { entities: live }).then((r) => {
+  return invokeGateway("staffDataRead", { entities: live }).then((r) => {
     const body = bodyOf(r);
     (body.denied || []).forEach(markDenied);
     return body.entities || {};

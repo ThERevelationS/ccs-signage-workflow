@@ -45,6 +45,7 @@ export const ADMIN_TAB_GROUPS = [
     tabs: [
       { value: 'backend', label: 'Backend Functions', adminOnly: true },
       { value: 'fleet', label: 'Fleet Settings', adminOnly: true },
+      { value: 'kiosk', label: 'Kiosk Access', adminOnly: true },
     ],
   },
 ];
@@ -168,6 +169,7 @@ const ADMIN_SEARCH_KEYWORDS = {
   calendar: 'scheduling calendar',
   activity: 'activity feed events history audit log export saved views live mine filter',
   fleet: 'fleet settings bouncie notifications reminders maintenance mechanic portal public report',
+  kiosk: 'kiosk device shared computer shop floor access key time clock no login persistent revoke policy pages tasks',
 };
 
 // Standalone app pages an admin may want to jump to directly.

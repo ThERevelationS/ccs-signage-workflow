@@ -1,5 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 import { authenticateSignShopSession } from '../../shared/signShopSession.ts';
+import { kioskWriteAllowed, resolveKioskPrincipal } from '../../shared/kioskAccess.ts';
 import { withEntityRateLimitRetry } from '../../shared/entityRateLimitRetry.ts';
 import { coerceToDeclaredScalars } from '../../shared/entityWriteTypeGuard.ts';
 
@@ -134,14 +135,38 @@ Deno.serve(async (req) => {
   try {
     const base44 = withEntityRateLimitRetry(createClientFromRequest(req), { maxRetries: 1 });
     const body = await req.json().catch(() => ({}));
-    const user = await authenticateSignShopSession(base44, body?.session_token);
-    if (!user?.email) return Response.json({ error: 'Authentication required' }, { status: 401 });
+    let user: any = null;
+    try {
+      user = await authenticateSignShopSession(base44, body?.session_token);
+    } catch (error: any) {
+      // A missing/rejected staff session is not a crash — a kiosk device may
+      // present its own key instead. Service failures still propagate.
+      const status = Number(error?.status || 0);
+      if (status !== 401 && status !== 409) throw error;
+    }
+    let kioskOperations: string[] | null = null;
+    if (!user?.email) {
+      const kiosk = await resolveKioskPrincipal(base44, body?.kiosk_token);
+      if (!kiosk?.device) return Response.json({ error: 'Authentication required' }, { status: 401 });
+      kioskOperations = kiosk.operations;
+      user = {
+        id: `kiosk:${kiosk.device.id}`,
+        email: '',
+        full_name: `Kiosk: ${kiosk.device.label || 'device'}`,
+        role: 'kiosk',
+      };
+    }
 
     const entityName = String(body?.entity || '').trim();
     const op = String(body?.op || '').trim();
     const allowed = WRITE_OPS[entityName];
     if (!allowed || !allowed.has(op)) {
       return Response.json({ error: 'This record type cannot be written here.' }, { status: 403 });
+    }
+    // A kiosk writes only what its enabled operations grant — task creation,
+    // edits and completion by default, nothing else.
+    if (kioskOperations && !kioskWriteAllowed(kioskOperations, entityName, op)) {
+      return Response.json({ error: 'That action is not enabled on this kiosk.' }, { status: 403 });
     }
     // New jurisdiction records are created only through the admin draft flow —
     // the UI gates this already; the server must fail closed the same way.

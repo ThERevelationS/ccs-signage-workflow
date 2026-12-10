@@ -5,6 +5,7 @@ import {
   DEFAULT_KIOSK_PAGES,
   KIOSK_KEY_STORAGE,
   clearKioskKey,
+  setKioskActive,
 } from "@/components/kiosk/kioskClient";
 
 const KioskContext = createContext(null);
@@ -22,10 +23,6 @@ const writeKey = (key) => {
   try { localStorage.setItem(KIOSK_KEY_STORAGE, key); } catch {}
 };
 
-// Synchronous probe for code that cannot use the hook (login gates, nav).
-let activeFlag = false;
-export const kioskIsActive = () => activeFlag;
-
 const EMPTY = {
   status: "none", // none | active | revoked | unavailable
   device: null,
@@ -40,7 +37,7 @@ export function KioskProvider({ children }) {
   const inFlight = useRef(false);
 
   const apply = useCallback((next) => {
-    activeFlag = next.status === "active";
+    setKioskActive(next.status === "active");
     setState(next);
   }, []);
 
@@ -87,7 +84,7 @@ export function KioskProvider({ children }) {
   }, [apply, state.status]);
 
   useEffect(() => {
-    if (!readKey()) { activeFlag = false; setState({ ...EMPTY }); return; }
+    if (!readKey()) { setKioskActive(false); setState({ ...EMPTY }); return; }
     validate();
     // Re-check periodically so an admin's policy change or revocation reaches
     // a device that is already open, without ever logging it out on its own.

@@ -97,7 +97,7 @@ import PermittingTestSuite from "@/components/permitting/PermittingTestSuite";
 import JurisdictionMonitoringSettings from "@/components/admin/JurisdictionMonitoringSettings";
 import WorkflowSchedulesPanel from "@/components/admin/WorkflowSchedulesPanel";
 import AdminCalendarSettings from "@/components/admin/AdminCalendarSettings";
-import IntegrationsPanel from "@/components/admin/IntegrationsPanel";
+import IntegrationsPanel from "@/components/admin/IntegrationsPanel"; import KioskAccessSettings from "@/components/admin/KioskAccessSettings";
 import {
   getStoredAdminSettingsCapability,
   getStoredAdminSettingsCapabilityExpiry,
@@ -2758,9 +2758,8 @@ export default function AdminSettings() {
                   </Tabs>
                   </AdminPanelContent>
 
-              <AdminPanelContent value="fleet">
-                <FleetSettings embedded />
-              </AdminPanelContent>
+              <AdminPanelContent value="fleet"><FleetSettings embedded /></AdminPanelContent>
+              <AdminPanelContent value="kiosk"><KioskAccessSettings /></AdminPanelContent>
 
               <AdminPanelContent value="corebridge">
                 <CorebridgeApiSettings sessionToken={sessionToken} />

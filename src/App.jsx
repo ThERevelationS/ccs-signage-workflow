@@ -14,6 +14,8 @@ import { Suspense } from 'react';
 import { lazyPage } from '@/lib/lazyPage';
 import PageLoading from '@/components/layout/PageLoading';
 import EstimatorShell from './components/estimator/EstimatorShell';
+import { KioskProvider } from './components/kiosk/KioskContext';
+import KioskRouteGuard from './components/kiosk/KioskRouteGuard';
 
 // Every page loads on first visit instead of shipping in the startup bundle.
 const Estimator = lazyPage(() => import('./pages/Estimator'));
@@ -88,6 +90,7 @@ const PermittingSearch = lazyPage(() => import('./pages/PermittingSearch'));
 const WorkOrderTraveler = lazyPage(() => import('./pages/WorkOrderTraveler'));
 const ProductionSchedule = lazyPage(() => import('./pages/ProductionSchedule'));
 const InstallRouteMap = lazyPage(() => import('./pages/InstallRouteMap'));
+const KioskSetup = lazyPage(() => import('./pages/KioskSetup'));
 
 const ESTIMATOR_PAGES = {
   NewAllInOneEstimate,
@@ -196,6 +199,7 @@ const AuthenticatedApp = () => {
     <>
     <CommandPalette />
     <Suspense fallback={<PageLoading />}>
+    <KioskRouteGuard>
     <Routes>
       <Route path="/" element={
         <LayoutWrapper currentPageName={mainPageKey}>
@@ -267,6 +271,7 @@ const AuthenticatedApp = () => {
       ))}
       <Route path="*" element={<PageNotFound />} />
     </Routes>
+    </KioskRouteGuard>
     </Suspense>
     </>
   );
@@ -279,6 +284,8 @@ function standaloneFleetPage() {
   if (path === '/fleetmechanic') return FleetMechanic;
   if (path === '/fleetreport') return FleetPublicReport;
   if (path === '/customerportal') return CustomerPortal;
+  // Shared kiosk device enrolment — no personal sign-in required.
+  if (path === '/kiosk') return KioskSetup;
   return null;
 }
 
@@ -302,10 +309,12 @@ function App() {
   return (
     <AuthProvider>
       <QueryClientProvider client={queryClientInstance}>
+        <KioskProvider>
         <Router>
           <NavigationTracker />
           <AuthenticatedApp />
         </Router>
+        </KioskProvider>
         <Toaster />
         <VisualEditAgent />
       </QueryClientProvider>

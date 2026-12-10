@@ -1,0 +1,75 @@
+{
+  "name": "KioskPolicy",
+  "type": "object",
+  "description": "Company-scoped kiosk allowlist: which app pages a shared kiosk device may open and which operations it may perform. Enforced server-side; anything not listed is refused, not merely hidden.",
+  "properties": {
+    "company_id": {
+      "type": "string",
+      "description": "Company this policy belongs to."
+    },
+    "name": {
+      "type": "string",
+      "description": "Policy display name."
+    },
+    "allowed_pages": {
+      "type": "array",
+      "description": "Page keys a kiosk device may open (e.g. ['TimeClock', 'MyWorkflow']).",
+      "items": {
+        "type": "string"
+      },
+      "default": []
+    },
+    "allowed_operations": {
+      "type": "array",
+      "description": "Operation keys a kiosk device may perform (e.g. ['timeclock.use', 'task.create']).",
+      "items": {
+        "type": "string"
+      },
+      "default": []
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "active",
+        "disabled"
+      ],
+      "default": "active",
+      "description": "A disabled policy refuses every device that uses it."
+    },
+    "updated_by_email": {
+      "type": "string"
+    },
+    "updated_by_name": {
+      "type": "string"
+    },
+    "last_saved_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "required": [
+    "company_id"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "__kioskpolicy_backend_only__"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "__kioskpolicy_backend_only__"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "__kioskpolicy_backend_only__"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "__kioskpolicy_backend_only__"
+      }
+    }
+  }
+}

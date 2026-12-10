@@ -1,0 +1,61 @@
+{
+  "name": "Company",
+  "type": "object",
+  "description": "Tenant record for the workspace a set of staff, kiosk devices and settings belong to. Single-company behavior today; this is the groundwork for running separate companies on the same app. Written only by backend functions.",
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "Company display name."
+    },
+    "slug": {
+      "type": "string",
+      "description": "Stable lowercase identifier for the company, used to key company-scoped settings."
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "active",
+        "suspended"
+      ],
+      "default": "active",
+      "description": "Suspended companies have their kiosk devices refused."
+    },
+    "is_default": {
+      "type": "boolean",
+      "default": false,
+      "description": "True for the company the current single-company install runs as."
+    },
+    "contact_email": {
+      "type": "string",
+      "description": "Administrative contact for this company."
+    },
+    "notes": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "name"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "__company_backend_only__"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "__company_backend_only__"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "__company_backend_only__"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "__company_backend_only__"
+      }
+    }
+  }
+}
