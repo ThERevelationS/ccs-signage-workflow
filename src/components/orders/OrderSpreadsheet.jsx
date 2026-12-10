@@ -1347,7 +1347,7 @@ const OrderSpreadsheet = React.forwardRef(({ workOrderFilter = null, compact = f
     await new Promise(resolve => setTimeout(resolve, 300));
     setExportProgress({ show: true, progress: 50 });
 
-    const XLSX = await import("xlsx");
+    const XLSX = await import("@e965/xlsx");
     const ws = XLSX.utils.json_to_sheet(exportData);
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, "Orders");

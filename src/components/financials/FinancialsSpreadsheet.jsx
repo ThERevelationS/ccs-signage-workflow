@@ -317,7 +317,7 @@ const FinancialsSpreadsheet = React.forwardRef(({
     });
     exportData.push(totalsRow);
 
-    const XLSX = await import("xlsx");
+    const XLSX = await import("@e965/xlsx");
     const ws = XLSX.utils.json_to_sheet(exportData);
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, "Financials");

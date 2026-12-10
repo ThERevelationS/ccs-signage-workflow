@@ -1060,7 +1060,7 @@ export default function TimeClockAdmin({ view = "entries" }) {
     }
     const summaryData = [...byEmployee.values()].map(r => ({ ...r, "Total Hours": r["Total Hours"].toFixed(2) }));
 
-    const XLSX = await import("xlsx");
+    const XLSX = await import("@e965/xlsx");
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(summaryData), "Summary");
     const ws = XLSX.utils.json_to_sheet(exportData);

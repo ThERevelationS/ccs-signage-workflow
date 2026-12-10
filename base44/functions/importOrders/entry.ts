@@ -1,6 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.23';
 import { withEntityRateLimitRetry } from '../../shared/entityRateLimitRetry.ts';
-import * as XLSX from 'npm:xlsx@0.18.5';
+import * as XLSX from 'npm:@e965/xlsx@0.20.3';
 import { format } from 'npm:date-fns@2.30.0';
 import { loadAllEntityRows } from '../../shared/pagedEntityRows.ts';
 import { createImportedOrderWithRecovery, OrderImportConflictError, replaceImportedOrderFieldsIfUnchanged } from '../../shared/orderImportPersistence.mjs';

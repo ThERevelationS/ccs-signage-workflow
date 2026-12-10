@@ -279,7 +279,7 @@ export default function TimeClockReportsDashboard() {
       "Avg Hours/Entry": emp.entries > 0 ? (emp.hours / emp.entries).toFixed(2) : "0.00"
     }));
 
-    const XLSX = await import("xlsx");
+    const XLSX = await import("@e965/xlsx");
     const wb = XLSX.utils.book_new();
     
     // Summary sheet

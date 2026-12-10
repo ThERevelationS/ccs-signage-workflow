@@ -1,6 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.23';
 import { withEntityRateLimitRetry } from '../../shared/entityRateLimitRetry.ts';
-import * as XLSX from 'npm:xlsx@0.18.5';
+import * as XLSX from 'npm:@e965/xlsx@0.20.3';
 import { expectedWorkOrderFields, replaceWorkOrderFieldsIfUnchanged } from '../../shared/workOrderFieldPersistence.mjs';
 import { safeExternalFetch } from '../../shared/safeExternalFetch.ts';
 import { authenticateSignShopSession } from '../../shared/signShopSession.ts';

@@ -76,7 +76,7 @@ export default function ExcelImporterDialog({ onClose, onComplete }) {
     setParsing(true);
     try {
       const buf = await f.arrayBuffer();
-      const XLSX = await import("xlsx");
+      const XLSX = await import("@e965/xlsx");
       const wb = XLSX.read(buf, { type: "array" });
       const sheet = wb.Sheets[wb.SheetNames[0]];
       const data = XLSX.utils.sheet_to_json(sheet, { defval: "" });

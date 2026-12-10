@@ -1,4 +1,4 @@
-import * as XLSX from 'npm:xlsx@0.18.5';
+import * as XLSX from 'npm:@e965/xlsx@0.20.3';
 import { compareHistoricalWorkOrderIds } from './compareHistoricalWorkOrders.mjs';
 
 // Only the specific, already logged September 22 archive is eligible.
