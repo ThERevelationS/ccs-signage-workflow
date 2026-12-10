@@ -147,7 +147,7 @@ Deno.serve(async (req) => {
     let kioskOperations: string[] | null = null;
     if (!user?.email) {
       const kiosk = await resolveKioskPrincipal(base44, body?.kiosk_token);
-      if (!kiosk?.device) return Response.json({ error: 'Authentication required' }, { status: 401 });
+      if (!kiosk?.ok || !kiosk?.device) return Response.json({ error: 'Authentication required' }, { status: 401 });
       kioskOperations = kiosk.operations;
       user = {
         id: `kiosk:${kiosk.device.id}`,

@@ -100,46 +100,46 @@ export type KioskPrincipal = {
   readEntities: string[];
 };
 
-const principalCache = new Map<string, { value: KioskPrincipal | { reason: string; device?: any }; expires: number }>();
-const PRINCIPAL_TTL_MS = 10_000;
+const policyCache = new Map<string, { value: any; expires: number }>();
+const POLICY_TTL_MS = 20_000;
 
-// Resolve an access key to its device and policy. Returns { reason } instead of
-// throwing so callers can distinguish "never existed" from "revoked".
+// Resolve an access key to its device and policy. Returns { ok: false, reason }
+// instead of throwing so callers can distinguish "never existed" from "revoked".
+// The device row is read on EVERY call (never cached) so revoking a key takes
+// effect on the very next request; only the rarely changing policy is cached.
 export async function resolveKioskPrincipal(base44: any, key: unknown): Promise<any> {
   const raw = String(key || '').trim();
-  if (!/^kk_[A-Za-z0-9_-]{20,120}$/.test(raw)) return { reason: 'invalid' };
+  if (!/^kk_[A-Za-z0-9_-]{20,120}$/.test(raw)) return { ok: false, reason: 'invalid' };
 
   const tokenHash = await hashKioskKey(raw);
-  const hit = principalCache.get(tokenHash);
-  if (hit && hit.expires > Date.now()) return hit.value;
-
-  const store = (value: any) => {
-    if (principalCache.size > 200) principalCache.clear();
-    principalCache.set(tokenHash, { value, expires: Date.now() + PRINCIPAL_TTL_MS });
-    return value;
-  };
-
   const rows = await base44.asServiceRole.entities.KioskDevice.filter({ token_hash: tokenHash });
-  if (!Array.isArray(rows) || rows.length !== 1) return store({ reason: 'invalid' });
+  if (!Array.isArray(rows) || rows.length !== 1) return { ok: false, reason: 'invalid' };
   const device = rows[0];
-  if (device?.device_status !== 'active') return store({ reason: 'revoked', device });
+  if (device?.device_status !== 'active') return { ok: false, reason: 'revoked', device };
   // A device with no policy has no allowlist — fail closed rather than guess.
-  if (!String(device?.policy_id || '').trim()) return store({ reason: 'revoked', device });
+  if (!String(device?.policy_id || '').trim()) return { ok: false, reason: 'revoked', device };
 
-  const policy = await base44.asServiceRole.entities.KioskPolicy
-    .get(device.policy_id)
-    .catch((error: any) => (Number(error?.status) === 404 ? null : Promise.reject(error)));
-  if (!policy || policy.status !== 'active') return store({ reason: 'revoked', device });
+  const cached = policyCache.get(device.policy_id);
+  let policy = cached && cached.expires > Date.now() ? cached.value : null;
+  if (!policy) {
+    policy = await base44.asServiceRole.entities.KioskPolicy
+      .get(device.policy_id)
+      .catch((error: any) => (Number(error?.status) === 404 ? null : Promise.reject(error)));
+    if (policyCache.size > 50) policyCache.clear();
+    policyCache.set(device.policy_id, { value: policy, expires: Date.now() + POLICY_TTL_MS });
+  }
+  if (!policy || policy.status !== 'active') return { ok: false, reason: 'revoked', device };
 
   const pages = normalizePages(policy.allowed_pages);
   const operations = normalizeOperations(policy.allowed_operations);
-  return store({
+  return {
+    ok: true,
     device,
     policy,
     pages,
     operations,
     readEntities: kioskReadEntities(pages),
-  });
+  };
 }
 
 // Strip anything a browser should never see from a device row.

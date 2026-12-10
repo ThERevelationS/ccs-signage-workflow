@@ -72,7 +72,9 @@ Deno.serve(async (req) => {
     // ---- device-side: is this key still good, and what may it do? ----
     if (action === 'validate') {
       const principal = await resolveKioskPrincipal(base44, body?.kiosk_key);
-      if (!principal?.device) {
+      // `ok` is the only success signal — a refused device still comes back
+      // with its row attached, which must never be read as authorization.
+      if (!principal?.ok || !principal?.device) {
         return Response.json({
           active: false,
           reason: principal?.reason === 'revoked' ? 'revoked' : 'invalid',
