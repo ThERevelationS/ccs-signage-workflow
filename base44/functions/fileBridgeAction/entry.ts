@@ -6,6 +6,7 @@ import {
   parseQualifiers, FB_HEALTHY_AGE_MS, FB_BULK_DELETE_CAP, mergeServerCopies,
 } from '../../shared/fileBridgeModel.ts';
 import { withEntityRateLimitRetry } from '../../shared/entityRateLimitRetry.ts';
+import { assertSafeExternalUrl } from '../../shared/safeExternalFetch.ts';
 const boundedFetch=(input:any,init:any={})=>fetch(input,{signal:AbortSignal.timeout(120_000),...init});
 
 // fileBridgeAction — session-authenticated staff API. Every staff-facing read

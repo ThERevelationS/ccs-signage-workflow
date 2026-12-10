@@ -6,7 +6,23 @@ Deno.serve(async (req) => {
   try {
     const base44 = withEntityRateLimitRetry(createClientFromRequest(req), { maxRetries: 1 });
     const body = await req.json().catch(() => ({}));
-    await authenticateSignShopSession(base44, body?.session_token);
+    const actor = await authenticateSignShopSession(base44, body?.session_token);
+
+    // Maps JS runs in the browser, so its key is visible in page source by
+    // design — it must be a referrer-restricted BROWSER key, never the server
+    // credential used for Geocoding/Places (findLocalityByAddress keeps that
+    // one server-side only).
+    const browserKey = Deno.env.get('GOOGLE_MAPS_BROWSER_KEY');
+    if (browserKey) return Response.json({ apiKey: browserKey });
+
+    // No browser key configured: the server credential is admin-only.
+    const isAdmin = String(actor?.role || '').toLowerCase() === 'admin' || actor?.is_full_admin === true;
+    if (!isAdmin) {
+      return Response.json(
+        { error: 'Google Maps is not configured for browser use. An admin must add a referrer-restricted Maps browser key.' },
+        { status: 403 },
+      );
+    }
 
     const apiKey = Deno.env.get('GOOGLE_MAPS_API_KEY');
     if (!apiKey) {
