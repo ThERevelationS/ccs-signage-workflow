@@ -24,6 +24,7 @@ import { idleWait } from './lib/event-tail.mjs';
 import { enqueue, readPendingWritesFor } from './lib/outbox.mjs';
 import { filterArchivedOffices, overlayPendingLocalityWriteData, stripResolvedRolesFromRebuiltOffices } from './lib/office-archive.mjs';
 import { jurisdictionToPermitLocality, normalizePermitJurisdictionName } from '../src/components/permitting/jurisdictionPermitBridge.js';
+import { ohioCertifiedDept } from './lib/rosters/certified-depts.mjs';
 import { normalizeAddressState } from '../src/shared/permittingAddressState.js';
 import { permitCreds } from './lib/permit-creds.mjs';
 import { paceCall, reportCallCost } from './lib/read-ledger.mjs';
@@ -287,6 +288,22 @@ async function sweep(onlyNames = null) {
       const roles = researchProfile?.office_research?.roles || [];
       if (researchProfile && roles.length) {
         const rebuilt = jurisdictionToPermitLocality(researchProfile);
+        // Structural seed filter: a jurisdiction absent from the Ohio BBS
+        // certified roster has no local building/electrical enforcement by
+        // law (ORC 3781 — it falls to the county or state). Seeding template
+        // offices for those roles manufactures phantoms the verification
+        // pipeline then spends research and adjudication disproving. Strip
+        // the impossible roles before they ever become rows; coverage of the
+        // duty itself is the provider-resolution lane's job, not a local stub.
+        if (String(loc.state || '').toUpperCase() === 'OH' && !ohioCertifiedDept(loc.name)) {
+          const CASCADE_BLOCKED = new Set(['building', 'electrical_permit', 'electrical_inspection']);
+          const before = (rebuilt.offices || []).length;
+          rebuilt.offices = (rebuilt.offices || [])
+            .map((o) => ({ ...o, authority_roles: (o.authority_roles || []).filter((r) => !CASCADE_BLOCKED.has(r)) }))
+            .filter((o) => (o.authority_roles || []).length);
+          const stripped = before - rebuilt.offices.length;
+          if (stripped) emit({ stage: 'seed_structural_skip', address: label, ok: true, detail: `${stripped} template office(s) not seeded — non-certified OH jurisdiction cannot have local building/electrical enforcement` });
+        }
         // Archive is authoritative in both dimensions that matter here:
         //   1. matching is id OR normalized-name+role-overlap (scan ids are
         //      positional and scrape duplication is common), and
