@@ -1,6 +1,6 @@
 // Pure KATs for the needs-review adjudication lane — no network, no mirrors.
 import assert from 'node:assert';
-import {
+import { ADJUDICATION_PROMPT_VERSION,
   activeAuthorityRoles,
   adjudicationTargets,
   buildAdjudicationUnit,
@@ -138,8 +138,15 @@ const confirmedPrior = { [`${loc.id}:target`]: { hash: targetHash, verdict: 'not
 ok(adjudicationTargets({ ledgerRows: [row], localities: [loc], officeState, adjudicated: confirmedPrior, limit: 20 }).length === 0, 'confirmed resolution is not re-adjudicated');
 const rejectedPrior = { [`${loc.id}:target`]: { hash: targetHash, verdict: 'not_applicable', action: 'rejected', confirmed: false, attempts: 1 } };
 ok(adjudicationTargets({ ledgerRows: [row], localities: [loc], officeState, adjudicated: rejectedPrior, limit: 20 }).length === 1, 'rejected verdict is retried');
-const exhaustedPrior = { [`${loc.id}:target`]: { hash: targetHash, verdict: 'not_applicable', action: 'rejected', confirmed: false, attempts: 3 } };
+const exhaustedPrior = { [`${loc.id}:target`]: { hash: targetHash, verdict: 'not_applicable', action: 'rejected', confirmed: false, attempts: 3, pv: ADJUDICATION_PROMPT_VERSION } };
 ok(adjudicationTargets({ ledgerRows: [row], localities: [loc], officeState, adjudicated: exhaustedPrior, limit: 20 }).length === 0, 'three failed attempts stay in needs_review without further retry');
+// Attempt counters are scoped to the prompt version that produced them: an
+// entry from an older adjudication regime never consumed budget under the
+// current rules, so a prompt-version bump reopens the office exactly once.
+const legacyPrior = { [`${loc.id}:target`]: { hash: targetHash, verdict: 'not_applicable', action: 'rejected', confirmed: false, attempts: 3, pv: 'needs-review-adjudication-v1' } };
+ok(adjudicationTargets({ ledgerRows: [row], localities: [loc], officeState, adjudicated: legacyPrior, limit: 20 }).length === 1, 'attempts burned under an older prompt version do not count — version bump reopens');
+const noPvPrior = { [`${loc.id}:target`]: { hash: targetHash, verdict: 'not_applicable', action: 'rejected', confirmed: false, attempts: 3 } };
+ok(adjudicationTargets({ ledgerRows: [row], localities: [loc], officeState, adjudicated: noPvPrior, limit: 20 }).length === 1, 'entries predating version tracking are treated as legacy — reopened');
 
 // exists_unproven is inherently uncertain — the strict 0.8 confidence floor is
 // for positive resolutions only; a low-confidence unproven verdict still yields

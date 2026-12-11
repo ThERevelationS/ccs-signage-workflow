@@ -437,13 +437,19 @@ export function adjudicationTargets({ ledgerRows = [], localities = [], officeSt
     // Skip only offices whose adjudication actually landed (confirmed) or that
     // exhausted retries. A rejected verdict is a prompt-compliance failure, not
     // an answer — those offices must be re-tried or they never leave the list.
-    if (prior?.hash === hash && (prior.confirmed || (prior.attempts || 1) >= 3 || (prior.infra_attempts || 0) >= 6)) continue;
+    // Attempts are scoped to the prompt version that produced them: an office
+    // adjudicated under an older verdict taxonomy/prompt was never judged by
+    // the current rules, so a version bump reopens it exactly once per version
+    // instead of needing manual budget resets.
+    const pvAttempts = prior?.pv === ADJUDICATION_PROMPT_VERSION ? (prior?.attempts || 0) : 0;
+    const pvInfra = prior?.pv === ADJUDICATION_PROMPT_VERSION ? (prior?.infra_attempts || 0) : 0;
+    if (prior?.hash === hash && (prior.confirmed || pvAttempts >= 3 || pvInfra >= 6)) continue;
     // Mirror of the auditor feed gate's hopelessness cap: three adjudications
     // is the per-office machine budget regardless of evidence-hash churn.
     // Evidence-based: fleet history shows 96% of resolutions on attempt one,
     // under 1% on attempt three, and effectively zero beyond it. Infra faults
     // never consumed that budget and are capped separately at six.
-    if (!prior?.confirmed && ((prior?.attempts || 0) >= 3 || (prior?.infra_attempts || 0) >= 6)) continue;
+    if (!prior?.confirmed && (pvAttempts >= 3 || pvInfra >= 6)) continue;
     out.push({ row, loc, office, key, hash, prior });
   }
   return out;
