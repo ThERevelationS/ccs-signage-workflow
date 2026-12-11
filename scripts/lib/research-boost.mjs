@@ -18,7 +18,7 @@ const append = (f, o) => { try { appendFileSync(f, JSON.stringify(o) + '\n'); re
 // (demote/reproof/missing-proof/provider). Jurisdiction/contact remain
 // classified here, but gapPass diverts those hygiene rows to human review
 // instead of spending a crawl on them.
-export const BOOST_CLASS = { demote: 0, user_review: 0.5, recheck: 1, exists_unproven: 2, review_recycle: 2.5, provider_resolution: 3, judge_unclear: 4, jurisdiction: 5, contact: 6 };
+export const BOOST_CLASS = { demote: 0, user_review: 0.5, recheck: 1, exists_unproven: 2, review_recycle: 2.5, provider_resolution: 3, zoning_authority_proof: 3, judge_unclear: 4, jurisdiction: 5, contact: 6 };
 export function boostClassFor(type) {
   if (type === 'demote') return 'demote';
   if (type === 'needs_recheck' || type === 'recheck') return 'recheck';
@@ -26,6 +26,7 @@ export function boostClassFor(type) {
   if (type === 'provider_resolution') return 'provider_resolution';
   if (type === 'judge_unclear') return 'judge_unclear';
   if (type === 'review_recycle') return 'review_recycle';
+  if (type === 'zoning_authority_proof') return 'zoning_authority_proof';
   if (type === 'wrong_jurisdiction' || type === 'wrong_county_or_type') return 'jurisdiction';
   return 'contact'; // contact_mismatch, duplicate_office, anything else routed
 }
