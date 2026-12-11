@@ -24,7 +24,7 @@ import { idleWait } from './lib/event-tail.mjs';
 import { enqueue, readPendingWritesFor } from './lib/outbox.mjs';
 import { filterArchivedOffices, overlayPendingLocalityWriteData, stripResolvedRolesFromRebuiltOffices } from './lib/office-archive.mjs';
 import { jurisdictionToPermitLocality, normalizePermitJurisdictionName } from '../src/components/permitting/jurisdictionPermitBridge.js';
-import { ohioCertifiedDept } from './lib/rosters/certified-depts.mjs';
+import { stripStructuralOffices, uncoveredResearchRoles } from './lib/ohio-cascade.mjs';
 import { normalizeAddressState } from '../src/shared/permittingAddressState.js';
 import { permitCreds } from './lib/permit-creds.mjs';
 import { paceCall, reportCallCost } from './lib/read-ledger.mjs';
@@ -274,7 +274,13 @@ async function sweep(onlyNames = null) {
         ...(activeForCoverage.offices || []).flatMap((o) => [...activeAuthorityRoles(o), ...Object.keys(o?.not_applicable_roles || {})]),
         ...(loc.archived_offices || []).flatMap((o) => Object.keys(o?.not_applicable_roles || {})),
       ]);
-      const uncoveredRoles = [...researchRoles].filter((r) => !officeRoles.has(r)).length;
+      // Structural completeness: a non-certified Ohio jurisdiction cannot
+      // have local building/electrical enforcement (ORC 3781), and the seed
+      // filter below refuses to materialize those roles as rows. Counting
+      // them as uncovered would re-scan the locality forever chasing offices
+      // the law says cannot exist — they are resolved by the legal cascade,
+      // not by any local row.
+      const uncoveredRoles = uncoveredResearchRoles(loc, researchRoles, officeRoles).length;
       if (!localityNeedsWork(activeForCoverage) && !uncoveredRoles && !baseArchiveFilter.removed.length) {
         done++; continue; // complete records don't spam the event feed every pass
       }
@@ -295,15 +301,9 @@ async function sweep(onlyNames = null) {
         // pipeline then spends research and adjudication disproving. Strip
         // the impossible roles before they ever become rows; coverage of the
         // duty itself is the provider-resolution lane's job, not a local stub.
-        if (String(loc.state || '').toUpperCase() === 'OH' && !ohioCertifiedDept(loc.name)) {
-          const CASCADE_BLOCKED = new Set(['building', 'electrical_permit', 'electrical_inspection']);
-          const before = (rebuilt.offices || []).length;
-          rebuilt.offices = (rebuilt.offices || [])
-            .map((o) => ({ ...o, authority_roles: (o.authority_roles || []).filter((r) => !CASCADE_BLOCKED.has(r)) }))
-            .filter((o) => (o.authority_roles || []).length);
-          const stripped = before - rebuilt.offices.length;
-          if (stripped) emit({ stage: 'seed_structural_skip', address: label, ok: true, detail: `${stripped} template office(s) not seeded — non-certified OH jurisdiction cannot have local building/electrical enforcement` });
-        }
+        const structural = stripStructuralOffices(loc, rebuilt.offices);
+        rebuilt.offices = structural.offices;
+        if (structural.stripped) emit({ stage: 'seed_structural_skip', address: label, ok: true, detail: `${structural.stripped} template office(s) not seeded — non-certified OH jurisdiction cannot have local building/electrical enforcement` });
         // Archive is authoritative in both dimensions that matter here:
         //   1. matching is id OR normalized-name+role-overlap (scan ids are
         //      positional and scrape duplication is common), and
