@@ -276,7 +276,14 @@ export function validateAdjudicationVerdict(verdict, meta, loc) {
     const providerFact = verdict?.covering_office_name ? facts.find((f) => f.provider && norm(f.provider) === norm(verdict.covering_office_name)) : null;
     const providerNamed = Boolean(providerFact);
     if (!sibling && !providerNamed && !ohioCascade) errors.push('covering office/provider not found in supplied siblings or structural facts');
-    if (sibling) {
+    if (sibling && !ohioCascade) {
+      // When the Ohio legal cascade applies it is the coverage proof by
+      // itself — the county/state entity named often also exists as an
+      // unverified sibling row in the same record, and rejecting on that
+      // row's incomplete role list or missing verification would make the
+      // circular dependency (sibling must be verified first) defeat the
+      // legal fact. Non-cascade coverage still requires a verified,
+      // role-carrying sibling exactly as before.
       if (sibling.authority_verification_status !== 'staff_verified') errors.push('covering sibling is not staff_verified');
       if (!roles.some((r) => (sibling.authority_roles || []).includes(r))) errors.push('covering sibling lacks the resolved role');
     }
