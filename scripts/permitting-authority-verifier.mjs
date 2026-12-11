@@ -972,6 +972,14 @@ function writeVerificationLedger(localities, officeState, passStart, dirtyOffice
       if (!offs.length) { jur.no_offices++; continue; }
       const v = offs.filter((o) => o.authority_verification_status === 'staff_verified').length;
       if (v === offs.length) jur.all_verified++; else if (v) jur.some_verified++; else jur.none_verified++;
+      // Adjudication-resolved offices that archived fully leave the active
+      // list entirely — count them from the archive so resolved progress is
+      // visible instead of the offices silently vanishing from every tally.
+      for (const ao of (l.archived_offices || [])) {
+        if (/adjudicat/i.test(String(ao.retired_by || '')) || /^(not_applicable|covered_elsewhere|phantom):/.test(String(ao.retired_reason || ''))) {
+          offices.adjudicated_resolved++;
+        }
+      }
       for (const o of offs) {
         offices.total++;
         if (o.authority_verification_status === 'needs_recheck') { offices.needs_recheck++; continue; }
@@ -979,7 +987,7 @@ function writeVerificationLedger(localities, officeState, passStart, dirtyOffice
         if (ok) { offices.staff_verified++; continue; }
         const adj = adjudicatedKey(l, o);
         if (adj?.verdict === 'exists_unproven') { offices.exists_unproven++; continue; }
-        if (adj?.verdict === 'not_applicable' || adj?.verdict === 'covered_elsewhere') { offices.adjudicated_resolved++; continue; }
+        if (adj?.verdict === 'not_applicable' || adj?.verdict === 'covered_elsewhere' || adj?.verdict === 'phantom') { offices.adjudicated_resolved++; continue; }
         const rec = st[`${l.id}:${o.id || o.name}`];
         if (rec?.recycle_active) offices.recycling++;
         const adjudicationReadyFailure = (Number(rec?.recycle_count) || 0) === 1 && rec?.recycle_outcome === 'failed';
