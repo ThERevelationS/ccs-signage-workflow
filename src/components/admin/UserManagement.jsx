@@ -33,27 +33,17 @@ import {
 } from "@/components/ui/alert-dialog";
 import {
   Users,
-  Plus,
-  Edit,
-  Trash2,
   User as UserIcon,
   UserPlus,
   Crown,
   Loader2,
-  Briefcase,
-  Key,
-  Send,
-  Camera,
-  Scan,
   ShieldCheck,
-  Clock,
-  ShieldAlert
+  Clock
 } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
-import UserQRCode from "@/components/timeclock/UserQRCode";
 import FaceEnrollmentDialog from "@/components/timeclock/FaceEnrollmentDialog";
 import AdminAccessDialog from "@/components/admin/AdminAccessDialog";
-import { getAdminAccessSummary, getAccessibleAdminTab, getAccessibleAdminGroups, ADMIN_TAB_GROUPS } from "@/components/admin/adminTabNavigation";
+import { getAdminAccessSummary, getAccessibleAdminTab, ADMIN_TAB_GROUPS } from "@/components/admin/adminTabNavigation";
 import UserHRDataForm from "@/components/user/UserHRDataForm";
 import { createAdminAccountDraft, getChangedAdminAccountFields, hasUnsavedAdminAccountDraft } from "./adminAccountDraft.js";
 import { compareUnverifiedAccountSave, rebaseAppliedAccountDraft, isSameVerifiedAccountSnapshot } from "./unverifiedAccountSave.js";
@@ -63,17 +53,14 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   createAuthorizedUserAdmin,
   deleteAuthorizedUserAdmin,
-  getAccountDeletionImpactAdmin,
   getUserDeletionImpactAdmin,
-  listAccountDeletionRequestsAdmin,
   listAuthorizedUsersAdmin,
-  resolveAccountDeletionRequestAdmin,
   updateAuthorizedUserAdmin,
   updateAuthorizedUserHrAdmin,
 } from "@/components/admin/authorizedUserAdminPersistence";
-import { getDeletionImpactRetryState } from "@/components/admin/deletionImpactRetryCoordinator";
 import { triggerNotification } from "@/components/workflow/NotificationService";
-import { CcsDateField } from "@/components/ui/ccs-date-field";
+import InviteUserDialog from "@/components/admin/users/InviteUserDialog";
+import UserDirectoryRow from "@/components/admin/users/UserDirectoryRow";
 
 export default function UserManagement() {
   const { sessionToken, currentUser } = useAuth();
@@ -124,17 +111,7 @@ export default function UserManagement() {
   const [deletionSaving, setDeletionSaving] = useState(false);
   const deletionInFlight = useRef(false);
   const deletionOwner = useRef(null);
-  const [inviteEmail, setInviteEmail] = useState("");
-  const [inviteFirstName, setInviteFirstName] = useState("");
-  const [inviteLastName, setInviteLastName] = useState("");
-  const [inviteRole, setInviteRole] = useState("user");
-  const [inviteManager, setInviteManager] = useState("");
-  const [inviteExpiry, setInviteExpiry] = useState("");
-  const [isInviting, setIsInviting] = useState(false);
-  const inviteInFlight = useRef(false);
-  const inviteOwner = useRef(null);
-  const [inviteError, setInviteError] = useState("");
-  const [inviteSuccess, setInviteSuccess] = useState("");
+  const [inviteOpen, setInviteOpen] = useState(false);
 
   const [formData, setFormData] = useState({
     full_name: "",
@@ -224,7 +201,6 @@ export default function UserManagement() {
       sessionToken: status.saveScope, dirty: status.dirty === true };
     setHasUnsavedHrData(previous => previous === status.dirty ? previous : status.dirty === true);
   }, []);
-  const [deletionRequests, setDeletionRequests] = useState([]);
   const [accessRequests, setAccessRequests] = useState([]);
   const loadAccessRequests = async () => {
     if (!sessionToken) return;
@@ -241,29 +217,7 @@ export default function UserManagement() {
       else setUserMutationError(r?.data?.error || "Access request decision failed.");
     } catch (e) { setUserMutationError(`Access request ${decision} failed: ${e?.message || e}`); }
   };
-  const [deletionRequestsLoading, setDeletionRequestsLoading] = useState(true);
-  const [deletionRequestsError, setDeletionRequestsError] = useState(false);
-  const deletionRequestLoadSequence = useRef(0);
-  const [deletionRequestConfirm, setDeletionRequestConfirm] = useState(null);
-  const [deletionRequestSaving, setDeletionRequestSaving] = useState(false);
-  const deletionResolutionInFlight = useRef(false);
-  const deletionResolutionOwner = useRef(null);
-  const [deletionImpactRequest, setDeletionImpactRequest] = useState(null);
-  const [deletionImpactReport, setDeletionImpactReport] = useState(null);
-  const [deletionImpactLoading, setDeletionImpactLoading] = useState(false);
-  const [deletionImpactError, setDeletionImpactError] = useState("");
-  const deletionImpactSequence = useRef(0);
-  const [deletionImpactRetry, setDeletionImpactRetry] = useState({ inFlight: false, retryInMs: 0 });
-
-  // A timed-out SDK request may still be running. Show when retry is safe,
-  // and keep the control disabled until both ownership and cooldown clear.
-  useEffect(() => {
-    if (!deletionImpactRequest || !deletionImpactError) return;
-    const refreshRetry = () => setDeletionImpactRetry(getDeletionImpactRetryState());
-    refreshRetry();
-    const refreshTimer = setInterval(refreshRetry, 1000);
-    return () => clearInterval(refreshTimer);
-  }, [deletionImpactRequest?.id, deletionImpactError]);
+  // Access reviews and directory state are the only scans this page runs.
 
   useEffect(() => {
     // A previous Admin session may still have a user update or password save in
@@ -304,17 +258,7 @@ export default function UserManagement() {
       employment_type: "hourly", can_work_pause: false,
       can_self_approve_shifts: false, is_owner: false,
     });
-    // A prior session may still have an invitation in flight. Release only its
-    // UI ownership; never let it resume onboarding or Smartsheet actions.
-    inviteOwner.current = null;
-    inviteInFlight.current = false;
-    setIsInviting(false);
-    setInviteError("");
-    setInviteSuccess("");
-    setInviteEmail("");
-    setInviteFirstName("");
-    setInviteLastName("");
-    setInviteRole("user");
+    setInviteOpen(false);
     // Revoke old reset/resend UI ownership without cancelling backend effects.
     passwordResetOwner.current = null;
     passwordResetInFlight.current = false;
@@ -322,34 +266,15 @@ export default function UserManagement() {
     onboardingResendOwner.current = null;
     onboardingResendInFlight.current = false;
     setSendingOnboardingEmail(null);
-    // Revoke UI ownership from a pending previous-session resolution.
-    // The backend's authorized CAS may finish, but it cannot update this UI.
-    deletionResolutionOwner.current = null;
-    deletionResolutionInFlight.current = false;
-    setDeletionRequestSaving(false);
-    setDeletionRequestConfirm(null);
     setUserMutationError("");
-    // Every session change invalidates read-only scans from the previous
-    // identity, even when a new session token replaces the old one directly.
-    ++deletionImpactSequence.current;
-    setDeletionImpactRequest(null);
-    setDeletionImpactReport(null);
-    setDeletionImpactError("");
-    setDeletionImpactLoading(false);
     if (sessionToken) {
       void loadUsers();
-      void loadDeletionRequests();
       void loadAccessRequests();
     } else {
       ++userLoadSequence.current;
-      ++deletionRequestLoadSequence.current;
       setUsers([]);
       setUserDirectoryError(true);
-      setDeletionRequests([]);
-      setDeletionRequestsError(true);
-      setDeletionRequestConfirm(null);
       setIsLoading(false);
-      setDeletionRequestsLoading(false);
     }
     // Revoke ownership on both session transitions and component unmounts;
     // a pending email callback cannot alert after Admin is left behind.
@@ -367,8 +292,6 @@ export default function UserManagement() {
       onboardingResendOwner.current = null;
       onboardingResendInFlight.current = false;
       ++userLoadSequence.current;
-      ++deletionRequestLoadSequence.current;
-      ++deletionImpactSequence.current;
     };
   }, [sessionToken]);
 
@@ -542,140 +465,6 @@ export default function UserManagement() {
     } finally {
       if (ownsRead()) setIsLoading(false);
     }
-  };
-
-  const loadDeletionRequests = async () => {
-    // A completion from an older auth token must not start a read or invalidate
-    // the current session's request list.
-    if (activeSessionToken.current !== sessionToken) return null;
-    const requestSequence = ++deletionRequestLoadSequence.current;
-    const ownsRead = () => requestSequence === deletionRequestLoadSequence.current &&
-      activeSessionToken.current === sessionToken;
-    // A prior confirmation or impact scan cannot survive a refresh of its
-    // source record, including refreshes that fail or return a newer version.
-    ++deletionImpactSequence.current;
-    setDeletionImpactRequest(null);
-    setDeletionImpactReport(null);
-    setDeletionImpactError("");
-    setDeletionImpactLoading(false);
-    setDeletionRequestConfirm(null);
-    if (!sessionToken) {
-      setDeletionRequestsError(true);
-      setDeletionRequestsLoading(false);
-      return null;
-    }
-    setDeletionRequestsLoading(true);
-    try {
-      const requests = await listAccountDeletionRequestsAdmin({ sessionToken });
-      if (ownsRead()) {
-        setDeletionRequests(requests);
-        setDeletionRequestsError(false);
-      }
-      return ownsRead() ? requests : null;
-    } catch {
-      // An incomplete authenticated read cannot prove there are no requests.
-      // Retain the last verified list internally, but block all stale actions.
-      if (ownsRead()) setDeletionRequestsError(true);
-      return null;
-    } finally {
-      if (ownsRead()) setDeletionRequestsLoading(false);
-    }
-  };
-
-  const handleLoadDeletionImpact = async (request) => {
-    // Only the currently verified request version may be scanned. A closed or
-    // superseded read never restores its report or error into a different view.
-    const verifiedRequest = deletionRequests.find(item =>
-      item.id === request?.id && item.updated_date === request?.updated_date);
-    if (!verifiedRequest || deletionImpactLoading || deletionRequestsLoading ||
-        deletionRequestsError || !sessionToken) return;
-    const requestSequence = ++deletionImpactSequence.current;
-    setDeletionImpactRequest(verifiedRequest);
-    setDeletionImpactReport(null);
-    setDeletionImpactError("");
-    setDeletionImpactLoading(true);
-    try {
-      const impact = await getAccountDeletionImpactAdmin({ request: verifiedRequest, sessionToken });
-      if (requestSequence === deletionImpactSequence.current) {
-        setDeletionImpactReport(impact);
-      }
-    } catch (error) {
-      if (requestSequence === deletionImpactSequence.current) {
-        // Never display arbitrary backend details that may expose identities.
-        // The known client deadline has a distinct, safe recovery explanation.
-        const timedOut = error?.message === "Account deletion impact scan timed out. No report was verified.";
-        setDeletionImpactError(timedOut
-          ? "The impact scan took too long. No report was verified. Retry is paused to avoid overlapping requests. No records were changed."
-          : "The read-only impact scan could not be verified. No records were changed. Retry the scan or close this review.");
-      }
-    } finally {
-      if (requestSequence === deletionImpactSequence.current) {
-        setDeletionImpactLoading(false);
-      }
-    }
-  };
-
-  const closeDeletionImpact = () => {
-    ++deletionImpactSequence.current;
-    setDeletionImpactRequest(null);
-    setDeletionImpactReport(null);
-    setDeletionImpactError("");
-    setDeletionImpactLoading(false);
-  };
-
-  const formatImpactEntity = (name) => String(name || "")
-    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
-    .replace(/_/g, " ");
-
-  const handleResolveDeletionRequest = async () => {
-    const request = deletionRequestConfirm?.request;
-    const resolution = deletionRequestConfirm?.resolution;
-    const verifiedRequest = deletionRequests.find(item =>
-      item.id === request?.id &&
-      item.updated_date === request?.updated_date &&
-      item.authorized_email_id === request?.authorized_email_id &&
-      item.user_email === request?.user_email &&
-      item.status === "pending");
-    if (!verifiedRequest || !resolution || deletionResolutionInFlight.current ||
-        deletionRequestsLoading || deletionRequestsError || !sessionToken ||
-        activeSessionToken.current !== sessionToken) return;
-
-    // A unique owner prevents late completion from a previous Admin session
-    // from clearing the new session's saving state, error or request list.
-    const owner = { sessionToken };
-    deletionResolutionOwner.current = owner;
-    const ownsResolution = () => deletionResolutionOwner.current === owner &&
-      activeSessionToken.current === sessionToken;
-    deletionResolutionInFlight.current = true;
-    setDeletionRequestSaving(true);
-    setUserMutationError("");
-    try {
-      await resolveAccountDeletionRequestAdmin({
-        request: verifiedRequest,
-        resolution,
-        sessionToken,
-      });
-      if (!ownsResolution()) return;
-      setDeletionRequestConfirm(null);
-      await loadDeletionRequests();
-    } catch (error) {
-      if (!ownsResolution()) return;
-      console.error("Deletion request resolution blocked:", error);
-      setUserMutationError(error?.message || "The deletion request changed in another session. Reload before resolving it.");
-      setDeletionRequestConfirm(null);
-      await loadDeletionRequests();
-    } finally {
-      if (ownsResolution()) {
-        deletionResolutionOwner.current = null;
-        deletionResolutionInFlight.current = false;
-        setDeletionRequestSaving(false);
-      }
-    }
-  };
-
-  const formatDeletionRequestDate = (value) => {
-    const date = new Date(value || "");
-    return Number.isNaN(date.getTime()) ? "Unknown date" : date.toLocaleString();
   };
 
   const hasProtectedHrDraft = () => {
@@ -1462,109 +1251,6 @@ export default function UserManagement() {
     setAccountSaveNotice("Account details remain saved. The Time Clock password result was not verified; no retry was sent.");
   };
 
-  const handleInvite = async () => {
-    if (inviteInFlight.current || isLoading || userDirectoryError || !sessionToken ||
-        activeSessionToken.current !== sessionToken) return;
-    if (!inviteEmail.trim()) {
-      setInviteError("Please enter an email address");
-      return;
-    }
-
-    // Ownership is captured before the first await. Session changes revoke it
-    // so late completions cannot mutate a different administrator's form.
-    const owner = { sessionToken };
-    inviteOwner.current = owner;
-    const ownsInvite = () => inviteOwner.current === owner &&
-      activeSessionToken.current === sessionToken;
-    inviteInFlight.current = true;
-    setIsInviting(true);
-    setInviteError("");
-    setInviteSuccess("");
-
-    try {
-      const email = inviteEmail.trim().toLowerCase();
-      const fullName = [inviteFirstName.trim(), inviteLastName.trim()].filter(Boolean).join(" ");
-
-      // Keep the established server-side identity create and invitation order.
-      const inviteResult = await createAuthorizedUserAdmin({
-        data: {
-          email,
-          full_name: fullName || null,
-          role: inviteRole,
-          reports_to: inviteManager.trim() || null,
-          access_expires_on: inviteExpiry || null,
-          sales_roles: ["Task Assigned"],
-          employment_type: "hourly",
-          can_work_pause: false,
-          can_self_approve_shifts: false,
-          onboarding_complete: false
-        },
-        sessionToken,
-      });
-      // The create may have committed server-side. Do not start any follow-up
-      // action under an invalidated session, even if its response arrived late.
-      if (!ownsInvite()) return;
-      if (inviteResult.status === "existing") {
-        setInviteError("This email is already authorized");
-        return;
-      }
-
-      try {
-        const response = await base44.functions.invoke("onboardingAccountActionV2", {
-          action: "issue_invite",
-          session_token: sessionToken,
-          target_email: email,
-        });
-        if (!ownsInvite()) return;
-        const result = response?.data || response;
-        if (!result?.success) throw new Error(result?.error || "Invitation email could not be sent.");
-        setInviteSuccess(`User authorized and invitation email sent to ${email}`);
-      } catch (emailError) {
-        if (!ownsInvite()) return;
-        const message = emailError?.response?.data?.error || emailError?.data?.error || emailError?.message || "Invitation email could not be sent.";
-        setInviteSuccess(`User authorized! Invitation email failed: ${message}`);
-      }
-
-      // Order Form only: append the saved user to the Smartsheet Requestor
-      // CONTACT_LIST, preserving the existing independent sync outcome.
-      if (!ownsInvite()) return;
-      try {
-        const contactResponse = await base44.functions.invoke("smartsheetSyncAction", {
-          action: "order_requestor_contact_sync",
-          session_token: sessionToken,
-          user_email: email,
-        });
-        if (!ownsInvite()) return;
-        const contactResult = contactResponse?.data || contactResponse;
-        if (!contactResult?.success) {
-          throw new Error(contactResult?.error || "Requestor contact update could not be verified.");
-        }
-        setInviteSuccess((previous) => ownsInvite()
-          ? `${previous} · Order Requestor verified in Smartsheet.` : previous);
-      } catch (contactError) {
-        if (!ownsInvite()) return;
-        const detail = contactError?.response?.data?.error || contactError?.data?.error ||
-          contactError?.message || "Could not verify the Smartsheet Requestor dropdown.";
-        setInviteSuccess((previous) => ownsInvite()
-          ? `${previous} · Order Requestor Smartsheet sync needs attention: ${detail}` : previous);
-      }
-      if (!ownsInvite()) return;
-      setInviteEmail("");
-      setInviteFirstName("");
-      setInviteLastName("");
-      setInviteRole("user");
-      void loadUsers();
-    } catch (error) {
-      if (ownsInvite()) setInviteError(error?.message || "Failed to add user");
-    } finally {
-      if (ownsInvite()) {
-        inviteOwner.current = null;
-        inviteInFlight.current = false;
-        setIsInviting(false);
-      }
-    }
-  };
-
   // Pre-delete impact check (read-only): warn before removing users who
   // still own live work or history. Failures never block the delete path.
   useEffect(() => {
@@ -1840,240 +1526,33 @@ export default function UserManagement() {
         </div>
       )}
 
-      {/* Invite New User Section */}
-      <div className="clay-card p-4">
-        <div className="flex items-center gap-3 mb-4">
-          <div className="p-2 rounded-xl" style={{ background: 'linear-gradient(135deg, #C8F4E9 0%, #D4E9F7 100%)' }}>
-            <UserPlus className="w-5 h-5 text-teal-700" />
-          </div>
-          <div>
-            <h4 className="font-medium text-gray-800">Add New User</h4>
-            <p className="text-sm text-gray-500">Invitation email only — they can't open the app until they accept</p>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-2 gap-3 mb-3">
-          <div>
-            <Label className="text-xs text-gray-500">First Name</Label>
-            <Input
-              placeholder="John"
-              value={inviteFirstName}
-              onChange={(e) => setInviteFirstName(e.target.value)}
-              className="mt-1"
-            />
-          </div>
-          <div>
-            <Label className="text-xs text-gray-500">Last Name</Label>
-            <Input
-              placeholder="Doe"
-              value={inviteLastName}
-              onChange={(e) => setInviteLastName(e.target.value)}
-              className="mt-1"
-            />
-          </div>
-        </div>
-        <div className="flex gap-3 items-end">
-          <div className="flex-1">
-            <Label className="text-xs text-gray-500">Email Address</Label>
-            <Input
-              type="email"
-              placeholder="colleague@company.com"
-              value={inviteEmail}
-              onChange={(e) => {
-                setInviteEmail(e.target.value);
-                setInviteError("");
-              }}
-              className="mt-1"
-            />
-          </div>
-          <div className="w-40">
-            <Label className="text-xs text-gray-500">Reports to</Label>
-            <Input value={inviteManager} onChange={(e) => setInviteManager(e.target.value)}
-              placeholder="Manager name or email" className="mt-1" />
-          </div>
-          <div className="w-40">
-            <Label className="text-xs text-gray-500">Access expires</Label>
-            <CcsDateField value={inviteExpiry} onChange={(e) => setInviteExpiry(e.target.value)}
-              className="mt-1" aria-label="Access expiry date" />
-          </div>
-          <div className="w-32">
-            <Label className="text-xs text-gray-500">Role</Label>
-            <Select value={inviteRole} onValueChange={setInviteRole}>
-              <SelectTrigger className="mt-1">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="user">User</SelectItem>
-                <SelectItem value="admin">Admin</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-          <Button
-            onClick={handleInvite}
-            disabled={isInviting || isLoading || userDirectoryError || !sessionToken}
-            className="clay-button border-none text-gray-800"
-            style={{ background: 'linear-gradient(135deg, #C8F4E9 0%, #D4E9F7 100%)' }}
-          >
-            {isInviting ? (
-              <Loader2 className="w-4 h-4 animate-spin" />
-            ) : (
-              <>
-                <Plus className="w-4 h-4 mr-2" />
-                Add User
-              </>
-            )}
-          </Button>
-        </div>
-        {inviteError && (
-          <p className="text-red-500 text-sm mt-2">{inviteError}</p>
-        )}
-        {inviteSuccess && (
-          <p className="text-green-600 text-sm mt-2">{inviteSuccess}</p>
-        )}
-      </div>
-
-      {/* Account Deletion Requests */}
-      <div className="clay-card p-4">
-        <div className="flex items-center justify-between gap-3 mb-4">
-          <div className="flex min-w-0 flex-1 items-center gap-3">
-            <div className="p-2 rounded-xl bg-red-50">
-              <ShieldAlert className="w-5 h-5 text-red-700" />
-            </div>
-            <div>
-              <h4 className="font-medium text-gray-800">Account Deletion Requests</h4>
-              <p className="text-sm text-gray-500">
-                {deletionRequestsLoading ? "Loading requests..." : deletionRequestsError
-                  ? "Pending request count unavailable"
-                  : `${deletionRequests.filter((request) => request.status === "pending").length} pending review`}
-              </p>
-            </div>
-          </div>
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            onClick={loadDeletionRequests}
-            disabled={deletionRequestsLoading || deletionRequestSaving}
-          >
-            {deletionRequestsLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : "Refresh"}
-          </Button>
-        </div>
-
-        <p className="text-xs text-gray-500 mb-3">
-          Reviewing or cancelling a request only records the admin decision. It does not remove the authorized account or delete company data.
-        </p>
-
-        {deletionRequestsLoading ? (
-          <div role="status" className="flex items-center justify-center gap-2 py-6 text-sm text-gray-500">
-            <Loader2 className="w-5 h-5 animate-spin text-gray-400" />
-            Loading account deletion requests...
-          </div>
-        ) : deletionRequestsError ? (
-          <div role="alert" aria-label="Account deletion requests unavailable" className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-amber-950">
-            <h3 className="font-semibold">Account deletion requests could not be loaded</h3>
-            <p className="mt-1 text-sm">
-              The request list could not be verified. Impact reviews and request decisions are paused until a successful refresh.
-              No request status was changed by this failed read.
-            </p>
-            <Button type="button" size="sm" variant="outline" disabled={!sessionToken}
-              onClick={() => { void loadDeletionRequests(); }}
-              className="mt-3 min-h-10 border-amber-500 bg-white text-amber-950">
-              Retry loading requests
-            </Button>
-          </div>
-        ) : deletionRequests.length === 0 ? (
-          <div className="rounded-lg border border-gray-200 bg-white/50 p-4 text-sm text-gray-500">
-            No account deletion requests have been submitted.
-          </div>
-        ) : (
-          <div className="space-y-2">
-            {deletionRequests.map((request) => {
-              const pending = request.status === "pending";
-              const statusLabel = request.status === "processed"
-                ? "Reviewed — no deletion performed"
-                : request.status === "cancelled"
-                  ? "Cancelled"
-                  : "Pending";
-              const statusClass = pending
-                ? "border-amber-200 bg-amber-50 text-amber-800"
-                : request.status === "cancelled"
-                  ? "border-gray-200 bg-gray-50 text-gray-700"
-                  : "border-blue-200 bg-blue-50 text-blue-800";
-
-              return (
-                <div
-                  key={request.id}
-                  className="flex flex-col gap-3 rounded-lg border border-gray-200 bg-white/60 p-3 sm:flex-row sm:items-center sm:justify-between"
-                >
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-medium text-gray-800">
-                        {request.user_name || request.user_email || "Unknown user"}
-                      </span>
-                      <Badge variant="outline" className={statusClass}>{statusLabel}</Badge>
-                    </div>
-                    <div className="text-sm text-gray-500">{request.user_email}</div>
-                    <div className="text-xs text-gray-400 mt-1">
-                      Requested {formatDeletionRequestDate(request.requested_at)}
-                      {!pending && request.processed_by ? " • Resolved by " + request.processed_by : ""}
-                    </div>
-                  </div>
-
-                  <div className="flex flex-wrap gap-2 shrink-0">
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      disabled={deletionImpactLoading || deletionRequestSaving || deletionRequestsLoading || deletionRequestsError || !sessionToken}
-                      onClick={() => handleLoadDeletionImpact(request)}
-                    >
-                      Review Impact
-                    </Button>
-                    {pending && (
-                      <>
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          disabled={deletionRequestSaving || deletionRequestsLoading || deletionRequestsError || !sessionToken}
-                          onClick={() => setDeletionRequestConfirm({ request, resolution: "processed" })}
-                        >
-                          Mark Reviewed
-                        </Button>
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          className="border-red-200 text-red-700 hover:bg-red-50"
-                          disabled={deletionRequestSaving || deletionRequestsLoading || deletionRequestsError || !sessionToken}
-                          onClick={() => setDeletionRequestConfirm({ request, resolution: "cancelled" })}
-                        >
-                          Cancel Request
-                        </Button>
-                      </>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </div>
-
       {/* Users List */}
       <div className="clay-card p-4">
-        <div className="flex items-center justify-between mb-4">
+        <div className="flex flex-wrap items-start justify-between gap-3 mb-4">
           <div className="flex items-center gap-3">
             <div className="p-2 rounded-xl" style={{ background: 'linear-gradient(135deg, #E0D4F7 0%, #D4E9F7 100%)' }}>
               <Users className="w-5 h-5 text-purple-700" />
             </div>
             <div>
-              <h4 className="font-medium text-gray-800">Team Members</h4>
+              <h4 className="font-semibold text-gray-800">Team &amp; access</h4>
               <p className="text-sm text-gray-500">
-                {isLoading ? "Loading team directory..." : userDirectoryError ? "User count unavailable" : `${users.length} users in your organization`}
+                {isLoading
+                  ? "Loading team directory…"
+                  : userDirectoryError
+                    ? "User count unavailable"
+                    : `${users.length} ${users.length === 1 ? "person" : "people"} · ${users.filter((u) => u.role === "admin").length} admin${users.filter((u) => u.role === "admin").length === 1 ? "" : "s"} · invite only`}
               </p>
             </div>
           </div>
+          <Button
+            onClick={() => setInviteOpen(true)}
+            disabled={isLoading || userDirectoryError || !sessionToken}
+            className="clay-button border-none text-gray-800"
+            style={{ background: 'linear-gradient(135deg, #C8F4E9 0%, #D4E9F7 100%)' }}
+          >
+            <UserPlus className="w-4 h-4 mr-2" />
+            Invite user
+          </Button>
         </div>
 
         {isLoading ? (
@@ -2097,7 +1576,7 @@ export default function UserManagement() {
         ) : users.length === 0 ? (
           <div className="text-center py-8">
             <Users className="w-12 h-12 text-gray-300 mx-auto mb-3" />
-            <p className="text-gray-500">No users yet. Invite your first team member above.</p>
+            <p className="text-gray-500">No team members yet. Use “Invite user” to add the first person.</p>
           </div>
         ) : (
           <div className="space-y-2">
@@ -2145,12 +1624,6 @@ export default function UserManagement() {
               </div>
             )}
             {importMsg && <p className="mb-1 text-xs text-gray-600">{importMsg}</p>}
-            <div className="mb-1">
-              <label className="cursor-pointer rounded-md border border-input bg-white/70 px-3 py-1 text-xs font-medium hover:bg-gray-50">
-                Import CSV
-                <input type="file" accept=".csv,text/csv" className="hidden" onChange={handleImportFile} />
-              </label>
-            </div>
             {selectedUserIds.size > 0 && (
               <div className="flex flex-wrap items-center gap-2 mb-1 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-2">
                 <span className="text-xs font-semibold text-indigo-900">{selectedUserIds.size} selected</span>
@@ -2195,291 +1668,114 @@ export default function UserManagement() {
                 </ul>
               </div>
             )}
-            <div className="flex flex-wrap items-center gap-2 mb-1">
-              <Input
-                value={userSearch}
-                onChange={(e) => setUserSearch(e.target.value)}
-                placeholder="Search name, email, or role…"
-                className="h-8 w-56 text-xs"
-                aria-label="Search users"
-              />
-              {(reviewAge === null || reviewAge > 30) && (
-                <button type="button" onClick={markAccessReviewed} disabled={accessReviewBusy}
-                  className="rounded-lg border border-amber-300 bg-amber-50 px-2 py-1 text-[11px] font-medium text-amber-800"
-                  title="Confirm you've reviewed the user list">
-                  {reviewAge === null ? "Access never reviewed — mark reviewed" : `Access last reviewed ${reviewAge}d ago — mark reviewed`}
-                </button>
-              )}
-              <div className="flex gap-1">
-                {[["all", "All"], ["admin", "Admins"], ["user", "Users"], ["full_admin", "Full admins"], ["inactive", "Inactive 60d+"]].map(([v, label]) => (
-                  <Button key={v} type="button" size="sm"
-                    variant={userFilter === v ? "default" : "outline"}
-                    onClick={() => setUserFilter(v)}
-                    className="h-7 text-xs">
-                    {label}
-                  </Button>
-                ))}
+            <div className="mb-2 flex flex-col gap-2 rounded-xl border border-gray-200/70 bg-white/60 p-2 lg:flex-row lg:items-center lg:justify-between">
+              <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+                <Input
+                  value={userSearch}
+                  onChange={(e) => setUserSearch(e.target.value)}
+                  placeholder="Search name, email, or role…"
+                  className="h-8 min-w-[180px] flex-1 text-xs lg:max-w-[240px]"
+                  aria-label="Search users"
+                />
+                <div className="flex flex-wrap items-center gap-1">
+                  {[["all", "All"], ["admin", "Admins"], ["user", "Users"], ["full_admin", "Full admins"], ["inactive", "Inactive 60d+"]].map(([v, label]) => (
+                    <Button key={v} type="button" size="sm"
+                      variant={userFilter === v ? "default" : "ghost"}
+                      onClick={() => setUserFilter(v)}
+                      className={`h-7 rounded-full px-2.5 text-xs ${userFilter === v ? "" : "text-gray-600"}`}>
+                      {label}
+                    </Button>
+                  ))}
+                </div>
+                <Select value={userSort} onValueChange={setUserSort}>
+                  <SelectTrigger className="h-7 w-[132px] text-xs" aria-label="Sort users">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="name">Name A–Z</SelectItem>
+                    <SelectItem value="name_desc">Name Z–A</SelectItem>
+                    <SelectItem value="email">Email</SelectItem>
+                    <SelectItem value="role">Role</SelectItem>
+                  </SelectContent>
+                </Select>
+                {(userSearch || userFilter !== "all") && (
+                  <span className="text-xs text-gray-400">{visibleUsers.length} of {users.length}</span>
+                )}
               </div>
-              <Select value={userSort} onValueChange={setUserSort}>
-                <SelectTrigger className="h-7 w-32 text-xs" aria-label="Sort users">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="name">Name A–Z</SelectItem>
-                  <SelectItem value="name_desc">Name Z–A</SelectItem>
-                  <SelectItem value="email">Email</SelectItem>
-                  <SelectItem value="role">Role</SelectItem>
-                </SelectContent>
-              </Select>
-              <Button type="button" size="sm" variant="outline" onClick={exportAuditBundleCsv}
-                className="h-7 text-xs" title="Download users + access matrix in one audit file">
-                Audit bundle
-              </Button>
-              <Button type="button" size="sm" variant="outline" onClick={exportAccessMatrixCsv}
-                className="h-7 text-xs" title="Export every user's page access as a matrix">
-                Access matrix
-              </Button>
-              <Button type="button" size="sm" variant="outline" onClick={exportUsersCsv}
-                className="h-7 text-xs" title="Export the filtered user list to CSV">
-                Export
-              </Button>
-              {(userSearch || userFilter !== "all") && (
-                <span className="text-xs text-gray-400 ml-auto">{visibleUsers.length} of {users.length}</span>
-              )}
+              <div className="flex flex-wrap items-center gap-1">
+                <label className="cursor-pointer rounded-md px-2 py-1 text-xs font-medium text-gray-600 hover:bg-gray-100">
+                  Import CSV
+                  <input type="file" accept=".csv,text/csv" className="hidden" onChange={handleImportFile} />
+                </label>
+                <Button type="button" size="sm" variant="ghost" onClick={exportUsersCsv}
+                  className="h-7 px-2 text-xs text-gray-600" title="Export the filtered user list to CSV">
+                  Export
+                </Button>
+                <Button type="button" size="sm" variant="ghost" onClick={exportAccessMatrixCsv}
+                  className="h-7 px-2 text-xs text-gray-600" title="Export every user's page access as a matrix">
+                  Access matrix
+                </Button>
+                <Button type="button" size="sm" variant="ghost" onClick={exportAuditBundleCsv}
+                  className="h-7 px-2 text-xs text-gray-600" title="Download users + access matrix in one audit file">
+                  Audit bundle
+                </Button>
+              </div>
             </div>
+            {(reviewAge === null || reviewAge > 30) && (
+              <button type="button" onClick={markAccessReviewed} disabled={accessReviewBusy}
+                className="mb-2 flex w-full items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-1.5 text-left text-[11px] font-medium text-amber-800 hover:bg-amber-100"
+                title="Confirm you've reviewed the user list">
+                <ShieldCheck className="h-3.5 w-3.5 flex-shrink-0" />
+                {reviewAge === null ? "Access has never been reviewed — mark reviewed" : `Access last reviewed ${reviewAge}d ago — mark reviewed`}
+              </button>
+            )}
             {visibleUsers.length === 0 && (
               <div className="text-center py-6 text-sm text-gray-500">No users match the current filter.</div>
             )}
             {visibleUsers.map((user) => (
-              <div
+              <UserDirectoryRow
                 key={user.id}
-                className="rounded-lg bg-white/50 hover:bg-white/80 transition-colors"
-              >
-              <div className="flex items-center justify-between gap-2 p-3">
-                <div className="flex items-center gap-3">
-                  <Checkbox
-                    checked={selectedUserIds.has(user.id)}
-                    onCheckedChange={(checked) => setSelectedUserIds((prev) => {
-                      const next = new Set(prev);
-                      if (checked === true) next.add(user.id); else next.delete(user.id);
-                      return next;
-                    })}
-                    aria-label={`Select ${user.full_name || user.email}`}
-                  />
-                  <div
-                    className="w-10 h-10 rounded-full flex items-center justify-center font-bold text-white"
-                    style={{
-                      background: user.is_owner === true
-                        ? 'linear-gradient(135deg, #F59E0B 0%, #B45309 100%)'
-                        : user.role === 'admin'
-                        ? 'linear-gradient(135deg, #A855F7 0%, #7C3AED 100%)'
-                        : 'linear-gradient(135deg, #3B82F6 0%, #2563EB 100%)'
-                    }}
-                  >
-                    {(user.full_name || user.email || "?")[0].toUpperCase()}
-                  </div>
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <span className="font-medium text-gray-800">
-                        {user.full_name || "No name set"}
-                      </span>
-                      {getRoleBadge(user)}
-                    </div>
-                    <span className="text-sm text-gray-500">{user.email}</span>
-                    {user.reports_to && <span className="text-[11px] text-gray-400">reports to {user.reports_to}</span>}
-                    {(() => {
-                      const missing = [];
-                      if (!user.full_name) missing.push("name");
-                      if (!user.username) missing.push("username");
-                      if (!user.password_changed_at) missing.push("password");
-                      if (user.role === "admin" && !(getAdminAccessSummary(user) || "").trim()) missing.push("admin tabs");
-                      const done = 4 - missing.length;
-                      if (!missing.length) return <span className="text-[11px] text-emerald-600" title="Account setup complete">setup 4/4</span>;
-                      return <span className={`text-[11px] font-medium ${done <= 1 ? "text-red-600" : "text-amber-600"}`} title={`Missing: ${missing.join(", ")}`}>setup {done}/4</span>;
-                    })()}
-                    {user.access_expires_on && (() => {
-                      const today = new Date().toISOString().slice(0, 10);
-                      const expired = user.access_expires_on < today;
-                      return <span className={`text-[11px] font-medium ${expired ? "text-red-600" : "text-gray-400"}`}>{expired ? "expired " : "expires "}{user.access_expires_on}</span>;
-                    })()}
-                    {(() => {
-                      const days = user.password_changed_at ? Math.floor((Date.now() - new Date(user.password_changed_at).getTime()) / 86400000) : null;
-                      if (days === null) return <span className="text-[11px] text-amber-600" title="No password-change date recorded">password age unknown</span>;
-                      const stale = days > 90;
-                      return <span className={`text-[11px] font-medium ${stale ? "text-amber-600" : "text-gray-400"}`} title={`Password last changed ${user.password_changed_at.slice(0, 10)}`}>password {days}d old{stale ? " — rotate" : ""}</span>;
-                    })()}
-                    {user.is_deactivated === true && <span className="text-[11px] font-semibold text-red-600">deactivated</span>}
-                    {(() => {
-                      const certs = (user.hr_data && typeof user.hr_data === "object" ? user.hr_data.certifications : null) || [];
-                      const expiring = certs.filter((c) => {
-                        const m = String(c).match(/exp\s+([\d-]{4,10})/i);
-                        if (!m) return false;
-                        const d = new Date(m[1]);
-                        return Number.isFinite(+d) && d < new Date(Date.now() + 60 * 86400000);
-                      });
-                      return expiring.length ? (
-                        <span className="text-[11px] font-semibold text-amber-700" title={expiring.join(", ")}>
-                          {expiring.length} cert{expiring.length === 1 ? "" : "s"} expiring
-                        </span>
-                      ) : null;
-                    })()}
-                    {(() => {
-                      if (!user.last_login_at) return <span className="text-[11px] text-gray-400">never signed in</span>;
-                      const days = Math.floor((Date.now() - new Date(user.last_login_at).getTime()) / 86400000);
-                      return <span className={`text-[11px] ${days > 60 ? "text-amber-600" : "text-gray-400"}`} title={`Last sign-in ${user.last_login_at.slice(0, 10)}`}>active {days === 0 ? "today" : `${days}d ago`}</span>;
-                    })()}
-                    {user.username && (
-                      <span className="text-xs text-purple-600">@{user.username}</span>
-                    )}
-                    {user.sales_roles && user.sales_roles.length > 0 && (
-                      <div className="flex flex-wrap items-center gap-1 mt-1">
-                        <Briefcase className="w-3 h-3 text-gray-400" />
-                        {user.sales_roles.map(role => (
-                          <Badge key={role} variant="outline" className="text-xs">
-                            {role}
-                          </Badge>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
-                  <UserQRCode user={user} />
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    onClick={() => setFaceEnrollUser(user)}
-                    className="h-8 w-8"
-                    title={user.has_face_enrollment ? "Re-enroll Face ID" : "Enroll Face ID"}
-                  >
-                    {user.has_face_enrollment ? (
-                      <Scan className="w-4 h-4 text-green-600" />
-                    ) : (
-                      <Camera className="w-4 h-4 text-gray-400" />
-                    )}
-                  </Button>
-                  {user.role === 'admin' && (
-                    <span className="text-[10px] font-medium text-gray-400 whitespace-nowrap" title="Current admin page access">
-                      {getAdminAccessSummary(user)}
-                    </span>
-                  )}
-                  {user.role === 'admin' && (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => setAccessUser(user)}
-                      aria-label={`Edit pages access for ${user.full_name || user.email}`}
-                      className="h-8 gap-1 border-indigo-300 px-2 text-xs font-medium text-indigo-700"
-                      title="Admin page access"
-                    >
-                      <ShieldCheck className="w-3.5 h-3.5" />
-                      Access
-                    </Button>
-                  )}
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    onClick={() => handleSendPasswordReset(user)}
-                    disabled={passwordResetInFlight.current || isLoading || userDirectoryError}
-                    className="h-8 w-8"
-                    title="Send Password Reset Email"
-                  >
-                    {sendingPasswordReset === user.id ? (
-                      <Loader2 className="w-4 h-4 animate-spin text-purple-600" />
-                    ) : (
-                      <Key className="w-4 h-4 text-purple-600" />
-                    )}
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    onClick={() => handleResendOnboarding(user)}
-                    disabled={onboardingResendInFlight.current || isLoading || userDirectoryError}
-                    className="h-8 w-8"
-                    title="Resend New User Setup Form"
-                  >
-                    {sendingOnboardingEmail === user.id ? (
-                      <Loader2 className="w-4 h-4 animate-spin text-teal-600" />
-                    ) : (
-                      <Send className="w-4 h-4 text-teal-600" />
-                    )}
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    onClick={() => {
-                      setPreviewUserId((cur) => (cur === user.id ? null : user.id));
-                      if (previewUserId !== user.id && !sessionsByUser[user.id]) loadSessions(user);
-                    }}
-                    aria-label={`Preview what ${user.full_name || user.email} sees`}
-                    aria-expanded={previewUserId === user.id}
-                    className="h-8 w-8"
-                    title="Preview their admin access"
-                  >
-                    <ShieldCheck className="w-4 h-4 text-teal-600" />
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    onClick={() => openEditUser(user)}
-                    aria-label={`Edit ${user.full_name || user.email}`}
-                    className="h-8 w-8"
-                  >
-                    <Edit className="w-4 h-4 text-blue-600" />
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    onClick={() => { if (!deletionInFlight.current && !userUpdateInFlight.current) setDeleteConfirm(user); }}
-                    disabled={deletionSaving || userMutationSaving || hrMutationSaving || isLoading || userDirectoryError || !sessionToken}
-                    className="h-8 w-8"
-                  >
-                    <Trash2 className="w-4 h-4 text-red-600" />
-                  </Button>
-                </div>
-              </div>
-              {previewUserId === user.id && (
-                <div className="border-t border-gray-100 px-3 pb-3 pt-2">
-                  <p className="text-[11px] font-semibold text-gray-500">What {user.full_name || user.email} sees in Admin:</p>
-                  <div className="mt-1 flex flex-wrap gap-1">
-                    {user.role === "admin" ? (
-                      getAccessibleAdminGroups(true, user).flatMap((g) => g.tabs).map((t) => (
-                        <span key={t.value} className="rounded-full border border-teal-200 bg-teal-50 px-2 py-0.5 text-[10px] text-teal-800">{t.label}</span>
-                      ))
-                    ) : (
-                      <span className="text-[11px] text-gray-400">Not an admin — sees no admin tabs.</span>
-                    )}
-                  </div>
-                  <div className="mt-2 border-t border-gray-100 pt-2">
-                    <p className="text-[11px] font-semibold text-gray-500">Active sessions</p>
-                    {sessionsByUser[user.id]?.loading ? (
-                      <p className="mt-1 text-[11px] text-gray-400">Loading…</p>
-                    ) : (sessionsByUser[user.id]?.rows || []).length ? (
-                      <ul className="mt-1 space-y-1">
-                        {sessionsByUser[user.id].rows.map((ses) => (
-                          <li key={ses.id} className="flex items-center justify-between gap-2 text-[10px] text-gray-600">
-                            <span>Signed in {ses.created_at ? new Date(ses.created_at).toLocaleDateString() : "—"} · expires {ses.expires_at ? new Date(ses.expires_at).toLocaleDateString() : "—"}</span>
-                            {ses.revoked ? (
-                              <span className="text-red-500">revoked</span>
-                            ) : (
-                              <Button type="button" variant="ghost" size="sm" onClick={() => revokeSession(user, ses.id)}
-                                className="h-5 px-1.5 text-[10px] text-red-600">Revoke</Button>
-                            )}
-                          </li>
-                        ))}
-                      </ul>
-                    ) : (
-                      <p className="mt-1 text-[11px] text-gray-400">{sessionsByUser[user.id]?.error ? "Could not load sessions." : "No active sessions recorded yet — rows appear after their next sign-in."}</p>
-                    )}
-                  </div>
-                </div>
-              )}
-              </div>
+                user={user}
+                roleBadge={getRoleBadge(user)}
+                accessSummary={user.role === "admin" ? getAdminAccessSummary(user) : ""}
+                selected={selectedUserIds.has(user.id)}
+                onSelect={(checked) => setSelectedUserIds((prev) => {
+                  const next = new Set(prev);
+                  if (checked) next.add(user.id); else next.delete(user.id);
+                  return next;
+                })}
+                previewOpen={previewUserId === user.id}
+                onTogglePreview={() => {
+                  setPreviewUserId((cur) => (cur === user.id ? null : user.id));
+                  if (previewUserId !== user.id && !sessionsByUser[user.id]) loadSessions(user);
+                }}
+                sessions={sessionsByUser[user.id]}
+                onRevokeSession={(sessionId) => revokeSession(user, sessionId)}
+                onAccess={user.role === "admin" ? () => setAccessUser(user) : null}
+                onEdit={() => openEditUser(user)}
+                onRemove={() => { if (!deletionInFlight.current && !userUpdateInFlight.current) setDeleteConfirm(user); }}
+                removeDisabled={deletionSaving || userMutationSaving || hrMutationSaving || isLoading || userDirectoryError || !sessionToken}
+                onFaceEnroll={() => setFaceEnrollUser(user)}
+                onPasswordReset={() => handleSendPasswordReset(user)}
+                resetBusy={sendingPasswordReset === user.id}
+                resetDisabled={passwordResetInFlight.current || isLoading || userDirectoryError}
+                onResendSetup={() => handleResendOnboarding(user)}
+                resendBusy={sendingOnboardingEmail === user.id}
+                resendDisabled={onboardingResendInFlight.current || isLoading || userDirectoryError}
+              />
             ))}
           </div>
         )}
       </div>
+
+      <InviteUserDialog
+        key={sessionToken || "no-session"}
+        open={inviteOpen}
+        onOpenChange={setInviteOpen}
+        sessionToken={sessionToken}
+        disabled={isLoading || userDirectoryError}
+        onInvited={loadUsers}
+      />
 
       {/* Edit User Dialog */}
       <Dialog open={isDialogOpen} onOpenChange={() => {}} onPointerDownOutside={(e) => e.preventDefault()} onInteractOutside={(e) => e.preventDefault()}>
@@ -3053,207 +2349,6 @@ export default function UserManagement() {
             <AlertDialogAction onClick={confirmDiscardHrDraft}
               className="bg-red-700 text-white hover:bg-red-800">
               Discard unsaved changes
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-
-      {/* Account Deletion Impact Review */}
-      <Dialog open={!!deletionImpactRequest} onOpenChange={(open) => { if (!open) closeDeletionImpact(); }}>
-        <DialogContent className="clay-card border-none max-w-3xl max-h-[85vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle>
-              Account Deletion Impact: {deletionImpactRequest?.user_name || deletionImpactRequest?.user_email || "User"}
-            </DialogTitle>
-          </DialogHeader>
-
-          <div className="rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm text-blue-800">
-            Read-only review only. No account, payroll, estimate, work order, assignment, or company record is changed by this scan.
-          </div>
-
-          {deletionImpactLoading ? (
-            <div role="status" aria-label="Account impact scan in progress"
-              className="space-y-3 rounded-xl border border-gray-200 bg-white/60 p-4 text-sm text-gray-600">
-              <div className="flex items-center gap-2 font-medium text-gray-800">
-                <Loader2 className="w-5 h-5 animate-spin text-purple-600" aria-hidden="true" />
-                Reviewing account impact...
-              </div>
-              <p>Checking these read-only areas before showing any findings:</p>
-              <ul aria-label="Impact checks included" className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                {[
-                  "User identity and account match",
-                  "Payroll and timekeeping history",
-                  "Account state and credentials",
-                  "Estimator record ownership",
-                  "Work order, task and calendar references",
-                ].map((category) => (
-                  <li key={category} className="rounded-lg border border-gray-200 bg-white px-3 py-2">
-                    {category}
-                  </li>
-                ))}
-              </ul>
-              <p className="text-xs text-gray-500">
-                The server returns one complete, verified report. Individual completion percentages are unavailable.
-                You can close this scan without changing any records.
-              </p>
-            </div>
-          ) : deletionImpactError ? (
-            <div role="alert" aria-label="Account deletion impact unavailable" className="rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950">
-              <p>{deletionImpactError}</p>
-              {(deletionImpactRetry.inFlight || deletionImpactRetry.retryInMs > 0) && (
-                <p role="status" className="mt-2 text-xs text-amber-900">
-                  {deletionImpactRetry.inFlight
-                    ? "A previous server response is still pending. Retry will be enabled after it finishes and the safety pause ends."
-                    : `Retry available in ${Math.ceil(deletionImpactRetry.retryInMs / 1000)} seconds.`}
-                </p>
-              )}
-              <Button type="button" size="sm" variant="outline"
-                disabled={!sessionToken || deletionRequestsLoading || deletionRequestsError ||
-                  deletionImpactRetry.inFlight || deletionImpactRetry.retryInMs > 0}
-                onClick={() => { void handleLoadDeletionImpact(deletionImpactRequest); }}
-                className="mt-3 min-h-10 border-amber-500 bg-white text-amber-950">
-                Retry impact scan
-              </Button>
-            </div>
-          ) : deletionImpactReport ? (
-            <div className="space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div className="rounded-lg border bg-white/60 p-3">
-                  <div className="text-xs text-gray-500">Authorized account</div>
-                  <div className="font-semibold text-gray-800">
-                    {deletionImpactReport.target?.authorized_email_exists ? "Present" : "Missing / mismatch"}
-                  </div>
-                </div>
-                <div className="rounded-lg border bg-white/60 p-3">
-                  <div className="text-xs text-gray-500">Base44 User identities</div>
-                  <div className="font-semibold text-gray-800">{deletionImpactReport.target?.base44_user_count ?? 0}</div>
-                </div>
-                <div className="rounded-lg border bg-white/60 p-3">
-                  <div className="text-xs text-gray-500">Workflow references</div>
-                  <div className="font-semibold text-gray-800">
-                    {Object.values(deletionImpactReport.assignments || {}).reduce((sum, count) => sum + Number(count || 0), 0)}
-                  </div>
-                </div>
-              </div>
-
-              <div>
-                <h5 className="text-sm font-semibold text-gray-800 mb-2">Safety blockers</h5>
-                {deletionImpactReport.blockers?.length ? (
-                  <div className="space-y-1">
-                    {deletionImpactReport.blockers.map((blocker) => (
-                      <div key={blocker} className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
-                        {blocker}
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <div className="text-sm text-gray-500">No known blockers were found by the current scanner.</div>
-                )}
-              </div>
-
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                <div className="rounded-lg border p-3">
-                  <h5 className="text-sm font-semibold text-gray-800 mb-2">Payroll / historical records — preserve</h5>
-                  <div className="space-y-1 text-sm">
-                    {(deletionImpactReport.history || []).filter((item) => item.count > 0).map((item) => (
-                      <div key={item.entity} className="flex justify-between gap-3">
-                        <span>{formatImpactEntity(item.entity)}</span>
-                        <span className="font-medium">{item.count}</span>
-                      </div>
-                    ))}
-                    {!(deletionImpactReport.history || []).some((item) => item.count > 0) && (
-                      <div className="text-gray-500">None found.</div>
-                    )}
-                  </div>
-                </div>
-
-                <div className="rounded-lg border p-3">
-                  <h5 className="text-sm font-semibold text-gray-800 mb-2">Account state — review for cleanup</h5>
-                  <div className="space-y-1 text-sm">
-                    {(deletionImpactReport.account_state || []).filter((item) => item.count > 0).map((item) => (
-                      <div key={item.entity} className="flex justify-between gap-3">
-                        <span>{formatImpactEntity(item.entity)}</span>
-                        <span className="font-medium">{item.count}</span>
-                      </div>
-                    ))}
-                    {!(deletionImpactReport.account_state || []).some((item) => item.count > 0) && (
-                      <div className="text-gray-500">None found.</div>
-                    )}
-                  </div>
-                </div>
-
-                <div className="rounded-lg border p-3">
-                  <h5 className="text-sm font-semibold text-gray-800 mb-2">Estimator ownership — preserve or transfer</h5>
-                  <div className="space-y-1 text-sm">
-                    {(deletionImpactReport.ownership || []).filter((item) => item.count > 0).map((item) => (
-                      <div key={item.entity} className="flex justify-between gap-3">
-                        <span>{formatImpactEntity(item.entity)}</span>
-                        <span className="font-medium">{item.count}</span>
-                      </div>
-                    ))}
-                    {!(deletionImpactReport.ownership || []).some((item) => item.count > 0) && (
-                      <div className="text-gray-500">None found.</div>
-                    )}
-                  </div>
-                </div>
-
-                <div className="rounded-lg border p-3">
-                  <h5 className="text-sm font-semibold text-gray-800 mb-2">Live assignments / references</h5>
-                  <div className="space-y-1 text-sm">
-                    {Object.entries(deletionImpactReport.assignments || {}).map(([entity, count]) => (
-                      <div key={entity} className="flex justify-between gap-3">
-                        <span>{formatImpactEntity(entity)}</span>
-                        <span className="font-medium">{count}</span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </div>
-
-              <div className="text-xs text-gray-500">
-                This report intentionally separates historical records that should normally remain intact from account-state records that may later be eligible for cleanup. No cleanup is implemented in this phase.
-              </div>
-            </div>
-          ) : null}
-
-          <div className="flex justify-end">
-            <Button type="button" variant="outline" onClick={closeDeletionImpact}>
-              Close
-            </Button>
-          </div>
-        </DialogContent>
-      </Dialog>
-
-      {/* Account Deletion Request Resolution */}
-      <AlertDialog
-        open={!!deletionRequestConfirm}
-        onOpenChange={(open) => {
-          if (!open && !deletionRequestSaving) setDeletionRequestConfirm(null);
-        }}
-      >
-        <AlertDialogContent className="clay-card border-none">
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              {deletionRequestConfirm?.resolution === "cancelled" ? "Cancel deletion request?" : "Mark deletion request reviewed?"}
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              {deletionRequestConfirm?.resolution === "cancelled"
-                ? "This only cancels the pending review request. It does not remove the user's authorized account or delete company data."
-                : "This records that an administrator reviewed the request. It does not remove the user's authorized account or delete company data."}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={deletionRequestSaving}>Back</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={handleResolveDeletionRequest}
-              disabled={deletionRequestSaving || deletionRequestsLoading || deletionRequestsError || !sessionToken}
-              className={deletionRequestConfirm?.resolution === "cancelled" ? "bg-red-600 text-white" : ""}
-            >
-              {deletionRequestSaving
-                ? "Saving..."
-                : deletionRequestConfirm?.resolution === "cancelled"
-                  ? "Cancel Request"
-                  : "Mark Reviewed"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

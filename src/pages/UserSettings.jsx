@@ -28,7 +28,6 @@ import MyAccountPreferences from "@/components/account/MyAccountPreferences";
 import UserCalendarSettingsPanel from "@/components/calendar/UserCalendarSettingsPanel";
 import TimeClockLoginDialog from "@/components/timeclock/TimeClockLoginDialog";
 import UserHRDataForm from "@/components/user/UserHRDataForm";
-import DeleteAccountSection from "@/components/user/DeleteAccountSection";
 import { updateOwnHrData, updateOwnUsername } from "@/components/user/ownProfilePersistence";
 import { loadAllEntityRows } from "@/lib/loadAllEntityRows";
 import { staffEntities } from "@/components/staff/staffEntities";
@@ -423,8 +422,6 @@ export default function UserSettings() {
           </p>
         </div>
 
-        {/* Delete Account */}
-        <DeleteAccountSection userData={userData} sessionToken={sessionToken} />
       </div>
     </div>
     </PullToRefresh>
