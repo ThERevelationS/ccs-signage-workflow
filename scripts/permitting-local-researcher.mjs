@@ -661,7 +661,7 @@ async function altSiteResearch(row, profile, profiles, wanted, proofTarget = nul
 // fetched official-domain pages to the ai-extractor queue: the model hunts
 // verbatim proof sentences the regex pass missed. One pending unit per
 // locality; unchanged page sets aren't re-sent.
-const AI_FEED_REASONS = new Set(['no_quote', 'no_role_match', 'no_research', 'wrong_jurisdiction_source', 'exists_unproven', 'provider_resolution', 'judge_unclear', 'needs_recheck', 'review_recycle']);
+const AI_FEED_REASONS = new Set(['no_quote', 'no_role_match', 'no_research', 'wrong_jurisdiction_source', 'exists_unproven', 'provider_resolution', 'judge_unclear', 'needs_recheck', 'review_recycle', 'zoning_authority_proof']);
 const SENT_DIR = '.audit-work/extract-sent';
 const pageHash = (p) => { const s = `${p.url}|${(p.text || '').length}`; let h = 0; for (let i = 0; i < s.length; i++) h = ((h * 31) + s.charCodeAt(i)) | 0; return h; };
 function feedExtractUnit(t, pages, profile, state, outcome = null) {
