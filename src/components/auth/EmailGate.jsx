@@ -91,6 +91,10 @@ export function AuthProvider({ children }) {
   const [currentUser, setCurrentUserState] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
   const [staffLinkError, setStaffLinkError] = useState("");
+  // True once the platform sign-in is known to have no staff invitation
+  // (not linked, deactivated, or expired). The app is invite-only: this state
+  // closes the app instead of offering guest browsing.
+  const [inviteBlocked, setInviteBlocked] = useState(false);
 
   const setCurrentUser = useCallback((user) => {
     lastSessionUser = user || null;
@@ -108,11 +112,16 @@ export function AuthProvider({ children }) {
         localStorage.setItem(TOKEN_KEY, data.token);
         setCurrentUser(data.user);
         setStaffLinkError("");
+        setInviteBlocked(false);
         return true;
       }
+      if (data?.not_linked === true) setInviteBlocked(true);
       setStaffLinkError(data?.error || "");
       return false;
     } catch (error) {
+      // 403 means the platform identity resolved but has no usable staff
+      // invitation (not linked / deactivated / expired) — never a guest.
+      if (Number(error?.response?.status ?? error?.status) === 403) setInviteBlocked(true);
       setStaffLinkError(error?.response?.data?.error || "Your sign-in is not linked to a staff account yet.");
       return false;
     }
@@ -210,6 +219,8 @@ export function AuthProvider({ children }) {
     localStorage.removeItem(TOKEN_KEY);
     clearAdminSettingsAuthorization();
     setCurrentUser(null);
+    setInviteBlocked(false);
+    setStaffLinkError("");
     // The platform login is the app's sign-in, so end that session too. It
     // redirects to the login page; no second sign-in form is ever shown.
     base44.auth.logout();
@@ -243,6 +254,7 @@ export function AuthProvider({ children }) {
     logout,
     getUserFirstName,
     staffLinkError,
+    inviteBlocked,
     showLoginDialog,
     requireLogin,
   };

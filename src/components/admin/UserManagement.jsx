@@ -1848,7 +1848,7 @@ export default function UserManagement() {
           </div>
           <div>
             <h4 className="font-medium text-gray-800">Add New User</h4>
-            <p className="text-sm text-gray-500">Add a new team member to the system</p>
+            <p className="text-sm text-gray-500">Invitation email only — they can't open the app until they accept</p>
           </div>
         </div>
 
