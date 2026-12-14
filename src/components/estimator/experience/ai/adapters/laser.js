@@ -23,8 +23,9 @@ export function prepareLaserDraft(draft) {
     const label = `Panel group ${index + 1}`;
     const ask = (field) => issues.push(`${label}: ${laserQuestionMap[field]}`);
     const before = issues.length;
-    const length = laserStrictNumber(row?.length);
-    const width = laserStrictNumber(row?.width);
+    // The planner model may emit length_inches/width_inches; both spellings validate the same way.
+    const length = laserStrictNumber(row?.length ?? row?.length_inches);
+    const width = laserStrictNumber(row?.width ?? row?.width_inches);
     const quantity = laserStrictNumber(row?.quantity);
     const material = typeof row?.material_type === "string"
       ? materials.find((name) => name.toLowerCase() === row.material_type.trim().toLowerCase()) : null;
