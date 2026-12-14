@@ -8,7 +8,7 @@ import { Loader2 } from "lucide-react";
 import AiPanel from "../experience/ai/AiPanel";
 import ProposalPreview from "../experience/ai/ProposalPreview";
 import { hasFoundationGeometry, selectFoundationProposal } from "./foundationProposalSelection";
-import { validateFoundationProposal, stripCertification } from "./foundationModuleProposal";
+import { normalizeProposalDimension, validateFoundationProposal, stripCertification } from "./foundationModuleProposal";
 import { estimatorAiErrorMessage, invokeEstimatorAiAction } from "../aiGatewayClient";
 
 const ITEM_TYPES = ["spread_foot", "drilled_pier", "continuous", "pillar"];
@@ -144,8 +144,9 @@ export default function FoundationAiIntake({ project, catalog, onApply, disabled
       setProposal({
         items: (parsed.items || []).filter(i => i && typeof i === "object").map(i => ({
           foundation_type: ITEM_TYPES.includes(i.foundation_type) ? i.foundation_type : "spread_foot",
-          quantity: i.quantity ?? "", length_inches: i.length_inches ?? "", width_inches: i.width_inches ?? "",
-          diameter: i.diameter ?? "", depth_inches: i.depth_inches ?? "",
+          quantity: i.quantity ?? "", length_inches: normalizeProposalDimension(i.length_inches),
+          width_inches: normalizeProposalDimension(i.width_inches),
+          diameter: normalizeProposalDimension(i.diameter), depth_inches: normalizeProposalDimension(i.depth_inches),
           // O-088 -- a locked item carries locked:true through the revision so
           // the LLM preserves its position/dimensions.
           locked: i.locked === true ? true : undefined,
