@@ -12,6 +12,7 @@ assert.equal(builderCostBreakdown(0, [{ amount: null }]), null);
 assert.ok(builderCostBreakdown(0, [{ amount: 0 }]));
 const result = await explainEstimateNumber(async (prompt, schema, files, web) => {
   assert.match(prompt, /machine, labor/);
+  assert.doesNotMatch(prompt, /custom items|channel letters/i);
   assert.doesNotMatch(prompt, /30\.19|private/);
   assert.deepEqual(files, []);
   assert.equal(web, false);
@@ -25,8 +26,14 @@ const channelCategories = ["letters", "labor", "materials", "supplies", "equipme
 await explainEstimateNumber(async (prompt) => {
   assert.match(prompt, /crew pricing replaces flat-rate install labor/);
   assert.match(prompt, /never say a category is present on this job/);
+  assert.doesNotMatch(prompt, /custom items/i);
   return { explanation: "The builder uses the crew cost when crew pricing replaces flat-rate labor." };
 }, "channel_letters", { categories: channelCategories });
+await explainEstimateNumber(async (prompt) => {
+  assert.match(prompt, /line cost means an already extended cost/);
+  assert.doesNotMatch(prompt, /channel letters/i);
+  return { explanation: "The builder adds each extended line cost." };
+}, "custom_items", { categories: ["line_cost"] });
 await assert.rejects(explainEstimateNumber(() => assert.fail("Must not call AI"), "channel_letters", {
   categories: [...channelCategories.slice(0, -1), "labor"],
 }), { status: 400 });
