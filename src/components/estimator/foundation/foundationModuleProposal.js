@@ -8,6 +8,12 @@ import { estimatorModuleKey } from "../estimatorModuleKeys.js";
 const ITEM_TYPES = ["spread_foot", "drilled_pier", "continuous", "pillar"];
 const DIMENSION_KEYS = ["length_inches", "width_inches", "diameter", "depth_inches"];
 
+// The model may send 0 for a dimension that does not apply (diameter on a
+// square footing). Zero is treated as unknown; negative or non-numeric values
+// are kept so validation still rejects them.
+export const normalizeProposalDimension = (value) =>
+  value == null || value === 0 || value === "0" ? "" : value;
+
 export function validateFoundationProposal(proposal) {
   const issues = [];
   const issue = (field, code, message) => issues.push({ field, code, message });
