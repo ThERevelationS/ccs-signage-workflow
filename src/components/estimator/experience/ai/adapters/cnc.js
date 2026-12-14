@@ -23,8 +23,10 @@ export function prepareCncDraft(draft) {
     const label = `Panel group ${index + 1}`;
     const ask = (field) => issues.push(`${label}: ${cncQuestionMap[field]}`);
     const before = issues.length;
-    const length = cncStrictNumber(row?.length);
-    const width = cncStrictNumber(row?.width);
+    // The planner model may emit length_inches/width_inches (the foundation and vinyl
+    // convention); both spellings are accepted and validated the same way.
+    const length = cncStrictNumber(row?.length ?? row?.length_inches);
+    const width = cncStrictNumber(row?.width ?? row?.width_inches);
     const quantity = cncStrictNumber(row?.quantity);
     const material = typeof row?.material_type === "string"
       ? materials.find((name) => name.toLowerCase() === row.material_type.trim().toLowerCase()) : null;
