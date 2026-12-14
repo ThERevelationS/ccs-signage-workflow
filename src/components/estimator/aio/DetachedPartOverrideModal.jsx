@@ -4,6 +4,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { money } from "@/components/estimator/aioPricing";
 import { typeEditFields } from "@/components/estimator/parts/partCatalog";
 import PriceEvidencePanel from "@/components/estimator/experience/ai/PriceEvidencePanel";
+import SavedPriceEvidence from "@/components/estimator/experience/ai/SavedPriceEvidence";
 import { normalizePartPriceEvidence } from "@/components/estimator/experience/ai/priceEvidencePreview";
 
 const displayValue = (value) => {
@@ -20,7 +21,8 @@ const inputValue = (field) => {
   return field.value ?? "";
 };
 
-export default function DetachedPartOverrideModal({ open, part, onClose, onSave, mode = "detached" }) {
+export default function DetachedPartOverrideModal({ open, part, onClose, onSave, mode = "detached", expectedEstimateUpdatedAt = "", readOnly = false }) {
+  const [baseline, setBaseline] = useState(null);
   const [form, setForm] = useState({});
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -28,6 +30,7 @@ export default function DetachedPartOverrideModal({ open, part, onClose, onSave,
 
   useEffect(() => {
     if (!open || !part) return;
+    setBaseline({ id: part.id, version: part.updated_date || "", estimateVersion: expectedEstimateUpdatedAt, mode });
     setForm({
       part_name: part.part_name || "Part",
       client_label: part.client_label || "",
@@ -53,6 +56,10 @@ export default function DetachedPartOverrideModal({ open, part, onClose, onSave,
   );
   const extended = Number(form.quantity || 0) * Number(form.frozen_unit_cost || 0);
   const isManual = mode === "manual";
+  // A refresh must not silently rebase an open manual draft onto newer records.
+  const stale = baseline && (baseline.id !== part?.id || baseline.mode !== mode ||
+    (isManual && (baseline.version !== (part?.updated_date || "") || baseline.estimateVersion !== expectedEstimateUpdatedAt)));
+  const blocked = readOnly || stale || !baseline;
   const overrideCount = Object.keys(form.detail_overrides || {}).length;
 
   const setDetail = (field, rawValue, kind) => {
@@ -82,7 +89,7 @@ export default function DetachedPartOverrideModal({ open, part, onClose, onSave,
 
   const submit = async (event) => {
     event.preventDefault();
-    if (saveRef.current) return;
+    if (saveRef.current || blocked) return;
     saveRef.current = true;
     setSaving(true);
     setError("");
@@ -134,7 +141,7 @@ export default function DetachedPartOverrideModal({ open, part, onClose, onSave,
             </div>
           </section>
 
-          {open && isManual && part && <PriceEvidencePanel
+          {open && isManual && part && !blocked && <PriceEvidencePanel
             key={JSON.stringify([part.id, form.part_name, form.unit, form.detail_overrides])}
             description={form.part_name} partUnit={form.unit} estimateId={part.estimate_id} disabled={saving}
             priceStaged={!!form.price_evidence?.length}
@@ -148,15 +155,7 @@ export default function DetachedPartOverrideModal({ open, part, onClose, onSave,
               }
             }}
           />}
-          {isManual && !!part?.price_evidence?.length && <details className="rounded border p-3 text-xs">
-            <summary className="cursor-pointer font-semibold">Evidence for last saved price</summary>
-            <ul className="mt-2 space-y-2">
-              {part.price_evidence.map((row, index) => <li key={index}>
-                <blockquote>{row.quoted_text}</blockquote>
-                <p>Checked {row.checked_at?.slice(0, 10)}</p>
-              </li>)}
-            </ul>
-          </details>}
+          {isManual && !stale && <SavedPriceEvidence rows={part?.price_evidence} title="Evidence for last saved price" />}
 
           {detailFields.length > 0 && (
             <section className="rounded border border-amber-200 bg-amber-50/30 p-4">
@@ -215,10 +214,13 @@ export default function DetachedPartOverrideModal({ open, part, onClose, onSave,
               ? "This is an explicit Product Part edit. Frozen cost changes are audited immediately; type-specific overrides remain estimate-only; future Master Inventory pricing remains separate until Update Price is accepted."
               : "Saving this override changes the Product frozen total only by this Part's cost difference. It does not update or recalculate the Builder. Type-specific overrides remain estimate-only until the Part is reattached."}
           </div>
+          {!saving && (readOnly || stale) && <p role="alert" className="text-xs text-amber-900">
+            {readOnly ? "This estimate is now read-only." : "The Part or estimate changed. Close and reopen this editor to review the latest values."}
+          </p>}
           {error && <div role="alert" className="rounded border border-red-200 bg-red-50 px-3 py-2 text-[11px] text-red-700">{error}</div>}
           <div className="flex justify-end gap-2 sticky bottom-0 bg-white pt-2 border-t border-gray-100">
             <button type="button" disabled={saving} onClick={onClose} className="h-[32px] px-4 rounded border border-gray-300 bg-white text-[12px] font-semibold text-gray-700">Cancel</button>
-            <button type="submit" disabled={saving || !String(form.part_name || "").trim()} className="h-[32px] px-4 rounded border border-amber-400 bg-amber-200 text-[12px] font-bold text-gray-900 hover:bg-amber-300 disabled:opacity-50">{saving ? "Saving…" : isManual ? "Save Part" : "Save Detached Override"}</button>
+            <button type="submit" disabled={blocked || saving || !String(form.part_name || "").trim()} className="h-[32px] px-4 rounded border border-amber-400 bg-amber-200 text-[12px] font-bold text-gray-900 hover:bg-amber-300 disabled:opacity-50">{saving ? "Saving…" : isManual ? "Save Part" : "Save Detached Override"}</button>
           </div>
         </form>
       </DialogContent>
