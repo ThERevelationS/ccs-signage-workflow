@@ -400,7 +400,11 @@ export async function updateManualProductPart(partId, changes = {}, { expectedEs
     : basisChanged && part.price_evidence?.length ? [] : undefined;
   const usedEvidencePrice = !!priceEvidence?.length;
   const lockCost = usedEvidencePrice || costWasManuallyChanged;
-  const liveDelta = usedEvidencePrice ? extended - num(part.current_extended_cost, previousExtended) : delta;
+  // A catalog refresh can leave the live price different from the frozen one.
+  const currentUnit = lockCost ? unitCost : num(part.current_unit_cost ?? unitCost, unitCost);
+  const currentExtended = currentUnit * quantity;
+  const liveDelta = currentExtended - num(part.current_extended_cost ?? previousExtended, previousExtended);
+  const partDelta = currentExtended - extended;
   const partPatch = {
     part_name: nextName,
     client_label: changes.client_label !== undefined ? String(changes.client_label || "") : part.client_label,
@@ -409,8 +413,10 @@ export async function updateManualProductPart(partId, changes = {}, { expectedEs
     frozen_unit_cost: unitCost,
     ...(priceEvidence !== undefined ? { price_evidence: priceEvidence } : {}),
     frozen_extended_cost: extended,
-    current_unit_cost: lockCost ? unitCost : num(part.current_unit_cost, unitCost),
-    current_extended_cost: lockCost ? extended : num(part.current_unit_cost, unitCost) * quantity,
+    current_unit_cost: currentUnit,
+    current_extended_cost: currentExtended,
+    price_delta: partDelta,
+    price_delta_percent: extended ? (partDelta / extended) * 100 : 0,
     manual_cost_override: part.manual_cost_override || lockCost,
     manual_cost: (part.manual_cost_override || lockCost) ? extended : undefined,
     manual_cost_override_reason: changes.manual_cost_override_reason !== undefined ? String(changes.manual_cost_override_reason || "") : String(part.manual_cost_override_reason || ""),
@@ -564,7 +570,8 @@ export async function switchManualProductPart(partId, catalogItem, { expectedEst
   const previousCustomerPrice = num(builder.frozen_customer_price, previousTotal);
   const nextTotal = previousTotal + delta;
   const nextCustomerPrice = previousCustomerPrice + delta;
-  const currentTotal = num(builder.current_recalculated_cost, previousTotal) + delta;
+  const liveDelta = nextExtended - num(part.current_extended_cost ?? previousExtended, previousExtended);
+  const currentTotal = num(builder.current_recalculated_cost, previousTotal) + liveDelta;
   const priceState = Math.abs(currentTotal - nextTotal) > 0.005 ? "changed" : "current";
   const builderPatch = {
     frozen_cost: nextTotal,
@@ -581,7 +588,7 @@ export async function switchManualProductPart(partId, catalogItem, { expectedEst
     total_snapshot: nextTotal,
     live_total_snapshot: currentTotal,
     customer_price_snapshot: nextCustomerPrice,
-    live_customer_price_snapshot: liveCustomerUnitPrice(line) + delta,
+    live_customer_price_snapshot: liveCustomerUnitPrice(line) + liveDelta,
     price_state: priceState,
     last_price_update_at: timestamp,
     last_price_check_at: timestamp,
