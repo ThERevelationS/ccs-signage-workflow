@@ -187,14 +187,17 @@ if (process.argv.includes("--browser")) {
       import Modal from "./src/components/estimator/aio/DetachedPartOverrideModal.jsx";
       import Picker from "./src/components/estimator/parts/MasterPartPickerModal.jsx";
       window.calls = [];
-      createRoot(document.querySelector("#root")).render(location.pathname === "/one-off"
+      const root = createRoot(document.querySelector("#root"));
+      window.renderFixture = (props = {}) => root.render(location.pathname === "/one-off"
         ? <Picker open onAddOneOff={async (draft) => window.calls.push({ name: "one-off", payload: draft })} />
         : <Modal open mode="manual"
-        part={JSON.parse(localStorage.getItem("savedPart")) || { id: "fixture", part_name: "Bracket", quantity: 2, unit: "each", frozen_unit_cost: 9 }}
+        part={window.loadedPart}
+        {...props}
         onSave={async (changes) => {
           window.calls.push({ name: "save", payload: changes });
-          localStorage.setItem("savedPart", JSON.stringify({ id: "fixture", ...changes }));
+          await window.saveFixture(changes);
         }} />);
+      window.loadFixture().then(part => { window.loadedPart = part; window.renderFixture(); });
     ` },
     bundle: true, write: false, jsx: "automatic", alias: { "@": path.resolve("src") },
     plugins: [{
@@ -236,6 +239,19 @@ if (process.argv.includes("--browser")) {
   try {
     browser = await chromium.launch({ executablePath: process.env.JOB_INTAKE_CHROMIUM });
     const page = await browser.newPage({ viewport: { width: 390, height: 720 } });
+    // Cross the browser boundary into the real mutation service. Only entity
+    // storage, the mutation coordinator and external calls are fixtures.
+    part = { id: "part", builder_product_id: "builder", builder_sync_state: "manual",
+      part_name: "Bracket", quantity: 2, unit: "each", frozen_unit_cost: 9,
+      frozen_extended_cost: 18, current_unit_cost: 10, current_extended_cost: 20, updated_date: "v1" };
+    let writes = 0;
+    await page.exposeFunction("loadFixture", () => part);
+    await page.exposeFunction("saveFixture", async changes => {
+      await updateManualProductPart(part.id, changes, { expectedPartUpdatedAt: part.updated_date });
+      Object.assign(builder, plan.builder_patch);
+      Object.assign(line, plan.line_patch);
+      part.updated_date = `v${++writes + 1}`;
+    });
     const origin = `http://127.0.0.1:${server.address().port}`;
     await page.route("**/*", (route) => route.request().url().startsWith(`${origin}/`) ? route.continue() : route.abort());
     await page.goto(origin);
@@ -254,6 +270,7 @@ if (process.argv.includes("--browser")) {
     assert.equal(await cost.inputValue(), "9");
     await page.getByRole("button", { name: "Use this price" }).click();
     assert.equal(await cost.inputValue(), "12.01");
+    assert.equal(writes, 0);
     assert.equal(await page.evaluate(() => window.calls.length), 2);
     await page.getByLabel("Compare prices per").selectOption("pack");
     await page.getByText("No price suggested", { exact: false }).waitFor();
@@ -266,18 +283,53 @@ if (process.argv.includes("--browser")) {
     assert.equal(saved.frozen_unit_cost, 12.01);
     assert.deepEqual(saved.price_evidence.map(({ unit_cost_cents }) => unit_cost_cents), [1000, 1401]);
     assert.deepEqual(saved.price_evidence, evidence);
+    await page.waitForFunction(async () => (await window.loadFixture()).updated_date === "v2");
+    assert.equal(writes, 1);
+    assert.deepEqual(part.price_evidence, evidence);
     await page.reload();
     await page.getByText("Evidence for last saved price").click();
     assert.equal(await cost.inputValue(), "12.01");
     assert.deepEqual(await page.locator("blockquote:visible").allTextContents(), [inventory.quoted_text, vendor.quoted_text]);
+    await page.getByText("Inventory / fixture", { exact: true }).waitFor();
+    assert.equal(await page.getByRole("link", { name: "Open inventory category" }).getAttribute("href"), inventory.url);
+    assert.equal(await page.getByRole("link", { name: "vendor.example.test" }).getAttribute("href"), vendor.url);
     assert.deepEqual(await page.evaluate(() => window.calls), []);
     const quantity = page.getByLabel("QUANTITY", { exact: true });
     await quantity.fill("0");
     await page.getByRole("button", { name: "Save Part" }).click();
-    assert.equal(await page.evaluate(() => window.calls[0].payload.quantity), 0);
+    await page.waitForFunction(async () => (await window.loadFixture()).quantity === 0);
+    assert.equal(writes, 2);
+    assert.equal(builder.current_recalculated_cost, 0);
+    assert.equal(line.live_customer_price_snapshot, 0);
+    assert.deepEqual(part.price_evidence, evidence);
     await page.reload();
     await page.getByText("$0.00", { exact: true }).waitFor({ timeout: 3000 });
     assert.equal(await quantity.inputValue(), "0");
+    for (const change of ["part", "estimate", "readOnly"]) {
+      await cost.fill("17");
+      await page.evaluate(kind => {
+        const part = { ...window.loadedPart };
+        if (kind === "part") part.updated_date = "newer";
+        window.renderFixture({ part, readOnly: kind === "readOnly", expectedEstimateUpdatedAt: kind === "estimate" ? "newer" : "" });
+      }, change);
+      await page.getByRole("alert").waitFor({ timeout: 3000 });
+      assert.equal(await cost.inputValue(), "17");
+      assert.ok(await page.getByRole("button", { name: "Save Part" }).isDisabled());
+      await page.locator("form").evaluate(form => form.requestSubmit());
+      assert.deepEqual(await page.evaluate(() => window.calls), []);
+      assert.equal(writes, 2);
+      await page.reload();
+      await page.getByText("Evidence for last saved price").waitFor();
+      assert.equal(await cost.inputValue(), "12.01");
+    }
+    await cost.fill("17");
+    await page.getByRole("button", { name: "Save Part" }).click();
+    await page.waitForFunction(async () => (await window.loadFixture()).frozen_unit_cost === 17);
+    assert.deepEqual(part.price_evidence, []);
+    await page.reload();
+    await page.getByText("Check price evidence").waitFor();
+    assert.equal(await cost.inputValue(), "17");
+    assert.equal(await page.getByText("Evidence for last saved price").count(), 0);
     await page.goto(`${origin}/one-off`);
     await page.getByRole("button", { name: /Create a one-off part/ }).click();
     await page.getByLabel("Part name").fill("Custom bracket");
