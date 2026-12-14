@@ -14,6 +14,7 @@ import { useBuilderBridge } from "@/components/estimator/experience/builderBridg
 import { builderCostBreakdown } from "@/components/estimator/experience/builderCostBreakdown";
 import JobDraftReview from "@/components/estimator/experience/ai/JobDraftReview";
 import PriceEvidencePanel from "@/components/estimator/experience/ai/PriceEvidencePanel";
+import SavedPriceEvidence from "@/components/estimator/experience/ai/SavedPriceEvidence";
 import { stageCustomItemPrice } from "@/components/estimator/customItems/customItemsPriceEvidence";
 import { canApplyCustomItemsDraft, CUSTOM_ITEM_TYPES, hasUnpricedCustomItems } from "@/components/estimator/experience/ai/adapters/customItems";
 
@@ -200,11 +201,7 @@ function CustomItemsEstimator({ embedded = false, embeddedProjectId, embeddedEst
                       setSaveError(err.message);
                     }
                   }} />
-                {item.price_evidence?.length > 0 && <details className="mt-1 text-xs">
-                  <summary className="cursor-pointer">Evidence for this line cost ({item.price_evidence.length})</summary>
-                  <ul className="mt-1 space-y-1">{item.price_evidence.map((row, index) =>
-                    <li key={index}>{row.quoted_text} (checked {row.checked_at?.slice(0, 10)})</li>)}</ul>
-                </details>}
+                <SavedPriceEvidence rows={item.price_evidence} title={`Evidence for this line cost (${item.price_evidence?.length || 0})`} />
               </div>
             </div>
           ))}
