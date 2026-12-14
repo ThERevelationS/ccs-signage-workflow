@@ -173,6 +173,30 @@ test("CNC ignores fabricated fabrication settings and holds pricing until a cut 
     .issues.some(({ code }) => code === "cnc_cut_speed_unavailable"));
 });
 
+test("Planner length_inches/width_inches shape validates for CNC, Laser and Painting", () => {
+  // Live job_plan output uses the foundation/vinyl inches-suffixed convention —
+  // reproduced from production drafts 2026-12-14. Both spellings must validate.
+  const inchesCnc = { ...cncPanel, length: undefined, width: undefined, length_inches: 24, width_inches: 12 };
+  delete inchesCnc.length; delete inchesCnc.width;
+  const cncResult = prepareCncDraft({ items: [inchesCnc] });
+  assert.deepEqual(cncResult.issues, []);
+  assert.equal(cncResult.edit.items[0].length, 24);
+  assert.equal(cncResult.edit.items[0].width, 12);
+  const inchesLaser = { item_type: "panel", perimeter_only: true, length_inches: 8, width_inches: 5,
+    quantity: 3, material_type: "acrylic", material_thickness: "1/8" };
+  const laserResult = prepareLaserDraft({ items: [inchesLaser] });
+  assert.deepEqual(laserResult.issues, []);
+  assert.equal(laserResult.edit.items[0].length, 8);
+  const inchesPaint = { ...panel, length: undefined, width: undefined, length_inches: 48, width_inches: 24 };
+  delete inchesPaint.length; delete inchesPaint.width;
+  const paintResult = preparePaintingDraft({ items: [inchesPaint] });
+  assert.deepEqual(paintResult.issues, []);
+  assert.equal(paintResult.edit.items[0].length, 48);
+  // A bad value in either spelling still fails validation.
+  assert.equal(prepareCncDraft({ items: [{ ...inchesCnc, width_inches: 0 }] }).edit, null);
+  assert.equal(prepareLaserDraft({ items: [{ ...inchesLaser, length_inches: "abc" }] }).edit, null);
+});
+
 test("CNC requires confirmed perimeter cuts and only applies to the empty draft", () => {
   for (const patch of [{ perimeter_only: undefined }, { item_type: "lettering" }, { width: 0 },
     { quantity: 2.5 }, { material_type: "unknown" }, { material_thickness: "0.73" }]) {
