@@ -280,8 +280,12 @@ async function partOrigin(entities, partId, requestedEstimateId, approvedInvento
     throw bad("The Part is not on the supplied estimate.", 409);
   }
   const estimate = await get(entities.AllInOneEstimate, product.estimate_id);
-  if (!estimate.line_items?.some((line) => line.builder_product_id === product.id)) {
+  const lines = estimate.line_items?.filter((line) => line.builder_product_id === product.id);
+  if (!lines?.length) {
     throw bad("The Part is no longer on an estimate product.", 409);
+  }
+  if (lines.some(line => String(line.price_acceptance_pending?.key || "").trim())) {
+    throw bad("Finish the pending Product save before using this Part for inventory.", 409);
   }
   return { part, estimateId: estimate.id };
 }
