@@ -376,7 +376,11 @@ export async function updateManualProductPart(partId, changes = {}, { expectedEs
       throw new Error("Another Builder mutation is still being recovered for this Product. Resume that operation before editing this Part.");
     }
     await resumeStoredManualPartMutation(context);
-    return staffEntities.BuilderPart.get(part.id);
+    const recovered = await staffEntities.BuilderPart.get(part.id);
+    if (!manualPartChangesAlreadyApplied(recovered, changes)) {
+      throw new Error("A prior Part edit was recovered, but this draft was not saved. Reload the Product and review the Part before saving again.");
+    }
+    return recovered;
   }
   if (manualPartChangesAlreadyApplied(part, changes)) return part;
   assertLoadedPartVersion(part, expectedPartUpdatedAt);
@@ -514,7 +518,12 @@ export async function switchManualProductPart(partId, catalogItem, { expectedEst
       throw new Error("Another Builder mutation is still being recovered for this Product. Resume that operation before switching this Part.");
     }
     await resumeStoredManualPartMutation(context);
-    return staffEntities.BuilderPart.get(part.id);
+    const recovered = await staffEntities.BuilderPart.get(part.id);
+    if (!recovered || recovered.inventory_entity !== catalogItem.entity ||
+      recovered.inventory_item_id !== catalogItem.inventoryId || recovered.manual_cost_override === true) {
+      throw new Error("A prior Part switch was recovered, but this selection was not applied. Reload the Product and review the Part before switching again.");
+    }
+    return recovered;
   }
   const targetInventoryMatches =
     String(part.inventory_entity || "") === String(catalogItem.entity || "") &&
