@@ -22,8 +22,9 @@ export function preparePaintingDraft(draft) {
     const label = `Panel group ${index + 1}`;
     const ask = (field) => issues.push(`${label}: ${paintingQuestionMap[field]}`);
     const before = issues.length;
-    const length = paintStrictNumber(row?.length);
-    const width = paintStrictNumber(row?.width);
+    // The planner model may emit length_inches/width_inches; both spellings validate the same way.
+    const length = paintStrictNumber(row?.length ?? row?.length_inches);
+    const width = paintStrictNumber(row?.width ?? row?.width_inches);
     const quantity = paintStrictNumber(row?.quantity);
     const thickness = typeof row?.thickness === "string" ? row.thickness.trim() : "";
     const sides = row?.paint_sides;
