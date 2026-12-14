@@ -31,7 +31,7 @@ export default function DetachedPartOverrideModal({ open, part, onClose, onSave,
     setForm({
       part_name: part.part_name || "Part",
       client_label: part.client_label || "",
-      quantity: Number(part.quantity || 1),
+      quantity: Number(part.quantity ?? 1),
       unit: part.unit || "",
       frozen_unit_cost: Number(part.frozen_unit_cost || 0),
       manual_cost_override_reason: part.manual_cost_override_reason || "",
