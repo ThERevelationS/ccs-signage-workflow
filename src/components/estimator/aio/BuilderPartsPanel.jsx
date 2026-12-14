@@ -250,6 +250,8 @@ function PartRow({ part, index, selectionMode = false, selected = false, onSelec
       />
       <DetachedPartOverrideModal
         open={overrideOpen}
+        expectedEstimateUpdatedAt={expectedEstimateUpdatedAt}
+        readOnly={readOnly}
         part={part}
         mode={isDirectlyEditable ? "manual" : "detached"}
         onClose={() => setOverrideOpen(false)}
