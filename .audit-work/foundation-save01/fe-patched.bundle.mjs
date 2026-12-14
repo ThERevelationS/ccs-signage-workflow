@@ -7964,13 +7964,14 @@ function JobDraftFields({ rows }) {
     ] }, field.label)) })
   ] }, label)) });
 }
-function JobDraftReview({ draft, disabled, onApply }) {
+function JobDraftReview({ draft, disabled, onApply, disabledMessage = "Turn off Auto-save and resolve any pending builder work before applying." }) {
   const applied = useRef2(false);
   const [status, setStatus] = useState3("");
   return /* @__PURE__ */ jsxs2("section", { "aria-label": "Job intake draft", className: "space-y-2 rounded-md border border-teal-200 bg-teal-50 p-3 text-sm", children: [
     /* @__PURE__ */ jsx2("h3", { className: "font-semibold", children: "Review the job intake draft" }),
     /* @__PURE__ */ jsx2("p", { className: "text-xs text-slate-700", children: "Check the proposed measurements before applying. This is not engineering approval." }),
     /* @__PURE__ */ jsx2(JobDraftFields, { rows: draft.preview }),
+    !!draft.warnings?.length && /* @__PURE__ */ jsx2("ul", { className: "list-disc space-y-1 pl-5 text-xs text-slate-700", children: draft.warnings.map((warning) => /* @__PURE__ */ jsx2("li", { children: warning }, warning)) }),
     /* @__PURE__ */ jsx2(
       "button",
       {
@@ -7989,7 +7990,7 @@ function JobDraftReview({ draft, disabled, onApply }) {
         children: "Apply as unsaved edits"
       }
     ),
-    disabled && !applied.current && /* @__PURE__ */ jsx2("p", { className: "text-xs", children: "Turn off Auto-save and resolve any pending builder work before applying." }),
+    disabled && !applied.current && /* @__PURE__ */ jsx2("p", { className: "text-xs", children: disabledMessage }),
     status && /* @__PURE__ */ jsx2("p", { role: "status", children: status })
   ] });
 }
@@ -10796,14 +10797,16 @@ var BuilderBridgeContext = createContext(null);
 var activeBridgeSave = null;
 function useBuilderBridge(spec) {
   const ctx = useContext(BuilderBridgeContext);
+  const register = ctx?.register;
   const fns = useRef3({ save: null, done: null, back: null, menu: [] });
   fns.current.save = spec?.save || null;
   fns.current.done = spec?.done || null;
   fns.current.back = spec?.back || null;
   fns.current.menu = spec?.menu || [];
   const menuKey = (spec?.menu || []).map((m) => `${m.id}|${m.label}|${m.proOnly ? 1 : 0}|${m.danger ? 1 : 0}`).join(";");
+  const breakdownKey = JSON.stringify(spec?.costBreakdown ?? null);
   useEffect(() => {
-    if (!ctx) return void 0;
+    if (!register) return void 0;
     const menu = (spec?.menu || []).map((m) => ({
       id: m.id,
       label: m.label,
@@ -10811,7 +10814,7 @@ function useBuilderBridge(spec) {
       danger: !!m.danger,
       onSelect: () => fns.current.menu.find((x) => x.id === m.id)?.onSelect?.()
     }));
-    ctx.register.set({
+    register.set({
       save: () => fns.current.save?.(),
       done: fns.current.done ? () => fns.current.done?.() : null,
       back: fns.current.back ? () => fns.current.back?.() : null,
@@ -10819,6 +10822,7 @@ function useBuilderBridge(spec) {
       saveError: spec?.saveError || "",
       total: spec?.total ?? null,
       totalLabel: spec?.totalLabel || "Builder cost",
+      costBreakdown: JSON.parse(breakdownKey),
       issueCount: spec?.issueCount || 0,
       lastSavedAt: spec?.lastSavedAt || "",
       menu
@@ -10827,10 +10831,17 @@ function useBuilderBridge(spec) {
     activeBridgeSave = bridgeSave;
     return () => {
       if (activeBridgeSave === bridgeSave) activeBridgeSave = null;
-      ctx.register.clear();
+      register.clear();
     };
-  }, [ctx, spec?.saving, spec?.saveError, spec?.total, spec?.totalLabel, spec?.issueCount, spec?.lastSavedAt, menuKey]);
+  }, [register, spec?.saving, spec?.saveError, spec?.total, spec?.totalLabel, spec?.issueCount, spec?.lastSavedAt, menuKey, breakdownKey]);
   return { bridged: !!ctx };
+}
+
+// src/components/estimator/experience/builderCostBreakdown.js
+function builderCostBreakdown(total, rows) {
+  if (!Number.isFinite(total) || !Array.isArray(rows) || !rows.length || rows.some(({ amount: amount2 }) => !Number.isFinite(amount2))) return null;
+  const sum = rows.reduce((acc, row) => acc + row.amount, 0);
+  return Number.isFinite(sum) && Math.abs(sum - total) < 1e-6 ? rows : null;
 }
 
 // src/pages/FoundationEstimator.jsx
@@ -11262,6 +11273,15 @@ function FoundationEstimator({ embedded = false, embeddedProjectId, embeddedEsti
     if ((dirty || recoveryRequired) && !window.confirm("You have unsaved changes or an unacknowledged Builder sync. Leave without saving?")) return;
     onClose?.();
   };
+  const frameTotals = calc?.totals;
+  const frameTotal = frameTotals && [
+    frameTotals.grand_total,
+    frameTotals.total_signage_cabinet_cost,
+    frameTotals.total_landscape_cost
+  ].every(Number.isFinite) ? frameTotals.grand_total + frameTotals.total_signage_cabinet_cost + frameTotals.total_landscape_cost : null;
+  const footingCosts = calc?.items?.map((item) => item.item_total_cost);
+  const poleCosts = calc?.poles?.map((pole) => pole.total_cost);
+  const sumKnown2 = (amounts) => amounts?.every(Number.isFinite) ? amounts.reduce((sum, amount2) => sum + amount2, 0) : null;
   const { bridged } = useBuilderBridge({
     save: async () => {
       const o = await saveRef.current?.();
@@ -11274,7 +11294,17 @@ function FoundationEstimator({ embedded = false, embeddedProjectId, embeddedEsti
     back: handleEmbeddedBack,
     saving,
     saveError,
-    total: !calc || calc.totals.grand_total === null || calc.totals.total_signage_cabinet_cost === null || calc.totals.total_landscape_cost === null ? null : calc.totals.grand_total + calc.totals.total_signage_cabinet_cost + calc.totals.total_landscape_cost,
+    total: frameTotal,
+    costBreakdown: calc && !pricingBlocked ? builderCostBreakdown(frameTotal, [
+      { category: "footings", label: "Footing line items", amount: sumKnown2(footingCosts) },
+      { category: "concrete_delivery", label: "Delivered concrete", amount: calc.delivery?.concreteTotal },
+      { category: "walls", label: "Walls", amount: frameTotals.total_wall_cost },
+      { category: "wall_caps", label: "Wall caps", amount: frameTotals.total_wall_cap_cost },
+      { category: "poles", label: "Poles and pole-mounted signs", amount: sumKnown2(poleCosts) },
+      { category: "equipment", label: "Equipment", amount: frameTotals.total_equipment_cost },
+      { category: "signage_cabinets", label: "Signage cabinets", amount: frameTotals.total_signage_cabinet_cost },
+      { category: "landscape", label: "Landscaping", amount: frameTotals.total_landscape_cost }
+    ]) : null,
     lastSavedAt: project?.updated_date || "",
     menu: [
       { id: "templates", label: "Templates\u2026", onSelect: () => {
