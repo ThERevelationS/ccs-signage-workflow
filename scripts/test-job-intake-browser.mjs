@@ -308,6 +308,9 @@ try {
   const pricedLine = await page.evaluate(() => window.calls.filter(({ action }) => action === "custom-save").at(-1).payload.items[0]);
   assert.equal(pricedLine.item_total_cost, 25);
   assert.equal(pricedLine.price_evidence[0].unit_cost_cents, 1250);
+  await page.getByText("Evidence for this line cost (1)").click();
+  await page.getByText("SignPartsSuppliesInventory / crate", { exact: true }).waitFor();
+  assert.equal(await page.getByRole("link", { name: "Open inventory category" }).getAttribute("href"), "/MasterInventory?src=sign_parts_supplies");
 
   await click("Open intake");
   const permitting = page.locator("article").filter({ hasText: "Permitting office suggestions" });
