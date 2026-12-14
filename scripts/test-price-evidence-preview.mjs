@@ -40,6 +40,8 @@ let failAddOnce = false;
 let createdParts = [];
 const inventorySources = [{ key: "sign_hardware", label: "Hardware" }];
 const dependencies = {
+  partCatalog: { inventoryRowName: () => "Replacement", inventoryUnitCost: () => 12 },
+  partSync: { pricingSnapshot: () => ({}) },
   priceEvidencePreview: { normalizePartPriceEvidence },
   inventorySources: { INVENTORY_SOURCES: inventorySources },
   loadAllEntityRows: { loadAllEntityRows: async () => createdParts },
@@ -71,7 +73,7 @@ const dependencies = {
 };
 const serviceModule = { exports: {} };
 new Function("module", "require", service)(serviceModule, (name) => dependencies[name.split("/").at(-1)] || {});
-const { updateManualProductPart, addOneOffPartToProduct } = serviceModule.exports;
+const { updateManualProductPart, addOneOffPartToProduct, switchManualProductPart } = serviceModule.exports;
 const evidence = normalizePartPriceEvidence([inventory, vendor], "each", 12.01);
 await updateManualProductPart(part.id, { frozen_unit_cost: 12.01, price_evidence: evidence }, { expectedPartUpdatedAt: "v1" });
 assert.deepEqual(part.price_evidence, evidence);
@@ -81,6 +83,47 @@ await updateManualProductPart(part.id, { quantity: 3 });
 assert.deepEqual(part.price_evidence, evidence);
 await updateManualProductPart(part.id, { frozen_unit_cost: 13 });
 assert.deepEqual(part.price_evidence, []);
+
+// A catalog refresh has moved the current price from $9 to $10, but the
+// estimate still carries the frozen $9. Each total must use its own baseline.
+dependencies.staffEntities.staffEntities.Inventory = { get: async () => ({ id: "replacement" }) };
+// Keep a second Part ($5 frozen, $8 current) and a $4 customer markup.
+builder.frozen_cost = 23;
+builder.current_recalculated_cost = 28;
+builder.frozen_customer_price = 27;
+line.live_customer_price_snapshot = 32;
+for (const [edit, frozen, current] of [
+  [{ quantity: 3 }, 27, 30],
+  [{ quantity: 0 }, 0, 0],
+  [{ frozen_unit_cost: 12 }, 24, 24],
+  [{ frozen_unit_cost: 10, price_evidence: [inventory] }, 20, 20],
+  ["switch", 24, 24],
+]) {
+  part = { id: "part", builder_product_id: "builder", builder_sync_state: "manual_addon",
+    part_name: "Bracket", unit: "each", quantity: 2, frozen_unit_cost: 9, frozen_extended_cost: 18,
+    current_unit_cost: 10, current_extended_cost: 20, price_delta: 2, price_state: "changed", updated_date: "v2" };
+  if (edit === "switch") {
+    await switchManualProductPart(part.id, { entity: "Inventory", inventoryId: "replacement", unit: "each" });
+  } else {
+    await updateManualProductPart(part.id, edit);
+  }
+  assert.equal(part.frozen_extended_cost, frozen);
+  assert.equal(part.current_extended_cost, current);
+  assert.equal(plan.builder_patch.frozen_cost, frozen + 5);
+  assert.equal(plan.builder_patch.current_recalculated_cost, current + 8);
+  assert.equal(plan.line_patch.live_total_snapshot, current + 8);
+  assert.equal(plan.line_patch.customer_price_snapshot, frozen + 9);
+  assert.equal(plan.line_patch.live_customer_price_snapshot, current + 12);
+  assert.equal(part.price_delta, current - frozen);
+  assert.equal(plan.builder_patch.price_delta, current - frozen + 3);
+}
+const lastPlan = plan;
+await assert.rejects(updateManualProductPart(part.id, { quantity: 4 }, { expectedPartUpdatedAt: "v1" }), /changed in another session/);
+assert.equal(plan, lastPlan);
+builder.frozen_cost = 18;
+builder.current_recalculated_cost = 20;
+delete builder.frozen_customer_price;
+line.live_customer_price_snapshot = 20;
 
 const addOneOff = (patch = {}) => addOneOffPartToProduct({
   builderProductId: builder.id, expectedEstimateUpdatedAt: "v1",
@@ -147,8 +190,11 @@ if (process.argv.includes("--browser")) {
       createRoot(document.querySelector("#root")).render(location.pathname === "/one-off"
         ? <Picker open onAddOneOff={async (draft) => window.calls.push({ name: "one-off", payload: draft })} />
         : <Modal open mode="manual"
-        part={{ id: "fixture", part_name: "Bracket", quantity: 2, unit: "each", frozen_unit_cost: 9 }}
-        onSave={async (changes) => window.calls.push({ name: "save", payload: changes })} />);
+        part={JSON.parse(localStorage.getItem("savedPart")) || { id: "fixture", part_name: "Bracket", quantity: 2, unit: "each", frozen_unit_cost: 9 }}
+        onSave={async (changes) => {
+          window.calls.push({ name: "save", payload: changes });
+          localStorage.setItem("savedPart", JSON.stringify({ id: "fixture", ...changes }));
+        }} />);
     ` },
     bundle: true, write: false, jsx: "automatic", alias: { "@": path.resolve("src") },
     plugins: [{
@@ -219,6 +265,19 @@ if (process.argv.includes("--browser")) {
     const saved = await page.evaluate(() => window.calls.find(({ name }) => name === "save").payload);
     assert.equal(saved.frozen_unit_cost, 12.01);
     assert.deepEqual(saved.price_evidence.map(({ unit_cost_cents }) => unit_cost_cents), [1000, 1401]);
+    assert.deepEqual(saved.price_evidence, evidence);
+    await page.reload();
+    await page.getByText("Evidence for last saved price").click();
+    assert.equal(await cost.inputValue(), "12.01");
+    assert.deepEqual(await page.locator("blockquote:visible").allTextContents(), [inventory.quoted_text, vendor.quoted_text]);
+    assert.deepEqual(await page.evaluate(() => window.calls), []);
+    const quantity = page.getByLabel("QUANTITY", { exact: true });
+    await quantity.fill("0");
+    await page.getByRole("button", { name: "Save Part" }).click();
+    assert.equal(await page.evaluate(() => window.calls[0].payload.quantity), 0);
+    await page.reload();
+    await page.getByText("$0.00", { exact: true }).waitFor({ timeout: 3000 });
+    assert.equal(await quantity.inputValue(), "0");
     await page.goto(`${origin}/one-off`);
     await page.getByRole("button", { name: /Create a one-off part/ }).click();
     await page.getByLabel("Part name").fill("Custom bracket");
