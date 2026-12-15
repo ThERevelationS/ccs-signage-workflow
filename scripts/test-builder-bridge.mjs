@@ -75,5 +75,35 @@ assert.deepEqual(visibleMenuItems(menu, false).map((m) => m.id), ['templates'], 
 assert.deepEqual(visibleMenuItems(undefined, false), [], 'no menu → empty');
 assert.deepEqual(visibleMenuItems([], true), [], 'empty menu → empty');
 
+
+// --- sumAddedPartCost / breakdownWithAddedParts (2026-12-15) -------------------
+assert.equal(sumAddedPartCost(null), 0);
+assert.equal(sumAddedPartCost([]), 0);
+assert.equal(sumAddedPartCost([{ frozen_extended_cost: 12.5 }]), 12.5, 'extended snapshot wins');
+assert.equal(sumAddedPartCost([{ frozen_unit_cost: 6.25, quantity: 2 }]), 12.5, 'unit x quantity fallback');
+assert.equal(sumAddedPartCost([{ frozen_extended_cost: 12.5, frozen_unit_cost: 99, quantity: 3 }]), 12.5,
+  'extended beats stale unit fields');
+assert.equal(sumAddedPartCost([{ frozen_extended_cost: 12.5 }, { frozen_unit_cost: 2, quantity: 3 }, {}]), 18.5,
+  'mixed rows sum; empty row contributes zero');
+
+const baseRows = [{ category: 'machine', label: 'Machine', amount: 10 }, { category: 'labor', label: 'Labor', amount: 20 }];
+// No parts: identity — rows, total and label unchanged.
+assert.deepEqual(breakdownWithAddedParts(baseRows, 30, 'Builder cost', 0, 0),
+  { rows: baseRows, total: 30, totalLabel: 'Builder cost' });
+// Parts present: appended row reconciles exactly to the product cost.
+{
+  const out = breakdownWithAddedParts(baseRows, 30, 'Builder cost', 13.75, 1);
+  assert.equal(out.rows.length, 3);
+  assert.deepEqual(out.rows[2], { category: 'added_parts', label: 'Added parts', amount: 13.75 });
+  assert.equal(out.total, 43.75);
+  assert.equal(out.totalLabel, 'Builder cost + added parts');
+  const sum = out.rows.reduce((s, r) => s + r.amount, 0);
+  assert.ok(Math.abs(sum - out.total) < 0.000001, 'rows still reconcile to the total');
+}
+// Degenerate inputs never reshape the breakdown.
+assert.deepEqual(breakdownWithAddedParts(null, 30, 'Builder cost', 5, 1).rows, null);
+assert.equal(breakdownWithAddedParts(baseRows, NaN, 'Builder cost', 5, 1).total !== undefined, true);
+assert.equal(breakdownWithAddedParts(baseRows, 30, 'Builder cost', 5, 0).total, 30, 'zero parts count is identity');
+
 rmSync(outPath, { force: true });
 console.log('PASS builder-bridge');
