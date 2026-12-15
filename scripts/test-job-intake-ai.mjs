@@ -112,6 +112,16 @@ test('stripPriceFields keeps measurement fields ending in feet — fee(?!t) boun
     height_inches: 120,
     nested: { working_height_feet: 8 },
   });
+  // "substrate" ends in "rate" — same class of false positive (2026-12-15).
+  const walls = stripPriceFields({
+    mounting_substrate: 'brick',
+    wall_substrate_type: 'eifs',
+    linear_feet: 14,
+    labor_rate: 65,
+    hourly: 2,
+    unit_rate_per_hour: 40,
+  });
+  assert.deepEqual(walls, { mounting_substrate: 'brick', wall_substrate_type: 'eifs', linear_feet: 14 });
 });
 
 test('stripPriceFields leaves scalars and arrays of scalars alone', () => {
