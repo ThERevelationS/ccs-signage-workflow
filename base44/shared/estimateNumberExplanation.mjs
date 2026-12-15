@@ -19,15 +19,26 @@ const moduleNotes = {
 export async function explainEstimateNumber(llm, moduleKey, input) {
   const allowed = Object.hasOwn(contexts, moduleKey) ? contexts[moduleKey] : [];
   const supplied = input?.categories;
-  if (!Array.isArray(supplied) || supplied.length !== allowed.length || !allowed.length
-    || !allowed.every((category) => supplied.includes(category))) {
+  const list = Array.isArray(supplied) ? supplied : [];
+  // Every module category is required; "added_parts" is the one optional extra,
+  // present only when the product carries manual parts priced outside the
+  // calculator, so the explanation can account for them (2026-12-15).
+  const valid = allowed.length > 0
+    && list.every((category) => typeof category === "string")
+    && new Set(list).size === list.length
+    && allowed.every((category) => list.includes(category))
+    && list.every((category) => allowed.includes(category) || category === "added_parts");
+  if (!valid) {
     throw Object.assign(new Error("A supported builder cost breakdown is required."),
       { status: 400, code: "invalid_input" });
   }
+  const partsNote = list.includes("added_parts")
+    ? " Added parts means manual one-off parts priced outside the calculator, which add to the module cost."
+    : "";
   const schema = { type: "object", required: ["explanation"], properties: { explanation: { type: "string" } } };
-  const result = await llm(`In one or two plain-language sentences, describe how these possible builder cost categories combine into a builder cost. Some categories may be zero; never say a category is present on this job.${moduleNotes[moduleKey] || ""} Do not calculate, supply amounts, suggest prices, name specific work or assumptions, or describe customer quote pricing.
+  const result = await llm(`In one or two plain-language sentences, describe how these possible builder cost categories combine into a builder cost. Some categories may be zero; never say a category is present on this job.${moduleNotes[moduleKey] || ""}${partsNote} Do not calculate, supply amounts, suggest prices, name specific work or assumptions, or describe customer quote pricing.
 Builder: ${moduleKey}
-Categories: ${allowed.join(", ")}`, schema, [], false);
+Categories: ${list.join(", ")}`, schema, [], false);
   const explanation = typeof result?.explanation === "string" ? result.explanation.trim() : "";
   if (!explanation || explanation.length > 520 || /[\p{N}\p{Sc}]/u.test(explanation)) {
     throw new Error("The explanation did not meet the read-only cost explanation format.");
