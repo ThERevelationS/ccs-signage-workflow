@@ -7,6 +7,7 @@
 // office, validates the model's verdict with deterministic guards, and builds
 // the exact patch that may be written. Nothing in here performs network or
 // entity writes itself — the ai-auditor owns IO and read-back verification.
+import { officeMatchesArchivedOffice } from './office-archive.mjs';
 import { createHash } from 'node:crypto';
 import { ohioCertifiedDept, kyElectricalRoster } from './rosters/certified-depts.mjs';
 import { regionalProvidersFor } from '../../base44/shared/regionalProviders.mjs';
@@ -442,6 +443,14 @@ export function adjudicationTargets({ ledgerRows = [], localities = [], officeSt
     const office = liveOfficeForLedger(row, loc, officeState);
     if (!office) continue;
     if ((office.authority_verification_status || '') !== 'needs_verification') continue;
+    // Rows already resolved into the archive must never be adjudicated again.
+    // Ids are stripped before matching on purpose: positional scan ids are
+    // recycled as rebuilds reindex, so a bare id collision is a different
+    // office wearing a dead row's slot — but a name+role-overlap match means
+    // the archive already holds this exact office's resolution and only
+    // mirror divergence or a positional rebuild resurrected the row.
+    const archiveAware = (loc.archived_offices || []).some((a) => officeMatchesArchivedOffice({ ...office, id: null }, { ...a, id: null }));
+    if (archiveAware) continue;
     const oid = office.id || office.name;
     const key = `${loc.id}:${oid}`;
     if (seen.has(key)) continue;

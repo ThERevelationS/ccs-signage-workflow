@@ -26,6 +26,7 @@ import { waitWhilePaused, heartbeat } from './lib/server-control.mjs';
 import { permitCreds } from './lib/permit-creds.mjs';
 import { paceCall } from './lib/read-ledger.mjs';
 import { buildAdjudicationUnit, validateAdjudicationVerdict, buildResolutionPatch, validateResolutionPatch, adjudicationTargets, structuralFactsFor } from './lib/needs-review-adjudication.mjs';
+import { officeMatchesArchivedOffice } from './lib/office-archive.mjs';
 import { loadOfficeState } from './lib/verify-office-state.mjs';
 import { isRegistryVerified } from './lib/oh-bbs-registry.mjs';
 
@@ -455,7 +456,7 @@ function resolutionConfirmed(live, officeId, roles) {
 const confirmPathFor = (key) => `${ADJUDICATION_CONFIRM_DIR}/${String(key).replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 140)}.json`;
 function queueResolutionConfirmation(meta, verdict, patch) {
   const key = `${meta.locality_id}:${meta.office_id}`;
-  const rec = { key, queued_at: Date.now(), meta, verdict, before_office: patch.target || null };
+  const rec = { key, queued_at: Date.now(), meta, verdict, before_office: patch.target || null, write_office_id: patch.write_office_id || null };
   try { mkdirSync(ADJUDICATION_CONFIRM_DIR, { recursive: true }); writeFileSync(confirmPathFor(key), JSON.stringify(rec)); return true; } catch { return false; }
 }
 function finalizeResolutionConfirmation(rec, outcome) {
@@ -568,7 +569,7 @@ async function processPendingConfirmations(limit = 8) {
     try { rec = JSON.parse(readFileSync(`${ADJUDICATION_CONFIRM_DIR}/${f}`, 'utf8')); } catch {}
     if (!rec?.meta?.locality_id || !rec?.meta?.office_id) { try { unlinkSync(`${ADJUDICATION_CONFIRM_DIR}/${f}`); } catch {} return; }
     const back = await readById('PermitLocality', rec.meta.locality_id).catch(() => null);
-    if (resolutionConfirmed(back, rec.meta.office_id, rec.verdict.roles_resolved || [])) {
+    if (resolutionConfirmed(back, rec.write_office_id || rec.meta.office_id, rec.verdict.roles_resolved || [])) {
       finalizeResolutionConfirmation(rec, { ok: true });
       done++;
       return;
@@ -581,14 +582,45 @@ async function processPendingConfirmations(limit = 8) {
   return done;
 }
 
+// Positional scan ids are not stable identity: when a row is archived or
+// removed, later seed-scan rebuilds reoccupy the same scan-<hash>-office-<n>
+// position with a completely different office. The verdict is about an office
+// (its name and roles), never about the slot — so resolution target identity
+// must be resolved against the live record with the same name+role semantics
+// the archive machinery uses, not by bare positional id.
+function resolveWriteTarget(live, meta) {
+  const offices = live.offices || [];
+  const archived = live.archived_offices || [];
+  const exact = offices.find((o) => (o.id || o.name) === meta.office_id);
+  if (exact) return { officeId: meta.office_id, reindexed: false };
+  const normTarget = (x) => String(x || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  const targetName = normTarget(meta.office_name);
+  const verdictRoles = new Set(meta.missing_roles || []);
+  const overlaps = (o) => (o.authority_roles || []).some((r) => verdictRoles.has(r));
+  // Bare ids are stripped before archive matching: a positional collision is
+  // not the archived row, it is a different office wearing a dead row's slot.
+  const strip = (o) => ({ ...o, id: null });
+  const nameMatches = offices.filter((o) => normTarget(o.name) === targetName && overlaps(o));
+  if (nameMatches.length === 1) return { officeId: nameMatches[0].id || nameMatches[0].name, reindexed: true };
+  if (nameMatches.length > 1) return { error: 'target office ambiguous after positional drift — multiple live rows share the name' };
+  if (archived.some((a) => officeMatchesArchivedOffice(strip({ name: meta.office_name, authority_roles: [...verdictRoles] }), strip(a)) || normTarget(a.name) === targetName)) {
+    return { alreadyResolved: true };
+  }
+  return { error: 'target office missing from live record' };
+}
+
 async function writeResolutionWithReadback(meta, verdict) {
   const live = await readLocalityForWrite(meta.locality_id);
   if (!live?.offices) return { ok: false, errors: ['live point read failed'] };
+  const ident = resolveWriteTarget(live, meta);
+  if (ident.alreadyResolved) return { ok: true, already: true, patch: { archived: true } };
+  if (ident.error) return { ok: false, errors: [ident.error], stage: 'patch_build' };
+  const officeId = ident.officeId;
   const check = validateAdjudicationVerdict(verdict, meta, live);
   if (!check.ok) return { ok: false, errors: check.errors, stage: 'verdict_guard' };
-  const patch = buildResolutionPatch(live, meta.office_id, verdict);
+  const patch = buildResolutionPatch(live, officeId, verdict);
   if (patch.error) return { ok: false, errors: [patch.error], stage: 'patch_build' };
-  const patchCheck = validateResolutionPatch(live, meta.office_id, verdict, patch);
+  const patchCheck = validateResolutionPatch(live, officeId, verdict, patch);
   if (!patchCheck.ok) return { ok: false, errors: patchCheck.errors, stage: 'patch_guard' };
   enqueue({ entity: 'PermitLocality', op: 'update', id: meta.locality_id, data: patch.data, priority: 1, note: `needs-review adjudication — ${meta.office_name}` });
   noteLocalityWrite(meta.locality_id, patch.data);
@@ -597,7 +629,7 @@ async function writeResolutionWithReadback(meta, verdict) {
   // processPendingConfirmations() keeps polling it and only then marks the
   // office confirmed/rejected. This preserves strict read-back semantics
   // without freezing the only judge-feeding loop for minutes per resolution.
-  if (!queueResolutionConfirmation(meta, verdict, patch)) return { ok: false, errors: ['pending confirmation write failed'], stage: 'readback_queue', patch };
+  if (!queueResolutionConfirmation(meta, verdict, { ...patch, write_office_id: officeId })) return { ok: false, errors: ['pending confirmation write failed'], stage: 'readback_queue', patch };
   return { ok: true, pending: true, patch };
 }
 
@@ -631,7 +663,7 @@ async function processAdjudicationOutput(id) {
   } else if (verdict.verdict === 'not_applicable' || verdict.verdict === 'covered_elsewhere' || verdict.verdict === 'phantom') {
     const wr = await writeResolutionWithReadback(meta, verdict);
     if (wr.ok) {
-      result = { verdict: verdict.verdict, action: wr.pending ? 'write_queued' : 'write_confirmed', errors: [], archived: wr.patch.archived === true };
+      result = { verdict: verdict.verdict, action: wr.pending ? 'write_queued' : 'write_confirmed', errors: [], archived: wr.patch?.archived === true, already_resolved: wr.already === true || undefined };
       const citedKeys = new Set(verdict.structural_fact_keys || []);
       const coverageShift = (meta.facts || []).some((f) => citedKeys.has(f.key) && (f.key === 'ky_dhbc_electrical' || (f.key === 'ohio_bbs_certification' && f.certified === false)));
       if (verdict.verdict === 'not_applicable' && coverageShift) {
