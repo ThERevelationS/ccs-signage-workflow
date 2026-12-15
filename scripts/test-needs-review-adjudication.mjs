@@ -92,10 +92,19 @@ if (provider) {
 
 // A non-certified Ohio township is evidence that the LOCAL building office is
 // absent; it is not evidence that the county affirmatively covers the role.
-const countyFacts = structuralFactsFor({ ...loc, name: 'Blendon township', county_name: 'Franklin County' }, { name: 'Franklin County', type: 'county', state: 'OH', website_url: 'https://development.franklincountyohio.gov/' }, null);
+const countyFacts = structuralFactsFor({ ...loc, name: 'Blendon township', county_name: 'Franklin County' }, { name: 'Blendon township', type: 'township', state: 'OH' }, { name: 'Franklin County', type: 'county', state: 'OH', website_url: 'https://development.franklincountyohio.gov/' });
 const countyCover = { ...validCover, covering_office_id: null, covering_office_name: 'Franklin County', evidence_quotes: ['Blendon township is not on the Ohio Board of Building Standards certified-jurisdiction roster; non-certified areas ordinarily fall to the county or state for building/electrical enforcement.', 'Franklin County has a county jurisdiction profile at https://development.franklincountyohio.gov/.'], structural_fact_keys: ['ohio_bbs_certification', 'county_profile'] };
 const countyMeta = { ...unit.meta, facts: countyFacts, missing_roles: ['building'] };
-ok(!validateAdjudicationVerdict({ ...countyCover, roles_resolved: ['building'] }, countyMeta, loc).ok, 'Ohio non-certification plus a county profile is rejected as coverage proof');
+ok(validateAdjudicationVerdict({ ...countyCover, roles_resolved: ['building'] }, countyMeta, loc).ok, 'Ohio legal cascade accepts non-certified coverage of building by the county');
+// The cascade is structural — correctness is carried by the deterministic
+// guards (roster, role set, citation, provider shape), so the confidence
+// floor is a 0.5 sanity check, not the evidentiary 0.8. Anything outside the
+// cascade shape keeps the full floor and the full evidentiary demand.
+ok(validateAdjudicationVerdict({ ...countyCover, roles_resolved: ['building'], confidence: 0.6 }, countyMeta, loc).ok, 'cascade verdict at 0.6 confidence is accepted — the law is not uncertain');
+ok(!validateAdjudicationVerdict({ ...countyCover, roles_resolved: ['building'], confidence: 0.3 }, countyMeta, loc).ok, 'cascade verdict below the 0.5 sanity floor is still rejected');
+ok(!validateAdjudicationVerdict({ ...countyCover, roles_resolved: ['building', 'sign_permit'], confidence: 0.9 }, { ...countyMeta, missing_roles: ['building', 'sign_permit'] }, loc).ok, 'sign_permit in roles breaks the cascade — evidentiary rules return');
+ok(!validateAdjudicationVerdict({ ...countyCover, roles_resolved: ['building'], structural_fact_keys: [], confidence: 0.9 }, countyMeta, loc).ok, 'uncited cascade is no cascade — full evidence rules apply');
+ok(!validateAdjudicationVerdict({ ...countyCover, roles_resolved: ['building'], covering_office_name: 'Bob the builder', confidence: 0.9 }, countyMeta, loc).ok, 'non-county/state provider shape breaks the cascade');
 
 // exists_unproven must name exactly what proof researchers need.
 const unproven = { verdict: 'exists_unproven', confidence: 0.9, roles_resolved: ['electrical_inspection'], reason: 'Evidence is ambiguous: the township has electrical permit references but no sentence naming the inspecting office.', evidence_quotes: [], structural_fact_keys: [], covering_office_id: null, covering_office_name: null, covering_source_url: null, proof_expectation: 'Find an official township or county page/PDF sentence naming the office or certified inspector responsible for electrical inspections in Brimfield township.' };

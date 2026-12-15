@@ -222,9 +222,6 @@ export function validateAdjudicationVerdict(verdict, meta, loc) {
   const factKeys = new Set(facts.map((f) => f.key));
   if (!verdict || typeof verdict !== 'object') errors.push('missing verdict object');
   if (!VERDICTS.includes(verdict?.verdict)) errors.push('invalid verdict');
-  const confidence = Number(verdict?.confidence);
-  const floor = verdict?.verdict === 'exists_unproven' ? 0.5 : MIN_CONFIDENCE;
-  if (!Number.isFinite(confidence) || confidence < floor) errors.push(`confidence below ${floor}`);
   if (!roles.length) errors.push('roles_resolved empty');
   if (!subset(roles, missing)) errors.push('roles_resolved outside missing_roles');
   if (String(verdict?.reason || '').trim().length < 35) errors.push('reason too short or missing');
@@ -244,6 +241,15 @@ export function validateAdjudicationVerdict(verdict, meta, loc) {
     && uniq(verdict?.structural_fact_keys).includes('ohio_bbs_certification')
     && /county|state|industrial compliance|dept\.? of commerce|division of/i.test(String(verdict?.covering_office_name || ''))
   );
+  // The Ohio cascade is structural: non-certification is a roster fact and
+  // the coverage is legal reality, so the model's self-reported confidence is
+  // noise about the office rather than evidence about the law. Deterministic
+  // guards (role set, fact citation, county/state-shaped provider) carry the
+  // real weight; a 0.5 sanity floor only requires the model to lean yes.
+  // Every other verdict shape keeps the full evidentiary floor.
+  const confidence = Number(verdict?.confidence);
+  const floor = verdict?.verdict === 'exists_unproven' || ohioCascade ? 0.5 : MIN_CONFIDENCE;
+  if (!Number.isFinite(confidence) || confidence < floor) errors.push(`confidence below ${floor}`);
   if (verdict?.verdict !== 'exists_unproven' && verdict?.verdict !== 'phantom' && !quotes.length && !ohioCascade) errors.push('positive resolution requires evidence');
   for (const q of quotes) if (badEvidence(q)) errors.push('weak or non-verbatim evidence quote');
   const citedFacts = uniq(verdict?.structural_fact_keys).map((k) => facts.find((f) => f.key === k)).filter(Boolean);
@@ -289,12 +295,14 @@ export function validateAdjudicationVerdict(verdict, meta, loc) {
     }
     if (!providerNamed && !ohioCascade && !verdict?.covering_source_url && !(sibling?.authority_evidence || []).length) errors.push('coverage lacks source/evidence');
     const ohFact = facts.find((f) => f.key === 'ohio_bbs_certification');
-    if (!sibling && providerFact) {
+    if (!sibling && providerFact && !ohioCascade) {
       // Non-certification proves only that the LOCAL office is absent; it does
       // not prove the named county/regional provider affirmatively does the
       // work. Coverage evidence must both carry action language and name the
       // provider (or a department inside it). A bare registry/profile sentence
-      // remains only a research lead.
+      // remains only a research lead. The Ohio legal cascade is the exception:
+      // there coverage is the law itself, not a claim about what a provider
+      // advertises, so no permitting sentence can be required.
       const providerName = norm(providerFact.provider || verdict?.covering_office_name || '');
       const namesProvider = (q) => {
         const text = norm(q);
