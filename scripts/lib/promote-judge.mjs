@@ -17,7 +17,7 @@
 // guard fired · (same_jurisdiction or the provider covers the jurisdiction) ·
 // strict check passes · live re-fetch verbatim. v1 verdicts remain in the log
 // for audit history but are outside the v2 keyspace and can never promote.
-import { readFileSync, appendFileSync } from 'node:fs';
+import { readFileSync, appendFileSync, statSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 
 export const JUDGE_PROMPT_VERSION = 'judge_prompt_v2';
@@ -27,9 +27,26 @@ export const CANDIDATES_FILE = '.audit-work/promote-candidates.jsonl';
 export const VERDICTS_FILE = '.audit-work/judge-verdicts.jsonl';
 export const UNCLEAR_FILE = '.audit-work/judge-unclear.jsonl';
 
-const readJsonl = (f) => { try { return readFileSync(f, 'utf8').split('\n').filter(Boolean).flatMap((l) => {
-  try { const row = JSON.parse(l); return row && typeof row === 'object' ? [row] : []; } catch { return []; }
-}); } catch { return []; } };
+// mtime+size-keyed parse cache. These journals are append-only, so the key is
+// a correct invalidation signal — and the judge feed path re-reads them on
+// every few-second tick in the auditor process. Uncached, that churn was a
+// contributor to the commit pressure hard-crashing the auditor process.
+const jsonlParseCache = new Map();
+const readJsonl = (f) => {
+  let key = null;
+  try { const st = statSync(f); key = `${st.mtimeMs}:${st.size}`; } catch { return []; }
+  const hit = jsonlParseCache.get(f);
+  if (hit && hit.key === key) return hit.rows;
+  let rows = [];
+  try {
+    rows = readFileSync(f, 'utf8').split('\n').filter(Boolean).flatMap((l) => {
+      try { const row = JSON.parse(l); return row && typeof row === 'object' ? [row] : []; } catch { return []; }
+    });
+  } catch { rows = []; }
+  jsonlParseCache.set(f, { key, rows });
+  if (jsonlParseCache.size > 16) jsonlParseCache.delete(jsonlParseCache.keys().next().value);
+  return rows;
+};
 
 export const candKey = (c) => `${c.office_id}|${c.role}|${(c.quote || '').slice(0, 40)}`;
 export const candHash = (c) => createHash('sha1').update(candKey(c)).digest('hex').slice(0, 16);

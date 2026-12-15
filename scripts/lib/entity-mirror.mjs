@@ -108,11 +108,37 @@ function foldJournal(name, rows, slim = false) {
   return out;
 }
 
+// Base-file parse cache keyed by mtime+size. The localities mirror alone is
+// 65MB; with the mirror-db locked every point lookup in every worker was
+// re-parsing it — hundreds of multi-hundred-MB parse spikes per hour across
+// the fleet, the commit pressure that kept hard-crashing the auditor with
+// VirtualAlloc failures. Writes never go to the base file (mirrorApply uses
+// the journal, which is still read fresh on every call), so the cache cannot
+// hide local writes; remote sync updates rewrite the base file and bump its
+// mtime, which is exactly the invalidation key.
+const mirrorParseCache = new Map();
+function readBaseParsed(f) {
+  let stat = null;
+  try { stat = fs.statSync(f); } catch { return null; }
+  const key = `${stat.mtimeMs}:${stat.size}`;
+  const hit = mirrorParseCache.get(f);
+  if (hit && hit.key === key) return hit.parsed;
+  const parsed = JSON.parse(fs.readFileSync(f, 'utf8'));
+  mirrorParseCache.set(f, { key, parsed });
+  if (mirrorParseCache.size > 12) {
+    // Bounded map — workers touch a handful of mirror names, but never let
+    // the cache itself become the leak.
+    const first = mirrorParseCache.keys().next().value;
+    mirrorParseCache.delete(first);
+  }
+  return parsed;
+}
+
 export function getMirror(name) {
   const base = slimBase(name);
   try {
     const f = base ? `${MIRROR_DIR}/${base}.slim.json` : mirrorPath(name);
-    const j = JSON.parse(fs.readFileSync(f, 'utf8'));
+    const j = readBaseParsed(f);
     if (!j || !Array.isArray(j.rows)) return null;
     const jn = base || name;
     const { latest } = readJournal(jn);
