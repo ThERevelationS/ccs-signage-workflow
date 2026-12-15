@@ -424,16 +424,13 @@ function feedAdjudicationUnits(localities, profById, ctrl) {
     const pvAtt = prior?.pv === unit.meta.prompt_version ? (prior?.attempts || 0) : 0;
     const pvInf = prior?.pv === unit.meta.prompt_version ? (prior?.infra_attempts || 0) : 0;
     if (prior?.hash === unit.meta.hash && (prior.confirmed || pvAtt >= 3 || pvInf >= 6)) continue;
-    // Hopelessness cap: three adjudications is the per-office machine budget.
-    // Evidence from the full fleet history: 96% of resolutions land on the
-    // first adjudication, 3% on the second, under 1% on the third — attempts
-    // four and five produced two resolutions ever across thousands of offices.
-    // The recycling round cap surfaces these offices to human review instead,
-    // which is the cheaper channel for genuinely hopeless evidence states.
-    // Infrastructure failures (session errors, live-read/write pipeline
-    // faults) never consumed that budget — they are capped separately at six
-    // so a persistently unwritable office still cannot loop forever.
-    if (!prior?.confirmed && (pvAtt >= 3 || pvInf >= 6)) continue;
+    // The cap mirrors adjudicationTargets: unchanged context caps at three,
+    // but a changed evidence hash reopens the office up to a lifetime five —
+    // targeted-proof campaigns exist precisely to put the missing proof into
+    // the next adjudication, so evidence churn is the designed completion of
+    // the loop rather than blind retry.
+    if (!prior?.confirmed && pvInf >= 6) continue;
+    if (!prior?.confirmed && pvAtt >= 5) continue;
     if (unitPending(unit.id) || existsSync(`.audit-work/audit-out/${unit.id}.json`)) continue;
     enqueueUnit(unit);
     queueFiles.push(`${unit.id}.json`); // do not re-feed inside this same pass

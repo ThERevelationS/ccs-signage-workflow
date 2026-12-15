@@ -157,6 +157,18 @@ ok(adjudicationTargets({ ledgerRows: [row], localities: [loc], officeState, adju
 const noPvPrior = { [`${loc.id}:target`]: { hash: targetHash, verdict: 'not_applicable', action: 'rejected', confirmed: false, attempts: 3 } };
 ok(adjudicationTargets({ ledgerRows: [row], localities: [loc], officeState, adjudicated: noPvPrior, limit: 20 }).length === 1, 'entries predating version tracking are treated as legacy — reopened');
 
+// Evidence-churn reopen: the 3-attempt cap binds only while the context is
+// unchanged. A changed hash means research delivered something new — the
+// targeted-proof campaigns exist precisely to put missing proof into the next
+// adjudication — so the office reopens up to a lifetime backstop of five.
+const churnedLoc = JSON.parse(JSON.stringify(loc));
+churnedLoc.offices[0].authority_evidence = [{ role: 'zoning', quote: 'The township zoning resolution is administered by the zoning inspector.', source_url: 'https://example.test/zoning' }];
+const churnedHash = adjudicationTargets({ ledgerRows: [row], localities: [churnedLoc], officeState, adjudicated: {}, limit: 20 })[0]?.hash;
+ok(churnedHash && churnedHash !== targetHash, 'test fixture: new evidence changes the adjudication hash');
+ok(adjudicationTargets({ ledgerRows: [row], localities: [churnedLoc], officeState, adjudicated: exhaustedPrior, limit: 20 }).length === 1, 'capped office reopens when the evidence hash changes');
+const fivePrior = { [`${loc.id}:target`]: { hash: targetHash, verdict: 'not_applicable', action: 'rejected', confirmed: false, attempts: 5, pv: ADJUDICATION_PROMPT_VERSION } };
+ok(adjudicationTargets({ ledgerRows: [row], localities: [churnedLoc], officeState, adjudicated: fivePrior, limit: 20 }).length === 0, 'lifetime backstop: five attempts never reopen even on evidence churn');
+
 // exists_unproven is inherently uncertain — the strict 0.8 confidence floor is
 // for positive resolutions only; a low-confidence unproven verdict still yields
 // a well-targeted research boost.

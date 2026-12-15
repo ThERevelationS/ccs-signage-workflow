@@ -459,12 +459,17 @@ export function adjudicationTargets({ ledgerRows = [], localities = [], officeSt
     const pvAttempts = prior?.pv === ADJUDICATION_PROMPT_VERSION ? (prior?.attempts || 0) : 0;
     const pvInfra = prior?.pv === ADJUDICATION_PROMPT_VERSION ? (prior?.infra_attempts || 0) : 0;
     if (prior?.hash === hash && (prior.confirmed || pvAttempts >= 3 || pvInfra >= 6)) continue;
-    // Mirror of the auditor feed gate's hopelessness cap: three adjudications
-    // is the per-office machine budget regardless of evidence-hash churn.
-    // Evidence-based: fleet history shows 96% of resolutions on attempt one,
-    // under 1% on attempt three, and effectively zero beyond it. Infra faults
-    // never consumed that budget and are capped separately at six.
-    if (!prior?.confirmed && (pvAttempts >= 3 || pvInfra >= 6)) continue;
+    // The hopelessness cap binds only while nothing changed. Three no-evidence
+    // adjudications of the SAME context is the measured point of diminishing
+    // returns (fleet history: 96% of resolutions on attempt one, under 1% on
+    // attempt three), but a changed hash means research delivered something
+    // new — and the targeted-proof campaigns exist precisely to put the
+    // missing proof into the next adjudication. Re-adjudicating then is the
+    // designed completion of the loop, not blind retry: the reopen rate is
+    // bounded by evidence production, and total lifetime attempts stay
+    // backstopped so a churning context can never loop forever.
+    if (!prior?.confirmed && pvInfra >= 6) continue;
+    if (!prior?.confirmed && pvAttempts >= 5) continue;
     out.push({ row, loc, office, key, hash, prior });
   }
   return out;
