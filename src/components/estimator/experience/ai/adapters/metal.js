@@ -10,13 +10,17 @@ export const metalQuestionMap = Object.freeze({
 });
 
 export function prepareMetalDraft(draft) {
-  if (!Array.isArray(draft?.items) || !draft.items.length || draft.items.length > 20) {
+  // The planner sometimes flattens a single fabrication group onto the draft root
+  // (observed live 2026-12-14); a root-level item_type with no items array is one group.
+  const rows = Array.isArray(draft?.items) ? draft.items
+    : draft?.item_type != null ? [draft] : null;
+  if (!rows?.length || rows.length > 20) {
     return { edit: null, issues: ["Provide 1 to 20 fabrication item groups."] };
   }
   const issues = [];
   const items = [];
   const preview = [];
-  for (const [index, row] of draft.items.entries()) {
+  for (const [index, row] of rows.entries()) {
     const label = `Fabrication group ${index + 1}`;
     const ask = (field) => issues.push(`${label}: ${metalQuestionMap[field]}`);
     const before = issues.length;
