@@ -21,7 +21,7 @@ const nowIso = () => new Date().toISOString();
 // computePricing is pure in the estimate record: line items plus the estimate's
 // own discount, contingency, fee, tax and rounding settings — the same derivation
 // the Estimate workspace writes on a full save.
-const estimatePricingFields = (estimate, lineItems) => ({
+export const estimatePricingFields = (estimate, lineItems) => ({
   total_cost: acceptedInternalEstimateCost(lineItems),
   quote_total: computePricing({ ...estimate, line_items: lineItems }).quoteTotal,
 });
