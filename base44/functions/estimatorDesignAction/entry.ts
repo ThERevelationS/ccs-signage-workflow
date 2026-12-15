@@ -325,10 +325,13 @@ Customer answers to follow-up questions: ${answersJson || "(none yet)"}`;
 
 // D3 enforcement: price-shaped keys never survive into a plan draft, however
 // the model phrased them. Recursive — nested drafts are the common case.
-// fee(?!t): "feet" is a measurement unit, not a price — the bare /fee/ match used
-// to strip installation_height_feet and raceway_length_feet out of every draft,
-// which made the maintenance and channel-letters intake loops unreachable (2026-12-15).
-const PRICE_KEY_PATTERN = /price|cost|rate|total|fee(?!t)|amount|margin|labor_hours|hourly/i;
+// Boundary-aware exceptions (2026-12-15): bare substring matching stripped real
+// measurement fields out of every draft — "fee" matches the inside of "feet"
+// (installation_height_feet, raceway_length_feet, linear_feet) and "rate" matches
+// the tail of "substrate" (mounting_substrate) — which made the maintenance and
+// channel-letters intake loops unreachable. fee(?!t) and (?<!subst)rate keep the
+// price stripping broad while sparing the unit words.
+const PRICE_KEY_PATTERN = /price|cost|total|amount|margin|labor_hours|hourly|fee(?!t)|(?<!subst)rate/i;
 export function stripPriceFields(value) {
   if (Array.isArray(value)) return value.map(stripPriceFields);
   if (value && typeof value === "object") {
