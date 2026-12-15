@@ -1309,7 +1309,7 @@ export async function acceptBuilderPrice({ estimateId, line, note = "Price updat
     entity: staffEntities.AllInOneEstimate,
     estimateId,
     expectedFields: expectedEstimateFields(estimate, { line_items: markedLines }),
-    nextFields: { line_items: markedLines },
+    nextFields: { line_items: markedLines, ...estimatePricingFields(estimate, markedLines) },
     label: "Builder price-acceptance recovery marker",
   });
 
