@@ -37,3 +37,30 @@ export function runBack({ back, onClose } = {}) {
 export function visibleMenuItems(menu, isPro) {
   return (menu || []).filter((item) => isPro || !item?.proOnly);
 }
+
+// Manual add-on parts are priced on the estimate side, outside the module
+// calculator. frozen_extended_cost is authoritative; the unit-cost x quantity
+// fallback covers legacy rows written before the extended snapshot existed.
+export function sumAddedPartCost(parts) {
+  return (parts || []).reduce((sum, part) => {
+    const extended = Number(part?.frozen_extended_cost);
+    if (Number.isFinite(extended)) return sum + extended;
+    const unit = Number(part?.frozen_unit_cost);
+    const qty = Number.isFinite(Number(part?.quantity)) ? Number(part.quantity) : 1;
+    return sum + (Number.isFinite(unit) ? unit * qty : 0);
+  }, 0);
+}
+
+// When a product carries manual parts, the explain panel reconciles to the full
+// product cost (module calculator + parts) so staff never see a partial number
+// explained as if it were the whole — e.g. a parts-only product showing $0.
+export function breakdownWithAddedParts(rows, total, totalLabel, partsTotal, partsCount) {
+  if (!Array.isArray(rows) || !rows.length || !Number.isFinite(total) || !partsCount) {
+    return { rows, total, totalLabel };
+  }
+  return {
+    rows: [...rows, { category: "added_parts", label: "Added parts", amount: partsTotal }],
+    total: total + partsTotal,
+    totalLabel: "Builder cost + added parts",
+  };
+}
