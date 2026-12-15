@@ -34,6 +34,29 @@ export function remainingJobQuestions(questions, answered = []) {
   });
 }
 
+// Adapter issues are phrased as questions (each adapter's questionMap) and
+// block approval until the draft carries the fact. Collecting them into the
+// answer loop lets staff supply the missing fact without starting over — the
+// answers ride the same job_plan replan payload as model-question answers.
+// The product label prefix lets the model route answers to the right product
+// when several products block at once.
+export function blockingJobQuestions(products, prepareByKey) {
+  if (!Array.isArray(products)) return [];
+  const questions = [];
+  for (const row of products) {
+    if (!row || row.module_key === "permitting") continue;
+    const prepare = prepareByKey?.[row.module_key];
+    if (typeof prepare !== "function") continue;
+    const prepared = prepare(row.draft);
+    if (!prepared || prepared.edit || !Array.isArray(prepared.issues)) continue;
+    const label = typeof row.label === "string" ? row.label.trim().slice(0, 80) : "";
+    for (const issue of prepared.issues) {
+      if (typeof issue === "string" && issue.trim()) questions.push(label ? `${label}: ${issue.trim()}` : issue.trim());
+    }
+  }
+  return [...new Set(questions)].slice(0, 8);
+}
+
 export function recordJobAnswers(previous, questions, entries) {
   const next = [...previous];
   questions.forEach((question, index) => {

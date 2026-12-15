@@ -19,7 +19,7 @@ import { preparePermittingDraft } from "./adapters/permitting";
 import { JobDraftFields } from "./JobDraftReview";
 import {
   JOB_PHOTO_TYPES, MAX_JOB_ANSWER_LENGTH, MAX_JOB_ANSWERS, MAX_JOB_PHOTOS,
-  jobPhotoSizeAllowed, readJobBrief, recordJobAnswers, remainingJobQuestions,
+  blockingJobQuestions, jobPhotoSizeAllowed, readJobBrief, recordJobAnswers, remainingJobQuestions,
 } from "./jobIntakeModel";
 
 const answerRounds = 3;
@@ -77,7 +77,9 @@ export default function JobIntakeDialog({ open, onOpenChange, estimateId, custom
   const [error, setError] = useState("");
   const inFlight = useRef(false);
   const urls = useRef(new Map());
-  const questions = remainingJobQuestions(plan ? plan.questions_remaining : brief?.questions, answers);
+  const baseQuestions = (plan ? plan.questions_remaining : brief?.questions) || [];
+  const blocking = plan ? blockingJobQuestions(plan.products, adapters) : [];
+  const questions = remainingJobQuestions([...blocking, ...baseQuestions], answers);
   const editableQuestions = questions.slice(0, MAX_JOB_ANSWERS - answers.length);
   const canRespond = round < answerRounds && !Object.values(decisions).some((status) => status === "added" || status === "check");
 

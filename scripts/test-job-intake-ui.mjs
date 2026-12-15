@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { blockingJobQuestions } from "../src/components/estimator/experience/ai/jobIntakeModel.js";
 import { prepareFoundationDraft } from "../src/components/estimator/experience/ai/adapters/foundation.js";
 import { prepareChannelLettersDraft } from "../src/components/estimator/experience/ai/adapters/channelLetters.js";
 import { canApplyVinylDraft, prepareVinylDraft } from "../src/components/estimator/experience/ai/adapters/vinyl.js";
@@ -394,3 +395,35 @@ test("Channel Letters holds incomplete and conflicting facts rather than filling
     assert.match(draft.issues.join(" "), message);
   }
 });
+test("Blocking adapter issues become answerable intake questions, prefixed and deduplicated", () => {
+  const adapters = { maintenance: prepareMaintenanceDraft, custom_items: prepareCustomItemsDraft };
+  const blocked = {
+    module_key: "maintenance", label: "Monument sign service",
+    draft: { install_environment: "exterior", items: [{ sign_type: "monument_sign", qty: 1, actions: ["clean"] }] },
+  };
+  const questions = blockingJobQuestions([blocked], adapters);
+  assert.ok(questions.length > 0, "blocked product contributes questions");
+  assert.ok(questions.every((q) => q.startsWith("Monument sign service: ")), "product label prefixes each question");
+  assert.ok(questions.some((q) => /working height/i.test(q)), "the height question is answerable");
+  assert.ok(questions.some((q) => /size band/i.test(q)), "the size question is answerable");
+
+  // An approvable product contributes nothing.
+  const ready = {
+    module_key: "maintenance", label: "Ready service",
+    draft: { install_environment: "exterior", items: [{ sign_type: "monument_sign", size: "cab_small", qty: 1, installation_height_feet: 0, actions: ["clean"] }] },
+  };
+  assert.deepEqual(blockingJobQuestions([ready], adapters), []);
+
+  // Permitting, unknown modules and non-array input contribute nothing.
+  assert.deepEqual(blockingJobQuestions([{ module_key: "permitting", draft: {} }], adapters), []);
+  assert.deepEqual(blockingJobQuestions([{ module_key: "unknown_module", draft: {} }], adapters), []);
+  assert.deepEqual(blockingJobQuestions(null, adapters), []);
+  assert.deepEqual(blockingJobQuestions([blocked], null), []);
+
+  // Identical questions across two blocked products deduplicate; the cap holds at 8.
+  const second = { ...blocked, label: "Monument sign service" };
+  const deduped = blockingJobQuestions([blocked, second], adapters);
+  assert.equal(deduped.length, questions.length, "identical questions collapse");
+  assert.ok(blockingJobQuestions([blocked], adapters).length <= 8);
+});
+
