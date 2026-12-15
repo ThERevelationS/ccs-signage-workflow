@@ -78,8 +78,16 @@ export function processOutputs() {
     const modelId = out?.model || 'unknown';
     let meta = out?.meta || null;
     if (!meta) { try { meta = JSON.parse(readFileSync(join(QUEUE_DIR, `${id}.json`), 'utf8')).meta; } catch {} }
-    if (!Array.isArray(meta?.pages) || !Array.isArray(out?.output?.answers)) { stats.deferred_outputs++; continue; }
-    const answers = out.output.answers;
+    // A model-authored {"error":"..."} output is a legitimate negative answer
+    // squeezed into the wrong shape: the batch wrapper offers the escape for
+    // impossible units, and the model uses it when the pages simply do not
+    // prove anything. Session-level failures never land here (units requeue
+    // instead), so the string always means "analyzed, nothing extractable".
+    // Process it as a miss — otherwise these files defer forever, never
+    // clearing, never teaching the feed dedup, never recording the outcome.
+    const errEscape = typeof out?.output?.error === 'string' ? out.output.error : null;
+    if (!Array.isArray(meta?.pages) || (!Array.isArray(out?.output?.answers) && !errEscape)) { stats.deferred_outputs++; continue; }
+    const answers = Array.isArray(out?.output?.answers) ? out.output.answers : [];
     const { accepted, rejected } = scoreAnswers(meta, answers);
     if (accepted.length) {
       if (!locById) {
@@ -103,6 +111,7 @@ export function processOutputs() {
       tier: meta.tier || 'ai', boost: Boolean(meta.boost_id), boost_id: meta.boost_id || null, boost_cls: meta.boost_cls || null,
       finding_type: meta.finding_type || null, roles: [...new Set(answers.map((a) => a?.role).filter(Boolean))], phase: 'extract',
       result: accepted.length ? 'extract_hit' : 'extract_miss', added: accepted.length, evidence_found: accepted.length > 0,
+      error_escape: errEscape ? errEscape.slice(0, 240) : null,
       proof_targeted: Boolean(meta.proof_expectation), extract_queued: true, pending_extract: false,
     });
     // Teach the feed dedup what happened: a hit suppresses identical re-asks,
