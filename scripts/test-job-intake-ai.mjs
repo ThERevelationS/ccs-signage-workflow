@@ -15,8 +15,7 @@ assert.ok(fnMatch, 'stripPriceFields export exists');
 const stripPriceFields = new Function(
   'PRICE_KEY_PATTERN',
   `${fnMatch[0].replace('export function', 'function')}; return stripPriceFields;`
-)(eval(entry.match(/const PRICE_KEY_PATTERN = (\/[^
-]+\/i);/)[1]));
+)(eval(entry.match(/const PRICE_KEY_PATTERN = (\/[^\n]+\/i);/)[1]));
 
 test('registry declares job_brief as module-agnostic with file urls, no web', () => {
   const block = wire.match(/action: "job_brief"[\s\S]*?description:[^\n]*/)[0];
