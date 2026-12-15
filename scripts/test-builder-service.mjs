@@ -17,7 +17,7 @@ buildSync({
 globalThis.window = { location: { href: 'http://test.local' }, addEventListener() {}, removeEventListener() {}, history: { replaceState() {} }, localStorage: { getItem: () => null, setItem() {}, removeItem() {} } };
 globalThis.document = { title: '', createElement: () => ({}), querySelector: () => null };
 globalThis.localStorage = window.localStorage;
-const { sourceProjectTotal } = await import(pathToFileURL(out).href);
+const { sourceProjectTotal, estimatePricingFields } = await import(pathToFileURL(out).href);
 
 // Module-total-field path: vinyl/cnc/etc. read record.total_cost.
 assert.equal(sourceProjectTotal({ module_key: 'vinyl' }, { total_cost: 900 }), 900);
@@ -46,7 +46,31 @@ assert.equal(sourceProjectTotal({ module_key: 'vinyl', live_total_snapshot: 88 }
 assert.equal(sourceProjectTotal({ module_key: 'vinyl', total_snapshot: 66 }, null), 66);
 assert.equal(sourceProjectTotal({ module_key: 'vinyl' }, null), 0);
 
-console.log('PASS builder service totals (12 cases)');
+// estimatePricingFields derives quote_total through the real pricing waterfall
+// and total_cost from accepted internal cost — the same math the Estimate
+// workspace writes on a full save, now carried atomically on Builder saves.
+{
+  const estimate = {
+    line_items: [
+      { line_id: "a", total_snapshot: 80, customer_price_snapshot: 100, customer_quantity: 2 },
+      { line_id: "b", total_snapshot: 50 },
+    ],
+    tax_percent: 10,
+  };
+  const fields = estimatePricingFields(estimate, estimate.line_items);
+  assert.equal(fields.total_cost, 210, "internal cost: 80x2 + 50x1");
+  assert.equal(fields.quote_total, 275, "quote: (100x2 + 50x1) + 10% tax");
+  const discounted = estimatePricingFields(
+    { ...estimate, discount_percent: 10, round_quote_total: true }, estimate.line_items);
+  assert.equal(discounted.quote_total, 248, "250 - 10% = 225, +10% tax = 247.5, rounded 248");
+  assert.equal(estimatePricingFields({ line_items: [] }, []).quote_total, 0, "empty lines price to zero");
+  // Quantity zero prices nothing but never throws.
+  const zeroQty = estimatePricingFields({ line_items: [{ total_snapshot: 80, customer_quantity: 0 }] },
+    [{ total_snapshot: 80, customer_quantity: 0 }]);
+  assert.equal(zeroQty.quote_total, 0);
+}
+
+console.log('PASS builder service totals and quote derivation');
 rmSync(out, { force: true });
 rmSync(stub, { force: true });
 process.exit(0);
