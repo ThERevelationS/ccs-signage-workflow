@@ -72,7 +72,7 @@ reads.length = 0; reconciled.length = 0; writes.length = 0;
   assert.equal(writes.length, 1);
 }
 
-const pageSource = readFileSync(new URL("../src/pages/EstimateDetail.jsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+const pageSource = readFileSync(new URL("../src/components/estimator/workspace/useEstimateWorkspace.js", import.meta.url), "utf8").replace(/\r\n/g, "\n");
 const refreshBody = pageSource.match(/const runRefreshProducts = (async \(scope\) => \{[\s\S]*?\n  \});/)?.[1];
 assert.ok(refreshBody);
 for (const scope of [{ lineIds: ["one"] }, { lineIds: [] }, undefined]) {
