@@ -1,6 +1,6 @@
 import { EVENTS_PATH } from './lib/events-path.mjs';
 import http from 'node:http';
-import { readFileSync, writeFileSync, existsSync, statSync, openSync, readSync, closeSync } from 'node:fs';
+import {readFileSync, writeFileSync, existsSync, statSync, openSync, readSync, closeSync , readdirSync} from 'node:fs';
 import { countJsonlLines, scanJsonRows } from './lib/bounded-files.mjs';
 import { pendingBoosts, effectiveBoostClass } from './lib/research-boost.mjs';
 import { summarizeOutcomes } from './lib/research-outcomes.mjs';
@@ -638,6 +638,7 @@ function plainAction(d){
 }
 // — state —
 let srv=null,srvAt=0,ledger=null,ledgerAt=0,promos=null,promosAt=0,funnel=null,funnelAt=0,legacy=null,legacyAt=0,feedFilter='all',modelCatalog=null,modelsAt=0,coverageState=null,coverageAt=0,selectedAiModel='',modelNotice='';
+let adjAct=null,adjActAt=0;
 let pendingMax=null;
 const TABS=['overview','researchers','verification','audit','models','coverage','memory','activity','advanced'];
 let tab=(location.hash||'').replace('#/','')||'overview';if(!TABS.includes(tab))tab='overview';
@@ -651,6 +652,7 @@ async function pollLegacy(){try{const r=await fetch('/status.json',{cache:'no-st
 async function pollLedger(){if(Date.now()-ledgerAt<15000)return;try{const r=await fetch('/api/verification-ledger',{cache:'no-store'});if(r.ok){ledger=await r.json();ledgerAt=Date.now();}}catch(e){}}
 async function pollPromos(){if(Date.now()-promosAt<15000)return;try{const r=await fetch('/api/promotions',{cache:'no-store'});if(r.ok){promos=await r.json();promosAt=Date.now();}}catch(e){}}
 async function pollFunnel(){if(Date.now()-funnelAt<15000)return;try{const r=await fetch('/api/research-funnel',{cache:'no-store'});if(r.ok){funnel=await r.json();funnelAt=Date.now();}}catch(e){}}
+async function pollAdj(){if(Date.now()-adjActAt<15000)return;try{const r=await fetch('/api/adjudication-activity',{cache:'no-store'});if(r.ok){adjAct=await r.json();adjActAt=Date.now();}}catch(e){}}
 async function pollModels(force=false){if(!force&&modelCatalog&&Date.now()-modelsAt<30000)return;try{const r=await fetch('/api/server/models'+(force?'/refresh':''),force?{method:'POST',headers:{'content-type':'application/json'},body:'{}'}:{cache:'no-store'});if(r.ok){modelCatalog=await r.json();modelsAt=Date.now();if(!selectedAiModel||!modelCatalog.families.some(f=>(f.models||[]).some(m=>m.id===selectedAiModel)))selectedAiModel=modelCatalog.current||'';}}catch(e){}}
 async function pollCoverage(force=false){if(!force&&coverageState&&Date.now()-coverageAt<10000)return;try{const r=await fetch('/api/server/coverage',{cache:'no-store'});if(r.ok){coverageState=await r.json();coverageAt=Date.now();}}catch(e){}}
 async function srvGet(p){const r=await fetch('/api/server/'+p,{cache:'no-store'});if(!r.ok){const j=await r.json().catch(()=>({}));throw new Error(j.error||('HTTP '+r.status));}return r.json();}
@@ -782,6 +784,7 @@ function renderOverview(){
  +'<div class="tiles">'
  +'<div class="tile"><div class="t">Verified in the last hour</div><div class="v ok">'+num((vp()&&vp().promotions&&vp().promotions.last_hour)||0)+'</div><div class="s">'+num((vp()&&vp().promotions&&vp().promotions.last_24h)||0)+' in the last 24 hours</div><div class="s">Verified offices/day: '+esc(verifiedByDayText()||'—')+'</div><div class="s">'+esc(researchYieldText())+'</div></div>'
  +'<div class="tile"><div class="t">Left to verify</div><div class="v">'+num(o.needs_verification||0)+'</div><div class="s">'+num(o.needs_review||0)+' stuck — auto-adjudication in progress</div></div>'
+ +'<div class="tile"><div class="t">Auto-adjudication — last hour</div><div class="v ok">'+num((adjAct&&adjAct.h1&&adjAct.h1.write_confirmed||0)+(adjAct&&adjAct.h1&&adjAct.h1.write_queued||0))+' offices resolved</div><div class="s">'+num((adjAct&&adjAct.h1&&adjAct.h1.total)||0)+' cases decided this hour · '+num((adjAct&&adjAct.h24&&(adjAct.h24.write_confirmed+adjAct.h24.write_queued))||0)+' resolved in 24h</div><div class="s">'+num((adjAct&&adjAct.inflight)||0)+' cases being decided right now · '+num((adjAct&&adjAct.queue)||0)+' waiting</div></div>'
  +'<div class="tile"><div class="t">Verified — needs re-check</div><div class="v">'+num(o.needs_recheck||0)+'</div><div class="s">verified earlier, now being re-proven</div></div>'
  +'<div class="tile"><div class="t">Estimated finish</div><div class="v" style="font-size:16px;line-height:1.35">'+esc(etaText())+'</div><div class="s">'+esc(etaSubText())+'</div></div>'
  +'<div class="tile"><div class="t">Memory</div><div class="v" style="font-size:16px;line-height:1.35">'+gb(mem.free_gb)+' free</div><div class="s">of '+gb(mem.total_gb)+' total · the server uses '+gb(mem.fleet_rss_gb)+'</div></div></div>'
@@ -1301,7 +1304,7 @@ function render(force){
  else if(tab==='activity')renderActivity();
  else if(tab==='advanced')renderAdvanced();
 }
-async function cycle(){await pollSrv();await pollLedger();if(tab==='verification'||tab==='overview')await pollPromos();if(tab==='verification')await pollFunnel();if(tab==='audit')await pollAudit();if(tab==='models')await pollModels();if(tab==='coverage')await pollCoverage();render();}
+async function cycle(){await pollSrv();await pollLedger();if(tab==='verification'||tab==='overview')await pollPromos();if(tab==='verification')await pollFunnel();pollAdj();if(tab==='audit')await pollAudit();if(tab==='models')await pollModels();if(tab==='coverage')await pollCoverage();render();}
 async function legacyCycle(){await pollLegacy();if(tab==='activity'&&!held())renderActivity();}
 document.addEventListener('keydown',e=>{if((e.key==='ArrowRight'||e.key==='ArrowLeft')&&document.activeElement===document.body){const i=TABS.indexOf(tab);showTab((i+(e.key==='ArrowRight'?1:-1)+TABS.length)%TABS.length);}});
 TABS.forEach(x=>$('tab-'+x).hidden=x!==tab);
@@ -1346,6 +1349,26 @@ http.createServer((req,res)=>{
       const t=tailRead('.audit-work/ai-audit-findings.jsonl',512*1024)||'';
       const items=t.trim().split('\n').filter(Boolean).slice(-400).map(l=>{try{return JSON.parse(l);}catch{return null;}}).filter(Boolean);
       res.writeHead(200,{'content-type':'application/json','cache-control':'no-store'});res.end(JSON.stringify({items}));return;
+    }
+    if(req.url==='/api/adjudication-activity'){
+      // Live adjudication-lane motion: the overview's proof that the machine is
+      // working. Results journal is append-only and chronological, so a tail
+      // read covers many hours even at peak throughput.
+      const t=tailRead('.audit-work/adjudication-results.jsonl',2*1024*1024)||'';
+      const now=Date.now(),h1=[],h24=[];
+      for(const l of t.trim().split('\n')){if(!l)continue;let r=null;try{r=JSON.parse(l);}catch{continue;}
+        const at=Date.parse(r.at||'');if(!at)continue;
+        if(now-at<3600e3)h1.push(r);if(now-at<86400e3)h24.push(r);}
+      const tally=(rows)=>{const out={total:rows.length,write_confirmed:0,write_queued:0,rejected:0,boosted:0,phantom:0,covered_elsewhere:0,not_applicable:0,exists_unproven:0};
+        for(const r of rows){const a=(r.result&&r.result.action)||'';if(a in out)out[a]++;
+          const v=(r.verdict&&r.verdict.verdict)||'';if(v in out&&['write_confirmed','write_queued'].includes(a))out[v]++;}
+        return out;};
+      let queue=0,claimed=0;
+      try{for(const f of readdirSync('.audit-work/audit-queue')){if(!f.startsWith('adjudicate-'))continue;if(f.includes('.claim'))claimed++;else if(f.endsWith('.json'))queue++;}}catch{}
+      let inflight=0;
+      try{const hbdir=readdirSync('.audit-work/heartbeats');for(const f of hbdir){if(!/^ai-auditor-s\d+\.json$/.test(f))continue;try{const h=JSON.parse(rd('.audit-work/heartbeats/'+f)||'{}');if(Date.now()-Date.parse(h.at||'')<120e3)inflight+=(h.units||[]).length;}catch{}}}catch{}
+      res.writeHead(200,{'content-type':'application/json','cache-control':'no-store'});
+      res.end(JSON.stringify({h1:tally(h1),h24:tally(h24),queue,claimed,inflight,latest:h1.length?h1[h1.length-1].at:(h24.length?h24[h24.length-1].at:null)}));return;
     }
     if(req.url==='/api/research-funnel'){
       res.writeHead(200,{'content-type':'application/json','cache-control':'no-store'});res.end(JSON.stringify(researchFunnel()));return;
