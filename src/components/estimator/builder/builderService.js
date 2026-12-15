@@ -1154,7 +1154,7 @@ export async function acceptBuilderPrice({ estimateId, line, note = "Price updat
       entity: staffEntities.AllInOneEstimate,
       estimateId,
       expectedFields: expectedEstimateFields(estimate, { line_items: blockedLines }),
-      nextFields: { line_items: blockedLines },
+      nextFields: { line_items: blockedLines, ...estimatePricingFields(estimate, blockedLines) },
       label: "Builder detached-parts Estimate state",
     });
     const savedLines = savedEstimate.line_items || blockedLines;
@@ -1200,7 +1200,7 @@ export async function acceptBuilderPrice({ estimateId, line, note = "Price updat
       entity: staffEntities.AllInOneEstimate,
       estimateId,
       expectedFields: expectedEstimateFields(estimate, { line_items: blockedLines }),
-      nextFields: { line_items: blockedLines },
+      nextFields: { line_items: blockedLines, ...estimatePricingFields(estimate, blockedLines) },
       label: "Builder recalc-required Estimate state",
     });
     const savedLines = savedEstimate.line_items || blockedLines;
