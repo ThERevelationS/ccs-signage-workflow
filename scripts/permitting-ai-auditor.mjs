@@ -661,12 +661,14 @@ async function processAdjudicationOutput(id) {
   const priorEntry = state.offices[key];
   // Only genuine verdict judgments consume the 3-adjudication evidence budget.
   // Infrastructure failures — the model session errored, the verdict never
-  // reached guard evaluation because the live read failed, or the write
-  // pipeline itself broke — are accounted separately under infra_attempts
+  // reached guard evaluation because the live read failed, the write
+  // pipeline itself broke, or the target office vanished mid-flight (already
+  // archived or merged by another lane — the end state the verdict wanted is
+  // often already achieved) — are accounted separately under infra_attempts
   // (with their own higher cap in the feed gates) so an office is never
   // locked out of adjudication by accidents rather than evidence.
   const infraFailure = Boolean(out?.output?.error)
-    || (result.errors || []).some((e) => /live point read failed|pending confirmation write failed|invalid or missing verdict/i.test(String(e)));
+    || (result.errors || []).some((e) => /live point read failed|pending confirmation write failed|invalid or missing verdict|target office missing from live record/i.test(String(e)));
   // Attempt counters are scoped to the prompt version: a version bump starts
   // the budget fresh because prior outcomes were produced by different rules.
   const sameVersion = priorEntry?.pv === meta.prompt_version;
