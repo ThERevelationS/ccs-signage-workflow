@@ -41,6 +41,30 @@ await assert.rejects(explainEstimateNumber(() => assert.fail("Must not call AI")
   categories: ["jurisdiction_fees"],
 }), { status: 400 });
 
+// added_parts is the one optional extra category (2026-12-15): accepted when
+// present, included in the prompt vocabulary, and never a substitute for a
+// required module category.
+await explainEstimateNumber(async (prompt) => {
+  assert.match(prompt, /machine, labor, added_parts/);
+  assert.match(prompt, /manual one-off parts priced outside the calculator/);
+  return { explanation: "The shop combines machine time, labor and any manual additions." };
+}, "cnc", { categories: ["machine", "labor", "added_parts"] });
+// Without parts the prompt carries no parts vocabulary.
+await explainEstimateNumber(async (prompt) => {
+  assert.doesNotMatch(prompt, /added_parts|one-off parts/);
+  return { explanation: "The shop combines machine time and labor costs." };
+}, "cnc", { categories: ["machine", "labor"] });
+// Unknown extras, duplicates and substituted required categories still fail closed.
+await assert.rejects(explainEstimateNumber(() => assert.fail("Must not call AI"), "cnc", {
+  categories: ["machine", "labor", "added_parts", "whatever"],
+}), { status: 400 });
+await assert.rejects(explainEstimateNumber(() => assert.fail("Must not call AI"), "cnc", {
+  categories: ["machine", "labor", "labor", "added_parts"],
+}), { status: 400 });
+await assert.rejects(explainEstimateNumber(() => assert.fail("Must not call AI"), "cnc", {
+  categories: ["machine", "added_parts"],
+}), { status: 400 });
+
 if (process.argv.includes("--browser")) {
   const { chromium } = await import(process.env.JOB_INTAKE_PLAYWRIGHT_PATH || "playwright-core");
   const bundle = await build({
