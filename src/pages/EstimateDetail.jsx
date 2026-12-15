@@ -633,6 +633,7 @@ export default function EstimateDetail() {
         builderName: mod.label,
         isCustom: false,
         expectedEstimateUpdatedAt: current.updated_date || serverUpdatedAtRef.current,
+        jobDraft,
       });
       const refresh = refreshProducts(result?.line?.line_id ? { lineIds: [result.line.line_id] } : undefined);
       if (jobDraft && result?.line) await refresh.catch(reportProductRefreshError);

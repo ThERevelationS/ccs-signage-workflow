@@ -982,8 +982,13 @@ async function recordBuilderSaveOnce({ estimateId, line, sourceProject, liveTota
 
   const nextLines = (estimate.line_items || []).map((item) => {
     if (!matchesCurrentLine(item)) return item;
+    // A successful Builder save supersedes the job intake bootstrap draft: its
+    // facts now live in the saved project (or the staff member chose manual
+    // entry over the draft). Only this Product's draft is consumed — intake
+    // drafts on other lines are untouched (2026-12-15).
+    const { intake_draft: _consumedIntakeDraft, ...itemWithoutIntakeDraft } = item;
     return {
-      ...item,
+      ...itemWithoutIntakeDraft,
       line_id: item.line_id || ensured.line.line_id,
       builder_product_id: builder?.id || item.builder_product_id,
       builder_name: item.builder_name || ensured.line.builder_name,

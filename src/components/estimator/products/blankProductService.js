@@ -9,6 +9,29 @@ import { staffEntities } from "@/components/staff/staffEntities";
 
 const nowIso = () => new Date().toISOString();
 
+// Job intake drafts ride the blank-Product recovery marker so an interrupted
+// creation can still deliver them to the Builder after Resume Product Add
+// (2026-12-15). The draft is plain data (edit/preview/issues/warnings); cap it
+// so a pathological plan can never bloat the Estimate document. An
+// unserializable or oversized draft is dropped with a warning rather than
+// blocking Product creation — the in-memory handoff still covers this session.
+const MAX_JOB_DRAFT_BYTES = 24 * 1024;
+function serializeJobDraft(jobDraft) {
+  if (!jobDraft || typeof jobDraft !== "object" || Array.isArray(jobDraft)) return null;
+  try {
+    const serialized = JSON.stringify(jobDraft);
+    if (!serialized || serialized === "{}") return null;
+    if (serialized.length > MAX_JOB_DRAFT_BYTES) {
+      console.warn("Job intake draft exceeds the persistence cap; the Builder apply will only be offered in this session.");
+      return null;
+    }
+    return JSON.parse(serialized);
+  } catch {
+    console.warn("Job intake draft could not be serialized; the Builder apply will only be offered in this session.");
+    return null;
+  }
+}
+
 function assertPermitInsertionAllowed(estimate) {
   if (!["draft", "calculated"].includes(estimate.status ?? "draft") || estimate.work_order_id) {
     throw new Error("Permits & Fees can only be added to an unconverted draft or calculated estimate.");
@@ -293,6 +316,7 @@ export async function resumeBlankProductInsertion({ estimateId, lineId = "" }) {
     linked_date: pending.started_at || latestLine.linked_date,
     blank_product_insert_key: pending.key,
     blank_product_insert_kind: pending.is_custom ? "custom" : "builder",
+    ...(pending.job_draft ? { intake_draft: pending.job_draft } : {}),
     price_acceptance_pending: {},
   };
   const lineItems = (latestEstimate.line_items || []).map((item) => item.line_id === latestLine.line_id ? finalLine : item);
@@ -316,6 +340,7 @@ export async function addBlankProduct({
   isCustom = false,
   expectedEstimateUpdatedAt = "",
   permitCopySource = null,
+  jobDraft = null,
 }) {
   if (!estimateId || !moduleKey || !productName || !builderName) throw new Error("Estimate, Product type, and Product name are required.");
   if (permitCopySource && (moduleKey !== "permitting" || !permitCopySource.estimate_id || !permitCopySource.line_id || !permitCopySource.project_id)) {
@@ -356,6 +381,7 @@ export async function addBlankProduct({
     if (isCustom || sourceEntity !== "PermitFeeProject") throw new Error("Permits & Fees requires a Permit Fee Project.");
   }
   const startedAt = nowIso();
+  const persistedJobDraft = serializeJobDraft(jobDraft);
   const pending = {
     key: identity.key,
     kind: "builder_blank_product_insert",
@@ -378,6 +404,7 @@ export async function addBlankProduct({
     product_name: productName,
     builder_name: builderName,
     is_custom: !!isCustom,
+    ...(persistedJobDraft ? { job_draft: persistedJobDraft } : {}),
   };
   const provisionalLine = {
     line_id: identity.lineId,

@@ -1,0 +1,1 @@
+{"worker":"wsx-x5-draftpersist","item":"X5-01/02-draft-persistence","path":"scripts/test-blank-product-draft.mjs","ts":"2026-12-15T20:58:56.884Z","note":"intake draft persistence: survive interrupted blank-product adds"}
