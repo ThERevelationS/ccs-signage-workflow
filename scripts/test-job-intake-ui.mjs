@@ -123,6 +123,22 @@ test("Metal captures fabrication scope only — labor, inventory links and price
   assert.ok(result.preview[0].fields.every(({ safeDefault }) => safeDefault === false));
 });
 
+test("Metal accepts a single group flattened onto the draft root — the live planner shape", () => {
+  // Reproduced from production job_plan output 2026-12-14: the model emitted
+  // item fields at the draft root instead of inside an items array.
+  const flat = { item_type: "frame_assembly", quantity: 3, material: "steel",
+    description: "Three identical shop-fabricated frames for wall signs. Installation excluded." };
+  const result = prepareMetalDraft({ ...flat });
+  assert.deepEqual(result.issues, []);
+  const [item] = result.edit.items;
+  assert.equal(item.item_type, "frame_assembly");
+  assert.equal(item.quantity, 3);
+  assert.ok(!("material" in item));
+  // The flattened shape still fails validation when its values are bad.
+  assert.equal(prepareMetalDraft({ item_type: "lettering", quantity: 3 }).edit, null);
+  assert.equal(prepareMetalDraft({ item_type: "frame_assembly", quantity: 0 }).edit, null);
+});
+
 test("Metal rejects unknown types, bad quantities and stock length guesses, and protects existing drafts", () => {
   for (const patch of [{ item_type: "rocket" }, { quantity: 0 }, { quantity: 2.5 }, { material_length_ft: -3 }, { material_length_ft: "lots" }]) {
     assert.equal(prepareMetalDraft({ items: [metalItem, { ...metalItem, ...patch }] }).edit, null);
