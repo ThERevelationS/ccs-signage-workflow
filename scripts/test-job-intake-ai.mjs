@@ -15,7 +15,8 @@ assert.ok(fnMatch, 'stripPriceFields export exists');
 const stripPriceFields = new Function(
   'PRICE_KEY_PATTERN',
   `${fnMatch[0].replace('export function', 'function')}; return stripPriceFields;`
-)(/price|cost|rate|total|fee|amount|margin|labor_hours|hourly/i);
+)(eval(entry.match(/const PRICE_KEY_PATTERN = (\/[^
+]+\/i);/)[1]));
 
 test('registry declares job_brief as module-agnostic with file urls, no web', () => {
   const block = wire.match(/action: "job_brief"[\s\S]*?description:[^\n]*/)[0];
@@ -93,6 +94,25 @@ test('stripPriceFields removes price-shaped keys recursively', () => {
   });
   assert.equal('unit_cost' in out, false);
   assert.equal('margin' in out, false);
+});
+
+test('stripPriceFields keeps measurement fields ending in feet — fee(?!t) boundary', () => {
+  // Regression (2026-12-15): bare /fee/ matched the "fee" inside "feet", stripping
+  // installation_height_feet and raceway_length_feet from every maintenance and
+  // channel-letters draft server-side and making those intake loops unreachable.
+  const out = stripPriceFields({
+    installation_height_feet: 10,
+    raceway_length_feet: 24,
+    height_inches: 120,
+    permit_fee: 25,
+    nested: { service_fee: 10, working_height_feet: 8 },
+  });
+  assert.deepEqual(out, {
+    installation_height_feet: 10,
+    raceway_length_feet: 24,
+    height_inches: 120,
+    nested: { working_height_feet: 8 },
+  });
 });
 
 test('stripPriceFields leaves scalars and arrays of scalars alone', () => {
