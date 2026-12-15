@@ -106,6 +106,28 @@ ok(!validateAdjudicationVerdict({ ...countyCover, roles_resolved: ['building', '
 ok(!validateAdjudicationVerdict({ ...countyCover, roles_resolved: ['building'], structural_fact_keys: [], confidence: 0.9 }, countyMeta, loc).ok, 'uncited cascade is no cascade — full evidence rules apply');
 ok(!validateAdjudicationVerdict({ ...countyCover, roles_resolved: ['building'], covering_office_name: 'Bob the builder', confidence: 0.9 }, countyMeta, loc).ok, 'non-county/state provider shape breaks the cascade');
 
+// Phantom tiering: a structural-artifact verdict (garbled scrape row, mis-seed,
+// incoherent role assignment) is disproved by deterministic properties of the
+// row itself — the confidence floor is a 0.5 sanity check, mirroring the
+// cascade. A pure absence-of-evidence phantom (plausible name, research simply
+// found nothing) is genuinely uncertain and keeps the full 0.8 floor.
+const phantomBase = {
+  verdict: 'phantom', confidence: 0.7, roles_resolved: ['electrical_inspection'],
+  reason: "The row 'SuleskyKaren Goaziou ClerkGreg Auger Zoning Inspector' is a garbled concatenation of scraped page fragments — no such office exists.",
+  evidence_quotes: [], structural_fact_keys: [], covering_office_id: null, covering_office_name: null, covering_source_url: null, proof_expectation: null,
+};
+ok(validateAdjudicationVerdict(phantomBase, unit.meta, loc).ok, 'structural-artifact phantom at 0.7 confidence is accepted — the row disproves itself');
+ok(validateAdjudicationVerdict({ ...phantomBase, confidence: 0.5 }, unit.meta, loc).ok, 'structural-artifact phantom at the 0.5 sanity floor is accepted');
+ok(!validateAdjudicationVerdict({ ...phantomBase, confidence: 0.3 }, unit.meta, loc).ok, 'structural-artifact phantom below the sanity floor is still rejected');
+const absencePhantom = { ...phantomBase, reason: 'Repeated official-source research found no trace of this office on any township page.', confidence: 0.7 };
+ok(!validateAdjudicationVerdict(absencePhantom, unit.meta, loc).ok, 'pure absence-of-evidence phantom at 0.7 is still rejected — research depth is genuinely uncertain');
+ok(validateAdjudicationVerdict({ ...absencePhantom, confidence: 0.85 }, unit.meta, loc).ok, 'pure absence-of-evidence phantom at 0.85 is accepted');
+const incoherentRole = { ...phantomBase, reason: 'A Road Department issuing electrical permits is structurally incoherent; the seed is plainly a mis-seed.', confidence: 0.65 };
+ok(validateAdjudicationVerdict(incoherentRole, unit.meta, loc).ok, 'role-incoherence mis-seed reasoning at 0.65 is accepted');
+// The tiered floor never waives the other phantom guards.
+ok(!validateAdjudicationVerdict({ ...phantomBase, roles_resolved: [] }, unit.meta, loc).ok, 'artifact phantom with empty roles is still rejected');
+ok(!validateAdjudicationVerdict({ ...phantomBase, reason: 'I could not find anything about this office at alllll', confidence: 0.7 }, unit.meta, loc).ok, 'vacuous phantom reason is still rejected regardless of confidence tier');
+
 // exists_unproven must name exactly what proof researchers need.
 const unproven = { verdict: 'exists_unproven', confidence: 0.9, roles_resolved: ['electrical_inspection'], reason: 'Evidence is ambiguous: the township has electrical permit references but no sentence naming the inspecting office.', evidence_quotes: [], structural_fact_keys: [], covering_office_id: null, covering_office_name: null, covering_source_url: null, proof_expectation: 'Find an official township or county page/PDF sentence naming the office or certified inspector responsible for electrical inspections in Brimfield township.' };
 ok(validateAdjudicationVerdict(unproven, unit.meta, loc).ok, 'exists_unproven accepted with a specific proof expectation');

@@ -12,7 +12,7 @@ import { createHash } from 'node:crypto';
 import { ohioCertifiedDept, kyElectricalRoster } from './rosters/certified-depts.mjs';
 import { regionalProvidersFor } from '../../base44/shared/regionalProviders.mjs';
 
-export const ADJUDICATION_PROMPT_VERSION = 'needs-review-adjudication-v3';
+export const ADJUDICATION_PROMPT_VERSION = 'needs-review-adjudication-v4';
 export const VERDICTS = ['not_applicable', 'covered_elsewhere', 'exists_unproven', 'phantom'];
 export const MIN_CONFIDENCE = 0.8;
 
@@ -128,10 +128,10 @@ export function buildAdjudicationUnit(row, loc, office, officeState, profile = n
     '1. not_applicable — the missing role structurally does not exist as a separate local responsibility for this jurisdiction. Use only when a provided structural fact or quoted official evidence proves the negative (examples: no local historic/design-review district or ordinance; building/electrical enforcement is not local because the jurisdiction is not certified). Never use not_applicable merely because research failed.',
     '2. covered_elsewhere — the duty exists for this jurisdiction, but a sibling office or an identified county/regional/state provider already covers it. The covering office/provider must be named and must plausibly cover at least one missing role. Never invent a provider.',
     '3. exists_unproven — the office/role may exist locally, but available evidence is insufficient. Use this whenever evidence is ambiguous or silent. This verdict causes targeted research; it does not write entity data.',
-    '4. phantom — the office itself does not exist: repeated official-source research found no trace of it (no such department, no such address or phone on any official page, or it is plainly a duplicate/mis-seed of another office in the same record). Use only with high confidence; never use it merely because research was thin. When in doubt choose exists_unproven instead.',
+    '4. phantom — the office itself does not exist. Two distinct evidence profiles, judged differently: (a) STRUCTURAL-ARTIFACT phantom — the row itself disproves the office: a garbled scrape concatenation (person names mashed with job titles, duplicated words like "Meeting Board", page-fragment names mixing unrelated entries), a mis-seed naming a different county or jurisdiction than this record, a role assignment that is structurally incoherent (a road department issuing electrical permits, a human rights commission issuing right-of-way permits, a court-security office handling building permits), or a plain duplicate of a sibling row in the same record. For artifact rows the row is the proof — phantom is the correct verdict even though no negative can ever be certain; report your honest confidence (0.6-0.75 is normal) and say exactly what is structurally wrong with the row in the reason. (b) ABSENCE-EVIDENCE phantom — a plausible office name that repeated official-source research simply cannot find. That profile still requires high confidence, because thin research is not proof of absence; when in doubt choose exists_unproven instead. Never use phantom merely because research was thin.',
     'Hard rules: absence of evidence is not evidence of absence; do not infer from town size; do not mark right-of-way/street duties not applicable unless evidence says the jurisdiction has no such local permitting authority; do not mark historic review not applicable unless evidence proves there is no local historic district/design-review/landmark ordinance or authority; do not mark building/electrical not applicable in an Ohio BBS-certified jurisdiction; Kentucky electrical may be structurally covered by DHBC-certified inspectors rather than a city office. Ohio jurisdictions NOT on the BBS certified roster fall under county or state building/electrical enforcement by law — naming the county or state provider for those roles is structural coverage, not a guess.',
     'Evidence quotes must be copied verbatim from supplied office evidence or structural facts. If you rely on a structural fact, its key MUST appear in structural_fact_keys — a covered_elsewhere or not_applicable verdict that relies on a structural fact but omits the key is automatically rejected. In particular: an Ohio jurisdiction whose structural facts include ohio_bbs_certification with certified=false is legally covered by the county or state for building/electrical roles; when you use that cascade you MUST cite the ohio_bbs_certification key, and the covering provider must be the county or state entity.',
-    'roles_resolved must contain only roles from missing_roles that this verdict classifies. PARTIAL RESOLUTION IS EXPECTED AND CORRECT: resolve only the roles your verdict genuinely covers and leave the rest out — e.g. in a non-certified Ohio jurisdiction, covered_elsewhere may resolve building+electrical_permit+electrical_inspection via the cascade while sign_permit/zoning stay unresolved (they are not part of the building cascade). Never stretch one verdict across roles it cannot prove. The covering office/provider must be a specific real entity (a county department, a state division, a named office) — never a generic description like "zoning commission" or "historic review authority"; if you cannot name the specific entity, the verdict cannot be covered_elsewhere. For exists_unproven, list the roles researchers should keep pursuing. If no role can be classified with high confidence, verdict must be exists_unproven with every ambiguous missing role listed.',
+    'roles_resolved must contain only roles from missing_roles that this verdict classifies. PARTIAL RESOLUTION IS EXPECTED AND CORRECT: resolve only the roles your verdict genuinely covers and leave the rest out — e.g. in a non-certified Ohio jurisdiction, covered_elsewhere may resolve building+electrical_permit+electrical_inspection via the cascade while sign_permit/zoning stay unresolved (they are not part of the building cascade). Never stretch one verdict across roles it cannot prove. The covering office/provider must be a specific real entity (a county department, a state division, a named office) — never a generic description like "zoning commission" or "historic review authority"; if you cannot name the specific entity, the verdict cannot be covered_elsewhere. For exists_unproven, list the roles researchers should keep pursuing. If no role can be classified with confidence, verdict must be exists_unproven with every ambiguous missing role listed — except structural-artifact phantom rows, which should be resolved phantom at honest confidence rather than parked forever.',
     'Return JSON matching the schema exactly.',
     `CONTEXT: ${JSON.stringify(context)}`,
   ].join('\n');
@@ -250,7 +250,7 @@ export function validateAdjudicationVerdict(verdict, meta, loc) {
   // Every other verdict shape keeps the full evidentiary floor.
   const confidence = Number(verdict?.confidence);
   const floor = verdict?.verdict === 'exists_unproven' || ohioCascade ? 0.5 : MIN_CONFIDENCE;
-  if (!Number.isFinite(confidence) || confidence < floor) errors.push(`confidence below ${floor}`);
+  if (verdict?.verdict !== 'phantom' && (!Number.isFinite(confidence) || confidence < floor)) errors.push(`confidence below ${floor}`);
   if (verdict?.verdict !== 'exists_unproven' && verdict?.verdict !== 'phantom' && !quotes.length && !ohioCascade) errors.push('positive resolution requires evidence');
   for (const q of quotes) if (badEvidence(q)) errors.push('weak or non-verbatim evidence quote');
   const citedFacts = uniq(verdict?.structural_fact_keys).map((k) => facts.find((f) => f.key === k)).filter(Boolean);
@@ -326,8 +326,24 @@ export function validateAdjudicationVerdict(verdict, meta, loc) {
     // recounting what research failed to find, and the no-evidence quote rule
     // is waived because there is nothing to quote.
     if (!subset(missing, roles) || roles.length !== missing.length) errors.push('phantom must resolve every missing role — partial phantom is incoherent');
-    if ((verdict?.confidence ?? 0) < MIN_CONFIDENCE) errors.push('phantom requires high confidence');
-    if (!/no (trace|mention|listing|record|sign)|does not exist|not (a|an) (real|actual)|duplicate|mis-?seed|no such|never existed|cannot be found|no official (page|presence|department)/i.test(String(verdict?.reason || ''))) {
+    // Two very different phantom evidence profiles share this verdict.
+    // Structural-artifact phantom: the row itself disproves the office —
+    // a garbled scrape concatenation, a person+title fragment, a mis-seed
+    // from the wrong county/jurisdiction, a role assignment that is
+    // structurally incoherent, or a plain duplicate. There correctness is
+    // carried by deterministic properties of the row and the record, and
+    // the model's residual uncertainty is only the uncalibratable negative
+    // (no real office hides behind the garble) — so a 0.5 sanity floor
+    // suffices, exactly as for the Ohio cascade. Pure absence-of-evidence
+    // phantom (a plausible office name that research simply cannot find)
+    // is genuinely uncertain: a wrong archive strands a real office, and
+    // the model's confidence is the only signal separating 'no trace
+    // because it does not exist' from 'no trace because research was thin'
+    // — that profile keeps the full evidentiary floor.
+    const artifactReason = /garbled|concatenat|scrape|mis-?seed|duplicate|not a real office|structurally incoherent|structurally implausible|plainly not|wrong county|different county|no such (office|department|body)|mashup|fragment|person'?s name|job title/i.test(String(verdict?.reason || ''));
+    const phantomFloor = artifactReason ? 0.5 : MIN_CONFIDENCE;
+    if (!Number.isFinite(confidence) || confidence < phantomFloor) errors.push(artifactReason ? 'phantom requires 0.5 confidence for structural-artifact verdicts' : 'phantom requires high confidence');
+    if (!/no (trace|mention|listing|record|sign)|does not exist|not (a|an) (real|actual)|duplicate|mis-?seed|no such|never existed|cannot be found|no official (page|presence|department)|artifact|garbled|concatenat|structurally incoherent|structurally implausible|plainly not|mashup|scrape fragment|wrong county|different county/i.test(String(verdict?.reason || ''))) {
       errors.push('phantom reason must state what research failed to find (no trace/duplicate/no such office)');
     }
   }
