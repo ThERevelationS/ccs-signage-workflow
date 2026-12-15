@@ -24,7 +24,7 @@ const UNIT_MODES = new Map([
   ["gal", "per_gallon"], ["per_gallon", "per_gallon"], ["qt", "per_quart"], ["per_quart", "per_quart"],
   ["lb", "per_pound"], ["per_pound", "per_pound"], ["sf", "per_sqft"], ["per_sqft", "per_sqft"],
   ["sqft", "per_sqft"], ["per_linear_foot", "per_foot"], ["lf", "per_foot"],
-  ["sheet", "per_sheet"], ["per_sheet", "per_sheet"],
+  ["sheet", "per_sheet"], ["per_sheet", "per_sheet"], ["bag", "per_piece"], ["bags", "per_piece"],
   ["hr", "per_hour"], ["per_hour", "per_hour"], ["day", "per_day"], ["per_day", "per_day"],
   ["week", "per_week"], ["per_week", "per_week"], ["month", "per_month"], ["per_month", "per_month"],
   ["letter", "per_letter_flat"], ["per_letter_flat", "per_letter_flat"],
@@ -45,7 +45,7 @@ const APPROVAL_TARGETS = new Map([
   }],
   ["concrete_stone", {
     entity: "FoundationInventory", nameField: "material_name", typeField: "material_type",
-    types: new Set(["brick_stone"]), modes: ["per_piece"],
+    types: new Set(["brick_stone", "bagged_concrete"]), modes: ["per_piece"],
   }],
   ["equipment", {
     entity: "ChannelLetterInstallEquipment", nameField: "equipment_name", typeField: "equipment_type",
@@ -101,8 +101,9 @@ const REVIEW_INPUTS = {
   labor_services: [["minimum_charge", "Minimum charge (USD)", "number"]],
   extruded_metals_poles: [["size", "Stock size", "text"], ["standard_length", "Stock length (ft)", "number"],
     ["thickness_gauge", "Thickness or gauge", "text", false]],
-  concrete_stone: [["brick_length_inches", "Unit length (in)", "number"], ["brick_width_inches", "Unit width (in)", "number"],
-    ["brick_height_inches", "Unit height (in)", "number"]],
+  concrete_stone: [["brick_length_inches", "Unit length (in)", "number", true, ["brick_stone"]],
+    ["brick_width_inches", "Unit width (in)", "number", true, ["brick_stone"]],
+    ["brick_height_inches", "Unit height (in)", "number", true, ["brick_stone"]]],
 };
 
 function reviewOptions() {
@@ -189,10 +190,17 @@ function catalogFields(target, proposed, body, key) {
     };
   }
   if (target.entity === "FoundationInventory") {
+    if (type === "bagged_concrete") {
+      // Bagged concrete prices per bag with no dimensional inputs (2026-12-15).
+      return {
+        ...catalog, material_description: proposed.description, unit: "bag", cost_per_unit: proposed.cost_per_unit,
+        notes: withPartNumber, show_in_foundation: true,
+      };
+    }
     return {
       ...catalog, material_description: proposed.description, unit: "each", cost_per_unit: proposed.cost_per_unit,
       brick_length_inches: positive("brick_length_inches"), brick_width_inches: positive("brick_width_inches"),
-      brick_height_inches: positive("brick_height_inches"), notes: withPartNumber,
+      brick_height_inches: positive("brick_height_inches"), notes: withPartNumber, show_in_foundation: true,
     };
   }
   if (target.entity === "ChannelLetterInstallEquipment") {

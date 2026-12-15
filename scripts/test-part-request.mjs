@@ -399,3 +399,73 @@ test("Vinyl and Substrates require real geometry and write only their native pri
     assert.equal(part.frozen_unit_cost, 7.5);
   }
 });
+test("bagged concrete approves per bag without brick dimensions; brick rows are visible to the Foundation builder", async () => {
+  const { run, entities, rows } = fixture();
+  const catalog = [];
+  entities.FoundationInventory = {
+    list: async () => structuredClone(catalog),
+    filter: async ({ creation_request_key }) => structuredClone(catalog.filter((item) => item.creation_request_key === creation_request_key)),
+    get: async (id) => structuredClone(catalog.find((item) => item.id === id)),
+    create: async (data) => {
+      const row = { ...structuredClone(data), id: "bagged-1" };
+      catalog.push(row);
+      return structuredClone(row);
+    },
+  };
+  // Review derives the per-piece pricing unit from the requester's "bag" unit.
+  const { request } = await run({
+    action: "submit", request_id: "bagged-request-01",
+    proposed: { name: "Concrete 80lb bag", target_source_key: "concrete_stone", unit_type: "bag", cost_per_unit: 6.25 },
+  });
+  const review = await run({ action: "review", id: request.id }, admin);
+  assert.equal(review.unit_mode, "per_piece", "bag maps to per-piece pricing");
+  assert.ok(review.options.concrete_stone.types.includes("bagged_concrete"), "bagged type offered");
+  // Brick dimensions stay type-restricted in the review inputs.
+  assert.ok(review.options.concrete_stone.inputs.every((input) => Array.isArray(input[4]) && input[4].includes("brick_stone")),
+    "brick dimension inputs are restricted to brick_stone");
+
+  const approve = {
+    action: "approve", id: request.id,
+    proposed: { material_type: "bagged_concrete", unit_type: "per_piece", cost_per_unit: 6.25 },
+  };
+  const result = await run(approve, admin);
+  assert.equal(result.request.created_inventory_entity, "FoundationInventory");
+  const created = catalog[0];
+  assert.equal(created.material_type, "bagged_concrete");
+  assert.equal(created.unit, "bag", "priced per bag");
+  assert.equal(created.cost_per_unit, 6.25);
+  assert.equal(created.show_in_foundation, true, "visible to the Foundation builder");
+  assert.equal(created.brick_length_inches, undefined, "no brick dimensions on a bagged record");
+  assert.equal(created.brick_width_inches, undefined);
+  assert.equal(created.brick_height_inches, undefined);
+
+  // Unsupported types still fail closed — rebar etc. are out of scope.
+  const second = await run({
+    action: "submit", request_id: "rebar-request-01",
+    proposed: { name: "Rebar", target_source_key: "concrete_stone", unit_type: "each", cost_per_unit: 9 },
+  });
+  await assert.rejects(run({
+    action: "approve", id: second.request.id,
+    proposed: { material_type: "rebar", unit_type: "per_piece", cost_per_unit: 9 },
+  }, admin), { status: 400 });
+
+  // Brick approvals keep requiring dimensions and now carry the visibility flag.
+  const brick = await run({
+    action: "submit", request_id: "brick-request-01",
+    proposed: { name: "Brick", target_source_key: "concrete_stone", unit_type: "each", cost_per_unit: 2 },
+  });
+  await assert.rejects(run({
+    action: "approve", id: brick.request.id,
+    proposed: { material_type: "brick_stone", unit_type: "per_piece", cost_per_unit: 2 },
+  }, admin), { status: 400 });
+  const brickResult = await run({
+    action: "approve", id: brick.request.id,
+    proposed: { material_type: "brick_stone", unit_type: "per_piece", cost_per_unit: 2 },
+    brick_length_inches: 8, brick_width_inches: 4, brick_height_inches: 2,
+  }, admin);
+  const brickRow = catalog.find((row) => row.creation_request_key === `inventory-part-request:${brick.request.id}`);
+  assert.equal(brickRow.show_in_foundation, true, "brick rows are visible to the Foundation builder");
+  assert.equal(brickRow.brick_width_inches, 4);
+  assert.equal(brickResult.request.created_inventory_entity, "FoundationInventory");
+});
+
