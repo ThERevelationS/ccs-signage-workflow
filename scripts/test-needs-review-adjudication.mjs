@@ -128,6 +128,14 @@ ok(validateAdjudicationVerdict(incoherentRole, unit.meta, loc).ok, 'role-incoher
 ok(!validateAdjudicationVerdict({ ...phantomBase, roles_resolved: [] }, unit.meta, loc).ok, 'artifact phantom with empty roles is still rejected');
 ok(!validateAdjudicationVerdict({ ...phantomBase, reason: 'I could not find anything about this office at alllll', confidence: 0.7 }, unit.meta, loc).ok, 'vacuous phantom reason is still rejected regardless of confidence tier');
 
+// Coverage pointed at a staff_verified sibling carrying the role needs no
+// further quote evidence — the verification lane already did that work; the
+// sibling's presence in this record with the role is the coverage fact.
+const verifiedSiblingCover = { ...validCover, evidence_quotes: [], covering_source_url: null };
+ok(validateAdjudicationVerdict(verifiedSiblingCover, unit.meta, loc).ok, 'coverage by a staff_verified role-carrying sibling needs no re-quoted evidence');
+const unverifiedSiblingCover = { ...verifiedSiblingCover, covering_office_name: 'Electrical inspection office', covering_office_id: 'target' };
+ok(!validateAdjudicationVerdict(unverifiedSiblingCover, unit.meta, loc).ok, 'coverage pointed at the unverified target itself is still rejected');
+
 // exists_unproven must name exactly what proof researchers need.
 const unproven = { verdict: 'exists_unproven', confidence: 0.9, roles_resolved: ['electrical_inspection'], reason: 'Evidence is ambiguous: the township has electrical permit references but no sentence naming the inspecting office.', evidence_quotes: [], structural_fact_keys: [], covering_office_id: null, covering_office_name: null, covering_source_url: null, proof_expectation: 'Find an official township or county page/PDF sentence naming the office or certified inspector responsible for electrical inspections in Brimfield township.' };
 ok(validateAdjudicationVerdict(unproven, unit.meta, loc).ok, 'exists_unproven accepted with a specific proof expectation');

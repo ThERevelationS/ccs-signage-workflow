@@ -248,10 +248,16 @@ export function validateAdjudicationVerdict(verdict, meta, loc) {
   // guards (role set, fact citation, county/state-shaped provider) carry the
   // real weight; a 0.5 sanity floor only requires the model to lean yes.
   // Every other verdict shape keeps the full evidentiary floor.
+  // Hoisted sibling resolution: a coverage verdict pointed at a staff_verified
+  // sibling carrying the resolved role is proven by the verification lane's
+  // own work — the quote requirement below would double-charge the proof
+  // burden and becomes impossible when slim rows carry no quote text.
+  const coveringSiblingEarly = verdict?.verdict === 'covered_elsewhere' ? siblingByIdOrName(loc, verdict?.covering_office_id, verdict?.covering_office_name) : null;
+  const verifiedCoveringSiblingEarly = Boolean(coveringSiblingEarly && coveringSiblingEarly.authority_verification_status === 'staff_verified' && roles.some((r) => (coveringSiblingEarly.authority_roles || []).includes(r)));
   const confidence = Number(verdict?.confidence);
   const floor = verdict?.verdict === 'exists_unproven' || ohioCascade ? 0.5 : MIN_CONFIDENCE;
   if (verdict?.verdict !== 'phantom' && (!Number.isFinite(confidence) || confidence < floor)) errors.push(`confidence below ${floor}`);
-  if (verdict?.verdict !== 'exists_unproven' && verdict?.verdict !== 'phantom' && !quotes.length && !ohioCascade) errors.push('positive resolution requires evidence');
+  if (verdict?.verdict !== 'exists_unproven' && verdict?.verdict !== 'phantom' && !quotes.length && !ohioCascade && !verifiedCoveringSiblingEarly) errors.push('positive resolution requires evidence');
   for (const q of quotes) if (badEvidence(q)) errors.push('weak or non-verbatim evidence quote');
   const citedFacts = uniq(verdict?.structural_fact_keys).map((k) => facts.find((f) => f.key === k)).filter(Boolean);
   for (const k of uniq(verdict?.structural_fact_keys)) if (!factKeys.has(k)) errors.push(`unknown structural fact key ${k}`);
@@ -294,7 +300,15 @@ export function validateAdjudicationVerdict(verdict, meta, loc) {
       if (sibling.authority_verification_status !== 'staff_verified') errors.push('covering sibling is not staff_verified');
       if (!roles.some((r) => (sibling.authority_roles || []).includes(r))) errors.push('covering sibling lacks the resolved role');
     }
-    if (!providerNamed && !ohioCascade && !verdict?.covering_source_url && !(sibling?.authority_evidence || []).length) errors.push('coverage lacks source/evidence');
+    // A staff_verified sibling carrying the resolved role is coverage proof
+    // in itself: the verification lane already did the evidentiary work for
+    // that office, and its presence in this same locality record with the
+    // role is the coverage fact. Requiring the adjudicator to re-quote the
+    // sibling's evidence would double-charge the proof burden — and when the
+    // sibling's row carries no quote text (slim rows, archived evidence),
+    // the requirement becomes impossible rather than merely redundant.
+    const verifiedCoveringSibling = verifiedCoveringSiblingEarly;
+    if (!providerNamed && !ohioCascade && !verifiedCoveringSibling && !verdict?.covering_source_url && !(sibling?.authority_evidence || []).length) errors.push('coverage lacks source/evidence');
     const ohFact = facts.find((f) => f.key === 'ohio_bbs_certification');
     if (!sibling && providerFact && !ohioCascade) {
       // Non-certification proves only that the LOCAL office is absent; it does
