@@ -1,6 +1,7 @@
 import { getModule, getModuleLabel, MODULE_TOTAL_FIELD } from "@/components/estimator/moduleRegistry";
 import { acceptBuilderPartPrices, applyBuilderPartPriceAcceptancePlan, loadVerifiedBuilderPartSyncInputs, syncBuilderParts } from "./partSync";
-import { acceptedCustomerUnitPrice, hasNumericValue, liveCustomerUnitPrice, manualCustomerPriceState, sourceProjectEconomics } from "../customerPricing";
+import { acceptedCustomerUnitPrice, acceptedInternalEstimateCost, hasNumericValue, liveCustomerUnitPrice, manualCustomerPriceState, sourceProjectEconomics } from "../customerPricing";
+import { computePricing } from "../aioPricing";
 import { assertEstimateProductMutationAllowed } from "@/components/estimator/estimateMutationGuard";
 import { pendingBuilderMutation, resumeBuilderMutation } from "./builderMutationRecovery";
 import { loadAllEntityRows } from "@/components/estimator/loadAllEntityRows";
@@ -13,6 +14,17 @@ const num = (value, fallback = 0) =>
   Number.isFinite(Number(value)) ? Number(value) : fallback;
 
 const nowIso = () => new Date().toISOString();
+
+// Derived quote pricing travels atomically with every Builder-driven line_items
+// write, so the stored quote_total/total_cost cannot drift from the lines they
+// describe when a Builder save lands without a full Estimate save (2026-12-15).
+// computePricing is pure in the estimate record: line items plus the estimate's
+// own discount, contingency, fee, tax and rounding settings — the same derivation
+// the Estimate workspace writes on a full save.
+const estimatePricingFields = (estimate, lineItems) => ({
+  total_cost: acceptedInternalEstimateCost(lineItems),
+  quote_total: computePricing({ ...estimate, line_items: lineItems }).quoteTotal,
+});
 
 function isEstimateLineSyncConflict(error) {
   const message = error?.message || "";
@@ -626,7 +638,7 @@ async function ensureEstimateBuilderProductsOnce(estimate, { strictReconciliatio
       entity: staffEntities.AllInOneEstimate,
       estimateId: estimate.id,
       expectedFields: expectedEstimateFields(estimate, { line_items: lineItems }),
-      nextFields: { line_items: lineItems },
+      nextFields: { line_items: lineItems, ...estimatePricingFields(estimate, lineItems) },
       label: "Builder estimate line synchronization",
     });
     return { ...estimate, ...savedEstimate, line_items: savedEstimate.line_items || lineItems };
@@ -893,7 +905,7 @@ async function recordBuilderSaveOnce({ estimateId, line, sourceProject, liveTota
         entity: staffEntities.AllInOneEstimate,
         estimateId,
         expectedFields: expectedEstimateFields(preMarkerEstimate, { line_items: markedLines }),
-        nextFields: { line_items: markedLines },
+        nextFields: { line_items: markedLines, ...estimatePricingFields(preMarkerEstimate, markedLines) },
         label: "Builder initial price-freeze recovery marker",
       });
 
@@ -994,7 +1006,7 @@ async function recordBuilderSaveOnce({ estimateId, line, sourceProject, liveTota
     entity: staffEntities.AllInOneEstimate,
     estimateId,
     expectedFields: expectedEstimateFields(estimate, { line_items: nextLines }),
-    nextFields: { line_items: nextLines },
+    nextFields: { line_items: nextLines, ...estimatePricingFields(estimate, nextLines) },
     label: "Builder save Estimate line synchronization",
   });
   const savedLines = savedEstimate.line_items || nextLines;
