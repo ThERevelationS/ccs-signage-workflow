@@ -15,7 +15,7 @@ buildSync({
   entryPoints: [resolve(here, '../src/components/estimator/experience/builderFrameModel.js')],
   bundle: true, format: 'esm', outfile: outPath, logLevel: 'silent',
 });
-const { frameStatus, runBack, runDone, visibleMenuItems } = await import(pathToFileURL(outPath).href);
+const { frameStatus, runBack, runDone, visibleMenuItems, sumAddedPartCost, breakdownWithAddedParts } = await import(pathToFileURL(outPath).href);
 
 // --- frameStatus -------------------------------------------------------------
 assert.equal(frameStatus({}), 'unsaved');
