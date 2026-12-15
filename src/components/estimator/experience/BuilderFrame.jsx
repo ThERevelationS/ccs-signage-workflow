@@ -1,7 +1,9 @@
-import { useContext, useState } from "react";
+import { useContext, useEffect, useState } from "react";
 import { AlertTriangle, Check, MoreHorizontal } from "lucide-react";
 import { BuilderBridgeContext } from "./builderBridge";
-import { frameStatus, runBack, runDone, visibleMenuItems } from "./builderFrameModel";
+import { frameStatus, runBack, runDone, visibleMenuItems, breakdownWithAddedParts, sumAddedPartCost } from "./builderFrameModel";
+import { loadAllEntityRows } from "@/components/estimator/loadAllEntityRows";
+import { staffEntities } from "@/components/staff/staffEntities";
 import { useEstimatorMode } from "./useEstimatorMode";
 import ExplainBuilderNumber from "./ai/ExplainBuilderNumber";
 import { getModuleLabel } from "@/components/estimator/moduleRegistry";
@@ -34,6 +36,27 @@ export default function BuilderFrame({ line, onClose }) {
   const name = line?.client_product_name || line?.project_name || moduleLabel || "Product";
   const status = actions ? frameStatus(actions) : "unsaved";
   const menuItems = visibleMenuItems(actions?.menu, isPro);
+
+  // Manual add-on parts are priced on the estimate side, outside the module
+  // calculator. Loading them here lets the Guided cost explanation reconcile
+  // to the full product cost; a read failure simply keeps the breakdown
+  // calculator-only. Parts are never edited inside the builder, so one load
+  // per product is enough.
+  const [parts, setParts] = useState(null);
+  const builderProductId = line?.builder_product_id || "";
+  useEffect(() => {
+    let cancelled = false;
+    if (!builderProductId) { setParts(null); return undefined; }
+    loadAllEntityRows({ entity: staffEntities.BuilderPart, query: { builder_product_id: builderProductId }, sort: "sort_order", label: "Builder Parts" })
+      .then((rows) => { if (!cancelled) setParts(Array.isArray(rows) ? rows : []); })
+      .catch(() => { if (!cancelled) setParts([]); });
+    return () => { cancelled = true; };
+  }, [builderProductId]);
+
+  const partsCount = parts?.length || 0;
+  const explainBreakdown = actions?.costBreakdown
+    ? breakdownWithAddedParts(actions.costBreakdown, actions.total, actions.totalLabel, sumAddedPartCost(parts), partsCount)
+    : null;
 
   const handleDone = async () => {
     setDoneError("");
@@ -102,8 +125,8 @@ export default function BuilderFrame({ line, onClose }) {
       {doneError && (
         <div role="alert" className="mt-1 text-[10px] font-semibold text-red-700">{doneError}</div>
       )}
-      {isGuided && actions?.costBreakdown && <ExplainBuilderNumber moduleKey={line.module_key}
-        total={actions.total} totalLabel={actions.totalLabel} rows={actions.costBreakdown} />}
+      {isGuided && explainBreakdown && <ExplainBuilderNumber moduleKey={line.module_key}
+        total={explainBreakdown.total} totalLabel={explainBreakdown.totalLabel} rows={explainBreakdown.rows} />}
     </div>
   );
 }
