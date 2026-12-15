@@ -24,6 +24,9 @@ const context = {
   },
   expectedEstimateFields: (current, fields) => ({ version: current.updated_date, line_items: current.line_items, next: fields.line_items }),
   replaceEstimateFieldsIfUnchanged: async (args) => { writes.push(args); return { line_items: args.nextFields.line_items }; },
+  // Sentinel stand-in for the module-scope helper, which the extraction below
+  // cannot see; math is covered in test-builder-service.mjs.
+  estimatePricingFields: () => ({ total_cost: 1111, quote_total: 2222 }),
 };
 const reconcile = runInNewContext(`(${body})`, context);
 {
@@ -41,6 +44,17 @@ const reconcile = runInNewContext(`(${body})`, context);
   assert.equal(writes[0].nextFields.line_items[0], first);
   assert.equal(writes[0].nextFields.line_items[2], third);
   assert.equal(writes[0].expectedFields.version, "version");
+  assert.equal(writes[0].nextFields.quote_total, 2222, "line sync carries derived quote_total atomically");
+  assert.equal(writes[0].nextFields.total_cost, 1111, "line sync carries derived total_cost atomically");
+}
+// Every line_items write site in builderService must compose the derived pricing
+// fields, so a Builder save can never leave quote_total/total_cost stale.
+{
+  const sites = source.match(/nextFields: { line_items:[^}]*}/g) || [];
+  assert.ok(sites.length >= 5, "expected at least five line_items write sites");
+  for (const site of sites) {
+    assert.ok(site.includes("estimatePricingFields"), `line_items write missing derived pricing: ${site}`);
+  }
 }
 reads.length = 0; reconciled.length = 0; writes.length = 0;
 {
