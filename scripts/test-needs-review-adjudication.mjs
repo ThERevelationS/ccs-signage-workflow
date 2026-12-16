@@ -39,7 +39,7 @@ const validCover = {
 ok(validateAdjudicationVerdict(validCover, unit.meta, loc).ok, 'valid sibling-covered verdict passes all guards');
 
 for (const [name, mutate, expect] of [
-  ['low confidence', (v) => { v.confidence = 0.5; }, 'confidence'],
+  ['low confidence', (v) => { v.confidence = 0.6; v.covering_office_id = 'target'; v.covering_office_name = 'Electrical inspection office'; }, 'confidence'],
   ['role outside missing set', (v) => { v.roles_resolved = ['building']; }, 'outside missing_roles'],
   ['invented covering office', (v) => { v.covering_office_id = 'missing'; v.covering_office_name = 'Missing County Office'; }, 'not found'],
   ['unverified covering sibling', (v) => { v.covering_office_id = 'target'; v.covering_office_name = 'Electrical inspection office'; }, 'staff_verified'],
@@ -136,6 +136,15 @@ ok(validateAdjudicationVerdict(verifiedSiblingCover, unit.meta, loc).ok, 'covera
 const unverifiedSiblingCover = { ...verifiedSiblingCover, covering_office_name: 'Electrical inspection office', covering_office_id: 'target' };
 ok(!validateAdjudicationVerdict(unverifiedSiblingCover, unit.meta, loc).ok, 'coverage pointed at the unverified target itself is still rejected');
 
+// Coverage proven by a staff_verified sibling is structural — the model's
+// confidence about dedup semantics is noise, so the floor is the 0.5 sanity
+// check. Quote-only coverage keeps the full floor.
+ok(validateAdjudicationVerdict({ ...validCover, confidence: 0.72, evidence_quotes: [] }, unit.meta, loc).ok, 'verified-sibling coverage at 0.72 confidence is accepted — the sibling is the proof');
+ok(validateAdjudicationVerdict({ ...validCover, confidence: 0.5, evidence_quotes: [] }, unit.meta, loc).ok, 'verified-sibling coverage at the 0.5 sanity floor is accepted');
+ok(!validateAdjudicationVerdict({ ...validCover, confidence: 0.3, evidence_quotes: [] }, unit.meta, loc).ok, 'verified-sibling coverage below the sanity floor is still rejected');
+// A covering provider with no verified sibling and no quotes at all cannot pass regardless of confidence tier.
+ok(!validateAdjudicationVerdict({ ...validCover, confidence: 0.72, evidence_quotes: [], covering_office_id: 'nonexistent', covering_office_name: 'Nonexistent Office' }, unit.meta, loc).ok, 'invented-provider coverage at 0.72 is still rejected');
+
 // exists_unproven must name exactly what proof researchers need.
 const unproven = { verdict: 'exists_unproven', confidence: 0.9, roles_resolved: ['electrical_inspection'], reason: 'Evidence is ambiguous: the township has electrical permit references but no sentence naming the inspecting office.', evidence_quotes: [], structural_fact_keys: [], covering_office_id: null, covering_office_name: null, covering_source_url: null, proof_expectation: 'Find an official township or county page/PDF sentence naming the office or certified inspector responsible for electrical inspections in Brimfield township.' };
 ok(validateAdjudicationVerdict(unproven, unit.meta, loc).ok, 'exists_unproven accepted with a specific proof expectation');
@@ -204,6 +213,10 @@ ok(adjudicationTargets({ ledgerRows: [row], localities: [churnedLoc], officeStat
 // a well-targeted research boost.
 const lowConfUnproven = { verdict: 'exists_unproven', confidence: 0.55, roles_resolved: ['electrical_inspection'], reason: 'No official evidence found either way after exhaustive tier research across all sources.', proof_expectation: 'Find the township zoning resolution or county record naming the electrical inspection authority for this exact jurisdiction.' };
 ok(validateAdjudicationVerdict(lowConfUnproven, unit.meta, loc).ok, 'exists_unproven passes at 0.55 confidence');
-ok(!validateAdjudicationVerdict({ ...validCover, confidence: 0.55 }, unit.meta, loc).ok, 'positive resolutions still require 0.8 confidence');
+// The 0.8 floor is no longer uniform for positive resolutions: structurally
+// proven coverage (verified sibling, Ohio cascade) carries a 0.5 sanity floor
+// while quote-only coverage keeps the full evidentiary floor — the tiering
+// tests above pin each boundary.
+ok(validateAdjudicationVerdict({ ...validCover, confidence: 0.55, evidence_quotes: [] }, unit.meta, loc).ok, 'structurally proven coverage passes at 0.55 — verification did the evidentiary work');
 
 console.log(`PASS needs-review-adjudication — ${checks} checks, 0 failures`);

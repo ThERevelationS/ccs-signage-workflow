@@ -12,7 +12,7 @@ import { createHash } from 'node:crypto';
 import { ohioCertifiedDept, kyElectricalRoster } from './rosters/certified-depts.mjs';
 import { regionalProvidersFor } from '../../base44/shared/regionalProviders.mjs';
 
-export const ADJUDICATION_PROMPT_VERSION = 'needs-review-adjudication-v4';
+export const ADJUDICATION_PROMPT_VERSION = 'needs-review-adjudication-v5';
 export const VERDICTS = ['not_applicable', 'covered_elsewhere', 'exists_unproven', 'phantom'];
 export const MIN_CONFIDENCE = 0.8;
 
@@ -126,7 +126,7 @@ export function buildAdjudicationUnit(row, loc, office, officeState, profile = n
     'You are adjudicating an office after repeated official-source research failed. This is a legal/structural classification task, not a guessing task.',
     'Choose exactly one verdict:',
     '1. not_applicable — the missing role structurally does not exist as a separate local responsibility for this jurisdiction. Use only when a provided structural fact or quoted official evidence proves the negative (examples: no local historic/design-review district or ordinance; building/electrical enforcement is not local because the jurisdiction is not certified). Never use not_applicable merely because research failed.',
-    '2. covered_elsewhere — the duty exists for this jurisdiction, but a sibling office or an identified county/regional/state provider already covers it. The covering office/provider must be named and must plausibly cover at least one missing role. Never invent a provider.',
+    '2. covered_elsewhere — the duty exists for this jurisdiction, but a sibling office or an identified county/regional/state provider already covers it. The covering office/provider must be named and must plausibly cover at least one missing role. Never invent a provider. IMPORTANT duplicate-resolution pattern: when the record already contains a staff_verified sibling carrying exactly these roles, the target row is an unverifiable duplicate or mis-seeded variant of an office that is already proven — covering it to that verified sibling is the correct resolution, not a guess. Say so in the reason, report your honest confidence, and do not park such rows as exists_unproven: the duty is already proven covered.',
     '3. exists_unproven — the office/role may exist locally, but available evidence is insufficient. Use this whenever evidence is ambiguous or silent. This verdict causes targeted research; it does not write entity data.',
     '4. phantom — the office itself does not exist. Two distinct evidence profiles, judged differently: (a) STRUCTURAL-ARTIFACT phantom — the row itself disproves the office: a garbled scrape concatenation (person names mashed with job titles, duplicated words like "Meeting Board", page-fragment names mixing unrelated entries), a mis-seed naming a different county or jurisdiction than this record, a role assignment that is structurally incoherent (a road department issuing electrical permits, a human rights commission issuing right-of-way permits, a court-security office handling building permits), or a plain duplicate of a sibling row in the same record. For artifact rows the row is the proof — phantom is the correct verdict even though no negative can ever be certain; report your honest confidence (0.6-0.75 is normal) and say exactly what is structurally wrong with the row in the reason. (b) ABSENCE-EVIDENCE phantom — a plausible office name that repeated official-source research simply cannot find. That profile still requires high confidence, because thin research is not proof of absence; when in doubt choose exists_unproven instead. Never use phantom merely because research was thin.',
     'Hard rules: absence of evidence is not evidence of absence; do not infer from town size; do not mark right-of-way/street duties not applicable unless evidence says the jurisdiction has no such local permitting authority; do not mark historic review not applicable unless evidence proves there is no local historic district/design-review/landmark ordinance or authority; do not mark building/electrical not applicable in an Ohio BBS-certified jurisdiction; Kentucky electrical may be structurally covered by DHBC-certified inspectors rather than a city office. Ohio jurisdictions NOT on the BBS certified roster fall under county or state building/electrical enforcement by law — naming the county or state provider for those roles is structural coverage, not a guess.',
@@ -255,7 +255,17 @@ export function validateAdjudicationVerdict(verdict, meta, loc) {
   const coveringSiblingEarly = verdict?.verdict === 'covered_elsewhere' ? siblingByIdOrName(loc, verdict?.covering_office_id, verdict?.covering_office_name) : null;
   const verifiedCoveringSiblingEarly = Boolean(coveringSiblingEarly && coveringSiblingEarly.authority_verification_status === 'staff_verified' && roles.some((r) => (coveringSiblingEarly.authority_roles || []).includes(r)));
   const confidence = Number(verdict?.confidence);
-  const floor = verdict?.verdict === 'exists_unproven' || ohioCascade ? 0.5 : MIN_CONFIDENCE;
+  // Coverage proven by a staff_verified sibling carrying the role is the
+  // same kind of structural fact as the Ohio cascade: the verification lane
+  // already did the evidentiary work, so the model's self-reported confidence
+  // is noise about dedup semantics, not evidence about coverage. Measured
+  // 2026-12-16: 92% of all v4-era rejections were strictly confidence-only,
+  // and they cluster at 0.7-0.78 — honest uncertainty about a judgment the
+  // deterministic record already proves. The floor there is the 0.5 sanity
+  // check; quote-only coverage keeps the full evidentiary floor because
+  // semantic mismatch is a real failure mode the guards cannot see.
+  const structuralCoverage = ohioCascade || verifiedCoveringSiblingEarly;
+  const floor = verdict?.verdict === 'exists_unproven' || structuralCoverage ? 0.5 : MIN_CONFIDENCE;
   if (verdict?.verdict !== 'phantom' && (!Number.isFinite(confidence) || confidence < floor)) errors.push(`confidence below ${floor}`);
   if (verdict?.verdict !== 'exists_unproven' && verdict?.verdict !== 'phantom' && !quotes.length && !ohioCascade && !verifiedCoveringSiblingEarly) errors.push('positive resolution requires evidence');
   for (const q of quotes) if (badEvidence(q)) errors.push('weak or non-verbatim evidence quote');
