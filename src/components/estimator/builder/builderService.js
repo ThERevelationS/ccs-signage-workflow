@@ -26,6 +26,16 @@ export const estimatePricingFields = (estimate, lineItems) => ({
   quote_total: computePricing({ ...estimate, line_items: lineItems }).quoteTotal,
 });
 
+// A successful Builder save supersedes the job intake bootstrap draft carried on
+// the line: its facts now live in the saved project (or the staff member chose
+// manual entry over the draft). Pure in the line object — every other key is
+// preserved, lines without a draft pass through unchanged (2026-12-15).
+export const consumeLineIntakeDraft = (line) => {
+  if (!line || typeof line !== "object" || !("intake_draft" in line)) return line;
+  const { intake_draft: _consumedIntakeDraft, ...rest } = line;
+  return rest;
+};
+
 function isEstimateLineSyncConflict(error) {
   const message = error?.message || "";
   return /changed in another session \(line_items\)/.test(message)
@@ -986,9 +996,8 @@ async function recordBuilderSaveOnce({ estimateId, line, sourceProject, liveTota
     // facts now live in the saved project (or the staff member chose manual
     // entry over the draft). Only this Product's draft is consumed — intake
     // drafts on other lines are untouched (2026-12-15).
-    const { intake_draft: _consumedIntakeDraft, ...itemWithoutIntakeDraft } = item;
     return {
-      ...itemWithoutIntakeDraft,
+      ...consumeLineIntakeDraft(item),
       line_id: item.line_id || ensured.line.line_id,
       builder_product_id: builder?.id || item.builder_product_id,
       builder_name: item.builder_name || ensured.line.builder_name,

@@ -155,14 +155,14 @@ const inline = readFileSync('src/components/estimator/aio/InlineProductEditor.js
 assert.match(inline, /jobDraft=\{line\.jobDraft \|\| line\.intake_draft \|\| undefined\}/, 'editor falls back to the persisted intake draft');
 
 const service = readFileSync('src/components/estimator/builder/builderService.js', 'utf8');
-assert.match(service, /intake_draft: _consumedIntakeDraft, \.\.\.itemWithoutIntakeDraft \} = item/, 'builder save consumes the draft');
-assert.match(service, /\.\.\.itemWithoutIntakeDraft,/, 'saved line is rebuilt without the draft');
+assert.match(service, /\.\.\.consumeLineIntakeDraft\(item\),/, 'builder save consumes the draft through the helper');
+assert.match(service, /export const consumeLineIntakeDraft = /, 'the consumption helper is exported for coverage');
 // The consumption must be inside recordBuilderSave's line sync — the universal
 // save path — not a recovery or reconciliation write.
 const saveStart = service.indexOf('async function recordBuilderSaveOnce');
 const saveEnd = service.indexOf('export async function deleteBuilderProductCascade');
 assert.ok(saveStart > 0 && saveEnd > saveStart, 'recordBuilderSaveOnce located');
 const saveBody = service.slice(saveStart, saveEnd);
-assert.match(saveBody, /_consumedIntakeDraft/, 'consumption lives in the builder save line sync');
+assert.match(saveBody, /consumeLineIntakeDraft\(item\)/, 'consumption lives in the builder save line sync');
 
 console.log('PASS blank-product-draft');
