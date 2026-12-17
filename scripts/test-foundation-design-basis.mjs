@@ -20,16 +20,21 @@ const ok = async (n, fn) => { await fn(); passed++; console.log('ok', n); };
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const useSrc = process.argv.includes('--src');
+// Frozen transport inputs (candidate sources, candidate/remote schema snapshots)
+// are committed test fixtures (2026-12-17) — they were previously read from the
+// uncommitted .audit-work evidence dir, so the test could not run in a fresh
+// checkout. Generated bundles and evidence output still write to workDir.
+const fixtures = path.resolve(here, 'fixtures/foundation/o104-designbasis');
 const base = useSrc
   ? path.resolve(here, '../src/components/estimator/foundation')
-  : path.resolve(here, '../.audit-work/foundation-o104-designbasis/candidates');
+  : path.join(fixtures, 'candidates');
 const workDir = path.resolve(here, '../.audit-work/foundation-o104-designbasis');
 fs.mkdirSync(workDir, { recursive: true });
 
 // ---------- entity schema: parses + purely additive ----------
 await ok('entity jsonc parses and is purely additive', async () => {
-  const cand = JSON.parse(fs.readFileSync(path.join(workDir, 'candidates/FoundationProject.jsonc'), 'utf8'));
-  const remote = JSON.parse(fs.readFileSync(path.join(workDir, 'remote/base44__entities__FoundationProject.jsonc'), 'utf8'));
+  const cand = JSON.parse(fs.readFileSync(path.join(fixtures, 'candidates/FoundationProject.jsonc'), 'utf8'));
+  const remote = JSON.parse(fs.readFileSync(path.join(fixtures, 'remote/base44__entities__FoundationProject.jsonc'), 'utf8'));
   const added = Object.keys(cand.properties).filter((k) => !(k in remote.properties));
   assert.deepEqual(added.sort(), ['design_basis', 'site_hazard']);
   for (const k of Object.keys(remote.properties)) {

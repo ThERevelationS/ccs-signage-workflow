@@ -7,20 +7,47 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 
 const OUT = '.audit-work/foundation-materials14';
+// Frozen input cases are committed test fixtures (2026-12-17) — see catalog-integrity.
+const FIXTURES = 'scripts/fixtures/foundation/materials14';
 fs.mkdirSync(OUT, { recursive: true });
 globalThis.window = { confirm: () => true, location: { search: '' }, addEventListener() {}, removeEventListener() {} };
 globalThis.location = globalThis.window.location;
 
+// The lucide stub is generated from the real imports across the foundation dir —
+// a hardcoded list silently rotted every time a component gained an icon
+// (Loader2/Info breakage, 2026-12). Scanning keeps the stub maintenance-free.
+const lucideNames = new Set();
+for (const f of fs.readdirSync(path.resolve('src/components/estimator/foundation'))) {
+  if (!/\.(jsx|js)$/.test(f)) continue;
+  const srcText = fs.readFileSync(path.resolve('src/components/estimator/foundation', f), 'utf8');
+  for (const m of srcText.matchAll(/import\s*\{([^}]+)\}\s*from\s*['"]lucide-react['"]/g)) {
+    for (const name of m[1].split(',')) {
+      const clean = name.trim().split(/\s+as\s+/).pop();
+      if (clean) lucideNames.add(clean);
+    }
+  }
+}
 const STUBS = {
+  // The rendering chain pulls in the SDK client through shared helpers; it only
+  // needs to exist, never to call out (same pattern as test-builder-service).
+  '@/api/base44Client': `export const base44 = { entities: new Proxy({}, { get: () => new Proxy({}, { get: () => async () => [] }) }) }; export const primeReadResponse = () => {}; export const requestGovernor = {}; export const isRetryableFunction = () => false;`,
+  // X1-02 Guided mode swaps unit-carrying Pro labels for plain-language ones;
+  // these cases assert the Pro override contract, so pin Pro (default mode
+  // resolution is Guided for a session-less user, which broke the $/bag label
+  // assertion once FieldLabelText landed).
+  '@/components/estimator/experience/useEstimatorMode': `export const useEstimatorMode = () => ({ mode: 'pro', isPro: true, isGuided: false, setMode: () => {}, explicit: true, loaded: true }); export const resolveEstimatorMode = () => 'pro';`,
   '@/components/ui/input': `export const Input=(p)=><input {...p}/>;`,
-  'lucide-react': `const I=()=>null;export const Trash2=I,Box=I,Copy=I,AlertTriangle=I,X=I;export default I;`,
+  'lucide-react': `const I=()=>null;export const ${[...lucideNames].join('=I,')}=I;export default I;`,
 };
 const plug = { name: 's', setup(b) {
-  b.onResolve({ filter: /.*/ }, a => (STUBS[a.path] ? { path: 's://' + a.path, namespace: 's' } : undefined));
+  b.onResolve({ filter: /.*/ }, a => {
+    const key = STUBS[a.path] ? a.path : Object.keys(STUBS).find((k) => k.startsWith('@/') && (a.path.endsWith(k.slice(1)) || a.path.endsWith('/' + k.split('/').pop())));
+    return key ? { path: 's://' + key, namespace: 's' } : undefined;
+  });
   b.onLoad({ filter: /.*/, namespace: 's' }, a => ({ contents: STUBS[a.path.slice(4)], loader: 'jsx', resolveDir: path.resolve('.') }));
 }};
 const build = async (entry, out) => esbuild.build({
-  entryPoints: [entry], bundle: true, format: 'esm', external: ['react', 'react-test-renderer', 'scheduler', 'scheduler/*'],
+  entryPoints: [entry], bundle: true, format: 'esm', external: ['react', 'react-dom', 'react-dom/*', 'react-test-renderer', 'scheduler', 'scheduler/*'],
   plugins: [plug], loader: { '.js': 'jsx', '.jsx': 'jsx' }, jsx: 'automatic', outfile: out,
   alias: { '@': path.resolve('src') },
 });
@@ -37,7 +64,7 @@ const { calcProject, money, captureConcreteDeliverySnapshot } = await import(pat
 const React = (await import('react')).default;
 const { create, act } = await import('react-test-renderer');
 
-const C = JSON.parse(fs.readFileSync(`${OUT}/complete-before.json`, 'utf8')).cases[1];
+const C = JSON.parse(fs.readFileSync(`${FIXTURES}/complete-before.json`, 'utf8')).cases[1];
 const deep = (o) => JSON.parse(JSON.stringify(o));
 const freeze = (o) => { for (const k of Object.keys(o)) if (o[k] && typeof o[k] === 'object') freeze(o[k]); return Object.freeze(o); };
 const baseSaved = () => ({
@@ -223,7 +250,7 @@ await ok('saved trucks: 0 -> $0.00, nonzero shown, unknown -> Not saved', async 
 
 // T7 frozen free-bag case15: 45 bags / cost0 row; delivery order row labelled (saved)
 await ok('frozen free-bag 45/cost0 BOM row + delivery order (saved) row', async () => {
-  const freeCase = JSON.parse(fs.readFileSync(`${OUT}/complete-before.json`, 'utf8')).cases.find(c => /free.?bag/i.test(c.name || ''));
+  const freeCase = JSON.parse(fs.readFileSync(`${FIXTURES}/complete-before.json`, 'utf8')).cases.find(c => /free.?bag/i.test(c.name || ''));
   assert.ok(freeCase, 'frozen free-bag case exists');
   const expected = freeCase.expected;
   const items = deep(expected.items);

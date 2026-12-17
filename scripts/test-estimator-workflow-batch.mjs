@@ -24,11 +24,18 @@ globalThis.__estimatorBatchInvoke = async (name, payload) => {
   return { data: { estimate: { id: 'synthetic-copy' } } };
 };
 const stubs = {
-  '@/api/base44Client': 'export const base44 = { entities: {}, functions: { invoke: (...args) => globalThis.__estimatorBatchInvoke(...args) } }; export const isRetryableFunction = () => false;',
+  '@/api/base44Client': 'export const base44 = { entities: {}, functions: { invoke: (...args) => globalThis.__estimatorBatchInvoke(...args) } }; export const isRetryableFunction = () => false; export const primeReadResponse = () => {};',
   '@/functions/sendGmail': 'export const sendGmail = () => { throw new Error("No real email in unit tests"); };',
-  '@/components/estimator/moduleRegistry': 'export const ESTIMATOR_MODULES = []; export const getModuleLabel = () => "Custom";',
-  '@/components/estimator/customerPricing': 'export const acceptedCustomerUnitPrice = () => 10;',
-  '@/components/estimator/aioPricing': 'export const money = (value) => String(value);',
+  // getModule/MODULE_TOTAL_FIELD added 2026-12-17 — builderService imports them
+  // (module totals lookup); with the empty module list real lookups miss the
+  // same way for the harness's synthetic lines. getModuleLabel keeps its legacy
+  // fixed "Custom" — assertions were tuned against it.
+  '@/components/estimator/moduleRegistry': 'export const ESTIMATOR_MODULES = []; export const getModule = (key) => ESTIMATOR_MODULES.find((m) => m.key === key); export const getModuleLabel = () => "Custom"; export const MODULE_TOTAL_FIELD = {};',
+  // liveCustomerUnitPrice added 2026-12-17 — mirrors the real fallback chain
+  // (live snapshot -> accepted snapshot -> total snapshots); acceptedCustomerUnitPrice
+  // keeps its legacy fixed 10 — assertions were tuned against it.
+  '@/components/estimator/customerPricing': 'const __hasNum = (v) => typeof v === "number" && Number.isFinite(v); const __num = (v, d) => __hasNum(v) ? v : d; export const acceptedCustomerUnitPrice = () => 10; export const liveCustomerUnitPrice = (line) => { if (__hasNum(line?.live_customer_price_snapshot)) return Number(line.live_customer_price_snapshot); if (__hasNum(line?.customer_price_snapshot)) return Number(line.customer_price_snapshot); return __num(line?.live_total_snapshot, __num(line?.total_snapshot)); }; export const manualCustomerPriceState = ({ detached = false, recalcRequired = false } = {}) => { if (detached) return "detached_parts"; if (recalcRequired) return "changed"; return "manual"; };',
+  '@/components/estimator/aioPricing': 'export const money = (value) => String(value); export const computePricing = () => ({});',
   '@/components/estimator/productionProductTypes': 'export const loadProductionProductTypes = async () => [];',
   './ProductRow': 'export default function ProductRow() { return null; }',
   './CustomerSearchDialog': 'export default function CustomerSearchDialog() { return null; }',
@@ -286,15 +293,18 @@ try {
     assert.match(detail, /copyingRef\.current \|\| saving \|\| trashing/);
     assert.match(detail, /openRevision\) throw new Error\("Save the open estimate revision before splitting/);
     assert.match(detail, /creationKey: copyCreationKey\("split", lineIds\)/);
-    assert.equal((detail.match(/estimate_number: _estimate_number, \.\.\.data \} = estimate/g) || []).length, 2, 'ordinary save and quote finalization never overwrite an assigned number');
+    assert.equal((detail.match(/estimate_number: _estimate_number, \.\.\.data \} = estimate/g) || []).length, 1, 'quote finalization never overwrites an assigned number');
+    const workspace = readFileSync(resolve(here, '../src/components/estimator/workspace/useEstimateWorkspace.js'), 'utf8');
+    assert.equal((workspace.match(/estimate_number: _estimate_number, \.\.\.data \} = estimate;/g) || []).length, 1, 'ordinary save never overwrites an assigned number');
     const panel = readFileSync(resolve(here, '../src/components/estimator/CustomerQuotePanel.jsx'), 'utf8');
     assert.match(panel, /emailEstimate = \{ \.\.\.estimate, quote_total: quoteTotalNow \}/);
   });
   await test('reprice-all-products action is guarded and wired to refreshProducts', () => {
     const detail = readFileSync(resolve(here, '../src/pages/EstimateDetail.jsx'), 'utf8');
-    assert.match(detail, /const repriceAllProducts = async \(\) => \{/, 'manual reprice handler exists');
-    assert.match(detail, /if \(readOnly \|\| saving \|\| trashing \|\| duplicating \|\| copyingRef\.current \|\| refreshing\) return;/, 'reprice blocks during read-only and estimate operations');
-    assert.match(detail, /await refreshProducts\(\);/, 'reprice runs the full product pricing refresh');
+    const workspace = readFileSync(resolve(here, '../src/components/estimator/workspace/useEstimateWorkspace.js'), 'utf8');
+    assert.match(workspace, /const repriceAllProducts = async \(\) => \{/, 'manual reprice handler exists');
+    assert.match(workspace, /if \(readOnly \|\| saving \|\| trashing \|\| duplicating \|\| copyingRef\.current \|\| refreshing\) return;/, 'reprice blocks during read-only and estimate operations');
+    assert.match(workspace, /await refreshProducts\(\);/, 'reprice runs the full product pricing refresh');
     assert.match(detail, /onClick=\{repriceAllProducts\}/, 'toolbar button triggers the reprice');
     assert.match(detail, /aria-label="Reprice all products against current Master Inventory"/, 'button has an accessible label');
     assert.match(detail, /disabled=\{readOnly \|\| saving \|\| trashing \|\| duplicating \|\| refreshing\}/, 'button disables while busy');
@@ -385,3 +395,6 @@ if (failures.length) {
 } else {
   console.log(`PASS estimator workflow batch (${passed} regression groups)`);
 }
+// Bundled providers (WorkspacePreferencesProvider) start intervals that keep the
+// event loop alive after the verdict — exit explicitly like the other suites.
+process.exit(process.exitCode || 0);

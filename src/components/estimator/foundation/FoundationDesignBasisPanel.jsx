@@ -8,7 +8,7 @@ import {
   HAZARD_UNITS,
   RISK_CATEGORIES,
   EXPOSURE_CATEGORIES,
-} from "./foundationDesignBasis";
+} from "./foundationDesignBasis.js";
 
 // O-104/O-105 — project-level capture of the design-basis edition/locality
 // and the site/hazard inputs. Renders inside the estimator's project

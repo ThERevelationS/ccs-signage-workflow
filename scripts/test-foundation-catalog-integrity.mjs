@@ -9,6 +9,10 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 
 const OUT = '.audit-work/foundation-catalog-pricing11';
+// Frozen input cases are committed test fixtures (2026-12-17) — they were
+// previously read from the uncommitted .audit-work evidence dir, so the test
+// could not run in a fresh checkout. Outputs still write to OUT.
+const FIXTURES = 'scripts/fixtures/foundation/catalog-pricing11';
 fs.mkdirSync(OUT, { recursive: true });
 
 // ---------- window shim with real event-handler capture ----------
@@ -117,7 +121,7 @@ const ok = async (name, fn) => {
 };
 
 // ---------- settled frozen fixtures ----------
-const repro = JSON.parse(fs.readFileSync(`${OUT}/calculator-loss-repro.json`, 'utf8'));
+const repro = JSON.parse(fs.readFileSync(`${FIXTURES}/calculator-loss-repro.json`, 'utf8'));
 const IN = repro.inputs;
 const makeProject = () => ({
   id: 'p1', updated_date: 'v1', project_name: 'P', client_name: 'C', excavation_method: 'hand_dig',
