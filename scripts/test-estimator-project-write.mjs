@@ -428,6 +428,9 @@ function fixture() {
     '@/components/fleet/fleetInvoke': { invokeFleet, isFleetCoolingDown: () => false },
     '@/components/auth/EmailGate': { getSessionToken: () => token },
     '@/api/rateLimitCooldown': { noteRateLimit: () => {} },
+    // staffEntities gained the kiosk-device auth fallback after this harness was
+    // written; the harness always has a session token, so the key read is inert.
+    '@/components/kiosk/kioskClient': { readKioskKey: () => '' },
   };
   const proxySource = transformSync(readFileSync('src/components/staff/staffEntities.js', 'utf8'), { loader: 'js', format: 'cjs' }).code;
   const proxyModule = { exports: {} };
@@ -651,6 +654,9 @@ function fixture() {
     '@/components/fleet/fleetInvoke': { invokeFleet, isFleetCoolingDown: () => false },
     '@/components/auth/EmailGate': { getSessionToken: () => 'staff' },
     '@/api/rateLimitCooldown': { noteRateLimit: () => {} },
+    // staffEntities gained the kiosk-device auth fallback after this harness was
+    // written; the harness always has a session token, so the key read is inert.
+    '@/components/kiosk/kioskClient': { readKioskKey: () => '' },
   };
   const proxySource = transformSync(readFileSync('src/components/staff/staffEntities.js', 'utf8'), { loader: 'js', format: 'cjs' }).code;
   const proxyModule = { exports: {} };
