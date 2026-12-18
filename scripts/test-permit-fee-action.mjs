@@ -442,7 +442,7 @@ assert.equal(replay.replayed, true);
 assert.equal(replay.invoice.id, invoice.id);
 assert.equal((await bill({ billing_mode: "permit_fees" })).status, 409);
 assert.equal(invoiceRows.length, 1);
-const portalSource = readFileSync("base44/functions/customerPortalAction/entry.ts", "utf8");
+const portalSource = readFileSync("base44/functions/customerPortalAction/entry.ts", "utf8").split("\r\n").join("\n");
 const portalStart = portalSource.indexOf("function invoicePortalView(");
 assert.ok(portalStart >= 0);
 const portalEnd = portalSource.indexOf("\n}\n", portalStart);
