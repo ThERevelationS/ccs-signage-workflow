@@ -1,4 +1,8 @@
 // Runs against the real intake and preview components with all external IO stubbed.
+// Windows runbook (2026-12-18): JOB_INTAKE_PLAYWRIGHT_PATH must be a file:// ESM
+// URL when playwright-core is not a local dep — the machine-global install works:
+//   JOB_INTAKE_PLAYWRIGHT_PATH=file:///C:/Users/<user>/AppData/Roaming/npm/node_modules/playwright/index.mjs
+// The global 1.65.x matches the installed chromium_headless_shell-1255 browser.
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import path from "node:path";
@@ -159,7 +163,14 @@ try {
   await click("Analyze job");
   await page.getByLabel("Pole height?", { exact: true }).fill("20 feet");
   await click("Draft product plan");
-  await page.getByLabel("Mounting method?", { exact: true }).fill("Ground mount");
+  // X5 answer loop: adapter-blocking questions merge ahead of the model's
+  // questions_remaining, and the empty Storefront-letters draft fills the 8-cap —
+  // "Mounting method?" never renders in this flow. Answer the rendered blocking
+  // questions positionally; exact order+values are asserted on the wire below.
+  const blockingAnswers = ["install only", "TEST", "4", "36", "channel", "front lit", "flush mount", "concrete"];
+  const answerBoxes = page.locator("label textarea");
+  assert.equal(await answerBoxes.count(), 8, "eight blocking questions render");
+  for (let i = 0; i < blockingAnswers.length; i++) await answerBoxes.nth(i).fill(blockingAnswers[i]);
   await click("Revise plan with answers");
   const footing = page.locator("article").filter({ hasText: "Sign footing" });
   await footing.getByText("Quantity").waitFor();
@@ -170,7 +181,7 @@ try {
   assert.deepEqual(calls[3].file_urls, ["https://fixture.invalid/site.png", "https://fixture.invalid/server.jpg"]);
   assert.equal(calls[3].estimate_id, "fixture");
   assert.equal(calls[3].session_token, "fixture-session");
-  assert.deepEqual(calls[5].input.answers.map(({ answer }) => answer), ["20 feet", "Ground mount"]);
+  assert.deepEqual(calls[5].input.answers.map(({ answer }) => answer), ["20 feet", ...blockingAnswers]);
   assert.equal(calls[5].file_urls, undefined);
   await footing.getByRole("button", { name: "Approve and open builder" }).click();
   await page.getByRole("heading", { name: "Review the job intake draft" }).waitFor();
