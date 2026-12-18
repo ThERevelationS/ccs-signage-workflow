@@ -17,6 +17,11 @@ const FIELDS = [
   ["image_url", "Image URL", 1000], ["notes", "Notes", 1000],
 ];
 
+export function visibleReviewInputs(inputs, draft, config) {
+  const typeKey = config?.typeKey || "product_type";
+  return (inputs || []).filter((input) => !Array.isArray(input[4]) || input[4].includes(draft?.[typeKey]));
+}
+
 async function action(payload) {
   const token = getSessionToken();
   if (!token) throw new Error("Sign in again to review inventory requests.");
@@ -147,7 +152,7 @@ function RequestDialog({ id, onClose, onDecision }) {
   const claim = request?.approval_pending;
   const config = review?.options[draft.target_source_key];
   const fields = [
-    ...(config?.inputs || []).filter((input) => !Array.isArray(input[4]) || input[4].includes(draft[config?.typeKey || "product_type"])),
+    ...visibleReviewInputs(config?.inputs, draft, config),
     ...(["per_box", "per_pack"].includes(draft.unit_type) ? [["units_per_box", "Units per package", "number"]] : []),
   ];
   function prepare(event) {
