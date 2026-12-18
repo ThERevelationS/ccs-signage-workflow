@@ -36,7 +36,7 @@ async function runBrowser() {
       prefs: { estimator: { mode: window.mode } }, loaded: true
     });`,
     EmailGate: `export const getSessionUser = () => ({}); export const getSessionToken = () => "fixture";`,
-    base44Client: `export const base44 = { functions: { invoke: (...args) => window.request(...args) } };`,
+    base44Client: `export const base44 = { functions: { invoke: (...args) => window.request(...args) } }; export const isRetryableFunction = () => false;`,
     aiGatewayClient: `export const estimatorAiErrorMessage = e => e.message;
       export const invokeEstimatorAiAction = payload => window.explain(payload);`,
   };
