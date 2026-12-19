@@ -17,6 +17,20 @@ const currentSource = readFileSync(sourcePath, "utf8");
 assert.match(historicSource, /Promise\.all\(DELETION_HISTORY_ENTITIES\.map/);
 assert.match(currentSource, /runDeletionImpactChecks\(checks, 5\)/);
 
+// Dependency-free shared logic modules load for real — compile-and-evaluate
+// through the same transform path rather than reimplementing their behavior.
+function realSharedModule(relativePath) {
+  const compiled = transformSync(readFileSync(relativePath, "utf8"), { loader: "ts", format: "cjs", target: "es2022" }).code;
+  const module = { exports: {} };
+  runInNewContext(compiled, {
+    module, exports: module.exports,
+    require(name) { throw Error("Unexpected nested module: " + name); },
+    Deno: { serve() {}, env: { get: () => undefined } },
+    console,
+  }, { timeout: 5000 });
+  return module.exports;
+}
+
 function actualBackend(source, loadAllEntityRows) {
   // Compile only inside the test process; imports are replaced by synthetic
   // adapters and Deno.serve is intercepted rather than starting a server.
@@ -24,6 +38,7 @@ function actualBackend(source, loadAllEntityRows) {
   const compiled = transformSync(exposed, { loader: "ts", format: "cjs", target: "es2022" }).code;
   const module = { exports: {} };
   const syntheticModules = {
+    "../../shared/ownerRole.ts": realSharedModule("base44/shared/ownerRole.ts"),
     "npm:@base44/sdk@0.8.25": { createClientFromRequest: () => { throw Error("No real SDK available"); } },
     "../../shared/signShopSession.ts": { authenticateSignShopSession: () => { throw Error("No real auth available"); } },
     "../../shared/authorizedEmailCredentialPersistence.mjs": {
@@ -31,6 +46,9 @@ function actualBackend(source, loadAllEntityRows) {
     },
     "../../shared/pagedEntityRows.ts": { loadAllEntityRows },
     "../../shared/deletionImpactBoundedChecks.mjs": { runDeletionImpactChecks },
+    // Handler-level only (wraps createClientFromRequest in the serve callback);
+    // deletionImpactReport never touches it, so identity is exact here.
+    "../../shared/entityRateLimitRetry.ts": { withEntityRateLimitRetry: (client) => client },
   };
   runInNewContext(compiled, {
     module, exports: module.exports,

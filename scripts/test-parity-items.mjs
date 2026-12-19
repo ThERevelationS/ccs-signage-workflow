@@ -79,7 +79,9 @@ check("loadGlLookup reads the three GL-mapped catalogs",
 check("glExport resolves catalog GL fields (gl_code/income_account)",
   glSrc.includes("gl_code") && glSrc.includes("income_account"));
 
-const recon = read("src/pages/Reconciliation.jsx");
+// The GL wiring moved into BatchDetail when the page decomposed — the
+// reconciliation surface is the composition of both files.
+const recon = read("src/pages/Reconciliation.jsx") + read("src/components/reconciliation/BatchDetail.jsx");
 check("Reconciliation wires the GL export", recon.includes("paymentsToGlEntries") && recon.includes("glExportRows"));
 check("Reconciliation shows 'Download GL export'", recon.includes("Download GL export"));
 check("Reconciliation surfaces the unmapped count", recon.includes("unmapped"));
