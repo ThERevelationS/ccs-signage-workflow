@@ -128,6 +128,11 @@ function catalog() {
     // get re-pointed without a human (§1E). --apply is safe: it re-validates
     // every entry against the current mirror and holds ambiguous ones.
     { name: 'profile-relink', group: 'verification', script: 'scripts/permitting-profile-relink.mjs', args: ['--apply'], events: ['profile-relink'], once: true, every_ms: 6 * 3600e3 },
+    // Kentucky statutory electrical fallback (815 KAR 35:020): where no local
+    // certified inspector evidence exists, the state DHBC Division of Electrical
+    // holds both electrical roles by the regulation's own terms. Deterministic —
+    // no LLM — and self-skipping once applied, so a 6h re-arm is nearly free.
+    { name: 'ky-electrical', group: 'verification', script: 'scripts/permitting-ky-electrical.mjs', args: ['--apply'], events: ['ky-electrical', 'ky_electrical'], once: true, every_ms: 6 * 3600e3 },
     // SWE-2.1 consumers — the extractor owns a 2-session ACP pool and eats
     // researcher-fed units; the auditor reviews every locality record (1
     // session, yields when the extract queue is deep). Both idle (not die)
