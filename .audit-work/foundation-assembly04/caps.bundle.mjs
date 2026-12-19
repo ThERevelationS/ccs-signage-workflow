@@ -149,17 +149,24 @@ function calcWallCaps(wallCaps = [], inventory = [], options = {}) {
     }
     if (issues.length !== firstIssue) return held(cap);
     let extras = 0;
-    let extrasInvalid = false;
-    for (const p of [cap?.supplies_cost, cap?.cut_labor_cost]) {
+    let extrasInvalidField = null;
+    for (const [field, p] of [["supplies_cost", cap?.supplies_cost], ["cut_labor_cost", cap?.cut_labor_cost]]) {
       if (p == null || p === "") continue;
       const n = Number(p);
       if (!(Number.isFinite(n) && n >= 0)) {
-        extrasInvalid = true;
+        extrasInvalidField = field;
         break;
       }
       extras += n;
     }
-    if (extrasInvalid) return held(cap);
+    if (extrasInvalidField) {
+      issue(
+        extrasInvalidField,
+        "wall_cap_extras_invalid",
+        `${extrasInvalidField === "supplies_cost" ? "installation supplies" : "cut labor"} cost must be a finite nonnegative number; the cap's cost is held.`
+      );
+      return held(cap);
+    }
     return {
       ...cap,
       cap_name: inv.material_name || "",

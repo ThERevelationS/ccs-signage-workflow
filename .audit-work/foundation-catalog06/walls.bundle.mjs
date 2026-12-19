@@ -1,13 +1,13 @@
 // src/components/estimator/foundation/FoundationWallsPanel.jsx
 import React from "react";
 
-// s:/app/s-__components_ui_button
+// s:D:\DevinProjects\ccs-deploy-tip\s-__components_ui_button
 var Button = (p) => globalThis.React.createElement("button", { ...p, onClick: p.onClick, disabled: p.disabled }, p.children);
 
-// s:/app/s-__components_ui_input
+// s:D:\DevinProjects\ccs-deploy-tip\s-__components_ui_input
 var Input = (p) => globalThis.React.createElement("input", p);
 
-// s:/app/s-lucide_react
+// s:D:\DevinProjects\ccs-deploy-tip\s-lucide_react
 var Trash2 = () => null;
 var Plus = () => null;
 var PenLine = () => null;
@@ -3071,7 +3071,7 @@ function FoundationDimensionInput({
   );
 }
 
-// s:/app/s-__WallShapeEditor
+// s:D:\DevinProjects\ccs-deploy-tip\s-__WallShapeEditor
 function WallShapeEditor() {
   return null;
 }

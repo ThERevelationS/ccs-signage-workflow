@@ -1,7 +1,7 @@
-// s:/app/s-__components_ui_button
+// s:D:\DevinProjects\ccs-deploy-tip\s-__components_ui_button
 var Button = (p) => globalThis.React.createElement("button", { ...p, onClick: p.onClick, disabled: p.disabled }, p.children);
 
-// s:/app/s-lucide_react
+// s:D:\DevinProjects\ccs-deploy-tip\s-lucide_react
 var Trash2 = () => null;
 var Plus = () => null;
 
@@ -2610,7 +2610,7 @@ var money = (n) => `$${num(n).toLocaleString(void 0, { minimumFractionDigits: 2,
 // src/components/estimator/foundation/foundationFtInEntry.js
 import { createElement as h, useId, useState } from "react";
 
-// s:/app/s-__components_ui_input
+// s:D:\DevinProjects\ccs-deploy-tip\s-__components_ui_input
 var Input = (p) => globalThis.React.createElement("input", p);
 
 // src/components/estimator/foundation/foundationFtInEntry.js

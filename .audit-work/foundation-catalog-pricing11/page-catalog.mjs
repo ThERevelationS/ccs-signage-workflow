@@ -745,17 +745,24 @@ function calcWallCaps(wallCaps = [], inventory = [], options = {}) {
     }
     if (issues.length !== firstIssue) return held(cap);
     let extras = 0;
-    let extrasInvalid = false;
-    for (const p of [cap?.supplies_cost, cap?.cut_labor_cost]) {
+    let extrasInvalidField = null;
+    for (const [field, p] of [["supplies_cost", cap?.supplies_cost], ["cut_labor_cost", cap?.cut_labor_cost]]) {
       if (p == null || p === "") continue;
       const n = Number(p);
       if (!(Number.isFinite(n) && n >= 0)) {
-        extrasInvalid = true;
+        extrasInvalidField = field;
         break;
       }
       extras += n;
     }
-    if (extrasInvalid) return held(cap);
+    if (extrasInvalidField) {
+      issue(
+        extrasInvalidField,
+        "wall_cap_extras_invalid",
+        `${extrasInvalidField === "supplies_cost" ? "installation supplies" : "cut labor"} cost must be a finite nonnegative number; the cap's cost is held.`
+      );
+      return held(cap);
+    }
     return {
       ...cap,
       cap_name: inv.material_name || "",
@@ -978,6 +985,7 @@ function calcWallCosts({ wall, wallShape, wallMaterial, internalMaterial, includ
   let internalLaborHours = 0;
   let internalTotalLinearInches = 0;
   let intIsConcrete = false;
+  let internalMortarBags = 0;
   if (includeInternalWall && internalMaterial) {
     intIsConcrete = canonicalWallMaterialSubtype(internalMaterial.wall_material_subtype) === "concrete";
     const intUnitL = internalMaterial.wall_unit_length_inches || 8;
@@ -1000,10 +1008,17 @@ function calcWallCosts({ wall, wallShape, wallMaterial, internalMaterial, includ
         internalTotalBricks += bricksThisCourse * intNumCourses;
       }
     });
+    const intGrossSqFt = internalTotalLinearInches * internalWallHeightInches / 144;
+    if (intIsConcrete) {
+      internalTotalBricks -= openSqFt * (intUnitW / 12) / 27;
+    } else {
+      const intBricksPerSqFt = intGrossSqFt > 0 ? internalTotalBricks / intGrossSqFt : 0;
+      internalTotalBricks = Math.max(0, internalTotalBricks - Math.ceil(openSqFt * intBricksPerSqFt));
+    }
+    internalTotalBricks = intIsConcrete ? internalTotalBricks * (1 + waste) : Math.ceil(internalTotalBricks * (1 + waste));
     const finalInternalBricks = wall.custom_internal_material_qty !== void 0 && wall.custom_internal_material_qty !== null ? wall.custom_internal_material_qty : internalTotalBricks;
     internalMaterialCost = finalInternalBricks * (wall.custom_internal_material_cost_per_unit !== void 0 && wall.custom_internal_material_cost_per_unit !== null ? wall.custom_internal_material_cost_per_unit : internalMaterial.cost_per_unit || 0);
-    const intSurfaceAreaSqFtSingleSide = internalTotalLinearInches * internalWallHeightInches / 144;
-    let internalMortarBags = 0;
+    const intSurfaceAreaSqFtSingleSide = Math.max(0, intGrossSqFt - openSqFt) * (1 + waste);
     if (!intIsConcrete) {
       const intSurfaceAreaSqFtMortar = intSurfaceAreaSqFtSingleSide * 2;
       internalMortarBags = Math.ceil(intSurfaceAreaSqFtMortar / 30);
@@ -1031,7 +1046,10 @@ function calcWallCosts({ wall, wallShape, wallMaterial, internalMaterial, includ
     numCourses,
     internalTotalBricks,
     internalMaterialCost,
-    internalMortarBags: includeInternalWall && internalMaterial && !intIsConcrete ? Math.ceil(internalTotalLinearInches * internalWallHeightInches / 144 * 2 / 30) : 0,
+    // The reported bag count is the same openings/waste-adjusted quantity the
+    // mortar cost prices — never a raw-surface recomputation that disagrees
+    // with the money.
+    internalMortarBags: includeInternalWall && internalMaterial && !intIsConcrete ? internalMortarBags : 0,
     internalMortarCost,
     internalLaborCost,
     internalLaborHours
@@ -1725,6 +1743,30 @@ function polePricing(pole, inventory = [], index = 0, settings = {}) {
   }
   const geometry = foundationPoleGeometry(pole, inv);
   for (const problem of geometry.problems) add(problem.field, problem.code, problem.message);
+  const checkSignRows = Array.isArray(pole?.signs) ? pole.signs : [];
+  checkSignRows.forEach((row, si) => {
+    if (row?.display_only === true) return;
+    const unit = Number(row?.unit_cost);
+    if (!(Number.isFinite(unit) && unit >= 0)) {
+      add(
+        "signs",
+        "pole_sign_cost_invalid",
+        `sign ${si + 1} must carry a finite nonnegative unit cost before repricing`
+      );
+      return;
+    }
+    for (const [field, value] of [["hardware_cost", row?.hardware_cost], ["labor_cost", row?.labor_cost], ["paint_cost", row?.paint_cost], ["waste_cost", row?.waste_cost]]) {
+      if (value == null || value === "") continue;
+      if (!(Number.isFinite(Number(value)) && Number(value) >= 0)) {
+        add(
+          "signs",
+          "pole_sign_cost_invalid",
+          `sign ${si + 1} ${field.replace(/_/g, " ")} must be a finite nonnegative number before repricing`
+        );
+        return;
+      }
+    }
+  });
   const painting = pole?.include_pole_painting === true;
   let rate = null;
   let stockLengthInches = null;
@@ -4626,6 +4668,7 @@ var FOUNDATION_METHOD_DOMAIN2 = Object.freeze([
 // src/components/estimator/foundation/foundationReinforcementModel.js
 var MAX_GEOMETRY = 4096;
 var less = (a, b) => a < b - 16 * Number.EPSILON * Math.max(Math.abs(a), Math.abs(b));
+var fin = (v) => typeof v === "number" && Number.isFinite(v);
 var emptyQuantities = () => ({
   horizontal_count: 0,
   horizontal_length_inches: 0,
@@ -4793,7 +4836,20 @@ function spreadSteel(c, dimensions, covers, diameter) {
     "Tie paths are references; authored cut lengths include any hook/bend allowance and require engineering/fabrication review.",
     "warning"
   );
+  c.spreadMats = [...mats.values()];
 }
+function applicableIndividualSpacingCeiling() {
+  const rules = foundationRulesForDomain("support.placement.spacing", void 0, { activeOnly: true });
+  const applicable = rules.filter((r) => {
+    const a = r?.applicability ?? {};
+    if (Array.isArray(a.member_types) && a.member_types.length) return false;
+    if (Array.isArray(a.support_classes) && a.support_classes.length) return a.support_classes.includes("individual");
+    return true;
+  });
+  const ceilings = applicable.map((r) => r?.params?.max_spacing_inches_each_way).filter(Number.isFinite);
+  return ceilings.length ? Math.min(...ceilings) : null;
+}
+var SUPPORT_POSITION_CAP = 4096;
 function supportsState(c) {
   const config = c.design.supports;
   const mode = config?.mode ?? "unconfigured";
@@ -4807,16 +4863,119 @@ function supportsState(c) {
   }
   if (!["unconfigured", "manual", "auto"].includes(mode)) {
     c.issue("supports.mode", "reinforcement_support_mode_invalid", "Choose a supported support-selection mode.");
-  } else c.issue("supports", "reinforcement_supports_unconfigured", "Supports have not been modeled or priced; no zero quantity or build-ready status is inferred.", "warning");
-  const authoredSpacing = Number(config?.spacing_inches);
+    return { status: "unconfigured", count: null };
+  }
+  const rawSpacing = config?.spacing_inches;
+  const spacingUnset = rawSpacing === void 0 || rawSpacing === null || rawSpacing === "";
+  const authoredSpacing = spacingUnset ? null : Number(rawSpacing);
+  if (!spacingUnset && (!Number.isFinite(authoredSpacing) || authoredSpacing <= 0)) {
+    c.issue("supports.spacing_inches", "reinforcement_support_spacing_invalid", "Support spacing must be a finite positive number of inches.");
+  }
   if (Number.isFinite(authoredSpacing) && authoredSpacing > 0) {
     const spacingRules = foundationRulesForDomain("support.placement.spacing", void 0, { activeOnly: true });
-    const ceiling = spacingRules.map((r) => r?.params?.max_spacing_inches_each_way).filter(Number.isFinite).sort((a, b) => a - b)[0];
-    if (ceiling != null && authoredSpacing > ceiling) {
-      c.issue("supports.spacing_inches", "reinforcement_support_spacing_exceeds_ceiling", `Authored support spacing ${authoredSpacing}" exceeds the ${ceiling}" spacing ceiling -- confirm the basis or lower the spacing.`, "warning");
+    const ceiling2 = spacingRules.map((r) => r?.params?.max_spacing_inches_each_way).filter(Number.isFinite).sort((a, b) => a - b)[0];
+    if (ceiling2 != null && authoredSpacing > ceiling2) {
+      c.issue("supports.spacing_inches", "reinforcement_support_spacing_exceeds_ceiling", `Authored support spacing ${authoredSpacing}" exceeds the ${ceiling2}" spacing ceiling -- confirm the basis or lower the spacing.`, "warning");
     }
   }
-  return { status: "unconfigured", count: null };
+  if (mode === "unconfigured") {
+    c.issue("supports", "reinforcement_supports_unconfigured", "Supports have not been modeled or priced; no zero quantity or build-ready status is inferred.", "warning");
+    return { status: "unconfigured", count: null };
+  }
+  if (c.item.foundation_type !== "spread_foot") {
+    c.issue("supports", "reinforcement_support_pillar_unmodeled", "Support derivation is not modeled for pillar cages in this version; supports stay unpriced rather than invented.", "warning");
+    return { status: "unconfigured", count: null };
+  }
+  const diameter = c.design.bar_diameter_inches;
+  const covers = c.design.cover_inches ?? {};
+  const length = Number(c.item.length_inches), width = Number(c.item.width_inches);
+  const inputsValid = fin(diameter) && diameter > 0 && fin(covers.side) && covers.side >= 0 && fin(length) && length > 0 && fin(width) && width > 0;
+  const mats = Array.isArray(c.spreadMats) ? c.spreadMats : [];
+  if (!inputsValid || !mats.length) return { status: "unconfigured", count: null };
+  const placements = Array.isArray(config?.placements) ? config.placements : [];
+  const perMat = /* @__PURE__ */ new Map();
+  const seenKeys = /* @__PURE__ */ new Set();
+  let duplicate = false, placementInvalid = false;
+  for (const [index, row] of placements.entries()) {
+    const field = `supports.placements.${index}`;
+    const matId = typeof row?.mat_id === "string" ? row.mat_id : null;
+    const x = typeof row?.x_inches === "number" && Number.isFinite(row.x_inches) ? row.x_inches : null;
+    const z = typeof row?.z_inches === "number" && Number.isFinite(row.z_inches) ? row.z_inches : null;
+    const known2 = matId !== null && mats.some((m) => m.id === matId);
+    if (!known2 || x === null || z === null || x < 0 || x > length || z < 0 || z > width) {
+      c.issue(field, "reinforcement_support_placement_invalid", "Each support placement needs an existing mat and a finite position inside the concrete footprint.");
+      placementInvalid = true;
+      continue;
+    }
+    const key = `${matId}|${x}|${z}`;
+    if (seenKeys.has(key)) {
+      duplicate = true;
+      continue;
+    }
+    seenKeys.add(key);
+    if (!perMat.has(matId)) perMat.set(matId, []);
+    perMat.get(matId).push({ x, z });
+  }
+  if (duplicate) {
+    c.issue("supports.placements", "reinforcement_support_placement_duplicate", "Identical duplicate support placements were counted once.", "warning");
+  }
+  if (Array.isArray(config?.mats) && config.mats.length) {
+    c.issue("supports.mats", "reinforcement_support_mat_count_ignored", "Per-mat authored support counts without explicit placements are not modeled in this version; the spacing grid or explicit placements determine quantities.", "warning");
+  }
+  if (placementInvalid) return { status: "unconfigured", count: null };
+  const radius = diameter / 2, edge = covers.side + radius;
+  const xSpan = length - 2 * edge, zSpan = width - 2 * edge;
+  const ceiling = applicableIndividualSpacingCeiling();
+  const authoredValid = Number.isFinite(authoredSpacing) && authoredSpacing > 0;
+  let gridSpacing = authoredValid ? authoredSpacing : null;
+  let derivedDefault = false;
+  if (gridSpacing === null && mode === "auto" && ceiling !== null) {
+    gridSpacing = ceiling;
+    derivedDefault = true;
+  }
+  const needsGrid = mats.some((mat) => mat.bearing > 0 && !perMat.has(mat.id));
+  if (needsGrid && gridSpacing === null) {
+    c.issue("supports.spacing_inches", "reinforcement_support_spacing_required", "Manual support selection requires an explicit positive spacing or explicit placements; no universal density is invented.");
+    return { status: "unconfigured", count: null };
+  }
+  if (derivedDefault && needsGrid) {
+    c.issue("supports.spacing_inches", "reinforcement_support_spacing_derived", `Support spacing defaults to the strictest registered individual-support ceiling (${gridSpacing}") \u2014 a maximum-count basis, not a project specification.`, "warning");
+  }
+  const requirements = [];
+  for (const mat of mats) {
+    if (!(mat.bearing > 0)) continue;
+    let positions = perMat.get(mat.id) ?? null;
+    if (!positions) {
+      if (gridSpacing === null || xSpan < 0 || zSpan < 0) continue;
+      const nx = xSpan <= 0 ? 1 : Math.ceil(xSpan / gridSpacing) + 1;
+      const nz = zSpan <= 0 ? 1 : Math.ceil(zSpan / gridSpacing) + 1;
+      if (nx * nz > SUPPORT_POSITION_CAP) {
+        c.issue("supports.spacing_inches", "reinforcement_support_grid_invalid", `The spacing grid exceeds the ${SUPPORT_POSITION_CAP}-position budget for one mat; increase spacing or place supports explicitly.`);
+        return { status: "unconfigured", count: null };
+      }
+      const at = (n, i, span) => edge + (n === 1 ? span / 2 : span * (i / (n - 1)));
+      positions = [];
+      for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
+        positions.push({ x: at(nx, i, xSpan), z: at(nz, j, zSpan) });
+      }
+    }
+    const inset = positions.reduce((min, p) => Math.min(min, p.x, length - p.x, p.z, width - p.z), Infinity);
+    requirements.push({
+      mat_id: mat.id,
+      count: positions.length,
+      required_height_inches: mat.bearing,
+      footprint: {
+        kind: "spread_foot",
+        edge_inches: positions.length ? inset : 0,
+        length_inches: length,
+        width_inches: width
+      },
+      positions
+    });
+  }
+  if (!requirements.length) return { status: "unconfigured", count: null };
+  const count = requirements.reduce((sum, r) => sum + r.count, 0);
+  return { status: "modeled", mode, count, per_instance_count: count, requirements };
 }
 function pillarSteel(c, dimensions, covers, diameter) {
   const { design, number: number3, list: list2, identity, bounds, issue, group, counts } = c;
@@ -9355,21 +9514,21 @@ var INCHES_PER_FOOT2 = 12;
 var PLAN_TO_WORLD_SCALE = 1 / INCHES_PER_FOOT2;
 var DEFAULT_PLAN_EXTENT = Object.freeze({ width: 480, depth: 320 });
 var DEFAULT_ZOOM_RANGE = Object.freeze({ min: 0.5, max: 2 });
-var fin = (v) => typeof v === "number" && Number.isFinite(v);
+var fin2 = (v) => typeof v === "number" && Number.isFinite(v);
 var DEG_TO_RAD = Math.PI / 180;
 function planPointOf(point) {
   if (!point || typeof point !== "object") return null;
-  const x = fin(point.x) ? point.x : fin(point.x_inches) ? point.x_inches : null;
-  const z = fin(point.z) ? point.z : fin(point.z_inches) ? point.z_inches : null;
+  const x = fin2(point.x) ? point.x : fin2(point.x_inches) ? point.x_inches : null;
+  const z = fin2(point.z) ? point.z : fin2(point.z_inches) ? point.z_inches : null;
   if (x === null || z === null) return null;
   return { x, z };
 }
 function planFrameForRect({ corner, size, rotationDegrees = 0 } = {}) {
   const c = planPointOf(corner);
-  const w = size && fin(size.width) ? size.width : null;
-  const d = size && fin(size.depth) ? size.depth : null;
+  const w = size && fin2(size.width) ? size.width : null;
+  const d = size && fin2(size.depth) ? size.depth : null;
   if (!c || w === null || d === null || w <= 0 || d <= 0) return null;
-  const deg = fin(rotationDegrees) ? rotationDegrees : 0;
+  const deg = fin2(rotationDegrees) ? rotationDegrees : 0;
   const rad = deg * DEG_TO_RAD;
   return {
     cx: c.x + w / 2,
@@ -9381,21 +9540,21 @@ function planFrameForRect({ corner, size, rotationDegrees = 0 } = {}) {
 }
 function planToFrameLocal(frame, point) {
   const p = planPointOf(point);
-  if (!frame || !fin(frame.cx) || !fin(frame.cz) || !fin(frame.cos) || !fin(frame.sin) || !p) return null;
+  if (!frame || !fin2(frame.cx) || !fin2(frame.cz) || !fin2(frame.cos) || !fin2(frame.sin) || !p) return null;
   const dx = p.x - frame.cx;
   const dz = p.z - frame.cz;
   return { lx: frame.cos * dx + frame.sin * dz, lz: -frame.sin * dx + frame.cos * dz };
 }
 function frameLocalToPlan(frame, local) {
-  if (!frame || !fin(frame.cx) || !fin(frame.cz) || !fin(frame.cos) || !fin(frame.sin)) return null;
-  if (!local || !fin(local.lx) || !fin(local.lz)) return null;
+  if (!frame || !fin2(frame.cx) || !fin2(frame.cz) || !fin2(frame.cos) || !fin2(frame.sin)) return null;
+  if (!local || !fin2(local.lx) || !fin2(local.lz)) return null;
   return {
     x: frame.cx + frame.cos * local.lx - frame.sin * local.lz,
     z: frame.cz + frame.sin * local.lx + frame.cos * local.lz
   };
 }
 function framePlanCorners(frame, size) {
-  if (!frame || !size || !fin(size.width) || !fin(size.depth) || size.width <= 0 || size.depth <= 0) return null;
+  if (!frame || !size || !fin2(size.width) || !fin2(size.depth) || size.width <= 0 || size.depth <= 0) return null;
   const hw = size.width / 2;
   const hd = size.depth / 2;
   const corner = (lx, lz) => frameLocalToPlan(frame, { lx, lz });
@@ -10319,7 +10478,7 @@ import { jsx as jsx25 } from "react/jsx-runtime";
 var FoundationLayoutCanvas_default = () => /* @__PURE__ */ jsx25("div", {});
 
 // src/components/estimator/foundation/foundationSceneHistory.js
-var fin2 = (v) => typeof v === "number" && Number.isFinite(v);
+var fin3 = (v) => typeof v === "number" && Number.isFinite(v);
 var SCENE_HISTORY_CAPACITY = 100;
 var SCENE_HISTORY_COALESCE_WINDOW_MS = 1200;
 var wallAnchorPart = (wall) => JSON.stringify({
@@ -10339,8 +10498,8 @@ function createSceneHistory({
   equal
 } = {}) {
   const eq = typeof equal === "function" ? equal : (a, b) => JSON.stringify(a) === JSON.stringify(b);
-  const cap = fin2(capacity) && capacity >= 1 ? Math.floor(capacity) : SCENE_HISTORY_CAPACITY;
-  const window_ = coalesceWindowMs === Infinity ? Infinity : fin2(coalesceWindowMs) && coalesceWindowMs >= 0 ? coalesceWindowMs : SCENE_HISTORY_COALESCE_WINDOW_MS;
+  const cap = fin3(capacity) && capacity >= 1 ? Math.floor(capacity) : SCENE_HISTORY_CAPACITY;
+  const window_ = coalesceWindowMs === Infinity ? Infinity : fin3(coalesceWindowMs) && coalesceWindowMs >= 0 ? coalesceWindowMs : SCENE_HISTORY_COALESCE_WINDOW_MS;
   const clock = typeof now === "function" ? now : () => Date.now();
   let past = [];
   let future = [];
@@ -10435,7 +10594,7 @@ function createSceneHistory({
     return { status: "cleared" };
   };
   const recordEdit = (edit = {}) => {
-    const at = fin2(edit.at) ? edit.at : clock();
+    const at = fin3(edit.at) ? edit.at : clock();
     if (open) commitStroke({ at });
     if (anchored && !(hasAnchor(edit.beforeAnchor) && hasAnchor(edit.afterAnchor))) {
       return { status: "ignored-unanchored" };
@@ -10491,7 +10650,7 @@ function createSceneHistory({
     return { status: "recorded", entry, detachedBefore };
   };
   const beginStroke = (opts = {}) => {
-    const at = fin2(opts.at) ? opts.at : clock();
+    const at = fin3(opts.at) ? opts.at : clock();
     if (open) commitStroke({ at });
     if (anchored && !hasAnchor(opts.beforeAnchor)) return { status: "ignored-unanchored" };
     seedAnchor(opts.beforeAnchor);
@@ -10517,7 +10676,7 @@ function createSceneHistory({
   };
   const extendStroke = ({ after, afterAnchor, at } = {}) => {
     if (!open) return { status: "no-stroke" };
-    const t = fin2(at) ? at : clock();
+    const t = fin3(at) ? at : clock();
     if (after !== void 0) open.after = after;
     if (hasAnchor(afterAnchor)) {
       open.afterAnchor = afterAnchor;
@@ -10530,7 +10689,7 @@ function createSceneHistory({
   };
   const commitStroke = ({ after, afterAnchor, label, at } = {}) => {
     if (!open) return { status: "no-stroke" };
-    const t = fin2(at) ? at : clock();
+    const t = fin3(at) ? at : clock();
     const s = open;
     open = null;
     if (after !== void 0) s.after = after;
@@ -10688,7 +10847,7 @@ function createSceneHistory({
 }
 
 // src/components/estimator/foundation/foundationSceneInput.js
-var fin3 = (v) => typeof v === "number" && Number.isFinite(v);
+var fin4 = (v) => typeof v === "number" && Number.isFinite(v);
 var hypot = Math.hypot;
 var PLAN_EXTENT = Object.freeze({
   width: FOUNDATION_LAYOUT_WIDTH_INCHES,
@@ -10706,7 +10865,7 @@ function itemPlanGeometry(item) {
   const frame = planFrameForRect({
     corner: { x: pos.x_inches, z: pos.z_inches },
     size: fp,
-    rotationDegrees: fin3(item?.rotation_degrees) ? item.rotation_degrees : 0
+    rotationDegrees: fin4(item?.rotation_degrees) ? item.rotation_degrees : 0
   });
   if (!frame) return null;
   return {
@@ -10875,9 +11034,9 @@ function hitTestPlanAll(scene, point, opts = {}) {
   const p = planPointOf(point);
   if (!p) return [];
   const tol = { ...DEFAULT_HIT_TOLERANCES, ...opts.tolerances || {} };
-  if (fin3(opts.edgeInches)) tol.edgeInches = opts.edgeInches;
-  if (fin3(opts.vertexInches)) tol.vertexInches = opts.vertexInches;
-  if (fin3(opts.poleInches)) tol.poleInches = opts.poleInches;
+  if (fin4(opts.edgeInches)) tol.edgeInches = opts.edgeInches;
+  if (fin4(opts.vertexInches)) tol.vertexInches = opts.vertexInches;
+  if (fin4(opts.poleInches)) tol.poleInches = opts.poleInches;
   const order = Array.isArray(opts.order) && opts.order.length ? opts.order : ["pole", "item", "wall"];
   const hits = [];
   for (const layer of order) {
@@ -10917,7 +11076,7 @@ function sceneObjectLabel(collection, index) {
 }
 
 // src/components/estimator/foundation/foundationSceneSelection.js
-var fin4 = (v) => typeof v === "number" && Number.isFinite(v);
+var fin5 = (v) => typeof v === "number" && Number.isFinite(v);
 var isId = (v) => typeof v === "string" && v.length > 0;
 var hypot2 = Math.hypot;
 var REGION_SELECT_MODES = Object.freeze(["intersect", "contain"]);
@@ -11256,7 +11415,7 @@ function hitPartFromHit(hit) {
         type: "segment",
         segmentIndex: hit.segmentIndex ?? null,
         segmentComponentId: hit.segmentComponentId ?? null,
-        t: fin4(hit.t) ? hit.t : null
+        t: fin5(hit.t) ? hit.t : null
       };
     case "wall-face":
       return { type: "face" };
@@ -11274,7 +11433,7 @@ function nodeTargetForHit(hit) {
     return { id: sceneNodeId.pole(hit.key), kind: "pole", part, hit };
   }
   if (hit.collection === "walls") {
-    if (hit.kind === "wall-segment" && fin4(hit.segmentIndex)) {
+    if (hit.kind === "wall-segment" && fin5(hit.segmentIndex)) {
       const ref = subRef(hit.segmentComponentId, hit.segmentIndex);
       return {
         id: sceneNodeId.wallSegment(hit.key, ref),
@@ -11319,7 +11478,7 @@ function regionFromPoints(a, b) {
     maxZ: Math.max(pa.z, pb.z)
   };
 }
-var regionIsUsable = (r) => !!r && fin4(r.minX) && fin4(r.minZ) && fin4(r.maxX) && fin4(r.maxZ) && r.minX <= r.maxX && r.minZ <= r.maxZ;
+var regionIsUsable = (r) => !!r && fin5(r.minX) && fin5(r.minZ) && fin5(r.maxX) && fin5(r.maxZ) && r.minX <= r.maxX && r.minZ <= r.maxZ;
 var pointInRegion = (r, p) => p.x >= r.minX && p.x <= r.maxX && p.z >= r.minZ && p.z <= r.maxZ;
 var regionCorners = (r) => [
   { x: r.minX, z: r.minZ },
@@ -11807,14 +11966,14 @@ var cloneRawValue = (v) => {
   }
 };
 var cloneNode = (n) => isRecord9(n) ? { ...n } : n;
-var fin5 = (v) => typeof v === "number" && Number.isFinite(v);
+var fin6 = (v) => typeof v === "number" && Number.isFinite(v);
 var segEndpoints = (shape, i) => {
   const pts = shape?.points;
   if (!Array.isArray(pts) || pts.length < 2) return null;
   const closed = shape?.closed === true && pts.length >= 3;
   const a = pts[i], b = pts[(i + 1) % pts.length];
   if (i >= pts.length || !closed && i >= pts.length - 1) return null;
-  if (!fin5(a?.x) || !fin5(a?.z) || !fin5(b?.x) || !fin5(b?.z)) return null;
+  if (!fin6(a?.x) || !fin6(a?.z) || !fin6(b?.x) || !fin6(b?.z)) return null;
   return `${a.x},${a.z}->${b.x},${b.z}`;
 };
 var legacyIndexOf = (row, keys) => {
@@ -12192,7 +12351,7 @@ var ASSEMBLY_ARRAYS = ["items", "walls", "poles", "wall_caps", "signage_cabinets
 var ID_RETRY_MAX = 8;
 var DEFAULT_OFFSET_INCHES = { x: 12, z: 12 };
 var isRecord10 = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
-var fin6 = (v) => typeof v === "number" && Number.isFinite(v);
+var fin7 = (v) => typeof v === "number" && Number.isFinite(v);
 var isId3 = (v) => typeof v === "string" && v.length > 0;
 var deepClone2 = (v) => v === void 0 ? void 0 : JSON.parse(JSON.stringify(v));
 var cloneRow = (r) => {
@@ -12351,11 +12510,11 @@ function appendClonedFoundationAssemblies(project, assemblyData, { createId, tra
 }
 var normalizeOffset = (v) => {
   if (v === void 0 || v === null) return { ...DEFAULT_OFFSET_INCHES };
-  if (fin6(v)) return { x: v, z: v };
+  if (fin7(v)) return { x: v, z: v };
   if (isRecord10(v)) {
     const x = v.x !== void 0 ? v.x : v.x_inches;
     const z = v.z !== void 0 ? v.z : v.z_inches;
-    if ((x === void 0 || fin6(x)) && (z === void 0 || fin6(z))) {
+    if ((x === void 0 || fin7(x)) && (z === void 0 || fin7(z))) {
       return { x: x ?? DEFAULT_OFFSET_INCHES.x, z: z ?? DEFAULT_OFFSET_INCHES.z };
     }
   }
@@ -12363,14 +12522,14 @@ var normalizeOffset = (v) => {
 };
 var translateRow = (row, kind, off) => {
   if (kind === "items" || kind === "poles") {
-    if (fin6(row.x_inches)) row.x_inches += off.x;
-    if (fin6(row.z_inches)) row.z_inches += off.z;
+    if (fin7(row.x_inches)) row.x_inches += off.x;
+    if (fin7(row.z_inches)) row.z_inches += off.z;
   } else if (kind === "walls") {
     const pts = row?.shape?.points;
     if (Array.isArray(pts)) {
       for (const p of pts) {
-        if (fin6(p?.x)) p.x += off.x;
-        if (fin6(p?.z)) p.z += off.z;
+        if (fin7(p?.x)) p.x += off.x;
+        if (fin7(p?.z)) p.z += off.z;
       }
     }
   }

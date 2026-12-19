@@ -1,10 +1,10 @@
 // src/components/estimator/foundation/FoundationWallCapsPanel.jsx
 import { useState as useState2 } from "react";
 
-// s:/app/s-__components_ui_button
+// s:D:\DevinProjects\ccs-deploy-tip\s-__components_ui_button
 var Button = (p) => globalThis.React.createElement("button", { ...p, onClick: p.onClick, disabled: p.disabled }, p.children);
 
-// s:/app/s-lucide_react
+// s:D:\DevinProjects\ccs-deploy-tip\s-lucide_react
 var Trash2 = () => null;
 var Plus = () => null;
 
@@ -143,17 +143,24 @@ function calcWallCaps(wallCaps = [], inventory = [], options = {}) {
     }
     if (issues.length !== firstIssue) return held(cap);
     let extras = 0;
-    let extrasInvalid = false;
-    for (const p of [cap?.supplies_cost, cap?.cut_labor_cost]) {
+    let extrasInvalidField = null;
+    for (const [field, p] of [["supplies_cost", cap?.supplies_cost], ["cut_labor_cost", cap?.cut_labor_cost]]) {
       if (p == null || p === "") continue;
       const n = Number(p);
       if (!(Number.isFinite(n) && n >= 0)) {
-        extrasInvalid = true;
+        extrasInvalidField = field;
         break;
       }
       extras += n;
     }
-    if (extrasInvalid) return held(cap);
+    if (extrasInvalidField) {
+      issue(
+        extrasInvalidField,
+        "wall_cap_extras_invalid",
+        `${extrasInvalidField === "supplies_cost" ? "installation supplies" : "cut labor"} cost must be a finite nonnegative number; the cap's cost is held.`
+      );
+      return held(cap);
+    }
     return {
       ...cap,
       cap_name: inv.material_name || "",
@@ -2699,7 +2706,7 @@ var money = (n) => `$${num(n).toLocaleString(void 0, { minimumFractionDigits: 2,
 // src/components/estimator/foundation/foundationFtInEntry.js
 import { createElement as h, useId, useState } from "react";
 
-// s:/app/s-__components_ui_input
+// s:D:\DevinProjects\ccs-deploy-tip\s-__components_ui_input
 var Input = (p) => globalThis.React.createElement("input", p);
 
 // src/components/estimator/foundation/foundationFtInEntry.js

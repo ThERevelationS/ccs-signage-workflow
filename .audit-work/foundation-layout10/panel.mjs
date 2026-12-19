@@ -1,7 +1,7 @@
 // src/components/estimator/foundation/FoundationLayoutCanvas.jsx
 import { useEffect, useRef, useState as useState2, useSyncExternalStore } from "react";
 
-// s:/app/s-lucide_react
+// s:D:\DevinProjects\ccs-deploy-tip\s-lucide_react
 var Move = () => null;
 var ZoomIn = () => null;
 var ZoomOut = () => null;
