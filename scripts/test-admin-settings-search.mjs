@@ -11,11 +11,11 @@ import {
 const page = readFileSync(new URL('../src/pages/AdminSettings.jsx', import.meta.url), 'utf8');
 const searchUi = readFileSync(new URL('../src/components/admin/AdminSettingsSearch.jsx', import.meta.url), 'utf8');
 
-test('Search indexes all 15 Admin pages and 11 real nested settings', () => {
+test('Search indexes all 17 Admin pages and 15 real nested settings', () => {
   const pageValues = ADMIN_TAB_GROUPS.flatMap((group) => group.tabs);
   const nestedValues = Object.values(ADMIN_NESTED_TABS).flat();
-  assert.equal(pageValues.length, 15);
-  assert.equal(nestedValues.length, 11);
+  assert.equal(pageValues.length, 17);
+  assert.equal(nestedValues.length, 15);
   for (const tab of pageValues) {
     const result = searchAdminSettings(tab.label, true, 26).find((entry) => entry.id === tab.value);
     assert.ok(result, `Missing search result for ${tab.value}`);
@@ -66,7 +66,7 @@ test('Nested routing validates available subtabs and defaults to existing panels
   assert.match(page, /updated\.delete\("subtab"\)/);
   assert.match(page, /<Tabs value=\{selectedAdminTab === "timeclock" \? selectedAdminSubtab : "entries"\}/);
   assert.match(page, /<Tabs value=\{selectedAdminTab === "backend" \? selectedAdminSubtab : "backup"\}/);
-  assert.match(page, /<AdminSettingsSearch isAdmin=\{isAdmin\} onNavigate=\{handleAdminTabChange\}/);
+  assert.match(page, /<AdminSettingsSearch isAdmin=\{isAdmin\}[^\n]*onNavigate=\{handleAdminTabChange\}/);
 });
 
 test('Search UI is keyboard-accessible and bounded in the Admin navigation card', () => {

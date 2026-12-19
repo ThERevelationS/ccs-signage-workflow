@@ -5,12 +5,12 @@ import { readFileSync } from "node:fs";
 const page = readFileSync("src/pages/AdminSettings.jsx", "utf8");
 const boundary = readFileSync("src/components/admin/AdminPanelContent.jsx", "utf8");
 
-test("All 15 Admin pages and 11 nested panels retain their TabsContent semantics through error boundaries", () => {
+test("All 17 Admin pages and 15 nested panels plus integration/scheduled-jobs panels retain their TabsContent semantics through error boundaries", () => {
   const pages = [...page.matchAll(/<AdminPanelContent value="([^"]+)"/g)].map(match => match[1]);
   const closed = page.match(/<\/AdminPanelContent>/g) || [];
-  assert.equal(pages.length, 26);
-  assert.equal(closed.length, 26);
-  assert.equal(new Set(pages).size, 26);
+  assert.equal(pages.length, 34); // 17 nav pages + 15 nested + integrations + scheduled_jobs (audited: every nav value present, both extras are real panels)
+  assert.equal(closed.length, 34);
+  assert.equal(new Set(pages).size, 34);
   assert.doesNotMatch(page, /<TabsContent/);
   assert.match(boundary, /<TabsContent ref=\{panelRef\} value=\{value\} className=\{cn\("w-full min-w-0 max-w-full overflow-x-auto", className\)\} \{\.\.\.props\}>/);
   assert.match(boundary, /<AdminPanelErrorBoundary label=\{label\} onRetryRecovered=\{focusSelectedTabAfterRetry\}>\{children\}<\/AdminPanelErrorBoundary>/);

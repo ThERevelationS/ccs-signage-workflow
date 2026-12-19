@@ -16,9 +16,9 @@ const mainNav = page.slice(page.indexOf('<Tabs value={selectedAdminTab}'), page.
 const allTabs = ADMIN_TAB_GROUPS.flatMap((group) => group.tabs);
 const contentIds = new Set([...page.matchAll(/<AdminPanelContent value="([^"]+)"/g)].map((match) => match[1]));
 
-test('Five categorized groups preserve all 15 Admin pages and their panels', () => {
+test('Five categorized groups preserve all 17 Admin pages and their panels', () => {
   assert.deepEqual(ADMIN_TAB_GROUPS.map((group) => group.id), ['workflow', 'people', 'integrations', 'permitting', 'system']);
-  assert.equal(allTabs.length, 15);
+  assert.equal(allTabs.length, 17);
   assert.equal(new Set(allTabs.map((tab) => tab.value)).size, allTabs.length);
   for (const tab of allTabs) {
     assert.ok(contentIds.has(tab.value), `Missing panel for ${tab.value}`);
@@ -49,9 +49,9 @@ test('Category navigation stays synchronized to the selected URL tab', () => {
   assert.match(mainNav, /availableAdminGroups\.map\(\(group\) =>/);
   assert.match(mainNav, /aria-pressed=\{activeAdminGroup\.id === group\.id\}/);
   assert.match(mainNav, /handleAdminTabChange\(group\.tabs\[0\]\.value\)/);
-  assert.match(mainNav, /activeAdminGroup\.tabs\.map\(\(tab\) =>/);
+  assert.match(mainNav, /activeAdminGroup\.tabs\]\.sort\([\s\S]*?\.map\(\(tab\) =>/);
   assert.match(mainNav, /value=\{tab\.value\}/);
-  assert.match(page, /getAdminGroupForTab\(selectedAdminTab, isAdmin\)/);
+  assert.match(page, /getAdminGroupForTab\(selectedAdminTab, isAdmin/);
 });
 
 test('Nested active tabs are scrolled into the Admin viewport without stealing search focus', () => {
@@ -97,10 +97,10 @@ test('Category scroll and responsive grid tabs remain bounded on phones and desk
   assert.match(mainNav, /ref=\{categoryScrollerRef\} role="group"/);
   assert.match(mainNav, /flex-nowrap items-center.*overflow-x-auto overscroll-x-contain/);
   assert.match(mainNav, /min-h-10 shrink-0.*whitespace-nowrap/);
-  assert.match(mainNav, /clay-card w-full min-w-0 max-w-full/);
+  assert.match(mainNav, /clay-card[^\n`]*w-full min-w-0 max-w-full/);
   assert.match(page, /getBoundingClientRect\(\)/);
   assert.match(page, /scroller\.scrollLeft \+= target\.right - bounds\.right/);
-  assert.equal(triggerTags.length, 12); // One mapped main trigger plus eleven nested triggers.
+  assert.equal(triggerTags.length, 17); // Source-level TabsTrigger tags across main + nested + mobile navigation.
   for (const trigger of triggerTags) {
     for (const className of ['max-w-full', 'min-w-0', 'min-h-11', 'whitespace-normal', 'break-words']) {
       assert.ok(trigger.includes(className), `${className} missing in ${trigger}`);
