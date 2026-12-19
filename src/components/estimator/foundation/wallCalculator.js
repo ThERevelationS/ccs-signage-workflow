@@ -156,6 +156,7 @@ export function calcWallCosts({ wall, wallShape, wallMaterial, internalMaterial,
   let internalLaborHours = 0;
   let internalTotalLinearInches = 0;
   let intIsConcrete = false;
+  let internalMortarBags = 0;
 
   if (includeInternalWall && internalMaterial) {
     intIsConcrete = canonicalWallMaterialSubtype(internalMaterial.wall_material_subtype) === 'concrete';
@@ -189,12 +190,27 @@ export function calcWallCosts({ wall, wallShape, wallMaterial, internalMaterial,
       }
     });
 
+    // O-045/O-047 internal-fill parity: an opening passes through the whole
+    // wall assembly and the waste/cut factor applies to every placed unit, so
+    // the internal fill deducts openings and scales by waste on exactly the
+    // outer wall's basis — proportional unit count (or void volume for poured
+    // fill), then the fractional/ceiled waste scaling in the same order.
+    const intGrossSqFt = (internalTotalLinearInches * internalWallHeightInches) / 144;
+    if (intIsConcrete) {
+      internalTotalBricks -= (openSqFt * (intUnitW / 12)) / 27;
+    } else {
+      const intBricksPerSqFt = intGrossSqFt > 0 ? internalTotalBricks / intGrossSqFt : 0;
+      internalTotalBricks = Math.max(0, internalTotalBricks - Math.ceil(openSqFt * intBricksPerSqFt));
+    }
+    internalTotalBricks = intIsConcrete ? internalTotalBricks * (1 + waste) : Math.ceil(internalTotalBricks * (1 + waste));
+
     const finalInternalBricks = wall.custom_internal_material_qty !== undefined && wall.custom_internal_material_qty !== null ? wall.custom_internal_material_qty : internalTotalBricks;
     internalMaterialCost = finalInternalBricks * (wall.custom_internal_material_cost_per_unit !== undefined && wall.custom_internal_material_cost_per_unit !== null ? wall.custom_internal_material_cost_per_unit : (internalMaterial.cost_per_unit || 0));
 
-    const intSurfaceAreaSqFtSingleSide = (internalTotalLinearInches * internalWallHeightInches) / 144;
+    // The internal face area driving mortar + labor mirrors the outer basis:
+    // openings deducted, waste scaled.
+    const intSurfaceAreaSqFtSingleSide = Math.max(0, intGrossSqFt - openSqFt) * (1 + waste);
 
-    let internalMortarBags = 0;
     if (!intIsConcrete) {
       const intSurfaceAreaSqFtMortar = intSurfaceAreaSqFtSingleSide * 2;
       internalMortarBags = Math.ceil(intSurfaceAreaSqFtMortar / 30);
@@ -225,7 +241,10 @@ export function calcWallCosts({ wall, wallShape, wallMaterial, internalMaterial,
     numCourses,
     internalTotalBricks,
     internalMaterialCost,
-    internalMortarBags: includeInternalWall && internalMaterial && !intIsConcrete ? Math.ceil(((internalTotalLinearInches * internalWallHeightInches) / 144) * 2 / 30) : 0,
+    // The reported bag count is the same openings/waste-adjusted quantity the
+    // mortar cost prices — never a raw-surface recomputation that disagrees
+    // with the money.
+    internalMortarBags: includeInternalWall && internalMaterial && !intIsConcrete ? internalMortarBags : 0,
     internalMortarCost,
     internalLaborCost,
     internalLaborHours
