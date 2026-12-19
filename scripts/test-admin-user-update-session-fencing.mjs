@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
-const page = readFileSync('src/components/admin/UserManagement.jsx','utf8');
+const page = readFileSync('src/components/admin/UserManagement.jsx','utf8').replace(/\r\n/g,'\n');
 const effect = page.slice(page.indexOf('  useEffect(() => {\n    // A previous Admin session'),page.indexOf('  const loadUsers = async'));
 const save = page.slice(page.indexOf('  const handleSave = async () => {'),page.indexOf('  const verifyInterruptedAccountSave = async () => {'));
 const list = page.slice(page.indexOf('  const loadUsers = async () => {'),page.indexOf('  const loadDeletionRequests = async () => {'));

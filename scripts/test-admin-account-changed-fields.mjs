@@ -12,9 +12,9 @@ import { replaceAuthorizedEmailCredentialFieldsIfUnchanged } from "../base44/sha
 import { compareUnverifiedAccountSave, rebaseAppliedAccountDraft, isSameVerifiedAccountSnapshot } from "../src/components/admin/unverifiedAccountSave.js";
 import { planAccountFieldResolution } from "../src/components/admin/accountFieldResolution.js";
 
-const source=readFileSync("src/components/admin/UserManagement.jsx","utf8");
-const persistence=readFileSync("src/components/admin/authorizedUserAdminPersistence.js","utf8");
-const backend=readFileSync("base44/functions/manageAuthorizedUsers/entry.ts","utf8");
+const source=readFileSync("src/components/admin/UserManagement.jsx","utf8").replace(/\r\n/g,'\n');
+const persistence=readFileSync("src/components/admin/authorizedUserAdminPersistence.js","utf8").replace(/\r\n/g,'\n');
+const backend=readFileSync("base44/functions/manageAuthorizedUsers/entry.ts","utf8").replace(/\r\n/g,'\n');
 const start=source.indexOf("  const handleSave = async () => {");
 const end=source.indexOf("  const verifyInterruptedAccountSave = async () => {",start);
 assert.ok(start>=0 && end>start);

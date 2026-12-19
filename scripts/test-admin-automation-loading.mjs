@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
-const source = readFileSync('src/pages/AdminSettings.jsx', 'utf8');
+const source = readFileSync('src/pages/AdminSettings.jsx', 'utf8').replace(/\r\n/g,'\n');
 const loader = source.slice(source.indexOf('  const loadAutomations = async () => {'), source.indexOf('  useEffect(() => {\n    loadAutomations();'));
 
 test('Automation reads track loading, error and latest-request ownership', () => {

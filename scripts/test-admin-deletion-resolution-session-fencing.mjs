@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
-const page = readFileSync("src/components/admin/UserManagement.jsx", "utf8");
+const page = readFileSync("src/components/admin/UserManagement.jsx", "utf8").replace(/\r\n/g,'\n');
 const refresh = page.slice(page.indexOf("  const loadDeletionRequests = async () => {"),
   page.indexOf("  const handleLoadDeletionImpact = async"));
 const resolver = page.slice(page.indexOf("  const handleResolveDeletionRequest = async () => {"),

@@ -4,8 +4,8 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { hasUnsavedHrDraft } from "../src/components/user/reconcileHrDraft.js";
 
-const page=readFileSync("src/components/admin/UserManagement.jsx","utf8");
-const form=readFileSync("src/components/user/UserHRDataForm.jsx","utf8");
+const page=readFileSync("src/components/admin/UserManagement.jsx","utf8").replace(/\r\n/g,'\n');
+const form=readFileSync("src/components/user/UserHRDataForm.jsx","utf8").replace(/\r\n/g,'\n');
 const old={id:"emp-a",email:"a@example.invalid",updated_date:"v1",full_name:"Synthetic A",hr_data:{city:"Cincinnati",clothing_sizes:{shirt:"L"}}};
 const other={id:"emp-b",email:"b@example.invalid",updated_date:"v2",full_name:"Synthetic B",hr_data:{city:"Dayton"}};
 const fakeScope="synthetic-session";

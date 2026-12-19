@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
-const source = readFileSync("src/components/admin/UserManagement.jsx", "utf8");
+const source = readFileSync("src/components/admin/UserManagement.jsx", "utf8").replace(/\r\n/g,'\n');
 const handler = source.slice(source.indexOf("  const handleInvite = async () => {"),
   source.indexOf("  const handleDelete = async"));
 const sessionEffect = source.slice(source.indexOf("  useEffect(() => {\n    // A previous Admin session"),

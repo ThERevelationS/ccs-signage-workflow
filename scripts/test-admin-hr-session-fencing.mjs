@@ -4,8 +4,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
-const admin = readFileSync("src/components/admin/UserManagement.jsx", "utf8");
-const form = readFileSync("src/components/user/UserHRDataForm.jsx", "utf8");
+const admin = readFileSync("src/components/admin/UserManagement.jsx", "utf8").replace(/\r\n/g,'\n');
+const form = readFileSync("src/components/user/UserHRDataForm.jsx", "utf8").replace(/\r\n/g,'\n');
 const effect = admin.slice(admin.indexOf("  useEffect(() => {\n    // A previous Admin session"),
   admin.indexOf("  const loadUsers = async () => {"));
 function extract(source, start, end) {
