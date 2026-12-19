@@ -66,7 +66,7 @@ test("Post-dispatch failures never carry the pre-dispatch marker", async () => {
 
 test("AdminSettings dispatches writes with the current stored capability, not the mount-time snapshot", () => {
   assert.match(pageSource, /const writeCapability = getStoredAdminSettingsCapability\(\);/);
-  assert.equal((pageSource.match(/adminCapability: writeCapability/g) || []).length, 4);
+  assert.equal((pageSource.match(/adminCapability: writeCapability/g) || []).length, 6);
 });
 
 test("Pre-dispatch save failures surface the real error and never fence the draft", () => {
