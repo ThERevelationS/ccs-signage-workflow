@@ -1,0 +1,299 @@
+Sign Shop
+
+Workflow Manager
+
+Compact
+Collapse
+Logout
+Focus
+Time Clock
++ Task
+Search
+99+
+My Workflow
+Main Workflow
+Sales Pipeline
+Opportunities
+Estimating
+Permitting
+SOP Hub
+Design
+Production
+Fabrication
+Installation/Delivery
+Server Files
+Order Form
+Estimator
+Fleet
+Meetings
+Reports
+SE
+SignEstimate Pro
+Professional Estimating
+Guided
+Pro
+December 19, 2026
+SALES MODULE
+Home
+Estimates
+Customers
+Products & Parts
+Tools
+Settings
+ZZ X4-05 stale browser finalization QA
+draft
+
+#EST-00017 · Test · Last saved 12/19/2026, 7:12:12 PM
+
+QUOTE TOTAL
+$5119.85
+Save
+
+ESTIMATE — EST-00017
+
+Details
+
+✔
+
+Customer & job information
+
+Products & Parts
+
+✔
+
+Build, price & organize products
+
+Pricing & Finalize
+
+13 to fix
+
+Review, quote, approve & convert
+
+Order Summary
+
+Test
+
+Description: ZZ X4-05 stale browser finalization QA
+
+Subtotal:
+$4830.05
+Discount:
+$0.00
+Shipping:
+$0.00
+Permits:
+$0.00
+New Subtotal:
+$4830.05
+Tax (6%):
+$289.80
+Total:
+$5119.85
+Deposit (50%):
+$2559.93
+Save Estimate Progress
+ESTIMATE WORKSPACE
+Products & Parts
+24 products
+Details
+Products & Parts
+Pricing & Finalize
+Test
+$103.11 open
+Tier: 1
+Tax: taxable
+Terms: 50% Deposit
+Contacts
+Brett Heinlein
+· unknown
+Brett Heinlein
+· unknown
+Estimates
+#EST-00018 sent · $27.83
+#EST-00017 draft · $5,119.85
+#EST-00016 sent
+#EST-00015 sent · $27.83
+#EST-00014 sent · $27.83
+#EST-00013 approved · $27.83
+#EST-00012 sent · $27.83
+#EST-00009 approved · $27.83
+Work orders
+ZZ X4-05 stale browser finalization QA 2
+ZZ X4-05 stale browser finalization QA
+ZZ X4-05 partial recovery QA
+ZZ X4-05 forced recovery QA
+ZZ X4-05 delivery recovery QA
+ZZ X4-05 approval no-reserve QA
+ZZ X3 clean first-send audit QA
+ZZ-WSX-GATE acceptance
+test
+Server files
+← Products
+test — Concrete | Masonry | Poles
+Concrete | Masonry | Poles
+Saved
+BUILDER COST
+$324.52
+Save
+Done — back to estimate
+Explain this number
+All-In-One section: test — Concrete | Masonry | Poles — Concrete | Masonry | Poles — save here and the total flows into the combined estimate automatically.
+Collapse Section
+Preliminary estimating only - final engineering required
+Design and customer-pricing edits backed up in this browser tab only — closing the tab loses them; save to keep all changes.
+Back
+Edit Concrete | Masonry | Poles Estimate
+
+Engineering, foundation, excavation, wall & pole estimating
+
+Total: $324.52
+Help
+Undo
+Redo
+Templates
+Save as Template
+Swap to BrickStone
+Save & Exit
+AUTO-SAVE
+Not yet saved
+Save
+GUIDED SETUP
+(2/4)
+Guide me
+Structure
+foundation items
+→
+Walls/Caps
+walls + caps
+→
+Signs/Site
+→
+Review/Save
+Foundation (0)
+Walls & Poles (1)
+Wall Caps
+Signage & Landscape
+Equipment
+Cost Summary
+Bill of Materials
+Customer Pricing
+Notes (carried to the estimate/handoff)
+
+The preliminary-engineering notice stamps on save.
+
+Ready-Mix Concrete Order
+$0.00
+0.00 CY · $0.00/CY
+Mix strength
+3500 AIR ENTRAINED (AE) — $0.00/CY
+4000 AIR ENTRAINED (AE) — $0.00/CY
+4500 AIR ENTRAINED (AE) — $0.00/CY
+5000 AIR ENTRAINED (AE) — $0.00/CY
+FAST SET — $0.00/CY
+
+STANDARD. Used for sign foundations, commercial flatwork, and structural footings requiring good durability.
+
+Admixtures
+Calcium Chloride — $0.00/CY
+Speeds up how fast the concrete dries. SELECT THIS when pouring in cold weather so it doesn't freeze before it sets. WARNING: Do NOT select this if using Rebar, as it causes rust!
+Set-Retarding Admix (Type D) — $0.00/CY
+Slows down how fast the concrete dries. SELECT THIS when pouring in very hot weather, or if the concrete truck has a very long drive to the site.
+Water-Reducing Admix (Type A) — $0.00/CY
+Makes the concrete easier to pour without weakening it. SELECT THIS if you need the concrete to flow better into tight forms or around lots of rebar.
+Fibers — $0.00/CY
+Tiny fibers mixed into the concrete to prevent small cracks. SELECT THIS for large flat slabs (like monument sign pads) or if the foundation will take physical abuse.
+Winter Service — $0.00/CY
+A fee the plant charges to use hot water so the mix doesn't freeze. SELECT THIS always during winter months when temperatures are freezing.
+Rates in Use
+Shop-wide — change in Estimator Settings
+Main labor $/hr
+45
+Pouring $/CY
+67.5
+Forming labor $/sqft
+2.50
+Finishing $/sqft
+1
+Form mat. mult. (footing)
+0.5
+Form mat. mult. (pillar)
+0.75
+Rebar hrs / intersection
+0.1
+Rebar hrs / LF
+0.10
+Hand dig hrs/CY
+4.0
+Equip. dig hrs/CY
+2
+Wall labor $/sqft
+30
+Mortar $/bag
+10
+Default excavation method
+Hand dig
+Equipment
+Section Total
+COST (INTERNAL)
+$324.52
+current
+SELL (CUSTOMER)
+$324.52
+Cost (no markup)
+MARGIN
+$0.00 · 0.0%
+sell − cost
+CONCRETE
+0.00 CY
+EXCAVATION
+0.00 CY
+LABOR
+0.0 hr
+Concrete
+$0.00
+Rebar
+$0.00
+Excavation
+$0.00
+Forming materials
+$0.00
+Labor
+$0.00
+Poles
+$74.52
+Pole painting
+$0.00
+Signs
+$250.00
+Reinforcement supports
+$0.00
+Wall material
+$0.00
+Internal fill wall
+$0.00
+Wall mortar + labor
+$0.00
+Wall caps
+$0.00
+Equipment
+$0.00
+Total
+$324.52
+
+All inputs recorded — no missing or held amounts.
+
+Itemized takeoff — 2 rows
+Saved $0.00 — current $324.52 (+$324.52) — recalculated from current inputs and catalog. Save to update the estimate.
+Signage cabinets
+$0.00
+Site landscaping
+$0.00
+Section total flowing to estimate: $324.52
+Manage foundation catalog →
+1 change vs saved1 added
+3D PreviewUpdates live as you edit
+Show 3D View
+1 field conflict on 1 record — choose which value to keep
+Reports
+Admin
+My Info

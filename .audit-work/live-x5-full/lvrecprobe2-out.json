@@ -1,0 +1,30 @@
+{
+  "found": [
+    {
+      "id": "6b1915b6e09a5d31719fb0fa",
+      "items": 0,
+      "poles": 0,
+      "poleDetail": [],
+      "updated_date": "2026-12-09T08:47:50.556000"
+    }
+  ],
+  "rawShapes": [
+    [
+      "success",
+      "item",
+      "entity_calls"
+    ],
+    [
+      "success",
+      "entity_calls",
+      "entities"
+    ],
+    [
+      "success",
+      "item",
+      "entity_calls"
+    ]
+  ],
+  "removePoleButtons": 0,
+  "signInputs": 0
+}

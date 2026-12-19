@@ -1,0 +1,12 @@
+{
+  "signCost": 250,
+  "moduleSaveFound": true,
+  "moduleSaveEnabled": true,
+  "savedIndicator": false,
+  "inSession": {
+    "signs": "$250.00",
+    "poles": "$74.52",
+    "total": "$324.52"
+  },
+  "fatal": "locator.fill: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByPlaceholder('Search products...')\u001b[22m\n"
+}

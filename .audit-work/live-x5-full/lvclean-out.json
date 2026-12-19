@@ -1,0 +1,14 @@
+{
+  "removeFound": true,
+  "poleRemovedUi": true,
+  "saveAcknowledged": true,
+  "postCleanup": {
+    "signs": "$0.00",
+    "poles": "$0.00",
+    "total": "$0.00"
+  },
+  "verdict": {
+    "signsRetractedToZero": true,
+    "polesRetractedToZero": true
+  }
+}

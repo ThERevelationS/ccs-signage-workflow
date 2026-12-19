@@ -1,0 +1,7 @@
+{
+  "signCost": 250,
+  "retryBannerPresent": false,
+  "polePreexisting": true,
+  "saveEnabled": false,
+  "fail": "save not enabled after edits"
+}

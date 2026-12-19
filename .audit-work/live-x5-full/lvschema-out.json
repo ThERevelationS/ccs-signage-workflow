@@ -1,0 +1,650 @@
+{
+  "signCost": 250,
+  "writeEvidence": [],
+  "readEvidence": [
+    {
+      "tag": "read",
+      "id": "6b1915b6e0",
+      "has_sign_field": true,
+      "total_sign_cost": 0,
+      "has_support_field": true,
+      "total_support_cost": 0
+    },
+    {
+      "tag": "read",
+      "id": "6b1915b6e0",
+      "has_sign_field": true,
+      "total_sign_cost": 250,
+      "has_support_field": true,
+      "total_support_cost": 0
+    },
+    {
+      "tag": "read",
+      "id": "6b1915b6e0",
+      "has_sign_field": true,
+      "total_sign_cost": 0,
+      "has_support_field": true,
+      "total_support_cost": 0
+    },
+    {
+      "tag": "read",
+      "id": "6b1915b6e0",
+      "has_sign_field": true,
+      "total_sign_cost": 0,
+      "has_support_field": true,
+      "total_support_cost": 0
+    },
+    {
+      "tag": "read",
+      "id": "6b1915b6e0",
+      "has_sign_field": true,
+      "total_sign_cost": 0,
+      "has_support_field": true,
+      "total_support_cost": 0
+    },
+    {
+      "tag": "read",
+      "id": "6b1915b6e0",
+      "has_sign_field": true,
+      "total_sign_cost": 0,
+      "has_support_field": true,
+      "total_support_cost": 0
+    },
+    {
+      "tag": "read",
+      "id": "6b1915b6e0",
+      "has_sign_field": true,
+      "total_sign_cost": 250,
+      "has_support_field": true,
+      "total_support_cost": 0
+    },
+    {
+      "tag": "read",
+      "id": "6b1915b6e0",
+      "has_sign_field": true,
+      "total_sign_cost": 250,
+      "has_support_field": true,
+      "total_support_cost": 0
+    },
+    {
+      "tag": "read",
+      "id": "6b1915b6e0",
+      "has_sign_field": true,
+      "total_sign_cost": 250,
+      "has_support_field": true,
+      "total_support_cost": 0
+    },
+    {
+      "tag": "read",
+      "id": "6b1ff776df",
+      "has_sign_field": false,
+      "has_support_field": false
+    },
+    {
+      "tag": "read",
+      "id": "6b1915b6e0",
+      "has_sign_field": true,
+      "total_sign_cost": 250,
+      "has_support_field": true,
+      "total_support_cost": 0
+    },
+    {
+      "tag": "read",
+      "id": "6b1ff80fa4",
+      "has_sign_field": false,
+      "has_support_field": false
+    },
+    {
+      "tag": "read",
+      "id": "6b1ff8affe",
+      "has_sign_field": false,
+      "has_support_field": false
+    },
+    {
+      "tag": "read",
+      "id": "6b1ff888fa",
+      "has_sign_field": false,
+      "has_support_field": false
+    },
+    {
+      "tag": "read",
+      "id": "6b1ff831f6",
+      "has_sign_field": false,
+      "has_support_field": false
+    },
+    {
+      "tag": "read",
+      "id": "6b1ffc4e67",
+      "has_sign_field": false,
+      "has_support_field": false
+    },
+    {
+      "tag": "read",
+      "id": "6b1ffbfb28",
+      "has_sign_field": false,
+      "has_support_field": false
+    },
+    {
+      "tag": "read",
+      "id": "wf-1797266",
+      "has_sign_field": false,
+      "has_support_field": false
+    },
+    {
+      "tag": "read",
+      "id": "6b1ffe8371",
+      "has_sign_field": false,
+      "has_support_field": false
+    },
+    {
+      "tag": "read",
+      "id": "6b208043c4",
+      "has_sign_field": false,
+      "has_support_field": false
+    },
+    {
+      "tag": "read",
+      "id": "6b208108b7",
+      "has_sign_field": false,
+      "has_support_field": false
+    },
+    {
+      "tag": "read",
+      "id": "6b208310e2",
+      "has_sign_field": false,
+      "has_support_field": false
+    },
+    {
+      "tag": "read",
+      "id": "6b20821225",
+      "has_sign_field": false,
+      "has_support_field": false
+    },
+    {
+      "tag": "read",
+      "id": "6b210e612c",
+      "has_sign_field": false,
+      "has_support_field": false
+    },
+    {
+      "tag": "read",
+      "id": "6b210eebcf",
+      "has_sign_field": false,
+      "has_support_field": false
+    },
+    {
+      "tag": "read",
+      "id": "6b210f8355",
+      "has_sign_field": false,
+      "has_support_field": false
+    },
+    {
+      "tag": "read",
+      "id": "6b211006b7",
+      "has_sign_field": false,
+      "has_support_field": false
+    },
+    {
+      "tag": "read",
+      "id": "6b21130f80",
+      "has_sign_field": false,
+      "has_support_field": false
+    },
+    {
+      "tag": "read",
+      "id": "6b210ea6d3",
+      "has_sign_field": false,
+      "has_support_field": false
+    },
+    {
+      "tag": "read",
+      "id": "6b210f30c6",
+      "has_sign_field": false,
+      "has_support_field": false
+    },
+    {
+      "tag": "read",
+      "id": "6b21187452",
+      "has_sign_field": false,
+      "has_support_field": false
+    },
+    {
+      "tag": "read",
+      "id": "6b1915b6e0",
+      "has_sign_field": true,
+      "total_sign_cost": 250,
+      "has_support_field": true,
+      "total_support_cost": 0
+    },
+    {
+      "tag": "read",
+      "id": "6b1915b6e0",
+      "has_sign_field": true,
+      "total_sign_cost": 250,
+      "has_support_field": true,
+      "total_support_cost": 0
+    },
+    {
+      "tag": "read",
+      "id": "6b1915b6e0",
+      "has_sign_field": true,
+      "total_sign_cost": 250,
+      "has_support_field": true,
+      "total_support_cost": 0
+    },
+    {
+      "tag": "read",
+      "id": "6b1915b6e0",
+      "has_sign_field": true,
+      "total_sign_cost": 250,
+      "has_support_field": true,
+      "total_support_cost": 0
+    },
+    {
+      "tag": "read",
+      "id": "6b1915b6e0",
+      "has_sign_field": true,
+      "total_sign_cost": 250,
+      "has_support_field": true,
+      "total_support_cost": 0
+    },
+    {
+      "tag": "read",
+      "id": "6b1915b6e0",
+      "has_sign_field": true,
+      "total_sign_cost": 250,
+      "has_support_field": true,
+      "total_support_cost": 0
+    },
+    {
+      "tag": "read",
+      "id": "6b1915b6e0",
+      "has_sign_field": true,
+      "total_sign_cost": 250,
+      "has_support_field": true,
+      "total_support_cost": 0
+    },
+    {
+      "tag": "read",
+      "id": "6b1915b6e0",
+      "has_sign_field": true,
+      "total_sign_cost": 250,
+      "has_support_field": true,
+      "total_support_cost": 0
+    },
+    {
+      "tag": "read",
+      "id": "6b1915b6e0",
+      "has_sign_field": true,
+      "total_sign_cost": 250,
+      "has_support_field": true,
+      "total_support_cost": 0
+    },
+    {
+      "tag": "read",
+      "id": "6b1ff831f6",
+      "has_sign_field": false,
+      "has_support_field": false
+    },
+    {
+      "tag": "read",
+      "id": "6b1ff80fa4",
+      "has_sign_field": false,
+      "has_support_field": false
+    },
+    {
+      "tag": "read",
+      "id": "6b1ff776df",
+      "has_sign_field": false,
+      "has_support_field": false
+    },
+    {
+      "tag": "read",
+      "id": "6b1ff888fa",
+      "has_sign_field": false,
+      "has_support_field": false
+    },
+    {
+      "tag": "read",
+      "id": "6b1ffe8371",
+      "has_sign_field": false,
+      "has_support_field": false
+    },
+    {
+      "tag": "read",
+      "id": "6b1ffc4e67",
+      "has_sign_field": false,
+      "has_support_field": false
+    },
+    {
+      "tag": "read",
+      "id": "6b1ffbfb28",
+      "has_sign_field": false,
+      "has_support_field": false
+    },
+    {
+      "tag": "read",
+      "id": "wf-1797266",
+      "has_sign_field": false,
+      "has_support_field": false
+    },
+    {
+      "tag": "read",
+      "id": "6b1ff8affe",
+      "has_sign_field": false,
+      "has_support_field": false
+    },
+    {
+      "tag": "read",
+      "id": "6b1915b6e0",
+      "has_sign_field": true,
+      "total_sign_cost": 250,
+      "has_support_field": true,
+      "total_support_cost": 0
+    },
+    {
+      "tag": "read",
+      "id": "6b208043c4",
+      "has_sign_field": false,
+      "has_support_field": false
+    },
+    {
+      "tag": "read",
+      "id": "6b20821225",
+      "has_sign_field": false,
+      "has_support_field": false
+    },
+    {
+      "tag": "read",
+      "id": "6b208310e2",
+      "has_sign_field": false,
+      "has_support_field": false
+    },
+    {
+      "tag": "read",
+      "id": "6b210e612c",
+      "has_sign_field": false,
+      "has_support_field": false
+    },
+    {
+      "tag": "read",
+      "id": "6b210ea6d3",
+      "has_sign_field": false,
+      "has_support_field": false
+    },
+    {
+      "tag": "read",
+      "id": "6b210eebcf",
+      "has_sign_field": false,
+      "has_support_field": false
+    },
+    {
+      "tag": "read",
+      "id": "6b210f30c6",
+      "has_sign_field": false,
+      "has_support_field": false
+    },
+    {
+      "tag": "read",
+      "id": "6b210f8355",
+      "has_sign_field": false,
+      "has_support_field": false
+    },
+    {
+      "tag": "read",
+      "id": "6b211006b7",
+      "has_sign_field": false,
+      "has_support_field": false
+    },
+    {
+      "tag": "read",
+      "id": "6b208108b7",
+      "has_sign_field": false,
+      "has_support_field": false
+    },
+    {
+      "tag": "read",
+      "id": "6b21130f80",
+      "has_sign_field": false,
+      "has_support_field": false
+    },
+    {
+      "tag": "read",
+      "id": "6b21187452",
+      "has_sign_field": false,
+      "has_support_field": false
+    },
+    {
+      "tag": "read",
+      "id": "6b1915b6e0",
+      "has_sign_field": true,
+      "total_sign_cost": 250,
+      "has_support_field": true,
+      "total_support_cost": 0
+    },
+    {
+      "tag": "read",
+      "id": "6b1915b6e0",
+      "has_sign_field": true,
+      "total_sign_cost": 250,
+      "has_support_field": true,
+      "total_support_cost": 0
+    },
+    {
+      "tag": "read",
+      "id": "6b1915b6e0",
+      "has_sign_field": true,
+      "total_sign_cost": 250,
+      "has_support_field": true,
+      "total_support_cost": 0
+    },
+    {
+      "tag": "read",
+      "id": "6b1915b6e0",
+      "has_sign_field": true,
+      "total_sign_cost": 250,
+      "has_support_field": true,
+      "total_support_cost": 0
+    },
+    {
+      "tag": "read",
+      "id": "6b1915b6e0",
+      "has_sign_field": true,
+      "total_sign_cost": 250,
+      "has_support_field": true,
+      "total_support_cost": 0
+    },
+    {
+      "tag": "read",
+      "id": "6b1915b6e0",
+      "has_sign_field": true,
+      "total_sign_cost": 250,
+      "has_support_field": true,
+      "total_support_cost": 0
+    },
+    {
+      "tag": "read",
+      "id": "6b1915b6e0",
+      "has_sign_field": true,
+      "total_sign_cost": 250,
+      "has_support_field": true,
+      "total_support_cost": 0
+    },
+    {
+      "tag": "read",
+      "id": "6b1915b6e0",
+      "has_sign_field": true,
+      "total_sign_cost": 250,
+      "has_support_field": true,
+      "total_support_cost": 0
+    },
+    {
+      "tag": "read",
+      "id": "6b1ff831f6",
+      "has_sign_field": false,
+      "has_support_field": false
+    },
+    {
+      "tag": "read",
+      "id": "6b1ff80fa4",
+      "has_sign_field": false,
+      "has_support_field": false
+    },
+    {
+      "tag": "read",
+      "id": "6b1ff776df",
+      "has_sign_field": false,
+      "has_support_field": false
+    },
+    {
+      "tag": "read",
+      "id": "6b1915b6e0",
+      "has_sign_field": true,
+      "total_sign_cost": 250,
+      "has_support_field": true,
+      "total_support_cost": 0
+    },
+    {
+      "tag": "read",
+      "id": "6b1ff888fa",
+      "has_sign_field": false,
+      "has_support_field": false
+    },
+    {
+      "tag": "read",
+      "id": "6b1ff8affe",
+      "has_sign_field": false,
+      "has_support_field": false
+    },
+    {
+      "tag": "read",
+      "id": "6b1ffc4e67",
+      "has_sign_field": false,
+      "has_support_field": false
+    },
+    {
+      "tag": "read",
+      "id": "6b1ffe8371",
+      "has_sign_field": false,
+      "has_support_field": false
+    },
+    {
+      "tag": "read",
+      "id": "6b1ffbfb28",
+      "has_sign_field": false,
+      "has_support_field": false
+    },
+    {
+      "tag": "read",
+      "id": "wf-1797266",
+      "has_sign_field": false,
+      "has_support_field": false
+    },
+    {
+      "tag": "read",
+      "id": "6b208108b7",
+      "has_sign_field": false,
+      "has_support_field": false
+    },
+    {
+      "tag": "read",
+      "id": "6b208043c4",
+      "has_sign_field": false,
+      "has_support_field": false
+    },
+    {
+      "tag": "read",
+      "id": "6b210e612c",
+      "has_sign_field": false,
+      "has_support_field": false
+    },
+    {
+      "tag": "read",
+      "id": "6b208310e2",
+      "has_sign_field": false,
+      "has_support_field": false
+    },
+    {
+      "tag": "read",
+      "id": "6b20821225",
+      "has_sign_field": false,
+      "has_support_field": false
+    },
+    {
+      "tag": "read",
+      "id": "6b210f30c6",
+      "has_sign_field": false,
+      "has_support_field": false
+    },
+    {
+      "tag": "read",
+      "id": "6b210ea6d3",
+      "has_sign_field": false,
+      "has_support_field": false
+    },
+    {
+      "tag": "read",
+      "id": "6b210eebcf",
+      "has_sign_field": false,
+      "has_support_field": false
+    },
+    {
+      "tag": "read",
+      "id": "6b210f8355",
+      "has_sign_field": false,
+      "has_support_field": false
+    },
+    {
+      "tag": "read",
+      "id": "6b211006b7",
+      "has_sign_field": false,
+      "has_support_field": false
+    },
+    {
+      "tag": "read",
+      "id": "6b21130f80",
+      "has_sign_field": false,
+      "has_support_field": false
+    },
+    {
+      "tag": "read",
+      "id": "6b21187452",
+      "has_sign_field": false,
+      "has_support_field": false
+    },
+    {
+      "tag": "read",
+      "id": "wf-1797266",
+      "has_sign_field": false,
+      "has_support_field": false
+    },
+    {
+      "tag": "read",
+      "id": "6b1915b6e0",
+      "has_sign_field": true,
+      "total_sign_cost": 250,
+      "has_support_field": true,
+      "total_support_cost": 0
+    }
+  ],
+  "preexistingPoles": 0,
+  "moduleSaveEnabled": true,
+  "savedIndicator": true,
+  "reopened": {
+    "signs": "$250.00",
+    "poles": "$74.52",
+    "total": "$324.52"
+  },
+  "verdict": {
+    "saveAcknowledged": true,
+    "schemaAcceptsField_onWrite": false,
+    "schemaAcceptsField_onRead": true,
+    "signValueExact": true,
+    "evidenceCounts": {
+      "writes": 0,
+      "reads": 94,
+      "readWithField": 30
+    }
+  },
+  "errors": []
+}

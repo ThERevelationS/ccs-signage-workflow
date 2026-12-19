@@ -1,0 +1,29 @@
+{
+  "signCost": 250,
+  "addPoleFound": true,
+  "poleRowVisible": false,
+  "addSignFound": true,
+  "costInputFound": true,
+  "preSave": {
+    "signs": "$250.00",
+    "poles": "$74.52",
+    "total": "$324.52"
+  },
+  "saveFound": true,
+  "postSave": {
+    "signs": "$250.00",
+    "poles": "$74.52",
+    "total": "$324.52"
+  },
+  "expect": "$250.00",
+  "verdict": {
+    "preSaveSignsExact": true,
+    "postSaveSignsExact": true,
+    "signsNonzero": true
+  },
+  "errors": [],
+  "stats": {
+    "calls": 128,
+    "r429": 0
+  }
+}

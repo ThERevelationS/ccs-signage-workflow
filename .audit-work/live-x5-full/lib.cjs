@@ -1,5 +1,5 @@
 const fs=require('node:fs'),path=require('node:path'),{chromium}=require(path.join(process.env.APPDATA,'npm/node_modules/playwright'));
-const token=()=>fs.readFileSync('.audit-work/session-token.txt','utf8').trim();
+const token=()=>{for(const c of ['.audit-work/session-token.txt','../session-token.txt','../../session-token.txt']){try{return fs.readFileSync(c,'utf8').trim()}catch{}}throw Error('session token not found')};
 const EST='6b1915b53b1155b450cda9d0';
 const BLOCK=/gmail|send|deliver|email|notify|notification|estimatorDesignAction|recordEstimateQuote/i;
 async function open(opts={}){for(let a=1;;a++){try{return await openOnce(opts)}catch(e){console.error('open attempt',a,e.message.slice(0,90));if(a>=3)throw e;await new Promise(r=>setTimeout(r,60000))}}}

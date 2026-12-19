@@ -322,7 +322,7 @@ var landscapeSummary = (landscape) => {
   });
   const bedsTotal = bedLines.length === 0 ? 0 : bedLines.every((l) => l.cost !== null) ? bedLines.reduce((s, l) => s + l.cost, 0) : null;
   const bedsSqft = bedLines.reduce((s, l) => s + (Number.isFinite(l.sqft) ? l.sqft : 0), 0);
-  const bedVolumeCy = bedDepth !== null && bedLines.every((l) => l.sqft !== null) && bedsSqft > 0 ? bedsSqft * bedDepth / 27 : null;
+  const bedVolumeCy = bedDepth !== null && bedLines.every((l) => l.sqft !== null) && bedsSqft > 0 ? bedsSqft * bedDepth / 324 : null;
   const total = laborInvalid || objectsTotal === null || materialsTotal === null || bordersTotal === null || bedsTotal === null ? null : materialsTotal + (labor === null ? 0 : labor) + objectsTotal + bordersTotal + bedsTotal;
   const groups = {};
   (Array.isArray(landscape?.objects) ? landscape.objects : []).forEach((o, i) => {
@@ -752,7 +752,7 @@ var FOUNDATION_SOURCE_TOPIC_INDEX = Object.freeze({
   "support.placement": "placement rules (bracing, plates, coatings)",
   "support.geometry": "support height/geometry rules + held height seed",
   "method.sign_wind": "held sign-wind method seed \u2014 no encoded formula; design_basis.sign_wind carries the operator basis",
-  "method.footing": "held footing-bearing method seed (bearing/overturn/sliding/uplift) \u2014 design_basis.bearing carries the basis",
+  "method.footing_bearing": "held footing-bearing method seed (bearing/overturn/sliding/uplift) \u2014 design_basis.bearing carries the basis",
   "method.shaft": "held drilled-shaft/embedment method seed \u2014 design_basis.shaft carries the basis",
   "method.pillar_bar": "held pillar-bar method seed \u2014 design_basis.pillar_bar carries the basis",
   "method.base_plate": "held base-plate method seed \u2014 design_basis.base_plate carries the basis",
@@ -2244,7 +2244,7 @@ var FOUNDATION_RULE_SEEDS = deepFreeze([
   },
   {
     rule_id: "METHOD-FOOTING-BEARING-HELD",
-    domain: "method.footing",
+    domain: "method.footing_bearing",
     statement: "Spread-footing bearing/overturning/sliding/uplift basis is held pending a real cited footing method; no invented 'adequate' flag is encoded.",
     params: null,
     units: null,
@@ -4291,6 +4291,56 @@ var FOUNDATION_COMPONENTS = [
     category_key: "outsourced_fab"
   },
   {
+    // O-022h — authored pole-mounted sign money. It is inside every pole's
+    // total_cost (and therefore the live section total) but was exposed in no
+    // persisted partition field until O-022h; without this line the wire-built
+    // estimate undercounted every pole-sign project by exactly the sign money.
+    // Qty counts authored non-display-only sign rows across all poles —
+    // display_only links are owned by the sign module's own pricing (CMP-E08)
+    // and never bill here.
+    key: "signs",
+    label: "Pole-Mounted Signs",
+    costFields: ["total_sign_cost"],
+    qtyFrom: (rec) => {
+      const rows = rec.poles;
+      if (!Array.isArray(rows)) return null;
+      let hit = false;
+      let total = 0;
+      for (const p of rows) {
+        if (!isRecord5(p) || !Array.isArray(p.signs)) continue;
+        const n = p.signs.filter((row) => isRecord5(row) && row.display_only !== true).length;
+        if (n) hit = true;
+        total += n;
+      }
+      return hit ? total : rows.length ? 0 : null;
+    },
+    category_key: "outsourced_fab"
+  },
+  {
+    // O-022i — modeled reinforcement support money (chairs/stands material +
+    // placement labor). Priced into item totals since the support-chain
+    // activation but exposed in no partition field until O-022i — the same
+    // breakdown-gap class as O-022h sign money. Qty counts purchased units
+    // across items so pack rounding stays visible in the extension math.
+    key: "supports",
+    label: "Reinforcement Supports",
+    costFields: ["total_support_cost"],
+    qtyFrom: (rec) => {
+      const rows = rec.items;
+      if (!Array.isArray(rows)) return null;
+      let hit = false;
+      let total = 0;
+      for (const it of rows) {
+        if (!isRecord5(it)) continue;
+        const n = num4(it.support_purchased_units);
+        if (n > 0) hit = true;
+        total += n;
+      }
+      return hit ? total : rows.length ? 0 : null;
+    },
+    category_key: "outsourced_fab"
+  },
+  {
     key: "equipment",
     label: "Equipment Rental",
     costFields: ["total_equipment_cost"],
@@ -4942,6 +4992,8 @@ var FOUNDATION_STICKY_PARTITION_FIELDS = [
   ["total_wall_cost", "Walls"],
   ["total_pole_cost", "Poles"],
   ["total_pole_painting_cost", "Pole painting"],
+  ["total_sign_cost", "Signs"],
+  ["total_support_cost", "Reinforcement supports"],
   ["total_equipment_cost", "Equipment"],
   ["total_wall_cap_cost", "Wall caps"],
   ["total_signage_cabinet_cost", "Signage cabinets"],
@@ -5051,6 +5103,9 @@ function buildFoundationTakeoff({
     const qty = joinQty([
       fmtQty(numOrNull(item?.concrete_volume_cy), "CY"),
       numOrNull(item?.rebar_feet) > 0 ? fmtQty(numOrNull(item.rebar_feet), "LF rebar", 1) : null,
+      // O-022i — the item amount includes modeled support money; the quantity
+      // basis must say so or a reinforced row cannot be reconciled.
+      numOrNull(item?.support_purchased_units) > 0 ? `${numOrNull(item.support_purchased_units)} supports` : null,
       numOrNull(item?.forming_qty) > 0 ? fmtQty(numOrNull(item.forming_qty), "forming", 1) : null,
       numOrNull(item?.excavation_volume_cy) > 0 ? fmtQty(numOrNull(item.excavation_volume_cy), "CY dug") : null
     ]);
@@ -5087,10 +5142,12 @@ function buildFoundationTakeoff({
     const cc = isRecord6(wall?.calculatedCosts) ? wall.calculatedCosts : {};
     const matUnit = cc.materialQuantityUnit === "cy" ? "CY" : "units";
     const linearFt = numOrNull(cc.totalLinearInches);
+    const matDigits = matUnit === "CY" ? 2 : 0;
+    const intUnit = cc.internalMaterialQuantityUnit === "cy" ? "CY" : "units";
     const qty = joinQty([
-      numOrNull(cc.totalBricks) !== null ? fmtQty(numOrNull(cc.totalBricks), matUnit, 0) : null,
+      numOrNull(cc.totalBricks) !== null ? fmtQty(numOrNull(cc.totalBricks), matUnit, matDigits) : null,
       linearFt !== null ? fmtQty(linearFt / 12, "LF outline", 1) : null,
-      numOrNull(cc.internalTotalBricks) > 0 ? `+${fmtQty(numOrNull(cc.internalTotalBricks), cc.internalMaterialQuantityUnit === "cy" ? "CY" : "units", 0)} internal` : null
+      numOrNull(cc.internalTotalBricks) > 0 ? `+${fmtQty(numOrNull(cc.internalTotalBricks), intUnit, intUnit === "CY" ? 2 : 0)} internal` : null
     ]);
     return {
       key: `wall-${index}`,
@@ -5106,7 +5163,11 @@ function buildFoundationTakeoff({
     const qty = joinQty([
       billedInches !== null ? fmtQty(billedInches / 12, "LF billed", 1) : null,
       numOrNull(pole?.stock_pieces) > 0 ? `${numOrNull(pole.stock_pieces)} stock pc${numOrNull(pole.stock_pieces) === 1 ? "" : "s"}` : null,
-      numOrNull(pole?.pole_painting_cost) > 0 ? "+ painting" : null
+      numOrNull(pole?.pole_painting_cost) > 0 ? "+ painting" : null,
+      // O-022h -- the row amount is the pole's full total_cost, which includes
+      // authored sign money; the quantity basis must say so or the row cannot
+      // be reconciled (13 LF at the LF rate ≠ the displayed amount).
+      numOrNull(pole?.total_sign_cost) > 0 ? "+ signs" : null
     ]);
     return {
       key: `pole-${index}`,
@@ -5308,6 +5369,8 @@ function FoundationTotals({ totals, pricingUnavailable = false, savedSectionTota
     ["Labor", totals.total_labor_cost],
     ["Poles", totals.total_pole_cost],
     ["Pole painting", totals.total_pole_painting_cost],
+    ["Signs", totals.total_sign_cost],
+    ["Reinforcement supports", totals.total_support_cost],
     ["Wall material", totals.total_brick_cost],
     ["Internal fill wall", totals.total_fill_cost],
     ["Wall mortar + labor", wallMortar],

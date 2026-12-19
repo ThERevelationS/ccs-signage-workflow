@@ -186,11 +186,32 @@ function calcWallCaps(wallCaps = [], inventory = [], options = {}) {
     if (!groups.has(cap.cap_inventory_id)) groups.set(cap.cap_inventory_id, []);
     groups.get(cap.cap_inventory_id).push(cap);
   }
+  const distinctJoined = (rows, field) => {
+    const values = [];
+    for (const row of rows) {
+      const v = row?.[field];
+      if (typeof v === "string" && v.trim() !== "" && !values.includes(v)) values.push(v);
+    }
+    return values.length ? values.join(", ") : void 0;
+  };
+  const sumField = (rows, field) => {
+    let total2 = 0;
+    for (const row of rows) {
+      const v = row?.[field];
+      if (typeof v === "number" && Number.isFinite(v)) total2 += v;
+    }
+    return total2 > 0 ? total2 : void 0;
+  };
   const byInventory = [...groups].map(([id, rows]) => ({
     id,
     name: rows[0].cap_name,
     qty: rows.length,
-    cost: sumKnown(rows)
+    cost: sumKnown(rows),
+    profile: distinctJoined(rows, "profile"),
+    slope: distinctJoined(rows, "slope"),
+    end_treatment: distinctJoined(rows, "end_treatment"),
+    supplies_cost: sumField(rows, "supplies_cost"),
+    cut_labor_cost: sumField(rows, "cut_labor_cost")
   }));
   const total = sumKnown(caps);
   if (total === null && caps.every((cap) => known(cap.cost))) {
@@ -751,7 +772,7 @@ var FOUNDATION_SOURCE_TOPIC_INDEX = Object.freeze({
   "support.placement": "placement rules (bracing, plates, coatings)",
   "support.geometry": "support height/geometry rules + held height seed",
   "method.sign_wind": "held sign-wind method seed \u2014 no encoded formula; design_basis.sign_wind carries the operator basis",
-  "method.footing": "held footing-bearing method seed (bearing/overturn/sliding/uplift) \u2014 design_basis.bearing carries the basis",
+  "method.footing_bearing": "held footing-bearing method seed (bearing/overturn/sliding/uplift) \u2014 design_basis.bearing carries the basis",
   "method.shaft": "held drilled-shaft/embedment method seed \u2014 design_basis.shaft carries the basis",
   "method.pillar_bar": "held pillar-bar method seed \u2014 design_basis.pillar_bar carries the basis",
   "method.base_plate": "held base-plate method seed \u2014 design_basis.base_plate carries the basis",
@@ -2243,7 +2264,7 @@ var FOUNDATION_RULE_SEEDS = deepFreeze([
   },
   {
     rule_id: "METHOD-FOOTING-BEARING-HELD",
-    domain: "method.footing",
+    domain: "method.footing_bearing",
     statement: "Spread-footing bearing/overturning/sliding/uplift basis is held pending a real cited footing method; no invented 'adequate' flag is encoded.",
     params: null,
     units: null,

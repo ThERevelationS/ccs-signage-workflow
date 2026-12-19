@@ -178,11 +178,32 @@ function calcWallCaps(wallCaps = [], inventory = [], options = {}) {
     if (!groups.has(cap.cap_inventory_id)) groups.set(cap.cap_inventory_id, []);
     groups.get(cap.cap_inventory_id).push(cap);
   }
+  const distinctJoined = (rows, field) => {
+    const values = [];
+    for (const row of rows) {
+      const v = row?.[field];
+      if (typeof v === "string" && v.trim() !== "" && !values.includes(v)) values.push(v);
+    }
+    return values.length ? values.join(", ") : void 0;
+  };
+  const sumField = (rows, field) => {
+    let total2 = 0;
+    for (const row of rows) {
+      const v = row?.[field];
+      if (typeof v === "number" && Number.isFinite(v)) total2 += v;
+    }
+    return total2 > 0 ? total2 : void 0;
+  };
   const byInventory = [...groups].map(([id, rows]) => ({
     id,
     name: rows[0].cap_name,
     qty: rows.length,
-    cost: sumKnown(rows)
+    cost: sumKnown(rows),
+    profile: distinctJoined(rows, "profile"),
+    slope: distinctJoined(rows, "slope"),
+    end_treatment: distinctJoined(rows, "end_treatment"),
+    supplies_cost: sumField(rows, "supplies_cost"),
+    cut_labor_cost: sumField(rows, "cut_labor_cost")
   }));
   const total = sumKnown(caps);
   if (total === null && caps.every((cap) => known(cap.cost))) {

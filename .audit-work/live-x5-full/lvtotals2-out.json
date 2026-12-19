@@ -1,0 +1,20 @@
+{
+  "sumTabFound": true,
+  "rows": {
+    "Concrete": "0.00 CY",
+    "Rebar": "$0.00",
+    "Poles": "$0.00",
+    "Signs": "$0.00",
+    "Reinforcement supports": "$0.00",
+    "Wall material": "$0.00",
+    "Wall caps": "Signage & Landscape",
+    "Equipment": "Cost Summary",
+    "Total": "$0.00"
+  },
+  "sectionTotalHeading": true,
+  "errors": [],
+  "stats": {
+    "calls": 114,
+    "r429": 0
+  }
+}

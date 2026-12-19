@@ -1,0 +1,17 @@
+{
+  "poleRows": 1,
+  "signCostValue": "250",
+  "polePanelSignsTotal": "$250.00",
+  "rows": {
+    "signs": "$250.00",
+    "poles": "$74.52",
+    "total": "$324.52"
+  },
+  "verdict": {
+    "polePersisted": true,
+    "signCostPersisted": true,
+    "signsRowExact": true,
+    "polesRowNonzero": true
+  },
+  "errors": []
+}

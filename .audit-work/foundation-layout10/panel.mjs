@@ -3454,6 +3454,7 @@ function foundationSceneDiagnostics(scene) {
     }
   }
   poles.forEach((pole, i) => {
+    if (!pole || typeof pole !== "object") return;
     const poleId = sceneNodeId.pole(layoutItemKey(pole, i));
     const parent = reparentParentOf(scene, "pole", pole);
     if (parent?.kind === "dangling") {
@@ -3714,6 +3715,7 @@ function foundationSceneDiagnostics(scene) {
     }
   }
   poles.forEach((pole, i) => {
+    if (!pole || typeof pole !== "object") return;
     const poleId = pole?.component_id;
     const occupants = [];
     (pole.signs || []).forEach((s, si) => {

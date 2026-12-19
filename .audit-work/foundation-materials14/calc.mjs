@@ -685,11 +685,32 @@ function calcWallCaps(wallCaps = [], inventory = [], options = {}) {
     if (!groups.has(cap.cap_inventory_id)) groups.set(cap.cap_inventory_id, []);
     groups.get(cap.cap_inventory_id).push(cap);
   }
+  const distinctJoined = (rows, field) => {
+    const values = [];
+    for (const row of rows) {
+      const v = row?.[field];
+      if (typeof v === "string" && v.trim() !== "" && !values.includes(v)) values.push(v);
+    }
+    return values.length ? values.join(", ") : void 0;
+  };
+  const sumField = (rows, field) => {
+    let total2 = 0;
+    for (const row of rows) {
+      const v = row?.[field];
+      if (typeof v === "number" && Number.isFinite(v)) total2 += v;
+    }
+    return total2 > 0 ? total2 : void 0;
+  };
   const byInventory = [...groups].map(([id, rows]) => ({
     id,
     name: rows[0].cap_name,
     qty: rows.length,
-    cost: sumKnown(rows)
+    cost: sumKnown(rows),
+    profile: distinctJoined(rows, "profile"),
+    slope: distinctJoined(rows, "slope"),
+    end_treatment: distinctJoined(rows, "end_treatment"),
+    supplies_cost: sumField(rows, "supplies_cost"),
+    cut_labor_cost: sumField(rows, "cut_labor_cost")
   }));
   const total = sumKnown(caps);
   if (total === null && caps.every((cap) => known(cap.cost))) {
@@ -771,6 +792,7 @@ function foundationAssemblyCatalogIssues(project, inventory = []) {
   const available = new Set(inventory.map((row) => row.id));
   const issues = [];
   const check = (row, index, kind, field, label) => {
+    if (!row || typeof row !== "object" || Array.isArray(row)) return;
     const id = row[field];
     const assigned3 = typeof id === "string" && id.trim() !== "" || typeof id === "number" && Number.isFinite(id);
     if (assigned3 && available.has(id)) return;
@@ -789,7 +811,7 @@ function foundationAssemblyCatalogIssues(project, inventory = []) {
   }
   for (const [index, wall] of (project?.walls || []).entries()) {
     check(wall, index, "wall", "materialId", "Wall");
-    if (wall.includeInternalWall) {
+    if (wall?.includeInternalWall) {
       check(wall, index, "internal_wall", "internalMaterialId", "Internal wall");
     }
   }
@@ -2044,7 +2066,7 @@ var landscapeSummary = (landscape) => {
   });
   const bedsTotal = bedLines.length === 0 ? 0 : bedLines.every((l) => l.cost !== null) ? bedLines.reduce((s, l) => s + l.cost, 0) : null;
   const bedsSqft = bedLines.reduce((s, l) => s + (Number.isFinite(l.sqft) ? l.sqft : 0), 0);
-  const bedVolumeCy = bedDepth !== null && bedLines.every((l) => l.sqft !== null) && bedsSqft > 0 ? bedsSqft * bedDepth / 27 : null;
+  const bedVolumeCy = bedDepth !== null && bedLines.every((l) => l.sqft !== null) && bedsSqft > 0 ? bedsSqft * bedDepth / 324 : null;
   const total = laborInvalid || objectsTotal === null || materialsTotal === null || bordersTotal === null || bedsTotal === null ? null : materialsTotal + (labor === null ? 0 : labor) + objectsTotal + bordersTotal + bedsTotal;
   const groups = {};
   (Array.isArray(landscape?.objects) ? landscape.objects : []).forEach((o, i) => {
@@ -2527,7 +2549,7 @@ var FOUNDATION_SOURCE_TOPIC_INDEX = Object.freeze({
   "support.placement": "placement rules (bracing, plates, coatings)",
   "support.geometry": "support height/geometry rules + held height seed",
   "method.sign_wind": "held sign-wind method seed \u2014 no encoded formula; design_basis.sign_wind carries the operator basis",
-  "method.footing": "held footing-bearing method seed (bearing/overturn/sliding/uplift) \u2014 design_basis.bearing carries the basis",
+  "method.footing_bearing": "held footing-bearing method seed (bearing/overturn/sliding/uplift) \u2014 design_basis.bearing carries the basis",
   "method.shaft": "held drilled-shaft/embedment method seed \u2014 design_basis.shaft carries the basis",
   "method.pillar_bar": "held pillar-bar method seed \u2014 design_basis.pillar_bar carries the basis",
   "method.base_plate": "held base-plate method seed \u2014 design_basis.base_plate carries the basis",
@@ -4019,7 +4041,7 @@ var FOUNDATION_RULE_SEEDS = deepFreeze([
   },
   {
     rule_id: "METHOD-FOOTING-BEARING-HELD",
-    domain: "method.footing",
+    domain: "method.footing_bearing",
     statement: "Spread-footing bearing/overturning/sliding/uplift basis is held pending a real cited footing method; no invented 'adequate' flag is encoded.",
     params: null,
     units: null,
@@ -7056,11 +7078,26 @@ function calcProject(project, rawInventory, settings = {}, options = {}) {
     concrete_trucks: delivery.trucksList,
     additional_stops_cost: delivery.additionalStopsCost,
     total_rebar_cost: category("total_rebar_cost", sum("rebar_cost")),
+    // O-022i -- modeled reinforcement support money (chairs/stands material +
+    // placement labor) prices into item_total_cost — and therefore grand_total
+    // — through the version-2 projection, but was exposed in no partition
+    // field: the same breakdown-gap class as O-022h sign money, introduced
+    // with the support-chain activation. The aggregate shares sum()'s hold
+    // contract — an item whose pricing is unavailable without a saved snapshot
+    // nulls the bucket rather than laundering it.
+    total_support_cost: category("total_support_cost", sum("support_cost")),
     total_excavation_cost: category("total_excavation_cost", sum("excavation_cost")),
     total_forming_materials_cost: category("total_forming_materials_cost", sum("forming_cost")),
     total_labor_cost: category("total_labor_cost", addKnown(sum("pouring_cost"), sum("finishing_cost"))),
     total_pole_cost: category("total_pole_cost", sumPole("pole_cost")),
     total_pole_painting_cost: category("total_pole_painting_cost", sumPole("pole_painting_cost")),
+    // O-022h -- authored sign money is inside every pole's total_cost and
+    // therefore inside grand_total, but was exposed in NO partition field:
+    // the breakdown rows, the persisted record split and the acknowledged-cost
+    // baseline all undercounted a pole-sign project by exactly the sign money.
+    // The aggregate is hold-aware through the same sumPole contract — a pole
+    // whose sign rows are malformed nulls the bucket, never launders it to $0.
+    total_sign_cost: category("total_sign_cost", sumPole("total_sign_cost")),
     total_brick_cost: sumWall("materialCost"),
     total_fill_cost: sumWall("internalMaterialCost"),
     total_equipment_cost: category("total_equipment_cost", equipmentTotal),

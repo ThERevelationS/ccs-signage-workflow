@@ -1,0 +1,211 @@
+Sign Shop
+
+Workflow Manager
+
+Compact
+Collapse
+Logout
+Focus
+Time Clock
++ Task
+Search
+99+
+My Workflow
+Main Workflow
+Sales Pipeline
+Opportunities
+Estimating
+Permitting
+SOP Hub
+Design
+Production
+Fabrication
+Installation/Delivery
+Server Files
+Order Form
+Estimator
+Fleet
+Meetings
+Reports
+SE
+SignEstimate Pro
+Professional Estimating
+Guided
+Pro
+December 19, 2026
+SALES MODULE
+Home
+Estimates
+Customers
+Products & Parts
+Tools
+Settings
+ZZ X4-05 stale browser finalization QA
+draft
+
+#EST-00017 · Test · Last saved 12/15/2026, 10:57:38 AM
+
+QUOTE TOTAL
+$5119.85
+Save
+
+ESTIMATE — EST-00017
+
+Details
+
+✔
+
+Customer & job information
+
+Products & Parts
+
+✔
+
+Build, price & organize products
+
+Pricing & Finalize
+
+13 to fix
+
+Review, quote, approve & convert
+
+Order Summary
+
+Test
+
+Description: ZZ X4-05 stale browser finalization QA
+
+Subtotal:
+$4830.05
+Discount:
+$0.00
+Shipping:
+$0.00
+Permits:
+$0.00
+New Subtotal:
+$4830.05
+Tax (6%):
+$289.80
+Total:
+$5119.85
+Deposit (50%):
+$2559.93
+Save Estimate Progress
+ESTIMATE WORKSPACE
+Products & Parts
+24 products
+Details
+Products & Parts
+Pricing & Finalize
+Test
+$103.11 open
+Tier: 1
+Tax: taxable
+Terms: 50% Deposit
+Contacts
+Brett Heinlein
+· unknown
+Brett Heinlein
+· unknown
+Estimates
+#EST-00018 sent · $27.83
+#EST-00017 draft · $5,119.85
+#EST-00016 sent
+#EST-00015 sent · $27.83
+#EST-00014 sent · $27.83
+#EST-00013 approved · $27.83
+#EST-00012 sent · $27.83
+#EST-00009 approved · $27.83
+Work orders
+ZZ X4-05 stale browser finalization QA 2
+ZZ X4-05 stale browser finalization QA
+ZZ X4-05 partial recovery QA
+ZZ X4-05 forced recovery QA
+ZZ X4-05 delivery recovery QA
+ZZ X4-05 approval no-reserve QA
+ZZ X3 clean first-send audit QA
+ZZ-WSX-GATE acceptance
+test
+Server files
+← Products
+test — Concrete | Masonry | Poles
+Concrete | Masonry | Poles
+Saved
+BUILDER COST
+$0.00
+Save
+Done — back to estimate
+Explain this number
+All-In-One section: test — Concrete | Masonry | Poles — Concrete | Masonry | Poles — save here and the total flows into the combined estimate automatically.
+Collapse Section
+Preliminary estimating only - final engineering required
+Back
+Edit Concrete | Masonry | Poles Estimate
+
+Engineering, foundation, excavation, wall & pole estimating
+
+Total: $0.00
+Help
+Undo
+Redo
+Templates
+Save as Template
+Swap to BrickStone
+Save & Exit
+AUTO-SAVE
+All changes saved · Last saved 12/9/2026, 8:47:50 AM
+Save
+GUIDED SETUP
+(1/4)
+Guide me
+Structure
+foundation items
+→
+Walls/Caps
+walls + caps
+→
+Signs/Site
+poles, signs, landscape
+→
+Review/Save
+Foundation (0)
+Walls & Poles (0)
+Wall Caps
+Signage & Landscape
+Equipment
+Cost Summary
+Bill of Materials
+Customer Pricing
+AI Preliminary Review
+
+Identify missing inputs and questions for qualified engineering review; not structural calculations or approval.
+
+Review Foundation Inputs
+Add a foundation or pole before requesting an AI review.
+
+Reference photos
+
+Visual context for the AI review -- it never derives engineering values from them.
+
++ Add photo
+I confirm these photos may be sent to external AI processing for design context.
+Describe your design
+
+Review the draft before applying. You can keep working manually at any time.
+
+Parse
+
+Start a foundation project
+
+Start with AI
+Use a template
+Build manually
+No foundations yet — add a spread footing or pillar to start.
+Add Foundation Item
+3D PreviewUpdates live as you edit
+Show 3D View
+1 field conflict on 1 record — choose which value to keep
+Reports
+Admin
+My Info

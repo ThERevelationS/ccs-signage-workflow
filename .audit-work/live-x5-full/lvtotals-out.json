@@ -1,0 +1,26 @@
+{
+  "editFound": true,
+  "partitionLabels": {
+    "Foundation items": true,
+    "Signage": true,
+    "sign": true,
+    "support": false,
+    "Support": false,
+    "Poles": true,
+    "Walls": true,
+    "Caps": true,
+    "Landscape": true,
+    "Cabinets": false,
+    "Concrete": true,
+    "Masonry": true,
+    "Rebar": false,
+    "Total": true,
+    "Cost": true
+  },
+  "totalsSectionFound": false,
+  "errors": [],
+  "stats": {
+    "calls": 111,
+    "r429": 0
+  }
+}

@@ -715,7 +715,7 @@ var landscapeSummary = (landscape) => {
   });
   const bedsTotal = bedLines.length === 0 ? 0 : bedLines.every((l) => l.cost !== null) ? bedLines.reduce((s, l) => s + l.cost, 0) : null;
   const bedsSqft = bedLines.reduce((s, l) => s + (Number.isFinite(l.sqft) ? l.sqft : 0), 0);
-  const bedVolumeCy = bedDepth !== null && bedLines.every((l) => l.sqft !== null) && bedsSqft > 0 ? bedsSqft * bedDepth / 27 : null;
+  const bedVolumeCy = bedDepth !== null && bedLines.every((l) => l.sqft !== null) && bedsSqft > 0 ? bedsSqft * bedDepth / 324 : null;
   const total = laborInvalid || objectsTotal === null || materialsTotal === null || bordersTotal === null || bedsTotal === null ? null : materialsTotal + (labor === null ? 0 : labor) + objectsTotal + bordersTotal + bedsTotal;
   const groups = {};
   (Array.isArray(landscape?.objects) ? landscape.objects : []).forEach((o, i) => {
@@ -1145,7 +1145,7 @@ var FOUNDATION_SOURCE_TOPIC_INDEX = Object.freeze({
   "support.placement": "placement rules (bracing, plates, coatings)",
   "support.geometry": "support height/geometry rules + held height seed",
   "method.sign_wind": "held sign-wind method seed \u2014 no encoded formula; design_basis.sign_wind carries the operator basis",
-  "method.footing": "held footing-bearing method seed (bearing/overturn/sliding/uplift) \u2014 design_basis.bearing carries the basis",
+  "method.footing_bearing": "held footing-bearing method seed (bearing/overturn/sliding/uplift) \u2014 design_basis.bearing carries the basis",
   "method.shaft": "held drilled-shaft/embedment method seed \u2014 design_basis.shaft carries the basis",
   "method.pillar_bar": "held pillar-bar method seed \u2014 design_basis.pillar_bar carries the basis",
   "method.base_plate": "held base-plate method seed \u2014 design_basis.base_plate carries the basis",
@@ -2637,7 +2637,7 @@ var FOUNDATION_RULE_SEEDS = deepFreeze([
   },
   {
     rule_id: "METHOD-FOOTING-BEARING-HELD",
-    domain: "method.footing",
+    domain: "method.footing_bearing",
     statement: "Spread-footing bearing/overturning/sliding/uplift basis is held pending a real cited footing method; no invented 'adequate' flag is encoded.",
     params: null,
     units: null,
