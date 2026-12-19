@@ -723,5 +723,36 @@ ok('S14 a closed irregular wall prices exact corner-adjusted unit and fill geome
   assert.equal(cco.totalBricks, 424, `open outline units exact (got ${cco.totalBricks})`);
 });
 
+// ─── S10 wall/pier mount plane: offsets never inflate billed material ───────
+// Scope honesty: signs mounted DIRECTLY on foundations/walls (no pole) are not
+// a model feature yet — this row pins the implemented half of the mount-plane
+// contract. A pole base offset above grade (wall/pier mounting) is placement
+// metadata: it never adds to nor subtracts from the billed material length,
+// the explicit total-length override remains the billed stick when recorded,
+// and a total length too short to reach the recorded embedment is a visible
+// conflict — never silently repriced.
+ok('S10 wall/pier mount offsets never change billed material; short stock is a visible conflict', () => {
+  const inv = [...baseInventory(), poleInventoryRow];
+  const projectWith = (pole) => baseProject({ poles: [pole] });
+  const grade = run(projectWith(poleRow()), inv);
+  const mounted = run(projectWith(poleRow({ base_offset_inches: 24 })), inv);
+  assert.equal(mounted.poles[0].required_length_inches, 156,
+    'base offset never inflates required length (still height + embedment)');
+  assert.ok(close(mounted.totals.total_pole_cost, grade.totals.total_pole_cost, 0.001),
+    `mount offset never changes the money (${mounted.totals.total_pole_cost} vs ${grade.totals.total_pole_cost})`);
+  // The explicit total-length override is the billed stick when recorded.
+  const explicit = run(projectWith(poleRow({ total_length_inches: 200 })), inv);
+  assert.equal(explicit.poles[0].required_length_inches, 200, 'explicit stock length bills as authored');
+  assert.ok(close(explicit.totals.total_pole_cost, 200 / 12 * 20, 0.01),
+    `explicit length prices at the per-foot rate (got ${explicit.totals.total_pole_cost})`);
+  // A total length that cannot physically reach the recorded embedment holds
+  // visibly — never repriced down to a fictitious fit.
+  const short = run(projectWith(poleRow({ total_length_inches: 100 })), inv);
+  assert.equal(short.polePricing[0].available, false, 'short stock is unavailable');
+  assert.ok((short.polePricing[0].issues || []).some((i) => i.code === 'pole_total_length_conflict'),
+    'the conflict is named visibly');
+  assert.ok(!fin(short.totals.total_pole_cost), 'short-stock money held, never invented');
+});
+
 console.log(`foundation-scenario-matrix passed=${passed} failed=${failed}`);
 if (failed) process.exit(1);
