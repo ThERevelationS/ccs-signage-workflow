@@ -297,13 +297,14 @@ export const landscapeSummary = (landscape) => {
     };
   });
   const bedsTotal = bedLines.length === 0 ? 0 : bedLines.every((l) => l.cost !== null) ? bedLines.reduce((s, l) => s + l.cost, 0) : null;
-  // O-073 (CMP-F06) -- bed volume: `sum(sqft) x bed_depth / 27` cubic yards --
-  // the bed depth scales the authored coverage to a material volume the
-  // field/production surface reads (held when the depth or a sqft is
-  // missing/malformed, never an invented volume).
+  // O-073 (CMP-F06) -- bed volume in cubic yards: sqft x (depth-inches/12)
+  // cubic feet / 27 = sqft x depth / 324. (The first implementation divided by
+  // 27 only — never converting the inch depth to feet — reporting twelve
+  // times the real volume; a 108sqft bed at 3in is exactly 1 CY, not 12.)
+  // Held when the depth or a sqft is missing/malformed, never an invented volume.
   const bedsSqft = bedLines.reduce((s, l) => s + (Number.isFinite(l.sqft) ? l.sqft : 0), 0);
   const bedVolumeCy = bedDepth !== null && bedLines.every((l) => l.sqft !== null) && bedsSqft > 0
-    ? bedsSqft * bedDepth / 27
+    ? bedsSqft * bedDepth / 324
     : null;
   const total = laborInvalid || objectsTotal === null || materialsTotal === null || bordersTotal === null || bedsTotal === null
     ? null
