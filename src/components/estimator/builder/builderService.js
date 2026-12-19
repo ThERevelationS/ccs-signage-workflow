@@ -649,7 +649,7 @@ async function ensureEstimateBuilderProductsOnce(estimate, { strictReconciliatio
     const savedEstimate = await replaceEstimateFieldsIfUnchanged({
       entity: staffEntities.AllInOneEstimate,
       estimateId: estimate.id,
-      expectedFields: expectedEstimateFields(estimate, { line_items: lineItems }),
+      expectedFields: expectedEstimateFields(estimate, { line_items: lineItems, ...estimatePricingFields(estimate, lineItems) }),
       nextFields: { line_items: lineItems, ...estimatePricingFields(estimate, lineItems) },
       label: "Builder estimate line synchronization",
     });
@@ -916,7 +916,7 @@ async function recordBuilderSaveOnce({ estimateId, line, sourceProject, liveTota
       await replaceEstimateFieldsIfUnchanged({
         entity: staffEntities.AllInOneEstimate,
         estimateId,
-        expectedFields: expectedEstimateFields(preMarkerEstimate, { line_items: markedLines }),
+        expectedFields: expectedEstimateFields(preMarkerEstimate, { line_items: markedLines, ...estimatePricingFields(preMarkerEstimate, markedLines) }),
         nextFields: { line_items: markedLines, ...estimatePricingFields(preMarkerEstimate, markedLines) },
         label: "Builder initial price-freeze recovery marker",
       });
@@ -1021,7 +1021,7 @@ async function recordBuilderSaveOnce({ estimateId, line, sourceProject, liveTota
   const savedEstimate = await replaceEstimateFieldsIfUnchanged({
     entity: staffEntities.AllInOneEstimate,
     estimateId,
-    expectedFields: expectedEstimateFields(estimate, { line_items: nextLines }),
+    expectedFields: expectedEstimateFields(estimate, { line_items: nextLines, ...estimatePricingFields(estimate, nextLines) }),
     nextFields: { line_items: nextLines, ...estimatePricingFields(estimate, nextLines) },
     label: "Builder save Estimate line synchronization",
   });
@@ -1169,7 +1169,7 @@ export async function acceptBuilderPrice({ estimateId, line, note = "Price updat
     const savedEstimate = await replaceEstimateFieldsIfUnchanged({
       entity: staffEntities.AllInOneEstimate,
       estimateId,
-      expectedFields: expectedEstimateFields(estimate, { line_items: blockedLines }),
+      expectedFields: expectedEstimateFields(estimate, { line_items: blockedLines, ...estimatePricingFields(estimate, blockedLines) }),
       nextFields: { line_items: blockedLines, ...estimatePricingFields(estimate, blockedLines) },
       label: "Builder detached-parts Estimate state",
     });
@@ -1215,7 +1215,7 @@ export async function acceptBuilderPrice({ estimateId, line, note = "Price updat
     const savedEstimate = await replaceEstimateFieldsIfUnchanged({
       entity: staffEntities.AllInOneEstimate,
       estimateId,
-      expectedFields: expectedEstimateFields(estimate, { line_items: blockedLines }),
+      expectedFields: expectedEstimateFields(estimate, { line_items: blockedLines, ...estimatePricingFields(estimate, blockedLines) }),
       nextFields: { line_items: blockedLines, ...estimatePricingFields(estimate, blockedLines) },
       label: "Builder recalc-required Estimate state",
     });
@@ -1324,7 +1324,7 @@ export async function acceptBuilderPrice({ estimateId, line, note = "Price updat
   await replaceEstimateFieldsIfUnchanged({
     entity: staffEntities.AllInOneEstimate,
     estimateId,
-    expectedFields: expectedEstimateFields(estimate, { line_items: markedLines }),
+    expectedFields: expectedEstimateFields(estimate, { line_items: markedLines, ...estimatePricingFields(estimate, markedLines) }),
     nextFields: { line_items: markedLines, ...estimatePricingFields(estimate, markedLines) },
     label: "Builder price-acceptance recovery marker",
   });
