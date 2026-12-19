@@ -114,15 +114,16 @@ try {
     '<script type="module" src="/main.jsx"></script></body></html>');
   await writeFile(path.join(scratch, 'main.jsx'), [
     'import React from "react";',
+    'import { CcsMantineProvider } from "@/components/ui/ccs-date-field";',
     'import { createRoot } from "react-dom/client";',
     'import { BrowserRouter } from "react-router-dom";',
     'import AdminSettings from "/@fs' + viteFsPath(path.join(appRoot, 'src/pages/AdminSettings.jsx')) + '";',
-    'createRoot(document.getElementById("root")).render(<BrowserRouter><AdminSettings /></BrowserRouter>);',
+    'createRoot(document.getElementById("root")).render(<BrowserRouter><CcsMantineProvider><AdminSettings /></CcsMantineProvider></BrowserRouter>);',
   ].join('\n'));
   await writeFile(path.join(scratch, 'mockData.js'), [
     'export const isRetryableFunction=()=>false;',
     'export const base44={entities:{AutomationRule:{},EmailGroup:{},AuthorizedEmail:{}},functions:{async invoke(name,payload){',
-    'if(!["onboardingAccountAction","smartsheetSyncAction"].includes(name))throw Error("Unexpected live API call");',
+    'if(!["onboardingAccountAction","onboardingAccountActionV2","smartsheetSyncAction"].includes(name))throw Error("Unexpected live API call");',
     '(window.__adminInviteFunctionCalls??=[]).push({name,session:payload.session_token,email:payload.target_email||payload.user_email});',
     'if(window.__adminInviteHoldStage===name&&payload.session_token==="synthetic")',
     'await new Promise(resolve=>{window.__adminInvitePendingFunction=resolve;});',
@@ -195,7 +196,7 @@ try {
   ].join('\n'));
   await writeFile(path.join(scratch, 'mockLogin.js'), 'export async function verifyLogin(){throw Error("Unexpected login");}');
   await writeFile(path.join(scratch, 'mockEntityList.js'),
-    'export async function loadAllEntityRows({label}={}){const q=new URLSearchParams(location.search);if(label==="Admin Settings uncertain Automation verification"||label==="Admin Settings uncertain Automation acknowledgment"){if(label==="Admin Settings uncertain Automation acknowledgment"){window.__adminAutomationAckReadCount=(window.__adminAutomationAckReadCount||0)+1;if(window.__adminAutomationAckHold)await new Promise(resolve=>{window.__adminAutomationAckRelease=resolve;});if(window.__adminAutomationAckFail)throw Error("synthetic-private-ack-read-failed");if(window.__adminAutomationAckOverrideRows)return window.__adminAutomationAckOverrideRows;}window.__adminAutomationVerifyReadCount=(window.__adminAutomationVerifyReadCount||0)+1;if(window.__adminAutomationVerifyHold)await new Promise(resolve=>{window.__adminAutomationVerifyRelease=resolve;});if(window.__adminAutomationVerifyFail)throw Error("synthetic-private-read-failed");if(window.__adminAutomationVerifyOverrideRows)return window.__adminAutomationVerifyOverrideRows;return window.__adminAutomationVerifyAbsent?[]:(window.__adminAutomationSavedSnapshot?[window.__adminAutomationSavedSnapshot]:[]);}if(label==="Admin Settings Automation operation reconciliation"){window.__adminOperationReads=(window.__adminOperationReads||0)+1;if(window.__adminOperationHold)await new Promise(resolve=>{window.__adminOperationRelease=resolve;});if(window.__adminOperationFail)throw Error("synthetic-operation-read-failure");return window.__adminOperationRows||[];}if(label==="Admin Settings automation rules"){window.__adminAutomationReadAttempts=(window.__adminAutomationReadAttempts||0)+1;if(window.__adminAutomationListHold)await new Promise(resolve=>{window.__adminAutomationListRelease=resolve;});if(window.__adminAutomationListOverrideRows)return window.__adminAutomationListOverrideRows;if(window.__adminAutomationFailure===true||(window.__adminAutomationFailure!==false&&q.get("automation_read_fail")==="1"))throw Error("synthetic-private-automation-read-error");return q.get("automation_rows")==="1"?[{id:"synthetic-rule-1",name:"Synthetic rule",enabled:true,updated_date:"synthetic",triggers:q.get("automation_editable")==="1"?[{trigger_type:"work_order_created",trigger_condition:{},logic:"or"}]:[],actions:q.get("automation_editable")==="1"?[{action_type:"send_email",action_config:{}}]:[]}]:[];}if(label==="Email Groups admin catalog"){window.__adminEmailManagerAttempts=(window.__adminEmailManagerAttempts||0)+1;if(window.__adminEmailManagerFailure===true||(window.__adminEmailManagerFailure!==false&&q.get("email_manager_fail")==="1"))throw Error("synthetic-private-email-manager-read-error");return q.get("email_group_rows")==="1"?[{id:"synthetic-group-1",name:"Synthetic Email Group",description:"Synthetic only",emails:["test@example.invalid"]}]:[];}if(label==="Admin Settings email groups"){window.__adminEmailChoicesAttempts=(window.__adminEmailChoicesAttempts||0)+1;if(window.__adminEmailChoicesFailure===true||(window.__adminEmailChoicesFailure!==false&&q.get("email_parent_fail")==="1"))throw Error("synthetic-private-email-choices-read-error");return q.get("email_group_rows")==="1"?[{id:"synthetic-group-1",name:"Synthetic Email Group",emails:["test@example.invalid"]}]:[];}return [];}');
+    'export async function withRateLimitRetry(fn){return fn();}export async function loadAllEntityRows({label}={}){const q=new URLSearchParams(location.search);if(label==="Admin Settings uncertain Automation verification"||label==="Admin Settings uncertain Automation acknowledgment"){if(label==="Admin Settings uncertain Automation acknowledgment"){window.__adminAutomationAckReadCount=(window.__adminAutomationAckReadCount||0)+1;if(window.__adminAutomationAckHold)await new Promise(resolve=>{window.__adminAutomationAckRelease=resolve;});if(window.__adminAutomationAckFail)throw Error("synthetic-private-ack-read-failed");if(window.__adminAutomationAckOverrideRows)return window.__adminAutomationAckOverrideRows;}window.__adminAutomationVerifyReadCount=(window.__adminAutomationVerifyReadCount||0)+1;if(window.__adminAutomationVerifyHold)await new Promise(resolve=>{window.__adminAutomationVerifyRelease=resolve;});if(window.__adminAutomationVerifyFail)throw Error("synthetic-private-read-failed");if(window.__adminAutomationVerifyOverrideRows)return window.__adminAutomationVerifyOverrideRows;return window.__adminAutomationVerifyAbsent?[]:(window.__adminAutomationSavedSnapshot?[window.__adminAutomationSavedSnapshot]:[]);}if(label==="Admin Settings Automation operation reconciliation"){window.__adminOperationReads=(window.__adminOperationReads||0)+1;if(window.__adminOperationHold)await new Promise(resolve=>{window.__adminOperationRelease=resolve;});if(window.__adminOperationFail)throw Error("synthetic-operation-read-failure");return window.__adminOperationRows||[];}if(label==="Admin Settings automation rules"){window.__adminAutomationReadAttempts=(window.__adminAutomationReadAttempts||0)+1;if(window.__adminAutomationListHold)await new Promise(resolve=>{window.__adminAutomationListRelease=resolve;});if(window.__adminAutomationListOverrideRows)return window.__adminAutomationListOverrideRows;if(window.__adminAutomationFailure===true||(window.__adminAutomationFailure!==false&&q.get("automation_read_fail")==="1"))throw Error("synthetic-private-automation-read-error");return q.get("automation_rows")==="1"?[{id:"synthetic-rule-1",name:"Synthetic rule",enabled:true,updated_date:"synthetic",triggers:q.get("automation_editable")==="1"?[{trigger_type:"work_order_created",trigger_condition:{},logic:"or"}]:[],actions:q.get("automation_editable")==="1"?[{action_type:"send_email",action_config:{}}]:[]}]:[];}if(label==="Email Groups admin catalog"){window.__adminEmailManagerAttempts=(window.__adminEmailManagerAttempts||0)+1;if(window.__adminEmailManagerFailure===true||(window.__adminEmailManagerFailure!==false&&q.get("email_manager_fail")==="1"))throw Error("synthetic-private-email-manager-read-error");return q.get("email_group_rows")==="1"?[{id:"synthetic-group-1",name:"Synthetic Email Group",description:"Synthetic only",emails:["test@example.invalid"]}]:[];}if(label==="Admin Settings email groups"){window.__adminEmailChoicesAttempts=(window.__adminEmailChoicesAttempts||0)+1;if(window.__adminEmailChoicesFailure===true||(window.__adminEmailChoicesFailure!==false&&q.get("email_parent_fail")==="1"))throw Error("synthetic-private-email-choices-read-error");return q.get("email_group_rows")==="1"?[{id:"synthetic-group-1",name:"Synthetic Email Group",emails:["test@example.invalid"]}]:[];}return [];}');
   for (const name of syntheticPanels) {
     await writeFile(path.join(scratch, 'mock-' + name + '.jsx'),
       'import React from "react";export default function ' + name +
@@ -314,6 +315,9 @@ try {
     {find:'@/components/timeclock/FaceEnrollmentDialog',replacement:path.join(scratch,'mock-FaceEnrollmentDialog.jsx')},
     {find:'@/components/user/UserHRDataForm',replacement:path.join(scratch,'mock-UserHRDataForm.jsx')},
     {find:'@/components/estimator/loadAllEntityRows',replacement:path.join(scratch,'mockEntityList.js')},
+    // The page's paged-read import moved from the estimator path to @/lib;
+    // both aliases target the same synthetic reader.
+    {find:'@/lib/loadAllEntityRows',replacement:path.join(scratch,'mockEntityList.js')},
     ...sources.map((find) => ({
       find,
       replacement:path.join(scratch,'mock-'+path.basename(find).replace(/\.jsx$/, '')+'.jsx'),
@@ -332,8 +336,13 @@ try {
 
   await check('Desktop group switching and selected-panel behavior', 1440, '/', async page=>{
     await page.getByRole('group',{name:'Admin navigation categories'}).getByRole('button',{name:'Integrations'}).click();
-    assert.equal(new URL(page.url()).searchParams.get('tab'),'smartsheet');
+    // K-08: admins get the local Integrations tab prepended to the group, so
+    // group activation lands on it rather than Smartsheet.
+    assert.equal(new URL(page.url()).searchParams.get('tab'),'integrations');
+    await page.getByTestId('synthetic-IntegrationsPanel').waitFor();
+    await page.getByRole('tab',{name:'Smartsheet Sync'}).click();
     await page.getByTestId('synthetic-SmartsheetSyncSettings').waitFor();
+    assert.equal(new URL(page.url()).searchParams.get('tab'),'smartsheet');
     await page.getByRole('tab',{name:'CoreBridge Migration'}).click();
     await page.getByTestId('synthetic-CorebridgeApiSettings').waitFor();
     assert.equal(new URL(page.url()).searchParams.get('tab'),'corebridge');
@@ -1801,9 +1810,11 @@ try {
   await check('Invite session switch stops old create follow-ups and keeps new success', 375,
     '/?tab=users&real_users=1', async page => {
       await page.evaluate(() => { window.__adminInviteHoldStage = 'create'; });
+      // Dialog UX (InviteUserDialog, commit 862da8754): open, fill, submit inside the dialog.
+      await page.getByRole('button', { name: 'Invite user' }).click();
       const email = page.getByPlaceholder('colleague@company.com');
       await email.fill('old-create@example.invalid');
-      await page.getByRole('button', { name: 'Add User' }).evaluate(button => {
+      await page.getByRole('button', { name: 'Send invitation' }).evaluate(button => {
         button.click(); button.click();
       });
       await page.waitForFunction(() => window.__adminInviteCreateCalls?.length === 1 &&
@@ -1816,10 +1827,10 @@ try {
         const form = document.querySelector('input[placeholder="colleague@company.com"]');
         return form?.value === '';
       });
-      await page.getByRole('button', { name: 'Add User' }).waitFor();
+      await page.getByRole('button', { name: 'Send invitation' }).waitFor();
       await email.fill('new-create@example.invalid');
-      await page.getByRole('button', { name: 'Add User' }).click();
-      await page.getByText(/User authorized and invitation email sent to new-create@example.invalid/).waitFor();
+      await page.getByRole('button', { name: 'Send invitation' }).click();
+      await page.getByText(/Invitation sent to new-create@example.invalid/).waitFor();
       assert.equal(await page.evaluate(() => window.__adminInviteCreateCalls.length), 2);
       await page.evaluate(() => { window.__adminInvitePendingCreate(); });
       await page.waitForTimeout(50);
@@ -1829,18 +1840,19 @@ try {
         ['synthetic-new', 'synthetic-new']);
       assert.equal(await page.getByText(/old-create@example.invalid/).count(), 0);
       assert.equal(await page.getByText(/new-create@example.invalid/).count(), 1);
-      assert.equal(await page.getByRole('button', { name: 'Add User' }).isEnabled(), true);
+      assert.equal(await page.getByRole('button', { name: 'Send invitation' }).isEnabled(), true);
     });
 
   await check('Late old onboarding failure cannot change new invitation or call old Smartsheet', 375,
     '/?tab=users&real_users=1', async page => {
       await page.evaluate(() => {
-        window.__adminInviteHoldStage = 'onboardingAccountAction';
-        window.__adminInviteRejectStage = 'onboardingAccountAction';
+        window.__adminInviteHoldStage = 'onboardingAccountActionV2';
+        window.__adminInviteRejectStage = 'onboardingAccountActionV2';
       });
+      await page.getByRole('button', { name: 'Invite user' }).click();
       const email = page.getByPlaceholder('colleague@company.com');
       await email.fill('old-mail@example.invalid');
-      await page.getByRole('button', { name: 'Add User' }).click();
+      await page.getByRole('button', { name: 'Send invitation' }).click();
       await page.waitForFunction(() => !!window.__adminInvitePendingFunction);
       await page.evaluate(() => {
         window.__adminSyntheticSessionToken = 'synthetic-new';
@@ -1849,16 +1861,16 @@ try {
       await page.waitForFunction(() =>
         document.querySelector('input[placeholder="colleague@company.com"]')?.value === '');
       await email.fill('new-mail@example.invalid');
-      await page.getByRole('button', { name: 'Add User' }).click();
-      await page.getByText(/User authorized and invitation email sent to new-mail@example.invalid/).waitFor();
+      await page.getByRole('button', { name: 'Send invitation' }).click();
+      await page.getByText(/Invitation sent to new-mail@example.invalid/).waitFor();
       await page.evaluate(() => { window.__adminInvitePendingFunction(); });
       await page.waitForTimeout(50);
       assert.equal(await page.getByText(/old-mail@example.invalid/).count(), 0);
       assert.equal(await page.getByText(/synthetic-private-old-invite-error/).count(), 0);
       assert.deepEqual(await page.evaluate(() => window.__adminInviteFunctionCalls.map(
         call => [call.name, call.session])),
-        [['onboardingAccountAction', 'synthetic'],
-         ['onboardingAccountAction', 'synthetic-new'],
+        [['onboardingAccountActionV2', 'synthetic'],
+         ['onboardingAccountActionV2', 'synthetic-new'],
          ['smartsheetSyncAction', 'synthetic-new']]);
       assert.equal(await page.getByText(/new-mail@example.invalid/).count(), 1);
     });
@@ -1869,9 +1881,10 @@ try {
         window.__adminInviteHoldStage = 'smartsheetSyncAction';
         window.__adminInviteRejectStage = 'smartsheetSyncAction';
       });
+      await page.getByRole('button', { name: 'Invite user' }).click();
       const email = page.getByPlaceholder('colleague@company.com');
       await email.fill('old-sync@example.invalid');
-      await page.getByRole('button', { name: 'Add User' }).click();
+      await page.getByRole('button', { name: 'Send invitation' }).click();
       await page.waitForFunction(() => !!window.__adminInvitePendingFunction);
       await page.evaluate(() => {
         window.__adminSyntheticSessionToken = 'synthetic-new';
@@ -1885,7 +1898,7 @@ try {
       assert.equal(await email.inputValue(), 'new-draft@example.invalid');
       assert.equal(await page.getByText(/old-sync@example.invalid/).count(), 0);
       assert.equal(await page.getByText(/synthetic-private-old-invite-error/).count(), 0);
-      assert.equal(await page.getByRole('button', { name: 'Add User' }).isEnabled(), true);
+      assert.equal(await page.getByRole('button', { name: 'Send invitation' }).isEnabled(), true);
       assert.equal(await page.evaluate(() => window.__adminInviteFunctionCalls.length), 2);
     });
 

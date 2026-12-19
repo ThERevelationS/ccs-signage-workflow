@@ -23,7 +23,15 @@ function extract(name,next){
 }
 const saveCode=extract("handleSave","verifyInterruptedAccountSave");
 const retryCode=extract("retryUnverifiedAccountPassword","stopUnverifiedAccountPasswordRetry");
-const stopCode=extract("stopUnverifiedAccountPasswordRetry","handleInvite");
+// handleInvite decomposed into InviteUserDialog (commit 862da8754) and the
+// pre-delete impact useEffect now follows the stop handler; slice at that
+// comment boundary so the extracted source stays a single function expression.
+{
+ const start=source.indexOf("  const stopUnverifiedAccountPasswordRetry = ");
+ const end=source.indexOf("  // Pre-delete impact check",start);
+ assert.ok(start>=0&&end>start,"stopUnverifiedAccountPasswordRetry shipping handler located");
+ var stopCode=source.slice(start,end).trim().replace(/^const \w+ = /,"").replace(/;$/,"");
+}
 const create=(code,scope)=>new Function("scope",`with(scope){return (${code})}`)(scope);
 const deferred=()=>{let resolve,reject;const promise=new Promise((yes,no)=>{resolve=yes;reject=no;});return {promise,resolve,reject};};
 

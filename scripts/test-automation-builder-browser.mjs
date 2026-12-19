@@ -16,8 +16,9 @@ bootstrap = bootstrap
   .replace("const syntheticPanels = [", "const syntheticPanels = ['FleetSettings','WorkflowSchedulesPanel',")
   .replace("const sources = [", "const sources = ['@/pages/FleetSettings','@/components/admin/WorkflowSchedulesPanel',")
   .replace("path.join(appRoot, 'src/pages/AdminSettings.jsx')", JSON.stringify(path.join(sourceRoot, "src/pages/AdminSettings.jsx")))
-  .replace("const aliases = [", `await writeFile(path.join(scratch,'mockAuth.js'), '\\nexport function getSessionToken(){return "synthetic";}\\nexport function getSessionUser(){return {role:"admin"};}\\n', {flag:'a'});
-  const aliases = [
+  // The navigation harness mockAuth now exports getSessionToken/getSessionUser
+  // natively (shared-mock repair); appending them here duplicated the exports.
+  .replace("const aliases = [", `const aliases = [
     {find:'../components/admin/EmailGroupsManager',replacement:${JSON.stringify(path.join(root, "src/components/admin/EmailGroupsManager.jsx"))}},
     {find:'@/components/admin/automationBuilderModel.mjs',replacement:${JSON.stringify(path.join(sourceRoot, "src/components/admin/automationBuilderModel.mjs"))}},`)
   .replace("fs:{allow:[appRoot,scratch]}", `fs:{allow:[appRoot,scratch,${JSON.stringify(sourceRoot)}]}`);
