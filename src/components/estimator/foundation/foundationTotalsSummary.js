@@ -245,11 +245,17 @@ export function buildFoundationTakeoff({
     const cc = isRecord(wall?.calculatedCosts) ? wall.calculatedCosts : {};
     const matUnit = cc.materialQuantityUnit === "cy" ? "CY" : "units";
     const linearFt = numOrNull(cc.totalLinearInches);
+    // Fractional vocabulary keeps fractional precision: a poured wall's
+    // placed volume is inherently fractional — rounding it to integer
+    // digits can display a nonzero quantity as "0 CY", misstating the
+    // material the wall needs. Unit-masonry counts stay integer.
+    const matDigits = matUnit === "CY" ? 2 : 0;
+    const intUnit = cc.internalMaterialQuantityUnit === "cy" ? "CY" : "units";
     const qty = joinQty([
-      numOrNull(cc.totalBricks) !== null ? fmtQty(numOrNull(cc.totalBricks), matUnit, 0) : null,
+      numOrNull(cc.totalBricks) !== null ? fmtQty(numOrNull(cc.totalBricks), matUnit, matDigits) : null,
       linearFt !== null ? fmtQty(linearFt / 12, "LF outline", 1) : null,
       numOrNull(cc.internalTotalBricks) > 0
-        ? `+${fmtQty(numOrNull(cc.internalTotalBricks), cc.internalMaterialQuantityUnit === "cy" ? "CY" : "units", 0)} internal`
+        ? `+${fmtQty(numOrNull(cc.internalTotalBricks), intUnit, intUnit === "CY" ? 2 : 0)} internal`
         : null,
     ]);
     return {
