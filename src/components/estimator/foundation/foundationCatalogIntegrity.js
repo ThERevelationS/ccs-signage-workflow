@@ -72,6 +72,10 @@ export function foundationAssemblyCatalogIssues(project, inventory = []) {
   const available = new Set(inventory.map((row) => row.id));
   const issues = [];
   const check = (row, index, kind, field, label) => {
+    // Null holes / non-record rows in a legacy or in-flight collection carry
+    // no catalog reference to scan — the pricing path holds them on its own
+    // guards. Scanning must never crash the whole projection on one hole.
+    if (!row || typeof row !== "object" || Array.isArray(row)) return;
     const id = row[field];
     const assigned = (typeof id === "string" && id.trim() !== "")
       || (typeof id === "number" && Number.isFinite(id));
@@ -91,7 +95,7 @@ export function foundationAssemblyCatalogIssues(project, inventory = []) {
   }
   for (const [index, wall] of (project?.walls || []).entries()) {
     check(wall, index, "wall", "materialId", "Wall");
-    if (wall.includeInternalWall) {
+    if (wall?.includeInternalWall) {
       check(wall, index, "internal_wall", "internalMaterialId", "Internal wall");
     }
   }
