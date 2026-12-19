@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { transformSync } from 'esbuild';
 import { runInNewContext } from 'node:vm';
 
-const src = readFileSync('base44/functions/customerPortalAction/entry.ts', 'utf8');
+const src = readFileSync('base44/functions/customerPortalAction/entry.ts', 'utf8').replace(/\r\n/g, '\n');
 
 // Pull the exact function out of the compiled module so the test exercises
 // the shipping logic, not a copy.
