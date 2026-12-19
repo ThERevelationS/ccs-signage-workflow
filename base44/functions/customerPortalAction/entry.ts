@@ -500,7 +500,7 @@ Deno.serve(async (req) => {
 
       const quoteDefaults = await loadAllEntityRows({ entity: base44.asServiceRole.entities.QuoteDefaults, query: { config_name: "default" }, label: "Portal shop contact" }).catch(() => []);
       const qd = (Array.isArray(quoteDefaults) ? quoteDefaults : [])[0] || {};
-      const admins = await base44.asServiceRole.entities.AuthorizedEmail.filter({ role: "admin" }).catch(() => []);
+      const admins = await base44.asServiceRole.entities.AuthorizedEmail.filter({ role: "admin" }, undefined, 100).catch(() => []);
       const recipients = Array.from(new Set([
         ...(Array.isArray(admins) ? admins : []).map((u: any) => clean(u?.email)),
         clean(qd?.company_email),

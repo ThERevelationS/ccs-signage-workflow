@@ -88,7 +88,7 @@ function underLimitedReads(src) {
   for (const { method, args, call } of findEntityReads(src)) {
     if (/creation_request_key/.test(args)) continue;
     if (/\blimit\b/.test(args)) continue; // options-object read carrying its own limit
-    if (/GlobalSettings\.filter\(\s*\{\s*key\s*:/.test(call)) continue; // unique settings-key point lookup
+    if (/GlobalSettings\.filter\(\s*\{\s*(?:setting_)?key\s*:/.test(call)) continue; // unique settings-key point lookup
     const parts = splitTopLevel(args).map((p) => p.trim());
     const hasLimit = method === 'filter' ? parts.length >= 3 && parts[2] !== '' : parts.length >= 2 && parts[1] !== '';
     if (hasLimit) continue;
@@ -205,7 +205,7 @@ const PAGED_IMPORT = /import\s*\{\s*loadAllEntityRows\s*\}\s*from\s*["']\.\.\/\.
 // ==== 7. dataIntegrityAction ==============================================
 {
   const entry = read('dataIntegrityAction');
-  assert.match(entry, /const base44 = createClientFromRequest\(request\)/, 'dataIntegrityAction must build its client');
+  assert.match(entry, /const base44 = withEntityRateLimitRetry\(createClientFromRequest\(request\)\)/, 'dataIntegrityAction must build its client');
   assert.match(entry, /async function scanEntityRows/, 'dataIntegrityAction needs a paged scan helper');
   assert.match(entry, /const SCAN_PAGE = 500;/, 'scan page size');
   assert.match(entry, /const SCAN_MAX_ROWS = 20000;/, 'scan safety cap');
@@ -218,13 +218,15 @@ const PAGED_IMPORT = /import\s*\{\s*loadAllEntityRows\s*\}\s*from\s*["']\.\.\/\.
 // ==== 8. staffDataRead ====================================================
 {
   const entry = read('staffDataRead');
-  // (a) cursor + fields pass-through
+  // (a) cursor + fields handling — the entity runtime rejects options-object
+  // reads, so cursor pagination was deliberately removed: a cursor can only
+  // arrive from a foreign caller and must be rejected explicitly, while field
+  // projection happens response-side after the denylist strip.
   assert.match(entry, /const cursor = cleanCursor\(body\?\.cursor\)/, 'readOne must extract body.cursor');
   assert.match(entry, /const fields = cleanFields\(body\?\.fields\)/, 'readOne must extract body.fields');
-  assert.match(entry, /options\.cursor = cursor/, 'cursor must reach the entity options');
-  assert.match(entry, /options\.fields = fields/, 'fields must reach the entity options');
-  assert.match(entry, /entity\.filter\(effectiveQuery, options\)/, 'filtered options-object read required');
-  assert.match(entry, /entity\.list\(options\)/, 'list options-object read required');
+  assert.match(entry, /Cursor pagination is not supported by the staff read gateway/, 'foreign cursors must be rejected explicitly');
+  assert.match(entry, /entity\.filter\(effectiveQuery, sort \|\| null, limit, skip\)/, 'filtered positional read required');
+  assert.match(entry, /entity\.list\(sort \|\| null, limit, skip\)/, 'list positional read required');
   assert.match(entry, /cursor: request\?\.cursor/, 'cache key must include cursor');
   assert.match(entry, /fields: request\?\.fields/, 'cache key must include fields');
   // (b) real count
@@ -233,7 +235,7 @@ const PAGED_IMPORT = /import\s*\{\s*loadAllEntityRows\s*\}\s*from\s*["']\.\.\/\.
   assert.match(entry, /counted = await countRows\(entity, effectiveQuery\)/, 'count responses must use the real count');
   // (c) truncation honesty on every list/filter response
   assert.match(entry, /returned: scopedRows\.length/, 'list responses must include returned');
-  assert.match(entry, /truncated: hasMore \|\| Boolean\(nextCursor\) \|\| rows\.length >= limit/, 'list responses must include truncated');
+  assert.match(entry, /truncated: rows\.length >= limit/, 'list responses must include truncated');
   assert.match(entry, /count: counted\.count, truncated: counted\.truncated/, 'count responses must flag a capped tally');
 }
 

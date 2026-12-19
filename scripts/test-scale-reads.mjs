@@ -237,7 +237,7 @@ function entityFilterCalls(src) {
   return calls;
 }
 
-const UNIQUE_KEY = /(\bid\b|creation_request_key|config_name|\bemail\b)\s*:/;
+const UNIQUE_KEY = /(\bid\b|creation_request_key|config_name|setting_key|\bemail\b)\s*:/;
 const SCOPED_KEY = /(\b[a-zA-Z]*_id\b|\bid\b|creation_request_key|config_name|\bemail\b)\s*:/;
 
 function violations(blockSrc, { cappedOk }) {
