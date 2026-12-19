@@ -21,6 +21,7 @@ const stubs = {
   "@/components/fleet/fleetInvoke": "export const invokeFleet=(...args)=>globalThis.__inflightInvoke(...args); export const isFleetCoolingDown=()=>false;",
   "@/components/auth/EmailGate": "export const getSessionToken=()=>globalThis.__inflightToken();",
   "@/api/rateLimitCooldown": "export const noteRateLimit=()=>{};",
+  "@/components/kiosk/kioskClient": "export const readKioskKey=()=>null;",
 };
 const bundle = await build({
   stdin: {

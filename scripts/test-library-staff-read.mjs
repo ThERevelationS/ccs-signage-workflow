@@ -53,6 +53,7 @@ const imports = {
     : { email: `${token}@example.test`, role: "staff" } },
   "../../shared/entityRateLimitRetry.ts": { withEntityRateLimitRetry: (sdk) => sdk, entityCallIsolateStats: () => ({ calls: 0 }) },
   "../../shared/libraryFilteredRead.ts": libraryModule.exports,
+  "../../shared/kioskAccess.ts": { resolveKioskPrincipal: async () => null },
 };
 const source = transformSync(readFileSync("base44/functions/staffDataRead/entry.ts", "utf8"), { loader: "ts", format: "cjs" }).code;
 runInNewContext(source, {
@@ -137,9 +138,14 @@ for (const entity of names) {
   assert.equal(ids(entityBatch.body.entities[entity]), "visible-0,visible-1");
   assert.equal((await invoke({ ...request, cursor: "opaque" })).status, 400);
   assert.equal((await invoke({ requests: [{ ...request, cursor: "opaque" }] })).body.results[0].status, 400);
-  const admin = await invoke({ ...request, fields: ["id"], cursor: "opaque" }, "admin");
+  // the gateway rejects cursor pagination for EVERY caller, admins included —
+  // the entity runtime rejects the options-object read it would need, so a
+  // cursor can only arrive from a foreign caller (rejected explicitly).
+  assert.equal((await invoke({ ...request, cursor: "opaque" }, "admin")).status, 400);
+  // admins bypass library visibility entirely: the hidden rows page through a
+  // plain limit/skip read with no cursor machinery.
+  const admin = await invoke({ ...request, fields: ["id"] }, "admin");
   assert.equal(ids(admin.body.items), "hidden-0,hidden-1");
-  assert.equal(admin.body.next_cursor, "next");
   assert.equal(readArgs.at(-1).size, 2);
   rows[entity] = Array.from({ length: 5000 }, (_, i) => ({ id: `row-${i}`, owner_email: "bob@example.test", product_group: "my" }));
   const cap = await invoke({ entity });

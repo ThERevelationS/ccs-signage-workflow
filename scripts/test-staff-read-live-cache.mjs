@@ -29,6 +29,7 @@ const imports = {
   "../../shared/fleetStaffSession.ts": { resolveFleetStaffUser: async () => ({ email: "staff@example.test", role: "admin" }) },
   "../../shared/entityRateLimitRetry.ts": { withEntityRateLimitRetry: (sdk) => sdk, entityCallIsolateStats: () => ({ calls: 0 }) },
   "../../shared/libraryFilteredRead.ts": { loadVisibleLibraryRows: () => { throw new Error("Unexpected library read"); } },
+  "../../shared/kioskAccess.ts": { resolveKioskPrincipal: async () => null },
 };
 const source = transformSync(readFileSync("base44/functions/staffDataRead/entry.ts", "utf8"), { loader: "ts", format: "cjs" }).code;
 runInNewContext(source, {

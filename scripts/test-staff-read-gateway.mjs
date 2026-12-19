@@ -49,7 +49,9 @@ test("staffDataRead bounds all inputs", () => {
 });
 
 test("the shim exposes only read methods and attaches the session", () => {
-  assert.match(shim, /invokeFleet\("staffDataRead"/);
+  assert.match(shim, /invokeGateway\("staffDataRead"/);
+  // the gateway helper attaches the session/device context and dispatches through invokeFleet
+  assert.match(shim, /invokeFleet\(name, kioskKey/);
   assert.match(shim, /filter: \(entity/);
   assert.match(shim, /list: \(entity/);
   assert.match(shim, /get: \(entity/);

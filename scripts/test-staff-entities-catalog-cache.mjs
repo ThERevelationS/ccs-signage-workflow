@@ -33,6 +33,7 @@ const stubs = {
   "@/components/fleet/fleetInvoke": "export const invokeFleet=(...args)=>globalThis.__catalogCacheInvoke(...args); export const isFleetCoolingDown=()=>false;",
   "@/components/auth/EmailGate": "export const getSessionToken=()=>globalThis.__catalogCacheToken();",
   "@/api/rateLimitCooldown": "export const noteRateLimit=()=>{};",
+  "@/components/kiosk/kioskClient": "export const readKioskKey=()=>null;",
 };
 const bundle = await build({
   entryPoints: ["src/components/staff/staffEntities.js"], bundle: true, format: "esm", platform: "node", write: false, logLevel: "silent",

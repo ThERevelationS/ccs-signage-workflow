@@ -14,6 +14,7 @@ globalThis.__revisionRows = [];
 globalThis.__revisionFilter = null; // test hook: (query, sort, limit, skip) => rows|throw
 globalThis.__invokeCalls = [];
 globalThis.__invokeResults = {}; // fnName -> response object, or Error to throw
+export function isRetryableFunction() { return false; }
 export const base44 = {
   entities: { EstimateRevision: {
     filter: async (...args) => globalThis.__revisionFilter
@@ -31,11 +32,22 @@ export const base44 = {
   } },
 };
 `);
+writeFileSync(resolve(here, '.tmp-staff-entities-stub.mjs'), `
+export const staffEntities = {
+  EstimateRevision: {
+    filter: async (...args) => globalThis.__revisionFilter
+      ? globalThis.__revisionFilter(...args)
+      : (globalThis.__revisionRows || []).slice(),
+    list: async () => (globalThis.__revisionRows || []).slice(),
+    get: async () => null,
+  },
+};
+`);
 const out = resolve(here, '.tmp-revision-service.mjs');
 buildSync({
   entryPoints: [resolve(here, '../src/components/estimator/estimateRevisionService.js')],
   bundle: true, format: 'esm', outfile: out, logLevel: 'silent',
-  alias: { '@/api/base44Client': stub },
+  alias: { '@/api/base44Client': stub, '@/components/staff/staffEntities': resolve(here, '.tmp-staff-entities-stub.mjs') },
 });
 const svc = await import(pathToFileURL(out).href);
 const calls = globalThis.__invokeCalls;
@@ -101,14 +113,14 @@ calls.length = 0;
 // Fresh start: ensureOpenEstimateRevision invoked with the CAS anchor + reason.
 globalThis.__revisionRows = [];
 calls.length = 0;
-results.ensureOpenEstimateRevision = { data: { revision: { id: 'r-new', revision_status: 'open', revision_number: 1 }, reused: false } };
+results.ensureOpenEstimateRevisionV2 = { data: { revision: { id: 'r-new', revision_status: 'open', revision_number: 1 }, reused: false } };
 {
   const rev = await svc.startEstimateRevision({
     estimate: { id: 'e1', updated_date: 'v9' }, reason: 'price change', sessionToken: 'tok',
   });
   assert.equal(rev.id, 'r-new');
   assert.equal(calls.length, 1);
-  assert.equal(calls[0].fn, 'ensureOpenEstimateRevision');
+  assert.equal(calls[0].fn, 'ensureOpenEstimateRevisionV2');
   assert.equal(calls[0].body.estimate_id, 'e1');
   assert.equal(calls[0].body.expected_estimate_updated_date, 'v9', 'estimate version forwarded as CAS anchor');
   assert.equal(calls[0].body.reason, 'price change');
@@ -117,15 +129,15 @@ results.ensureOpenEstimateRevision = { data: { revision: { id: 'r-new', revision
 
 // Backend error + unverifiable response propagate instead of fabricating a revision.
 calls.length = 0;
-results.ensureOpenEstimateRevision = { data: { error: 'Estimate changed in another session' } };
+results.ensureOpenEstimateRevisionV2 = { data: { error: 'Estimate changed in another session' } };
 await assert.rejects(
   svc.startEstimateRevision({ estimate: { id: 'e1' }, reason: 'x' }),
   /changed in another session/, 'backend error propagates');
-results.ensureOpenEstimateRevision = { data: {} };
+results.ensureOpenEstimateRevisionV2 = { data: {} };
 await assert.rejects(
   svc.startEstimateRevision({ estimate: { id: 'e1' }, reason: 'x' }),
   /could not be verified/, 'revision-less success still fails closed');
-delete results.ensureOpenEstimateRevision;
+delete results.ensureOpenEstimateRevisionV2;
 
 // completeEstimateRevision: missing revision -> null, missing estimate -> throw.
 assert.equal(await svc.completeEstimateRevision({ revision: null, estimate: { id: 'e1' } }), null);
@@ -164,6 +176,7 @@ await assert.rejects(
 delete results.updateEstimateRevisionAudit;
 
 rmSync(stub, { force: true });
+rmSync(resolve(here, '.tmp-staff-entities-stub.mjs'), { force: true });
 rmSync(out, { force: true });
 console.log('PASS revision service (38 cases)');
 process.exit(0);
