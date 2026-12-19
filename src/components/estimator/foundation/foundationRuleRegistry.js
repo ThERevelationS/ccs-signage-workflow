@@ -78,7 +78,7 @@ export const FOUNDATION_SOURCE_TOPIC_INDEX = Object.freeze({
   "support.placement": "placement rules (bracing, plates, coatings)",
   "support.geometry": "support height/geometry rules + held height seed",
   "method.sign_wind": "held sign-wind method seed — no encoded formula; design_basis.sign_wind carries the operator basis",
-  "method.footing": "held footing-bearing method seed (bearing/overturn/sliding/uplift) — design_basis.bearing carries the basis",
+  "method.footing_bearing": "held footing-bearing method seed (bearing/overturn/sliding/uplift) — design_basis.bearing carries the basis",
   "method.shaft": "held drilled-shaft/embedment method seed — design_basis.shaft carries the basis",
   "method.pillar_bar": "held pillar-bar method seed — design_basis.pillar_bar carries the basis",
   "method.base_plate": "held base-plate method seed — design_basis.base_plate carries the basis",
@@ -1573,7 +1573,7 @@ export const FOUNDATION_RULE_SEEDS = deepFreeze([
   },
   {
     rule_id: "METHOD-FOOTING-BEARING-HELD",
-    domain: "method.footing",
+    domain: "method.footing_bearing",
     statement: "Spread-footing bearing/overturning/sliding/uplift basis is held pending a real cited footing method; no invented 'adequate' flag is encoded.",
     params: null, units: null, logic: null,
     source_ref: null, corroborating_register_ids: [],
