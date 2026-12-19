@@ -198,6 +198,9 @@ export function foundationSceneDiagnostics(scene) {
 
   // -- poles: mount target exists? inside an item but unmounted? --------
   poles.forEach((pole, i) => {
+    // Fail soft on malformed rows like the items/walls collections do — a
+    // null row in a corrupted scene must never blank the whole scan.
+    if (!pole || typeof pole !== "object") return;
     const poleId = sceneNodeId.pole(layoutItemKey(pole, i));
     const parent = reparentParentOf(scene, "pole", pole);
     if (parent?.kind === "dangling") {
@@ -475,6 +478,7 @@ export function foundationSceneDiagnostics(scene) {
   // id. On one pole, any two objects whose mount-height-to-top spans
   // overlap collide physically.
   poles.forEach((pole, i) => {
+    if (!pole || typeof pole !== "object") return;
     const poleId = pole?.component_id;
     const occupants = [];
     (pole.signs || []).forEach((s, si) => {
