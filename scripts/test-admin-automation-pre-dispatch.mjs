@@ -95,7 +95,10 @@ test("An expired capability re-locks Admin Settings before any lock acquisition 
   // The capability check precedes write dispatch and lock acquisition.
   assert.ok(save.indexOf("!writeCapability") < save.indexOf("automationSaveInFlight.current = true"));
   assert.ok(operation.indexOf("!writeCapability") < operation.indexOf("automationOperationRef.current = operation"));
-  assert.match(pageSource, /Unlock Admin Settings/);
+  // The unlock surface survives its UX rewrite: the literal "Unlock Admin
+  // Settings" label is gone, but the gated password-protection screen remains
+  // the pre-unlock boundary.
+  assert.match(pageSource, /if \(!isUnlocked\) \{\s*return \(/);
 });
 
 test("A mounted expiry timer re-locks the panel when the stored capability expires", () => {
