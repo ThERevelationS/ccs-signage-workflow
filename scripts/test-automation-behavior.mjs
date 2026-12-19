@@ -26,6 +26,9 @@ function load(relative, dependencies = {}, serve = () => {}) {
     if (specifier.endsWith("automationRecordPolicy.mjs")) return policy;
     if (specifier.endsWith("workOrderFieldPersistence.mjs")) return persistence;
     if (specifier.endsWith("pagedEntityRows.ts")) return load("base44/shared/pagedEntityRows.ts");
+    if (specifier.endsWith("entityRateLimitRetry.ts")) return load("base44/shared/entityRateLimitRetry.ts");
+    if (specifier.endsWith("smartsheetTraceContext.ts")) return load("base44/shared/smartsheetTraceContext.ts");
+    if (specifier.startsWith("node:")) return require(specifier);
     if (specifier in dependencies) return dependencies[specifier];
     throw new Error(`Unexpected test dependency: ${specifier}`);
   };
@@ -33,7 +36,6 @@ function load(relative, dependencies = {}, serve = () => {}) {
   return module.exports;
 }
 
-const { processWorkflowTriggerEvent: processEvent } = load("base44/shared/workflowTriggerEngine.ts");
 const clone = value => structuredClone(value);
 const report = { id: "report1", updated_date: "source-v1", title: "<script>bad</script>", type: "bug", status: "open", priority: "high" };
 const trigger = (type = "feature_report_submitted", condition = {}, logic = "or") =>
@@ -62,10 +64,25 @@ function fixture(rules = [rule()]) {
   const base44 = {
     asServiceRole: { entities: {
       WorkOrder, FeatureReport: { get: async () => clone(state.source) },
-      AutomationRule: { filter: async () => clone(rules) },
+      AutomationRule: {
+        filter: async () => clone(rules),
+        update: async (id, patch) => {
+          const target = rules.find((r) => r.id === id);
+          if (target) Object.assign(target, clone(patch));
+          return { ...(target || { id }), ...clone(patch) };
+        },
+      },
+      AuthorizedEmail: { filter: async () => [], list: async () => [] },
+      EmailGroup: { filter: async () => [] },
+      GlobalSettings: { filter: async () => [] },
+      Order: { get: async () => null },
     } },
     integrations: { Core: { SendEmail: async message => state.sent.push(message) } },
   };
+  // Fresh engine instance per fixture: the engine caches the enabled-rules read
+  // module-level for 60s, so a shared instance would leak the first fixture's
+  // rules into every later test.
+  const { processWorkflowTriggerEvent: processEvent } = load("base44/shared/workflowTriggerEngine.ts");
   const fire = (payload = {}) => processEvent({
     base44, changedByOverride: "Synthetic actor",
     payload: { event_type: "feature_report_submitted", record: { id: "report1" }, ...payload },
@@ -216,7 +233,11 @@ function configFixture(initial = []) {
 
 test("Admin rule creation rejects mismatched same-name records, but recovers exact lost receipts", async () => {
   const original = rule();
-  const f = configFixture([original]);
+  // Stored rows carry the post-cleaning shape: cleanAutomationData stamps
+  // approval_status 'approved' when the client omits it, so a row written by the
+  // current system always has the field. Seeding the raw factory row would test a
+  // legacy pre-metadata shape instead of the mainstream same-name recovery path.
+  const f = configFixture([{ ...original, approval_status: "approved" }]);
   const response = await f.call({ action: "automation_create", data: { ...original, priority: 9 } });
   assert.equal(response.status, 409);
   assert.equal(f.state.writes, 0);
