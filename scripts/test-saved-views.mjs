@@ -21,12 +21,17 @@ const DEFAULTS = {
   status: 'all', substatus: '', designer: 'all', responsibility: 'all',
   assignedTo: 'all', category: 'all', moduleKey: 'all', duePreset: 'all',
   search: '', pageSize: 50, includeFulfilled: false,
+  machine: 'all', part: 'all', salesperson: 'all', enteredBy: 'all', sort: 'default',
 };
 
-// Serialize emits every key in the fixed order, with defaults filled in.
+// Serialize emits the canonical keys in fixed order as a strict prefix, then
+// pass-through keys (sort rides the DEFAULT_QUEUE_FILTERS spread and is NOT a
+// canonical key — the documented unknown-key policy emits it after, sorted).
 {
   const s = serializeViewFilters({ status: 'in_design', designer: 'ann' });
-  assert.deepEqual(Object.keys(s), SAVED_VIEW_FILTER_KEYS);
+  const keys = Object.keys(s);
+  assert.deepEqual(keys.slice(0, SAVED_VIEW_FILTER_KEYS.length), SAVED_VIEW_FILTER_KEYS);
+  assert.deepEqual(keys.slice(SAVED_VIEW_FILTER_KEYS.length), ['sort'], 'pass-through keys follow, sorted');
   assert.deepEqual(s, { ...DEFAULTS, status: 'in_design', designer: 'ann' });
   // Key order is stable regardless of caller object ordering.
   const a = serializeViewFilters({ designer: 'ann', status: 'in_design' });
@@ -37,7 +42,10 @@ const DEFAULTS = {
   assert.equal(serializeViewFilters({ pageSize: 30 }).pageSize, 30);
 }
 
-// Deserialize → filter state: unknown keys dropped, missing keys defaulted.
+// Deserialize → filter state: missing keys defaulted, unknown keys PASS THROUGH
+// verbatim (documented forward-compat policy — a view written by a newer build
+// survives a load/save cycle here without losing newer keys; generic non-queue
+// pages store arbitrary state shapes in the same record type).
 {
   const f = deserializeViewFilters({
     status: 'in_production', search: 'channel', pageSize: 100,
@@ -46,9 +54,10 @@ const DEFAULTS = {
   assert.deepEqual(f, {
     ...DEFAULTS,
     status: 'in_production', search: 'channel', pageSize: 100, includeFulfilled: true,
+    bogus: 'x', future_field: { nested: 1 },
   });
-  assert.equal('bogus' in f, false);
-  assert.equal('future_field' in f, false);
+  assert.equal(f.bogus, 'x');
+  assert.deepEqual(f.future_field, { nested: 1 });
   // Non-object payloads and bad types degrade to defaults.
   assert.deepEqual(deserializeViewFilters(null), DEFAULTS);
   assert.deepEqual(deserializeViewFilters('junk'), DEFAULTS);
@@ -63,7 +72,8 @@ const DEFAULTS = {
     moduleKey: 'cl-1', duePreset: 'past_due', search: 'acme',
     pageSize: 100, includeFulfilled: true,
   };
-  assert.deepEqual(deserializeViewFilters(serializeViewFilters(filters)), filters);
+  // roundtrip is normalization, not identity: missing keys arrive at their defaults
+  assert.deepEqual(deserializeViewFilters(serializeViewFilters(filters)), { ...DEFAULTS, ...filters });
   assert.deepEqual(deserializeViewFilters(serializeViewFilters(DEFAULTS)), DEFAULTS);
   // Re-serializing a deserialized payload is idempotent (stable stored form).
   assert.equal(

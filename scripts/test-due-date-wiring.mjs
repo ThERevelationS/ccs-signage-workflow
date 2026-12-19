@@ -29,7 +29,7 @@ assert.match(convSrc, /export function recalculateProductDueDateOnProofApproval\
 // Extract the wrapper body (function start → next top-level statement) and
 // confirm the naive date math is gone from it.
 const bodyMatch = convSrc.match(
-  /export function recalculateProductDueDateOnProofApproval[\s\S]*?\n}\n/
+  /export function recalculateProductDueDateOnProofApproval[\s\S]*?\n\}\r?\n/
 );
 assert.ok(bodyMatch, 'wrapper function located');
 const wrapperBody = bodyMatch[0];

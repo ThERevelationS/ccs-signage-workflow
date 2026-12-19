@@ -109,7 +109,7 @@ assert.match(feed, /dedupeById/, 'server/computed rows must dedupe by id');
 assert.match(feed, /buildAttentionCategories/, 'feed must render the shared category model');
 assert.match(feed, /dismissFeedItems/, 'feed-item overlays must persist via notificationAction');
 assert.match(bell, /NotificationCenter/, 'bell must open the notification center');
-assert.match(bell, /usePolling\(load, 60000/, 'bell must poll every 60s');
+assert.match(bell, /usePolling\(pollAsLeader, 60000/, 'bell must poll every 60s (tab-leader claim, paused when hidden)');
 assert.ok(categories.includes('/EstimatorCustomers?customer='), 'portal messages must deep-link the portal surface (#338)');
 assert.ok(categories.includes('sync_pending_estimates'), 'sync-pending section must render (#343)');
 

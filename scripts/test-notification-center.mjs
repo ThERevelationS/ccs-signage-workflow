@@ -190,7 +190,7 @@ for (const action of [
 assert.match(entry, /authenticateSignShopSession/, 'entry must session-authenticate');
 assert.match(entry, /asServiceRole\.entities\.Notification/, 'entry must use service-role Notification');
 assert.match(entry, /dedupe_key/, 'entry must persist dedupe_key');
-assert.match(entry, /last_evaluated_at/, 'entry must throttle evaluate_triggers');
+assert.match(entry, /EVAL_THROTTLE_MS/, 'entry must throttle evaluate_triggers (in-isolate gate + scan cache)');
 assert.ok(!/functions\.invoke\(\s*["']send/.test(entry), 'entry must never invoke an email sender — in-app only');
 
 for (const entity of ['Notification', 'NotificationPreference']) {
@@ -221,7 +221,7 @@ for (const f of [
 }
 
 const bell = readFileSync('src/components/workflow/AttentionBell.jsx', 'utf8');
-assert.match(bell, /usePolling\(load, 60000/, 'bell polls every 60s (#330)');
+assert.match(bell, /usePolling\(pollAsLeader, 60000/, 'bell polls every 60s (#330 — tab-leader claim, paused when hidden)');
 assert.match(bell, /NotificationCenter/, 'bell opens the notification center (#326)');
 assert.match(bell, /playNotificationBeep/, 'bell sounds on new notifications (#339)');
 assert.match(bell, /quote_approved/, 'bell toasts quote approvals (#336)');
