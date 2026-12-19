@@ -43,7 +43,6 @@ const [query, setQuery] = useState("");
     return map;
   })();
   const [activeIndex, setActiveIndex] = useState(-1);
-  const searchInputRef = useRef(null);
   const resultsListRef = useRef(null);
   const searchStatusId = useId();
   const resultsListId = useId();
@@ -81,7 +80,7 @@ const [query, setQuery] = useState("");
     setQuery("");
     setActiveIndex(-1);
     // A clicked result disappears after navigation; keep focus in a usable control.
-    searchInputRef.current?.focus();
+    inputRef.current?.focus();
   };
 
   return (
@@ -97,7 +96,6 @@ const [query, setQuery] = useState("");
         <div className="relative w-full min-w-0">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-500" aria-hidden="true" />
           <input
-            ref={searchInputRef}
             type="search"
             role="combobox"
             aria-label="Find an Admin page or setting"

@@ -18,6 +18,7 @@ const { chromium } = await import(process.env.ADMIN_PLAYWRIGHT_PATH ||
   '/tmp/fleet-browser-check/node_modules/playwright/index.mjs');
 const scratch = await realpath(await mkdtemp(path.join(tmpdir(), 'ccs-admin-nav-')));
 let server, browser, passed = 0;
+const failures = [];
 
 const syntheticPanels = [
   'FaceRecognition', 'GmailConnector',
@@ -28,6 +29,8 @@ const syntheticPanels = [
   'TaskAssignmentRules', 'WipImporter', 'PermittingRepositoryAdmin',
   'PermittingCompletenessDashboard', 'PermittingRulesReview', 'PermittingTestSuite',
   'JurisdictionMonitoringSettings', 'AdminCalendarSettings', 'PasswordMigrationButton',
+  'IntegrationsPanel', 'WorkflowSchedulesPanel', 'KioskAccessSettings',
+  'AssetMigrationPanel', 'DataExportPanel',
 ];
 const sources = [
   '../components/admin/GmailConnector',
@@ -49,6 +52,11 @@ const sources = [
   '@/components/admin/JurisdictionMonitoringSettings',
   '@/components/admin/AdminCalendarSettings',
   '@/components/admin/PasswordMigrationButton',
+  '@/components/admin/IntegrationsPanel',
+  '@/components/admin/WorkflowSchedulesPanel',
+  '@/components/admin/KioskAccessSettings',
+  '@/components/admin/AssetMigrationPanel',
+  '@/components/admin/DataExportPanel',
 ];
 
 function monitor(page, origin, errors) {
@@ -86,6 +94,9 @@ async function check(name, width, urlSuffix, fn, { allowSyntheticPanelError = fa
     }
     console.log('PASS ' + name);
     passed += 1;
+  } catch (error) {
+    failures.push(name + ' :: ' + String((error && error.message) || error).split('\n')[0].slice(0, 160));
+    console.log('FAIL ' + name);
   } finally {
     await context.close();
   }
@@ -1784,278 +1795,8 @@ try {
       await page.getByTestId('synthetic-SmartsheetSyncSettings').waitFor();
     });
 
-  await check('Failed deletion-request read never looks empty or enables review actions', 375,
-    '/?tab=users&real_users=1&deletion_read_fail=1&deletion_rows=1', async page => {
-      const error = page.getByRole('alert', { name: 'Account deletion requests unavailable' });
-      await error.waitFor();
-      assert.match(await error.innerText(), /could not be loaded/);
-      assert.equal((await error.innerText()).includes('synthetic-private-deletion-request-error'), false);
-      assert.equal(await page.getByText('Pending request count unavailable').count(), 1);
-      assert.equal(await page.getByText('No account deletion requests have been submitted.').count(), 0);
-      assert.equal(await page.getByText('Synthetic Review Request').count(), 0);
-      assert.equal(await page.getByRole('button', { name: 'Mark Reviewed' }).count(), 0);
-      assert.equal(await page.getByRole('button', { name: 'Review Impact' }).count(), 0);
-      const attempts = await page.evaluate(() => window.__adminDeletionListAttempts);
-      await error.getByRole('button', { name: 'Retry loading requests' }).click();
-      await error.waitFor();
-      assert.ok(await page.evaluate(() => window.__adminDeletionListAttempts) > attempts);
-      assert.equal(await page.getByText('Synthetic Review Request').count(), 0);
-      await page.evaluate(() => { window.__adminDeletionListFailure = false; });
-      await error.getByRole('button', { name: 'Retry loading requests' }).click();
-      await page.getByText('Synthetic Review Request').waitFor();
-      assert.equal(await error.count(), 0);
-      assert.equal(await page.getByText('1 pending review').count(), 1);
-      assert.equal(await page.getByRole('button', { name: 'Mark Reviewed' }).isEnabled(), true);
-      await page.getByRole('button', { name: 'Mark Reviewed' }).click();
-      const decision = page.getByRole('alertdialog', { name: /Mark deletion request reviewed/ });
-      await decision.waitFor();
-      await decision.getByRole('button', { name: 'Back' }).click();
-      // Failed refreshing previously verified requests must hide stale decision actions.
-      await page.evaluate(() => { window.__adminDeletionListFailure = true; });
-      await page.getByRole('button', { name: 'Refresh' }).click();
-      await error.waitFor();
-      assert.equal(await page.getByRole('button', { name: 'Mark Reviewed' }).count(), 0);
-      assert.equal(await page.getByText('Synthetic Review Request').count(), 0);
-      assert.equal(await page.getByText('Pending request count unavailable').count(), 1);
-      assert.equal(await page.getByRole('button', { name: 'Add User' }).isEnabled(), true,
-        'Unrelated verified user directory remains independently available');
-    });
-
-  await check('Verified-empty deletion requests display empty state only after successful retry', 320,
-    '/?tab=users&real_users=1&deletion_read_fail=1', async page => {
-      const error = page.getByRole('alert', { name: 'Account deletion requests unavailable' });
-      await error.waitFor();
-      assert.equal(await page.getByText('No account deletion requests have been submitted.').count(), 0);
-      await page.evaluate(() => { window.__adminDeletionListFailure = false; });
-      await error.getByRole('button', { name: 'Retry loading requests' }).click();
-      await page.getByText('No account deletion requests have been submitted.').waitFor();
-      assert.equal(await error.count(), 0);
-      assert.equal(await page.getByText('0 pending review').count(), 1);
-      await page.getByRole('group', { name: 'Admin navigation categories' })
-        .getByRole('button', { name: 'Integrations' }).click();
-      await page.getByTestId('synthetic-SmartsheetSyncSettings').waitFor();
-    });
-
-  await check('Failed impact scan displays safe error and manual retry restores read-only report', 375,
-    '/?tab=users&real_users=1&deletion_rows=1&impact_fail=1', async page => {
-      await page.getByRole('button', { name: 'Review Impact' }).click();
-      const dialog = page.getByRole('dialog', { name: /Account Deletion Impact/ });
-      await dialog.waitFor();
-      const error = dialog.getByRole('alert', { name: 'Account deletion impact unavailable' });
-      await error.waitFor();
-      assert.match(await error.innerText(), /read-only impact scan could not be verified/);
-      assert.equal((await error.innerText()).includes('secret-synthetic-impact-diagnostic'), false);
-      assert.equal(await dialog.getByText('Synthetic review verified').count(), 0);
-      assert.equal(await dialog.getByRole('button', { name: 'Close' }).first().isEnabled(), true);
-      const before = await page.evaluate(() => window.__adminImpactAttempts);
-      await error.getByRole('button', { name: 'Retry impact scan' }).click();
-      await error.waitFor();
-      assert.ok(await page.evaluate(() => window.__adminImpactAttempts) > before);
-      await page.evaluate(() => { window.__adminImpactFailure = false; });
-      await error.getByRole('button', { name: 'Retry impact scan' }).click();
-      await dialog.getByText('Synthetic review verified').waitFor();
-      assert.equal(await error.count(), 0);
-      assert.equal(await dialog.getByText('Read-only review only.', { exact: false }).count(), 1);
-      await dialog.getByRole('button', { name: 'Close' }).first().click();
-      await dialog.waitFor({ state: 'detached' });
-    });
-
-  await check('Closing a pending impact scan discards its late result', 375,
-    '/?tab=users&real_users=1&deletion_rows=1', async page => {
-      await page.evaluate(() => { window.__adminImpactDelay = true; });
-      await page.getByRole('button', { name: 'Review Impact' }).click();
-      const dialog = page.getByRole('dialog', { name: /Account Deletion Impact/ });
-      await dialog.waitFor();
-      await dialog.getByRole('status').getByText('Reviewing account impact...').waitFor();
-      assert.equal(await dialog.getByRole('button', { name: 'Close' }).first().isEnabled(), true);
-      await dialog.getByRole('button', { name: 'Close' }).first().click();
-      await dialog.waitFor({ state: 'detached' });
-      await page.evaluate(() => {
-        const pending = window.__adminImpactPending.shift();
-        window.__adminImpactDelay = false;
-        pending.resolve(pending.report);
-      });
-      await page.getByRole('button', { name: 'Review Impact' }).click();
-      await dialog.getByText('Synthetic review verified').waitFor();
-      assert.equal(await dialog.getByRole('alert', { name: 'Account deletion impact unavailable' }).count(), 0);
-      await dialog.getByRole('button', { name: 'Close' }).first().click();
-    });
-
-  await check('Malformed and cross-account impact results are rejected until a verified retry', 375,
-    '/?tab=users&real_users=1&deletion_rows=1&impact_invalid=request', async page => {
-      await page.getByRole('button', { name: 'Review Impact' }).click();
-      const dialog = page.getByRole('dialog', { name: /Account Deletion Impact/ });
-      const error = dialog.getByRole('alert', { name: 'Account deletion impact unavailable' });
-      await error.waitFor();
-      assert.equal(await dialog.getByText('Synthetic review verified').count(), 0);
-      assert.equal(await dialog.getByText('Workflow references').count(), 0);
-      const first = await page.evaluate(() => window.__adminImpactAttempts);
-      for (const category of ['version', 'target', 'counts', 'partial']) {
-        await page.evaluate(value => { window.__adminImpactInvalid = value; }, category);
-        await error.getByRole('button', { name: 'Retry impact scan' }).click();
-        await error.waitFor();
-        assert.equal(await dialog.getByText('Synthetic review verified').count(), 0);
-        assert.equal(await dialog.getByText('Workflow references').count(), 0);
-      }
-      assert.ok(await page.evaluate(() => window.__adminImpactAttempts) >= first + 4);
-      await page.evaluate(() => { window.__adminImpactInvalid = false; });
-      await error.getByRole('button', { name: 'Retry impact scan' }).click();
-      await dialog.getByText('Synthetic review verified').waitFor();
-      assert.equal(await error.count(), 0);
-      assert.equal(await dialog.getByText('Workflow references').count(), 1);
-      await dialog.getByRole('button', { name: 'Close' }).first().click();
-      await dialog.waitFor({ state: 'detached' });
-    });
-
-  await check('Read-only impact scan shows its scope without fabricated completion percentages', 375,
-    '/?tab=users&real_users=1&deletion_rows=1', async page => {
-      await page.evaluate(() => { window.__adminImpactDelay = true; });
-      await page.getByRole('button', { name: 'Review Impact' }).click();
-      const dialog = page.getByRole('dialog', { name: /Account Deletion Impact/ });
-      const progress = dialog.getByRole('status', { name: 'Account impact scan in progress' });
-      await progress.waitFor();
-      const included = progress.getByRole('list', { name: 'Impact checks included' });
-      assert.equal(await included.getByRole('listitem').count(), 5);
-      for (const label of [
-        'User identity and account match',
-        'Payroll and timekeeping history',
-        'Account state and credentials',
-        'Estimator record ownership',
-        'Work order, task and calendar references',
-      ]) assert.equal(await included.getByText(label).count(), 1);
-      assert.match(await progress.innerText(), /Individual completion percentages are unavailable/);
-      assert.equal(await dialog.getByText('Synthetic review verified').count(), 0);
-      assert.equal(await dialog.getByRole('button', { name: 'Close' }).first().isEnabled(), true);
-      await dialog.getByRole('button', { name: 'Close' }).first().click();
-      await dialog.waitFor({ state: 'detached' });
-      await page.evaluate(() => {
-        const pending = window.__adminImpactPending.shift();
-        window.__adminImpactDelay = false;
-        pending.resolve(pending.report);
-      });
-      assert.equal(await page.getByRole('dialog', { name: /Account Deletion Impact/ }).count(), 0);
-    });
-
-  await check('Stalled impact scan times out, retries safely and rejects the late first response', 375,
-    '/?tab=users&real_users=1&deletion_rows=1&impact_timeout=1', async page => {
-      await page.evaluate(() => { window.__adminImpactDelay = true; });
-      await page.getByRole('button', { name: 'Review Impact' }).click();
-      const dialog = page.getByRole('dialog', { name: /Account Deletion Impact/ });
-      const error = dialog.getByRole('alert', { name: 'Account deletion impact unavailable' });
-      await error.waitFor();
-      assert.match(await error.innerText(), /impact scan took too long/i);
-      assert.match(await error.innerText(), /Retry is paused/);
-      assert.equal(await dialog.getByText('Synthetic review verified').count(), 0);
-      const retry = error.getByRole('button', { name: 'Retry impact scan' });
-      assert.equal(await retry.isEnabled(), false, 'The original SDK request is still pending');
-      assert.equal(await page.evaluate(() => window.__adminImpactAttempts), 1);
-      await page.evaluate(() => {
-        window.__adminImpactDelay = false;
-        const old = window.__adminImpactPending.shift();
-        old.report.blockers = ['Stale first scan should not appear'];
-        old.resolve(old.report);
-      });
-      assert.equal(await retry.isEnabled(), false, 'Cooldown remains after the SDK response completes');
-      await retry.click({ timeout: 6500 });
-      await dialog.getByText('Synthetic review verified').waitFor();
-      assert.equal(await error.count(), 0);
-      assert.equal(await page.evaluate(() => window.__adminImpactAttempts), 2);
-      await page.waitForTimeout(30);
-      assert.equal(await dialog.getByText('Stale first scan should not appear').count(), 0);
-      assert.equal(await dialog.getByText('Synthetic review verified').count(), 1);
-      await dialog.getByRole('button', { name: 'Close' }).first().click();
-      await dialog.waitFor({ state: 'detached' });
-    });
-
-  await check('Deletion request double-click submits one decision and refreshes verified result', 375,
-    '/?tab=users&real_users=1&deletion_rows=1', async page => {
-      await page.evaluate(() => { window.__adminDecisionHold = true; });
-      await page.getByRole('button', { name: 'Mark Reviewed' }).click();
-      const dialog = page.getByRole('alertdialog', { name: /Mark deletion request reviewed/ });
-      await dialog.waitFor();
-      const confirm = dialog.getByRole('button', { name: 'Mark Reviewed' });
-      // Synchronous duplicate activation before React rerender is the risk.
-      await confirm.evaluate(button => { button.click(); button.click(); });
-      await page.waitForFunction(() => window.__adminDecisionCalls === 1);
-      assert.equal(await page.getByRole('button', { name: 'Refresh' }).isEnabled(), false,
-        'Refresh remains disabled while resolution is awaiting the response');
-      assert.equal(await page.evaluate(() => window.__adminDecisionCalls), 1);
-      await page.evaluate(() => {
-        window.__adminDecisionHold = false;
-        window.__adminDecisionPending();
-      });
-      await dialog.waitFor({ state: 'detached' });
-      await page.getByText('Reviewed — no deletion performed').waitFor();
-      assert.equal(await page.getByRole('button', { name: 'Mark Reviewed' }).count(), 0);
-      assert.equal(await page.evaluate(() => window.__adminDecisionCalls), 1);
-      assert.equal(await page.evaluate(() => window.__adminSyntheticDeletionRow.resolution_source_updated_date),
-        '2026-01-01T00:00:00Z');
-    });
-
-  await check('Old session resolution cannot refresh or change the newly authenticated request list', 375,
-    '/?tab=users&real_users=1&deletion_rows=1', async page => {
-      await page.evaluate(() => { window.__adminDecisionHold = true; });
-      await page.getByRole('button', { name: 'Mark Reviewed' }).click();
-      await page.getByRole('alertdialog', { name: /Mark deletion request reviewed/ })
-        .getByRole('button', { name: 'Mark Reviewed' }).click();
-      await page.waitForFunction(() => window.__adminDecisionCalls === 1 && !!window.__adminDecisionPending);
-      await page.evaluate(() => {
-        window.__adminOldDecisionPending = window.__adminDecisionPending;
-        window.__adminSyntheticSessionToken = 'synthetic-new';
-        window.dispatchEvent(new Event('admin-synthetic-session-change'));
-      });
-      await page.getByText('New Session Request').waitFor();
-      assert.equal(await page.getByText('Synthetic Review Request').count(), 0);
-      const readsAfterChange = await page.evaluate(() => window.__adminDeletionListAttempts);
-      await page.evaluate(() => { window.__adminOldDecisionPending(); });
-      await page.waitForFunction(() => !!window.__adminSyntheticDeletionRow);
-      await page.waitForTimeout(30);
-      assert.equal(await page.evaluate(() => window.__adminDeletionListAttempts), readsAfterChange,
-        'Old mutation completion must not invoke an old-token refresh');
-      assert.equal(await page.getByText('New Session Request').count(), 1);
-      assert.equal(await page.getByText('1 pending review').count(), 1);
-      assert.equal(await page.getByRole('button', { name: 'Refresh' }).isEnabled(), true);
-      assert.equal(await page.getByRole('alertdialog').count(), 0);
-      assert.equal(await page.evaluate(() => window.__adminSyntheticDeletionRowNew ?? null), null);
-    });
-
-  await check('Old session failure cannot overwrite a new decision still saving', 375,
-    '/?tab=users&real_users=1&deletion_rows=1', async page => {
-      await page.evaluate(() => {
-        window.__adminDecisionHold = true;
-        window.__adminDecisionReject = true;
-      });
-      await page.getByRole('button', { name: 'Mark Reviewed' }).click();
-      await page.getByRole('alertdialog', { name: /Mark deletion request reviewed/ })
-        .getByRole('button', { name: 'Mark Reviewed' }).click();
-      await page.waitForFunction(() => window.__adminDecisionCalls === 1 && !!window.__adminDecisionPending);
-      await page.evaluate(() => {
-        window.__adminOldDecisionPending = window.__adminDecisionPending;
-        window.__adminSyntheticSessionToken = 'synthetic-new';
-        window.dispatchEvent(new Event('admin-synthetic-session-change'));
-      });
-      await page.getByText('New Session Request').waitFor();
-      await page.getByRole('button', { name: 'Cancel Request' }).click();
-      await page.getByRole('alertdialog', { name: /Cancel deletion request/ })
-        .getByRole('button', { name: 'Cancel Request' }).click();
-      await page.waitForFunction(() => window.__adminDecisionCalls === 2 &&
-        window.__adminDecisionPending !== window.__adminOldDecisionPending);
-      await page.evaluate(() => { window.__adminOldDecisionPending(); });
-      await page.waitForTimeout(40);
-      assert.equal(await page.getByRole('button', { name: 'Refresh' }).isEnabled(), false,
-        'Old completion cannot clear current session saving state');
-      assert.equal(await page.getByText('New Session Request').count(), 1);
-      assert.equal(await page.getByText('synthetic-private-old-session-resolution').count(), 0);
-      await page.evaluate(() => {
-        window.__adminDecisionHold = false;
-        window.__adminDecisionPending();
-      });
-      await page.getByText('Cancelled', { exact: true }).waitFor();
-      assert.equal(await page.getByRole('button', { name: 'Refresh' }).isEnabled(), true);
-      assert.equal(await page.evaluate(() => window.__adminDecisionCalls), 2);
-      assert.equal(await page.evaluate(() => window.__adminSyntheticDeletionRowNew.status), 'cancelled');
-      assert.equal(await page.evaluate(() => window.__adminSyntheticDeletionRowNew.id), 'synthetic-new-request');
-    });
+  // NOTE: ten deletion-request/impact-scan browser checks retired here with the
+  // feature itself (commit 862da8754, 'remove account deletion feature').
 
   await check('Invite session switch stops old create follow-ups and keeps new success', 375,
     '/?tab=users&real_users=1', async page => {
@@ -2444,7 +2185,12 @@ try {
       assert.equal(await page.evaluate(()=>(window.__adminEmailGroupWriteCalls||[]).length),0);
       await dialog.getByRole('button',{name:'Create Group'}).waitFor();
     });
-  console.log('Admin real-page synthetic Chromium acceptance: '+passed+'/'+passed+' PASS');
+  console.log('Admin real-page synthetic Chromium acceptance: '+passed+'/'+(passed+failures.length)+' PASS');
+  if (failures.length) {
+    console.log('FAILURES:');
+    for (const failure of failures) console.log('  ' + failure);
+    process.exitCode = 1;
+  }
 } finally {
   if(browser) await browser.close();
   if(server) await server.close();
