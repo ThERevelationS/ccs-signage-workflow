@@ -186,10 +186,22 @@ async function completeEstimateCopy(base44: any, { record, sourceId, isSplit, in
         throw Object.assign(new Error('The copied permit project has an unexpected owner.'), { statusCode: 409 });
       }
       if (clean(prior.estimate_id) !== newEstId && service.updateMany) {
-        await service.updateMany(
+        const claim = await service.updateMany(
           { id: clean(prior.id), updated_date: clean(prior.updated_date) },
           { $set: { estimate_id: newEstId } },
         ).catch(() => null);
+        if (!claim || claim.updated !== 1) {
+          // Same-value/concurrent-claim retries may report 0 — verify content
+          // before declaring failure, exactly like the estimate attach below.
+          // A parallel retry of this same copy claims the orphan with the same
+          // estimate_id; anything else means the copy would build on a project
+          // whose ownership write never landed, so fail retryably instead of
+          // swallowing the write.
+          const live = await service.get(clean(prior.id)).catch(() => null);
+          if (clean(live?.estimate_id) !== newEstId) {
+            throw Object.assign(new Error('A copied module project could not be claimed. Retry the copy to resume it.'), { statusCode: 409 });
+          }
+        }
       }
       return { id: clean(prior.id) };
     }
