@@ -480,6 +480,29 @@ function polePricing(pole, inventory = [], index = 0, settings = {}) {
   // codes and messages as the pre-consolidation checks.
   const geometry = foundationPoleGeometry(pole, inv);
   for (const problem of geometry.problems) add(problem.field, problem.code, problem.message);
+  // O-066 -- sign money validation belongs to the pricing check so a malformed
+  // sign holds the whole pole through the standard path. Previously the null
+  // sign total collapsed to 0 inside total_cost with no issue anywhere and no
+  // consumer reading the null marker — exactly the silent drop O-066 forbids.
+  // A display_only linked sign carries no charges at all and skips validation.
+  const checkSignRows = Array.isArray(pole?.signs) ? pole.signs : [];
+  checkSignRows.forEach((row, si) => {
+    if (row?.display_only === true) return;
+    const unit = Number(row?.unit_cost);
+    if (!(Number.isFinite(unit) && unit >= 0)) {
+      add("signs", "pole_sign_cost_invalid",
+        `sign ${si + 1} must carry a finite nonnegative unit cost before repricing`);
+      return;
+    }
+    for (const [field, value] of [["hardware_cost", row?.hardware_cost], ["labor_cost", row?.labor_cost], ["paint_cost", row?.paint_cost], ["waste_cost", row?.waste_cost]]) {
+      if (value == null || value === "") continue;
+      if (!(Number.isFinite(Number(value)) && Number(value) >= 0)) {
+        add("signs", "pole_sign_cost_invalid",
+          `sign ${si + 1} ${field.replace(/_/g, " ")} must be a finite nonnegative number before repricing`);
+        return;
+      }
+    }
+  });
   const painting = pole?.include_pole_painting === true;
   let rate = null;
   let stockLengthInches = null;

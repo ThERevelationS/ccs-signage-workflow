@@ -130,16 +130,21 @@ export function calcWallCaps(wallCaps = [], inventory = [], options = {}) {
     if (issues.length !== firstIssue) return held(cap);
     // O-055 (CMP-D12) -- optional authored installation-supplies + cut-labor
     // cost lines on the cap. Absent = $0 (a cap may have no extras); any
-    // authored value must be finite nonnegative or the whole cap's cost holds.
+    // authored value must be finite nonnegative or the whole cap's cost holds —
+    // with the diagnostic naming the field, never a silent freeze.
     let extras = 0;
-    let extrasInvalid = false;
-    for (const p of [cap?.supplies_cost, cap?.cut_labor_cost]) {
+    let extrasInvalidField = null;
+    for (const [field, p] of [["supplies_cost", cap?.supplies_cost], ["cut_labor_cost", cap?.cut_labor_cost]]) {
       if (p == null || p === "") continue;
       const n = Number(p);
-      if (!(Number.isFinite(n) && n >= 0)) { extrasInvalid = true; break; }
+      if (!(Number.isFinite(n) && n >= 0)) { extrasInvalidField = field; break; }
       extras += n;
     }
-    if (extrasInvalid) return held(cap);
+    if (extrasInvalidField) {
+      issue(extrasInvalidField, "wall_cap_extras_invalid",
+        `${extrasInvalidField === "supplies_cost" ? "installation supplies" : "cut labor"} cost must be a finite nonnegative number; the cap's cost is held.`);
+      return held(cap);
+    }
     return {
       ...cap,
       cap_name: inv.material_name || "",
