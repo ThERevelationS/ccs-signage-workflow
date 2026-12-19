@@ -11,7 +11,13 @@ import { foundationLayoutFootprint, layoutPositionInches } from "./foundationLay
 
 export const LANDSCAPE_ANCHOR_VERSION = 1;
 const CARDINALS = [0, 90, 180, 270];
-const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : null);
+// null/undefined/'' are UNSET, never zero — Number(null) and Number('') are
+// both 0, which would fabricate an authored coordinate at the grid origin
+// where the diagnostics contract requires "unplaced"/unconfirmed.
+const num = (v) => {
+  if (v === null || v === undefined || (typeof v === "string" && v.trim() === "")) return null;
+  return Number.isFinite(Number(v)) ? Number(v) : null;
+};
 
 // Normalize the authored anchor. Rotation clamps to the nearest cardinal —
 // anything else is malformed and unconfirms the anchor rather than inventing
