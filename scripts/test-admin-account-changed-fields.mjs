@@ -81,6 +81,9 @@ function fixture({record=original,changes={},passwordResult={data:{success:true}
   setConfirmAccountReconciliation:value=>{state.confirmed=value;},
   setAccountFieldChoices:value=>{state.choices=typeof value==="function"?value(state.choices):value;},
   setPasswordRetryConfirmed:()=>{},
+  // Fire-and-forget notification layer entered the shipping handler after this
+  // harness was written; recording stub mirrors the no-op-in-tests behavior.
+  triggerNotification:(...args)=>{(state.notifications=state.notifications||[]).push(args);},
   setUsers:value=>{state.users=typeof value==="function"?value(state.users):value;},
   setEditingUser:value=>{
    state.editor=typeof value==="function"?value(state.editor):value;
@@ -655,7 +658,7 @@ test("Shipping input callbacks synchronously update Account draft reference",()=
  for(const key of ["full_name","username","password_hash","sales_roles",
   "role","employment_type","can_work_pause","can_import_export",
   "can_order_export","can_view_resources"]){
-  assert.match(source,new RegExp(`changeAccountDraft\\(\\{[\\s\\S]*?${key}:`));
+  assert.match(source,new RegExp(`changeAccountDraft\\(\\{[\\s\\S]*?${key}[,:]`));
  }
  assert.match(source,/Retry directory read \(no writes\)/);
  assert.match(source,/onClick=\{retryPostSaveDirectoryRefresh\}/);

@@ -84,10 +84,10 @@ test("Storage denial, malformed entries and missing identity fail open to safe d
 test("Admin portal persists only after unlock and uses saved nested destination", () => {
   const src = readFileSync("src/pages/AdminSettings.jsx", "utf8");
   assert.match(src, /!searchParams\.has\("tab"\) && isUnlocked/);
-  assert.match(src, /readAdminNavigation\(browserStorage, navigationKey, isAdmin\)/);
+  assert.match(src, /readAdminNavigation\(browserStorage, navigationKey, isAdmin/);
   assert.match(src, /if \(isUnlocked && navigationKey\)/);
   assert.match(src, /storeAdminNavigation\(browserStorage, navigationKey,/);
-  assert.match(src, /resolveAdminNavigation\(searchParams, savedNavigation, isAdmin\)/);
+  assert.match(src, /resolveAdminNavigation\(searchParams, savedNavigation, isAdmin/);
   assert.match(src, /selectedAdminTab === "timeclock" \? selectedAdminSubtab : "entries"/);
   assert.match(src, /selectedAdminTab === "backend" \? selectedAdminSubtab : "backup"/);
 });

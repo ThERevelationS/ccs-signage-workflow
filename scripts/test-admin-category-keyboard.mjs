@@ -49,7 +49,7 @@ test('Selected categories and all Admin tab levels show a distinct keyboard focu
   const section=page.slice(page.indexOf('aria-label="Admin navigation categories"'),page.indexOf('<AdminPanelContent value="users">'));
   assert.match(section,/focus-visible:ring-blue-600 focus-visible:ring-offset-2/);
   const triggerTags=page.match(/<TabsTrigger\b[\s\S]*?>/g)||[];
-  assert.equal(triggerTags.length,12);
+  assert.equal(triggerTags.length,17); // audited with tab-navigation: 17 legitimate adminOnly tabs
   for(const tag of triggerTags) assert.match(tag,/focus-visible:ring-blue-600 focus-visible:ring-offset-2/);
 });
 

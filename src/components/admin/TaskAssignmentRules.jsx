@@ -296,6 +296,7 @@ export default function TaskAssignmentRules() {
       setEscalationMsg("Escalation contacts saved.");
     } catch (e) {
       setEscalationMsg(e?.message || "Save blocked - reload before saving.");
+      await load();
     } finally { setEscalationSaving(false); }
   };
 

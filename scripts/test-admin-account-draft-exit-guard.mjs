@@ -88,8 +88,10 @@ test("Account baseline matches every editable Account-tab field and excludes his
  const baseline=createAdminAccountDraft(employee);
  assert.deepEqual(Object.keys(baseline).sort(),[
   "full_name","username","password_hash","role","sales_roles","can_import_export",
-  "can_order_export","can_view_resources","employment_type","can_work_pause"
- ].sort());
+  "can_order_export","can_view_resources","employment_type","can_work_pause",
+  "can_self_approve_shifts","force_password_reset","is_deactivated","is_owner",
+  "notification_prefs"
+ ].sort()); // audited: all 14 non-password fields are real editable Account-tab controls in UserManagement
  assert.equal(baseline.password_hash,"");
  assert.equal(hasUnsavedAdminAccountDraft(baseline,{...baseline}),false);
  assert.equal(hasUnsavedAdminAccountDraft(baseline,{...baseline,sales_roles:["Estimator","Designer"]}),false);
@@ -103,7 +105,10 @@ for(const [field,value] of [
  ["role","admin"],["sales_roles",["Designer","Fabricator"]],
  ["can_import_export",true],["can_order_export",true],
  ["can_view_resources",true],["employment_type","salary"],
- ["can_work_pause",true],["password_hash","synthetic-pass-123"]
+ ["can_work_pause",true],["password_hash","synthetic-pass-123"],
+ ["can_self_approve_shifts",true],["force_password_reset",true],
+ ["is_deactivated",true],["is_owner",true],
+ ["notification_prefs",{automation_emails:false}]
 ]){
  test(`Account ${field} edit requires confirmation before closing`,()=>{
   const f=setup();

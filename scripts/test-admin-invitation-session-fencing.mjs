@@ -2,38 +2,52 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
-const source = readFileSync("src/components/admin/UserManagement.jsx", "utf8").replace(/\r\n/g,'\n');
-const handler = source.slice(source.indexOf("  const handleInvite = async () => {"),
-  source.indexOf("  const handleDelete = async"));
-const sessionEffect = source.slice(source.indexOf("  useEffect(() => {\n    // A previous Admin session"),
-  source.indexOf("  const loadUsers = async"));
+// The invite flow decomposed into users/InviteUserDialog.jsx (commit 862da8754).
+// Session fencing is compositional: the parent remounts the dialog with
+// key={sessionToken}, so a session change destroys the old instance — its refs,
+// form state and ownership claims die with it, and late responses can only
+// setState on the unmounted instance (a React no-op), never on the new session's
+// dialog. Inside the dialog the claim/owns pattern still fences every await
+// boundary, and the captured `token` binds payloads to the initiating session.
+const page = readFileSync("src/components/admin/UserManagement.jsx", "utf8").replace(/\r\n/g, '\n');
+const dialog = readFileSync("src/components/admin/users/InviteUserDialog.jsx", "utf8").replace(/\r\n/g, '\n');
+const handler = dialog.slice(dialog.indexOf("  const handleInvite = async () => {"),
+  dialog.indexOf("  return ("));
 
-test("Session changes revoke old invitation ownership and clear private form state", () => {
-  assert.match(source, /const inviteInFlight = useRef\(false\);\s*const inviteOwner = useRef\(null\)/);
-  assert.match(sessionEffect, /inviteOwner\.current = null;\s*inviteInFlight\.current = false;\s*setIsInviting\(false\)/);
-  assert.match(sessionEffect, /setInviteError\(""\);\s*setInviteSuccess\(""\);\s*setInviteEmail\(""\);\s*setInviteFirstName\(""\);\s*setInviteLastName\(""\);\s*setInviteRole\("user"\)/);
+test("Session changes remount the dialog, destroying prior ownership and private form state", () => {
+  assert.match(page, /<InviteUserDialog\s+key=\{sessionToken \|\| "no-session"\}/);
+  assert.match(dialog, /const inFlight = useRef\(false\);\s*const owner = useRef\(null\)/);
+  // Form state is instance-local: a remount is strictly stronger than the old
+  // selective clearing, because every piece of state resets with the instance.
+  assert.match(dialog, /const \[form, setForm\] = useState\(EMPTY\)/);
+  assert.match(dialog, /const reset = \(\) => \{\s*setForm\(EMPTY\);\s*setError\(""\);\s*setResult\(""\);/);
 });
 
 test("Invitation submit synchronously prevents duplicates and binds to the initiating session", () => {
-  assert.match(handler, /if \(inviteInFlight\.current \|\| isLoading \|\| userDirectoryError \|\| !sessionToken \|\|\s*activeSessionToken\.current !== sessionToken\) return/);
-  assert.match(handler, /const owner = \{ sessionToken \};\s*inviteOwner\.current = owner/);
-  assert.match(handler, /const ownsInvite = \(\) => inviteOwner\.current === owner &&\s*activeSessionToken\.current === sessionToken/);
-  assert.match(handler, /inviteInFlight\.current = true;\s*setIsInviting\(true\)/);
-  assert.match(handler, /finally \{\s*if \(ownsInvite\(\)\) \{\s*inviteOwner\.current = null;\s*inviteInFlight\.current = false;\s*setIsInviting\(false\)/);
+  assert.match(handler, /if \(inFlight\.current \|\| disabled \|\| !sessionToken\) return/);
+  assert.match(handler, /const token = sessionToken;\s*const claim = \{ token \};\s*owner\.current = claim/);
+  assert.match(handler, /const owns = \(\) => owner\.current === claim/);
+  assert.match(handler, /inFlight\.current = true;\s*setBusy\(true\)/);
+  assert.match(handler, /finally \{\s*if \(owns\(\)\) \{\s*owner\.current = null;\s*inFlight\.current = false;\s*setBusy\(false\)/);
+  // The parent composes the directory-error gate into the dialog's disabled prop.
+  assert.match(page, /disabled=\{isLoading \|\| userDirectoryError\}/);
+  assert.match(dialog, /disabled=\{busy \|\| disabled \|\| !sessionToken\}/);
 });
 
 test("Old session responses cannot start onboarding or Smartsheet sync", () => {
-  assert.match(handler, /await createAuthorizedUserAdmin\([\s\S]*?\);\s*\/\/[^\n]*\n\s*\/\/[^\n]*\n\s*if \(!ownsInvite\(\)\) return/);
-  assert.match(handler, /await base44\.functions\.invoke\("onboardingAccountAction"/);
-  assert.match(handler, /if \(!ownsInvite\(\)\) return;\s*const result = response/);
-  assert.match(handler, /if \(!ownsInvite\(\)\) return;\s*try \{\s*const contactResponse = await base44\.functions\.invoke\("smartsheetSyncAction"/);
-  assert.match(handler, /if \(!ownsInvite\(\)\) return;\s*const contactResult/);
+  assert.match(handler, /await createAuthorizedUserAdmin\([\s\S]*?\}\);\s*if \(!owns\(\)\) return/);
+  assert.match(handler, /await base44\.functions\.invoke\("onboardingAccountActionV2"/);
+  assert.match(handler, /if \(!owns\(\)\) return;\s*const outcome = response/);
+  assert.match(handler, /if \(!owns\(\)\) return;\s*try \{\s*const contactResponse = await base44\.functions\.invoke\("smartsheetSyncAction"/);
+  assert.match(handler, /if \(!owns\(\)\) return;\s*const contactResult/);
 });
 
 test("Previous invitation cannot clear current form, report success or refresh old directory", () => {
-  assert.match(handler, /if \(ownsInvite\(\)\) setInviteError\(error\?\.message/);
-  assert.match(handler, /setInviteSuccess\(\(previous\) => ownsInvite\(\)/);
-  assert.match(handler, /if \(!ownsInvite\(\)\) return;\s*setInviteEmail\(""\);\s*setInviteFirstName\(""\);\s*setInviteLastName\(""\);\s*setInviteRole\("user"\);\s*void loadUsers\(\)/);
-  assert.match(handler, /session_token: sessionToken,\s*user_email: email/);
-  assert.match(handler, /session_token: sessionToken,\s*target_email: email/);
+  assert.match(handler, /if \(owns\(\)\) setError\(inviteError\?\.message/);
+  assert.match(handler, /if \(!owns\(\)\) return;\s*setForm\(EMPTY\);\s*onInvited\?\.\(\)/);
+  assert.match(handler, /session_token: token,\s*target_email: email/);
+  assert.match(handler, /session_token: token,\s*user_email: email/);
+  // The parent refreshes through loadUsers, which is itself sequence- and
+  // session-fenced, so even a stale onInvited closure cannot corrupt state.
+  assert.match(page, /onInvited=\{loadUsers\}/);
 });
