@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {mkdir,rm} from 'node:fs/promises';
 import {resolve} from 'node:path';
+import {pathToFileURL} from 'node:url';
 import {build} from 'esbuild';
 import React from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
@@ -24,7 +25,7 @@ await build({entryPoints:['src/components/permitting/SelectorSavedSourceReview.j
     build.onResolve({filter:/base44Client/},args=>({path:args.path,namespace:'mock-base44'}));
     build.onLoad({filter:/.*/,namespace:'mock-base44'},()=>({contents:'export const base44={entities:{}};'}));
   }}]});
-const Component=(await import(dir+'/panel.mjs')).default;
+const Component=(await import(pathToFileURL(dir+'/panel.mjs').href)).default;
 after(async()=>rm(dir,{recursive:true,force:true}));
 const render=docs=>renderToStaticMarkup(React.createElement(Component,{profile:profile(docs)}));
 

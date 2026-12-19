@@ -60,8 +60,24 @@ test("Entities written through the SDK by Admin paths are server-gated", () => {
     }
   }
   // Backend-only or admin-gated entities: every write op must carry a
-  // user_condition role (sentinel __*_only__ roles block all SDK writes;
-  // "admin" permits only admin sessions). An absent rule would be open.
+  // constraining rule — either a user_condition role (sentinel __*_only__
+  // roles block all SDK writes; "admin" permits only admin sessions) or the
+  // owner-or-admin $or shape the 2026-12 security checkpoint introduced
+  // (every branch constrained: a user_condition role or a created_by_id
+  // ownership binding). An absent or empty rule would be open.
+  const isConstrainingBranch = (branch) => {
+    if (!branch || typeof branch !== "object") return false;
+    if (typeof branch.user_condition?.role === "string" && branch.user_condition.role.length > 0) return true;
+    if (branch.created_by_id === "{{user.id}}") return true;
+    return false;
+  };
+  const isGated = (rule) => {
+    if (!rule || typeof rule !== "object") return false;
+    if (isConstrainingBranch(rule)) return true;
+    if (Array.isArray(rule.$or) && rule.$or.length > 0) return rule.$or.every(isConstrainingBranch);
+    if (Array.isArray(rule.$and) && rule.$and.length > 0) return rule.$and.some((branch) => isGated(branch) || isConstrainingBranch(branch));
+    return false;
+  };
   for (const name of ["EmailGroup", "PTOPolicy", "CalendarEvent", "UserPTOBalance", "AutomationRule",
     // 2026-10-26 audit: no client write path exists for these, so every
     // write op is locked to a sentinel role until a real writer is audited.
@@ -70,10 +86,8 @@ test("Entities written through the SDK by Admin paths are server-gated", () => {
     "_CheckpointMistake", "_noop", "__noop__"]) {
     const rls = entity(name).rls || {};
     for (const op of ["create", "update", "delete"]) {
-      const role = rls[op]?.user_condition?.role;
-      assert.equal(typeof role, "string",
-        `${name}.${op} must carry a user_condition role rule — an absent rule is an open write`);
-      assert.ok(role.length > 0, `${name}.${op} must name a required role`);
+      assert.ok(isGated(rls[op]),
+        `${name}.${op} must carry a constraining rule (role sentinel or owner-or-admin) — an absent rule is an open write`);
     }
   }
 });

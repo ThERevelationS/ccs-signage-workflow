@@ -4,10 +4,11 @@ import Renderer,{act} from 'react-test-renderer';
 import {build} from 'esbuild';
 import {mkdir,rm} from 'node:fs/promises';
 import {resolve} from 'node:path';
+import {pathToFileURL} from 'node:url';
 const dir=resolve('node_modules/.cache/queue-browse');await mkdir(dir,{recursive:true});
 try{
 await build({entryPoints:['src/components/permitting/usePermittingQueueBrowse.js'],outfile:dir+'/hook.mjs',bundle:true,platform:'node',format:'esm',external:['react']});
-const {default:useBrowse,queueBrowseQuery}=await import(dir+'/hook.mjs');let value;const pending=[],calls=[];
+const {default:useBrowse,queueBrowseQuery}=await import(pathToFileURL(dir+'/hook.mjs').href);let value;const pending=[],calls=[];
 const read=(q,o)=>{calls.push({q,o});return new Promise((resolve,reject)=>pending.push({resolve,reject}));};
 const filters={state:'OH',jurisdiction_type:'all',status:'all',parent_county_name:'all'};
 function Harness({state='OH'}){value=useBrowse(read,{...filters,state},'');return null;}

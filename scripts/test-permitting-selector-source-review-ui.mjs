@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {build} from 'esbuild';
 import {mkdir,rm} from 'node:fs/promises';
 import {resolve} from 'node:path';
+import {pathToFileURL} from 'node:url';
 import React from 'react';
 import Renderer,{act} from 'react-test-renderer';
 
@@ -15,7 +16,7 @@ await build({entryPoints:['src/components/permitting/SelectorSourceOfficeReviewL
   build.onResolve({filter:/base44Client/},args=>({path:args.path,namespace:'mock-client'}));
   build.onLoad({filter:/.*/,namespace:'mock-client'},()=>({contents:'export const base44={entities:{}};'}));
  }}]});
-const {default:View}=await import(dir+'/lookup.mjs');
+const {default:View}=await import(pathToFileURL(dir+'/lookup.mjs').href);
 after(async()=>rm(dir,{recursive:true,force:true}));
 const profile={id:'oh-profile',state:'OH'};
 const document={id:'doc-1',url:'https://gov.example/permit.pdf'};

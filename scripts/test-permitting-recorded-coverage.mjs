@@ -7,6 +7,7 @@ import {reconcileRecordedElectricalEvidence} from '../src/components/permitting/
 import {build} from 'esbuild';
 import {mkdir,rm} from 'node:fs/promises';
 import {resolve} from 'node:path';
+import {pathToFileURL} from 'node:url';
 import React from 'react';
 import Renderer,{act} from 'react-test-renderer';
 const dir=resolve('node_modules/.cache/coverage-panel');await mkdir(dir,{recursive:true});
@@ -14,7 +15,7 @@ globalThis.window={self:null,top:null};
 try{
  await build({entryPoints:['src/components/permitting/PermittingRecordedCoverage.jsx'],outfile:dir+'/panel.mjs',bundle:true,platform:'node',format:'esm',jsx:'automatic',alias:{'@':resolve('src')},external:['react','react/jsx-runtime'],plugins:[{name:'no-api',setup(b){b.onResolve({filter:/base44Client|EmailGate|PermitSettingsDialog/},args=>({path:args.path,namespace:'mock'}));b.onLoad({filter:/.*/,namespace:'mock'},args=>({contents:args.path.includes('EmailGate')?'export const useAuth=()=>globalThis.coverageReviewAuth || ({currentUser:null,isRegistered:false});':args.path.includes('PermitSettingsDialog')?'export default function Dialog(props){globalThis.coverageReviewDialog=props;return null;}':'export const base44={get entities(){return globalThis.coverageReviewApi?.entities;}};'}));}}]});
  globalThis.coverageReviewAuth={currentUser:{id:'staff-fixture',role:'staff'},isRegistered:true};
- const {default:Panel}=await import(dir+'/panel.mjs');let calls=0,resolveRead;
+ const {default:Panel}=await import(pathToFileURL(dir+'/panel.mjs').href);let calls=0,resolveRead;
  const readCoverage=()=>{calls++;return new Promise(r=>resolveRead=r);};let tree;
  await act(async()=>{tree=Renderer.create(React.createElement(Panel,{readCoverage}));});
  assert.equal(calls,0);const click=()=>tree.root.findAllByType('button').find(node=>node.children.some(child=>typeof child==='string'&&/^(Read recorded|Refresh recorded|Reading coverage)/.test(child))).props.onClick();

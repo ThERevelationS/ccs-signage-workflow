@@ -6,6 +6,7 @@ import {build} from 'esbuild';
 import {readFileSync} from 'node:fs';
 import {mkdir,rm} from 'node:fs/promises';
 import {resolve} from 'node:path';
+import {pathToFileURL} from 'node:url';
 import {summarizeSelectorElectricalOfficeHandoff as summarize} from '../src/components/permitting/selectorElectricalOfficeHandoff.mjs';
 
 const profile=()=>({id:'oh-profile',name:'Pilot Township',state:'OH',documents:[{title:'Electrical permit application',url:'https://gov.example/permit.pdf'}]});
@@ -21,7 +22,7 @@ await build({entryPoints:['src/components/permitting/SelectorSavedSourceReview.j
     build.onResolve({filter:/base44Client/},args=>({path:args.path,namespace:'mock-base44'}));
     build.onLoad({filter:/.*/,namespace:'mock-base44'},()=>({contents:'export const base44={entities:{}};'}));
   }}]});
-const Component=(await import(dir+'/panel.mjs')).default;
+const Component=(await import(pathToFileURL(dir+'/panel.mjs').href)).default;
 after(async()=>rm(dir,{recursive:true,force:true}));
 const render=l=>renderToStaticMarkup(React.createElement(Component,{profile:profile(),locality:l}));
 

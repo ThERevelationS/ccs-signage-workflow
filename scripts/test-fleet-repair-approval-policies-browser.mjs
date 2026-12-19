@@ -26,6 +26,7 @@ try {
 
   await writeFile(path.join(scratch, "mockPolicy.js"), [
     'const clone = value => JSON.parse(JSON.stringify(value));',
+    'export const isRetryableFunction = () => false;',
     'let revision = 1, created = 0;',
     'const initial = {id:"policy-1",name:"Manager",approval_tier:"Manager",minimum_amount:0,maximum_amount:0,approval_required:true,enabled:true,notes:"",sort_order:0,creation_key:"seed-policy",updated_date:"v1"};',
     'const state = {actions:[],policies:[clone(initial)],failNextList:false,createThenLoseAck:false,failNextUpdate:false,updateThenLoseAck:false,deleteThenLoseAck:false};',

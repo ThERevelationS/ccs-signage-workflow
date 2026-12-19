@@ -2,11 +2,12 @@ import assert from 'node:assert/strict';
 import {build} from 'esbuild';
 import {mkdir,rm} from 'node:fs/promises';
 import {resolve} from 'node:path';
+import {pathToFileURL} from 'node:url';
 const dir=resolve('node_modules/.cache/coverage-sdk-acceptance');await mkdir(dir,{recursive:true});
 globalThis.window={self:null,top:null};
 try{
-await build({entryPoints:['src/components/permitting/PermittingRecordedCoverage.jsx'],outfile:dir+'/panel.mjs',bundle:true,platform:'node',format:'esm',jsx:'automatic',alias:{'@':resolve('src')},external:['react','react/jsx-runtime'],plugins:[{name:'no-api',setup(b){b.onResolve({filter:/base44Client|EmailGate|PermitSettingsDialog/},args=>({path:args.path,namespace:'mock'}));b.onLoad({filter:/.*/,namespace:'mock'},args=>({contents:args.path.includes('EmailGate')?'export const useAuth=()=>({currentUser:null,isRegistered:false});':args.path.includes('PermitSettingsDialog')?'export default function Dialog(){return null;}':'export const base44={};'}));}}]});
-const {readRecordedCoverage}=await import(dir+'/panel.mjs');
+await build({entryPoints:['src/components/permitting/PermittingRecordedCoverage.jsx'],outfile:dir+'/panel.mjs',bundle:true,platform:'node',format:'esm',jsx:'automatic',alias:{'@':resolve('src')},external:['react','react/jsx-runtime'],plugins:[{name:'no-api',setup(b){b.onResolve({filter:/base44Client|EmailGate|PermitSettingsDialog/},args=>({path:args.path,namespace:'mock'}));b.onLoad({filter:/.*/,namespace:'mock'},args=>({contents:args.path.includes('EmailGate')?'export const useAuth=()=>({currentUser:null,isRegistered:false});export const getSessionToken=()=>null;export const getSessionUser=()=>null;':args.path.includes('PermitSettingsDialog')?'export default function Dialog(){return null;}':'export const base44={};export const isRetryableFunction=()=>false;'}));}}]});
+const {readRecordedCoverage}=await import(pathToFileURL(dir+'/panel.mjs').href);
 let calls=[],progress=[];
 const queue={id:'q',state:'OH',jurisdiction_name:'Miami Township',jurisdiction_type:'township',parent_county_name:'Hamilton County'};
 const profile={id:'p',state:'OH',name:'Miami Township',type:'township',parent_county:{name:'Hamilton County'},office_authority_review_state:{status:'complete',committed_sequence:1}};

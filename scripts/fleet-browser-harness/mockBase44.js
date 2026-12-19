@@ -1,6 +1,7 @@
 // Synthetic, browser-only Fleet data. Never imports a live Base44 client.
 import { makeFleetDataRead, verifySyntheticSession } from "./mockFleetDataRead.js";
 
+export const isRetryableFunction = () => false;
 const fixture = [
   {
     id: "wo-open", work_order_number: "WO-SYNTH-OPEN", title: "Synthetic open job",

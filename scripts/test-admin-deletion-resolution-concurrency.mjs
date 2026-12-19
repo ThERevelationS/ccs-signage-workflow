@@ -5,6 +5,19 @@ import test from "node:test";
 import { transformSync } from "esbuild";
 
 const backend = readFileSync("base44/functions/manageAuthorizedUsers/entry.ts", "utf8");
+// Pure-logic shared modules are compiled and loaded for real so the test
+// exercises shipping behavior, not a copy.
+function loadRealShared(_spec, rel) {
+  const code = transformSync(readFileSync(rel, "utf8") + "\nexport {};",
+    { loader: "ts", format: "cjs", target: "es2022" }).code;
+  const mod = { exports: {} };
+  runInNewContext(code, {
+    module: mod, exports: mod.exports, console, Date,
+    Deno: { serve: () => undefined, env: { get: () => "" } },
+    require(name) { throw Error("Unexpected nested module " + name); },
+  });
+  return mod.exports;
+}
 function loadResolver() {
   const code = transformSync(backend + "\nexport const __resolveSynthetic = resolveDeletionRequest;\n",
     { loader: "ts", format: "cjs", target: "es2022" }).code;
@@ -19,6 +32,8 @@ function loadResolver() {
         "../../shared/authorizedEmailCredentialPersistence.mjs": { replaceAuthorizedEmailCredentialFieldsIfUnchanged: () => { throw Error("Writes blocked"); } },
         "../../shared/pagedEntityRows.ts": { loadAllEntityRows: () => { throw Error("Reads blocked"); } },
         "../../shared/deletionImpactBoundedChecks.mjs": { runDeletionImpactChecks: () => { throw Error("Impact scan blocked"); } },
+        "../../shared/entityRateLimitRetry.ts": { withEntityRateLimitRetry: (c) => c },
+        "../../shared/ownerRole.ts": loadRealShared("../../shared/ownerRole.ts", "base44/shared/ownerRole.ts"),
       };
       if (!Object.hasOwn(modules, name)) throw Error("Unexpected module " + name);
       return modules[name];

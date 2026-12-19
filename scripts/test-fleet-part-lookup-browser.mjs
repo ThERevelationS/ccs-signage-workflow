@@ -41,6 +41,7 @@ try {
 
   await writeFile(path.join(scratch, "mockBase44.js"), [
     'const clone = v => JSON.parse(JSON.stringify(v));',
+    'export const isRetryableFunction = () => false;',
     'let revision = 1, uploadCount = 0;',
     'const state = {actions:[],llmCalls:[],requestRows:[],failNextAnalyze:false};',
     'window.__fleetPartLookupFixture = state;',

@@ -2,6 +2,7 @@
 // Mirrors the real function's { entity, query, sort, limit, skip } request and
 // { success, items } response contract so page loaders exercise the same shape
 // they get in production. Never imports a live Base44 client.
+export const isRetryableFunction = () => false;
 const clone = (value) => JSON.parse(JSON.stringify(value));
 const getField = (row, key) => String(key).split(".").reduce((v, p) => (v == null ? v : v[p]), row);
 

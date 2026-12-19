@@ -1,6 +1,7 @@
 // Deterministic, browser-only Bouncie responses for FleetTracking race acceptance.
 import { makeFleetDataRead } from "./mockFleetDataRead.js";
 
+export const isRetryableFunction = () => false;
 const clone = (value) => JSON.parse(JSON.stringify(value));
 const state = {
   vehicles: [

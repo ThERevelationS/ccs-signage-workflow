@@ -153,6 +153,7 @@ function loadEntry({ entities, sessions }) {
       authenticateSignShopSession: async (_c, token) => sessions?.[token] || null,
     },
     '../../shared/entityRateLimitRetry.ts': { withEntityRateLimitRetry: (c) => c },
+    '../../shared/invokeMemo.ts': { memo: (_scope, _key, _ttl, fn) => fn(), bust: () => {} },
     '../../shared/pagedEntityRows.ts': pagedEntityRows,
   };
   let handler = null;

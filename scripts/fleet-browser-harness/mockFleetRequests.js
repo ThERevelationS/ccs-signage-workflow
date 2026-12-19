@@ -1,6 +1,7 @@
 // Browser-only synthetic Fleet Requests data. No production Base44 client or records.
 import { makeFleetDataRead, verifySyntheticSession } from "./mockFleetDataRead.js";
 
+export const isRetryableFunction = () => false;
 const clone = (value) => JSON.parse(JSON.stringify(value));
 const seedRequests = [
   {

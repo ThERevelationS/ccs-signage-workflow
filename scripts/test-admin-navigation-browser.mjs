@@ -109,6 +109,7 @@ try {
     'createRoot(document.getElementById("root")).render(<BrowserRouter><AdminSettings /></BrowserRouter>);',
   ].join('\n'));
   await writeFile(path.join(scratch, 'mockData.js'), [
+    'export const isRetryableFunction=()=>false;',
     'export const base44={entities:{AutomationRule:{},EmailGroup:{},AuthorizedEmail:{}},functions:{async invoke(name,payload){',
     'if(!["onboardingAccountAction","smartsheetSyncAction"].includes(name))throw Error("Unexpected live API call");',
     '(window.__adminInviteFunctionCalls??=[]).push({name,session:payload.session_token,email:payload.target_email||payload.user_email});',
@@ -129,6 +130,8 @@ try {
     'export function getStoredAdminSettingsCapabilityExpiry(){',
     'const m=window.location.search.match(/admin_cap_expire_ms=(\\d+)/);return m?Date.now()+Number(m[1]):null;}',
     'export function hasStoredAdminSettingsAuthorization(){return true;}',
+    'export function getSessionToken(){return window.__adminSyntheticSessionToken||"synthetic";}',
+    'export function getSessionUser(){const params=new URLSearchParams(window.location.search);return {id:params.get("user")||"synthetic-admin-user",role:params.get("role")==="basic"?"user":"admin"};}',
     'export function storeAdminSettingsAuthorization(){throw Error("Unexpected write to synthetic auth");}',
   ].join('\n'));
   await writeFile(path.join(scratch, 'mockPersistence.js'), [
@@ -205,6 +208,7 @@ try {
     'import { runCoordinatedDeletionImpact } from "/@fs' + viteFsPath(path.join(appRoot, 'src/components/admin/deletionImpactRetryCoordinator.js')) + '";',
     'const fail=()=>{throw Error("Unexpected synthetic user mutation");};',
     'export const deleteAuthorizedUserAdmin=fail;',
+    'export const getUserDeletionImpactAdmin=fail;',
     'export const updateAuthorizedUserHrAdmin=fail;',
     'export async function updateAuthorizedUserAdmin({record,nextFields,sessionToken}={}){',
     '(window.__adminEditUpdateCalls??=[]).push({session:sessionToken,email:record.email,role:nextFields.role});',

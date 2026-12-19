@@ -32,8 +32,8 @@ try {
 
   // Wrap the established Fleet browser fixture without changing its existing suite.
   await writeFile(path.join(scratch, "mockEstimate.js"), [
-    `import { base44 as original, createPageUrl } from "/@fs/${appRoot.replace(/\\/g, "/")}/scripts/fleet-browser-harness/mockBase44.js";`,
-    'export { createPageUrl };',
+    `import { base44 as original, createPageUrl, isRetryableFunction } from "/@fs/${appRoot.replace(/\\/g, "/")}/scripts/fleet-browser-harness/mockBase44.js";`,
+    'export { createPageUrl, isRetryableFunction };',
     'const clone = value => JSON.parse(JSON.stringify(value));',
     'let revision = 0;',
     'const state = { actions: [], estimates: {}, failNextSubmit: false, submitThenLoseAck: false, failNextDecision: false, decisionThenLoseAck: false, failNextGet: false, delayNextGetMs: 0, hideOnSubmit: false };',

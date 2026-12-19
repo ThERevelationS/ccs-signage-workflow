@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {build} from 'esbuild';
 import {mkdir,rm} from 'node:fs/promises';
 import {resolve} from 'node:path';
+import {pathToFileURL} from 'node:url';
 import React from 'react';
 import Renderer,{act} from 'react-test-renderer';
 
@@ -16,7 +17,7 @@ try {
       build.onResolve({filter:/base44Client/},args=>({path:args.path,namespace:'fake-api'}));
       build.onLoad({filter:/.*/,namespace:'fake-api'},()=>({contents:'export const base44={entities:{}};'}));
     }}]});
-  const {default:Review}=await import(dir+'/page-review.mjs');
+  const {default:Review}=await import(pathToFileURL(dir+'/page-review.mjs').href);
   const candidates=[
     {review_id:'oh-1',state:'OH',profile_name:'Pilot',role:'electrical_permit',source_document_id:'pdf-1',physical_page:2},
     {review_id:'ky-2',state:'KY',profile_name:'Another Pilot',role:'electrical_inspection',source_document_id:'pdf-2',physical_page:3}
