@@ -28,6 +28,15 @@ fs.writeFileSync('.audit-work/foundation-supports01/support.bundle.mjs', support
 const { resolveFoundationReinforcementSupports } = await import(
   pathToFileURL(path.resolve('.audit-work/foundation-supports01/support.bundle.mjs')).href
 );
+const projBundle = await esbuild.build({
+  entryPoints: ['src/components/estimator/foundation/foundationReinforcementProjection.js'],
+  bundle: true, format: 'esm', platform: 'node', write: false,
+  loader: { '.js': 'jsx', '.jsx': 'jsx' }, external: ['react', 'react-dom'],
+});
+fs.writeFileSync('.audit-work/foundation-supports01/projection.bundle.mjs', projBundle.outputFiles[0].text);
+const { calculateFoundationReinforcementProjection } = await import(
+  pathToFileURL(path.resolve('.audit-work/foundation-supports01/projection.bundle.mjs')).href
+);
 
 let passed = 0, failed = 0;
 const ok = (name, fn) => {
@@ -301,6 +310,82 @@ ok('unpriced compatible support resolves quantities but never a silent zero cost
   assert.equal(r.status, 'unresolved');
   assert.equal(r.selections.length, 1);
   assert.ok(r.issues.some(i => i.code === 'reinforcement_support_cost_unknown'));
+});
+
+
+// --- full projection-chain integration --------------------------------------
+// The seam the estimate apply path consumes: model + basis + supports + cut
+// schedule + steel pricing composed. Exact-money fixture: 96x96x12 footing,
+// one mat at bearing 3, spacing 12x12 -> 9+9 bars of 90in = 135ft of steel,
+// 81 mat crossings; supports auto at 24 -> 25 chairs.
+const projRebar = {
+  id: 'rebar1', material_type: 'rebar', material_name: '#4 grade 60', unit: 'ft',
+  cost_per_unit: 0.42, rebar_diameter_inches: 0.5, rebar_weight_lb_per_ft: 0.668, rebar_size: '#4',
+  rebar_stock_lengths_inches: [240],
+};
+const projSettings = {
+  foundation_main_labor_rate: 60, foundation_rebar_time_linear_ft: 0.02,
+  foundation_rebar_time_cross_section: 0.05, foundation_rebar_support_time_each: 0.05,
+};
+const projection = (designSupports, inv, settings = projSettings, extra = {}) => calculateFoundationReinforcementProjection({
+  item: footing, design: design(designSupports), material: { kind: 'catalog', inventory_id: 'rebar1' },
+  inventory: inv, settings, ...extra,
+});
+
+ok('projection: fully-resolved chain prices exact steel and applies cleanly', () => {
+  const p = projection({ mode: 'auto', spacing_inches: 24 }, [chair3, projRebar]);
+  assert.equal(p.model.status, 'valid');
+  assert.equal(p.model.totals.total_steel_feet, 135);
+  assert.equal(p.model.totals.mat_crossings, 81);
+  assert.equal(p.supports.status, 'resolved');
+  assert.equal(p.cutSchedule.issues.filter(i => i.severity === 'error').length, 0);
+  assert.ok(!p.issues.some(i => i.severity === 'error'));
+  // steel: 135ft x $0.42 = $56.70 material; hours 135x0.02 + 81x0.05 = 6.75h x $60 = $405.
+  const cents = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-9, `${actual} != ${expected}`);
+  cents(p.steel.amounts.material_cost, 56.7);
+  cents(p.steel.amounts.labor_hours, 6.75);
+  cents(p.steel.amounts.labor_cost, 405);
+  cents(p.steel.amounts.steel_cost, 461.7);
+  cents(p.steel.amounts.priced_weight_lbs, 135 * 0.668);
+  // supports: 25 units -> 2 packs of 20 -> 40 purchased x $1.50 = $60; labor 25x0.05=1.25h x $60 = $75.
+  assert.equal(p.supports.amounts.support_count, 25);
+  assert.equal(p.supports.amounts.support_purchased_units, 40);
+  cents(p.supports.amounts.support_material_cost, 60);
+  cents(p.supports.amounts.support_labor_cost, 75);
+  cents(p.supports.amounts.support_cost, 135);
+  assert.equal(p.canApplyToEstimate, true);
+});
+ok('projection: aggregate quantity override reprices steel exactly', () => {
+  const p = projection({ mode: 'auto', spacing_inches: 24 }, [chair3, projRebar], projSettings, { quantityOverride: 200 });
+  assert.equal(p.steel.amounts.material_cost, 84);
+  // labor follows the priced feet, not the geometry: 200x0.02 + 81x0.05 = 8.05h x $60.
+  // internal cost math is full-precision (money() rounds at the invoice seam).
+  assert.ok(Math.abs(p.steel.amounts.labor_cost - 483) < 1e-9);
+  assert.ok(Math.abs(p.steel.amounts.steel_cost - 567) < 1e-9);
+});
+ok('projection: unresolved supports hold the item back from apply', () => {
+  const p = projection({ mode: 'auto', spacing_inches: 24 }, [projRebar]);
+  assert.equal(p.supports.status, 'unresolved');
+  assert.equal(p.canApplyToEstimate, false);
+  assert.ok(p.issues.some(i => i.scope === 'pricing' && i.code === 'reinforcement_support_cost_unknown' && i.severity === 'warning'));
+});
+ok('projection: unconfigured supports hold apply but still price steel-only honestly', () => {
+  const p = projection({ mode: 'unconfigured' }, [chair3, projRebar]);
+  assert.equal(p.supports.status, 'unconfigured');
+  assert.equal(p.steel.steelPriceAvailable, true);
+  assert.equal(p.canApplyToEstimate, false);
+});
+ok('projection: zero catalog steel rate without override never confirms as free', () => {
+  const free = { ...projRebar, cost_per_unit: 0 };
+  const p = projection({ mode: 'auto', spacing_inches: 24 }, [chair3, free]);
+  assert.ok(p.issues.some(i => i.code === 'reinforcement_zero_catalog_rate_unconfirmed'));
+  assert.equal(p.canApplyToEstimate, false);
+});
+ok('projection: cut schedule holds cuts provably longer than every stock', () => {
+  const short = { ...projRebar, rebar_stock_lengths_inches: [60] };
+  const p = projection({ mode: 'auto', spacing_inches: 24 }, [chair3, short]);
+  assert.ok(p.issues.some(i => i.scope === 'cut_schedule' && i.code === 'reinforcement_cut_exceeds_stock'));
+  assert.equal(p.canApplyToEstimate, false);
 });
 
 console.log(`foundation-reinforcement-supports passed=${passed} failed=${failed}`);
