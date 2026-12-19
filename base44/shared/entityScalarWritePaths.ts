@@ -2466,6 +2466,7 @@ export const ENTITY_SCALAR_WRITE_PATHS: Record<string, Record<string, 'string' |
   "total_pole_cost": "number",
   "total_pole_painting_cost": "number",
   "total_sign_cost": "number",
+  "total_support_cost": "number",
   "total_brick_cost": "number",
   "total_fill_cost": "number",
   "total_wall_cost": "number",

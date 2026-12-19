@@ -194,6 +194,27 @@ const BASELINE = 5487.5; // 4390 x 1.25
     ok(!foundationCostLines(plainProject()).some((l) => l.key === 'signs'), 'no signs line without the field');
   }
 
+  // O-022i — reinforcement support money: same partition-gap class. The wire
+  // line carries the bucket with purchased-unit qty so pack rounding stays
+  // visible in extension math.
+  {
+    const withSupports = {
+      ...plainProject(),
+      total_support_cost: 135,
+      items: plainProject().items.map((it, i) => i === 0
+        ? { ...it, support_purchased_units: 40, support_cost: 135 }
+        : it),
+    };
+    const supLines = foundationCostLines(withSupports);
+    const supLine = supLines.find((l) => l.key === 'supports');
+    ok(supLine, 'supports line emits when the field is finite');
+    eq(supLine.cost, 135, 'supports line carries the bucket exactly');
+    eq(supLine.qty, 40, 'qty counts purchased units (pack rounding visible)');
+    eq(supLine.category_key, 'outsourced_fab', 'supports categorize as fabrication');
+    eq(supLines.reduce((s2, l) => s2 + l.cost, 0), COST_TOTAL + 135, 'sum invariant holds with support money');
+    ok(!foundationCostLines(plainProject()).some((l) => l.key === 'supports'), 'no supports line without the field');
+  }
+
   // No walls[] breakdown -> the aggregate total_wall_cost fills the slot.
   const agg = { ...plainProject() }; delete agg.walls;
   const aggLines = foundationCostLines(agg);

@@ -1080,6 +1080,10 @@
       "type": "number",
       "description": "O-022h: aggregate authored pole-mounted sign money (non-display-only sign rows across poles). Inside grand_total/section money via pole total_cost; exposed as its own partition field so the record split, wire lines and acknowledged-cost baseline no longer undercount pole-sign projects."
     },
+    "total_support_cost": {
+      "type": "number",
+      "description": "O-022i: aggregate modeled reinforcement support money (chairs/stands material + placement labor) across version-2 items. Inside item totals and grand_total since the support-chain activation; exposed as its own partition field so the record split, wire lines and acknowledged-cost baseline do not undercount reinforced projects."
+    },
     "total_brick_cost": {
       "type": "number"
     },

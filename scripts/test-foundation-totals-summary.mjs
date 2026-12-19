@@ -330,6 +330,21 @@ ok('T9b pole rows disclose sign money in the quantity basis (O-022h)', () => {
   assert.ok(!rows[1].qty.includes('signs'), 'signless pole carries no hint');
   assert.equal(rows[0].amount, 810, 'amount is the full pole total including signs');
 });
+ok('T9d item rows disclose support money in the quantity basis (O-022i)', () => {
+  const r = buildFoundationTakeoff({
+    items: [
+      { foundation_type: 'spread_foot', quantity: 1, concrete_volume_cy: 4, rebar_feet: 135, support_purchased_units: 40, item_total_cost: 1576.31 },
+      { foundation_type: 'spread_foot', quantity: 1, concrete_volume_cy: 2, item_total_cost: 300 },
+    ],
+    itemPricing: [{ available: true }, { available: true }],
+  });
+  const rows = r.groups.find((g) => g.key === 'foundations').rows;
+  assert.ok(rows[0].qty.includes('40 supports'), 'reinforced item discloses purchased support units');
+  assert.ok(!rows[1].qty.includes('supports'), 'unreinforced item carries no hint');
+  const fields = FOUNDATION_STICKY_PARTITION_FIELDS.map(([f]) => f);
+  assert.ok(fields.includes('total_support_cost'), 'support money is a partition field');
+});
+
 ok('T9c the sticky partition exposes sign money as its own bucket', () => {
   const fields = FOUNDATION_STICKY_PARTITION_FIELDS.map(([f]) => f);
   assert.ok(fields.includes('total_sign_cost'), 'sign money is a partition field');

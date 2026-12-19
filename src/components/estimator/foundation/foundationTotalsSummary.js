@@ -42,6 +42,7 @@ export const FOUNDATION_STICKY_PARTITION_FIELDS = [
   ["total_pole_cost", "Poles"],
   ["total_pole_painting_cost", "Pole painting"],
   ["total_sign_cost", "Signs"],
+  ["total_support_cost", "Reinforcement supports"],
   ["total_equipment_cost", "Equipment"],
   ["total_wall_cap_cost", "Wall caps"],
   ["total_signage_cabinet_cost", "Signage cabinets"],
@@ -206,6 +207,9 @@ export function buildFoundationTakeoff({
     const qty = joinQty([
       fmtQty(numOrNull(item?.concrete_volume_cy), "CY"),
       numOrNull(item?.rebar_feet) > 0 ? fmtQty(numOrNull(item.rebar_feet), "LF rebar", 1) : null,
+      // O-022i — the item amount includes modeled support money; the quantity
+      // basis must say so or a reinforced row cannot be reconciled.
+      numOrNull(item?.support_purchased_units) > 0 ? `${numOrNull(item.support_purchased_units)} supports` : null,
       numOrNull(item?.forming_qty) > 0 ? fmtQty(numOrNull(item.forming_qty), "forming", 1) : null,
       numOrNull(item?.excavation_volume_cy) > 0 ? fmtQty(numOrNull(item.excavation_volume_cy), "CY dug") : null,
     ]);

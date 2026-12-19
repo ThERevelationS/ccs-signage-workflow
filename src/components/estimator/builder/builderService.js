@@ -135,6 +135,7 @@ export const FOUNDATION_RECORD_TOTAL_FIELDS = [
   "total_pole_cost",
   "total_pole_painting_cost",
   "total_sign_cost",
+  "total_support_cost",
   "total_equipment_cost",
   "total_wall_cap_cost",
   "total_signage_cabinet_cost",

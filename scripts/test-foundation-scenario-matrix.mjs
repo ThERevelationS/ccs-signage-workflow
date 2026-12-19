@@ -92,7 +92,7 @@ const assertConsistent = (r, label) => {
     t.total_concrete_cost, t.concrete_delivery_cost, t.total_rebar_cost,
     t.total_excavation_cost, t.total_forming_materials_cost, t.total_labor_cost,
     t.total_wall_cost, t.total_pole_cost, t.total_pole_painting_cost,
-    t.total_equipment_cost, t.total_wall_cap_cost, t.total_sign_cost,
+    t.total_equipment_cost, t.total_wall_cap_cost, t.total_sign_cost, t.total_support_cost,
   ];
   if (fin(t.grand_total)) {
     // The partition is exact: every component field must EXIST (undefined means
@@ -495,6 +495,90 @@ ok('S32b every partition field is persisted by the page payload and declared in 
       && pageSrc.includes(`${aliases[f]} = calc.totals.${f}`);
     assert.ok(direct || aliased, `${f} is written in the page payload`);
     assert.ok(schemaSrc.includes(`"${f}"`), `${f} is declared in the entity schema`);
+  }
+});
+
+
+// ─── S03/S04 modern reinforcement design: composed v2 pricing consistency ───
+// The version-2 path prices steel + supports + placement labor through the
+// item projection inside calcProject. Consistency requirements: finite money,
+// exact partition, determinism, and the delta over the same footing without
+// reinforcement is exactly the reinforcement money — never a disturbed core.
+const rebarInventory = [
+  { id: 'rebar1', material_type: 'rebar', material_name: '#4 grade 60', unit: 'ft',
+    cost_per_unit: 0.42, rebar_diameter_inches: 0.5, rebar_weight_lb_per_ft: 0.668,
+    rebar_size: '#4', rebar_stock_lengths_inches: [240], active: true },
+  { id: 'sup1', material_type: 'rebar_support', material_name: '3in individual chair',
+    rebar_support_kind: 'chair', rebar_support_height_inches: 3,
+    rebar_support_footprint_length_inches: 2, rebar_support_footprint_width_inches: 2,
+    rebar_support_compatible_bar_sizes: ['#4'],
+    rebar_support_pack_size: 20, cost_per_unit: 1.5, active: true },
+];
+const rebarSettings = () => ({
+  ...baseSettings(),
+  foundation_rebar_time_linear_ft: 0.02, foundation_rebar_time_cross_section: 0.05,
+  foundation_rebar_support_time_each: 0.05,
+});
+const v2Design = {
+  version: 2, bar_diameter_inches: 0.5,
+  cover_inches: { side: 3, top: 3, bottom: 3 },
+  supports: { mode: 'auto', spacing_inches: 24 },
+  spread: { mats: [{ id: 'm1', bearing_elevation_inches: 3, max_spacing_x_inches: 12, max_spacing_z_inches: 12 }], inter_mat_ties: [] },
+};
+ok('S03 a version-2 reinforced footing prices steel+supports consistently through calcProject', () => {
+  const item = footingItem({
+    length_inches: 96, width_inches: 96, include_rebar: true,
+    reinforcement_calculation_version: 2,
+    reinforcement_design: structuredClone(v2Design),
+    reinforcement_material: { kind: 'catalog', inventory_id: 'rebar1' },
+  });
+  const inv = [...baseInventory(), ...rebarInventory];
+  const r = run(baseProject({ items: [item] }), inv, rebarSettings());
+  assert.ok(fin(r.totals.grand_total), `grand finite, got ${r.totals.grand_total}`);
+  assert.ok(fin(r.totals.total_rebar_cost) && r.totals.total_rebar_cost > 0,
+    `rebar money present, got ${r.totals.total_rebar_cost}`);
+  // Determinism: identical inputs reprice byte-identically.
+  const r2 = run(baseProject({ items: [structuredClone(item)] }), inv, rebarSettings());
+  assert.ok(close(r.totals.grand_total, r2.totals.grand_total, 0.0001), 'v2 pricing deterministic');
+  // The delta over the identical footing WITHOUT reinforcement is exactly the
+  // reinforcement money — concrete/excavation/forming untouched by the design.
+  const bare = run(baseProject({ items: [footingItem({ length_inches: 96, width_inches: 96 })] }), inv, rebarSettings());
+  assert.ok(fin(bare.totals.grand_total), 'bare footing prices');
+  const delta = r.totals.grand_total - bare.totals.grand_total;
+  assert.ok(delta > 0, 'reinforcement adds money');
+  assert.ok(close(bare.totals.total_concrete_cost, r.totals.total_concrete_cost, 0.001),
+    'concrete money undisturbed by the reinforcement design');
+  assert.ok(close(bare.totals.total_excavation_cost, r.totals.total_excavation_cost, 0.001),
+    'excavation undisturbed');
+  assertConsistent(r, 'S03');
+});
+ok('S04 a second mat layer prices strictly more steel than one layer, deterministically', () => {
+  const oneLayer = footingItem({
+    length_inches: 96, width_inches: 96, include_rebar: true,
+    reinforcement_calculation_version: 2,
+    reinforcement_design: structuredClone(v2Design),
+    reinforcement_material: { kind: 'catalog', inventory_id: 'rebar1' },
+  });
+  const twoLayerDesign = structuredClone(v2Design);
+  twoLayerDesign.spread.mats.push({ id: 'm2', bearing_elevation_inches: 9, max_spacing_x_inches: 12, max_spacing_z_inches: 12 });
+  twoLayerDesign.spread.inter_mat_ties = [{ id: 't1', spacing_inches: 24 }];
+  const twoLayer = footingItem({
+    length_inches: 96, width_inches: 96, include_rebar: true,
+    reinforcement_calculation_version: 2,
+    reinforcement_design: twoLayerDesign,
+    reinforcement_material: { kind: 'catalog', inventory_id: 'rebar1' },
+  });
+  const inv = [...baseInventory(), ...rebarInventory];
+  const r1 = run(baseProject({ items: [oneLayer] }), inv, rebarSettings());
+  const r2 = run(baseProject({ items: [twoLayer] }), inv, rebarSettings());
+  if (fin(r1.totals.total_rebar_cost) && fin(r2.totals.total_rebar_cost)) {
+    assert.ok(r2.totals.total_rebar_cost > r1.totals.total_rebar_cost,
+      `two layers price more steel (${r2.totals.total_rebar_cost} > ${r1.totals.total_rebar_cost})`);
+    assertConsistent(r2, 'S04');
+  } else {
+    // A held second layer must never price FREE money — it holds visibly.
+    assert.ok(r2.totals.total_rebar_cost === null || !fin(r2.totals.grand_total) || r2.inputIssues.length + r2.catalogIssues.length > 0,
+      'an unresolvable second layer holds visibly, never silently free');
   }
 });
 

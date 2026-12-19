@@ -55,7 +55,7 @@
 //   authoritative split-total partition when grand_total is absent, which it
 //   always is on persisted records since payload() never writes it):
 //     total_concrete + rebar + excavation + forming_materials + labor
-//     + total_wall + pole + pole_painting + sign + equipment + wall_cap
+//     + total_wall + pole + pole_painting + sign + support + equipment + wall_cap
 //     + signage_cabinet + landscape  ==  project cost total
 //   total_brick_cost / total_fill_cost are SUBSETS of total_wall_cost (outer
 //   material / internal fill only — no mortar, no labor) and are therefore
@@ -79,6 +79,7 @@
 //   'poles'         cost=total_pole_cost            cat outsourced_fab
 //   'pole_painting' cost=total_pole_painting_cost   cat outsourced_fab
 //   'signs'         cost=total_sign_cost            cat outsourced_fab
+//   'supports'      cost=total_support_cost         cat outsourced_fab
 //   'equipment'     cost=total_equipment_cost       cat outsourced_services
 //   'wall_caps'     cost=total_wall_cap_cost        cat outsourced_fab
 //   'signage'       cost=total_signage_cabinet_cost cat outsourced_fab
@@ -395,6 +396,30 @@ const FOUNDATION_COMPONENTS: readonly FoundationComponentSpec[] = [
         if (!isRecord(p) || !Array.isArray((p as any).signs)) continue;
         const n = (p as any).signs.filter((row: unknown) => isRecord(row) && (row as any).display_only !== true).length;
         if (n) hit = true;
+        total += n;
+      }
+      return hit ? total : (rows.length ? 0 : null);
+    },
+    category_key: 'outsourced_fab',
+  },
+  {
+    // O-022i — modeled reinforcement support money (chairs/stands material +
+    // placement labor). Priced into item totals since the support-chain
+    // activation but exposed in no partition field until O-022i — the same
+    // breakdown-gap class as O-022h sign money. Qty counts purchased units
+    // across items so pack rounding stays visible in the extension math.
+    key: 'supports',
+    label: 'Reinforcement Supports',
+    costFields: ['total_support_cost'],
+    qtyFrom: (rec) => {
+      const rows = rec.items;
+      if (!Array.isArray(rows)) return null;
+      let hit = false;
+      let total = 0;
+      for (const it of rows) {
+        if (!isRecord(it)) continue;
+        const n = num((it as any).support_purchased_units);
+        if (n > 0) hit = true;
         total += n;
       }
       return hit ? total : (rows.length ? 0 : null);

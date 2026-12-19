@@ -132,6 +132,10 @@ function _impl_categorizeFoundationProject(p) {
   // without it the category rollup undercounted the project cost basis.
   const poleSigns = num(p.total_sign_cost);
   if (poleSigns > 0) lines.push({ module: 'foundation', label: 'Pole-Mounted Signs', cost: poleSigns, category_key: 'outsourced_fab' });
+  // O-022i — modeled reinforcement support money is its own partition field;
+  // without it the rollup undercounted reinforced projects.
+  const rebarSupports = num(p.total_support_cost);
+  if (rebarSupports > 0) lines.push({ module: 'foundation', label: 'Reinforcement Supports', cost: rebarSupports, category_key: 'outsourced_fab' });
   const eq = num(p.total_equipment_cost);
   if (eq > 0) lines.push({ module: 'foundation', label: 'Foundation Equipment Rental', cost: eq, category_key: 'outsourced_services' });
 

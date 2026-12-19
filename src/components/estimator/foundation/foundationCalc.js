@@ -572,6 +572,14 @@ export function calcProject(project, rawInventory, settings = {}, options = {}) 
     concrete_trucks: delivery.trucksList,
     additional_stops_cost: delivery.additionalStopsCost,
     total_rebar_cost: category("total_rebar_cost", sum("rebar_cost")),
+    // O-022i -- modeled reinforcement support money (chairs/stands material +
+    // placement labor) prices into item_total_cost — and therefore grand_total
+    // — through the version-2 projection, but was exposed in no partition
+    // field: the same breakdown-gap class as O-022h sign money, introduced
+    // with the support-chain activation. The aggregate shares sum()'s hold
+    // contract — an item whose pricing is unavailable without a saved snapshot
+    // nulls the bucket rather than laundering it.
+    total_support_cost: category("total_support_cost", sum("support_cost")),
     total_excavation_cost: category("total_excavation_cost", sum("excavation_cost")),
     total_forming_materials_cost: category("total_forming_materials_cost", sum("forming_cost")),
     total_labor_cost: category("total_labor_cost", addKnown(sum("pouring_cost"), sum("finishing_cost"))),
