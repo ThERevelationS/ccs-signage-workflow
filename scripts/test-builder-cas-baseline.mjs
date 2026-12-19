@@ -140,5 +140,147 @@ const run = async () => {
 };
 await run();
 
+// ─── layer 3: the invariant generalized repo-wide ───────────────────────────
+// The builderService defect survived inception because nothing pinned the
+// alignment class. Every replaceEstimateFieldsIfUnchanged call anywhere in
+// src/ must build its baseline over the SAME key set as nextFields:
+//   - nextFields as a bare identifier: the baseline construction must mention
+//     that identifier (shared-variable pattern, trivially aligned)
+//   - nextFields as an object literal: every top-level key (incl. spread
+//     sources) must appear in the baseline's own key set
+const splitTopLevel = (text) => {
+  const parts = [];
+  let depth = 0, cur = '', str = null;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (str) {
+      cur += ch;
+      if (ch === str && text[i - 1] !== '\\') str = null;
+      continue;
+    }
+    if (ch === '"' || ch === "'" || ch === '`') { str = ch; cur += ch; continue; }
+    if (ch === '{' || ch === '(' || ch === '[') depth++;
+    if (ch === '}' || ch === ')' || ch === ']') depth--;
+    if (ch === ',' && depth === 0) { parts.push(cur); cur = ''; continue; }
+    cur += ch;
+  }
+  if (cur.trim()) parts.push(cur);
+  return parts;
+};
+const extractBalanced = (src, openIdx, openCh, closeCh) => {
+  let depth = 0;
+  for (let i = openIdx; i < src.length; i++) {
+    if (src[i] === openCh) depth++;
+    else if (src[i] === closeCh) { depth--; if (depth === 0) return { text: src.slice(openIdx, i + 1), end: i + 1 }; }
+  }
+  return null;
+};
+const literalKeys = (objLiteralText) => {
+  const inner = objLiteralText.trim().replace(/^\{/, '').replace(/\}$/, '');
+  const keys = new Set();
+  for (const part of splitTopLevel(inner)) {
+    const t = part.trim();
+    if (!t) continue;
+    const spread = t.match(/^\.{3}\s*([\w$]+)/);
+    if (spread) { keys.add('...' + spread[1]); continue; }
+    const kv = t.match(/^["']?([\w$]+)["']?\s*:/);
+    if (kv) { keys.add(kv[1]); continue; }
+    const shorthand = t.match(/^([\w$]+)$/);
+    if (shorthand) keys.add(shorthand[1]);
+  }
+  return keys;
+};
+const extractKwargValue = (callText, key) => {
+  // explicit `key: value` form
+  const idx = callText.indexOf(key + ':');
+  if (idx >= 0) {
+    let i = idx + key.length + 1;
+    while (i < callText.length && /\s/.test(callText[i])) i++;
+    if (callText[i] === '{') return extractBalanced(callText, i, '{', '}')?.text ?? null;
+    const m = callText.slice(i).match(/^[\w$]+/);
+    return m ? m[0] : null;
+  }
+  // shorthand form `nextFields,` / `nextFields}` — the value is the identifier itself
+  const shorthand = new RegExp(`[{,]\\s*${key}\\s*[,}]`).test(callText);
+  if (shorthand) return key;
+  return null;
+};
+// the full argument list text of the first expectedEstimateFields(...) in the call
+const extractBaselineArgs = (callText) => {
+  const calleeIdx = callText.indexOf('expectedEstimateFields(');
+  if (calleeIdx < 0) return null;
+  const ext = extractBalanced(callText, calleeIdx + 'expectedEstimateFields'.length, '(', ')');
+  return ext ? ext.text.slice(1, -1) : null;
+};
+const casInvariantScan = (file) => {
+  const src = fs.readFileSync(file, 'utf8');
+  const findings = [];
+  const re = /replaceEstimateFieldsIfUnchanged\(\{/g;
+  let m;
+  while ((m = re.exec(src))) {
+    // skip the function DEFINITION (destructured params), not a call site
+    const before = src.slice(Math.max(0, m.index - 60), m.index);
+    if (/function\s+$/.test(before) || /export\s+(async\s+)?function\s*$/.test(before)) continue;
+    const openIdx = m.index + 'replaceEstimateFieldsIfUnchanged('.length;
+    const ext = extractBalanced(src, openIdx, '{', '}');
+    if (!ext) continue;
+    const callText = ext.text;
+    const nextRaw = extractKwargValue(callText, 'nextFields');
+    const expRaw = extractKwargValue(callText, 'expectedFields');
+    if (!nextRaw || !expRaw) { findings.push({ ok: false, why: 'unparseable call shape', at: m.index }); continue; }
+    const baselineArgs = extractBaselineArgs(callText);
+    if (/^[\w$]+$/.test(nextRaw)) {
+      // bare-identifier nextFields: aligned iff the baseline derives from it
+      findings.push((baselineArgs && splitTopLevel(baselineArgs).some((a) => a.trim() === nextRaw)) || (expRaw.includes && expRaw.includes(nextRaw))
+        ? { ok: true, shape: 'shared-var' }
+        : { ok: false, why: `nextFields ${nextRaw} not in baseline construction`, at: m.index });
+      continue;
+    }
+    if (!nextRaw.startsWith('{')) { findings.push({ ok: false, why: `nextFields shape unrecognized: ${nextRaw.slice(0, 40)}`, at: m.index }); continue; }
+    // literal nextFields: the baseline's second argument must cover the keys
+    if (!baselineArgs) { findings.push({ ok: false, why: 'no expectedEstimateFields in baseline', at: m.index }); continue; }
+    const args = splitTopLevel(baselineArgs);
+    const baselineSpec = (args[1] || '').trim();
+    if (!baselineSpec.startsWith('{')) {
+      // second arg is a variable/expression — aligned iff identical to nextFields text
+      findings.push(baselineSpec === nextRaw.trim()
+        ? { ok: true, shape: 'same-expr' }
+        : { ok: false, why: `baseline spec not a literal nor identical: ${baselineSpec.slice(0, 50)}`, at: m.index });
+      continue;
+    }
+    const baseKeys = literalKeys(baselineSpec);
+    const nextKeys = literalKeys(nextRaw);
+    const missing = [...nextKeys].filter((k) => !baseKeys.has(k));
+    findings.push(missing.length === 0
+      ? { ok: true, shape: 'literal-aligned' }
+      : { ok: false, why: `nextFields keys missing from baseline: ${missing.join(', ')}`, at: m.index });
+  }
+  return findings;
+};
+ok('CB4 every replaceEstimateFieldsIfUnchanged call in src/ is baseline-aligned', () => {
+  const consumers = [];
+  const walk = (dir) => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const p = path.join(dir, entry.name);
+      if (entry.isDirectory()) { if (!entry.name.startsWith('.') && entry.name !== 'node_modules') walk(p); continue; }
+      if (!/\.(js|jsx|ts|tsx)$/.test(entry.name)) continue;
+      const text = fs.readFileSync(p, 'utf8');
+      if (text.includes('replaceEstimateFieldsIfUnchanged({')) consumers.push(p);
+    }
+  };
+  walk('src');
+  assert.ok(consumers.length >= 5, `expected at least 5 consumer files, found ${consumers.length}`);
+  const failures = [];
+  let scanned = 0;
+  for (const file of consumers) {
+    for (const f of casInvariantScan(file)) {
+      scanned += 1;
+      if (!f.ok) failures.push(`${file} @${f.at}: ${f.why}`);
+    }
+  }
+  assert.ok(scanned >= 8, `expected at least 8 call sites scanned, found ${scanned}`);
+  assert.deepEqual(failures, [], `misaligned CAS call sites:\n${failures.join('\n')}`);
+});
+
 console.log(`builder-cas-baseline passed=${passed} failed=${failed}`);
 if (failed) process.exit(1);
