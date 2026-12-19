@@ -85,12 +85,19 @@ const assertConsistent = (r, label) => {
     t.total_concrete_cost, t.concrete_delivery_cost, t.total_rebar_cost,
     t.total_excavation_cost, t.total_forming_materials_cost, t.total_labor_cost,
     t.total_wall_cost, t.total_pole_cost, t.total_pole_painting_cost,
-    t.total_equipment_cost, t.total_wall_cap_cost,
+    t.total_equipment_cost, t.total_wall_cap_cost, t.total_sign_cost,
   ];
-  if (fin(t.grand_total) && parts.every((p) => fin(p) || p === null || p === undefined)) {
-    const sum = parts.reduce((s, p) => s + (fin(p) ? p : 0), 0);
-    assert.ok(close(t.grand_total, sum, 0.02),
-      `${label}: grand_total ${t.grand_total} ≠ component sum ${sum}`);
+  if (fin(t.grand_total)) {
+    // The partition is exact: every component field must EXIST (undefined means
+    // the engine never exposed the bucket — a breakdown gap, never a zero) and
+    // the exposed fields must sum to the grand total. Held buckets are null.
+    assert.ok(parts.every((p) => p !== undefined),
+      `${label}: a money bucket is missing from totals entirely (breakdown gap)`);
+    if (parts.every((p) => fin(p))) {
+      const sum = parts.reduce((s2, p) => s2 + p, 0);
+      assert.ok(close(t.grand_total, sum, 0.02),
+        `${label}: grand_total ${t.grand_total} ≠ component sum ${sum}`);
+    }
   }
 };
 const takeoffOf = (r, project) => buildFoundationTakeoff({
@@ -306,6 +313,112 @@ ok('S36b malformed wall/cap/pole rows never crash the projection', () => {
   assert.ok(r && r.totals, 'projection survives malformed rows');
   const money = [r.totals.grand_total, r.totals.total_wall_cost, r.totals.total_wall_cap_cost, r.totals.total_pole_cost];
   for (const m of money) assert.ok(m === null || m === undefined || fin(m), `NaN leaked: ${m}`);
+});
+
+
+// ─── S08 single pole and cabinet: exact money through the section layer ─────
+// Hand-verified economics: pole height 120in + embedment 36in = 156in = 13 LF
+// × $20/LF = $260 pole. Sign $500 unit + $50 hardware = $550. Pole total $810.
+// Cabinet 2 × $300 = $600 lands in the section layer (never inside grand_total
+// itself — the composition seam adds extras hold-aware).
+const poleInventoryRow = { id: 'pole1', material_type: 'pole', material_name: '4in round steel',
+  cost_per_unit: 20, pole_shape: 'round', pole_width_inches: 4, active: true };
+const poleRow = (over = {}) => ({ component_id: 'pp1', pole_id: 'pole1',
+  height_inches: 120, embedment_inches: 36, ...over });
+const sectionMoney = (r) => {
+  const base = r.totals.grand_total, cab = r.totals.total_signage_cabinet_cost, land = r.totals.total_landscape_cost;
+  return fin(base) && fin(cab) && fin(land) ? base + cab + land : null;
+};
+ok('S08 single pole and cabinet — exact hand-computed money lands once per surface', () => {
+  const project = baseProject({
+    poles: [poleRow({ signs: [{ unit_cost: 500, hardware_cost: 50 }] })],
+    signage_cabinets: [{ unit_cost: 300, quantity: 2 }],
+  });
+  const inv = [...baseInventory(), poleInventoryRow];
+  const r = run(project, inv);
+  assert.ok(fin(r.totals.total_pole_cost), `pole total finite, got ${r.totals.total_pole_cost}`);
+  assert.ok(close(r.totals.total_pole_cost, 260, 0.01), `pole money 13 LF × $20 = $260, got ${r.totals.total_pole_cost}`);
+  const pole = r.poles[0];
+  assert.equal(pole.required_length_inches, 156, 'embedment contributes to required length');
+  assert.ok(close(pole.total_sign_cost, 550, 0.01), 'sign money lands exactly once in the pole');
+  assert.ok(close(pole.total_cost, 810, 0.01), `pole total = 260 + 550 = $810, got ${pole.total_cost}`);
+  // total_pole_cost in totals carries pole material only; sign money is inside
+  // polesTotal composition — grand_total must include it exactly once.
+  assert.ok(close(r.totals.grand_total - r.totals.total_wall_cost - (r.totals.total_equipment_cost || 0),
+    (r.items[0].item_total_cost) + 810 + (r.totals.total_wall_cap_cost || 0), 0.02),
+    'grand_total composes items + poles-with-signs exactly once');
+  assert.equal(r.totals.total_signage_cabinet_cost, 600, 'cabinet money 2 × $300');
+  const section = sectionMoney(r);
+  assert.ok(fin(section), 'section money finite with cabinets');
+  assert.ok(close(section, r.totals.grand_total + 600, 0.01),
+    'section = grand + cabinet money exactly once');
+  assertConsistent(r, 'S08');
+});
+
+// ─── S09 twin-pole sign over two foundations: no duplicated sign charge ─────
+ok('S09 a sign spanning two poles charges once; a display_only link bills nothing', () => {
+  const signRow = { unit_cost: 900, spans: '1,2' };
+  const project = baseProject({
+    items: [footingItem({ component_id: 'it1' }), footingItem({ component_id: 'it2' })],
+    poles: [
+      poleRow({ component_id: 'pp1', signs: [signRow] }),
+      poleRow({ component_id: 'pp2', signs: [{ unit_cost: 900, spans: '1,2', display_only: true }] }),
+    ],
+  });
+  const inv = [...baseInventory(), poleInventoryRow];
+  const r = run(project, inv);
+  assert.ok(fin(r.totals.grand_total), 'grand finite');
+  const p1 = r.poles.find((p) => p.component_id === 'pp1');
+  const p2 = r.poles.find((p) => p.component_id === 'pp2');
+  assert.ok(close(p1.total_sign_cost, 900, 0.01), 'the owning pole prices the sign once');
+  assert.equal(p2.total_sign_cost, 0, 'the display_only link bills nothing');
+  assert.ok(close(p2.total_cost, 260, 0.01), 'second pole prices its material only');
+  // Across the whole projection the $900 sign appears exactly once.
+  const signMoney = r.poles.reduce((sum, p) => sum + (p.total_sign_cost || 0), 0);
+  assert.ok(close(signMoney, 900, 0.01), `exactly one $900 sign across the assembly, got ${signMoney}`);
+  assertConsistent(r, 'S09');
+});
+
+// ─── S11 several signs on one assembly: distinct costs aggregate exactly ────
+ok('S11 several signs on one assembly aggregate distinctly without loss', () => {
+  const project = baseProject({
+    poles: [poleRow({ signs: [
+      { unit_cost: 100, hardware_cost: 10 },
+      { unit_cost: 200, labor_cost: 20, paint_cost: 5 },
+      { unit_cost: 300 },
+    ] })],
+  });
+  const r = run(project, [...baseInventory(), poleInventoryRow]);
+  const pole = r.poles[0];
+  // 100+10 + 200+20+5 + 300 = 635
+  assert.ok(close(pole.total_sign_cost, 635, 0.01), `distinct signs sum exactly, got ${pole.total_sign_cost}`);
+  assert.ok(close(pole.total_cost, 260 + 635, 0.01), 'all sign money reaches the pole total');
+  assertConsistent(r, 'S11');
+});
+
+// ─── S12 reorder stability: money invariant under pole reordering ───────────
+ok('S12 reordering poles never changes the money — deterministic composition', () => {
+  const mkPoles = () => [
+    poleRow({ component_id: 'pp1', signs: [{ unit_cost: 100 }] }),
+    poleRow({ component_id: 'pp2', height_inches: 96, signs: [{ unit_cost: 200, hardware_cost: 25 }] }),
+    poleRow({ component_id: 'pp3', height_inches: 144, embedment_inches: 48 }),
+  ];
+  const inv = [...baseInventory(), poleInventoryRow];
+  const forward = run(baseProject({ poles: mkPoles() }), inv);
+  const reversed = run(baseProject({ poles: mkPoles().reverse() }), inv);
+  assert.ok(close(forward.totals.grand_total, reversed.totals.grand_total, 0.001),
+    'grand_total invariant under reordering');
+  assert.ok(close(forward.totals.total_pole_cost, reversed.totals.total_pole_cost, 0.001),
+    'pole money invariant');
+  const fSigns = forward.poles.reduce((s2, p) => s2 + (p.total_sign_cost || 0), 0);
+  const rSigns = reversed.poles.reduce((s2, p) => s2 + (p.total_sign_cost || 0), 0);
+  assert.ok(close(fSigns, rSigns, 0.001), 'sign money invariant');
+  // Per-component identity is stable: each pole keeps its own cost through the reorder.
+  for (const id of ['pp1', 'pp2', 'pp3']) {
+    const f = forward.poles.find((p) => p.component_id === id);
+    const rv = reversed.poles.find((p) => p.component_id === id);
+    assert.ok(close(f.total_cost, rv.total_cost, 0.001), `${id} cost stable`);
+  }
 });
 
 console.log(`foundation-scenario-matrix passed=${passed} failed=${failed}`);

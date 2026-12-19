@@ -134,6 +134,7 @@ export const FOUNDATION_RECORD_TOTAL_FIELDS = [
   "total_wall_cost",
   "total_pole_cost",
   "total_pole_painting_cost",
+  "total_sign_cost",
   "total_equipment_cost",
   "total_wall_cap_cost",
   "total_signage_cabinet_cost",
@@ -141,7 +142,7 @@ export const FOUNDATION_RECORD_TOTAL_FIELDS = [
 ];
 
 // Null when no split-total field carries a finite number; otherwise the sum of
-// the 12 persisted fields with absent fields counting as $0. Shared by
+// the persisted fields with absent fields counting as $0. Shared by
 // sourceProjectTotal's foundation branch and foundationRecordSavedTotal so the
 // acknowledged-cost comparator and the live-cost path can never disagree about
 // which fields form the authoritative partition.

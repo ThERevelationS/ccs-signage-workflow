@@ -55,7 +55,7 @@
 //   authoritative split-total partition when grand_total is absent, which it
 //   always is on persisted records since payload() never writes it):
 //     total_concrete + rebar + excavation + forming_materials + labor
-//     + total_wall + pole + pole_painting + equipment + wall_cap
+//     + total_wall + pole + pole_painting + sign + equipment + wall_cap
 //     + signage_cabinet + landscape  ==  project cost total
 //   total_brick_cost / total_fill_cost are SUBSETS of total_wall_cost (outer
 //   material / internal fill only — no mortar, no labor) and are therefore
@@ -78,6 +78,7 @@
 //   'walls'         cost=total_wall_cost (fallback when no walls[] breakdown)
 //   'poles'         cost=total_pole_cost            cat outsourced_fab
 //   'pole_painting' cost=total_pole_painting_cost   cat outsourced_fab
+//   'signs'         cost=total_sign_cost            cat outsourced_fab
 //   'equipment'     cost=total_equipment_cost       cat outsourced_services
 //   'wall_caps'     cost=total_wall_cap_cost        cat outsourced_fab
 //   'signage'       cost=total_signage_cabinet_cost cat outsourced_fab
@@ -371,6 +372,32 @@ const FOUNDATION_COMPONENTS: readonly FoundationComponentSpec[] = [
         (p) => isRecord(p) && (p.paint === true || num(p.pole_painting_cost) > 0),
       ).length;
       return n || (rows.length ? 0 : null);
+    },
+    category_key: 'outsourced_fab',
+  },
+  {
+    // O-022h — authored pole-mounted sign money. It is inside every pole's
+    // total_cost (and therefore the live section total) but was exposed in no
+    // persisted partition field until O-022h; without this line the wire-built
+    // estimate undercounted every pole-sign project by exactly the sign money.
+    // Qty counts authored non-display-only sign rows across all poles —
+    // display_only links are owned by the sign module's own pricing (CMP-E08)
+    // and never bill here.
+    key: 'signs',
+    label: 'Pole-Mounted Signs',
+    costFields: ['total_sign_cost'],
+    qtyFrom: (rec) => {
+      const rows = rec.poles;
+      if (!Array.isArray(rows)) return null;
+      let hit = false;
+      let total = 0;
+      for (const p of rows) {
+        if (!isRecord(p) || !Array.isArray((p as any).signs)) continue;
+        const n = (p as any).signs.filter((row: unknown) => isRecord(row) && (row as any).display_only !== true).length;
+        if (n) hit = true;
+        total += n;
+      }
+      return hit ? total : (rows.length ? 0 : null);
     },
     category_key: 'outsourced_fab',
   },

@@ -128,6 +128,10 @@ function _impl_categorizeFoundationProject(p) {
   if (fLabor > 0) lines.push({ module: 'foundation', label: 'Foundation Labor', cost: fLabor, category_key: 'inhouse_labor' });
   const poles = num(p.total_pole_cost) + num(p.total_pole_painting_cost);
   if (poles > 0) lines.push({ module: 'foundation', label: 'Poles & Pole Painting', cost: poles, category_key: 'outsourced_fab' });
+  // O-022h — authored pole-mounted sign money is its own partition field;
+  // without it the category rollup undercounted the project cost basis.
+  const poleSigns = num(p.total_sign_cost);
+  if (poleSigns > 0) lines.push({ module: 'foundation', label: 'Pole-Mounted Signs', cost: poleSigns, category_key: 'outsourced_fab' });
   const eq = num(p.total_equipment_cost);
   if (eq > 0) lines.push({ module: 'foundation', label: 'Foundation Equipment Rental', cost: eq, category_key: 'outsourced_services' });
 

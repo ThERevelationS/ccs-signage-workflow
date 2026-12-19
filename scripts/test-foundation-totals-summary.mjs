@@ -317,6 +317,34 @@ ok('T9 empty inputs produce no groups at all', () => {
   assert.equal(r.groups.length, 0);
   assert.equal(r.rowCount, 0);
 });
+ok('T9b pole rows disclose sign money in the quantity basis (O-022h)', () => {
+  const r = buildFoundationTakeoff({
+    poles: [
+      { pole_name: '4in round', required_length_inches: 156, total_cost: 810, pole_cost: 260, total_sign_cost: 550 },
+      { pole_name: 'bare', required_length_inches: 120, total_cost: 200, pole_cost: 200 },
+    ],
+    polePricing: [{ available: true }, { available: true }],
+  });
+  const rows = r.groups.find((g) => g.key === 'poles').rows;
+  assert.ok(rows[0].qty.includes('+ signs'), 'sign-carrying pole discloses the money basis');
+  assert.ok(!rows[1].qty.includes('signs'), 'signless pole carries no hint');
+  assert.equal(rows[0].amount, 810, 'amount is the full pole total including signs');
+});
+ok('T9c the sticky partition exposes sign money as its own bucket', () => {
+  const fields = FOUNDATION_STICKY_PARTITION_FIELDS.map(([f]) => f);
+  assert.ok(fields.includes('total_sign_cost'), 'sign money is a partition field');
+  assert.ok(fields.indexOf('total_sign_cost') > fields.indexOf('total_pole_painting_cost'),
+    'positioned with the pole group');
+  // A held sign bucket enumerates in the checklist like every other bucket.
+  // (held-enumeration of the bucket is covered in K2-derived form below —
+  //  healthyTotals is defined with the checklist section.)
+  const totals = Object.fromEntries(FOUNDATION_STICKY_PARTITION_FIELDS.map(([f]) => [f, 0]));
+  totals.total_sign_cost = null;
+  const r = buildFoundationInputChecklist({ totals, issues: {} });
+  const held = r.groups.find((g) => g.key === 'held');
+  assert.ok(held.items.some((i) => i.field === 'total_sign_cost'), 'held sign money enumerates visibly');
+});
+
 ok('T10 landscape rows flag held when pricing unavailable OR cost non-finite', () => {
   const r = buildFoundationTakeoff({
     landscapeLines: [{ label: 'Mulch', sqft: 100, cost: 50 }, { label: 'Stone', sqft: 40, cost: null }],

@@ -22,7 +22,7 @@ const DERIVED_ITEM_FIELDS = new Set([
 ]);
 const DERIVED_PROJECT_FIELDS = new Set([
   "grand_total", "total_concrete_cost", "total_rebar_cost", "total_excavation_cost", "total_labor_cost",
-  "total_equipment_cost", "total_forming_materials_cost", "total_pole_cost", "total_pole_painting_cost",
+  "total_equipment_cost", "total_forming_materials_cost", "total_pole_cost", "total_pole_painting_cost", "total_sign_cost",
   "total_brick_cost", "total_fill_cost", "total_wall_cost", "total_wall_cap_cost",
   "total_signage_cabinet_cost", "total_landscape_cost", "concrete_delivery_snapshot", "builder_calculation",
 ]);

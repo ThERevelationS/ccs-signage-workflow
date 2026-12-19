@@ -160,6 +160,40 @@ const BASELINE = 5487.5; // 4390 x 1.25
   eq(lines[9].category_key, 'outsourced_services', 'equipment categorizer parity');
   eq(lines.reduce((s, l) => s + l.cost, 0), COST_TOTAL, 'sum invariant = sourceProjectTotal partition');
 
+  // O-022h — authored sign money: total_sign_cost is a partition field of its
+  // own (it is inside grand_total/section money but was historically exposed
+  // in NO record field, so wire-built estimate lines undercounted every
+  // pole-sign project by exactly the sign money). The line emits only when
+  // the field is finite — sign-less projects and legacy records are unchanged.
+  {
+    const withSigns = {
+      ...plainProject(),
+      total_sign_cost: 635,
+      poles: [{
+        pole_id: 'p1', paint: true, pole_cost: 300, pole_painting_cost: 60, total_cost: 995,
+        signs: [
+          { unit_cost: 100, hardware_cost: 10 },
+          { unit_cost: 200, labor_cost: 20 },
+          { unit_cost: 300, display_only: true },
+        ],
+      }],
+    };
+    const slines = foundationCostLines(withSigns);
+    const skeys = slines.map((l) => l.key);
+    eq(slines.length, 14, 'sign money adds a fourteenth line');
+    eq(skeys.join(','), 'concrete,rebar,excavation,forming,labor,wall_materials,wall_labor,poles,pole_painting,signs,equipment,wall_caps,signage,landscape', 'signs line in canonical position after pole_painting');
+    const signLine = slines.find((l) => l.key === 'signs');
+    eq(signLine.cost, 635, 'signs line carries the partition field exactly');
+    eq(signLine.qty, 2, 'signs qty counts non-display-only sign rows');
+    eq(signLine.category_key, 'outsourced_fab', 'signs categorize as fabrication parity with cabinets');
+    eq(slines.reduce((s2, l) => s2 + l.cost, 0), COST_TOTAL + 635, 'sum invariant holds with sign money');
+    // No sign rows authored but the field present at zero: a real line.
+    const zeroSigns = { ...plainProject(), total_sign_cost: 0 };
+    ok(foundationCostLines(zeroSigns).some((l) => l.key === 'signs' && l.cost === 0), 'explicit zero sign cost is a real line');
+    // Field absent (legacy record): no line, partition unchanged.
+    ok(!foundationCostLines(plainProject()).some((l) => l.key === 'signs'), 'no signs line without the field');
+  }
+
   // No walls[] breakdown -> the aggregate total_wall_cost fills the slot.
   const agg = { ...plainProject() }; delete agg.walls;
   const aggLines = foundationCostLines(agg);

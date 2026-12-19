@@ -27,7 +27,7 @@ const joinQty = (parts) => {
 };
 
 // ─── Persisted split-total partition ─────────────────────────────────────────
-// The same 12-field partition O-010 established (FOUNDATION_RECORD_TOTAL_FIELDS
+// The same partition O-010 established (FOUNDATION_RECORD_TOTAL_FIELDS
 // in builderService.js — kept in sync there; the model test asserts parity).
 // total_brick_cost / total_fill_cost are subsets of total_wall_cost and are
 // NEVER counted separately. A non-finite partition field is a held bucket:
@@ -41,6 +41,7 @@ export const FOUNDATION_STICKY_PARTITION_FIELDS = [
   ["total_wall_cost", "Walls"],
   ["total_pole_cost", "Poles"],
   ["total_pole_painting_cost", "Pole painting"],
+  ["total_sign_cost", "Signs"],
   ["total_equipment_cost", "Equipment"],
   ["total_wall_cap_cost", "Wall caps"],
   ["total_signage_cabinet_cost", "Signage cabinets"],
@@ -278,6 +279,10 @@ export function buildFoundationTakeoff({
       billedInches !== null ? fmtQty(billedInches / 12, "LF billed", 1) : null,
       numOrNull(pole?.stock_pieces) > 0 ? `${numOrNull(pole.stock_pieces)} stock pc${numOrNull(pole.stock_pieces) === 1 ? "" : "s"}` : null,
       numOrNull(pole?.pole_painting_cost) > 0 ? "+ painting" : null,
+      // O-022h -- the row amount is the pole's full total_cost, which includes
+      // authored sign money; the quantity basis must say so or the row cannot
+      // be reconciled (13 LF at the LF rate ≠ the displayed amount).
+      numOrNull(pole?.total_sign_cost) > 0 ? "+ signs" : null,
     ]);
     return {
       key: `pole-${index}`,

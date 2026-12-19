@@ -1121,6 +1121,7 @@ function FoundationEstimator({ embedded = false, embeddedProjectId, embeddedEsti
     total_forming_materials_cost: calc.totals.total_forming_materials_cost,
     total_pole_cost: calc.totals.total_pole_cost,
     total_pole_painting_cost: calc.totals.total_pole_painting_cost,
+    total_sign_cost: calc.totals.total_sign_cost,
     total_brick_cost: calc.totals.total_brick_cost,
     total_fill_cost: calc.totals.total_fill_cost,
     total_wall_cost: calc.totals.total_wall_cost,

@@ -94,6 +94,7 @@ export default function FoundationTotals({ totals, pricingUnavailable = false, s
     ["Labor", totals.total_labor_cost],
     ["Poles", totals.total_pole_cost],
     ["Pole painting", totals.total_pole_painting_cost],
+    ["Signs", totals.total_sign_cost],
     ["Wall material", totals.total_brick_cost],
     ["Internal fill wall", totals.total_fill_cost],
     ["Wall mortar + labor", wallMortar],

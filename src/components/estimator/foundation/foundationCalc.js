@@ -577,6 +577,13 @@ export function calcProject(project, rawInventory, settings = {}, options = {}) 
     total_labor_cost: category("total_labor_cost", addKnown(sum("pouring_cost"), sum("finishing_cost"))),
     total_pole_cost: category("total_pole_cost", sumPole("pole_cost")),
     total_pole_painting_cost: category("total_pole_painting_cost", sumPole("pole_painting_cost")),
+    // O-022h -- authored sign money is inside every pole's total_cost and
+    // therefore inside grand_total, but was exposed in NO partition field:
+    // the breakdown rows, the persisted record split and the acknowledged-cost
+    // baseline all undercounted a pole-sign project by exactly the sign money.
+    // The aggregate is hold-aware through the same sumPole contract — a pole
+    // whose sign rows are malformed nulls the bucket, never launders it to $0.
+    total_sign_cost: category("total_sign_cost", sumPole("total_sign_cost")),
     total_brick_cost: sumWall("materialCost"),
     total_fill_cost: sumWall("internalMaterialCost"),
     total_equipment_cost: category("total_equipment_cost", equipmentTotal),
