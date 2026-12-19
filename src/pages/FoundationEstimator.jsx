@@ -994,7 +994,7 @@ function FoundationEstimator({ embedded = false, embeddedProjectId, embeddedEsti
     : calc.totals.grand_total + cabinetCost + landscapeCost;
 
   // Saved-vs-current reconciliation (CMP-A10): the acknowledged record's
-  // persisted 12-field split-total sum — the same number the linked estimate
+  // persisted split-total sum — the same number the linked estimate
   // stored as live_total_snapshot at the last Builder save (manual add-on
   // Product parts live only on the estimate side, so record-sum is the right
   // comparator for this module-scoped sectionTotal). Null for a never-priced
@@ -1084,7 +1084,12 @@ function FoundationEstimator({ embedded = false, embeddedProjectId, embeddedEsti
           // O-099 (CMP-H08) -- cost-delta numbers: the superseded revision's
           // total cost rides the snapshot so a pair-compare surfaces the
           // cost delta per change (never an invented total; held = null).
-          total_cost: Number.isFinite(calc?.totals?.total) ? calc.totals.total : null,
+          // O-022h — the field this read (`totals.total`) never existed on the
+          // calc output, so every revision snapshot recorded null and the
+          // pair-compare cost delta was dead since inception. The intended
+          // quantity is the composed section total (grand + cabinets +
+          // landscape), with the same null-honesty: held = null.
+          total_cost: Number.isFinite(sectionTotal) ? sectionTotal : null,
         },
       }] : []),
     ],

@@ -29,6 +29,13 @@ const calcMod = await import(pathToFileURL(path.resolve('.audit-work/scenario01/
 const { calcProject } = calcMod;
 const totalsMod = await import(pathToFileURL(path.resolve('src/components/estimator/foundation/foundationTotalsSummary.js')).href);
 const { buildFoundationTakeoff } = totalsMod;
+const asmBundle = await esbuild.build({
+  entryPoints: ['src/components/estimator/foundation/foundationAssemblyModel.js'],
+  bundle: true, format: 'esm', platform: 'node', write: false,
+  loader: { '.js': 'jsx', '.jsx': 'jsx' }, external: ['react', 'react-dom'],
+});
+fs.writeFileSync('.audit-work/scenario01/asm.bundle.mjs', asmBundle.outputFiles[0].text);
+const { cloneFoundationComponents } = await import(pathToFileURL(path.resolve('.audit-work/scenario01/asm.bundle.mjs')).href);
 const landBundle = await esbuild.build({
   entryPoints: ['src/components/estimator/foundation/landscapeMaterials.js'],
   bundle: true, format: 'esm', platform: 'node', write: false,
@@ -418,6 +425,76 @@ ok('S12 reordering poles never changes the money — deterministic composition',
     const f = forward.poles.find((p) => p.component_id === id);
     const rv = reversed.poles.find((p) => p.component_id === id);
     assert.ok(close(f.total_cost, rv.total_cost, 0.001), `${id} cost stable`);
+  }
+});
+
+
+// ─── S30 copy/reopen: a copied project reprices to byte-identical money ─────
+ok('S30 copying a full assembly retains every money-relevant input exactly', () => {
+  const inv = [...baseInventory(), poleInventoryRow];
+  const original = baseProject({
+    poles: [poleRow({ component_id: 'pp1', signs: [{ unit_cost: 500, hardware_cost: 50 }] })],
+    signage_cabinets: [{ unit_cost: 300, quantity: 2 }],
+    walls: [{
+      component_id: 'w1', materialId: 'brick1', heightInches: 21,
+      shape: { segments: [{ length: 240, component_id: 'seg1' }] },
+    }],
+  });
+  const firstPass = run(original, inv);
+  assert.ok(fin(firstPass.totals.grand_total), 'original prices');
+  // Mirror the page copy path: clone from the CALC OUTPUT rows (authored +
+  // resolved), then reprice the clone from scratch.
+  const { components } = cloneFoundationComponents(
+    {
+      items: firstPass.items, walls: firstPass.walls, poles: firstPass.poles,
+      wall_caps: firstPass.wallCaps, signage_cabinets: original.signage_cabinets,
+    },
+    { createId: (kind) => `copy-${kind}-${Math.random().toString(36).slice(2, 8)}` },
+  );
+  const copyProject = {
+    ...original,
+    items: components.items, walls: components.walls, poles: components.poles,
+    wall_caps: components.wall_caps, signage_cabinets: components.signage_cabinets,
+  };
+  const secondPass = run(copyProject, inv);
+  assert.ok(fin(secondPass.totals.grand_total), 'copy reprices');
+  assert.ok(close(secondPass.totals.grand_total, firstPass.totals.grand_total, 0.001),
+    `copy grand_total matches exactly (${secondPass.totals.grand_total} vs ${firstPass.totals.grand_total})`);
+  for (const field of ['total_concrete_cost', 'total_rebar_cost', 'total_wall_cost', 'total_pole_cost',
+    'total_sign_cost', 'total_signage_cabinet_cost', 'total_landscape_cost']) {
+    const a = firstPass.totals[field], b = secondPass.totals[field];
+    if (fin(a) && fin(b)) assert.ok(close(a, b, 0.001), `${field} retained exactly`);
+  }
+  // Structure retention: component counts and sign rows survive the clone.
+  assert.equal(copyProject.poles.length, 1);
+  assert.equal(copyProject.poles[0].signs.length, 1);
+  assert.equal(copyProject.poles[0].signs[0].unit_cost, 500, 'sign cost input survives');
+  assert.notEqual(copyProject.poles[0].component_id, 'pp1', 'ids reminted');
+});
+
+
+// ─── persistence-chain parity: every partition field reaches the record ─────
+// The money partition is only authoritative if the page actually persists each
+// field. Source-level cross-check: every FOUNDATION_RECORD_TOTAL_FIELDS member
+// must appear as a direct payload write in FoundationEstimator.jsx — a field
+// computed but never written silently drops out of the acknowledged baseline.
+ok('S32b every partition field is persisted by the page payload and declared in the entity schema', () => {
+  const pageSrc = fs.readFileSync('src/pages/FoundationEstimator.jsx', 'utf8').replace(/\r\n/g, '\n');
+  const schemaSrc = fs.readFileSync('base44/entities/FoundationProject.jsonc', 'utf8');
+  const svcSrc = fs.readFileSync('src/components/estimator/builder/builderService.js', 'utf8');
+  const match = svcSrc.match(/FOUNDATION_RECORD_TOTAL_FIELDS = \[([\s\S]*?)\]/);
+  assert.ok(match, 'record field list found');
+  const fields = [...match[1].matchAll(/"([a-z_]+)"/g)].map((m) => m[1]);
+  assert.ok(fields.length >= 12, 'partition is substantial');
+  // Two fields persist through local aliases (cabinetCost/landscapeCost —
+  // lines that resolve calc.totals.X once for the held-extras composition).
+  const aliases = { total_signage_cabinet_cost: 'cabinetCost', total_landscape_cost: 'landscapeCost' };
+  for (const f of fields) {
+    const direct = pageSrc.includes(`${f}: calc.totals.${f}`) || pageSrc.includes(`${f}: calc.totals?.${f}`);
+    const aliased = aliases[f] && pageSrc.includes(`${f}: ${aliases[f]}`)
+      && pageSrc.includes(`${aliases[f]} = calc.totals.${f}`);
+    assert.ok(direct || aliased, `${f} is written in the page payload`);
+    assert.ok(schemaSrc.includes(`"${f}"`), `${f} is declared in the entity schema`);
   }
 });
 
