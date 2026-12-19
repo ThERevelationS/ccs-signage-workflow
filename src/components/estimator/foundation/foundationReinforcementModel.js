@@ -3,6 +3,7 @@ import { foundationRulesForDomain } from "./foundationRuleRegistry";
 
 const MAX_GEOMETRY = 4096;
 const less = (a, b) => a < b - 16 * Number.EPSILON * Math.max(Math.abs(a), Math.abs(b));
+const fin = (v) => typeof v === "number" && Number.isFinite(v);
 const emptyQuantities = () => ({
   horizontal_count: 0, horizontal_length_inches: 0,
   longitudinal_count: 0, longitudinal_length_inches: 0,
@@ -138,7 +139,32 @@ function spreadSteel(c, dimensions, covers, diameter) {
   });
   if (counts.inter_mat_tie_count) issue("spread.inter_mat_ties", "reinforcement_tie_path_only",
     "Tie paths are references; authored cut lengths include any hook/bend allowance and require engineering/fabrication review.", "warning");
+  // Validated mats are shared with supportsState — support derivation must use
+  // the same elevations/clearances the steel geometry was validated against,
+  // never a second interpretation of the authored rows.
+  c.spreadMats = [...mats.values()];
 }
+
+// O-022-O-026 (CMP-B09/B10/B12) -- support derivation helpers. The auto-mode
+// default spacing is the strictest ACTIVE `support.placement.spacing` ceiling
+// applicable to individual point supports on a spread footing: member-scoped
+// rules (flat slab, beam) never apply, and continuous-row ceilings govern a
+// different support class than the point grid derived here. A ceiling is a
+// maximum, not an entitlement — auto mode derives the minimum compliant count
+// at that ceiling and discloses the basis as a warning.
+function applicableIndividualSpacingCeiling() {
+  const rules = foundationRulesForDomain("support.placement.spacing", undefined, { activeOnly: true });
+  const applicable = rules.filter(r => {
+    const a = r?.applicability ?? {};
+    if (Array.isArray(a.member_types) && a.member_types.length) return false;
+    if (Array.isArray(a.support_classes) && a.support_classes.length) return a.support_classes.includes("individual");
+    return true;
+  });
+  const ceilings = applicable.map(r => r?.params?.max_spacing_inches_each_way).filter(Number.isFinite);
+  return ceilings.length ? Math.min(...ceilings) : null;
+}
+
+const SUPPORT_POSITION_CAP = 4096;
 
 function supportsState(c) {
   const config = c.design.supports;
@@ -153,13 +179,19 @@ function supportsState(c) {
   }
   if (!["unconfigured", "manual", "auto"].includes(mode)) {
     c.issue("supports.mode", "reinforcement_support_mode_invalid", "Choose a supported support-selection mode.");
-  } else c.issue("supports", "reinforcement_supports_unconfigured", "Supports have not been modeled or priced; no zero quantity or build-ready status is inferred.", "warning");
+    return { status: "unconfigured", count: null };
+  }
   // O-022-O-026 (CMP-B08-B12) -- spacing ceiling: the authored
   // `supports.spacing_inches` is validated against the O-111 corpus's
   // `support.placement.spacing` rules (the `max_spacing_inches_each_way`
   // ceilings) -- an advisory when the authored spacing exceeds the ceiling,
   // never a silent clamp.
-  const authoredSpacing = Number(config?.spacing_inches);
+  const rawSpacing = config?.spacing_inches;
+  const spacingUnset = rawSpacing === undefined || rawSpacing === null || rawSpacing === "";
+  const authoredSpacing = spacingUnset ? null : Number(rawSpacing);
+  if (!spacingUnset && (!Number.isFinite(authoredSpacing) || authoredSpacing <= 0)) {
+    c.issue("supports.spacing_inches", "reinforcement_support_spacing_invalid", "Support spacing must be a finite positive number of inches.");
+  }
   if (Number.isFinite(authoredSpacing) && authoredSpacing > 0) {
     const spacingRules = foundationRulesForDomain("support.placement.spacing", undefined, { activeOnly: true });
     const ceiling = spacingRules.map(r => r?.params?.max_spacing_inches_each_way).filter(Number.isFinite).sort((a, b) => a - b)[0];
@@ -167,7 +199,116 @@ function supportsState(c) {
       c.issue("supports.spacing_inches", "reinforcement_support_spacing_exceeds_ceiling", `Authored support spacing ${authoredSpacing}\" exceeds the ${ceiling}\" spacing ceiling -- confirm the basis or lower the spacing.`, "warning");
     }
   }
-  return { status: "unconfigured", count: null };
+  if (mode === "unconfigured") {
+    c.issue("supports", "reinforcement_supports_unconfigured", "Supports have not been modeled or priced; no zero quantity or build-ready status is inferred.", "warning");
+    return { status: "unconfigured", count: null };
+  }
+
+  // ---- auto/manual derivation (CMP-B09/B10/B11/B12) -------------------------
+  // Spread footings only in this version: the point grid derives per validated
+  // mat. Pillar cage support geometry is a different problem (shaft/cage
+  // clearances) and is reported honestly instead of invented.
+  if (c.item.foundation_type !== "spread_foot") {
+    c.issue("supports", "reinforcement_support_pillar_unmodeled", "Support derivation is not modeled for pillar cages in this version; supports stay unpriced rather than invented.", "warning");
+    return { status: "unconfigured", count: null };
+  }
+  const diameter = c.design.bar_diameter_inches;
+  const covers = c.design.cover_inches ?? {};
+  const length = Number(c.item.length_inches), width = Number(c.item.width_inches);
+  const inputsValid = fin(diameter) && diameter > 0 && fin(covers.side) && covers.side >= 0
+    && fin(length) && length > 0 && fin(width) && width > 0;
+  const mats = Array.isArray(c.spreadMats) ? c.spreadMats : [];
+  if (!inputsValid || !mats.length) return { status: "unconfigured", count: null };
+
+  // Explicit authored placements, validated fail-closed like tie rows: unknown
+  // or duplicated positions never silently price.
+  const placements = Array.isArray(config?.placements) ? config.placements : [];
+  const perMat = new Map();
+  const seenKeys = new Set();
+  let duplicate = false, placementInvalid = false;
+  for (const [index, row] of placements.entries()) {
+    const field = `supports.placements.${index}`;
+    const matId = typeof row?.mat_id === "string" ? row.mat_id : null;
+    const x = typeof row?.x_inches === "number" && Number.isFinite(row.x_inches) ? row.x_inches : null;
+    const z = typeof row?.z_inches === "number" && Number.isFinite(row.z_inches) ? row.z_inches : null;
+    const known = matId !== null && mats.some(m => m.id === matId);
+    if (!known || x === null || z === null || x < 0 || x > length || z < 0 || z > width) {
+      c.issue(field, "reinforcement_support_placement_invalid", "Each support placement needs an existing mat and a finite position inside the concrete footprint.");
+      placementInvalid = true;
+      continue;
+    }
+    const key = `${matId}|${x}|${z}`;
+    if (seenKeys.has(key)) { duplicate = true; continue; }
+    seenKeys.add(key);
+    if (!perMat.has(matId)) perMat.set(matId, []);
+    perMat.get(matId).push({ x, z });
+  }
+  if (duplicate) {
+    c.issue("supports.placements", "reinforcement_support_placement_duplicate", "Identical duplicate support placements were counted once.", "warning");
+  }
+  if (Array.isArray(config?.mats) && config.mats.length) {
+    c.issue("supports.mats", "reinforcement_support_mat_count_ignored", "Per-mat authored support counts without explicit placements are not modeled in this version; the spacing grid or explicit placements determine quantities.", "warning");
+  }
+  if (placementInvalid) return { status: "unconfigured", count: null };
+
+  // Grid derivation: the steel region is inset by side cover plus one bar
+  // radius per axis; positions span it inclusive of both edges, so support is
+  // never concentrated mid-span while bar ends bear nothing.
+  const radius = diameter / 2, edge = covers.side + radius;
+  const xSpan = length - 2 * edge, zSpan = width - 2 * edge;
+  const ceiling = applicableIndividualSpacingCeiling();
+  const authoredValid = Number.isFinite(authoredSpacing) && authoredSpacing > 0;
+  let gridSpacing = authoredValid ? authoredSpacing : null;
+  let derivedDefault = false;
+  if (gridSpacing === null && mode === "auto" && ceiling !== null) {
+    gridSpacing = ceiling;
+    derivedDefault = true;
+  }
+  const needsGrid = mats.some(mat => mat.bearing > 0 && !perMat.has(mat.id));
+  if (needsGrid && gridSpacing === null) {
+    c.issue("supports.spacing_inches", "reinforcement_support_spacing_required", "Manual support selection requires an explicit positive spacing or explicit placements; no universal density is invented.");
+    return { status: "unconfigured", count: null };
+  }
+  if (derivedDefault && needsGrid) {
+    c.issue("supports.spacing_inches", "reinforcement_support_spacing_derived", `Support spacing defaults to the strictest registered individual-support ceiling (${gridSpacing}\") — a maximum-count basis, not a project specification.`, "warning");
+  }
+
+  const requirements = [];
+  for (const mat of mats) {
+    // A mat bearing at the concrete bottom needs no stand height — the bottom
+    // plane itself carries it. Anything higher gets a bottom-resting support
+    // requirement rising to the mat bearing elevation (CMP-B09/B10): the stand
+    // height IS the bearing elevation, since bearing already measures the
+    // underside of the mat's lower bar layer off the bottom plane.
+    if (!(mat.bearing > 0)) continue;
+    let positions = perMat.get(mat.id) ?? null;
+    if (!positions) {
+      if (gridSpacing === null || xSpan < 0 || zSpan < 0) continue;
+      const nx = xSpan <= 0 ? 1 : Math.ceil(xSpan / gridSpacing) + 1;
+      const nz = zSpan <= 0 ? 1 : Math.ceil(zSpan / gridSpacing) + 1;
+      if (nx * nz > SUPPORT_POSITION_CAP) {
+        c.issue("supports.spacing_inches", "reinforcement_support_grid_invalid", `The spacing grid exceeds the ${SUPPORT_POSITION_CAP}-position budget for one mat; increase spacing or place supports explicitly.`);
+        return { status: "unconfigured", count: null };
+      }
+      const at = (n, i, span) => edge + (n === 1 ? span / 2 : span * (i / (n - 1)));
+      positions = [];
+      for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
+        positions.push({ x: at(nx, i, xSpan), z: at(nz, j, zSpan) });
+      }
+    }
+    const inset = positions.reduce((min, p) => Math.min(min, p.x, length - p.x, p.z, width - p.z), Infinity);
+    requirements.push({
+      mat_id: mat.id, count: positions.length, required_height_inches: mat.bearing,
+      footprint: {
+        kind: "spread_foot", edge_inches: positions.length ? inset : 0,
+        length_inches: length, width_inches: width,
+      },
+      positions,
+    });
+  }
+  if (!requirements.length) return { status: "unconfigured", count: null };
+  const count = requirements.reduce((sum, r) => sum + r.count, 0);
+  return { status: "modeled", mode, count, per_instance_count: count, requirements };
 }
 
 function pillarSteel(c, dimensions, covers, diameter) {
