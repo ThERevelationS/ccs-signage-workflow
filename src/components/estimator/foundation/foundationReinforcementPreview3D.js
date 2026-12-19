@@ -132,7 +132,21 @@ export function buildFoundationReinforcementPreview3D(project = {}, { showReinfo
           steel = steel.filter(Boolean);
           clipped ||= report.omittedGeometryCount > 0;
           const local = localPoint(length, depth, width);
-          const placements = Array.isArray(report.supports?.placements) ? report.supports.placements : [];
+          // The modeled contract is per-mat requirements with nested positions
+          // (CMP-B09/B10): every derived support is bottom-resting — its base is
+          // the concrete bottom plane (bearing elevations measure off it) and
+          // its top is the mat bearing elevation. Flatten the requirements into
+          // the per-position placements the primitives consume; never invent a
+          // position for a requirement that carries none.
+          const requirements = Array.isArray(report.supports?.requirements) ? report.supports.requirements : [];
+          const placements = requirements.flatMap(requirement =>
+            (Array.isArray(requirement?.positions) ? requirement.positions : []).map(position => ({
+              x: position?.x, z: position?.z,
+              base_elevation_inches: 0,
+              required_height_inches: requirement.required_height_inches,
+              target_id: requirement.mat_id ?? null,
+              mat_id: requirement.mat_id ?? null,
+            })));
           supports = placements.map((placement, ordinal) => supportPrimitive(placement, ordinal, local));
           if (supports.some(primitive => primitive === null)) { add(index, "some support markers exceed the 3D numeric range.", "error"); clipped = true; }
           supports = supports.filter(Boolean).slice(0, FOUNDATION_3D_PREVIEW_LIMITS.supportMarkers);
