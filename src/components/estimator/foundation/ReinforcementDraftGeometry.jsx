@@ -1,5 +1,6 @@
 import ReinforcementDraftField from "./ReinforcementDraftField";
 import ReinforcementDraftList, { newRowId } from "./ReinforcementDraftList";
+import { foundationSupportDerivationSummary } from "./foundationSupportDerivationSummary";
 
 const SUPPORT_MODES = [
   { id: "unconfigured", label: "Unconfigured" },
@@ -144,6 +145,20 @@ export default function ReinforcementDraftGeometry({ draft, item, supportCatalog
             <p className="text-[11px] text-gray-500">A mat may be covered by a count or by explicit placements, not both. Uncovered mats warn instead of guessing.</p>
           </div>
         )}
+        {(supports.mode === "auto" || supports.mode === "manual") && (() => {
+          // Live derivation feedback: what the current selection yields, computed
+          // through the same prepared seam the proposal uses. Display-only — it
+          // prices nothing and never blocks authoring.
+          const summary = foundationSupportDerivationSummary(item, draft);
+          if (summary.state !== "modeled") return null;
+          return (
+            <p className="mt-1 text-[11px] text-gray-600" data-testid="support-derivation-summary">
+              Derives {summary.count} support{summary.count === 1 ? "" : "s"} per footing
+              {summary.perMat.length ? `: ${summary.perMat.map(m => `${m.count} for mat ${m.mat_id} at ${m.height_inches} in stand height`).join("; ")}` : ""}
+              {summary.spacingDerived ? " — spacing defaults to the strictest registered ceiling, a maximum-count basis, not a project specification." : ""}
+            </p>
+          );
+        })()}
         {supports.mode === "off" && (
           <ReinforcementDraftField label="Reason" value={supports.reason} inputMode="text" disabled={disabled} onChange={(v) => setSupports({ reason: v })} />
         )}
