@@ -582,5 +582,146 @@ ok('S04 a second mat layer prices strictly more steel than one layer, determinis
   }
 });
 
+// ─── S05 impossible stand height: visible conflict, no fictitious product ───
+// A mat bearing at 5 inches in a catalog whose tallest chair is 3 inches can
+// never be honestly supported. Required behavior (matrix): the conflict is
+// VISIBLE — the money holds with named blocker issues on the item's pricing
+// channel — and no compatible product is invented: support money is never a
+// positive number, never silently zero-priced into a finite-looking total.
+ok('S05 an impossible stand height holds the money visibly with no invented support', () => {
+  const impossible = footingItem({
+    length_inches: 96, width_inches: 96, include_rebar: true,
+    reinforcement_calculation_version: 2,
+    reinforcement_design: {
+      ...structuredClone(v2Design),
+      spread: { mats: [{ id: 'm1', bearing_elevation_inches: 5, max_spacing_x_inches: 12, max_spacing_z_inches: 12 }], inter_mat_ties: [] },
+    },
+    reinforcement_material: { kind: 'catalog', inventory_id: 'rebar1' },
+  });
+  const inv = [...baseInventory(), ...rebarInventory];
+  const r = run(baseProject({ items: [impossible] }), inv, rebarSettings());
+  // Money held — never a partial total masquerading as complete.
+  assert.ok(!fin(r.totals.grand_total), `grand held (got ${r.totals.grand_total})`);
+  assert.ok(!fin(r.totals.total_support_cost) || r.totals.total_support_cost === null,
+    'support money never invented');
+  // The conflict is VISIBLE: the item's pricing channel names the incompatibility.
+  const pricing = r.itemPricing[0];
+  assert.equal(pricing.available, false, 'item unavailable while the conflict stands');
+  const codes = (pricing.issues || []).map((i) => i.code);
+  assert.ok(codes.includes('reinforcement_support_no_compatible'),
+    `no_compatible surfaces visibly (got ${codes.join(',')})`);
+  // No fictitious product: the held item never carries a positive support
+  // quantity or cost for a chair that cannot reach the mat.
+  const item = r.items[0];
+  assert.ok(!(item.support_cost > 0), 'no positive support cost on an impossible requirement');
+  assert.ok(!(item.support_count > 0), 'no support count invented');
+  // Negative control: the SAME footing at a compatible bearing prices fully —
+  // the hold is the incompatibility, not the fixture.
+  const compatible = footingItem({
+    length_inches: 96, width_inches: 96, include_rebar: true,
+    reinforcement_calculation_version: 2,
+    reinforcement_design: structuredClone(v2Design),
+    reinforcement_material: { kind: 'catalog', inventory_id: 'rebar1' },
+  });
+  const rc = run(baseProject({ items: [compatible] }), inv, rebarSettings());
+  assert.ok(fin(rc.totals.grand_total), 'compatible-bearing control prices');
+});
+
+// ─── S06 pillar steel distinct from spread-footing inter-layer ties ─────────
+// A pillar cage (longitudinal bars + hoops) and a spread footing (mats +
+// inter-mat ties) are different steel families. Required behavior: pillar
+// steel prices through the honest disclosure path (supports unmodeled for
+// cages → authored off with explanation), and the money equals exactly the
+// cage steel — never contaminated by mat/tie quantities. Hand-verified:
+// 6 longitudinal bars x (42-3)in = 19.5 ft; 1 hoop x (π·13+4)in = 3.7367 ft;
+// total 23.2367 ft x $0.42 = $9.7594 material + labor (23.2367x0.02 + 6
+// crossings x 0.05)h x $60 = $45.8841 → steel_cost $55.6435, support $0.
+const pillarDesign = {
+  version: 2, bar_diameter_inches: 0.5,
+  cover_inches: { side: 3, top: 3, bottom: 3 },
+  supports: { mode: 'off', reason: 'Cage centralizers supplied by installer per shop practice.' },
+  pillar: {
+    longitudinal: { count: 6, radius_inches: 6, bottom_end_inches: 3, top_end_inches: 42 },
+    hoops: [{ id: 'h1', center_y_inches: 10, centerline_diameter_inches: 13, cut_allowance_inches: 4 }],
+  },
+  spread: { mats: [], inter_mat_ties: [] },
+};
+ok('S06 pillar cage steel prices distinctly — exact hand-computed money, zero mat/tie contamination', () => {
+  const pillar = {
+    component_id: 'pp1', foundation_type: 'pillar',
+    diameter: 24, depth_inches: 48, quantity: 1,
+    excavation_method: 'hand_dig', selected_concrete_id: 'bag1',
+    include_rebar: true, reinforcement_calculation_version: 2,
+    reinforcement_design: structuredClone(pillarDesign),
+    reinforcement_material: { kind: 'catalog', inventory_id: 'rebar1' },
+  };
+  const inv = [...baseInventory(), ...rebarInventory];
+  const r = run(baseProject({ items: [pillar] }), inv, rebarSettings());
+  assert.ok(fin(r.totals.grand_total), `pillar prices through the disclosure path (got ${r.totals.grand_total})`);
+  const item = r.items[0];
+  // Exact cage steel — 23.2367 ft is longitudinal+hoop ONLY (verified at the
+  // model layer in the supports suite: horizontal/inter_mat_tie feet = 0).
+  assert.ok(close(item.rebar_feet, 23.236725374722276, 0.0001),
+    `steel feet exactly the cage total (got ${item.rebar_feet})`);
+  assert.ok(close(item.rebar_cost, 55.64349510705009, 0.01),
+    `steel money exactly hand-computed (got ${item.rebar_cost})`);
+  // Supports honestly zero — disclosed off, never invented for a cage.
+  assert.equal(item.support_cost, 0, 'support money zero by explicit disclosure');
+  assert.equal(r.totals.total_support_cost, 0, 'no support money in the partition');
+  assert.equal(item.reinforcement_cost_snapshot?.supports?.status, 'off_explained',
+    'the disclosure is recorded on the snapshot');
+  // Spread-footing contrast: the mat design carries zero longitudinal/hoop
+  // steel — the families never cross-contaminate in either direction.
+  const spread = footingItem({
+    length_inches: 96, width_inches: 96, include_rebar: true,
+    reinforcement_calculation_version: 2,
+    reinforcement_design: structuredClone(v2Design),
+    reinforcement_material: { kind: 'catalog', inventory_id: 'rebar1' },
+  });
+  const rs = run(baseProject({ items: [spread] }), inv, rebarSettings());
+  assert.ok(fin(rs.totals.grand_total), 'spread control prices');
+  assert.ok(close(rs.items[0].rebar_feet, 135, 0.01),
+    `spread steel is the mat family only (got ${rs.items[0].rebar_feet})`);
+  assertConsistent(r, 'S06');
+});
+
+// ─── S14 closed irregular monument wall: exact corners/returns/fill geometry ─
+// Hand-verified closed 4-segment irregular outline (130/87/122/95 in, brick
+// outer 21in high, CMU fill 16in high): closed → 4 corners → 4in/seg outer
+// reduction → lengths 126/83/118/91 = 418 linear; per-course bricks
+// 16+10+15+11 = 52 x 8 courses = 416 units. Fill reduction (4+8)x4/4 = 12in/seg
+// → 118/75/110/83; per course 8+5+7+6 = 26 x 2 courses = 52 CMU. An OPEN
+// outline of identical segments loses only 3 corners — the contrast pins the
+// closure semantics exactly.
+ok('S14 a closed irregular wall prices exact corner-adjusted unit and fill geometry', () => {
+  const inv = [...baseInventory(),
+    { id: 'cmu1', material_type: 'wall_material', material_name: 'CMU 8x8x16', cost_per_unit: 2.5,
+      wall_material_subtype: 'cinderblock',
+      wall_unit_length_inches: 16, wall_unit_width_inches: 8, wall_unit_height_inches: 8, active: true }];
+  const segments = [{ length: 130 }, { length: 87 }, { length: 122 }, { length: 95 }];
+  const mkWall = (closed) => ({
+    component_id: 'w1', name: 'Monument', materialId: 'brick1',
+    heightInches: 21,
+    includeInternalWall: true, internalMaterialId: 'cmu1', internalWallHeightInches: 16,
+    shape: { closed, segments: segments.map((s) => ({ ...s })) },
+  });
+  const r = run(baseProject({ walls: [mkWall(true)] }), inv);
+  const cc = r.walls[0].calculatedCosts;
+  assert.equal(cc.totalBricks, 416, `closed outer units exact (got ${cc.totalBricks})`);
+  assert.equal(cc.totalLinearInches, 418, `closed outer linear exact (got ${cc.totalLinearInches})`);
+  assert.equal(cc.internalTotalBricks, 52, `closed fill units exact (got ${cc.internalTotalBricks})`);
+  // Fill money partitions exactly: 52 CMU x $2.50.
+  assert.ok(close(r.totals.total_fill_cost, 130, 0.001), `fill money exact (got ${r.totals.total_fill_cost})`);
+  assert.ok(close(r.totals.total_brick_cost, 416, 0.001), 'brick money exact');
+  assert.ok(fin(r.totals.total_wall_cost) && r.totals.total_wall_cost > 416 + 130,
+    'wall total includes labor/mortar above raw material');
+  assertConsistent(r, 'S14');
+  // Closure semantics: the identical OPEN outline deducts one fewer corner.
+  const ro = run(baseProject({ walls: [mkWall(false)] }), inv);
+  const cco = ro.walls[0].calculatedCosts;
+  assert.equal(cco.totalLinearInches, 422, `open outline keeps one more corner of length (got ${cco.totalLinearInches})`);
+  assert.equal(cco.totalBricks, 424, `open outline units exact (got ${cco.totalBricks})`);
+});
+
 console.log(`foundation-scenario-matrix passed=${passed} failed=${failed}`);
 if (failed) process.exit(1);
