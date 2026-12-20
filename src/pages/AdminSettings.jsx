@@ -784,11 +784,20 @@ export default function AdminSettings() {
       active.focus({ preventScroll: true });
     }
     const margin = 8;
+    // The sticky category card occludes the top of the scroll area. A tab
+    // positioned above its bottom edge is hidden behind it, so reveal and
+    // visibility are measured against the occluded boundary rather than the
+    // scroll area's own top edge.
+    const visibleTop = () => {
+      const sticky = scrollArea.querySelector(".clay-card.sticky");
+      return sticky ? sticky.getBoundingClientRect().bottom : scrollArea.getBoundingClientRect().top;
+    };
     const revealActive = () => {
       const tabBounds = active.getBoundingClientRect();
       const areaBounds = scrollArea.getBoundingClientRect();
-      if (tabBounds.top < areaBounds.top + margin) {
-        scrollArea.scrollTop -= areaBounds.top + margin - tabBounds.top;
+      const topBound = visibleTop();
+      if (tabBounds.top < topBound + margin) {
+        scrollArea.scrollTop -= topBound + margin - tabBounds.top;
       } else if (tabBounds.bottom > areaBounds.bottom - margin) {
         scrollArea.scrollTop += tabBounds.bottom - areaBounds.bottom + margin;
       }
@@ -796,7 +805,7 @@ export default function AdminSettings() {
     const activeIsVisible = () => {
       const tab = active.getBoundingClientRect();
       const area = scrollArea.getBoundingClientRect();
-      return tab.top >= area.top - 2 && tab.bottom <= area.bottom + 2;
+      return tab.top >= visibleTop() - 2 && tab.bottom <= area.bottom + 2;
     };
     revealActive();
     // ResizeObserver catches orientation changes as well as dynamic header /

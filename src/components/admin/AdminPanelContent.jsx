@@ -100,7 +100,11 @@ export default function AdminPanelContent({ value, children, className, ...props
     if (!scrollArea) return;
     const target = trigger.getBoundingClientRect();
     const bounds = scrollArea.getBoundingClientRect();
-    if (target.top < bounds.top + 8) scrollArea.scrollTop -= bounds.top + 8 - target.top;
+    // The sticky category card occludes the top of the scroll area; a trigger
+    // revealed above its bottom edge would be hidden behind it.
+    const sticky = scrollArea.querySelector(".clay-card.sticky");
+    const topBound = sticky ? sticky.getBoundingClientRect().bottom : bounds.top;
+    if (target.top < topBound + 8) scrollArea.scrollTop -= topBound + 8 - target.top;
     else if (target.bottom > bounds.bottom - 8) scrollArea.scrollTop += target.bottom - bounds.bottom + 8;
   };
   return (

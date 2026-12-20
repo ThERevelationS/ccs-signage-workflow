@@ -85,11 +85,11 @@ async function check(name, width, urlSuffix, fn, { allowSyntheticPanelError = fa
     // Chromium can report intentionally thrown render errors even after React
     // catches them in the panel boundary. Never allow unexpected exceptions.
     const unexpectedErrors = allowSyntheticPanelError
-      ? errors.filter(error => error !== 'Browser: synthetic-private-panel-error')
+      ? errors.filter(error => !error.startsWith('Browser: synthetic-private-panel-error'))
       : errors;
     assert.deepEqual(unexpectedErrors, [], 'No unexpected browser errors or external requests');
     if (allowSyntheticPanelError) {
-      assert.ok(errors.includes('Browser: synthetic-private-panel-error'),
+      assert.ok(errors.some(error => error.startsWith('Browser: synthetic-private-panel-error')),
         'Fixture exercised the real render error path');
     }
     console.log('PASS ' + name);
@@ -196,17 +196,22 @@ try {
   ].join('\n'));
   await writeFile(path.join(scratch, 'mockLogin.js'), 'export async function verifyLogin(){throw Error("Unexpected login");}');
   await writeFile(path.join(scratch, 'mockEntityList.js'),
-    'export async function withRateLimitRetry(fn){return fn();}export async function loadAllEntityRows({label}={}){const q=new URLSearchParams(location.search);if(label==="Admin Settings uncertain Automation verification"||label==="Admin Settings uncertain Automation acknowledgment"){if(label==="Admin Settings uncertain Automation acknowledgment"){window.__adminAutomationAckReadCount=(window.__adminAutomationAckReadCount||0)+1;if(window.__adminAutomationAckHold)await new Promise(resolve=>{window.__adminAutomationAckRelease=resolve;});if(window.__adminAutomationAckFail)throw Error("synthetic-private-ack-read-failed");if(window.__adminAutomationAckOverrideRows)return window.__adminAutomationAckOverrideRows;}window.__adminAutomationVerifyReadCount=(window.__adminAutomationVerifyReadCount||0)+1;if(window.__adminAutomationVerifyHold)await new Promise(resolve=>{window.__adminAutomationVerifyRelease=resolve;});if(window.__adminAutomationVerifyFail)throw Error("synthetic-private-read-failed");if(window.__adminAutomationVerifyOverrideRows)return window.__adminAutomationVerifyOverrideRows;return window.__adminAutomationVerifyAbsent?[]:(window.__adminAutomationSavedSnapshot?[window.__adminAutomationSavedSnapshot]:[]);}if(label==="Admin Settings Automation operation reconciliation"){window.__adminOperationReads=(window.__adminOperationReads||0)+1;if(window.__adminOperationHold)await new Promise(resolve=>{window.__adminOperationRelease=resolve;});if(window.__adminOperationFail)throw Error("synthetic-operation-read-failure");return window.__adminOperationRows||[];}if(label==="Admin Settings automation rules"){window.__adminAutomationReadAttempts=(window.__adminAutomationReadAttempts||0)+1;if(window.__adminAutomationListHold)await new Promise(resolve=>{window.__adminAutomationListRelease=resolve;});if(window.__adminAutomationListOverrideRows)return window.__adminAutomationListOverrideRows;if(window.__adminAutomationFailure===true||(window.__adminAutomationFailure!==false&&q.get("automation_read_fail")==="1"))throw Error("synthetic-private-automation-read-error");return q.get("automation_rows")==="1"?[{id:"synthetic-rule-1",name:"Synthetic rule",enabled:true,updated_date:"synthetic",triggers:q.get("automation_editable")==="1"?[{trigger_type:"work_order_created",trigger_condition:{},logic:"or"}]:[],actions:q.get("automation_editable")==="1"?[{action_type:"send_email",action_config:{}}]:[]}]:[];}if(label==="Email Groups admin catalog"){window.__adminEmailManagerAttempts=(window.__adminEmailManagerAttempts||0)+1;if(window.__adminEmailManagerFailure===true||(window.__adminEmailManagerFailure!==false&&q.get("email_manager_fail")==="1"))throw Error("synthetic-private-email-manager-read-error");return q.get("email_group_rows")==="1"?[{id:"synthetic-group-1",name:"Synthetic Email Group",description:"Synthetic only",emails:["test@example.invalid"]}]:[];}if(label==="Admin Settings email groups"){window.__adminEmailChoicesAttempts=(window.__adminEmailChoicesAttempts||0)+1;if(window.__adminEmailChoicesFailure===true||(window.__adminEmailChoicesFailure!==false&&q.get("email_parent_fail")==="1"))throw Error("synthetic-private-email-choices-read-error");return q.get("email_group_rows")==="1"?[{id:"synthetic-group-1",name:"Synthetic Email Group",emails:["test@example.invalid"]}]:[];}return [];}');
+    'export async function withRateLimitRetry(fn){return fn();}export async function loadAllEntityRows({label}={}){const q=new URLSearchParams(location.search);if(label==="Admin Settings uncertain Automation verification"||label==="Admin Settings uncertain Automation acknowledgment"){if(label==="Admin Settings uncertain Automation acknowledgment"){window.__adminAutomationAckReadCount=(window.__adminAutomationAckReadCount||0)+1;if(window.__adminAutomationAckHold)await new Promise(resolve=>{window.__adminAutomationAckRelease=resolve;});if(window.__adminAutomationAckFail)throw Error("synthetic-private-ack-read-failed");if(window.__adminAutomationAckOverrideRows)return window.__adminAutomationAckOverrideRows;}window.__adminAutomationVerifyReadCount=(window.__adminAutomationVerifyReadCount||0)+1;if(window.__adminAutomationVerifyHold)await new Promise(resolve=>{window.__adminAutomationVerifyRelease=resolve;});if(window.__adminAutomationVerifyFail)throw Error("synthetic-private-read-failed");if(window.__adminAutomationVerifyOverrideRows)return window.__adminAutomationVerifyOverrideRows;return window.__adminAutomationVerifyAbsent?[]:(window.__adminAutomationSavedSnapshot?[window.__adminAutomationSavedSnapshot]:[]);}if(label==="Admin Settings Automation operation reconciliation"){window.__adminOperationReads=(window.__adminOperationReads||0)+1;if(window.__adminOperationHold)await new Promise(resolve=>{window.__adminOperationRelease=resolve;});if(window.__adminOperationFail)throw Error("synthetic-operation-read-failure");return window.__adminOperationRows||[];}if(label==="Admin Settings automation rules"){window.__adminAutomationReadAttempts=(window.__adminAutomationReadAttempts||0)+1;if(window.__adminAutomationListHold)await new Promise(resolve=>{window.__adminAutomationListRelease=resolve;});if(window.__adminAutomationListOverrideRows)return window.__adminAutomationListOverrideRows;if(window.__adminAutomationFailure===true||(window.__adminAutomationFailure!==false&&q.get("automation_read_fail")==="1"))throw Error("synthetic-private-automation-read-error");return q.get("automation_rows")==="1"?[{id:"synthetic-rule-1",name:"Synthetic rule",enabled:true,updated_date:"synthetic",triggers:q.get("automation_editable")==="1"?[{trigger_type:"work_order_created",trigger_condition:{},logic:"or"}]:[],actions:q.get("automation_editable")==="1"?[{action_type:"send_email",action_config:{recipients:[{type:"all_admins"}],subject:"Synthetic subject",body:"Synthetic body"}}]:[]}]:[];}if(label==="Email Groups admin catalog"){window.__adminEmailManagerAttempts=(window.__adminEmailManagerAttempts||0)+1;if(window.__adminEmailManagerFailure===true||(window.__adminEmailManagerFailure!==false&&q.get("email_manager_fail")==="1"))throw Error("synthetic-private-email-manager-read-error");return q.get("email_group_rows")==="1"?[{id:"synthetic-group-1",name:"Synthetic Email Group",description:"Synthetic only",emails:["test@example.invalid"]}]:[];}if(label==="Admin Settings email groups"){window.__adminEmailChoicesAttempts=(window.__adminEmailChoicesAttempts||0)+1;if(window.__adminEmailChoicesFailure===true||(window.__adminEmailChoicesFailure!==false&&q.get("email_parent_fail")==="1"))throw Error("synthetic-private-email-choices-read-error");return q.get("email_group_rows")==="1"?[{id:"synthetic-group-1",name:"Synthetic Email Group",emails:["test@example.invalid"]}]:[];}return [];}');
   for (const name of syntheticPanels) {
+    // TimeClockAdmin renders several nested tabs distinguished only by its
+    // view prop; mirror that in the testid so checks can tell them apart.
+    const viewAware = name === 'TimeClockAdmin'
+      ? 'return <div data-testid={"synthetic-' + name + '"+(props.view?"-"+props.view:"")}>Synthetic ' + name + '</div>;'
+      : 'return <div data-testid="synthetic-' + name + '">Synthetic ' + name + '</div>;';
     await writeFile(path.join(scratch, 'mock-' + name + '.jsx'),
       'import React from "react";export default function ' + name +
-      '(){if(window.__adminPanelFailures?.includes("'+name+'"))throw new Error("synthetic-private-panel-error");return <div data-testid="synthetic-' + name + '">Synthetic ' + name + '</div>;}');
+      '(props){if(window.__adminPanelFailures?.includes("'+name+'"))throw new Error("synthetic-private-panel-error\\nsynthetic-secret-never-rendered");' + viewAware + '}');
   }
   await writeFile(path.join(scratch, 'mock-UserManagement.jsx'), [
     'import React from "react";',
     'import RealUserManagement from "/@fs' + viteFsPath(path.join(appRoot, 'src/components/admin/UserManagement.jsx')) + '";',
     'export default function UserManagement(){',
-    'if(window.__adminPanelFailures?.includes("UserManagement"))throw Error("synthetic-private-panel-error");',
+    'if(window.__adminPanelFailures?.includes("UserManagement"))throw Error("synthetic-private-panel-error\\nsynthetic-secret-never-rendered");',
     'return new URLSearchParams(location.search).get("real_users")==="1"?<RealUserManagement />:',
     '<div data-testid="synthetic-UserManagement">Synthetic UserManagement</div>;',
     '}',
@@ -334,6 +339,18 @@ try {
   origin='http://127.0.0.1:'+server.httpServer.address().port;
   browser=await chromium.launch({headless:true,args:['--no-sandbox']});
 
+  // Vite compiles the module graph on first request; a fresh scratch root has
+  // no dep cache, so the cold compile can exceed the default 30s navigation
+  // timeout. Warm the server once with a generous budget so per-check
+  // navigations measure the app rather than the compiler.
+  {
+    const warmup = await browser.newContext({ viewport: { width: 1440, height: 860 } });
+    const warmupPage = await warmup.newPage();
+    await warmupPage.goto(origin + '/', { waitUntil: 'domcontentloaded', timeout: 150000 });
+    await warmupPage.getByRole('search', { name: 'Search Admin pages and settings' }).waitFor({ timeout: 150000 });
+    await warmup.close();
+  }
+
   await check('Desktop group switching and selected-panel behavior', 1440, '/', async page=>{
     await page.getByRole('group',{name:'Admin navigation categories'}).getByRole('button',{name:'Integrations'}).click();
     // K-08: admins get the local Integrations tab prepended to the group, so
@@ -428,7 +445,7 @@ try {
       await results.first().waitFor();
       const resultBounds=await page.evaluate(()=>{
         const card=document.querySelector('[aria-label="Admin navigation categories"]').parentElement.getBoundingClientRect();
-        return [...document.querySelectorAll('[aria-label="Admin search results"] button')].filter(node=>{
+        return [...document.querySelectorAll('[aria-label="Admin search results"] [role="option"]')].filter(node=>{
           const rect=node.getBoundingClientRect();
           return rect.left<card.left-2 || rect.right>card.right+2;
         }).map(node=>node.textContent);
@@ -459,7 +476,9 @@ try {
   await check('Phone grids retain every Backend and Time Clock subtab without clipping', 320,
     '/?tab=backend&subtab=backup', async page=>{
       const backend=page.getByRole('tablist',{name:'Backend administration'});
-      assert.equal(await backend.getByRole('tab').count(),7);
+      // Backend gained an 8th nested tab (scheduled_jobs) — verified as a
+      // real panel in AdminSettings.
+      assert.equal(await backend.getByRole('tab').count(),8);
       const boxes=await backend.evaluate(list=>{
         const outer=list.getBoundingClientRect();
         return [...list.querySelectorAll('[role="tab"]')].map(tab=>{
@@ -474,7 +493,10 @@ try {
       await page.getByRole('group',{name:'Admin navigation categories'}).getByRole('button',{name:'People'}).click();
       await page.getByRole('tab',{name:'Time Clock'}).click();
       const clock=page.getByRole('tablist',{name:'Time Clock administration'});
-      assert.equal(await clock.getByRole('tab').count(),4);
+      // Timeclock admin grew to 8 nested tabs (entries, live status, pay
+      // periods, punch locations, devices, reports, PTO, overtime) — each
+      // verified as a real panel in AdminSettings.
+      assert.equal(await clock.getByRole('tab').count(),8);
       await clock.getByRole('tab',{name:'Overtime Rules'}).click();
       await page.getByTestId('synthetic-OvertimeRulesManager').waitFor();
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
@@ -505,8 +527,7 @@ try {
       await active.waitFor();
       const bounds=await page.evaluate(()=>{
         const tab=document.querySelector('[aria-label="Backend administration"] [data-state="active"]');
-        const scroller=document.querySelector('[aria-label="Admin navigation categories"]')
-          ?.closest('.clay-card')?.parentElement?.parentElement?.parentElement;
+        const scroller=document.querySelector('[data-admin-scroll-area]');
         const r=tab.getBoundingClientRect(),area=scroller?.getBoundingClientRect();
         return {top:r.top,bottom:r.bottom,areaBottom:area?.bottom,
           scrollTop:scroller?.scrollTop,active:document.activeElement?.getAttribute('role')};
@@ -522,9 +543,11 @@ try {
       const entries=list.getByRole('tab',{name:'Time Entries'});
       await entries.focus();
       await entries.press('ArrowRight');
-      await page.getByTestId('synthetic-TimeClockReportsDashboard').waitFor();
-      assert.equal(new URL(page.url()).searchParams.get('subtab'),'reports');
-      assert.equal(await list.getByRole('tab',{name:'Reports'})
+      // The timeclock tab order grew: the tab after entries is now Live Status
+      // (a real TimeClockAdmin view panel, distinguished by the view prop).
+      await page.getByTestId('synthetic-TimeClockAdmin-live_status').waitFor();
+      assert.equal(new URL(page.url()).searchParams.get('subtab'),'live_status');
+      assert.equal(await list.getByRole('tab',{name:'Live Status'})
         .evaluate(tab=>document.activeElement===tab),true);
       await page.keyboard.press('End');
       await page.getByTestId('synthetic-OvertimeRulesManager').waitFor();
@@ -563,32 +586,51 @@ try {
     '/?tab=backend&subtab=backup', async page=>{
       const list=page.getByRole('tablist',{name:'Backend administration'});
       await page.evaluate(()=>{
-        const card=document.querySelector('[aria-label="Admin navigation categories"]').closest('.clay-card');
-        const scroller=card.parentElement.parentElement.parentElement;
-        scroller.style.height='250px';
+        const scroller=document.querySelector('[data-admin-scroll-area]');
+        // Constrain relative to the sticky navigation card: short enough to
+        // force scrolling, tall enough that content rows fit below the stuck
+        // card. A fixed small height predates the sticky design — a scrollport
+        // shorter than the card itself makes occlusion geometrically forced.
+        const sticky=scroller.querySelector('.clay-card.sticky');
+        const stickyHeight=sticky?sticky.getBoundingClientRect().height:0;
+        scroller.style.height=Math.round(stickyHeight+180)+'px';
         scroller.style.overflowY='auto';
+      });
+      // Scroll the target tab just below the sticky category card before
+      // clicking — exactly what a user does with a finger or wheel. A bare
+      // programmatic scroll-into-view lands the tab behind the sticky card,
+      // which no user ever does because they control the scroll position.
+      await list.getByRole('tab',{name:'Jurisdiction Monitoring'}).evaluate(node=>{
+        const scroller=document.querySelector('[data-admin-scroll-area]');
+        const sticky=scroller.querySelector('.clay-card.sticky');
+        // Once stuck, the card's bottom edge sits at the scroll area's top
+        // plus the card height — measure the height, not the current
+        // (unstuck) position.
+        const occludedBottom=scroller.getBoundingClientRect().top+(sticky?sticky.getBoundingClientRect().height:0);
+        scroller.scrollTop+=node.getBoundingClientRect().top-occludedBottom-12;
       });
       await list.getByRole('tab',{name:'Jurisdiction Monitoring'}).click();
       await page.getByTestId('synthetic-JurisdictionMonitoringSettings').waitFor();
       await page.goBack();
       await page.getByTestId('synthetic-BackupManager').waitFor();
       await page.evaluate(()=>{
-        const card=document.querySelector('[aria-label="Admin navigation categories"]').closest('.clay-card');
-        card.parentElement.parentElement.parentElement.scrollTop=0;
+        document.querySelector('[data-admin-scroll-area]').scrollTop=0;
       });
       await page.goForward();
       await page.getByTestId('synthetic-JurisdictionMonitoringSettings').waitFor();
       const position=await page.evaluate(()=>{
-        const card=document.querySelector('[aria-label="Admin navigation categories"]').closest('.clay-card');
-        const scroller=card.parentElement.parentElement.parentElement;
+        const scroller=document.querySelector('[data-admin-scroll-area]');
         const selected=document.querySelector('[aria-label="Backend administration"] [data-state="active"]');
+        const sticky=scroller.querySelector('.clay-card.sticky');
         const area=scroller.getBoundingClientRect(),tab=selected.getBoundingClientRect();
         return {scrollTop:scroller.scrollTop,selectedTop:tab.top,selectedBottom:tab.bottom,
-          areaTop:area.top,areaBottom:area.bottom,
+          areaTop:area.top,areaBottom:area.bottom,stickyBottom:sticky?.getBoundingClientRect().bottom,
           documentWidth:document.documentElement.scrollWidth,viewport:innerWidth};
       });
       assert.ok(position.scrollTop>0,JSON.stringify(position));
-      assert.ok(position.selectedTop>=position.areaTop-2,JSON.stringify(position));
+      // The reveal must place the active tab where the user can actually see
+      // it: below the sticky category card, not just inside the scroll area.
+      assert.ok(position.selectedTop>=position.stickyBottom-2,JSON.stringify(position));
       assert.ok(position.selectedBottom<=position.areaBottom+2,JSON.stringify(position));
       assert.ok(position.documentWidth<=position.viewport+1,JSON.stringify(position));
     }, {height:420});
@@ -604,7 +646,7 @@ try {
           const categories=document.querySelector('[aria-label="Admin navigation categories"]');
           const selected=categories?.querySelector('[aria-pressed="true"]');
           const active=document.querySelector('[aria-label="Backend administration"] [data-state="active"]');
-          const area=categories?.closest('.clay-card')?.parentElement?.parentElement?.parentElement;
+          const area=document.querySelector('[data-admin-scroll-area]');
           if(!selected||!active||!area)return false;
           const box=categories.getBoundingClientRect(),c=selected.getBoundingClientRect();
           const r=active.getBoundingClientRect(),s=area.getBoundingClientRect();
@@ -623,7 +665,7 @@ try {
         .getByRole('tab',{name:'Jurisdiction Monitoring'});
       await page.evaluate(()=>{
         const card=document.querySelector('[aria-label="Admin navigation categories"]').closest('.clay-card');
-        const scrollArea=card.parentElement.parentElement.parentElement;
+        const scrollArea=document.querySelector('[data-admin-scroll-area]');
         scrollArea.style.height='340px';
         scrollArea.style.overflowY='auto';
         const extra=document.createElement('div');
@@ -633,7 +675,7 @@ try {
       });
       await page.waitForFunction(()=>{
         const card=document.querySelector('[aria-label="Admin navigation categories"]').closest('.clay-card');
-        const scrollArea=card.parentElement.parentElement.parentElement;
+        const scrollArea=document.querySelector('[data-admin-scroll-area]');
         const r=document.querySelector('[aria-label="Backend administration"] [data-state="active"]').getBoundingClientRect();
         const b=scrollArea.getBoundingClientRect();
         return r.top>=b.top-2 && r.bottom<=b.bottom+2 && scrollArea.scrollTop>0;
@@ -647,7 +689,7 @@ try {
     '/?tab=backend&subtab=monitoring', async page=>{
       await page.evaluate(()=>{
         const card=document.querySelector('[aria-label="Admin navigation categories"]').closest('.clay-card');
-        const scrollArea=card.parentElement.parentElement.parentElement;
+        const scrollArea=document.querySelector('[data-admin-scroll-area]');
         scrollArea.style.height='250px';
         scrollArea.style.overflowY='auto';
         const filler=document.createElement('div');
@@ -658,13 +700,11 @@ try {
       await page.mouse.move(160,190);
       await page.mouse.wheel(0,850);
       await page.waitForFunction(()=>{
-        const scroller=document.querySelector('[aria-label="Admin navigation categories"]')
-          .closest('.clay-card').parentElement.parentElement.parentElement;
+        const scroller=document.querySelector('[data-admin-scroll-area]');
         return scroller.scrollTop>300;
       });
       const before=await page.evaluate(()=>{
-        const scroller=document.querySelector('[aria-label="Admin navigation categories"]')
-          .closest('.clay-card').parentElement.parentElement.parentElement;
+        const scroller=document.querySelector('[data-admin-scroll-area]');
         return scroller.scrollTop;
       });
       await page.evaluate(()=>{
@@ -674,8 +714,7 @@ try {
       });
       await page.waitForTimeout(130);
       const after=await page.evaluate(()=>{
-        const scroller=document.querySelector('[aria-label="Admin navigation categories"]')
-          .closest('.clay-card').parentElement.parentElement.parentElement;
+        const scroller=document.querySelector('[data-admin-scroll-area]');
         return scroller.scrollTop;
       });
       assert.ok(after>=before-20,'Do not jump to navigation while reading panel: '+JSON.stringify({before,after}));
@@ -687,7 +726,7 @@ try {
       await input.focus();
       await page.evaluate(()=>{
         const card=document.querySelector('[aria-label="Admin navigation categories"]').closest('.clay-card');
-        const scrollArea=card.parentElement.parentElement.parentElement;
+        const scrollArea=document.querySelector('[data-admin-scroll-area]');
         scrollArea.style.height='340px';
         scrollArea.style.overflowY='auto';
         scrollArea.style.overflowAnchor='none';
@@ -699,8 +738,7 @@ try {
       await page.waitForTimeout(130);
       assert.equal(await input.evaluate(node=>document.activeElement===node),true);
       const position=await page.evaluate(()=>{
-        const scrollArea=document.querySelector('[aria-label="Admin navigation categories"]')
-          .closest('.clay-card').parentElement.parentElement.parentElement;
+        const scrollArea=document.querySelector('[data-admin-scroll-area]');
         return scrollArea.scrollTop;
       });
       assert.ok(position<30,'Do not scroll a focused search away: '+position);
@@ -740,7 +778,9 @@ try {
     const categories = page.getByRole('group', { name: 'Admin navigation categories' });
     const workflow = categories.getByRole('button', { name: 'Workflow' });
     const people = categories.getByRole('button', { name: 'People' });
-    assert.equal(await categories.locator('button').count(), 2);
+    // Layout chrome (sidebar toggle, mobile pages drawer) lives in the same
+    // container; only data-admin-category buttons are navigation categories.
+    assert.equal(await categories.locator('[data-admin-category]').count(), 2);
     await people.focus();
     await page.keyboard.press('ArrowRight');
     assert.equal(await workflow.evaluate(node => document.activeElement === node), true);
@@ -762,7 +802,7 @@ try {
   await check('Search arrows highlight and Enter opens the selected result without losing input focus', 375, '/', async page => {
     const input = page.getByRole('combobox', { name: 'Find an Admin page or setting' });
     await input.fill('time');
-    const rows = page.locator('[aria-label="Admin search results"] button');
+    const rows = page.locator('[aria-label="Admin search results"] [role="option"]');
     assert.ok(await rows.count() > 1, 'Fixture needs several matching settings');
     await input.press('ArrowDown');
     assert.equal(await rows.nth(0).getAttribute('data-admin-search-active'), 'true');
@@ -781,7 +821,7 @@ try {
   await check('Search reverse arrows wrap; editing and Escape reset the highlighted result', 320, '/', async page => {
     const input = page.getByRole('combobox', { name: 'Find an Admin page or setting' });
     await input.fill('time');
-    const rows = page.locator('[aria-label="Admin search results"] button');
+    const rows = page.locator('[aria-label="Admin search results"] [role="option"]');
     const count = await rows.count();
     assert.ok(count > 1);
     await input.press('ArrowUp');
@@ -912,8 +952,12 @@ try {
     const failure = page.getByRole('alert', { name: 'Data Backup panel failed' });
     await failure.waitFor();
     assert.match(await failure.innerText(), /couldn't load/);
-    assert.equal((await failure.innerText()).includes('synthetic-private-panel-error'), false,
-      'No raw error details or credentials appear in the fallback');
+    // The security-audit design deliberately surfaces the error type and the
+    // first line of its message so staff can identify the failure. Anything
+    // beyond that first line — values, credentials, record data — must never
+    // render. The synthetic error carries a secret second line as the tripwire.
+    assert.equal((await failure.innerText()).includes('synthetic-secret-never-rendered'), false,
+      'Nothing beyond the first line of the error may appear in the fallback');
     assert.equal(await page.getByRole('group', { name: 'Admin navigation categories' }).isVisible(), true);
     await failure.getByRole('button', { name: 'Retry panel' }).click();
     await failure.waitFor();
@@ -951,7 +995,9 @@ try {
     const failure = page.getByRole('alert', { name: 'Users panel failed' });
     await failure.waitFor();
     await page.getByRole('group', { name: 'Admin navigation categories' }).getByRole('button', { name: 'Integrations' }).click();
-    await page.getByTestId('synthetic-SmartsheetSyncSettings').waitFor();
+    // K-08: group activation lands on the prepended admin-only Integrations
+    // tab; what matters here is that another category's panel renders.
+    await page.getByTestId('synthetic-IntegrationsPanel').waitFor();
     assert.equal(await failure.count(), 0);
     await page.getByRole('group', { name: 'Admin navigation categories' }).getByRole('button', { name: 'People' }).click();
     await failure.waitFor();
