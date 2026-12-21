@@ -138,9 +138,12 @@ try {
   await writeFile(path.join(scratch, "main.jsx"), [
     'import React from "react"; import { createRoot } from "react-dom/client";',
     'import ProductChecklistDialog from "/@fs/' + path.join(source, "components/sips/ProductChecklistDialog.jsx").replace(/\\/g, "/") + '";',
+    'import { CcsMantineProvider } from "/@fs/' + path.join(source, "components/ui/ccs-date-field.jsx").replace(/\\/g, "/") + '";',
+    'import "@mantine/core/styles.css";',
+    'import "@mantine/dates/styles.css";',
     'const workOrder = { id: "synthetic-checklist-work-order", client_name: "Synthetic Checklist Focus", description: "Local read-only browser test" };',
     'function Fixture() { const [open, setOpen] = React.useState(true); return <ProductChecklistDialog isOpen={open} workOrder={workOrder} isRegistered={true} isAdmin={false} onClose={() => setOpen(false)} onUpdate={() => {}} />; }',
-    'createRoot(document.getElementById("root")).render(<Fixture />);',
+    'createRoot(document.getElementById("root")).render(<CcsMantineProvider><Fixture /></CcsMantineProvider>);',
   ].join("\n"));
   await writeFile(path.join(scratch, "mockClient.js"), `
 async function call(op, data = {}) {
