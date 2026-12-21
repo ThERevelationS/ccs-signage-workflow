@@ -1,0 +1,67 @@
+{
+ "generated": "2026-12-21T17:20:10.298Z",
+ "artifacts": {
+  "inventory_part_requests": [
+   {
+    "id": "6b295b0bbedb3908fe5230fd",
+    "status": "approved",
+    "name": "ZZ X7 QA Bagged Concrete (do not use)",
+    "requested_at": "2026-12-21T16:59:55.710Z",
+    "requester": "permitbot@cincisigns.com",
+    "created_inventory_id": "6b295b0e755a897f6dd42161",
+    "source_part": "6b2957a36f8b6daf1922b1a7"
+   },
+   {
+    "id": "6b295a7dae2c20782e11ebcc",
+    "status": "withdrawn",
+    "name": "Bagged concrete",
+    "requested_at": "2026-12-21T16:57:33.808Z",
+    "requester": "permitbot@cincisigns.com",
+    "created_inventory_id": null,
+    "source_part": "6b2957a36f8b6daf1922b1a7"
+   },
+   {
+    "id": "6b204e9c0deae1aff835e787",
+    "status": "withdrawn",
+    "name": "Concrete",
+    "requested_at": "2026-12-14T20:16:28.303Z",
+    "requester": "permitbot@cincisigns.com",
+    "created_inventory_id": null,
+    "source_part": "6b204a8bf05bb0931e08e4a9"
+   },
+   {
+    "id": "6b185579f53f3116a23fa6b8",
+    "status": "approved",
+    "name": "ZZ X4-05 Aluminum Flat Bar",
+    "requested_at": "2026-12-08T19:07:37.208Z",
+    "requester": "permitbot@cincisigns.com",
+    "created_inventory_id": "6b1855c89129e5178bc114ed",
+    "source_part": "6b18557726a1b7a305b2c969"
+   },
+   {
+    "id": "6b170af6dff04f9056a5cea2",
+    "status": "approved",
+    "name": "ZZ X7-07 Hardware Bracket",
+    "requested_at": "2026-12-07T19:37:26.553Z",
+    "requester": "permitbot@cincisigns.com",
+    "created_inventory_id": "6b170afc8dc9a08581234994",
+    "source_part": "6b170aa43b9e3e30020ccff5"
+   }
+  ],
+  "FoundationInventory": [
+   {
+    "id": "6b295b0e755a897f6dd42161",
+    "name": "ZZ X7 QA Bagged Concrete (do not use)",
+    "unit": "bag",
+    "cost": 6.25
+   }
+  ],
+  "SignHardwareInventory": [
+   {
+    "id": "6b170afc8dc9a08581234994",
+    "name": "ZZ X7-07 Hardware Bracket",
+    "cost": 1.25
+   }
+  ]
+ }
+}
