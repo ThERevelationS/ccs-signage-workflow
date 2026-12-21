@@ -126,7 +126,7 @@ try {
   ].join("\n"));
   await writeFile(path.join(scratch, "main.jsx"), [
     'import React from "react"; import {createRoot} from "react-dom/client";',
-    'import TemplateBuilder from "/@fs' + path.join(root, "src/components/sips/TemplateBuilder.jsx") + '";',
+    'import TemplateBuilder from "/@fs/" + path.join(root, "src/components/sips/TemplateBuilder.jsx").replace(/\\/g, "/") + '";',
     'window.__sipsSaved = [',
     '  {id:"saved-base", product_name:"Existing Cabinet", product_type:"Cabinet Sign", text:"Base checklist", status:"Completed", approved_by:"Supervisor"},',
     '  {id:"saved-option", product_name:"Existing Cabinet", product_type:"Cabinet Sign", sub_template_name:"Safety Review", text:"Review safety", status:"Completed", approved_by:"Supervisor"}',

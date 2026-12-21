@@ -306,7 +306,7 @@ try {
   await writeFile(path.join(scratch, "main.jsx"), [
     'import React from "react";',
     'import {createRoot} from "react-dom/client";',
-    'import MondayMorningMeeting from "/@fs' + path.join(appRoot, "src/pages/MondayMorningMeeting.jsx") + '";',
+    'import MondayMorningMeeting from "/@fs/" + path.join(appRoot, "src/pages/MondayMorningMeeting.jsx").replace(/\\/g, "/") + '";',
     'createRoot(document.getElementById("root")).render(<MondayMorningMeeting />);',
   ].join("\n"));
 

@@ -11,7 +11,7 @@ try{
  await symlink(path.join(root,'node_modules'),path.join(scratch,'node_modules'),'dir');
  const css=(await readdir(path.join(root,'dist/assets'))).find(n=>n.endsWith('.css'));await copyFile(path.join(root,'dist/assets',css),path.join(scratch,'styles.css'));
  await writeFile(path.join(scratch,'index.html'),'<html><head><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/styles.css"></head><body><div id="root"></div><script type="module" src="/main.jsx"></script></body></html>');
- await writeFile(path.join(scratch,'api.js'),"export const isRetryableFunction=()=>false;export const primeReadResponse=()=>{};export const requestGovernor={acquire:()=>{},release:()=>{}};export const base44={entities:{PermittingSourceDocument:{filter:async()=>({items:[]})},PermittingRule:{filter:async()=>({items:[]})}},functions:{invoke:async()=>{window.fixture.calls++;throw Error('No provider calls allowed');}},integrations:{Core:{InvokeLLM:async()=>{window.fixture.calls++;throw Error('No AI allowed');}}}};");
+ await writeFile(path.join(scratch,'api.js'),"export const isRetryableFunction=()=>false;export const primeReadResponse=()=>{};export const requestGovernor={acquire:()=>{},release:()=>{}};export const base44={entities:new Proxy({},{get:()=>({filter:async()=>({items:[]}),list:async()=>({items:[]}),get:async()=>null,create:async()=>{throw Error('No writes allowed')},update:async()=>{throw Error('No writes allowed')},delete:async()=>{throw Error('No writes allowed')}})}),functions:{invoke:async(name,payload)=>{const fn=String(name&&name.name||name);if(fn==='staffDataRead'){if(payload&&Array.isArray(payload.entities))return{entities:{}};if(payload&&payload.id)return null;return{items:[]}};window.fixture.calls++;throw Error('No provider calls allowed');}},integrations:{Core:{InvokeLLM:async()=>{window.fixture.calls++;throw Error('No AI allowed');}}}};");
  await writeFile(path.join(scratch,'auth.js'),"export const getSessionToken=()=>'fixture-session';export const getSessionUser=()=>({id:'fixture',email:'fixture@example.test',role:'admin'});export const getStoredAdminSettingsCapability=()=>true;export const useAuth=()=>({currentUser:{id:'fixture',email:'fixture@example.test',role:'user'},sessionToken:'fixture'});");
  await writeFile(path.join(scratch,'progress.js'),"export const useResearchProgress=()=>({runAction:()=>{window.fixture.calls++;throw Error('No research calls allowed');}});");
  const stubNames=['OfficialSourceRescans','ExternalPermittingReferrals','LocalityApprovedEvidence','PDFViewer','CAGISSearchBar','DocumentAnalysisPanel','ExtractedContentDisplay','JurisdictionActivityTab','JurisdictionAuthorityStatus','SourceMonitorPanel','PermitWorkflowDesigner'];
@@ -29,19 +29,21 @@ try{
   await page.route('**/*',route=>{const url=route.request().url();if(url.startsWith('http')&&!url.startsWith(origin)){outside.push(url);return route.abort();}return route.continue();});
   await page.goto(origin,{waitUntil:'networkidle'});
   const nav=page.getByRole('navigation',{name:'Jurisdiction workspace shortcuts'});await nav.waitFor();
-  for(const [label,region] of [['Documents','Documents workspace'],['Offices & Electrical','Office and electrical research workspace'],['Requirements','Requirements workspace'],['Source Monitoring','Source monitoring workspace']]){
+  const overviewTab=page.getByRole('tab',{name:'Overview',exact:true});
+  for(const [label,region] of [['Documents','Documents workspace'],['Offices','Office and electrical research workspace'],['Rules & fees','Requirements workspace'],['Page watch','Source monitoring workspace']]){
+   await overviewTab.click();await nav.waitFor();
    const button=nav.getByRole('button',{name:new RegExp('^'+label)});assert.ok((await button.boundingBox()).height>=44);
-   await button.click();const target=page.getByLabel(region,{exact:true});await target.waitFor();assert.ok(await target.evaluate(node=>node===document.activeElement));
+   await button.click();const target=page.getByLabel(region,{exact:true});await target.waitFor();const handle=await target.elementHandle();await page.waitForFunction(node=>node===document.activeElement,handle,{timeout:3000});
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   }
-  await nav.getByRole('button',{name:/^Offices & Electrical/}).click();assert.equal(await page.getByRole('region',{name:'Collected office research'}).locator('details').count(),7);
+  await overviewTab.click();await nav.waitFor();await nav.getByRole('button',{name:/^Offices/}).click();assert.equal(await page.getByRole('region',{name:'Collected office research'}).locator('details').count(),7);
   await page.getByText('Electrical inspection provider: Example inspection provider',{exact:true}).click();
   await page.getByText('Schedule the final electrical inspection through the provider portal.',{exact:true}).waitFor();
-  await nav.getByRole('button',{name:/^Requirements/}).click();await page.getByText('Permit required: No',{exact:true}).waitFor();
+  await overviewTab.click();await nav.waitFor();await nav.getByRole('button',{name:/^Rules & fees/}).click();await page.getByText('Permit required: No',{exact:true}).waitFor();
   await page.getByRole('button',{name:'Switch fixture',exact:true}).click();
-  await nav.getByRole('button',{name:/^Offices & Electrical/}).click();await page.getByText('Office research has not been collected yet.',{exact:true}).waitFor();
-  await nav.getByRole('button',{name:/^Requirements/}).click();await page.getByRole('heading',{name:'Requirements not collected yet'}).waitFor();
-  await nav.getByRole('button',{name:/^Documents/}).click();await page.getByText('No documents yet. Use the AI refresh to discover documents.',{exact:true}).waitFor();
+  await overviewTab.click();await nav.waitFor();await nav.getByRole('button',{name:/^Offices/}).click();await page.getByText('Office research has not been collected yet.',{exact:true}).waitFor();
+  await overviewTab.click();await nav.waitFor();await nav.getByRole('button',{name:/^Rules & fees/}).click();await page.getByRole('heading',{name:'Requirements not collected yet'}).waitFor();
+  await overviewTab.click();await nav.waitFor();await nav.getByRole('button',{name:/^Documents/}).click();await page.getByText('No documents yet. Use the AI refresh to discover documents.',{exact:true}).waitFor();
   assert.equal(await page.evaluate(()=>window.fixture.calls),0);assert.deepEqual(errors,[]);assert.deepEqual(outside,[]);
   checks.push({width,passed:true,checks:'four focused shortcuts, seven office roles/electrical details, explicit negative permit flag, empty-state navigation, no provider calls, no overflow'});console.log('PASS jurisdiction workspace '+width);await page.close();
  }

@@ -133,7 +133,7 @@ try {
     'import React from "react";',
     'import { createRoot } from "react-dom/client";',
     'import { BrowserRouter, Link, useLocation } from "react-router-dom";',
-    'import Layout from "/@fs' + path.join(appRoot, "src/Layout.jsx") + '";',
+    'import Layout from "/@fs/" + path.join(appRoot, "src/Layout.jsx").replace(/\\/g, "/") + '";',
     'function SyntheticPage() {',
     '  const location = useLocation();',
     '  return <div className="p-4" data-testid="synthetic-page">',

@@ -137,7 +137,7 @@ try {
     '<link rel="stylesheet" href="/styles.css"></head><body><div id="root"></div><script type="module" src="/main.jsx"></script></body></html>');
   await writeFile(path.join(scratch, "main.jsx"), [
     'import React from "react"; import { createRoot } from "react-dom/client";',
-    'import ProductChecklistDialog from "/@fs' + path.join(source, "components/sips/ProductChecklistDialog.jsx") + '";',
+    'import ProductChecklistDialog from "/@fs/" + path.join(source, "components/sips/ProductChecklistDialog.jsx").replace(/\\/g, "/") + '";',
     'const workOrder = { id: "synthetic-checklist-work-order", client_name: "Synthetic Checklist Focus", description: "Local read-only browser test" };',
     'function Fixture() { const [open, setOpen] = React.useState(true); return <ProductChecklistDialog isOpen={open} workOrder={workOrder} isRegistered={true} isAdmin={false} onClose={() => setOpen(false)} onUpdate={() => {}} />; }',
     'createRoot(document.getElementById("root")).render(<Fixture />);',

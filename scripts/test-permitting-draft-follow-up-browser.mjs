@@ -65,7 +65,7 @@ try {
  assert.ok(await target.evaluate(node=>{const scroller=node.closest('.overflow-y-auto'),b=node.getBoundingClientRect(),s=scroller.getBoundingClientRect();return b.top>=s.top-1&&b.bottom<=s.bottom+1;}));
  await page.getByRole('button',{name:'Close',exact:true}).first().click();
  await page.waitForFunction(()=>document.activeElement?.textContent==='Open step 2 review');
- assert.ok(await open.evaluate(node=>node===document.activeElement));
+ const fh_open=await open.elementHandle();await page.waitForFunction(node=>node===document.activeElement,fh_open,{timeout:3000});
  assert.equal(await query.inputValue(),'Oldest office note needle');assert.equal(await decision.inputValue(),'needs_follow_up');assert.equal(await area.inputValue(),'office');assert.equal(await state.inputValue(),'OH');
  await page.getByText('1 shown from 205 loaded drafts.',{exact:false}).waitFor();
  let reads=await page.evaluate(()=>window.fixture.requests.filter(read=>Object.keys(read.query).length===0));

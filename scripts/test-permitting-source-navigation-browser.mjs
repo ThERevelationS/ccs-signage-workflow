@@ -22,7 +22,7 @@ try{
  if(query.id==='delayed')return await new Promise(resolve=>{window.fixture.pendingResolve=()=>resolve({items:[{id:'delayed',jurisdiction_id:'fixture-populated',title:'Late old jurisdiction source'}]});});
  return {items:window.fixture.sources.filter(row=>row.id===query.id)};
  }}},
- functions:{invoke:async()=>{window.fixture.calls++;throw Error('No provider calls allowed');}},integrations:{Core:{InvokeLLM:async()=>{window.fixture.calls++;throw Error('No AI allowed');}}}};`);
+ functions:{invoke:async(name,payload)=>{const fn=String(name&&name.name||name);if(fn==='staffDataRead'){if(payload&&Array.isArray(payload.entities))return{entities:{}};if(payload&&payload.id)return null;return{items:[]}};window.fixture.calls++;throw Error('No provider calls allowed');}},integrations:{Core:{InvokeLLM:async()=>{window.fixture.calls++;throw Error('No AI allowed');}}}};`);
  await writeFile(path.join(scratch,'auth.js'),"export const getSessionToken=()=>'fixture-session';export const getSessionUser=()=>({id:'fixture',email:'fixture@example.test',role:'admin'});export const getStoredAdminSettingsCapability=()=>true;export const useAuth=()=>({currentUser:{id:'fixture',email:'fixture@example.test',role:'user'},sessionToken:'fixture'});");
  await writeFile(path.join(scratch,'progress.js'),"export const useResearchProgress=()=>({runAction:()=>{window.fixture.calls++;throw Error('No research calls allowed');}});");
  const stubNames=['OfficialSourceRescans','ExternalPermittingReferrals','LocalityApprovedEvidence','PDFViewer','CAGISSearchBar','DocumentAnalysisPanel','ExtractedContentDisplay','JurisdictionActivityTab','JurisdictionAuthorityStatus','PermitWorkflowDesigner'];
@@ -50,7 +50,7 @@ try{
   const catalog=page.getByRole('region',{name:'Document repository catalog'});
   const requirements=page.getByRole('region',{name:'Saved requirements and evidence'});
   const rule=name=>requirements.locator('details').filter({has:page.getByText(name,{exact:true})});
-  const openRule=async(name)=>{await nav.getByRole('button',{name:/^Requirements/}).click();const row=rule(name);if(!(await row.getAttribute('open')!==null))await row.locator('summary').click();return row;};
+  const openRule=async(name)=>{await nav.getByRole('button',{name:/^Rules & fees/}).click();const row=rule(name);if(!(await row.getAttribute('open')!==null))await row.locator('summary').click();return row;};
   await catalog.getByText('1 shown from 1 loaded entries.',{exact:false}).waitFor();
   await catalog.getByLabel('Search document catalog').fill('hide-everything');
   await catalog.getByLabel('Document type',{exact:true}).selectOption('permit_application');
@@ -58,7 +58,7 @@ try{
   await catalog.getByText('Selected source: Same sign application',{exact:true}).waitFor();
   const selectedCard=catalog.locator(':scope > details').filter({has:page.getByText('Source record: beyond',{exact:true})});
   assert.equal(await selectedCard.count(),1);
-  assert.ok(await selectedCard.locator('summary').first().evaluate(node=>node===document.activeElement));
+  {const fh=selectedCard.locator('summary').first();const el=await fh.elementHandle();await page.waitForFunction(node=>node===document.activeElement,el,{timeout:3000});};
   assert.equal(await catalog.getByLabel('Search document catalog').inputValue(),'');
   assert.equal(await catalog.getByLabel('Document type',{exact:true}).inputValue(),'all');
   assert.equal(await selectedCard.getByRole('link',{name:'Open retained copy'}).getAttribute('href'),'https://example.gov/older.pdf');
@@ -67,7 +67,7 @@ try{
   await selectedCard.locator('summary').first().click();assert.equal(await selectedCard.getAttribute('open'),null);
   await rule('Cited older source').getByRole('button',{name:'Open saved source details'}).click();
   await selectedCard.getByText('Saved classification: historical',{exact:false}).waitFor();
-  assert.ok(await selectedCard.locator('summary').first().evaluate(node=>node===document.activeElement));
+  {const fh=selectedCard.locator('summary').first();const el=await fh.elementHandle();await page.waitForFunction(node=>node===document.activeElement,el,{timeout:3000});};
   await page.screenshot({path:'/tmp/permitting-source-navigation-'+width+'.png'});
   await (await openRule('Cited missing source')).getByRole('button',{name:'Open saved source details'}).click();
   await catalog.getByRole('alert').getByText('No linked source record found in this jurisdiction.',{exact:false}).waitFor();
@@ -80,7 +80,7 @@ try{
   await catalog.getByRole('button',{name:'Retry linked source'}).click();await catalog.getByText('Selected source: Recovered source',{exact:true}).waitFor();
   await catalog.getByRole('button',{name:'Clear source selection'}).click();assert.equal(await catalog.getByText('Selected source: Recovered source',{exact:true}).count(),0);
   const unlinked=await openRule('Citation without source');await unlinked.getByText('No saved source record linked to this citation.',{exact:false}).waitFor();assert.equal(await unlinked.getByRole('button',{name:'Open saved source details'}).count(),0);
-  await nav.getByRole('button',{name:/^Source Monitoring/}).click();
+  await nav.getByRole('button',{name:/^Page watch/}).click();
   await page.getByRole('button',{name:'Monitor linked source Needs review',exact:true}).click();
   const monitor=page.locator('article').filter({has:page.getByRole('button',{name:'Monitor linked source Needs review',exact:true})});
   await monitor.getByText('Retained evidence',{exact:true}).waitFor();
@@ -88,8 +88,8 @@ try{
   await catalog.getByText('Linked source record: listed',{exact:true}).waitFor();await catalog.getByText('Selected source: Same sign application',{exact:true}).waitFor();
   const listed=catalog.locator(':scope > details').filter({has:page.getByText('Source record: listed',{exact:true})});
   assert.equal(await listed.getByRole('link',{name:'Open retained copy'}).getAttribute('href'),'https://example.gov/latest.pdf');
-  assert.ok(await listed.locator('summary').first().evaluate(node=>node===document.activeElement));
-  await nav.getByRole('button',{name:/^Source Monitoring/}).click();await page.getByRole('button',{name:'Monitor without link Needs review',exact:true}).click();
+  {const fh=listed.locator('summary').first();const el=await fh.elementHandle();await page.waitForFunction(node=>node===document.activeElement,el,{timeout:3000});};
+  await nav.getByRole('button',{name:/^Page watch/}).click();await page.getByRole('button',{name:'Monitor without link Needs review',exact:true}).click();
   const missingMonitor=page.locator('article').filter({has:page.getByRole('button',{name:'Monitor without link Needs review',exact:true})});
   await missingMonitor.getByText('No saved source record is linked to this monitor.',{exact:false}).waitFor();
   await missingMonitor.getByRole('button',{name:'Review documents',exact:true}).click();assert.equal(await catalog.getByText('Linked source record:',{exact:false}).count(),0);

@@ -52,7 +52,7 @@ try {
   assert.ok((await inspect.boundingBox()).height>=44);await inspect.focus();await page.keyboard.press('Enter');
   const detail=page.locator('details').filter({has:page.locator('summary').filter({hasText:'Electrical permit issuer: City of Sharonville'})}).last();
   assert.ok(await detail.evaluate(node=>node.open));
-  assert.ok(await detail.locator(':scope > summary').evaluate(node=>node===document.activeElement));
+  {const fh=detail.locator(':scope > summary');const el=await fh.elementHandle();await page.waitForFunction(node=>node===document.activeElement,el,{timeout:3000});};
   await detail.getByRole('button',{name:'Edit Electrical permit issuer research draft',exact:true}).click();
   await page.locator('#research-office-3').fill('Staff edited issuer');
   await detail.getByRole('button',{name:'Save research draft',exact:true}).click();

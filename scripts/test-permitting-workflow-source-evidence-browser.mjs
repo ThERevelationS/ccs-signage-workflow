@@ -52,7 +52,7 @@ try {
  await dialog.getByText('Earlier snapshot quote preserved exactly',{exact:true}).waitFor();
  assert.ok(await dialog.evaluate(node=>node.scrollWidth<=node.clientWidth));
  await dialog.getByRole('button',{name:'Return to draft',exact:true}).click();
- assert.ok(await earlierButton.evaluate(node=>node===document.activeElement));
+ const fh_earlierButton=await earlierButton.elementHandle();await page.waitForFunction(node=>node===document.activeElement,fh_earlierButton,{timeout:3000});
  assert.equal(await page.getByLabel('Review notes / questions to resolve').inputValue(),'Opened question');
  await comparison.getByRole('button',{name:'Open opened citation 1 source',exact:true}).first().click();
  dialog=page.getByRole('dialog',{name:'Saved citation evidence',exact:true});

@@ -28,7 +28,7 @@ try{
  if(query.id==='delayed')return await new Promise(resolve=>{window.fixture.pendingResolve=()=>resolve({items:[{id:'delayed',jurisdiction_id:'fixture-populated',title:'Late old jurisdiction source'}]});});
  return {items:window.fixture.sources.filter(row=>row.id===query.id)};
  }}},
- functions:{invoke:async()=>{window.fixture.calls++;throw Error('No provider calls allowed');}},integrations:{Core:{InvokeLLM:async()=>{window.fixture.calls++;throw Error('No AI allowed');}}}};`);
+ functions:{invoke:async(name,payload)=>{const fn=String(name&&name.name||name);if(fn==='staffDataRead'){if(payload&&Array.isArray(payload.entities))return{entities:{}};if(payload&&payload.id)return null;return{items:[]}};window.fixture.calls++;throw Error('No provider calls allowed');}},integrations:{Core:{InvokeLLM:async()=>{window.fixture.calls++;throw Error('No AI allowed');}}}};`);
  await writeFile(path.join(scratch,'auth.js'),"export const getSessionToken=()=>'fixture-session';export const getSessionUser=()=>({id:'fixture',email:'fixture@example.test',role:'admin'});export const getStoredAdminSettingsCapability=()=>true;export const useAuth=()=>({currentUser:{id:'fixture',email:'fixture@example.test',role:'user'},sessionToken:'fixture'});");
  await writeFile(path.join(scratch,'progress.js'),"export const useResearchProgress=()=>({runAction:()=>{window.fixture.calls++;throw Error('No research calls allowed');}});");
  const stubNames=['OfficialSourceRescans','ExternalPermittingReferrals','LocalityApprovedEvidence','CAGISSearchBar','DocumentAnalysisPanel','ExtractedContentDisplay','JurisdictionActivityTab','JurisdictionAuthorityStatus','PermitWorkflowDesigner'];
@@ -83,7 +83,7 @@ try{
   await preview.locator('canvas').screenshot({path:'/tmp/permitting-source-pdf-frame-'+width+'.png'});
   await page.screenshot({path:'/tmp/permitting-source-pdf-'+width+'.png'});
   await preview.getByRole('button',{name:'Back',exact:true}).click();assert.equal(await preview.count(),0);
-  assert.ok(await card.locator('summary').first().evaluate(node=>node===document.activeElement));
+  {const fh=card.locator('summary').first();const el=await fh.elementHandle();await page.waitForFunction(node=>node===document.activeElement,el,{timeout:3000});};
   await card.getByRole('button',{name:'Preview retained PDF',exact:true}).click();
   await preview.getByText('PDF page rendered.',{exact:false}).waitFor();
   await preview.getByRole('button',{name:'Preview not working?',exact:true}).click();

@@ -33,12 +33,13 @@ try{
   await page.route('**/*',route=>{const url=route.request().url();if(url.startsWith('http')&&!url.startsWith(origin)){outside.push(url);return route.abort();}return route.continue();});
   await page.goto(origin,{waitUntil:'networkidle'});
   const nav=page.getByRole('navigation',{name:'Jurisdiction workspace shortcuts'});await nav.waitFor();
-  for(const [label,region] of [['Documents','Documents workspace'],['Offices & Electrical','Office and electrical research workspace'],['Requirements','Requirements workspace'],['Source Monitoring','Source monitoring workspace']]){
+  const overviewTab=page.getByRole('tab',{name:'Overview',exact:true});
+  for(const [label,region] of [['Documents','Documents workspace'],['Offices','Office and electrical research workspace'],['Rules & fees','Requirements workspace'],['Page watch','Source monitoring workspace']]){
    const button=nav.getByRole('button',{name:new RegExp('^'+label)});assert.ok((await button.boundingBox()).height>=44);
-   await button.click();const target=page.getByLabel(region,{exact:true});await target.waitFor();assert.ok(await target.evaluate(node=>node===document.activeElement));
+   await button.click();const target=page.getByLabel(region,{exact:true});await target.waitFor();const fh_target=await target.elementHandle();await page.waitForFunction(node=>node===document.activeElement,fh_target,{timeout:3000});
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   }
-  await nav.getByRole('button',{name:/^Documents/}).click();
+  await overviewTab.click();await nav.waitFor();await nav.getByRole('button',{name:/^Documents/}).click();
   const catalog=page.getByRole('region',{name:'Document repository catalog'});
   await catalog.getByText('5 shown from 5 loaded entries.',{exact:false}).waitFor();
   const cards=catalog.locator(':scope > details');assert.equal(await cards.count(),5);
@@ -178,10 +179,10 @@ try{
   assert.equal(await textPane.getByRole('textbox',{name:'Search loaded pages of saved-form'}).count(),0);
   await catalog.getByRole('button',{name:'Open collected search / PDF tools'}).click();
   const heading=page.getByRole('button',{name:'Collapse Example sign application',exact:true});
-  assert.ok(await heading.evaluate(node=>node===document.activeElement));
+  const fh_heading=await heading.elementHandle();await page.waitForFunction(node=>node===document.activeElement,fh_heading,{timeout:3000});
   await page.getByRole('textbox',{name:'Search within Example sign application',exact:true}).fill('setback');
   await page.getByText('Match 1 of 2 in Example sign application',{exact:false}).first().waitFor();
-  await catalog.getByRole('button',{name:'Open collected search / PDF tools'}).click();assert.ok(await heading.evaluate(node=>node===document.activeElement));
+  await catalog.getByRole('button',{name:'Open collected search / PDF tools'}).click();const fh_heading=await heading.elementHandle();await page.waitForFunction(node=>node===document.activeElement,fh_heading,{timeout:3000});
   await catalog.getByRole('button',{name:'Review saved requirements'}).click();assert.ok(await page.getByLabel('Requirements workspace',{exact:true}).evaluate(node=>node===document.activeElement));
   await catalog.getByRole('button',{name:'Inspect source monitoring'}).click();assert.ok(await page.getByLabel('Source monitoring workspace',{exact:true}).evaluate(node=>node===document.activeElement));
   await catalog.getByLabel('Search document catalog').fill('no-result');await catalog.getByText('No documents match these filters.',{exact:true}).waitFor();
@@ -189,11 +190,11 @@ try{
   await catalog.getByText('Collected portal',{exact:true}).waitFor();
   await catalog.getByRole('button',{name:'Refresh source catalog'}).click();await catalog.getByText('Saved sign application',{exact:true}).waitFor();
   await catalog.getByText('Saved sign application',{exact:true}).click();
-  await nav.getByRole('button',{name:/^Documents/}).click();
+  await overviewTab.click();await nav.waitFor();await nav.getByRole('button',{name:/^Documents/}).click();
   await page.screenshot({path:'/tmp/permitting-documents-'+width+'.png'});
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   const reads=await page.evaluate(()=>window.fixture.reads);assert.ok(reads.every(r=>['fixture-populated','fixture-empty'].includes(r.query.jurisdiction_id)&&r.options.limit===200));assert.ok(reads.every(r=>!('jurisdiction_name' in r.query)));
-  await nav.getByRole('button',{name:/^Offices & Electrical/}).click();assert.equal(await page.getByRole('region',{name:'Collected office research'}).locator('details').count(),7);
+  await overviewTab.click();await nav.waitFor();await nav.getByRole('button',{name:/^Offices/}).click();assert.equal(await page.getByRole('region',{name:'Collected office research'}).locator('details').count(),7);
 
   const officeRegion=page.getByRole('region',{name:'Collected office research'});
   const overview=officeRegion.getByRole('region',{name:'Office role evidence overview'});
@@ -219,10 +220,10 @@ try{
   await page.waitForFunction(()=>document.activeElement?.tagName==='SUMMARY'&&document.activeElement.textContent.includes('Example inspection provider'));
   await overview.getByRole('button',{name:'Review office source documents',exact:true}).click();
   assert.ok(await page.getByLabel('Documents workspace',{exact:true}).evaluate(node=>node===document.activeElement));
-  await nav.getByRole('button',{name:/^Offices & Electrical/}).click();
+  await overviewTab.click();await nav.waitFor();await nav.getByRole('button',{name:/^Offices/}).click();
   await overview.getByRole('button',{name:'Review saved requirements',exact:true}).click();
   assert.ok(await page.getByLabel('Requirements workspace',{exact:true}).evaluate(node=>node===document.activeElement));
-  await nav.getByRole('button',{name:/^Offices & Electrical/}).click();
+  await overviewTab.click();await nav.waitFor();await nav.getByRole('button',{name:/^Offices/}).click();
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   assert.equal(await page.evaluate(()=>window.fixture.reads.length),reads.length,'Office overview never loads more records');
   const electrical=officeRegion.getByRole('region',{name:'Electrical permit and inspection task view'});
@@ -272,21 +273,21 @@ try{
   assert.equal(await page.evaluate(()=>window.fixture.draftCreates.length),1,'Only synthetic permitting draft is created; no WorkOrder lines are touched');
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Workflow handoff fits viewport');
   await page.getByRole('button',{name:'Close',exact:true}).last().click();
-  await nav.getByRole('button',{name:/^Requirements/}).click();await page.getByText('Permit required: No',{exact:true}).waitFor();
-  await nav.getByRole('button',{name:/^Documents/}).click();
+  await overviewTab.click();await nav.waitFor();await nav.getByRole('button',{name:/^Rules & fees/}).click();await page.getByText('Permit required: No',{exact:true}).waitFor();
+  await overviewTab.click();await nav.waitFor();await nav.getByRole('button',{name:/^Documents/}).click();
   await page.evaluate(()=>{window.fixture.delayText=true;});
   await textPane.getByRole('button',{name:'Inspect saved physical-page text'}).click();
   await textPane.getByText('Loading saved physical-page text…',{exact:true}).waitFor();
   await page.getByRole('button',{name:'Switch fixture',exact:true}).click();
   await page.evaluate(()=>{window.fixture.releaseText?.();window.fixture.delayText=false;});
   assert.equal(await catalog.getByRole('region',{name:'Saved source text saved-form'}).count(),0,'Old jurisdiction text must be removed even when a delayed result arrives');
-  await nav.getByRole('button',{name:/^Offices & Electrical/}).click();await page.getByText('Office research has not been collected yet.',{exact:true}).waitFor();
+  await overviewTab.click();await nav.waitFor();await nav.getByRole('button',{name:/^Offices/}).click();await page.getByText('Office research has not been collected yet.',{exact:true}).waitFor();
   assert.equal(await page.getByRole('region',{name:'Electrical permit and inspection task view'}).getByText('No saved finding for this responsibility. Do not substitute the other electrical office.',{exact:true}).count(),2);
   const emptyOverview=page.getByRole('region',{name:'Office role evidence overview'});
   assert.equal(await emptyOverview.getByRole('article').count(),7);
   await emptyOverview.getByText('Seven research roles · 0 with saved findings · 7 with missing or ambiguous metadata.',{exact:false}).waitFor();
-  await nav.getByRole('button',{name:/^Requirements/}).click();await page.getByRole('heading',{name:'Requirements not collected yet'}).waitFor();
-  await nav.getByRole('button',{name:/^Documents/}).click();await page.getByText('No documents yet. Use the AI refresh to discover documents.',{exact:true}).waitFor();
+  await overviewTab.click();await nav.waitFor();await nav.getByRole('button',{name:/^Rules & fees/}).click();await page.getByRole('heading',{name:'Requirements not collected yet'}).waitFor();
+  await overviewTab.click();await nav.waitFor();await nav.getByRole('button',{name:/^Documents/}).click();await page.getByText('No documents yet. Use the AI refresh to discover documents.',{exact:true}).waitFor();
   await catalog.getByText('No saved sources or collected links found.',{exact:false}).waitFor();
   assert.equal(await catalog.locator(':scope > details').count(),0);
   assert.equal(await page.evaluate(()=>window.fixture.calls),1);assert.equal(await page.evaluate(()=>window.fixture.draftCreates.length),1);assert.deepEqual(errors,[]);assert.deepEqual(outside,[]);

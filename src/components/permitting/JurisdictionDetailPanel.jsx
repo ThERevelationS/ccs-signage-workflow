@@ -666,7 +666,7 @@ Answer only from the provided excerpts and cite the document title and official 
               </div>
             )}
           </div>
-          <div className="flex w-full gap-2 sm:w-auto sm:justify-end">
+          <div className="flex w-full flex-wrap gap-2 sm:w-auto sm:justify-end">
             <Button
               size="sm"
               variant="outline"
@@ -911,15 +911,15 @@ Answer only from the provided excerpts and cite the document title and official 
           aria-selected={activeTab === "overview"}
           aria-controls="jurisdiction-overview-panel"
           onClick={() => setActiveTab("overview")}
-          className={`min-h-11 flex-1 px-3 py-2 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-purple-500 ${activeTab === "overview" ? "border-b-2 border-purple-600 text-purple-700 bg-white" : "text-gray-500 hover:text-gray-700"}`}
+          className={`min-h-11 flex-1 px-1.5 sm:px-3 py-2 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-purple-500 ${activeTab === "overview" ? "border-b-2 border-purple-600 text-purple-700 bg-white" : "text-gray-500 hover:text-gray-700"}`}
         >
           Overview
         </button>
-        <button type="button" role="tab" aria-selected={activeTab === "documents"} aria-controls="jurisdiction-overview-panel" onClick={() => setActiveTab("documents")} className={`min-h-11 flex-1 px-3 py-2 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-purple-500 ${activeTab === "documents" ? "border-b-2 border-purple-600 text-purple-700 bg-white" : "text-gray-500 hover:text-gray-700"}`}>
+        <button type="button" role="tab" aria-selected={activeTab === "documents"} aria-controls="jurisdiction-overview-panel" onClick={() => setActiveTab("documents")} className={`min-h-11 flex-1 px-1.5 sm:px-3 py-2 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-purple-500 ${activeTab === "documents" ? "border-b-2 border-purple-600 text-purple-700 bg-white" : "text-gray-500 hover:text-gray-700"}`}>
           Documents
           {(jurisdiction.documents?.length > 0) && (<span className="ml-1 bg-purple-100 text-purple-700 text-[10px] rounded-full px-1.5 py-0.5 font-bold">{jurisdiction.documents.length}</span>)}
         </button>
-        <button type="button" role="tab" aria-selected={activeTab === "offices"} aria-controls="jurisdiction-overview-panel" onClick={() => setActiveTab("offices")} className={`min-h-11 flex-1 px-3 py-2 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-purple-500 ${activeTab === "offices" ? "border-b-2 border-purple-600 text-purple-700 bg-white" : "text-gray-500 hover:text-gray-700"}`}>
+        <button type="button" role="tab" aria-selected={activeTab === "offices"} aria-controls="jurisdiction-overview-panel" onClick={() => setActiveTab("offices")} className={`min-h-11 flex-1 px-1.5 sm:px-3 py-2 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-purple-500 ${activeTab === "offices" ? "border-b-2 border-purple-600 text-purple-700 bg-white" : "text-gray-500 hover:text-gray-700"}`}>
           Offices
           {(jurisdiction.office_research?.offices?.length > 0) && (<span className="ml-1 bg-purple-100 text-purple-700 text-[10px] rounded-full px-1.5 py-0.5 font-bold">{jurisdiction.office_research.offices.length}</span>)}
         </button>
@@ -929,7 +929,7 @@ Answer only from the provided excerpts and cite the document title and official 
           aria-selected={activeTab === "activity"}
           aria-controls="jurisdiction-activity-panel"
           onClick={() => setActiveTab("activity")}
-          className={`min-h-11 flex-1 px-3 py-2 text-xs font-medium transition-colors flex items-center justify-center gap-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-purple-500 ${activeTab === "activity" ? "border-b-2 border-purple-600 text-purple-700 bg-white" : "text-gray-500 hover:text-gray-700"}`}
+          className={`min-h-11 flex-1 px-1.5 sm:px-3 py-2 text-xs font-medium transition-colors flex items-center justify-center gap-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-purple-500 ${activeTab === "activity" ? "border-b-2 border-purple-600 text-purple-700 bg-white" : "text-gray-500 hover:text-gray-700"}`}
         >
           <History className="w-3.5 h-3.5" />
           Activity
