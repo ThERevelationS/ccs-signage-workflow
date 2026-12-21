@@ -19,8 +19,14 @@ export const base44 = {
   entities: { TimeClockPayPeriod: { synthetic: true } },
   functions: {
     async invoke(name, payload) {
-      if (name !== "timeClockAction") throw new Error("Unexpected fixture function: " + name);
+      if (name !== "timeClockAction" && name !== "timeClockActionV2") throw new Error("Unexpected fixture function: " + name);
       return { data: await syntheticTimeClockCall("invoke", { payload }) };
     },
   },
 };
+
+// fleetInvoke imports these alongside base44 — the harness never rate-limits,
+// so nothing is retryable.
+export const isRetryableFunction = () => false;
+export const requestGovernor = { acquire: async () => {}, release: () => {} };
+export const primeReadResponse = () => {};

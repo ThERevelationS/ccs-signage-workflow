@@ -171,6 +171,7 @@ try {
     resolve: { alias: [
       { find: "@/api/base44Client", replacement: path.join(mockDir, "mockBase44.js") },
       { find: "@/components/estimator/loadAllEntityRows", replacement: path.join(mockDir, "mockRows.js") },
+      { find: "@/lib/loadAllEntityRows", replacement: path.join(mockDir, "mockRows.js") },
       { find: /^@\//, replacement: path.join(root, "src") + "/" },
     ] },
     server: { host: "127.0.0.1", port: 0, fs: { strict: false, allow: [root, scratch] } },

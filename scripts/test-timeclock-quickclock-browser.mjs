@@ -67,8 +67,9 @@ function fixturePlugin() {
         let input = "";
         for await (const chunk of req) input += chunk;
         const { payload } = JSON.parse(input);
-        assert.ok(["status", "labor_allocation_preview", "clock_out", "break_start", "break_end",
-          "work_pause_start", "work_pause_resume", "labor_start", "labor_change", "labor_stop"].includes(payload?.action),
+        assert.ok(["status", "status_lite", "labor_allocation_preview", "clock_out", "break_start", "break_end",
+          "work_pause_start", "work_pause_resume", "labor_start", "labor_change", "labor_stop",
+          "register_device", "identify_face"].includes(payload?.action),
           "Unexpected action: " + payload?.action);
         const user = tokens.get(payload.session_token);
         assert.ok(user, "Only disposable fixture session identities are permitted");
@@ -181,7 +182,7 @@ try {
 export const base44 = {
   entities: { WorkOrder: { synthetic: true } },
   functions: { async invoke(name, payload) {
-    if (name !== "timeClockAction") throw new Error("Unexpected function");
+    if (name !== "timeClockAction" && name !== "timeClockActionV2") throw new Error("Unexpected function: " + name);
     const response = await fetch("/__timeclock_fixture", { method:"POST",
       headers:{"content-type":"application/json"}, body:JSON.stringify({payload}) });
     const data = await response.json();
@@ -194,17 +195,23 @@ export const base44 = {
   } }
 };
 export const useAuth = () => ({sessionToken:window.__sessionToken||"",currentUser:window.__currentUser||null});
+export const getSessionToken = () => window.__sessionToken || "";
+export const getSessionUser = () => window.__currentUser || null;
 export const loadAllEntityRows = async () => [];
-export const createFaceMatcher = () => () => null;
-export const detectDetailedFace = async () => null;
+export const isRetryableFunction = () => false;
+export const requestGovernor = { acquire: async () => {}, release: () => {} };
+export const primeReadResponse = () => {};
+export const createFaceScanSession = () => ({ start: () => {}, stop: () => {} });
 export const loadFaceModelsOnce = async () => {};
+export const supportsInlineQrDetection = () => false;
+export const playSoundEffect = () => {};
 export class Html5Qrcode {}
 `);
   await writeFile(path.join(scratch, "main.jsx"), `
 import React from "react";
 import {createRoot} from "react-dom/client";
-import QuickClockSection from "/@fs${path.join(root, "src/components/timeclock/QuickClockSection.jsx")}";
-import GlobalWorkPauseControl from "/@fs${path.join(root, "src/components/timeclock/GlobalWorkPauseControl.jsx")}";
+import QuickClockSection from "/@fs/${path.join(root, "src/components/timeclock/QuickClockSection.jsx").replace(/\\/g, "/")}";
+import GlobalWorkPauseControl from "/@fs/${path.join(root, "src/components/timeclock/GlobalWorkPauseControl.jsx").replace(/\\/g, "/")}";
 const users = ${JSON.stringify(users)};
 const params = new URLSearchParams(location.search);
 const isSecond = params.get("employee") === "second";
@@ -226,7 +233,9 @@ createRoot(document.getElementById("root")).render(params.has("global-pause")
 `);
   const mock = path.join(scratch, "mock.js");
   const stubImports = ["@/api/base44Client", "@/components/auth/EmailGate",
-    "@/components/estimator/loadAllEntityRows", "@/components/timeclock/faceScanRuntime", "html5-qrcode"];
+    "@/components/estimator/loadAllEntityRows", "@/lib/loadAllEntityRows",
+    "@/components/timeclock/faceScanRuntime", "html5-qrcode",
+    "@/components/announcements/AnnouncementContext"];
   vite = await createServer({ configFile: false, root: scratch,
     plugins: [react(), fixturePlugin()],
     resolve: { alias: [

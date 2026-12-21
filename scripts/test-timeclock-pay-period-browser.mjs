@@ -149,8 +149,8 @@ try {
   await writeFile(path.join(scratch, "main.jsx"), [
     'import React from "react";',
     'import { createRoot } from "react-dom/client";',
-    'import PayPeriodManager from "/@fs' +
-      path.join(root, "src/components/timeclock/PayPeriodManager.jsx") + '";',
+    'import PayPeriodManager from "/@fs/' +
+      path.join(root, "src/components/timeclock/PayPeriodManager.jsx").replace(/\\/g, "/") + '";',
     'createRoot(document.getElementById("root")).render(' +
       '<PayPeriodManager sessionToken="synthetic-admin-session" />);',
   ].join("\n"));
@@ -162,6 +162,7 @@ try {
     resolve: { alias: [
       { find: "@/api/base44Client", replacement: path.join(mockDir, "mockBase44.js") },
       { find: "@/components/estimator/loadAllEntityRows", replacement: path.join(mockDir, "mockRows.js") },
+      { find: "@/lib/loadAllEntityRows", replacement: path.join(mockDir, "mockRows.js") },
       { find: /^@\//, replacement: path.join(root, "src") + "/" },
     ] },
     server: { host: "127.0.0.1", port: 0, fs: { strict: false, allow: [root, scratch] } },

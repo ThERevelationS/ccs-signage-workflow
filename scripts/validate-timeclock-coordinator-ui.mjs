@@ -18,7 +18,10 @@ const compiled = transformSync(source, {
 const calls = [];
 let nextRequest = 0;
 const invoke = (functionName, payload) => new Promise((resolve, reject) => {
-  assert.equal(functionName, "timeClockAction");
+  // Production migrated to timeClockActionV2 — accept either name rather than
+  // throwing inside the promise executor (which silently swallowed the call).
+  assert.ok(functionName === "timeClockAction" || functionName === "timeClockActionV2",
+    "unexpected function: " + functionName);
   assert.equal(payload.action, "admin_correction_gate_diagnostics");
   assert.ok(payload.session_token);
   assert.equal(Object.keys(payload).sort().join(","), "action,session_token");

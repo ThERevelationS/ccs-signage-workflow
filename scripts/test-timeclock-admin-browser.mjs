@@ -79,7 +79,7 @@ export const base44 = {
   entities: new Proxy({}, { get: () => new Proxy({}, { get: () => async () => [] }) }),
   functions: { async invoke(name, payload) {
     if (name === "staffDataRead") return { data: { items: [], item: null } };
-    if (name !== "timeClockAction") throw new Error("Unexpected function: " + name);
+    if (name !== "timeClockAction" && name !== "timeClockActionV2") throw new Error("Unexpected function: " + name);
     const response = await fetch("/__timeclock_fixture", { method:"POST",
       headers:{"content-type":"application/json"}, body:JSON.stringify({payload}) });
     const data = await response.json();
@@ -91,6 +91,9 @@ export const base44 = {
     return {data};
   } }
 };
+export const isRetryableFunction = () => false;
+export const requestGovernor = { acquire: async () => {}, release: () => {} };
+export const primeReadResponse = () => {};
 export const useAuth = () => ({ sessionToken: "synthetic-admin",
   currentUser: { id:"synthetic-admin", email:"admin@synthetic.invalid",
     full_name:"Synthetic Admin", role:"admin" } });
