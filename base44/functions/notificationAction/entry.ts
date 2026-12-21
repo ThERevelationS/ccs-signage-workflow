@@ -145,6 +145,10 @@ function normalizeDismissedItems(value: any) {
   return out.slice(-DISMISSED_ITEMS_CAP);
 }
 
+// Deployed artifact revision — bump to force redeploys when shared modules change.
+const ARTIFACT_REVISION = "2026-12-21.fresh-scan-fallback.1";
+void ARTIFACT_REVISION;
+
 Deno.serve(async (req) => {
   try {
     const base44 = withEntityRateLimitRetry(createClientFromRequest(req), { maxRetries: 1 });

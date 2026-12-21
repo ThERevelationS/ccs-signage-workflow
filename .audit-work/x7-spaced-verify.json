@@ -1,0 +1,37 @@
+{
+ "at": "2026-12-21T18:57:24.635Z",
+ "rounds": [
+  {
+   "round": 0,
+   "ok200": 0,
+   "distinctIds": 0,
+   "rowsTotal": 4,
+   "pending": 4,
+   "pass": false
+  },
+  {
+   "round": 1,
+   "ok200": 3,
+   "distinctIds": 1,
+   "rowsTotal": 2,
+   "pending": 2,
+   "pass": false
+  },
+  {
+   "round": 2,
+   "ok200": 1,
+   "distinctIds": 1,
+   "rowsTotal": 2,
+   "pending": 2,
+   "pass": false
+  },
+  {
+   "round": 3,
+   "ok200": 2,
+   "distinctIds": 1,
+   "rowsTotal": 2,
+   "pending": 2,
+   "pass": false
+  }
+ ]
+}
