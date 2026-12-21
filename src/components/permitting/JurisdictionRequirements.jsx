@@ -22,7 +22,10 @@ export default function JurisdictionRequirements({ jurisdictionId, onDocuments }
   useEffect(() => {
     let active = true; setLoading(true); setError(''); setRows([]);
     if (!jurisdictionId) { setLoading(false); setError('Pick an office to see its saved rules.'); return () => { active = false; }; }
-    staffEntities.PermittingRule.filter({ jurisdiction_id: jurisdictionId }, { sort: '-created_date', limit: 200 }).then(result => {
+    // A manual Refresh must bypass the 30s client read cache — serving the
+    // cached page would re-show exactly what the user is trying to refresh past.
+    const readRules = refresh > 0 ? staffEntities.PermittingRule.filterFresh : staffEntities.PermittingRule.filter;
+    readRules({ jurisdiction_id: jurisdictionId }, { sort: '-created_date', limit: 200 }).then(result => {
       if (active) setRows(Array.isArray(result) ? result : result.items || []);
     }).catch(() => { if (active) setError("Couldn't load the saved rules — refresh to try again."); }).finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
