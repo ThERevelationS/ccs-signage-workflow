@@ -49,10 +49,15 @@ for (const action of [
 }
 assert.match(backend, /claimAdminCorrectionGate\(/);
 assert.match(backend, /releaseManagerReviewDecisionGate\(/);
-const diagnosticIndex = backend.indexOf("if (action === 'admin_correction_gate_diagnostics')");
-const recoveryIndex = backend.indexOf('let state = await ensureState(stateEntity, target)', diagnosticIndex);
-assert.ok(diagnosticIndex > 0 && recoveryIndex > diagnosticIndex,
-  'Coordinator diagnostics must remain ahead of employee-state recovery and writes');
+// State resolution moved into a resolveState closure (`let s = await ensureState`)
+// — pin the invariant (diagnostics before recovery) against the call itself in
+// both the legacy function and the production-live V2.
+for (const [label, source] of [['V1', backend], ['V2', read('base44/functions/timeClockActionV2/entry.ts')]]) {
+  const diagnosticIndex = source.indexOf("if (action === 'admin_correction_gate_diagnostics')");
+  const recoveryIndex = source.indexOf('ensureState(stateEntity, target)', diagnosticIndex);
+  assert.ok(diagnosticIndex > 0 && recoveryIndex > diagnosticIndex,
+    `${label}: Coordinator diagnostics must remain ahead of employee-state recovery and writes`);
+}
 console.log('PASS authoritative Time Clock action and correction-coordinator recovery wiring');
 
 const timeClockPage = read('src/pages/TimeClock.jsx');
