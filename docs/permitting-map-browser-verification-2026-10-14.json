@@ -1,5 +1,5 @@
 {
-  "tested_at": "2026-10-14T15:20:09.384Z",
+  "tested_at": "2026-12-21T15:02:00.537Z",
   "mode": "isolated Chromium, actual React map and loader, production CSS, simulated Google SDK; live API configuration and imagery not verified",
   "production_writes": 0,
   "checks": [
