@@ -41,12 +41,15 @@ try {
   await writeFile(path.join(scratch, "main.jsx"), [
     'import React from "react";',
     'import { createRoot } from "react-dom/client";',
+    `import { CcsMantineProvider } from "/@fs/${appRoot.replace(/\\/g, "/")}/src/components/ui/ccs-date-field.jsx";`,
+    'import "@mantine/core/styles.css";',
+    'import "@mantine/dates/styles.css";',
     'import { MemoryRouter } from "react-router-dom";',
     `import { AuthProvider } from "/@fs/${appRoot.replace(/\\/g, "/")}/src/components/auth/EmailGate.jsx";`,
     `import FleetWorkOrders from "/@fs/${appRoot.replace(/\\/g, "/")}/src/pages/FleetWorkOrders.jsx";`,
     'localStorage.setItem("sss_session_token", "synthetic-session");',
     'createRoot(document.getElementById("root")).render(',
-    '  <AuthProvider><MemoryRouter><FleetWorkOrders /></MemoryRouter></AuthProvider>',
+    '  <CcsMantineProvider><AuthProvider><MemoryRouter><FleetWorkOrders /></MemoryRouter></AuthProvider></CcsMantineProvider>',
     ');',
   ].join("\n"));
   vite = await createServer({
