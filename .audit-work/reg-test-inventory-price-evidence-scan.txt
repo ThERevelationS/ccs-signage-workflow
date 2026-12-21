@@ -1,0 +1,13 @@
+ok - exact-token description matches and shapes an evidence row
+ok - numeric query tokens are hard spec filters (ZZ-validation finding)
+ok - overlap below 0.75 does not match; at 0.75 it does
+ok - unit aliases normalize before comparison (per_piece to ea)
+ok - rows priced only in a different unit yield no evidence for ea
+ok - deleted, inactive and legacy rows are excluded
+ok - non-positive, non-finite and absurd costs are excluded
+ok - a failing catalog is disclosed in incomplete_sources, others still scanned
+ok - pagination walks multiple pages until a short page
+ok - results cap at 10 rows
+ok - parse rejects empty descriptions and unsupported units with 400
+ok - checked_at stamps every row and quoted_text carries the price context
+PASS inventory-price-evidence-scan (12/12)
