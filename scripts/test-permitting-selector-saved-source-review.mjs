@@ -31,17 +31,17 @@ const render=docs=>renderToStaticMarkup(React.createElement(Component,{profile:p
 
 test('exact profile saved source links and matching fingerprints are visible without office approval',()=>{
  const html=render([document()]);
- assert.match(html,/Saved on profile ID exact-oh-profile/);
- assert.match(html,/Review saved source links \(1\)/);
+ assert.match(html,/Saved on profile exact-oh-profile/);
+ assert.match(html,/Saved source links \(1\)/);
  assert.match(html,/Electrical permit application/);
  assert.match(html,/Found on a recorded forms page/);
- assert.match(html,/Open recorded source link/);
- assert.match(html,/Open discovery page/);
- assert.match(html,/Open fingerprint-matched retained PDF/);
- assert.match(html,/Stored PDF fingerprint matches/);
- assert.match(html,/do not verify electrical issuers, inspectors/);
- assert.match(html,/county overlays/);
- assert.match(html,/No link or filename automatically approves/);
+ assert.match(html,/Open the saved link/);
+ assert.match(html,/Open where it was found/);
+ assert.match(html,/Open the matching saved PDF/);
+ assert.match(html,/fingerprint matches/);
+ assert.match(html,/No link or filename proves an office is responsible/);
+ assert.match(html,/county labels are not links/);
+ assert.match(html,/Use the office editor for the staff check/);
  assert.match(html,/href="https:\/\/government.example\/forms\/electrical-permit.pdf"/);
  assert.match(html,/href="https:\/\/archives.example\/files\/permit.pdf"/);
  assert.match(html,/target="_blank" rel="noopener noreferrer"/);
@@ -52,7 +52,7 @@ test('untrusted javascript, data, file and credential-bearing URLs cannot form c
   assert.equal(savedSourceWebUrl(url),'');
   const html=render([document({url,file_url:url,discovery_page_url:url})]);
   assert.doesNotMatch(html,/<a /);
-  assert.match(html,/A usable original URL is not recorded/);
+  assert.match(html,/No usable link saved/);
  }
  assert.equal(savedSourceWebUrl('https://gov.example/form'),'https://gov.example/form');
  assert.equal(savedSourceWebUrl('http://gov.example/forms'),'http://gov.example/forms');
@@ -63,19 +63,19 @@ test('failed archive fingerprints or lacking metadata never advertise a verified
   {file_url:'https://archive.example/retained.pdf',stored_sha256:''}
  ]){
   const html=render([document(patch)]);
-  assert.doesNotMatch(html,/Open fingerprint-matched retained PDF/);
-  assert.match(html,/stored file exists but its PDF fingerprint has not been verified/);
-  assert.match(html,/Open recorded source link/);
+  assert.doesNotMatch(html,/Open the matching saved PDF/);
+  assert.match(html,/keep it for a staff check/);
+  assert.match(html,/Open the saved link/);
  }
 });
 test('portal, manual and archived-less resources remain accessible and retain provenance',()=>{
  const html=render([document({title:'Official online permit intake',source:'manual',doc_type:'other',
   url:'https://city.example/portal',file_url:'',discovery_page_url:'',archive_pinned:true})]);
- assert.match(html,/Open recorded source link/);
- assert.match(html,/Protected\/manual evidence — preserve/);
+ assert.match(html,/Open the saved link/);
+ assert.match(html,/Hand-saved proof — keep it/);
  assert.match(html,/Saved manually/);
- assert.match(html,/Retain HTML forms and portals as links/);
- assert.doesNotMatch(html,/Open fingerprint-matched retained PDF/);
+ assert.match(html,/Keep forms and portals as links/);
+ assert.doesNotMatch(html,/Open the matching saved PDF/);
 });
 test('unknown resource categories, missing URLs, duplicate document IDs remain separate review entries',()=>{
  const rows=summarizeSavedSelectorSources(profile([
@@ -89,9 +89,9 @@ test('unknown resource categories, missing URLs, duplicate document IDs remain s
 });
 test('zero sources clearly requests research without claiming no permit exists',()=>{
  const html=render([]);
- assert.match(html,/Review saved source links \(0\)/);
+ assert.match(html,/Saved source links \(0\)/);
  assert.match(html,/No saved links/);
- assert.match(html,/request official permit\/inspection materials/);
+ assert.match(html,/ask the office for its real permit\/inspection info/);
  assert.doesNotMatch(html,/no electrical permits are required/i);
 });
 test('only first ten records display initially; show-more is explicit and does not drop older records',async()=>{
@@ -103,14 +103,14 @@ test('only first ten records display initially; show-more is explicit and does n
  assert.match(visible(),/Saved entry 9/);
  assert.doesNotMatch(visible(),/Saved entry 10"/);
  assert.match(visible(),/37/);
- const button=()=>root.root.findAllByType('button').find(b=>b.children.some(s=>typeof s==='string'&&s.includes('Show next saved links')));
+ const button=()=>root.root.findAllByType('button').find(b=>b.children.some(s=>typeof s==='string'&&s.includes('Show more saved links')));
  await act(async()=>button().props.onClick());
  assert.match(visible(),/Saved entry 19/);
  assert.doesNotMatch(visible(),/Saved entry 20"/);
  await act(async()=>button().props.onClick());
  await act(async()=>button().props.onClick());
  assert.match(visible(),/Saved entry 36/);
- assert.equal(root.root.findAllByType('button').filter(b=>b.children.some(s=>typeof s==='string'&&s.includes('Show next saved links'))).length,0);
+ assert.equal(root.root.findAllByType('button').filter(b=>b.children.some(s=>typeof s==='string'&&s.includes('Show more saved links'))).length,0);
  assert.equal(root.root.findAllByType('button').filter(b=>b.props['aria-label']?.startsWith('Check exact office review records')).length,37);
  await act(async()=>root.unmount());
 });

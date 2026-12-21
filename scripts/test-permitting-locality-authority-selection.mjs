@@ -7,14 +7,14 @@ const ui = readFileSync(new URL('../src/components/permitting/LocalityPickerDial
 test('locality picker only presents staff-verified explicit authority relationships as confirmed', () => {
   assert.match(ui, /summarizeMatchedLocalityAuthority\(locality\)/);
   assert.match(ui, /review\.verified_roles/);
-  assert.match(ui, /Only these roles are confirmed authority relationships/);
-  assert.match(ui, /other configured offices remain workflow references/);
+  assert.match(ui, /These offices are verified\. Any others listed remain unconfirmed\./);
+  assert.match(ui, /Any others listed remain unconfirmed/);
 });
 
 test('unverified localities remain usable under existing workflow with a warning', () => {
-  assert.match(ui, /No staff-verified office authority/);
-  assert.match(ui, /Configured offices can still be applied with the existing workflow/);
-  assert.match(ui, /onApply\(selectedLocalityId, \{ excludeElectrical \}\)/);
+  assert.match(ui, /Office coverage is not yet verified/);
+  assert.match(ui, /The permit lines are added now either way, marked needs-review/);
+  assert.match(ui, /onApply\(selectedLocalityId, \{ excludeElectrical, locality:/);
 });
 
 test('authority display covers the canonical role vocabulary', () => {
@@ -68,7 +68,7 @@ test('Work Order group recomputes live authority status from saved permit line l
   assert.match(group, /summarizePermitGroupAuthorityCoverage\(group\.lines, localities\)/);
   assert.match(group, /authority\.coverage_status === 'partial'/);
   assert.match(group, /Locality link missing or unavailable/);
-  assert.match(group, /not complete legal coverage/);
+  assert.match(group, /other offices may still be needed/);
   assert.match(page, /locality_id: locality\.id/);
 });
 
@@ -157,16 +157,16 @@ test('manual locality selection uses the same partial authority coverage languag
   assert.match(ui, /selectedAuthority\.coverage_status === "partial"/);
   assert.match(ui, /selectedAuthority\.coverage_status === "configured_offices_reviewed"/);
   assert.match(ui, /selectedAuthority\.reviewLabels\.join/);
-  assert.match(ui, /Partial office-authority review/);
-  assert.match(ui, /does not establish that every legally required authority is represented/);
+  assert.match(ui, /Pending verification:/);
+  assert.match(ui, /coverage may still be incomplete/);
 });
 
 test('address result visually separates geographic confidence from staff-verified authority', () => {
   assert.match(ui, /const addressAuthority = result\?\.authority_review/);
-  assert.match(ui, /Permitting authority:/);
-  assert.match(ui, /boundary check identifies the building location/);
-  assert.match(ui, /These roles come separately from staff-reviewed office relationships/);
-  assert.match(ui, /address can match this locality without proving which office has sign, zoning, building, or electrical authority/);
+  assert.match(ui, /Permit offices:/);
+  assert.match(ui, /Location verified on the map/);
+  assert.match(ui, /The offices above were verified separately/);
+  assert.match(ui, /Locating the address does not prove which office handles sign, zoning, building, or electrical permits/);
 });
 
 test('address result authority labels come from backend verified roles, not AI text', () => {
@@ -177,10 +177,10 @@ test('address result authority labels come from backend verified roles, not AI t
 
 test('address result visually separates geographic confidence from staff-verified authority', () => {
   assert.match(ui, /const addressAuthority = result\?\.authority_review/);
-  assert.match(ui, /Permitting authority:/);
-  assert.match(ui, /boundary check identifies the building location/);
-  assert.match(ui, /These roles come separately from staff-reviewed office relationships/);
-  assert.match(ui, /address can match this locality without proving which office has sign, zoning, building, or electrical authority/);
+  assert.match(ui, /Permit offices:/);
+  assert.match(ui, /Location verified on the map/);
+  assert.match(ui, /The offices above were verified separately/);
+  assert.match(ui, /Locating the address does not prove which office handles sign, zoning, building, or electrical permits/);
 });
 
 test('address result authority labels come from backend verified roles, not AI text', () => {
@@ -228,10 +228,10 @@ test('deleted stable office references allow staff repair, but renamed or duplic
 test('repair UI is restricted to available explicit choices and preserves the old ID in concurrency guards', () => {
   const row = readFileSync(new URL('../src/components/permitting/PermitSpreadsheetRow.jsx', import.meta.url), 'utf8');
   const page = readFileSync(new URL('../src/pages/Permitting.jsx', import.meta.url), 'utf8');
-  assert.match(row, /lineItem\.locality_office_id \? "Repair missing office link"/);
+  assert.match(row, /lineItem\.locality_office_id \? "Fix this line's office link"/);
   assert.match(row, /legacyOfficeOptions\.length > 0/);
-  assert.match(row, /The saved office ID/);
-  assert.match(row, /Review the office history before selecting a replacement/);
+  assert.match(row, /The office this line was pointing to is gone/);
+  assert.match(row, /Office IDs are shown so similarly named offices can be distinguished safely/);
   assert.match(page, /legacyOfficeLinkOptions\(line, \[liveLocality\]\)/);
   assert.match(page, /locality_office_id: line\.locality_office_id/);
   assert.match(page, /row_name: line\.row_name/);
@@ -262,10 +262,10 @@ test('legacy link requires explicit staff confirmation and guarded single-line p
   assert.match(page, /locality_office_id: line\.locality_office_id/);
   assert.match(page, /onLinkLegacyOffice=\{linkLegacyPermitLineOffice\}/);
   assert.match(group, /legacyOfficeOptions=\{legacyOfficeLinkOptions\(li, localities\)\}/);
-  assert.match(row, /Link legacy line to office/);
+  assert.match(row, /Link this line to an office/);
   assert.match(row, /Confirm this office link/);
   assert.match(row, /onLinkLegacyOffice\(lineItem\.id, selectedOfficeId, selectedSnapshot\)/);
-  assert.match(row, /This does not verify permitting authority/);
+  assert.match(row, /Office link saved, but current authority needs review/);
 });
 
 test('office repair freshness rejects concurrent deletion, rename, role revocation and duplicate IDs', async () => {

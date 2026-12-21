@@ -110,7 +110,7 @@ test('address UI distinguishes partial review from all configured roles reviewed
   assert.ok(ui.includes("addressAuthority?.coverage_status === 'partial'"));
   assert.ok(ui.includes("addressAuthority?.coverage_status === 'configured_offices_reviewed'"));
   assert.ok(ui.includes("addressRolesNeedingReview.join"));
-  assert.match(ui, /does not establish that every legally required authority is represented/);
+  assert.match(ui, /coverage may still be incomplete/);
 });
 
 test('address authority vocabulary matches the locality office schema', () => {
