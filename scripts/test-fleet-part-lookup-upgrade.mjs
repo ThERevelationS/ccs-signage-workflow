@@ -83,7 +83,7 @@ test("clipboard paste and drag-drop feed the photo pipeline", () => {
 });
 
 test("recent open identifications are resumable inside the dialog", () => {
-  assert.match(src, /identifications = \[\]/);
+  assert.match(src, /identifications = EMPTY_ARRAY/);
   assert.match(src, /const resumableSessions = useMemo/);
   const memo = src.slice(src.indexOf("const resumableSessions"), src.indexOf("const sourceLinks"));
   assert.match(memo, /\!"promoted","matched_existing","dismissed"\.includes|!\["promoted","matched_existing","dismissed"\]\.includes/);
