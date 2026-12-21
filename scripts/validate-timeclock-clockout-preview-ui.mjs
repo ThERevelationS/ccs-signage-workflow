@@ -25,6 +25,7 @@ const mocks = {
   '@/api/base44Client': { base44: { entities: { WorkOrder: {} } } },
   '@/components/ui/dialog': {
     Dialog: passthrough, DialogContent: passthrough, DialogHeader: passthrough, DialogTitle: passthrough,
+    DialogDescription: passthrough,
   },
   '@/components/ui/button': { Button: Btn },
   '@/components/ui/input': { Input },
@@ -37,6 +38,15 @@ const mocks = {
   'lucide-react': Object.fromEntries(icons.map((name) => [name, () => React.createElement('svg')])),
   '@/components/estimator/loadAllEntityRows': { loadAllEntityRows: async () => [] },
   '@/components/timeclock/CurrentWorkCard': () => React.createElement('aside'),
+  '@/lib/workOrderCache': { fetchAllWorkOrders: async () => [] },
+  '@/components/timeclock/TimeClockDialogKit': {
+    // The kit buttons wrap Button; rendering Btn directly keeps the
+    // findAllByType(Btn) click lookups working against the composed tree.
+    TimeClockPrimaryButton: ({ children, onClick, disabled }) =>
+      React.createElement(Btn, { onClick, disabled }, children),
+    TimeClockSecondaryButton: ({ children, onClick, disabled }) =>
+      React.createElement(Btn, { onClick, disabled }, children),
+  },
 };
 vm.runInNewContext(transformed, {
   module, exports: module.exports,
