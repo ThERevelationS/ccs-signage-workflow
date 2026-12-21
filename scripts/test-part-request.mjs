@@ -535,3 +535,32 @@ test("a create racing a concurrent twin heals through the recovery path", async 
   assert.equal(voided.length, 1);
   assert.match(voided[0].decision_note, /Duplicate of submission twin/);
 });
+
+test("rows already voided by a concurrent resolver never block convergence", async () => {
+  const { run, rows } = fixture();
+  const key = "inventory-request:staff@example.test:synthetic-request-01";
+  // live-discovered interference: a parallel resolver already voided one loser — its
+  // withdrawn status must not fail resolution for the remaining pending duplicates.
+  rows.push({
+    id: "voided1", creation_request_key: key, status: "withdrawn",
+    decision_note: "Duplicate of submission keep1; voided automatically. The identical request is still pending.",
+    created_date: "2026-12-21T18:10:27.240000", updated_date: "v1",
+    requested_by_email: "staff@example.test", requested_at: "2026-12-21T18:10:27.240000",
+    proposed: { ...proposed }, price_evidence: [],
+  });
+  rows.push({
+    id: "keep1", creation_request_key: key, status: "pending", created_date: "2026-12-21T18:10:27.300000", updated_date: "v1",
+    requested_by_email: "staff@example.test", requested_at: "2026-12-21T18:10:27.300000",
+    proposed: { ...proposed }, price_evidence: [],
+  });
+  rows.push({
+    id: "extra1", creation_request_key: key, status: "pending", created_date: "2026-12-21T18:10:27.400000", updated_date: "v1",
+    requested_by_email: "staff@example.test", requested_at: "2026-12-21T18:10:27.400000",
+    proposed: { ...proposed }, price_evidence: [],
+  });
+  const result = await run({ ...submission });
+  assert.equal(result.reused, true);
+  assert.equal(result.request.id, "keep1");
+  assert.equal(rows.find((row) => row.id === "extra1").status, "withdrawn");
+  assert.equal(rows.find((row) => row.id === "keep1").status, "pending");
+});

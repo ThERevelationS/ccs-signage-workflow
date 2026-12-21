@@ -461,29 +461,39 @@ export async function runInventoryPartRequest({ entities, user, body, now = () =
     // Concurrent submits sharing one submission ID can each create a row before any
     // recovery read sees the others — the store offers no uniqueness constraint. When
     // duplicates surface, every caller converges on the same deterministic survivor and
-    // CAS-voids the identical losers, so a raced retry heals instead of corrupting the queue.
-    const resolveDuplicates = async (rows) => {
-      const sorted = [...rows].sort((a, b) => {
-        const ca = String(a.created_date || "￿");
-        const cb = String(b.created_date || "￿");
-        if (ca !== cb) return ca < cb ? -1 : 1;
-        return String(a.id) < String(b.id) ? -1 : 1;
-      });
-      const pure = (row) => row.status === "pending" && !row.approval_pending && !row.created_inventory_id
-        && emailOf(row.requested_by_email) === emailOf(sorted[0].requested_by_email)
-        && (row.source_builder_part_id || "") === (sorted[0].source_builder_part_id || "");
-      if (!sorted.every(pure)) return null;
-      const survivor = sorted[0];
-      for (const loser of sorted.slice(1)) {
-        await entity.updateMany({ id: loser.id, updated_date: loser.updated_date }, {
-          $set: {
-            status: "withdrawn",
-            decision_note: `Duplicate of submission ${survivor.id}; voided automatically. The identical request is still pending.`,
-            reviewed_at: now(),
-          },
-        }).catch(() => null);
+    // CAS-voids the identical pending losers. Terminal rows (withdrawn/rejected) are inert
+    // and never block resolution — including rows a concurrent resolver already voided.
+    // The loop re-reads after voiding so rows that become visible late still converge.
+    const resolveDuplicates = async (initialRows) => {
+      let rows = initialRows;
+      for (let round = 0; round < 5; round += 1) {
+        const inert = (row) => (row.status === "withdrawn" || row.status === "rejected") && !row.created_inventory_id;
+        const candidates = rows.filter((row) => row.status === "pending" && !row.approval_pending && !row.created_inventory_id);
+        const blockers = rows.filter((row) => !inert(row) && !candidates.includes(row));
+        if (blockers.length || !candidates.length) return null;
+        const sorted = [...candidates].sort((a, b) => {
+          const ca = String(a.created_date || "￿");
+          const cb = String(b.created_date || "￿");
+          if (ca !== cb) return ca < cb ? -1 : 1;
+          return String(a.id) < String(b.id) ? -1 : 1;
+        });
+        const survivor = sorted[0];
+        const identical = (row) => emailOf(row.requested_by_email) === emailOf(survivor.requested_by_email)
+          && (row.source_builder_part_id || "") === (survivor.source_builder_part_id || "");
+        if (!sorted.every(identical)) return null;
+        if (sorted.length === 1) return survivor;
+        for (const loser of sorted.slice(1)) {
+          await entity.updateMany({ id: loser.id, updated_date: loser.updated_date }, {
+            $set: {
+              status: "withdrawn",
+              decision_note: `Duplicate of submission ${survivor.id}; voided automatically. The identical request is still pending.`,
+              reviewed_at: now(),
+            },
+          }).catch(() => null);
+        }
+        rows = await lookup();
       }
-      return survivor;
+      return null;
     };
     let matching = await lookup();
     if (matching.length > 1) {
