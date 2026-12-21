@@ -1,6 +1,7 @@
 import { authenticateSignShopSession } from '../../shared/signShopSession.ts';
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 import { withEntityRateLimitRetry } from '../../shared/entityRateLimitRetry.ts';
+import { CLEANUP_ORDER, LINK_ENTITY, propagateZzFlags, zzMarker } from '../../shared/zzCleanupModel.ts';
 
 // Admin-only test-record cleanup (L-09 / Z-01 / Z-02 / Z-04 runbook):
 //   zz_scan           — reports ZZ-flagged rows per entity, deletes nothing
@@ -13,29 +14,9 @@ import { withEntityRateLimitRetry } from '../../shared/entityRateLimitRetry.ts';
 const SCAN_PAGE = 500;
 const SCAN_MAX_ROWS = 20000;
 
-const LINK_ENTITY: Record<string, string> = {
-  customer_id: 'Customer', estimate_id: 'AllInOneEstimate', work_order_id: 'WorkOrder',
-  opportunity_id: 'Opportunity', invoice_id: 'Invoice', intake_id: 'OpportunityIntake',
-  estimating_request_id: 'EstimatingRequest', contact_id: 'CustomerContact',
-  location_id: 'CustomerLocation', payment_id: 'Payment', purchase_order_id: 'PurchaseOrder',
-  change_order_id: 'ChangeOrder', acceptance_id: 'EstimateAcceptance', parent_estimate_id: 'AllInOneEstimate',
-};
-const NAME_FIELDS = ['company_name', 'name', 'project_name', 'estimate_number', 'work_order_number',
-  'invoice_number', 'po_number', 'subject', 'title', 'description', 'text', 'summary',
-  'vendor_name', 'contact_name', 'request_number', 'reference', 'notes'];
-const isZz = (row: any) => {
-  for (const f of NAME_FIELDS) {
-    const v = row?.[f];
-    if (typeof v === 'string' && /^ZZ(\b|\s)/.test(v.trim())) return `name:${f}`;
-  }
-  if (typeof row?.creation_request_key === 'string' && /e2e/i.test(row.creation_request_key)) return 'key';
-  return null;
-};
-// Dependency order — children before parents (Z-04 runbook).
-const CLEANUP_ORDER = ['Payment', 'Invoice', 'ChangeOrder', 'PurchaseOrder', 'PermitLineItem', 'WorkOrder',
-  'EstimateAcceptance', 'AllInOneEstimate', 'EstimatingRequest', 'OpportunityIntake', 'Opportunity',
-  'CustomerContact', 'CustomerLocation', 'Customer', 'OpportunityActivity', 'GeneralTask',
-  'FoundationProject'];
+// Detection, link model and cleanup order live in shared/zzCleanupModel.ts
+// (extracted for direct test coverage; behavior is a strict superset of the
+// original L-09 inline logic — see scripts/test-zz-cleanup-model.mjs).
 
 async function scanEntityRows(entity: any, query: any = null) {
   const rows: any[] = [];
@@ -80,27 +61,12 @@ Deno.serve(async (request: Request) => {
           const scan = await scanEntityRows(base44.asServiceRole.entities[ent]);
           loaded[ent] = scan.rows;
           for (const r of scan.rows) {
-            const hit = isZz(r);
+            const hit = zzMarker(r);
             if (hit) { flagged.add(`${ent}:${r.id}`); reason[`${ent}:${r.id}`] = hit; }
           }
         } catch { loaded[ent] = []; }
       }
-      let grew = true;
-      while (grew) {
-        grew = false;
-        for (const ent of CLEANUP_ORDER) {
-          for (const r of (loaded[ent] || [])) {
-            const key = `${ent}:${r.id}`;
-            if (flagged.has(key)) continue;
-            for (const [field, target] of Object.entries(LINK_ENTITY)) {
-              const v = r?.[field];
-              if (typeof v === 'string' && v && flagged.has(`${target}:${v}`)) {
-                flagged.add(key); reason[key] = `link:${field}`; grew = true; break;
-              }
-            }
-          }
-        }
-      }
+      propagateZzFlags(loaded, flagged, reason);
       const perEntity: Record<string, any> = {};
       const deleted: string[] = [];
       const skipped: string[] = [];
@@ -116,7 +82,7 @@ Deno.serve(async (request: Request) => {
             const fresh = await base44.asServiceRole.entities[ent].filter({ id: r.id }, null, 1);
             const row = Array.isArray(fresh) ? fresh[0] : null;
             if (!row) continue;
-            if (!isZz(row) && !reason[`${ent}:${r.id}`]?.startsWith('link:')) {
+            if (!zzMarker(row) && !reason[`${ent}:${r.id}`]?.startsWith('link:')) {
               skipped.push(`${ent}:${r.id}`); continue;
             }
             await base44.asServiceRole.entities[ent].delete(r.id);
