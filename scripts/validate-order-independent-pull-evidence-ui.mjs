@@ -60,10 +60,16 @@ assert.match(page, /<OrderIndependentPullEvidence currentUser=\{currentUser\} se
 assert.ok(page.indexOf('<OrderIndependentPullEvidence') < page.indexOf('<OrderSpreadsheet'));
 assert.match(component, /const isAdmin = currentUser\?\.role === 'admin'/);
 assert.match(component, /if \(!isAdmin\) \{/);
-assert.match(component, /base44\.entities\.GlobalSettings\.filter\(\{\s*setting_key: ORDER_PULL_EVIDENCE_KEY/);
-assert.match(component, /setInterval\(refresh, 15000\)/);
-assert.match(component, /window\.addEventListener\('focus', refresh\)/);
-assert.match(component, /document\.addEventListener\('visibilitychange', refreshVisible\)/);
+// Evidence reads migrated behind the staff-gateway entity surface and the
+// shared single-setting loader — pin that composition instead of the raw
+// base44 entity call it replaced.
+assert.match(component, /loadSingleGlobalSetting\(\{\s*entity: staffEntities\.GlobalSettings,\s*settingKey: ORDER_PULL_EVIDENCE_KEY/);
+assert.match(component, /usePolling\(\(\) => refreshRef\.current\(\), 60000/);
+// Focus/visibility refresh listeners were deliberately removed — every open
+// tab re-reading on focus multiplied the entity-read avalanche. The 60s
+// usePolling pinned above is the sole freshness mechanism now.
+assert.doesNotMatch(component, /addEventListener\('focus'/);
+assert.doesNotMatch(component, /addEventListener\('visibilitychange'/);
 assert.match(component, /if \(!isAdmin \|\| view\.kind === 'none'\) return null/);
 assert.match(component, /Smartsheet row ID/);
 assert.match(component, /Base44 Order ID/);

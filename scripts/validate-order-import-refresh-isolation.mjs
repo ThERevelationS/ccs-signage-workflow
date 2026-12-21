@@ -51,6 +51,20 @@ function fixture({ deferredInitial = false } = {}) {
     hasActiveOrderEdits: () => Boolean(Object.keys(refs.pendingChangesRef.current).length ||
       refs.customerNameDraftOrderRef.current || refs.customerSelectionInFlightRef.current ||
       refs.saveInFlightRef.current || refs.dateNeededSaveInFlightRef.current),
+    // Order reads moved onto the board-feed helpers; the harness fakes carry
+    // the same batch/deferral choreography the old entity-routed fake had.
+    fetchAllOrders: () => {
+      const batch = Math.floor(state.reads / 3);
+      state.reads++;
+      if (batch === 0 && deferredInitial) {
+        return oldRead.promise.then(records => records);
+      }
+      return Promise.resolve(after);
+    },
+    fetchAllWorkOrders: () => {
+      state.reads++;
+      return Promise.resolve([]);
+    },
     loadAllEntityRows: ({ entity }) => {
       const batch = Math.floor(state.reads / 3);
       state.reads++;

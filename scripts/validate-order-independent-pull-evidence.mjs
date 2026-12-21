@@ -111,12 +111,13 @@ const backend = readFileSync('base44/functions/smartsheetSyncAction/entry.ts', '
 const claim = backend.slice(backend.indexOf('async function claimSyncRun('), backend.indexOf('const ALERT_SETTING_KEY'));
 assert.ok(claim.indexOf('assertNoUnresolvedOrderPullEvidence(') < claim.indexOf('entities.GlobalSettings.updateMany('));
 assert.match(claim, /if \(status\?\.order_pull_requested === true\)/);
-const run = backend.slice(backend.indexOf("if (action === 'run_sync' || action === 'push_dataset' || action === 'pull_dataset')"));
+// Dispatch refactored to per-dataset run actions inside a shared array test.
+const run = backend.slice(backend.indexOf("if (['run_sync', 'run_sales_sync', 'run_order_sync', 'push_dataset', 'pull_dataset'].includes(action))"));
 const persistAt = run.indexOf('await saveOrderPullEvidence(');
 const coordinatorAt = run.indexOf('const saved = await saveSyncStatusForRun(base44, {', persistAt);
 assert.ok(persistAt > 0 && coordinatorAt > persistAt);
 assert.match(run, /if \(dataset === 'orders' && lastOrderPullBatchEvidence && orderPullWritesVerified\(pullResult\)\)/);
 assert.match(run, /await verifyCompletedOrderPullEvidence\(/);
-assert.match(run, /order_pull_requested: steps\.some/);
+assert.match(run, /order_pull_requested: dataset === 'orders' && wantPull/);
 assert.match(backend, /await base44\.asServiceRole\.entities\[entityName\]\.bulkUpdate\(payload\)/);
 console.log('PASS backend gates Order coordinator claims and persists batch evidence before Order writes without changing Sales-only claims');
