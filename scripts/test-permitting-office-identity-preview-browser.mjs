@@ -6,7 +6,7 @@ import path from "node:path";
 import {createServer} from "vite";
 import react from "@vitejs/plugin-react";
 const {chromium}=await import(process.env.PERMITTING_PLAYWRIGHT_PATH || "/tmp/permitting-browser-check/node_modules/playwright/index.mjs");
-const root=process.cwd(),scratch=await mkdtemp(path.join(tmpdir(),"permitting-identity-browser-"));
+const repoRoot=process.cwd().replace(/\\/g,"/");const root=process.cwd(),scratch=await mkdtemp(path.join(tmpdir(),"permitting-identity-browser-"));
 const reportPath=process.env.PERMITTING_BROWSER_REPORT || "docs/permitting-office-identity-browser-2026-10-14.json";
 const receipt=JSON.parse(await readFile(path.join(root,"docs/official-evidence/ohio-sharonville-2026-10-07/publisher-identity-review-readback-2026-10-14.json"),"utf8"));
 let vite,browser;const checks=[];
@@ -18,7 +18,7 @@ try {
  await writeFile(path.join(scratch,"index.html"),'<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/styles.css"></head><body><div id="root"></div><script type="module" src="/main.jsx"></script></body></html>');
  await writeFile(path.join(scratch,"api.js"),`
 const canonical=v=>Array.isArray(v)?v.map(canonical):v&&typeof v==="object"?Object.fromEntries(Object.keys(v).sort().map(k=>[k,canonical(v[k])])):v;
-export const isRetryableFunction=()=>false;export const primeReadResponse=()=>{};export const requestGovernor={acquire:()=>{},release:()=>{}};export const base44={entities:{GlobalSettings:{filter:async()=>{window.fixture.reads++;return [{id:"setting",updated_date:"catalog1",setting_value:{items:[structuredClone(window.fixture.original)]}}];}}},functions:{invoke:async(name,body)=>{const fn=String(name&&name.name||name);const payload=body;if(fn==='verifySession')return{data:{success:true,user:{id:'fixture-staff',email:'fixture@example.test',role:'admin'}}};if(fn==='staffDataRead'){if(payload&&payload.id){const gm=base44.entities[payload.entity];return{item:gm&&gm.get?await gm.get(payload.id):null};}const serve=async(entity,query,opts)=>{const em=base44.entities[entity];if(!em||!em.filter)throw Error('No fixture for '+entity);const r=await em.filter(query||{},opts||{});return(r&&r.items)||[];};if(payload&&Array.isArray(payload.entities)){const out={},errs={};for(const e of payload.entities){try{out[e.entity]=await serve(e.entity,e.query,{sort:e.sort,limit:e.limit,skip:e.skip})}catch(err){errs[e.entity]={error:String(err&&err.message||err),status:500}}}return{entities:out,errors:errs};}if(payload&&payload.entity)return{items:await serve(payload.entity,payload.query,{sort:payload.sort,limit:payload.limit,skip:payload.skip})};return{items:[]};}if(fn==='staffEntityWrite'){const wm=base44.entities[payload.entity];if(wm&&wm[payload.op==='create'?'create':payload.op==='update'?'update':'create']){if(payload.op==='create')return{record:await wm.create(payload.data)};}throw Error('Write not mocked');}
+export const isRetryableFunction=()=>false;export const primeReadResponse=()=>{};export const requestGovernor={acquire:()=>{},release:()=>{}};export const base44={entities:{GlobalSettings:{filter:async()=>{window.fixture.reads++;return [{id:"setting",updated_date:"catalog1",setting_value:{items:[structuredClone(window.fixture.original)]}}];}}},functions:{invoke:async(name,body)=>{const fn=String(name&&name.name||name);const payload=body;if(fn==='verifySession')return{data:{success:true,user:{id:'fixture-staff',email:'fixture@example.test',role:'admin'}}};if(fn==='staffDataRead'){if(payload&&payload.id){const gm=base44.entities[payload.entity];return{item:gm&&gm.get?await gm.get(payload.id):null};}const serve=async(entity,query,opts)=>{const em=base44.entities[entity];if(!em||!em.filter)throw Error('No fixture for '+entity);const r=await em.filter(query||{},opts||{});return Array.isArray(r)?r:(r&&r.items)||[];};if(payload&&Array.isArray(payload.entities)){const out={},errs={};for(const e of payload.entities){try{out[e.entity]=await serve(e.entity,e.query,{sort:e.sort,limit:e.limit,skip:e.skip})}catch(err){errs[e.entity]={error:String(err&&err.message||err),status:500}}}return{entities:out,errors:errs};}if(payload&&payload.entity)return{items:await serve(payload.entity,payload.query,{sort:payload.sort,limit:payload.limit,skip:payload.skip})};return{items:[]};}if(fn==='staffEntityWrite'){const wm=base44.entities[payload.entity];if(wm&&wm[payload.op==='create'?'create':payload.op==='update'?'update':'create']){if(payload.op==='create')return{record:await wm.create(payload.data)};}throw Error('Write not mocked');}
  window.fixture.calls.push({name,body});if(name!=="permittingOfficeCandidate" || body.action!=="identity_preview"){window.fixture.writes++;throw Error("Unexpected action");}
  const mode=window.fixture.mode,office=structuredClone(window.fixture.original),historical=structuredClone(office.office_candidate_registration.snapshot),fresh=structuredClone(historical);
  fresh.source.authority_classification="administrative_guidance";
@@ -33,8 +33,8 @@ export const isRetryableFunction=()=>false;export const primeReadResponse=()=>{}
 }}};
 `);
  await writeFile(path.join(scratch,"main.jsx"),`
-import React,{useState} from "react";import {createRoot} from "react-dom/client";import {AuthProvider} from "/@fs${root}/src/components/auth/EmailGate.jsx";import original from "./fixture.json";
-import Panel from "/@fs${root}/src/components/permitting/OfficeCandidateEvidencePanel.jsx";
+import React,{useState} from "react";import {createRoot} from "react-dom/client";import {AuthProvider} from "/@fs/${repoRoot}/src/components/auth/EmailGate.jsx";import original from "./fixture.json";
+import Panel from "/@fs/${repoRoot}/src/components/permitting/OfficeCandidateEvidencePanel.jsx";
 window.fixture={original,reads:0,calls:[],completed:0,writes:0,mode:"ok"};
 function Fixture(){const [office,setOffice]=useState(original),[show,setShow]=useState(true);return <main className="p-3 max-w-3xl mx-auto space-y-3"><h1>Isolated identity preview acceptance</h1>
 <nav className="flex flex-wrap gap-2">{["ok","slow","conflict","digest","approved"].map(mode=><button className="min-h-11 border p-2" key={mode} onClick={()=>window.fixture.mode=mode}>Mode {mode}</button>)}
@@ -44,7 +44,7 @@ function Fixture(){const [office,setOffice]=useState(original),[show,setShow]=us
 {show && <Panel office={office}/>}</main>;}
 localStorage.setItem("sss_session_token","synthetic-session");createRoot(document.getElementById("root")).render(<AuthProvider><Fixture/></AuthProvider>);
 `);
- vite=await createServer({configFile:false,root:scratch,plugins:[react()],resolve:{alias:[{find:"@/api/base44Client",replacement:path.join(scratch,"api.js")}]},server:{host:"127.0.0.1",port:0,fs:{allow:[root,scratch]}},logLevel:"error"});
+ vite=await createServer({configFile:false,root:scratch,plugins:[react()],resolve:{alias:[{find:"@/api/base44Client",replacement:path.join(scratch,"api.js")},{find:"@",replacement:path.join(root,"src")}]},server:{host:"127.0.0.1",port:0,fs:{allow:[root,scratch]}},logLevel:"error"});
  await vite.listen();const origin="http://127.0.0.1:"+vite.httpServer.address().port;
  browser=await chromium.launch({headless:true,args:["--no-sandbox"]});
  const preview=page=>page.getByRole("button",{name:"Preview saved identity evidence",exact:true});
