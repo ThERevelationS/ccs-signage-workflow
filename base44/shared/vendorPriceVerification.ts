@@ -21,7 +21,10 @@ const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
 
 function isBlockedIpv4(ip: string) {
   const parts = ip.split(".").map(Number);
-  if (parts.length !== 4 || parts.some((part) => !Number.isInteger(part) || part < 0 || part > 255)) return false;
+  // Fail closed on anything that is not a canonical dotted quad — an unparseable
+  // address can never be a legitimate fetch target, and passing it through would
+  // skip every range check below.
+  if (parts.length !== 4 || parts.some((part) => !Number.isInteger(part) || part < 0 || part > 255)) return true;
   const [a, b] = parts;
   if (a === 0 || a === 10 || a === 127) return true;
   if (a === 100 && b >= 64 && b <= 127) return true;
@@ -37,25 +40,40 @@ function isBlockedIpv4(ip: string) {
   return false;
 }
 
+// Range checks must run on parsed hextets, not string prefixes: "::" compression
+// collapses zero runs, so a compressed Teredo literal like 2001::1 never carries
+// the "2001:0:" prefix a string check looks for and would sail through. Inputs are
+// WHATWG-normalized hostnames or resolver answers (hex-form, no dotted tails);
+// anything unparseable fails closed.
+function parseIpv6Hextets(value: string): number[] | null {
+  const hextet = (h: string) => (/^[0-9a-f]{1,4}$/.test(h) ? parseInt(h, 16) : NaN);
+  const side = (s: string) => (s === "" ? [] : s.split(":").map(hextet));
+  if (value.includes("::")) {
+    const halves = value.split("::");
+    if (halves.length !== 2) return null;
+    const head = side(halves[0]);
+    const tail = side(halves[1]);
+    const fill = 8 - head.length - tail.length;
+    if (fill < 1 || [...head, ...tail].some(Number.isNaN)) return null;
+    return [...head, ...Array(fill).fill(0), ...tail];
+  }
+  const parts = side(value);
+  if (parts.length !== 8 || parts.some(Number.isNaN)) return null;
+  return parts;
+}
+
 function isBlockedIpv6(ip: string) {
   const value = ip.toLowerCase().replace(/^\[|\]$/g, "");
-  if (value === "::" || value === "::1" || value.startsWith("::")) return true;
-  if (value.startsWith("fc") || value.startsWith("fd")) return true;
-  if (value.startsWith("fe")) return true;
-  if (value.startsWith("ff")) return true;
-  if (value.startsWith("2001:db8:") || value === "2001:db8::") return true;
-  if (value.startsWith("2002:")) return true;
-  if (value.startsWith("2001:0:") || value === "2001::") return true;
-  if (value.startsWith("64:ff9b:")) return true;
-  const hexTail = /(?:^|:)ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(value);
-  if (hexTail) {
-    const hi = parseInt(hexTail[1], 16);
-    const lo = parseInt(hexTail[2], 16);
-    if (isBlockedIpv4(`${(hi >> 8) & 255}.${hi & 255}.${(lo >> 8) & 255}.${lo & 255}`)) return true;
-  }
-  if (value.startsWith("2001:0000:")) return true;
-  const mapped = /(?:^|:)ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(value);
-  return mapped ? isBlockedIpv4(mapped[1]) : false;
+  const h = parseIpv6Hextets(value);
+  if (!h) return true;
+  if (h[0] === 0) return true; // unspecified, loopback, deprecated v4-compatible, v4-mapped — all zero-first forms
+  if (h[0] >= 0xfc00 && h[0] <= 0xfdff) return true; // unique-local fc00::/7
+  if (h[0] >= 0xfe00) return true; // link-local fe80::/10, deprecated site-local, multicast ff00::/8
+  if (h[0] === 0x2001 && h[1] === 0x0db8) return true; // documentation 2001:db8::/32
+  if (h[0] === 0x2002) return true; // 6to4 2002::/16
+  if (h[0] === 0x2001 && h[1] === 0x0000) return true; // Teredo 2001::/32 — compression-proof
+  if (h[0] === 0x0064 && h[1] === 0xff9b) return true; // NAT64 64:ff9b::/96
+  return false;
 }
 
 const looksLikeIpv4 = (hostname: string) => /^\d{1,3}(?:\.\d{1,3}){3}$/.test(hostname);
