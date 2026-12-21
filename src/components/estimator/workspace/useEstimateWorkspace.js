@@ -72,6 +72,7 @@ export function useEstimateWorkspace({ openProductEditor, handleEditProtected, s
   const [deliveryRefreshKey, setDeliveryRefreshKey] = useState(0);
   const [repairingConversionTracking, setRepairingConversionTracking] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
   const [saving, setSaving] = useState(false);
   const numberAttemptsRef = useRef(new Map());
   const [statusMap, setStatusMap] = useState(null);
@@ -108,41 +109,54 @@ export function useEstimateWorkspace({ openProductEditor, handleEditProtected, s
   const canEditWithRevision = readOnly && persistedStatus !== "cancelled";
 
   const loadEstimate = async () => {
-    await staffEntities.AllInOneEstimate.get(id).then(async (res) => {
-      const warnings = [];
-      const withBuilders = await ensureEstimateBuilderProducts(res, {
-        strictReconciliation: true,
-        onWarning: (warning) => warnings.push(warning),
-      });
-      for (const line of withBuilders.line_items || []) {
-        if (line.module_key === "custom" && line.builder_product_id && line.price_acceptance_pending?.kind !== "builder_product_remove") {
-          try {
-            await refreshManualProductPricing(line.builder_product_id);
-          } catch (error) {
-            warnings.push({
-              builder_product_id: line.builder_product_id,
-              product_name: line.client_product_name || line.project_name || "Custom Product",
-              message: error?.message || "Custom Product live pricing could not be verified. The saved Product snapshot was retained.",
-            });
+    try {
+      await staffEntities.AllInOneEstimate.get(id).then(async (res) => {
+        const warnings = [];
+        const withBuilders = await ensureEstimateBuilderProducts(res, {
+          strictReconciliation: true,
+          onWarning: (warning) => warnings.push(warning),
+        });
+        for (const line of withBuilders.line_items || []) {
+          if (line.module_key === "custom" && line.builder_product_id && line.price_acceptance_pending?.kind !== "builder_product_remove") {
+            try {
+              await refreshManualProductPricing(line.builder_product_id);
+            } catch (error) {
+              warnings.push({
+                builder_product_id: line.builder_product_id,
+                product_name: line.client_product_name || line.project_name || "Custom Product",
+                message: error?.message || "Custom Product live pricing could not be verified. The saved Product snapshot was retained.",
+              });
+            }
           }
         }
-      }
-      const current = await staffEntities.AllInOneEstimate.get(id);
-      const line_items = await refreshSectionSnapshots(current.line_items);
-      const loaded = { ...current, line_items };
-      const revision = await getOpenEstimateRevision(id);
-      serverUpdatedAtRef.current = current.updated_date || "";
-      setEstimate(loaded);
-      setPersistedEstimate(loaded);
-      setOpenRevision(revision);
-      setReconciliationWarnings(warnings);
-      const wantOpen = _params.get("open");
-      if (wantOpen) {
-        const match = (loaded?.line_items || []).find((l) => l.project_id === wantOpen || l.id === wantOpen);
-        if (match) openProductEditor({ ...match, estimate_id: loaded.id });
-      }
+        const current = await staffEntities.AllInOneEstimate.get(id);
+        const line_items = await refreshSectionSnapshots(current.line_items);
+        const loaded = { ...current, line_items };
+        const revision = await getOpenEstimateRevision(id);
+        serverUpdatedAtRef.current = current.updated_date || "";
+        setEstimate(loaded);
+        setPersistedEstimate(loaded);
+        setOpenRevision(revision);
+        setReconciliationWarnings(warnings);
+        setLoadError("");
+        const wantOpen = _params.get("open");
+        if (wantOpen) {
+          const match = (loaded?.line_items || []).find((l) => l.project_id === wantOpen || l.id === wantOpen);
+          if (match) openProductEditor({ ...match, estimate_id: loaded.id });
+        }
+        setLoading(false);
+      });
+    } catch (error) {
+      // A failed read anywhere in this chain must never strand the user on the
+      // loading skeleton — rate limiting, a network flake, or a data-dependent
+      // failure all land here. With nothing loaded the page renders the error
+      // state with a retry; a failed refresh of an already-loaded estimate
+      // alerts instead and keeps the workspace visible.
+      const message = error?.message || "The estimate could not be loaded.";
+      if (latestEstimateRef.current) window.alert(`${message}\n\nReload the page to retry.`);
+      else setLoadError(message);
       setLoading(false);
-    });
+    }
   };
 
   const patch = (changes) => setEstimate((prev) => ({ ...prev, ...changes }));
@@ -465,6 +479,8 @@ export function useEstimateWorkspace({ openProductEditor, handleEditProtected, s
     setRepairingConversionTracking,
     loading,
     setLoading,
+    loadError,
+    setLoadError,
     saving,
     setSaving,
     numberAttemptsRef,

@@ -99,7 +99,7 @@ export default function EstimateDetail() {
     openRevision, setOpenRevision, revisionRefreshKey, setRevisionRefreshKey,
     deliveryRefreshKey, setDeliveryRefreshKey,
     repairingConversionTracking, setRepairingConversionTracking,
-    loading, setLoading, saving, setSaving,
+    loading, setLoading, loadError, setLoadError, saving, setSaving,
     numberAttemptsRef, reconciliationWarnings, setReconciliationWarnings,
     editorLineIdsRef, editorFullRefreshRef, serverUpdatedAtRef,
     statusMap, setStatusMap, refreshing,
@@ -542,6 +542,28 @@ export default function EstimateDetail() {
   }, []);
 
   if (loading) return <div className="p-10 max-w-3xl mx-auto"><ListSkeleton rows={6} /><span className="sr-only" role="status">Loading estimate…</span></div>;
+  if (!estimate && loadError) {
+    return (
+      <div className="min-h-full bg-gray-50 flex items-start justify-center p-8">
+        <div className="w-full max-w-lg rounded border border-red-300 bg-red-50 px-4 py-4 space-y-3">
+          <div className="text-sm font-bold text-red-800">This estimate could not be loaded</div>
+          <p role="alert" className="text-xs text-red-700 break-words">{loadError}</p>
+          <p className="text-xs text-red-700">This is usually a temporary network or service limit. Wait a moment, then retry.</p>
+          <div className="flex gap-2">
+            <button type="button"
+              onClick={() => { setLoadError(""); setLoading(true); loadEstimate(); }}
+              className="rounded border border-red-400 bg-white px-3 py-1.5 text-xs font-semibold text-red-800 hover:bg-red-100">
+              Retry loading
+            </button>
+            <button type="button" onClick={() => navigate(-1)}
+              className="rounded border border-gray-300 bg-white px-3 py-1.5 text-xs font-semibold text-gray-700 hover:bg-gray-100">
+              Go back
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
   if (!estimate) return <div className="p-10 text-center text-gray-500">Estimate not found.</div>;
 
   if (estimate.deleted === true) {
