@@ -270,7 +270,10 @@ assert.ok(!("work_order_id" in orderExisting.proposed_payload), "Do not invent W
 assert.equal(orderExisting.relationships.work_order.action, "unlinked_no_authoritative_workorder_match");
 assert.equal(row(orders, "o-new").proposal_ready, true);
 assert.ok(has(row(orders, "o-missing"), "missing_description"));
-assert.ok(has(row(orders, "o-type"), "invalid_request_type"));
+// Type membership validation survives — invalid mapped values surface under
+// the uniform invalid_field blocker code now (same as money/date pins above).
+assert.ok(has(row(orders, "o-type"), "invalid_field"),
+  "A request type outside Substrate/Vinyl/Supplies/Other must block creation");
 
 const checked = blockSmartsheetCrossSheetCustomerConflicts(sales.proposals, orders.proposals);
 assert.equal(checked.conflicts.length, 1, "Same proposed new name across sheets must be grouped once");

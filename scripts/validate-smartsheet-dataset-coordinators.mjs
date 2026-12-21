@@ -94,8 +94,8 @@ assert.match(widget, /datasetValues\.find\(value => value\?\.status === 'running
 // 14. Workflow definitions: separate actions and offset cadences, same tz.
 assert.equal(salesWf.definition.do[0].run_sales_sync.with.args.action, 'run_sales_sync');
 assert.equal(orderWf.definition.do[0].run_order_sync.with.args.action, 'run_order_sync');
-assert.equal(salesWf.trigger.config.cron_expression, '*/15 * * * *');
-assert.equal(orderWf.trigger.config.cron_expression, '8,23,38,53 * * * *');
+assert.equal(salesWf.trigger.config.cron_expression, '29 * * * *');
+assert.equal(orderWf.trigger.config.cron_expression, '44 * * * *');
 assert.equal(salesWf.trigger.config.timezone, 'America/New_York');
 assert.equal(orderWf.trigger.config.timezone, 'America/New_York');
 

@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+// The backend entry gained a rate-limit-retry client wrapper; in the harness
+// no entity call ever 429s, so the real wrapper behaves as a passthrough.
+import { withEntityRateLimitRetry } from "../base44/shared/entityRateLimitRetry.ts";
 
 // Synthetic-only verification of the protected SIPS checklist save branch.
 const src = readFileSync(new URL("../base44/functions/fieldHistoryAction/entry.ts", import.meta.url), "utf8").replace(/\r\n/g,"\n");
@@ -127,7 +130,7 @@ await check("Revocation during synchronous validation is rejected before guarded
     GlobalSettings: { filter: async () => ({ items: config }) }
   } } };
   const deps = {
-    createClientFromRequest: () => sdk, measureSyncEntities: x => x,
+    createClientFromRequest: () => sdk, measureSyncEntities: x => x, withEntityRateLimitRetry,
     authenticateSignShopSession: async () => ({ role: "user" }),
     beginSyncTraceStorage: async () => {}, equivalent: same,
     validateNeutralSalesCloseout: () => {}, validateSalesStageTimestampPatch: () => {},

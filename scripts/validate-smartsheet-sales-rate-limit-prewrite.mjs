@@ -6,6 +6,7 @@ import {retrySmartsheetCall} from '../base44/shared/smartsheetLegacyTransport.ts
 import {staleSalesRemotePutPlans,staleSalesRemotePutSnapshotIds} from '../base44/shared/smartsheetSalesConflictResolution.mjs';
 import {normalizeSheetRows} from '../base44/shared/smartsheetSyncUtils.ts';
 import {buildSalesPullSnapshot} from '../base44/shared/smartsheetSyncFields.ts';
+import {verifySalesPushWriteOwnership} from '../base44/shared/smartsheetSalesPullCreateRisk.mjs';
 
 let checks=0;
 const same=(a,b,msg)=>{assert.deepEqual(a,b,msg);checks++;};
@@ -49,7 +50,19 @@ function fixture(count=2) {
     salesRemotePutPlans:planMap,
     pendingRecords:records,
     bindings,sheetId,token:'synthetic',
-    base44:{asServiceRole:{entities:{WorkOrder:{}}}},
+    // The guard's closing ownership re-verification reads through the REAL
+    // paged-rows helper against this entity surface, so it needs a faithful
+    // filter — the same mutable rows, query-shaped, page-sliced.
+    base44:{asServiceRole:{entities:{WorkOrder:{
+      filter:async(query,sort,limit,skip)=>{
+        let rows=mutable.filter(record=>{
+          if(query?.id?.$in&&!query.id.$in.includes(record.id))return false;
+          if(query?.smartsheet_row_id?.$in&&!query.smartsheet_row_id.$in.includes(record.smartsheet_row_id))return false;
+          return true;
+        }).map(item=>structuredClone(item));
+        return rows.slice(skip||0,(skip||0)+(limit||rows.length));
+      },
+    }}}},
     loadAllEntityRows:async({query})=>{
       localReads++;
       if(localError)throw new Error('Synthetic local read outage');
@@ -64,6 +77,7 @@ function fixture(count=2) {
     },
     cleanText:(value,max)=>String(value??'').trim().slice(0,max),
     normalizeSheetRows,buildSalesPullSnapshot,staleSalesRemotePutPlans,staleSalesRemotePutSnapshotIds,
+    verifySalesPushWriteOwnership,
     URLSearchParams,Map,Set,Object,Array,String,Number,Error,
   };
   const guard=vm.runInNewContext(runnable,context);

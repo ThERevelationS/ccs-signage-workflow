@@ -507,7 +507,6 @@ createRoot(document.getElementById("root")).render(<CcsMantineProvider>{params.h
       assert.equal(fixture.h.rows.TimeClockLaborSegment.filter((row) => row.status === "completed").length, 2);
     });
 
-  console.log("PASS " + (passed - 1) + "/9 isolated Quick Clock Chromium scenarios");
   console.log("PASS " + passed + "/11 isolated Time Clock Chromium scenarios");
 } finally {
   if (browser) await browser.close();

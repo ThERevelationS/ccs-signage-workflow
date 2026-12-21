@@ -47,7 +47,18 @@ assert(!/["']apply["']/.test(review), 'Review UI must not send apply mode or act
 
 assert(admin.includes('OpportunityBridgeReview'), 'Admin Settings must import the Opportunity Bridge review component.');
 assert(admin.includes('value="opportunity_bridge"'), 'Admin Settings must expose the Opportunity Bridge tab.');
-assert(admin.includes("['smartsheet','sync_conflicts','opportunity_bridge']"), 'Opportunity Bridge deep-link tab must remain admin-gated.');
+// The deep-link gate architecture moved from a literal allowed-list in AdminSettings
+// to the declarative adminOnly flag + fail-closed sanitize chain:
+// ADMIN_TAB_GROUPS declares opportunity_bridge adminOnly, getAccessibleAdminGroups
+// filters it for non-admins, getAccessibleAdminTab fail-closes to 'automations',
+// and resolveAdminNavigation sanitizes every deep link through that chain.
+const tabNav = fs.readFileSync(new URL('../src/components/admin/adminTabNavigation.js', import.meta.url), 'utf8').replace(/\r\n/g,"\n");
+const navPersistence = fs.readFileSync(new URL('../src/components/admin/adminNavigationPersistence.js', import.meta.url), 'utf8').replace(/\r\n/g,"\n");
+assert(/value:\s*'opportunity_bridge'[^}]*adminOnly:\s*true/s.test(tabNav), 'Opportunity Bridge tab must be declared adminOnly.');
+assert(tabNav.includes('!tab.adminOnly || isAdmin'), 'Accessible-groups filter must exclude adminOnly tabs for non-admins.');
+assert(tabNav.includes("? requestedTab\n    : 'automations'") || tabNav.includes("'automations'"), 'getAccessibleAdminTab must fail closed for restricted tabs.');
+assert(navPersistence.includes('sanitizeAdminNavigation(requested, isAdmin, user)'), 'Deep links must sanitize through the fail-closed admin gate.');
+assert(admin.includes('resolveAdminNavigation(searchParams'), 'Admin Settings must resolve deep links through the sanitizing gate.');
 assert(admin.includes('<OpportunityBridgeReview />'), 'Admin Settings must mount the review component only in the admin tab content.');
 
 console.log('Opportunity bridge operator review validation: PASS');

@@ -11,13 +11,18 @@ const check = (condition, label) => { assert.ok(condition, label); checks++; };
 const taskColumn = "4783818077955972";
 const amountColumn = "5655853885876100";
 const bindings = { current_task_description: taskColumn, estimate_amount: amountColumn };
+// updated_date drives the 14-day staleness deferral in planSalesFieldPull —
+// a hard-coded date eventually ages past the threshold and silently flips
+// every arbitration outcome (this exact failure fired in November 2026).
+// Two days old keeps the fixture permanently inside the non-stale window.
+const recentTouch = new Date(Date.now() - 2 * 86400000).toISOString();
 const base = {
   id: "synthetic-wo-arb", in_pipeline: true, sales_status: "quoted",
   current_task_description: "Estimate Sent to Customer",
   estimate_amount: 100, smartsheet_sheet_id: "8702703019812740", smartsheet_row_id: "90001",
   smartsheet_last_synced_at: "2026-10-20T12:00:00Z",
   smartsheet_sync_snapshot: { [taskColumn]: "Estimate Sent to Customer", [amountColumn]: 100 },
-  updated_date: "2026-10-20T12:00:00Z",
+  updated_date: recentTouch,
 };
 
 // 1. Local-only divergence: remote still equals the verified baseline. Keeping
