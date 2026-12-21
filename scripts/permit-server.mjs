@@ -133,6 +133,15 @@ function catalog() {
     // holds both electrical roles by the regulation's own terms. Deterministic —
     // no LLM — and self-skipping once applied, so a 6h re-arm is nearly free.
     { name: 'ky-electrical', group: 'verification', script: 'scripts/permitting-ky-electrical.mjs', args: ['--apply'], events: ['ky-electrical', 'ky_electrical'], once: true, every_ms: 6 * 3600e3 },
+    // The other statutory deterministic resolvers — same shape as ky-electrical:
+    // validated patches, self-skipping once converged, no LLM involved. They keep
+    // new seeds resolved without operator attention. KY building/zoning use the
+    // DHBC include-lists and KYTC planning-unit inventory; the Ohio pair implement
+    // the ORC 303/519 zoned-township statutory commissions.
+    { name: 'ky-building', group: 'verification', script: 'scripts/permitting-ky-building.mjs', args: ['--apply'], events: ['ky-building', 'ky_building'], once: true, every_ms: 6 * 3600e3 },
+    { name: 'ky-zoning', group: 'verification', script: 'scripts/permitting-ky-zoning.mjs', args: ['--apply'], events: ['ky-zoning', 'ky_zoning'], once: true, every_ms: 6 * 3600e3 },
+    { name: 'oh-zoning-commission', group: 'verification', script: 'scripts/permitting-oh-zoning-commission.mjs', args: ['--apply'], events: ['oh-zoning-commission'], once: true, every_ms: 6 * 3600e3 },
+    { name: 'oh-county-zoning', group: 'verification', script: 'scripts/permitting-oh-county-zoning.mjs', args: ['--apply'], events: ['oh-county-zoning'], once: true, every_ms: 6 * 3600e3 },
     // SWE-2.1 consumers — the extractor owns a 2-session ACP pool and eats
     // researcher-fed units; the auditor reviews every locality record (1
     // session, yields when the extract queue is deep). Both idle (not die)
