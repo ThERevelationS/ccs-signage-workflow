@@ -2176,7 +2176,7 @@ export default function TimeClockAdmin({ view = "entries" }) {
               <ul className="mt-1 space-y-1">
                 {outliers.slice(0, 10).map((e) => (
                   <li key={e.id} className="flex items-center justify-between gap-2 text-xs">
-                    <span className="text-gray-700">{e.user_email || "???"} · {e.clock_in ? new Date(e.clock_in).toLocaleDateString() : ""}</span>
+                    <span className="text-gray-700">{e.user_email || "—"} · {e.clock_in ? new Date(e.clock_in).toLocaleDateString() : ""}</span>
                     <span className="font-medium text-amber-700">{Math.round(dist((e.clock_in_geo?.lat ? e.clock_in_geo : e.clock_out_geo).lat, (e.clock_in_geo?.lat ? e.clock_in_geo : e.clock_out_geo).lng, midLat, midLng))}m off-cluster</span>
                   </li>
                 ))}
