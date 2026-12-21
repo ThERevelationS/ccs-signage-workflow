@@ -65,6 +65,7 @@ const aliases = [
   ["@/components/timeclock/WorkPauseOverlay", "mockWorkPauseOverlay.jsx"],
   ["@/components/timeclock/GlobalWorkPauseControl", "mockWorkPauseControl.jsx"],
   ["@/components/admin/SmartsheetSyncWidget", "mockShellComponents.jsx"],
+  ["@/components/kiosk/KioskContext", "mockShellComponents.jsx"],
 ].map(([find, file]) => ({ find, replacement: path.join(harnessRoot, file) }));
 
 try {
@@ -138,6 +139,7 @@ try {
     'import { createRoot } from "react-dom/client";',
     'import { BrowserRouter, Link, useLocation } from "react-router-dom";',
     'import Layout from "/@fs/' + path.join(appRoot, "src/Layout.jsx").replace(/\\/g, "/") + '";',
+    'import { KioskProvider } from "@/components/kiosk/KioskContext";',
     'function SyntheticPage() {',
     '  const location = useLocation();',
     '  return <div className="p-4" data-testid="synthetic-page">',
@@ -171,8 +173,11 @@ try {
   const origin = "http://127.0.0.1:" + server.httpServer.address().port;
   browser = await chromium.launch({ headless: true, args: ["--no-sandbox"] });
 
+  // 1600+ is the single-row top-shell band: below it the redesigned grid
+  // intentionally stacks the links on their own row, so the original
+  // "centered in the bar" invariant is only defined for the single-row band.
   await freshCase("Desktop top navigation and route persistence use the real CCS Layout", origin,
-    { width: 1366, height: 900 }, async (page) => {
+    { width: 1680, height: 900 }, async (page) => {
       await page.goto(origin + "/?user=synthetic-layout-user-a", { waitUntil: "networkidle" });
       const topNav = page.locator(".top-nav");
       await topNav.waitFor({ state: "visible" });

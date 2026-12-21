@@ -1565,25 +1565,7 @@ Answer only from the provided excerpts and cite the document title and official 
         </p>
       </div>
 
-      {showWorkflowDesigner && (
-        <PermitWorkflowDesigner
-          isOpen={showWorkflowDesigner}
-          onClose={() => { setShowWorkflowDesigner(false); setElectricalPlanningHandoff(null); }}
-          electricalPlanningHandoff={electricalPlanningHandoff}
-          onOpenSourceDocument={sourceId => {
-            setShowWorkflowDesigner(false);
-            setElectricalPlanningHandoff(null);
-            navigateWorkspace("documents", sourceId);
-          }}
-          preselectedJurisdiction={{
-            jurisdiction_name: jurisdiction.name,
-            state: jurisdiction.state,
-            jurisdiction_id: jurisdiction.id,
-            locality_name: jurisdiction.name,
-          }}
-        />
-      )}
-
+      
       {/* Chat Interface */}
       <div className="bg-slate-50 px-3 pb-3">
         <p className="mb-2 text-xs font-semibold text-slate-600 flex items-center gap-1">
@@ -1634,6 +1616,25 @@ Answer only from the provided excerpts and cite the document title and official 
       </div>
       </>}
       </>}
+
+{showWorkflowDesigner && (
+        <PermitWorkflowDesigner
+          isOpen={showWorkflowDesigner}
+          onClose={() => { setShowWorkflowDesigner(false); setElectricalPlanningHandoff(null); }}
+          electricalPlanningHandoff={electricalPlanningHandoff}
+          onOpenSourceDocument={sourceId => {
+            setShowWorkflowDesigner(false);
+            setElectricalPlanningHandoff(null);
+            navigateWorkspace("documents", sourceId);
+          }}
+          preselectedJurisdiction={{
+            jurisdiction_name: jurisdiction.name,
+            state: jurisdiction.state,
+            jurisdiction_id: jurisdiction.id,
+            locality_name: jurisdiction.name,
+          }}
+        />
+      )}
     </div>
   );
 }
