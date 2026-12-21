@@ -60,8 +60,9 @@ try{
   await page.context().route('**/*',route=>{const url=route.request().url();if(url.startsWith(origin)&&/\/(older|latest)\.pdf(?:[?#]|$)/.test(url)){if(holdPDF){heldRoutes.push(route);return;}return route.continue();}if(url.startsWith('http')&&!url.startsWith(origin)){outside.push(url);return route.abort();}return route.continue();});
   await page.goto(origin,{waitUntil:'networkidle'});
   const nav=page.getByRole('navigation',{name:'Jurisdiction workspace shortcuts'});await nav.waitFor();
+  const overviewTab=page.getByRole('tab',{name:'Overview',exact:true});
   const catalog=page.getByRole('region',{name:'Document repository catalog'});
-  await nav.getByRole('button',{name:/^Requirements/}).click();
+  await overviewTab.click();await nav.waitFor();await nav.getByRole('button',{name:/^Rules & fees/}).click();
   await page.getByText('Cited older source',{exact:true}).click();
   const rule=page.getByRole('region',{name:'Saved requirements and evidence'}).locator('details').filter({has:page.getByText('Cited older source',{exact:true})});
   await rule.getByRole('button',{name:'Open saved source details'}).click();
@@ -70,7 +71,7 @@ try{
   const preview=page.getByRole('region',{name:'Retained PDF preview'});
   await card.getByRole('button',{name:'Preview retained PDF',exact:true}).click();
   await preview.getByText('PDF page rendered.',{exact:false}).waitFor();
-  assert.ok(await preview.getByRole('button',{name:'Back',exact:true}).evaluate(node=>node===document.activeElement));
+  {const fhx7=preview.getByRole('button',{name:'Back',exact:true});const el_fhx7=await fhx7.elementHandle();await page.waitForFunction(node=>node===document.activeElement,el_fhx7,{timeout:3000});};
   assert.equal(await preview.locator('iframe').count(),0);
   const paintedPixels=await preview.locator('canvas').evaluate(canvas=>{const {width,height}=canvas;const pixels=canvas.getContext('2d').getImageData(0,0,width,height).data;let dark=0;for(let i=0;i<pixels.length;i+=4){if(pixels[i]<120&&pixels[i+1]<120&&pixels[i+2]<120&&pixels[i+3]>200)dark++;}return dark;});
   assert.ok(paintedPixels>150,'PDF page must contain visible dark text pixels: '+paintedPixels);
@@ -88,7 +89,7 @@ try{
   await preview.getByText('PDF page rendered.',{exact:false}).waitFor();
   await preview.getByRole('button',{name:'Preview not working?',exact:true}).click();
   await preview.getByText('PDF Preview Not Available',{exact:true}).waitFor();
-  assert.ok(await preview.getByRole('button',{name:'Open PDF in New Tab',exact:true}).evaluate(node=>node===document.activeElement));
+  {const fhx8=preview.getByRole('button',{name:'Open PDF in New Tab',exact:true});const el_fhx8=await fhx8.elementHandle();await page.waitForFunction(node=>node===document.activeElement,el_fhx8,{timeout:3000});};
   await preview.getByRole('button',{name:'Retry PDF preview',exact:true}).click();
   await preview.getByText('PDF page rendered.',{exact:false}).waitFor();
   await preview.getByRole('button',{name:'Back',exact:true}).click();
@@ -121,9 +122,9 @@ try{
   assert.equal(await page.locator('iframe').getAttribute('src'),origin+'/latest.pdf#toolbar=1&navpanes=0&scrollbar=1');
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   await page.getByRole('button',{name:'Back',exact:true}).click();
-  assert.ok(await page.getByRole('button',{name:'Open Example sign application',exact:true}).evaluate(node=>node===document.activeElement));
+  {const fhx9=page.getByRole('button',{name:'Open Example sign application',exact:true});const el_fhx9=await fhx9.elementHandle();await page.waitForFunction(node=>node===document.activeElement,el_fhx9,{timeout:3000});};
   // Reopen selected source after the parent viewer remounts the catalog.
-  await nav.getByRole('button',{name:/^Requirements/}).click();
+  await overviewTab.click();await nav.waitFor();await nav.getByRole('button',{name:/^Rules & fees/}).click();
   await page.getByText('Cited older source',{exact:true}).click();await rule.getByRole('button',{name:'Open saved source details'}).click();
   await card.getByRole('button',{name:'Preview retained PDF',exact:true}).click();await preview.getByText('PDF page rendered.',{exact:false}).waitFor();
   await page.getByRole('button',{name:'Switch fixture',exact:true}).click();assert.equal(await page.locator('iframe').count(),0);

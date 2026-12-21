@@ -47,10 +47,11 @@ try{
   await page.route('**/*',route=>{const url=route.request().url();if(url.startsWith('http')&&!url.startsWith(origin)){outside.push(url);return route.abort();}return route.continue();});
   await page.goto(origin,{waitUntil:'networkidle'});
   const nav=page.getByRole('navigation',{name:'Jurisdiction workspace shortcuts'});await nav.waitFor();
+  const overviewTab=page.getByRole('tab',{name:'Overview',exact:true});
   const catalog=page.getByRole('region',{name:'Document repository catalog'});
   const requirements=page.getByRole('region',{name:'Saved requirements and evidence'});
   const rule=name=>requirements.locator('details').filter({has:page.getByText(name,{exact:true})});
-  const openRule=async(name)=>{await nav.getByRole('button',{name:/^Rules & fees/}).click();const row=rule(name);if(!(await row.getAttribute('open')!==null))await row.locator('summary').click();return row;};
+  const openRule=async(name)=>{await overviewTab.click();await nav.waitFor();await nav.getByRole('button',{name:/^Rules & fees/}).click();const row=rule(name);if(!(await row.getAttribute('open')!==null))await row.locator('summary').click();return row;};
   await catalog.getByText('1 shown from 1 loaded entries.',{exact:false}).waitFor();
   await catalog.getByLabel('Search document catalog').fill('hide-everything');
   await catalog.getByLabel('Document type',{exact:true}).selectOption('permit_application');
@@ -80,7 +81,7 @@ try{
   await catalog.getByRole('button',{name:'Retry linked source'}).click();await catalog.getByText('Selected source: Recovered source',{exact:true}).waitFor();
   await catalog.getByRole('button',{name:'Clear source selection'}).click();assert.equal(await catalog.getByText('Selected source: Recovered source',{exact:true}).count(),0);
   const unlinked=await openRule('Citation without source');await unlinked.getByText('No saved source record linked to this citation.',{exact:false}).waitFor();assert.equal(await unlinked.getByRole('button',{name:'Open saved source details'}).count(),0);
-  await nav.getByRole('button',{name:/^Page watch/}).click();
+  await overviewTab.click();await nav.waitFor();await nav.getByRole('button',{name:/^Page watch/}).click();
   await page.getByRole('button',{name:'Monitor linked source Needs review',exact:true}).click();
   const monitor=page.locator('article').filter({has:page.getByRole('button',{name:'Monitor linked source Needs review',exact:true})});
   await monitor.getByText('Retained evidence',{exact:true}).waitFor();
@@ -89,7 +90,7 @@ try{
   const listed=catalog.locator(':scope > details').filter({has:page.getByText('Source record: listed',{exact:true})});
   assert.equal(await listed.getByRole('link',{name:'Open retained copy'}).getAttribute('href'),'https://example.gov/latest.pdf');
   {const fh=listed.locator('summary').first();const el=await fh.elementHandle();await page.waitForFunction(node=>node===document.activeElement,el,{timeout:3000});};
-  await nav.getByRole('button',{name:/^Page watch/}).click();await page.getByRole('button',{name:'Monitor without link Needs review',exact:true}).click();
+  await overviewTab.click();await nav.waitFor();await nav.getByRole('button',{name:/^Page watch/}).click();await page.getByRole('button',{name:'Monitor without link Needs review',exact:true}).click();
   const missingMonitor=page.locator('article').filter({has:page.getByRole('button',{name:'Monitor without link Needs review',exact:true})});
   await missingMonitor.getByText('No saved source record is linked to this monitor.',{exact:false}).waitFor();
   await missingMonitor.getByRole('button',{name:'Review documents',exact:true}).click();assert.equal(await catalog.getByText('Linked source record:',{exact:false}).count(),0);
@@ -97,11 +98,11 @@ try{
   await (await openRule('Cited slow source')).getByRole('button',{name:'Open saved source details'}).click();
   await catalog.getByText('Loading linked saved source…',{exact:true}).waitFor();await page.waitForFunction(()=>typeof window.fixture.pendingResolve==='function');
   await page.getByRole('button',{name:'Switch fixture',exact:true}).click();
-  await nav.getByRole('button',{name:/^Documents/}).click();
+  await overviewTab.click();await nav.waitFor();await nav.getByRole('button',{name:/^Documents/}).click();
   await catalog.getByText('No saved sources or collected links found.',{exact:false}).waitFor();
   await page.evaluate(()=>{window.fixture.pendingResolve();return new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));});
   assert.equal(await catalog.getByText('Late old jurisdiction source',{exact:true}).count(),0);
-  assert.ok(await page.getByLabel('Documents workspace',{exact:true}).evaluate(node=>node===document.activeElement));
+  {const fhx6=page.getByLabel('Documents workspace',{exact:true});const el_fhx6=await fhx6.elementHandle();await page.waitForFunction(node=>node===document.activeElement,el_fhx6,{timeout:3000});};
   const reads=await page.evaluate(()=>window.fixture.reads);assert.ok(reads.filter(r=>r.entity==='sources').every(r=>r.query.jurisdiction_id&&(!r.query.id?r.options.limit===200:r.options.limit===1)));assert.ok(reads.every(r=>!('jurisdiction_name' in r.query)));
   assert.ok(reads.some(r=>r.query.id==='beyond'&&r.query.jurisdiction_id==='fixture-populated'));
   assert.equal(await page.evaluate(()=>window.fixture.calls),0);assert.deepEqual(errors,[]);assert.deepEqual(outside,[]);
