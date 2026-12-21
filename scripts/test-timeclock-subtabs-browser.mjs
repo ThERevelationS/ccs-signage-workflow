@@ -89,6 +89,8 @@ export async function loadAllEntityRows({ entity }) { return entity.filter(); }
 export async function loadSingleGlobalSetting() { return null; }
 export async function saveGlobalSettingValueIfUnchanged() { return { success: true, saved: false }; }
 export async function invokeFleet(name) { throw new Error("Unexpected fleet call: " + name); }
+export const isFleetCoolingDown = () => false;
+export const getFleetMutationEpoch = () => 0;
 `);
   const f = (p) => "/@fs/" + path.join(root, p).split(path.sep).join("/");
   await writeFile(path.join(scratch, "main.jsx"), `

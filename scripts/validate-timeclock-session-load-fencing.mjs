@@ -141,6 +141,10 @@ async function sessionSwitchScenario() {
     '@/components/estimator/loadAllEntityRows': {
       loadAllEntityRows: (args) => { loaderCalls.push(args); const d = deferred(); loaderQueue.push({ d, args }); return d.promise; },
     },
+    // The helper moved to @/lib — the page imports it from there now.
+    '@/lib/loadAllEntityRows': {
+      loadAllEntityRows: (args) => { loaderCalls.push(args); const d = deferred(); loaderQueue.push({ d, args }); return d.promise; },
+    },
     '@/components/timeclock/timeClockSessionSecurity': {
       TIME_CLOCK_IDLE_LOGOUT_MS: 15 * 60 * 1000,
       remainingTimeClockSessionMs: () => 60 * 1000,
@@ -222,6 +226,9 @@ async function overlappingLoadsScenario() {
       storeAdminSettingsAuthorization: () => {},
     },
     '@/components/estimator/loadAllEntityRows': {
+      loadAllEntityRows: (args) => { const d = deferred(); loaderQueue.push({ d, args }); return d.promise; },
+    },
+    '@/lib/loadAllEntityRows': {
       loadAllEntityRows: (args) => { const d = deferred(); loaderQueue.push({ d, args }); return d.promise; },
     },
     '@/components/timeclock/timeClockSessionSecurity': {

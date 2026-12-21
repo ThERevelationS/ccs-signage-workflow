@@ -301,8 +301,9 @@ assert.match(manualSubmit, /const identifySeq = \+\+identifyFlowSeqRef\.current/
 assert.match(manualSubmit, /const requestEpoch = workViewEpochRef\.current/);
 assert.match(manualSubmit, /if \(!stillCurrent\(\)\) return;/);
 assert.match(manualSubmit, /if \(stillCurrent\(\)\) setIsLoading\(false\)/);
-for (const anchor of ['const startManualMode = async', 'const startFaceMode = async',
-    'const startQrMode = async', 'const handleFaceRecognized = async', 'const handleQrDecoded = async']) {
+for (const anchor of ['const startManualMode = async', 'const startCameraMode = async',
+    'const startRecognition = async', 'const startQrMode = async',
+    'const handleFaceRecognized = async', 'const handleQrDecoded = async']) {
   const body = qcSource.slice(qcSource.indexOf(anchor), qcSource.indexOf(anchor) + 400);
   assert.match(body, /identifyFlowSeqRef\.current \+= 1/, `${anchor} must supersede pending identity attempts`);
 }

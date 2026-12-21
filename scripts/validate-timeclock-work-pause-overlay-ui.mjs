@@ -12,6 +12,10 @@ const source = readFileSync(new URL('../src/components/timeclock/WorkPauseOverla
 const compiled = transformSync(source, { loader: 'jsx', jsx: 'automatic', format: 'cjs', target: 'es2022' }).code;
 const require = createRequire(import.meta.url);
 const calls = [], listeners = new Map();
+// The mount-time status read is deferred 1200ms behind the board paint, so the
+// harness must fire queued timers deliberately instead of never firing them.
+const pendingTimers = [];
+const fireTimers = () => { const queued = pendingTimers.splice(0); queued.forEach((fn) => fn()); };
 const windowStub = {
   addEventListener(name, callback) { listeners.set(name, callback); },
   removeEventListener(name, callback) { if (listeners.get(name) === callback) listeners.delete(name); },
@@ -30,12 +34,22 @@ vm.runInNewContext(compiled, {
   module, exports: module.exports,
   require: (id) => ({
     '@/api/base44Client': { base44: { functions: { invoke: (fn, payload) => new Promise((resolve, reject) => {
-      assert.equal(fn, 'timeClockAction'); calls.push({ payload, resolve, reject });
+      assert.equal(fn, 'timeClockActionV2'); calls.push({ payload, resolve, reject });
     }) } } },
     '@/components/auth/EmailGate': { useAuth: () => ({ currentUser: null, sessionToken: '' }) },
     '@/components/ui/button': { Button },
     '@/components/timeclock/TimeClockStatusContext': { useTimeClockStatus: () => statusContextStub },
     '@/lib/usePolling': { usePolling: () => {} },
+    // Production reads status through the read-cache wrapper and gates its
+    // poll on the fleet cooldown — route both into the same interception.
+    '@/components/fleet/fleetInvoke': { isFleetCoolingDown: () => false },
+    '@/components/timeclock/timeClockReadCache': {
+      // Mirrors production: flattens action into the invoke payload and
+      // unwraps the response data envelope before the component sees it.
+      invokeTimeClockAction: ({ action, payload } = {}) => new Promise((resolve, reject) => {
+        calls.push({ payload: { action, ...payload }, resolve: (v) => resolve(v?.data ?? v), reject });
+      }),
+    },
     'framer-motion': { motion: new Proxy({}, { get: () => (props) => React.createElement('div', props, props?.children) }), useReducedMotion: () => false },
     'date-fns': { format: () => '' },
     '@/components/motion/motion': { duration: { ui: 0.18 }, easing: { decelerate: [0, 0, 0.2, 1] }, spring: { soft: { type: 'spring' } } },
@@ -43,7 +57,7 @@ vm.runInNewContext(compiled, {
   })[id] || require(id),
   console, window: windowStub, document: documentStub,
   Date, Math, Promise, Object, Number, String, Map, Set,
-  setTimeout: () => 1, clearTimeout: () => {},
+  setTimeout: (fn) => { pendingTimers.push(fn); return pendingTimers.length; }, clearTimeout: () => {},
   setInterval: () => 1, clearInterval: () => {},
   localStorage: { setItem() {} },
   CustomEvent: class { constructor(type, opts = {}) { this.type = type; this.detail = opts.detail; } },
@@ -72,6 +86,7 @@ let renderer;
 await act(async () => {
   renderer = TestRenderer.create(React.createElement(Overlay, propsFor(first, 'session-A')));
 });
+await act(async () => { fireTimers(); });
 assert.equal(calls.length, 1);
 assert.equal(calls[0].payload.action, 'status');
 assert.equal(calls[0].payload.target_email, first.email);
@@ -79,6 +94,7 @@ assert.equal(calls[0].payload.target_email, first.email);
 await act(async () => {
   renderer.update(React.createElement(Overlay, propsFor(second, 'session-B')));
 });
+await act(async () => { fireTimers(); });
 assert.equal(calls.length, 2);
 assert.equal(calls[1].payload.target_email, second.email);
 await act(async () => { calls[1].resolve(paused(second, 'B')); });
@@ -141,6 +157,7 @@ await act(async () => {
     ...propsFor(first, 'session-A'), onResumed: (data) => completedResumes.push(data),
   }));
 });
+await act(async () => { fireTimers(); });
 assert.equal(calls.at(-1).payload.target_email, first.email);
 await act(async () => { calls.at(-1).resolve(paused(first, 'current-A')); });
 assert.match(visible(renderer), /WORK PAUSED/);
@@ -168,6 +185,7 @@ await act(async () => {
     onResumed: (data) => retryResumes.push(data),
   }));
 });
+await act(async () => { fireTimers(); });
 assert.equal(calls.length, retryStart + 1);
 await act(async () => { calls.at(-1).resolve(paused(second, 'retry')); });
 assert.match(visible(retryRenderer), /WORK PAUSED/);
@@ -209,10 +227,12 @@ const identityStart = calls.length;
 await act(async () => {
   identityRenderer = TestRenderer.create(React.createElement(Overlay, propsFor(first, 'session-ident-A')));
 });
+await act(async () => { fireTimers(); });
 assert.equal(calls.length, identityStart + 1);
 await act(async () => {
   identityRenderer.update(React.createElement(Overlay, propsFor(second, 'session-ident-B')));
 });
+await act(async () => { fireTimers(); });
 assert.equal(calls.length, identityStart + 2);
 await act(async () => { calls[identityStart + 1].resolve(working(second)); });
 assert.doesNotMatch(visible(identityRenderer), /WORK PAUSED/);
@@ -230,6 +250,7 @@ const fenceStart = calls.length;
 await act(async () => {
   fenceRenderer = TestRenderer.create(React.createElement(Overlay, propsFor(first, 'session-fence-A')));
 });
+await act(async () => { fireTimers(); });
 assert.equal(calls.length, fenceStart + 1);
 await act(async () => { calls.at(-1).resolve(paused(first, 'fence-A')); });
 assert.match(visible(fenceRenderer), /WORK PAUSED/);
@@ -268,6 +289,7 @@ const passiveStart = calls.length;
 await act(async () => {
   passiveRenderer = TestRenderer.create(React.createElement(Overlay, propsFor(second, 'session-passive-B')));
 });
+await act(async () => { fireTimers(); });
 assert.equal(calls.length, passiveStart + 1);
 await act(async () => { calls.at(-1).resolve(working(second)); });
 assert.doesNotMatch(visible(passiveRenderer), /WORK PAUSED/);
