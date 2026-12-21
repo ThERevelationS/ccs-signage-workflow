@@ -144,9 +144,16 @@ const adminSource = readFileSync(new URL("../src/components/timeclock/TimeClockA
 assert.match(adminSource, /import CorrectionCoordinatorDiagnostics from/);
 assert.match(adminSource, /<CorrectionCoordinatorDiagnostics[\s\S]*?sessionToken=\{sessionToken\}/);
 assert.match(adminSource, /<TimeClockExceptionCenter/);
-assert.ok(adminSource.indexOf("<CorrectionCoordinatorDiagnostics") <
+// The exception center is the visible operational surface; the coordinator
+// diagnostics and review panels mount inside the hidden dialog host below it,
+// where their review dialogs still open when the center hands over a request id.
+assert.ok(adminSource.indexOf("<CorrectionCoordinatorDiagnostics") >
   adminSource.indexOf("<TimeClockExceptionCenter"),
-  "Coordinator must be visible before Needs Attention");
+  "Needs Attention stays the primary visible surface above the hidden dialog host");
+assert.match(adminSource, /onReviewCorrection=\{\(request\) => setCorrectionReviewRequestId/);
+assert.match(adminSource, /onReviewTimeOff=\{\(request\) => setTimeOffReviewRequestId/);
+assert.match(adminSource, /<CorrectionRequestAdminPanel[\s\S]*?reviewRequestId=\{correctionReviewRequestId\}/);
+assert.match(adminSource, /<TimeOffApprovalPanel[\s\S]*?reviewRequestId=\{timeOffReviewRequestId\}/);
 assert.match(adminSource, /availableEntryIds=\{timeEntries\.map\(\(entry\) => entry\.id\)\}/);
 assert.match(adminSource, /onInspectAudits=\{\(entryId\) => \{[\s\S]*?mode: "integrity"/);
 assert.match(adminSource, /onViewShift=\{\(entryId\) => \{[\s\S]*?setDetailEntry\(entry\)/);

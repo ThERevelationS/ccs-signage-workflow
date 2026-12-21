@@ -153,7 +153,7 @@ const correctedNeedsApprovalEntry = {
 };
 const correctedNeedsApprovalMarkup = render([correctedNeedsApprovalEntry]);
 assert.match(correctedNeedsApprovalMarkup, /Corrected shift awaits final approval/);
-assert.match(correctedNeedsApprovalMarkup, /separate manager shift approval is required/);
+assert.match(correctedNeedsApprovalMarkup, /manager approval is required/);
 assert.match(correctedNeedsApprovalMarkup, /Approve Shift/);
 const fullyApprovedMarkup = render([{ ...correctedNeedsApprovalEntry, approval_status: 'approved' }]);
 assert.doesNotMatch(fullyApprovedMarkup, /Corrected shift awaits final approval/);

@@ -46,10 +46,17 @@ assert.match(files.adminDirect, /parseCompanyDateTimeInput\(editingClockInInput,
 assert.match(files.adminDirect, /parseCompanyDateTimeInput\(editingClockOutInput, editingEntryBaseline\.clock_out\)/);
 console.log('PASS prepopulated correction editors preserve exact authoritative punch instants when unchanged');
 
+// The native datetime-local inputs migrated 1:1 to the shared Mantine-backed
+// CcsDateTimeField control — count those instead, and trip if any surface
+// regresses to a raw native input.
 const datetimeCount = Object.values(files)
-  .map((source) => (source.match(/type="datetime-local"/g) || []).length)
+  .map((source) => (source.match(/<CcsDateTimeField/g) || []).length)
   .reduce((sum, count) => sum + count, 0);
 assert.equal(datetimeCount, 8);
-console.log('PASS all 8 current Time Clock datetime-local controls are covered by the hardened surfaces');
+const nativeCount = Object.values(files)
+  .map((source) => (source.match(/type="datetime-local"/g) || []).length)
+  .reduce((sum, count) => sum + count, 0);
+assert.equal(nativeCount, 0);
+console.log('PASS all 8 current Time Clock datetime controls are covered by the hardened surfaces');
 
 console.log('PASS 4/4 Time Clock company-time input hardening scenarios');

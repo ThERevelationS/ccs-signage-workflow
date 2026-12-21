@@ -21,8 +21,13 @@ const compileTs = (rel) => transformSync(
   readFileSync(new URL(rel, import.meta.url), 'utf8'),
   { loader: 'ts', format: 'cjs', target: 'es2022' },
 ).code;
-const source = readFileSync(new URL('../base44/functions/timeClockAction/entry.ts', import.meta.url), 'utf8');
-const compiled = compileTs('../base44/functions/timeClockAction/entry.ts');
+// Production invokes timeClockActionV2 exclusively; the V1 fork stays in the
+// repo for legacy callers. TC_ENTRY selects which one is under test.
+const entryRel = process.env.TC_ENTRY === 'v1'
+  ? '../base44/functions/timeClockAction/entry.ts'
+  : '../base44/functions/timeClockActionV2/entry.ts';
+const source = readFileSync(new URL(entryRel, import.meta.url), 'utf8');
+const compiled = compileTs(entryRel);
 const REAL_SHARED_MODULES = [
   'pagedEntityRows.ts', 'timeClockStatusLite.ts', 'timeClockBadgeVerify.ts',
   'constantTime.ts', 'bearerTokenHash.ts', 'safeExternalFetch.ts',
@@ -143,6 +148,13 @@ function setup({ entryCount = 1, serverNow = null, auditIdForRequest = null } = 
     // Memo pass-through: never caching means reads are always fresh — strictly
     // more conservative than production and immune to cross-fixture bleed.
     'invokeMemo.ts': { memo: (_scope, _key, _ttl, compute) => compute(), bust: () => {} },
+    // Badge face matching is a clock-in identity concern — none of these
+    // correction/pay-period scenarios enroll templates or submit frames.
+    'faceMatch.ts': {
+      cleanDescriptorBatch: () => [],
+      matchFaceFrames: () => ({ matched: false, best_distance: null }),
+      storedTemplates: () => [],
+    },
     'workflowTriggerEngine.ts': {
       processWorkflowTriggerEvent: async (args) => {
         const { base44: _ignored, ...rest } = args || {};

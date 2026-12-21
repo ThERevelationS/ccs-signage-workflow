@@ -10046,6 +10046,33 @@ Deno.serve(async (req) => {
           job_allocations: normalizedAllocations.map((job: any) => allocationForStorage(job)),
         },
       });
+      // A correction that auto-approves stamps approval_request_id on the
+      // entry, so payroll finalization demands a confirmed time_approval audit
+      // for that id — the same invariant the approval sweep satisfies. Writing
+      // it here keeps an interrupted correction retryable: the entry is already
+      // corrected, but the missing evidence surfaces as retry_same_request
+      // instead of silently stranding the pay period.
+      const ensureCorrectionApprovalEvidence = async (record: any, correctionAuditId: string) => {
+        if (!(String(record?.clock_source || '') === 'admin_correction' &&
+            String(record?.approval_status || '') === 'approved' &&
+            String(record?.approval_request_id || '') === requestId)) return true;
+        const existing = await auditEntity.filter({ action: 'time_approval', request_id: requestId });
+        if (!Array.isArray(existing)) throw new Error('Correction approval-evidence lookup did not return a record list.');
+        if (existing.length > 0) return true;
+        const created = await auditEntity.create({
+          action: 'time_approval', outcome: 'confirmed', user_email: target.email,
+          user_name: target.full_name || target.email, actor_email: actorEmail, actor_role: actor.role,
+          authentication_method: authenticationMethodFor(actor, target), server_timestamp: new Date().toISOString(),
+          request_id: requestId, time_entry_id: record.id,
+          reason: `Auto-approved with manager correction: ${reason.slice(0, 200)}`,
+          details: {
+            auto_review: true, correction_request_id: requestId,
+            correction_audit_id: correctionAuditId || null, decision: 'approve',
+            original: record?.last_correction_original || null,
+          },
+        }).catch(() => null);
+        return Boolean(created?.id);
+      };
       const priorCorrectionAudits = await auditEntity.filter({ action: 'admin_correction', request_id: requestId });
       if (!Array.isArray(priorCorrectionAudits)) throw new Error('Administrative correction audit lookup did not return a record list.');
       if (priorCorrectionAudits.length > 1) return Response.json({ success: false, error: 'This administrative correction request has multiple audit records. Admin investigation is required.' }, { status: 409 });
@@ -10110,6 +10137,9 @@ Deno.serve(async (req) => {
           );
           if (!completedGateReleased) {
             return Response.json({ success: false, retry_same_request: true, error: 'The correction is saved, but the shared correction/approval lock still needs recovery. Retry this same correction request.' }, { status: 409 });
+          }
+          if (!await ensureCorrectionApprovalEvidence(entry, intent?.id || '')) {
+            return Response.json({ success: false, retry_same_request: true, error: 'The correction is saved but its approval evidence is still being written. Retry this same correction request.' }, { status: 409 });
           }
           return Response.json({ success: true, entry, audit_id: intent?.id || null, reused: true });
         }
@@ -10337,6 +10367,10 @@ Deno.serve(async (req) => {
         if (!finalized) {
           return Response.json({ success: false, retry_same_request: true, error: 'The correction and audit were saved but employee state finalization was interrupted. Retry this same correction request.' }, { status: 409 });
         }
+      }
+
+      if (!await ensureCorrectionApprovalEvidence(savedEntry, intent.id)) {
+        return Response.json({ success: false, retry_same_request: true, error: 'The correction was saved but its approval evidence is still being written. Retry this same correction request.' }, { status: 409 });
       }
 
       return Response.json({ success: true, entry: savedEntry, audit_id: intent.id });
