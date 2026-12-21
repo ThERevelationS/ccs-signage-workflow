@@ -46,6 +46,8 @@ const uiMocks = {
   '@/components/workflow/NotificationService': { triggerNotification: () => {} },
   '@/components/staff/staffEntities': { staffEntities: new Proxy({}, { get: (_t, name) => ({ __name: name }) }) },
   '@/components/ui/dialog': uiDialogMocks,
+  '@/components/ui/checkbox': { Checkbox: ({ checked, onCheckedChange, id }) =>
+    React.createElement('button', { 'data-checkbox': id || 'checkbox', onClick: () => onCheckedChange?.(!checked) }) },
   'lucide-react': iconModule,
   'date-fns': { format: () => '', parseISO: (v) => new Date(v) },
 };
@@ -102,6 +104,9 @@ async function ptoScenario() {
     '@/components/estimator/loadAllEntityRows': {
       loadAllEntityRows: (args) => { loaderCalls.push(args); const d = deferred(); loaderQueue.push(d); return d.promise; },
     },
+    '@/lib/loadAllEntityRows': {
+      loadAllEntityRows: (args) => { loaderCalls.push(args); const d = deferred(); loaderQueue.push(d); return d.promise; },
+    },
   });
 
   let renderer;
@@ -151,6 +156,9 @@ async function ptoStaleAfterApplyScenario() {
     '@/api/base44Client': { base44: { entities: entitiesProxy } },
     '@/components/staff/staffEntities': { staffEntities: entitiesProxy },
     '@/components/estimator/loadAllEntityRows': {
+      loadAllEntityRows: () => { const d = deferred(); loaderQueue.push(d); return d.promise; },
+    },
+    '@/lib/loadAllEntityRows': {
       loadAllEntityRows: () => { const d = deferred(); loaderQueue.push(d); return d.promise; },
     },
   });
@@ -236,7 +244,15 @@ async function shiftDetailScenario() {
 // ============================================================
 // FaceEnrollmentDialog — capture-to-record binding + stale save
 // ============================================================
-const FACE = [{ d: 1 }, { d: 2 }, { d: 3 }];
+// Realistic 128-dim mutually-orthogonal descriptors — object stubs collapse
+// to distance 0 under the real euclidean math, which the dedupe/grade gates
+// now legitimately block ("same pose repeated"). Orthogonal vectors are
+// mutually distant, so the batch dedupes to 3 and grades well.
+const FACE = [
+  Array.from({ length: 128 }, (_, i) => (i === 0 ? 1 : 0)),
+  Array.from({ length: 128 }, (_, i) => (i === 1 ? 1 : 0)),
+  Array.from({ length: 128 }, (_, i) => (i === 2 ? 1 : 0)),
+];
 
 async function faceIdentityMismatchScenario() {
   const persistCalls = [];
@@ -245,9 +261,11 @@ async function faceIdentityMismatchScenario() {
     '@/api/base44Client': { base44: { entities: new Proxy({}, { get: () => ({}) }) } },
     './FaceRecognition': ({ onEnrollCapture }) =>
       React.createElement('button', { onClick: () => onEnrollCapture?.(FACE) }, 'capture-face'),
-    '@/components/admin/authorizedEmailPersistence': {
-      updateAuthorizedEmailIfUnchanged: (args) => { persistCalls.push(args); return Promise.resolve({ updated: true }); },
+    '@/components/admin/authorizedUserAdminPersistence': {
+      enrollFaceDescriptorsAdmin: (args) => { persistCalls.push(args); return Promise.resolve({ added: 1, total: 1, dropped: 0 }); },
     },
+    '@/components/auth/EmailGate': { getSessionToken: () => 'session-synthetic' },
+    './faceScanRuntime': { descriptorDistance: (a, b) => Math.hypot(...a.map((v, i) => v - b[i])) },
   });
   let renderer;
   await act(async () => {
@@ -256,6 +274,10 @@ async function faceIdentityMismatchScenario() {
     }));
   });
   await act(async () => { buttonByText(renderer, 'capture-face').props.onClick(); await flush(); });
+  await act(async () => {
+    renderer.root.find((node) => node.props?.['data-checkbox'] === 'face-enrollment-consent').props.onClick();
+    await flush();
+  });
   // Employee prop switches after capture — the face belongs to A.
   await act(async () => {
     renderer.update(React.createElement(FaceEnrollmentDialog, {
@@ -278,9 +300,11 @@ async function faceStaleSaveScenario() {
     '@/api/base44Client': { base44: { entities: new Proxy({}, { get: () => ({}) }) } },
     './FaceRecognition': ({ onEnrollCapture }) =>
       React.createElement('button', { onClick: () => onEnrollCapture?.(FACE) }, 'capture-face'),
-    '@/components/admin/authorizedEmailPersistence': {
-      updateAuthorizedEmailIfUnchanged: () => persist.promise,
+    '@/components/admin/authorizedUserAdminPersistence': {
+      enrollFaceDescriptorsAdmin: () => persist.promise,
     },
+    '@/components/auth/EmailGate': { getSessionToken: () => 'session-synthetic' },
+    './faceScanRuntime': { descriptorDistance: (a, b) => Math.hypot(...a.map((v, i) => v - b[i])) },
   });
   let renderer;
   const props = () => ({
@@ -290,12 +314,16 @@ async function faceStaleSaveScenario() {
   });
   await act(async () => { renderer = TestRenderer.create(React.createElement(FaceEnrollmentDialog, props())); });
   await act(async () => { buttonByText(renderer, 'capture-face').props.onClick(); await flush(); });
+  await act(async () => {
+    renderer.root.find((node) => node.props?.['data-checkbox'] === 'face-enrollment-consent').props.onClick();
+    await flush();
+  });
   await act(async () => { buttonByText(renderer, 'Save Face Data').props.onClick(); await flush(); });
   // Dialog closes while the save is in flight.
   await act(async () => { buttonByText(renderer, 'Cancel').props.onClick(); await flush(); });
   assert.equal(closeCalls, 1);
   // Late save acknowledgement must not set saved state or fire callbacks.
-  await act(async () => { persist.resolve({ updated: true }); await flush(); });
+  await act(async () => { persist.resolve({ added: 1, total: 1, dropped: 0 }); await flush(); });
   assert.equal(successCalls, 0, 'stale save ack must not call onSuccess');
   assert.equal(closeCalls, 1, 'stale save ack must not call onClose again');
   assert.ok(!allText(renderer).includes('Face Enrolled Successfully'), 'stale save ack must not set saved state');

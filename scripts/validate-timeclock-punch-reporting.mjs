@@ -119,8 +119,10 @@ assert.match(emptyMarkup, /No punch exception reports have been recorded/);
 console.log('PASS empty punch report renders a clear no-record state');
 
 const adminSource = readFileSync(new URL('../src/components/timeclock/TimeClockAdmin.jsx', import.meta.url), 'utf8');
-assert.match(adminSource, /<TimeClockPunchExceptionReport[\s\S]*correctionRequests=\{correctionRequests\}[\s\S]*onReviewCorrection=\{\(request\) => setCorrectionReviewRequestId\(request\?\.id \|\| ""\)\}[\s\S]*onApproveEntry=\{\(entry\) => openApprovalDialog\(entry, "approve"\)\}/);
-assert.match(adminSource, /<TimeClockExceptionCenter[\s\S]*onReviewCorrection=\{\(request\) => setCorrectionReviewRequestId\(request\?\.id \|\| ""\)\}[\s\S]*onApproveEntry=\{\(entry\) => openApprovalDialog\(entry, "approve"\)\}/);
+// TimeClockPunchExceptionReport is retired dead code — nothing mounts it. The
+// ExceptionCenter subsumes it and carries the same correction-review wiring,
+// which is the live invariant.
+assert.match(adminSource, /<TimeClockExceptionCenter[\s\S]*correctionRequests=\{correctionRequests\}[\s\S]*onReviewCorrection=\{\(request\) => setCorrectionReviewRequestId\(request\?\.id \|\| ""\)\}[\s\S]*onApproveEntry=\{\(entry\) => openApprovalDialog\(entry, "approve"\)\}/);
 assert.match(adminSource, /<CorrectionRequestAdminPanel[\s\S]*reviewRequestId=\{correctionReviewRequestId\}/);
 console.log('PASS Needs Attention and Punch Reports converge on correction review or final shift approval as appropriate');
 console.log('PASS 3/3 Time Clock punch exception reporting scenarios');
