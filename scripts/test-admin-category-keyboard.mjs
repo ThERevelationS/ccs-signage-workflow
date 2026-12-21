@@ -55,6 +55,6 @@ test('Selected categories and all Admin tab levels show a distinct keyboard focu
 
 test('Search result dismissal preserves keyboard focus on the existing input',()=>{
   assert.match(search,/useRef\(null\)/);
-  assert.match(search,/ref=\{searchInputRef\}/);
-  assert.match(search,/searchInputRef\.current\?\.focus\(\)/);
+  assert.match(search,/ref=\{inputRef\}/);
+  assert.match(search,/inputRef\.current\?\.focus\(\)/);
 });

@@ -2,8 +2,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
-const source = await readFile(new URL("../base44/functions/fleetMechanicPortal/entry.ts", import.meta.url), "utf8");
-const committedGuardSource = await readFile(new URL("../base44/shared/fleetMechanicCommittedResponse.ts", import.meta.url), "utf8");
+// Windows materializes backend sources CRLF; whitespace-sensitive boundary
+// anchors must read normalized content.
+const source = (await readFile(new URL("../base44/functions/fleetMechanicPortal/entry.ts", import.meta.url), "utf8")).replace(/\r\n/g, "\n");
+const committedGuardSource = (await readFile(new URL("../base44/shared/fleetMechanicCommittedResponse.ts", import.meta.url), "utf8")).replace(/\r\n/g, "\n");
 const handlerStart = source.indexOf("Deno.serve(async (req) => {");
 assert.ok(handlerStart >= 0, "fleetMechanicPortal request handler must be present");
 

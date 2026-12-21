@@ -43,7 +43,7 @@ test('Search keeps input focus, changes selection visually, and announces curren
 test('Selection resets on query edits, Escape, clear button and activation', () => {
   const resets = ui.match(/setActiveIndex\(-1\)/g) || [];
   assert.ok(resets.length >= 4, `Expected four reset paths, found ${resets.length}`);
-  assert.match(ui, /searchInputRef\.current\?\.focus\(\)/);
+  assert.match(ui, /inputRef\.current\?\.focus\(\)/);
 });
 
 test('Search input explicitly identifies its active option using combobox semantics', () => {

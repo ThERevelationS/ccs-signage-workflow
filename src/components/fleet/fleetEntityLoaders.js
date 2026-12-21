@@ -132,7 +132,10 @@ async function flushBatch() {
 }
 
 function batchedFleetRead(entityName, args) {
-  const key = `${entityName}|${JSON.stringify(args)}`;
+  // The mutation epoch rides in the batch key for the same reason it rides in
+  // the outer dedupe signatures: a read issued after a mutation must never
+  // share a pre-mutation in-flight entry, even inside the 30ms batch window.
+  const key = `${entityName}|${epoch()}|${JSON.stringify(args)}`;
   const existing = pendingBatch.get(key);
   if (existing) return existing.promise;
   let resolveRef, rejectRef;
