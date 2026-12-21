@@ -56,10 +56,10 @@ test('optional provenance field coexists with existing locality and workflow sch
   const officeSchema = schema.properties.offices.items.properties;
   assert.ok(officeSchema.workflow_steps);
   assert.deepEqual(officeSchema.authority_roles.items.enum, [
-    'sign_permit', 'zoning', 'building', 'electrical', 'right_of_way',
+    'sign_permit', 'zoning', 'building', 'electrical', 'electrical_permit', 'electrical_inspection', 'right_of_way',
     'historic_review', 'planning', 'transportation', 'other',
   ]);
-  assert.deepEqual(officeSchema.authority_verification_status.enum, ['needs_verification', 'staff_verified']);
+  assert.deepEqual(officeSchema.authority_verification_status.enum, ['needs_verification', 'staff_verified', 'needs_recheck']);
   assert.equal(officeSchema.authority_verified_at.format, 'date-time');
   assert.ok(officeSchema.authority_verified_by);
   assert.ok(officeSchema.authority_verification_notes);
@@ -103,5 +103,5 @@ test('locality selection and linked office review display provenance without leg
   assert.match(ui, /resolveCatalogOfficeProvenance\(officeCatalog, office\)/);
   assert.match(ui, /Shared office identity: staff verified/);
   assert.match(ui, /Official source: /);
-  assert.match(ui, /Locality authority must be verified separately/);
+  assert.match(ui, /Each office still needs its own check/);
 });

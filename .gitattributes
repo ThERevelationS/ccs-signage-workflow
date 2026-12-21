@@ -11,3 +11,6 @@ docs/official-evidence/campbell-forms-2026-10-04.html -diff -text
 docs/official-evidence/alexandria-zoning-2026-10-04.html -diff -text
 docs/official-evidence/cincinnati-2026-10-05/*.html -diff -text
 docs/official-evidence/cincinnati-2026-10-05/*.pdf -diff -text
+
+# Evidence snapshots are hash-pinned; materialize exact bytes on every platform.
+docs/official-evidence/** -text

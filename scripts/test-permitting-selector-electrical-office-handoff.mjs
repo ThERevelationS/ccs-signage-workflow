@@ -34,7 +34,7 @@ test('unlinked or wrong-state locality cannot borrow office roles by name',()=>{
   assert.equal(result.status,'exact_link_required');
   assert.deepEqual(result.roles.map(r=>r.status),['not_assessed','not_assessed']);
   const html=render(input);
-  assert.ok(html.includes('No exact profile link for this comparison'));
+  assert.ok(html.includes('No profile link to compare — check the town link first'));
   assert.ok(!html.includes('Office a'));
  }
 });
@@ -52,7 +52,7 @@ test('malformed locality, profile and link IDs cannot borrow historical electric
   const html=renderToStaticMarkup(React.createElement(Component,{profile:p,locality:l}));
   assert.ok(html.includes('preserve malformed saved values'));
   assert.ok(!html.includes('Office issuer'));
-  assert.ok(html.includes('Open recorded source link'));
+  assert.ok(html.includes('Open the saved link'));
   assert.equal(JSON.stringify([p,l]),before);
  }
 });
@@ -70,10 +70,10 @@ test('exact linked issuer and inspector are separate review items with preserved
  assert.equal(result.status,'exact_link_read');
  assert.deepEqual(result.roles.map(r=>r.status),['staff_review_reference','needs_staff_review']);
  const html=render(l);
- for(const s of ['Next: reconcile the saved electrical office roles','Electrical permit issuer','Electrical inspection provider',
-   'Office issuer','Office inspector','canonical-issuer','canonical-inspector','notes recorded',
-   'historical tracker flag','fresh official authority and site applicability are still unverified',
-   'Use the existing locality office editor for staff review','Open configured office website (reference only)']){
+ for(const s of ['Next: sort out the saved electrical offices','Electrical permit issuer','Electrical inspection provider',
+   'Office issuer','Office inspector','canonical-issuer','canonical-inspector','notes saved',
+   'checked before (old mark)','still official and covers this address is unverified',
+   'Use the office editor for the staff check','Open the saved office site (reference only)']){
    assert.ok(html.includes(s),s);
  }
  assert.ok(html.includes('href="https://gov.example/offices/issuer"'));
@@ -85,7 +85,7 @@ test('legacy broad electrical role is not issuer or inspector',()=>{
  assert.equal(result.legacy_broad_role_present,true);
  assert.deepEqual(result.roles.map(r=>r.status),['not_recorded','not_recorded']);
  const html=render(locality([office('broad',['electrical'],'staff_verified')]));
- assert.ok(html.includes('does not establish a permit issuer or inspection provider'));
+ assert.ok(html.includes('settle who issues the permit or inspects'));
 });
 test('absent and duplicate office IDs, plus multi-office service areas fail closed',()=>{
  const missing=summarize(profile(),locality([office('',['electrical_permit'],'staff_verified')]));
@@ -97,7 +97,7 @@ test('absent and duplicate office IDs, plus multi-office service areas fail clos
  assert.equal(multiple.roles[1].status,'multiple_saved_offices');
  assert.equal(multiple.roles[1].offices.length,2);
  assert.ok(render(locality([office('one',['electrical_inspection']),office('two',['electrical_inspection'])]))
-   .includes('no single office was chosen'));
+   .includes('none was picked'));
 });
 test('canonical identity gaps stay separate from preserved historical review flags',()=>{
  for(const canonical of [undefined,'','   ',' canonical-issuer ']){
@@ -107,8 +107,8 @@ test('canonical identity gaps stay separate from preserved historical review fla
   assert.equal(result.roles[0].offices[0].recorded_review,'staff_reviewed');
   assert.equal(result.roles[0].offices[0].canonical_identity_unique,false);
   assert.equal(result.roles[1].status,'not_recorded');
-  assert.ok(render(l).includes('Reconcile exact identity before relying on the historical review flag'));
-  assert.ok(render(l).includes('staff reviewed (historical tracker flag)'));
+  assert.ok(render(l).includes('sort out which office it really is first'));
+  assert.ok(render(l).includes('checked before (old mark)'));
   assert.equal(JSON.stringify(l),before);
  }
 });
@@ -118,7 +118,7 @@ test('duplicate canonical copies for one role are exposed without merging them',
  const result=summarize(profile(),l);
  assert.equal(result.roles[1].status,'multiple_saved_offices');
  assert.deepEqual(result.roles[1].offices.map(o=>o.canonical_identity_unique),[false,false]);
- assert.ok(render(l).includes('multiple saved copies for this role'));
+ assert.ok(render(l).includes('More than one saved office claims this job'));
 });
 test('same canonical office can retain distinct issuer and inspector evidence',()=>{
  const l=locality([office('one',['electrical_permit'],'staff_verified',{government_office_id:'shared'}),
@@ -126,7 +126,7 @@ test('same canonical office can retain distinct issuer and inspector evidence',(
  const result=summarize(profile(),l);
  assert.deepEqual(result.roles.map(r=>r.status),['staff_review_reference','staff_review_reference']);
  assert.ok(result.roles.every(r=>r.offices[0].canonical_identity_unique));
- assert.ok(!render(l).includes('multiple saved copies for this role'));
+ assert.ok(!render(l).includes('More than one saved office claims this job'));
 });
 test('malformed saved office ID is never silently repaired by trimming',()=>{
  const l=locality([office(' issuer ',['electrical_permit'],'staff_verified')]);
@@ -137,8 +137,8 @@ test('malicious or credential URL cannot be an office link, but the original sou
   const l=locality([office('issuer',['electrical_permit'],'staff_verified',{contact_website:url})]);
   assert.equal(summarize(profile(),l).roles[0].offices[0].website,'');
   const html=render(l);
-  assert.ok(!html.includes('Open configured office website'));
-  assert.ok(html.includes('Open recorded source link'));
+  assert.ok(!html.includes('Open the saved office site'));
+  assert.ok(html.includes('Open the saved link'));
  }
 });
 test('thousands of offices are retained as ambiguous evidence; inputs stay unchanged and no requests are made',()=>{
