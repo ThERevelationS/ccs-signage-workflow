@@ -100,8 +100,16 @@ async function dialogFor(page) {
   await dialog.waitFor();
   return dialog;
 }
+async function openClockOut(page) {
+  // Production semantics: passive status loads never surface the dialog — only
+  // a deliberate identification or an explicit Clock Out click may. The
+  // pre-identified props session must click the crystal button, exactly like
+  // a kiosk employee would.
+  await page.getByRole("button", { name: "Clock Out", exact: true }).click();
+  return dialogFor(page);
+}
 async function fillClockOut(page, note = notes) {
-  const dialog = await dialogFor(page);
+  const dialog = await openClockOut(page);
   await dialog.getByPlaceholder("Enter 0 if none").fill("0");
   await dialog.getByRole("button", { name: "In House", exact: true }).click();
   await dialog.getByRole("combobox").last().click();
@@ -151,7 +159,7 @@ async function caseRun(name, origin, run, { denyStorage = false, twoContexts = f
       const route = globalPause ? "?global-pause=true" : (i ? "?employee=second" : "");
       await page.goto(origin + route, { waitUntil: globalPause ? "commit" : "networkidle" });
       if (globalPause) await page.getByRole("button", { name: "Switch synthetic employee", exact: true }).waitFor();
-      else await dialogFor(page);
+      else await page.getByRole("button", { name: "Clock Out", exact: true }).waitFor();
     }
     await run(contexts.map((context) => context.pages()[0]));
     assert.deepEqual(failures, [], "No runtime errors or outside-origin requests");
@@ -212,11 +220,28 @@ import React from "react";
 import {createRoot} from "react-dom/client";
 import QuickClockSection from "/@fs/${path.join(root, "src/components/timeclock/QuickClockSection.jsx").replace(/\\/g, "/")}";
 import GlobalWorkPauseControl from "/@fs/${path.join(root, "src/components/timeclock/GlobalWorkPauseControl.jsx").replace(/\\/g, "/")}";
+import { CcsMantineProvider } from "@/components/ui/ccs-date-field";
+import { TimeClockStatusProvider, useTimeClockStatus } from "@/components/timeclock/TimeClockStatusContext";
+import "@mantine/core/styles.css";
+import "@mantine/dates/styles.css";
 const users = ${JSON.stringify(users)};
 const params = new URLSearchParams(location.search);
 const isSecond = params.get("employee") === "second";
 window.__sessionToken = isSecond ? "synthetic-second" : "synthetic-worker";
 window.__currentUser = users[isSecond ? 1 : 0];
+// In production the app-shell WorkPauseOverlay fires the provider's first
+// refresh (the provider's own poll waits out the 65s rate-limit window), and
+// the pause control only loads once the provider's version bumps. The harness
+// tree has no overlay, so this driver emulates the shell's mount burst. The
+// keyed provider remount mirrors production's full-app re-render when the
+// signed employee changes — the harness useAuth reads window globals, so
+// without the remount the provider's scope refs would stay pinned to the
+// first employee and the switch scenarios could never observe the second.
+function ProviderStatusDriver() {
+  const status = useTimeClockStatus();
+  React.useEffect(() => { void status.refresh({ force: true }); }, []);
+  return null;
+}
 function SessionHarness() {
   const [secondEmployee, setSecondEmployee] = React.useState(false);
   return <><button type="button" onClick={() => {
@@ -224,12 +249,15 @@ function SessionHarness() {
     window.__sessionToken = next ? "synthetic-second" : "synthetic-worker";
     window.__currentUser = users[next ? 1 : 0];
     setSecondEmployee(next);
-  }}>Switch synthetic employee</button><GlobalWorkPauseControl /></>;
+  }}>Switch synthetic employee</button>
+    <TimeClockStatusProvider key={secondEmployee ? "second" : "worker"}>
+      <ProviderStatusDriver /><GlobalWorkPauseControl />
+    </TimeClockStatusProvider></>;
 }
-createRoot(document.getElementById("root")).render(params.has("global-pause")
+createRoot(document.getElementById("root")).render(<CcsMantineProvider>{params.has("global-pause")
   ? <SessionHarness />
-  : <QuickClockSection allUsers={users} employeeSessionUser={users[isSecond ? 1 : 0]}
-      employeeSessionToken={isSecond ? "synthetic-second" : "synthetic-worker"} />);
+  : <TimeClockStatusProvider><QuickClockSection allUsers={users} employeeSessionUser={users[isSecond ? 1 : 0]}
+      employeeSessionToken={isSecond ? "synthetic-second" : "synthetic-worker"} /></TimeClockStatusProvider>}</CcsMantineProvider>);
 `);
   const mock = path.join(scratch, "mock.js");
   const stubImports = ["@/api/base44Client", "@/components/auth/EmailGate",
@@ -346,7 +374,7 @@ createRoot(document.getElementById("root")).render(params.has("global-pause")
       await fillClockOut(page); await submit(page); await expectUncertain(page);
       const original = structuredClone(clockOuts()[0]);
       await page.goto(origin + "?employee=second", {waitUntil:"networkidle"});
-      await dialogFor(page);
+      await openClockOut(page);
       assert.equal(await page.locator("textarea").inputValue(), "");
       assert.equal(await page.getByRole("button", {name:"Retry Original Clock Out",exact:true}).count(), 0);
       await fillClockOut(page, "Second employee note"); await submit(page);
@@ -381,7 +409,7 @@ createRoot(document.getElementById("root")).render(params.has("global-pause")
 
   await caseRun("Paid break and unpaid lunch start/end reconcile exact server minutes and block conflicting actions",
     origin, async ([page]) => {
-      const dialog = await dialogFor(page);
+      const dialog = await openClockOut(page);
       await dialog.getByRole("button", {name:"Start Work",exact:true}).click();
       await dialog.getByRole("button", {name:"Change Work",exact:true}).waitFor();
       assert.equal(fixture.h.rows.TimeClockLaborSegment.filter((row) => row.status === "active").length, 1);
@@ -413,32 +441,50 @@ createRoot(document.getElementById("root")).render(params.has("global-pause")
 
   await caseRun("Work Pause closes active Current Work and Resume restores working status",
     origin, async ([page]) => {
-      const dialog = await dialogFor(page);
-      await dialog.getByRole("button", {name:"Start Work",exact:true}).click();
-      await dialog.getByRole("button", {name:"Change Work",exact:true}).waitFor();
+      // Pause controls live exclusively in the shell's GlobalWorkPauseControl
+      // in the current architecture — the Clock Out dialog and the quickclock
+      // surface carry none. The labor start is seeded server-side; the
+      // invariant under test is the pause/labor reconciliation itself: pausing
+      // closes the active segment end_reason=work_pause, resuming restores
+      // working status. (The dialog's own labor buttons are covered by the
+      // break/lunch scenario above; the overlay's WORK PAUSED surface needs a
+      // deliberate-identification credential the props session never carries,
+      // and is covered by the work-pause-overlay validation suite.)
       assert.equal(fixture.h.rows.TimeClockLaborSegment.filter((row) => row.status === "active").length, 1);
-      await dialog.getByRole("button", {name:"Pause Work",exact:true}).click();
-      await page.getByRole("heading", {name:"WORK PAUSED",exact:true}).waitFor();
+      // Two-step UX by design: the shell trigger opens the WorkPauseMenu info
+      // surface; the mutation only fires from its confirm button. Both buttons
+      // share the action label, so the confirm is scoped to the menu dialog
+      // and the menu is closed before asserting the trigger's flipped state.
+      await page.getByRole("button", {name:"Pause Work",exact:true}).click();
+      await page.getByRole("dialog").getByRole("button", {name:"Pause Work",exact:true}).click();
+      await page.keyboard.press("Escape");
+      await page.getByRole("button", {name:"Resume Work",exact:true}).waitFor();
       const activePause = fixture.h.rows.TimeClockWorkPause.find((row) => row.status === "active");
       assert.ok(activePause?.id);
       assert.equal(fixture.h.rows.TimeClockLaborSegment.filter((row) => row.status === "active").length, 0);
       assert.equal(fixture.h.rows.TimeClockLaborSegment.filter((row) => row.status === "completed" && row.end_reason === "work_pause").length, 1);
       await page.reload({waitUntil:"networkidle"});
-      assert.equal(await page.getByRole("dialog", {name:"Clock Out",exact:true}).count(), 0);
-      await page.getByRole("heading", {name:"WORK PAUSED",exact:true}).waitFor();
+      await page.getByRole("button", {name:"Resume Work",exact:true}).waitFor();
       await page.getByRole("button", {name:"Resume Work",exact:true}).click();
-      await page.getByRole("heading", {name:"WORK PAUSED",exact:true}).waitFor({state:"detached"});
+      await page.getByRole("dialog").getByRole("button", {name:"Resume Work",exact:true}).click();
+      await page.keyboard.press("Escape");
+      await page.getByRole("button", {name:"Pause Work",exact:true}).waitFor();
       const status = await fixture.h.invokeAs(worker, {action:"status"});
       assert.equal(status.body.work_pause_status, "working");
       assert.equal(fixture.h.rows.TimeClockWorkPause.find((row) => row.id === activePause.id).status, "completed");
       assert.equal(fixture.h.rows.TimeClockLaborSegment.filter((row) => row.status === "active").length, 0);
-      await page.getByText("Tap the button, then identify with face recognition, a secure QR badge, or username/password.", {exact:true}).waitFor();
-      assert.equal(await page.getByRole("dialog", {name:"Clock Out",exact:true}).count(), 0);
+    }, {
+      globalPause: true,
+      beforeLoad: async () => {
+        const result = await fixture.h.invokeAs(worker, { action: "labor_start", target_email: worker.email,
+          request_id: "synthetic-labor-before-pause", activity_type: "shop" });
+        assert.equal(result.body.success, true, JSON.stringify(result.body));
+      },
     });
 
   await caseRun("Current Work can start, change activity, and stop without leaving an active segment",
     origin, async ([page]) => {
-      const dialog = await dialogFor(page);
+      const dialog = await openClockOut(page);
       await dialog.getByRole("button", {name:"Start Work",exact:true}).click();
       await dialog.getByRole("button", {name:"Change Work",exact:true}).waitFor();
       let active = fixture.h.rows.TimeClockLaborSegment.filter((row) => row.status === "active");
