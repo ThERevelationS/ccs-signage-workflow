@@ -1,0 +1,305 @@
+{
+ "at": "2026-12-21T17:59:47.446Z",
+ "out": {
+  "foundation": {
+   "visible": true,
+   "tryNo": 1,
+   "rowCount": 10,
+   "total": 13.75,
+   "partSum": 13.75,
+   "reconciles": true,
+   "totalLabel": "Builder cost + added parts",
+   "hasAiButton": true,
+   "rows": [
+    {
+     "label": "Footing line items",
+     "amount": "$0.00"
+    },
+    {
+     "label": "Delivered concrete",
+     "amount": "$0.00"
+    },
+    {
+     "label": "Walls",
+     "amount": "$0.00"
+    },
+    {
+     "label": "Wall caps",
+     "amount": "$0.00"
+    },
+    {
+     "label": "Poles and pole-mounted signs",
+     "amount": "$0.00"
+    },
+    {
+     "label": "Equipment",
+     "amount": "$0.00"
+    },
+    {
+     "label": "Signage cabinets",
+     "amount": "$0.00"
+    },
+    {
+     "label": "Landscaping",
+     "amount": "$0.00"
+    },
+    {
+     "label": "Added parts",
+     "amount": "$13.75"
+    },
+    {
+     "label": "Builder cost + added parts",
+     "amount": "$13.75"
+    }
+   ]
+  },
+  "cnc": {
+   "visible": true,
+   "tryNo": 2,
+   "rowCount": 4,
+   "total": 66.6,
+   "partSum": 66.6,
+   "reconciles": true,
+   "totalLabel": "Builder cost + added parts",
+   "hasAiButton": true,
+   "rows": [
+    {
+     "label": "Machine",
+     "amount": "$10.80"
+    },
+    {
+     "label": "Labor",
+     "amount": "$22.50"
+    },
+    {
+     "label": "Added parts",
+     "amount": "$33.30"
+    },
+    {
+     "label": "Builder cost + added parts",
+     "amount": "$66.60"
+    }
+   ]
+  },
+  "metal": {
+   "visible": true,
+   "tryNo": 1,
+   "rowCount": 7,
+   "total": 395.06,
+   "partSum": 395.06,
+   "reconciles": true,
+   "totalLabel": "Builder cost + added parts",
+   "hasAiButton": true,
+   "rows": [
+    {
+     "label": "Materials",
+     "amount": "$43.78"
+    },
+    {
+     "label": "Supplies",
+     "amount": "$5.00"
+    },
+    {
+     "label": "Fabrication labor",
+     "amount": "$97.50"
+    },
+    {
+     "label": "Welding labor",
+     "amount": "$37.50"
+    },
+    {
+     "label": "Finishing labor",
+     "amount": "$13.75"
+    },
+    {
+     "label": "Added parts",
+     "amount": "$197.53"
+    },
+    {
+     "label": "Builder cost + added parts",
+     "amount": "$395.06"
+    }
+   ]
+  },
+  "maintenance": {
+   "visible": true,
+   "tryNo": 1,
+   "rowCount": 9,
+   "total": 86.67,
+   "partSum": 86.66,
+   "reconciles": true,
+   "totalLabel": "Builder cost + added parts",
+   "hasAiButton": true,
+   "rows": [
+    {
+     "label": "Service labor",
+     "amount": "$43.33"
+    },
+    {
+     "label": "Materials",
+     "amount": "$0.00"
+    },
+    {
+     "label": "Supplies",
+     "amount": "$0.00"
+    },
+    {
+     "label": "Equipment",
+     "amount": "$0.00"
+    },
+    {
+     "label": "Personnel",
+     "amount": "$0.00"
+    },
+    {
+     "label": "Travel",
+     "amount": "$0.00"
+    },
+    {
+     "label": "Builder markup",
+     "amount": "$0.00"
+    },
+    {
+     "label": "Added parts",
+     "amount": "$43.33"
+    },
+    {
+     "label": "Builder cost + added parts",
+     "amount": "$86.67"
+    }
+   ]
+  },
+  "vinyl": {
+   "visible": true,
+   "tryNo": 2,
+   "rowCount": 10,
+   "total": 42.13,
+   "partSum": 42.14,
+   "reconciles": true,
+   "totalLabel": "Builder cost + added parts",
+   "hasAiButton": true,
+   "rows": [
+    {
+     "label": "Workflow materials",
+     "amount": "$1.97"
+    },
+    {
+     "label": "Machine time",
+     "amount": "$8.00"
+    },
+    {
+     "label": "Workflow labor",
+     "amount": "$11.00"
+    },
+    {
+     "label": "Installation equipment",
+     "amount": "$0.00"
+    },
+    {
+     "label": "Installation personnel",
+     "amount": "$0.00"
+    },
+    {
+     "label": "Travel",
+     "amount": "$0.00"
+    },
+    {
+     "label": "Supplies",
+     "amount": "$0.10"
+    },
+    {
+     "label": "Builder markup",
+     "amount": "$0.00"
+    },
+    {
+     "label": "Added parts",
+     "amount": "$21.07"
+    },
+    {
+     "label": "Builder cost + added parts",
+     "amount": "$42.13"
+    }
+   ]
+  },
+  "channel_letters": {
+   "visible": true,
+   "tryNo": 2,
+   "rowCount": 10,
+   "total": 2521.32,
+   "partSum": 2521.32,
+   "reconciles": true,
+   "totalLabel": "Builder cost + added parts",
+   "hasAiButton": true,
+   "rows": [
+    {
+     "label": "Letters",
+     "amount": "$1,083.60"
+    },
+    {
+     "label": "Flat-rate install labor",
+     "amount": "$67.50"
+    },
+    {
+     "label": "Install materials",
+     "amount": "$85.00"
+    },
+    {
+     "label": "Install supplies",
+     "amount": "$8.50"
+    },
+    {
+     "label": "Install equipment",
+     "amount": "$16.06"
+    },
+    {
+     "label": "Install crew",
+     "amount": "$0.00"
+    },
+    {
+     "label": "Travel",
+     "amount": "$0.00"
+    },
+    {
+     "label": "Builder markup",
+     "amount": "$0.00"
+    },
+    {
+     "label": "Added parts",
+     "amount": "$1,260.66"
+    },
+    {
+     "label": "Builder cost + added parts",
+     "amount": "$2,521.32"
+    }
+   ]
+  },
+  "custom_items": {
+   "visible": true,
+   "tryNo": 1,
+   "rowCount": 4,
+   "total": 31.12,
+   "partSum": 31.12,
+   "reconciles": true,
+   "totalLabel": "Builder cost + added parts",
+   "hasAiButton": true,
+   "rows": [
+    {
+     "label": "ZZ synthetic bracket kit",
+     "amount": "$12.50"
+    },
+    {
+     "label": "ZZ synthetic fastener pack",
+     "amount": "$3.06"
+    },
+    {
+     "label": "Added parts",
+     "amount": "$15.56"
+    },
+    {
+     "label": "Builder cost + added parts",
+     "amount": "$31.12"
+    }
+   ]
+  }
+ }
+}

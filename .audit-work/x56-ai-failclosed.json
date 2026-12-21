@@ -1,0 +1,9 @@
+{
+ "at": "2026-12-21T18:00:49.426Z",
+ "state": {
+  "hasError": true,
+  "errorSnippet": "ayed amounts are rounded.Explain with AICould not explain this cost: You have reached the limit of integrations for this month. Please upgrade your plan",
+  "stillShowsBreakdown": true,
+  "spinnerGone": true
+ }
+}
