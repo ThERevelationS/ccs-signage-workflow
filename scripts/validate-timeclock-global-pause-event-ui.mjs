@@ -34,22 +34,49 @@ vm.runInNewContext(compiled, {
       assert.equal(name, 'timeClockAction');
       calls.push({ payload, resolve, reject });
     }) } } },
+    // Pause/resume mutations route through the shared read-cache invoke shim —
+    // keep the same positional call capture and response-envelope unwrapping.
+    '@/components/timeclock/timeClockReadCache': {
+      invokeTimeClockAction: ({ action, sessionToken, payload = {} } = {}) =>
+        new Promise((resolve, reject) => {
+          calls.push({ payload: { action, session_token: sessionToken, ...payload }, resolve, reject });
+        }).then((r) => r?.data || r),
+    },
     '@/components/auth/EmailGate': { useAuth: () => authSession },
     '@/components/timeclock/WorkPauseMenu': ({ onToggle, onClose }) =>
       React.createElement('wpm-toggle', { onClick: () => { const r = onToggle(); if (onClose) onClose(); return r; } }),
-    '@/components/timeclock/TimeClockStatusContext': { useTimeClockStatus: () => React.useMemo(() => ({
-      version: 0,
-      refresh: (() => {
+    // Provider architecture drift: the control no longer self-loads on mount —
+    // the provider owns the mount burst and bumps `version`; the control's
+    // follow-up loadStatus dedupes against the provider's 5s cache. Emulate
+    // both: a mount burst that bumps version, plus result dedupe so the
+    // follow-up consumes no extra positional call slot (choreography preserved).
+    '@/components/timeclock/TimeClockStatusContext': { useTimeClockStatus: () => {
+      const [version, setVersion] = React.useState(0);
+      const refresh = React.useMemo(() => {
         let inFlight = null;
+        let inFlightScope = '';
+        let lastResult = null;
+        let lastScope = '';
+        let lastAt = 0;
+        const scopeOf = () => `${String(authSession.currentUser?.email || '').trim().toLowerCase()}|${authSession.sessionToken}`;
         return ({ force } = {}) => {
-          if (!force && inFlight) return inFlight;
+          const scope = scopeOf();
+          if (!force) {
+            if (inFlight && inFlightScope === scope) return inFlight;
+            if (lastResult && lastScope === scope && Date.now() - lastAt < 5000) return Promise.resolve(lastResult);
+          }
+          inFlightScope = scope;
           inFlight = new Promise((resolve, reject) => {
             calls.push({ payload: { action: 'status', session_token: authSession.sessionToken, target_email: String(authSession.currentUser?.email || '').trim().toLowerCase() }, resolve, reject });
-          }).then((r) => r?.data || r).finally(() => { inFlight = null; });
+          }).then((r) => r?.data || r).then((d) => { lastResult = d; lastScope = scope; lastAt = Date.now(); return d; }).finally(() => { inFlight = null; });
           return inFlight;
         };
-      })(),
-    }), []) },
+      }, []);
+      React.useEffect(() => {
+        refresh({ force: true }).finally(() => setVersion((v) => v + 1));
+      }, [refresh]);
+      return React.useMemo(() => ({ version, refresh }), [version, refresh]);
+    } },
     'lucide-react': { Loader2: icon, Pause: icon, Play: icon },
   })[id] || require(id),
   console, Promise, Date, Math, Object, Number, String, Map, Set,

@@ -21,10 +21,15 @@ function loadRuntime({ firstPass = null, secondPass = null, passes = null } = {}
       calls.push(opts?.opts?.inputSize ?? opts?.inputSize);
       const value = passes ? passes[calls.length - 1] ?? null
         : calls.length === 1 ? firstPass : secondPass;
-      return {
-        withFaceLandmarks() { return this; },
+      // face-api tasks are thenable AND chainable: the runtime sometimes
+      // awaits the landmarks-only task directly (descriptor deferred until
+      // liveness proves), so the chain object itself must resolve the frame.
+      const chain = {
+        withFaceLandmarks() { return chain; },
         withFaceDescriptor() { return Promise.resolve(value); },
+        then(resolve, reject) { return Promise.resolve(value).then(resolve, reject); },
       };
+      return chain;
     },
     euclideanDistance: (a, b) => Math.hypot(...a.map((v, i) => v - b[i])),
     nets: {},
@@ -38,8 +43,11 @@ function loadRuntime({ firstPass = null, secondPass = null, passes = null } = {}
   vm.runInContext(
     runtimeSource
       .replace(/^import \* as faceapi.*$/m, "")
+      // face-api is now lazy-loaded behind a dynamic import — the vm has no
+      // module loader, so resolve it to the harness stub instead.
+      .replace(/import\('face-api\.js'\)/g, "Promise.resolve(faceapi)")
       .replace(/^export /gm, "")
-      + "\nthis.__x = { FACE_QUALITY, FACE_SCAN, createMatchVoter, createFaceMatcher, createFaceScanSession, detectDetailedFace, descriptorDistance, estimateFaceBrightness, passesFaceQualityGate };",
+      + "\nthis.__x = { FACE_QUALITY, FACE_SCAN, createMatchVoter, createFaceScanSession, detectDetailedFace, descriptorDistance, estimateFaceBrightness, passesFaceQualityGate };",
     ctx,
   );
   // Runs every scheduled tick to completion; returns how many detector calls
@@ -172,8 +180,19 @@ await test("shared scan session serializes detections and feeds the voter only o
 });
 
 await test("shared scan session confirms through the voter and reports verified winners", async () => {
-  const face = { ...det(0.8, 120), descriptor: [1, 2, 3] };
-  const { x, flush } = loadRuntime({ passes: [face, face, face, face] });
+  // Liveness hardening: recognition is held until the probe proves a live
+  // face (blink, nose drift, or the 4.5s escape hatch). Model drift honestly —
+  // nose x-position shifts across frames beyond LIVENESS.noseDriftRatio of the
+  // box width — then the voter choreography resumes exactly as before.
+  const liveFace = (noseX) => ({
+    detection: { score: 0.8, box: { x: 100, width: 120, height: 120 } },
+    descriptor: [1, 2, 3],
+    landmarks: { positions: Array.from({ length: 68 }, (_, i) => ({ x: i === 30 ? noseX : 0, y: 0 })) },
+  });
+  // rel drift: frame1 (150-100)/120=0.417 baseline; frame2 (170-100)/120=0.583
+  // → |0.583-0.417| = 0.167 > 0.12 noseDriftRatio → frame 2 proves liveness.
+  const passes = [liveFace(150), liveFace(170), liveFace(170), liveFace(170)];
+  const { x, flush } = loadRuntime({ passes });
   const video = { readyState: 4, videoWidth: 1280 };
   const user = { id: "u1", full_name: "Ada" };
   const frames = [];
@@ -183,8 +202,9 @@ await test("shared scan session confirms through the voter and reports verified 
     onFrame: (f) => frames.push(f.status),
   });
   session.start();
-  await flush(); await flush(); await flush();
-  assert.deepEqual(frames, ["verifying", "verifying", "recognized"], "3-of-5 same-identity frames confirm");
+  await flush(); await flush(); await flush(); await flush();
+  assert.deepEqual(frames, ["liveness", "verifying", "verifying", "recognized"],
+    "liveness proves on the drifted frame, then 3-of-5 same-identity frames confirm");
   session.stop();
 });
 
@@ -206,15 +226,19 @@ await test("shared scan session reports low-quality and dim frames as misses", a
 await test("runtime owns the voter defaults and the dim-light match gate", () => {
   assert.match(runtimeSource, /required: FACE_SCAN\.requiredVotes, window: FACE_SCAN\.voteWindow/);
   assert.match(runtimeSource, /voter\(null\)/, "real misses must enter the window");
-  assert.match(runtimeSource, /const matched = dim \? null : matchFace/, "dim frames never reach the matcher");
-  assert.match(runtimeSource, /FACE_SCAN = \{ intervalMs: 120, requiredVotes: 3, voteWindow: 5 \}/);
+  assert.match(runtimeSource, /const matched = !live \|\| dim \|\| !hasDescriptor \? null : matchFace/, "dim, unproved-live, and descriptorless frames never reach the matcher");
+  assert.match(runtimeSource, /FACE_SCAN = \{ intervalMs: 120, requiredVotes: 3, voteWindow: 6, captureFrames: 3 \}/);
 });
 
 await test("component requests higher-resolution video and delegates to the shared session", () => {
   assert.match(componentSource, /width: \{ ideal: 1280 \}, height: \{ ideal: 720 \}/);
   assert.match(componentSource, /createFaceScanSession\(\{/);
-  assert.match(componentSource, /matchFace: \(descriptor\) => matchFaceRef\.current\(descriptor\)/);
-  assert.match(componentSource, /onRecognized\?\.\(winner/, "only the voter's confirmed winner triggers recognition");
+  // Capture mode (server-side matching): the session is created with no
+  // client-side matchFace — templates never reach the browser — and recognition
+  // fires only after the backend verify accepts the probe batch.
+  assert.doesNotMatch(componentSource, /matchFace:/, "capture mode must not keep a client-side matcher");
+  assert.match(componentSource, /onVerifyRef\.current\?\.\(descriptors\)/, "the probe batch ships to the backend verifier");
+  assert.match(componentSource, /onRecognizedRef\.current\?\.\(user, descriptors\[0\]\)/, "recognition fires only after server verification");
   assert.doesNotMatch(componentSource, /box\.width < 80/, "fixed 80px floor must be gone");
   assert.doesNotMatch(componentSource, /setInterval\(async/, "the old fixed-cadence interval is gone");
 });
@@ -238,7 +262,7 @@ await test("admin and kiosk scans share the runtime session and descriptor pipel
   assert.doesNotMatch(qc, /detectDetailedFace\(|createMatchVoter\(|estimateFaceBrightness\(|passesFaceQualityGate\(/,
     "the kiosk must not keep its own copy of the detection pipeline");
   const admin = readFileSync("src/pages/AdminSettings.jsx", "utf8");
-  assert.match(admin, /issueAdminSettingsAccess", \{ session_token: sessionToken, face_descriptor: descriptor \}/,
+  assert.match(admin, /issueAdminSettingsAccess", \{ session_token: sessionToken, face_descriptors: descriptors \}/,
     "face-only capability requests are gone - session + face, same as the kiosk");
 });
 
