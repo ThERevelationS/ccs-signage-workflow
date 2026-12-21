@@ -39,7 +39,9 @@ const Button = ({ children, ...props }) => React.createElement('button', {
 }, children);
 const Input = (props) => React.createElement('input', { value: props.value, onChange: props.onChange });
 const pop = (name) => function MockedComponent(props) {
-  return React.createElement('section', { 'data-dialog': name, 'data-entry-id': props.timeEntry?.id || '' });
+  // Forward the wiring props (onClockOut etc.) so finders can discriminate
+  // the mock from lookalike carriers such as CrystalShiftButton.
+  return React.createElement('section', { ...props, 'data-dialog': name, 'data-entry-id': props.timeEntry?.id || '' });
 };
 const module = { exports: {} };
 vm.runInNewContext(compiled, {
@@ -47,28 +49,58 @@ vm.runInNewContext(compiled, {
   require: (id) => ({
     '@/api/base44Client': { base44: { functions: {
       invoke: (functionName, payload) => new Promise((resolve, reject) => {
-        assert.equal(functionName, 'timeClockAction');
-        calls.push({ payload, resolve, reject });
+        // Production calls timeClockActionV2 for clock operations and
+        // verifyLogin for credential identification — anything else trips.
+        assert.ok(['timeClockActionV2', 'verifyLogin'].includes(functionName), 'Unexpected function: ' + functionName);
+        // Device heartbeat registration and the face-enrollment probe are
+        // fire-and-forget mount/token side effects unrelated to the status and
+        // clock-action fencing under test — succeed them quietly so the
+        // positional call choreography below records only material requests.
+        if (payload?.action === 'register_device' || (payload?.action === 'identify_face' && payload?.probe)) {
+          resolve({ data: { success: true, enrolled_count: 0 } });
+          return;
+        }
+        calls.push({ payload, resolve, reject, functionName });
       }),
     } } },
     '@/components/auth/EmailGate': { useAuth: () => ({ sessionToken: '', currentUser: null }) },
     '@/components/ui/button': { Button },
     '@/components/ui/input': { Input },
     'lucide-react': Object.fromEntries(
-      ['Camera','Clock','Clock3','Loader2','Play','QrCode','Square','User','X'].map((name) => [name, icon])),
+      ['CalendarX2','Camera','Clock','Clock3','Loader2','LogOut','MessageSquare','Play','QrCode','Square','User','X'].map((name) => [name, icon])),
+    '@/components/fleet/fleetInvoke': { isFleetCoolingDown: () => false },
+    '@/components/announcements/AnnouncementContext': { playSoundEffect: () => {} },
     '@/components/timeclock/ClockOutDialog': pop('clock_out'),
     '@/components/timeclock/MissedPunchResolutionDialog': pop('missed_punch'),
     '@/components/timeclock/LateClockInReviewDialog': pop('late_clock_in'),
     '@/components/timeclock/MissedClockInDialog': pop('missed_clock_in'),
+    '@/components/timeclock/MissedShiftDialog': pop('missed_shift'),
+    '@/components/timeclock/AdminNoteDialog': pop('admin_note'),
+    '@/components/timeclock/WorkDayGroupDialog': pop('work_day_group'),
     '@/components/timeclock/WorkPauseOverlay': pop('work_pause'),
+    // The shift-action button IS the Clock Out trigger in the clocked-in
+    // summary — a plain button preserving the label and click wiring.
+    '@/components/timeclock/CrystalShiftButton': (props) =>
+      React.createElement('button', {
+        onClick: props.single === 'out' ? props.onClockOut : props.onClockIn,
+        disabled: props.disabled,
+      }, props.single === 'out' ? 'Clock Out' : 'Clock In'),
     '@/components/timeclock/faceScanRuntime': {
-      createFaceMatcher: () => () => null,
-      detectDetailedFace: async () => null,
+      createFaceScanSession: () => ({ stop: () => {} }),
+      supportsInlineQrDetection: () => false,
       loadFaceModelsOnce: async () => {},
+    },
+    '@/components/timeclock/timeClockIdentifyCopy': {
+      IDENTIFY_CAMERA_BLURB: 'camera', IDENTIFY_QR_BADGE_BLURB: 'qr-badge',
+      IDENTIFY_QR_BADGE_BLURB_FACE: 'qr-badge-face', IDENTIFY_QR_ONLY_BLURB: 'qr-only',
+      IDENTIFY_QR_BUTTON_PROMPT: 'qr-prompt',
     },
     'html5-qrcode': { Html5Qrcode: class {} },
   })[id] || require(id),
   console, Promise, Date, Math, crypto: globalThis.crypto,
+  // No geolocation/mediaDevices — the component treats both as absent and
+  // degrades gracefully, which is exactly what the synthetic flow needs.
+  navigator: {},
   window: fakeWindow, document: fakeDocument,
   CustomEvent: class CustomEvent {
     constructor(type, init) { this.type = type; Object.assign(this, init || {}); }
@@ -118,7 +150,10 @@ const textOf = (value) => {
   return '';
 };
 const openClockOutDialog = async (target = renderer) => {
-  const mounted = () => target.root.findAll((node) => typeof node.props?.onClockOut === 'function')[0];
+  // CrystalShiftButton carries onClockOut too (dialog opener/re-identify) —
+  // discriminate the actual dialog mock by its data-dialog tag.
+  const mounted = () => target.root.findAll((node) =>
+    node.props?.['data-dialog'] === 'clock_out' && typeof node.props?.onClockOut === 'function')[0];
   if (mounted()) return mounted();
   await act(async () => {
     const trigger = target.root.findAll((node) =>
@@ -750,7 +785,7 @@ assert.equal(calls[freshStatusIndex].payload.action, 'status');
 await act(async () => { calls[freshStatusIndex].resolve(status(first, 'reloaded-uncertain-shift')); });
 await openClockOutDialog(reloadRenderer);
 const reloadedDialog = () => reloadRenderer.root.findAll((node) =>
-  typeof node.props?.onClockOut === 'function')[0];
+  node.props?.['data-dialog'] === 'clock_out' && typeof node.props?.onClockOut === 'function')[0];
 assert.ok(reloadedDialog());
 const reloadPayload = {
   lunchMinutes:0,
@@ -842,7 +877,7 @@ assert.equal(calls[verifyCompleteIndex].payload.action, 'status');
 await act(async () => {
   calls[verifyCompleteIndex].resolve({data:{success:true,user:first,status:'clocked_out'}});
 });
-assert.equal(completedRenderer.root.findAll((node) => typeof node.props?.onClockOut === 'function').length,0);
+assert.equal(completedRenderer.root.findAll((node) => node.props?.['data-dialog'] === 'clock_out').length, 0);
 assert.ok(!savedSessionData.has(`ccs_timeclock_pending_clock_out:${first.email}`));
 assert.ok(!savedSessionData.has(`ccs_timeclock_request:clock_out:${first.email}`));
 console.log('PASS authoritative completed status clears interrupted Clock Out recovery on reload');
@@ -883,7 +918,7 @@ await act(async () => {
 });
 await openClockOutDialog(shiftChangeRenderer);
 const shiftChangeDialog = () => shiftChangeRenderer.root.findAll((node) =>
-  typeof node.props?.onClockOut === 'function')[0];
+  node.props?.['data-dialog'] === 'clock_out' && typeof node.props?.onClockOut === 'function')[0];
 const shiftChangePayload = {
   lunchMinutes:0, jobAllocations:[{work_order_id:'new-job',minutes:45}],
   notes:'Synthetic old/new shift identity separation',
@@ -935,7 +970,7 @@ const overlapInitialIndex = calls.length - 1;
 await act(async () => { calls[overlapInitialIndex].resolve(status(second,'first-overlap-entry')); });
 await openClockOutDialog(overlapRenderer);
 const overlapDialog = () => overlapRenderer.root.findAll((node) =>
-  typeof node.props?.onClockOut === 'function')[0];
+  node.props?.['data-dialog'] === 'clock_out' && typeof node.props?.onClockOut === 'function')[0];
 let oldOverlapOut;
 await act(async () => { oldOverlapOut = overlapDialog().props.onClockOut(shiftChangePayload); });
 const oldOverlapIndex = calls.length - 1;
