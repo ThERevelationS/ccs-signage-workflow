@@ -84,9 +84,13 @@ export const base44 = {
           )).then(() => ({ entities: out, errors: errs }));
         }
         if (request && request.id) {
+          const ent = base44.entities[request.entity];
+          if (ent && ent.get) {
+            return Promise.resolve(ent.get(request.id)).then((row) => ({ item: row || null }));
+          }
           return Promise.resolve(
             serve(request.entity, { id: request.id }, {})
-              .then((rows) => rows.find((x) => x.id === request.id) || null)
+              .then((rows) => ({ item: rows.find((x) => x.id === request.id) || null }))
           );
         }
         if (request && request.entity) {
@@ -94,6 +98,13 @@ export const base44 = {
             .then((items) => ({ items }));
         }
         return { items: [] };
+      }
+      if (fn === "boardFeed") {
+        // Board-feed architecture: boards pull rows through the feed gateway
+        // rather than entity filters. Serve the fixture rows in the feed shape.
+        if (request && request.entity && request.entity !== "WorkOrder") return { rows: [], truncated: false };
+        return Promise.resolve(fixture("list", { query: {}, limit: 500 }))
+          .then((rows) => ({ rows: Array.isArray(rows) ? rows : [], truncated: false, cursor: null }));
       }
       if (name !== "fieldHistoryAction") throw new Error("Unexpected synthetic backend function: " + name);
       return syntheticFieldHistoryAction(request);
@@ -107,7 +118,7 @@ export const base44 = {
     },
     AuthorizedEmail: { list: async () => [] },
     GlobalSettings: {
-      filter: async (query) => query?.setting_key === "salesTaskDescriptions"
+      filter: async (query) => !query || !query.setting_key || query.setting_key === "salesTaskDescriptions"
         ? [{ setting_key: "salesTaskDescriptions", setting_value: { items: [
           { text: "Synthetic install", page: "SIPs", wip: true },
         ] } }]
