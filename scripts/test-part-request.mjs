@@ -469,3 +469,69 @@ test("bagged concrete approves per bag without brick dimensions; brick rows are 
   assert.equal(brickResult.request.created_inventory_entity, "FoundationInventory");
 });
 
+test("concurrent duplicate submissions are healed deterministically instead of corrupting the queue", async () => {
+  const { run, rows } = fixture();
+  const key = "inventory-request:staff@example.test:synthetic-request-01";
+  const seed = (id, created, version) => rows.push({
+    id, creation_request_key: key, status: "pending", created_date: created, updated_date: version,
+    requested_by_email: "staff@example.test", requested_by_name: "Fixture Staff", requested_at: created,
+    proposed: { ...proposed }, price_evidence: [],
+  });
+  // a race left two identical pending rows: the survivor is the oldest by created_date
+  seed("raceB", "2026-12-21T18:10:27.335000", "v1");
+  seed("raceA", "2026-12-21T18:10:27.240000", "v1");
+  const result = await run({ ...submission });
+  assert.equal(result.reused, true);
+  assert.equal(result.request.id, "raceA");
+  const loser = rows.find((row) => row.id === "raceB");
+  assert.equal(loser.status, "withdrawn");
+  assert.match(loser.decision_note, /Duplicate of submission raceA/);
+  const survivor = rows.find((row) => row.id === "raceA");
+  assert.equal(survivor.status, "pending");
+  assert.equal(survivor.decision_note, undefined);
+});
+
+test("duplicate rows needing manual review still fail closed", async () => {
+  const { run, rows } = fixture();
+  const key = "inventory-request:staff@example.test:synthetic-request-01";
+  rows.push({
+    id: "approved1", creation_request_key: key, status: "approved", created_date: "2026-12-21T18:10:27.240000",
+    updated_date: "v1", requested_by_email: "staff@example.test", requested_at: "2026-12-21T18:10:27.240000",
+    proposed: { ...proposed }, price_evidence: [], created_inventory_id: "inv9",
+  });
+  rows.push({
+    id: "pending1", creation_request_key: key, status: "pending", created_date: "2026-12-21T18:10:27.335000",
+    updated_date: "v1", requested_by_email: "staff@example.test", requested_at: "2026-12-21T18:10:27.335000",
+    proposed: { ...proposed }, price_evidence: [],
+  });
+  await assert.rejects(run({ ...submission }), { status: 409, message: "Multiple matching requests need review." });
+  // nothing was voided — the approved row is untouchable, so no automatic resolution is safe
+  assert.equal(rows.find((row) => row.id === "pending1").status, "pending");
+  assert.equal(rows.find((row) => row.id === "approved1").status, "approved");
+});
+
+test("a create racing a concurrent twin heals through the recovery path", async () => {
+  const { run, rows, requests } = fixture();
+  const key = "inventory-request:staff@example.test:synthetic-request-01";
+  const original = requests.create;
+  // simulate the racer: our create lands, but a twin row appears from a parallel caller
+  // before the recovery read — the store has no uniqueness constraint to stop either write.
+  requests.create = async (data) => {
+    const mine = await original(data);
+    rows.push({
+      ...structuredClone(data), id: "twin", updated_date: "twin-v",
+      created_date: "2020-01-01T00:00:00.000Z",
+    });
+    return mine;
+  };
+  const result = await run({ ...submission });
+  assert.equal(result.reused, true);
+  // the deterministic survivor is the twin (oldest created_date); our own row is voided
+  assert.equal(result.request.id, "twin");
+  const survivors = rows.filter((row) => row.creation_request_key === key && row.status === "pending");
+  assert.equal(survivors.length, 1);
+  assert.equal(survivors[0].id, "twin");
+  const voided = rows.filter((row) => row.creation_request_key === key && row.status === "withdrawn");
+  assert.equal(voided.length, 1);
+  assert.match(voided[0].decision_note, /Duplicate of submission twin/);
+});

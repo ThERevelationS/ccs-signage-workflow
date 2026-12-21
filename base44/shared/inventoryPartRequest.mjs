@@ -457,9 +457,40 @@ export async function runInventoryPartRequest({ entities, user, body, now = () =
     if (!/^[a-zA-Z0-9_-]{16,64}$/.test(requestId)) throw bad("A stable submission ID is required.");
     if (!partId && requestedEstimateId) throw bad("Estimate origin requires a source Part.");
     const key = `inventory-request:${actor}:${requestId}`;
-    const lookup = () => list(entity, { creation_request_key: key }, 2);
-    const matching = await lookup();
-    if (matching.length > 1) throw bad("Multiple matching requests need review.", 409);
+    const lookup = () => list(entity, { creation_request_key: key }, 10);
+    // Concurrent submits sharing one submission ID can each create a row before any
+    // recovery read sees the others — the store offers no uniqueness constraint. When
+    // duplicates surface, every caller converges on the same deterministic survivor and
+    // CAS-voids the identical losers, so a raced retry heals instead of corrupting the queue.
+    const resolveDuplicates = async (rows) => {
+      const sorted = [...rows].sort((a, b) => {
+        const ca = String(a.created_date || "￿");
+        const cb = String(b.created_date || "￿");
+        if (ca !== cb) return ca < cb ? -1 : 1;
+        return String(a.id) < String(b.id) ? -1 : 1;
+      });
+      const pure = (row) => row.status === "pending" && !row.approval_pending && !row.created_inventory_id
+        && emailOf(row.requested_by_email) === emailOf(sorted[0].requested_by_email)
+        && (row.source_builder_part_id || "") === (sorted[0].source_builder_part_id || "");
+      if (!sorted.every(pure)) return null;
+      const survivor = sorted[0];
+      for (const loser of sorted.slice(1)) {
+        await entity.updateMany({ id: loser.id, updated_date: loser.updated_date }, {
+          $set: {
+            status: "withdrawn",
+            decision_note: `Duplicate of submission ${survivor.id}; voided automatically. The identical request is still pending.`,
+            reviewed_at: now(),
+          },
+        }).catch(() => null);
+      }
+      return survivor;
+    };
+    let matching = await lookup();
+    if (matching.length > 1) {
+      const survivor = await resolveDuplicates(matching);
+      if (!survivor) throw bad("Multiple matching requests need review.", 409);
+      matching = [survivor];
+    }
     if (matching.length === 1) {
       if ((matching[0].source_builder_part_id || "") !== partId
         || (requestedEstimateId && matching[0].estimate_id !== requestedEstimateId)) {
@@ -486,13 +517,26 @@ export async function runInventoryPartRequest({ entities, user, body, now = () =
     } else {
       data = { proposed: proposal(body.proposed) };
     }
-    const { record, status } = await createFoundationRecordWithRecovery({
-      entity, readMatches, label: "Inventory part request",
-      data: {
-        ...data, status: "pending", creation_request_key: key, requested_by_email: actor,
-        requested_by_name: String(user.full_name || user.name || actor).slice(0, 120), requested_at: now(),
-      },
-    });
+    let record;
+    let status;
+    try {
+      ({ record, status } = await createFoundationRecordWithRecovery({
+        entity, readMatches, label: "Inventory part request",
+        data: {
+          ...data, status: "pending", creation_request_key: key, requested_by_email: actor,
+          requested_by_name: String(user.full_name || user.name || actor).slice(0, 120), requested_at: now(),
+        },
+      }));
+    } catch (error) {
+      if (error?.code !== "OPPORTUNITY_FOUNDATION_CREATE_AMBIGUOUS") throw error;
+      // The create raced a concurrent twin: identical rows exist. Heal them deterministically
+      // rather than leaving duplicates for manual review.
+      const rows = await lookup();
+      const survivor = rows.length === 1 ? rows[0] : rows.length > 1 ? await resolveDuplicates(rows) : null;
+      if (!survivor) throw bad("Multiple matching requests need review.", 409);
+      record = survivor;
+      status = "reused";
+    }
     if (record.requested_by_email !== actor) throw bad("A request for this Part is already pending.", 409);
     return { request: record, reused: status !== "created", ...await hints(entities, record.proposed, record.created_inventory_id) };
   }
