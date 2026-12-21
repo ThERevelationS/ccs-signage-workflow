@@ -4,6 +4,7 @@ import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {createServer} from 'vite';
 import react from '@vitejs/plugin-react';
+const repoRoot=process.cwd().replace(/\\/g,'/');
 const {chromium}=await import('/tmp/permitting-browser-check/node_modules/playwright/index.mjs');
 const root=process.cwd(),scratch=await mkdtemp(path.join(tmpdir(),'permitting-draft-'));let vite,browser;const checks=[];
 try {
@@ -19,7 +20,7 @@ try {
  {permit_type:'Synthetic approved step',office:'Example office',office_type:'Zoning',action:'Synthetic action',basis:'approved_rule',citations:[{rule_id:'approved',source_document_id:'fixture-source',section_or_page:'Section 1'}]},
  {permit_type:'Synthetic pending step',office:'Example office',office_type:'Electrical',action:'Synthetic pending action',basis:'approved_rule',citations:[{rule_id:'pending'}]},
  {permit_type:'Synthetic unsupported step',office:'Unknown',office_type:'Building',action:'Confirm applicability',basis:'approved_rule',citations:[{rule_id:'invented'}]}],gaps:[{description:'Synthetic unresolved requirement',reason:'Evidence absent'}]};}}}};`);
- await writeFile(path.join(scratch,'main.jsx'),`import React,{useState} from 'react';import {createRoot} from 'react-dom/client';import Designer from '/@fs/app/src/components/permitting/PermitWorkflowDesigner.jsx';window.fixture={rows:[],attempts:0,fail:true,jobWrites:0,aiCalls:0,openedSources:[]};function App(){const [open,setOpen]=useState(true);return <><button onClick={()=>setOpen(true)}>Open designer</button>{open&&<Designer isOpen onClose={()=>setOpen(false)} onOpenSourceDocument={id=>window.fixture.openedSources.push(id)} preselectedJurisdiction={{jurisdiction_id:'fixture-only',jurisdiction_name:'Example Municipality',state:'OH'}}/>}</>}createRoot(document.getElementById('root')).render(<App/>);`);
+ await writeFile(path.join(scratch,'main.jsx'),`import React,{useState} from 'react';import {createRoot} from 'react-dom/client';import Designer from '/@fs/${repoRoot}/src/components/permitting/PermitWorkflowDesigner.jsx';window.fixture={rows:[],attempts:0,fail:true,jobWrites:0,aiCalls:0,openedSources:[]};function App(){const [open,setOpen]=useState(true);return <><button onClick={()=>setOpen(true)}>Open designer</button>{open&&<Designer isOpen onClose={()=>setOpen(false)} onOpenSourceDocument={id=>window.fixture.openedSources.push(id)} preselectedJurisdiction={{jurisdiction_id:'fixture-only',jurisdiction_name:'Example Municipality',state:'OH'}}/>}</>}createRoot(document.getElementById('root')).render(<App/>);`);
  vite=await createServer({configFile:false,root:scratch,plugins:[react()],resolve:{alias:[{find:'@/api/base44Client',replacement:path.join(scratch,'api.js')},{find:'@',replacement:path.join(root,'src')}]},server:{host:'127.0.0.1',port:0,fs:{allow:[root,scratch]}},logLevel:'error'});await vite.listen();const origin='http://127.0.0.1:'+vite.httpServer.address().port;
  browser=await chromium.launch({headless:true,args:['--no-sandbox']});
  for(const width of [320,390,1280]){

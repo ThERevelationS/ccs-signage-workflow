@@ -4,6 +4,7 @@ import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {createServer} from 'vite';
 import react from '@vitejs/plugin-react';
+const repoRoot=process.cwd().replace(/\\/g,'/');
 const {chromium}=await import('/tmp/permitting-browser-check/node_modules/playwright/index.mjs');
 const root=process.cwd(),scratch=await mkdtemp(path.join(tmpdir(),'permitting-review-packet-'));let vite,browser;const checks=[];
 try {
@@ -15,9 +16,9 @@ try {
  PermittingSourceDocument:{filter:async()=>{window.fixture.forbidden++;throw Error('No source reads authorized');}},
  PermitLineItem:{create:async()=>{window.fixture.forbidden++;throw Error('No job writes authorized');}}
  },functions:{invoke:async()=>{window.fixture.forbidden++;throw Error('No backend calls authorized');}},integrations:{Core:{InvokeLLM:async()=>{window.fixture.forbidden++;throw Error('No AI calls authorized');}}}};`);
- await writeFile(path.join(scratch,'main.jsx'),`import React from 'react';import {createRoot} from 'react-dom/client';import Library from '/@fs/app/src/components/permitting/PermittingDraftLibrary.jsx';
- import * as pdfjs from '/@fs/app/node_modules/pdfjs-dist/build/pdf.mjs';
- pdfjs.GlobalWorkerOptions.workerSrc='/@fs/app/node_modules/pdfjs-dist/build/pdf.worker.mjs';
+ await writeFile(path.join(scratch,'main.jsx'),`import React from 'react';import {createRoot} from 'react-dom/client';import Library from '/@fs/${repoRoot}/src/components/permitting/PermittingDraftLibrary.jsx';
+ import * as pdfjs from '/@fs/${repoRoot}/node_modules/pdfjs-dist/build/pdf.mjs';
+ pdfjs.GlobalWorkerOptions.workerSrc='/@fs/${repoRoot}/node_modules/pdfjs-dist/build/pdf.worker.mjs';
  window.readPacketPdf=async data=>{const pdf=await pdfjs.getDocument({data:new Uint8Array(data),isEvalSupported:false}).promise;let text='';for(let i=1;i<=pdf.numPages;i++){const page=await pdf.getPage(i);text+=(await page.getTextContent()).items.map(item=>item.str).join(' ')+' ';}return {pages:pdf.numPages,text};};
  const citation={source_document_id:'source',rule_id:'rule-42',section_or_page:'Section 4.2',physical_page:9,excerpt:'CITATION_BEGIN_TOKEN '+ 'Full saved quotation must remain readable across pages. '.repeat(3)+' CITATION_END_TOKEN',source_sha256:'a'.repeat(64),text_sha256:'b'.repeat(64),official_url:'https://example.gov/signs',archived_file_url:'https://example.gov/old.pdf',verification_status:'needs_verification'};
  const source={id:'source',jurisdiction_id:'fixture-oh',title:'CAPTURED_OLD_SOURCE',file_hash_sha256:'a'.repeat(64),archived_file_url:'https://example.gov/old.pdf',retrieval_timestamp:'2026-10-01T12:00:00Z',effective_or_adopted_date:'2020-01-01',content_status:'historical',authority_classification:'superseded',verification_status:'needs_verification',reviewer:'Fixture reviewer',superseded_by:'new-source',notes_gaps:'CURRENTNESS_UNCONFIRMED'};

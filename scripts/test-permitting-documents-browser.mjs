@@ -4,6 +4,7 @@ import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {createServer} from 'vite';
 import react from '@vitejs/plugin-react';
+const repoRoot=process.cwd().replace(/\\/g,'/');
 const {chromium}=await import('/tmp/permitting-browser-check/node_modules/playwright/index.mjs');
 const root=process.cwd(),scratch=await mkdtemp(path.join(tmpdir(),'permitting-documents-'));let vite,browser;const checks=[];
 try{
@@ -17,7 +18,7 @@ try{
  const aliases=[];
  for(const name of stubNames){const file=path.join(scratch,name+'.jsx');await writeFile(file,'export default function Fixture(){return <p>'+name+' · isolated fixture</p>}');aliases.push({find:'./'+name,replacement:file});}
  await writeFile(path.join(scratch,'report.js'),"export const generateJurisdictionPDF=()=>{throw Error('Not requested');};");aliases.push({find:'./JurisdictionPDFReport',replacement:path.join(scratch,'report.js')});
- await writeFile(path.join(scratch,'main.jsx'),`import React,{useState} from 'react';import {createRoot} from 'react-dom/client';import Panel from '/@fs/app/src/components/permitting/JurisdictionDetailPanel.jsx';
+ await writeFile(path.join(scratch,'main.jsx'),`import React,{useState} from 'react';import {createRoot} from 'react-dom/client';import Panel from '/@fs/${repoRoot}/src/components/permitting/JurisdictionDetailPanel.jsx';
  const roles=['sign_permit','zoning','building','electrical_permit','electrical_inspection','right_of_way','historic_review'].map((role,i)=>({role,label:['Sign permit','Zoning','Building','Electrical permit issuer','Electrical inspection provider','Right of way','Historic review'][i],office_name:i<2?'Example planning office':i===4?'Example inspection provider':'',applicability:'unknown',research_fields:i===4?{inspection_scheduling:'Schedule the final electrical inspection through the provider portal.'}:{}}));
  Object.assign(roles[0],{official_source_url:'https://example.gov/sign-office',responsibility_quote:'Example quoted role',service_area:'Example Municipality',applicability:'potentially_applicable',research_fields:Object.fromEntries(['canonical_office_identity','official_role_evidence','explicit_service_area','commercial_sign_scope','delegation_or_contract_provider','phone_email_address','official_source_url','source_date_and_version','document_archives_or_online_form_links'].map(key=>[key,'Saved draft finding']))});
  Object.assign(roles[3],{applicability:'not_applicable_candidate',official_source_url:'javascript:alert(1)',research_fields:{permit_application:'Saved application instructions',fees:'Saved fee requires confirmation'}});

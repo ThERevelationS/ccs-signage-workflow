@@ -5,6 +5,7 @@ import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {createServer} from 'vite';
 import react from '@vitejs/plugin-react';
+const repoRoot=process.cwd().replace(/\\/g,'/');
 const {chromium}=await import(process.env.PERMITTING_PLAYWRIGHT_PATH || '/tmp/permitting-browser-check/node_modules/playwright/index.mjs');
 const root=process.cwd(),scratch=await mkdtemp(path.join(tmpdir(),'permitting-referral-browser-'));let vite,browser;const results=[];
 try{
@@ -12,7 +13,7 @@ try{
  const css=(await readdir(path.join(root,'dist/assets'))).find(n=>n.endsWith('.css'));assert.ok(css,'Build production CSS first');await copyFile(path.join(root,'dist/assets',css),path.join(scratch,'styles.css'));
  await writeFile(path.join(scratch,'index.html'),`<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/styles.css"></head><body><div id="root"></div><script type="module" src="/main.jsx"></script></body></html>`);
  await writeFile(path.join(scratch,'api.js'),`export const base44={functions:{invoke:async(name,body)=>{window.fixture.calls.push({name,body});const captured=structuredClone(window.fixture.profile);await new Promise(r=>setTimeout(r,400));if(window.fixture.fail)throw Error('Fixture acknowledgement lost');captured.documents=[{url:body.external_referral.url,archive_state:{status:'complete'}}];window.fixture.saved=captured;return {data:{archived:1}};}},entities:{JurisdictionProfile:{get:async id=>{window.fixture.reads++;return window.fixture.saved || {...window.fixture.profile,id};}}}};`);
- await writeFile(path.join(scratch,'main.jsx'),`import React,{useState} from 'react';import {createRoot} from 'react-dom/client';import Panel from '/@fs/app/src/components/permitting/ExternalPermittingReferrals.jsx';
+ await writeFile(path.join(scratch,'main.jsx'),`import React,{useState} from 'react';import {createRoot} from 'react-dom/client';import Panel from '/@fs/${repoRoot}/src/components/permitting/ExternalPermittingReferrals.jsx';
 const seed='https://city.gov/'+('source-'.repeat(25))+'forms';const row=(i,kind='downloadable_document')=>({url:'https://cdn.example/form-'+i+'.pdf',title:'Sign application '+i+' '+('long source title '.repeat(10)),source_page_url:seed,referral_kind:kind});
 const profile=(id='j1',rows=[row(0),row(1,'online_form')])=>({id,state:'OH',name:'Fixture locality',permitting_url:seed,documents:[],discovery_scan_state:{seed_url:seed,external_referrals:rows}});
 window.fixture={calls:[],reads:0,updates:[],profile:profile(),saved:null,fail:false};

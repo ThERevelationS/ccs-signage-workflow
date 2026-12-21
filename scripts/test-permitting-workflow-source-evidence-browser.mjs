@@ -4,6 +4,7 @@ import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {createServer} from 'vite';
 import react from '@vitejs/plugin-react';
+const repoRoot=process.cwd().replace(/\\/g,'/');
 const {chromium}=await import('/tmp/permitting-browser-check/node_modules/playwright/index.mjs');
 const root=process.cwd(),scratch=await mkdtemp(path.join(tmpdir(),'permitting-citation-evidence-'));let vite,browser;const checks=[];
 try {
@@ -14,7 +15,7 @@ try {
  PermittingWorkflowDraft:{filter:async()=>({items:window.fixture.rows,has_more:false,next_cursor:null}),get:async id=>structuredClone(window.fixture.ancestors[id])},
  PermittingSourceDocument:{filter:async(query,options)=>{window.fixture.reads.push({query,options});if(window.fixture.failSource)throw Error('Synthetic source failure');const row=window.fixture.sources[query.id];if(query.id==='slow')await new Promise(resolve=>setTimeout(resolve,500));return {items:row?[structuredClone(row)]:[]};}},
  },functions:{invoke:async(name,args)=>{window.fixture.textReads.push({name,args});if(name!=='getPermittingSourceTextPages')throw Error('Unexpected provider call');if(window.fixture.failText)throw Error('Synthetic text failure');return {data:{success:true,source_document_id:'source',source_sha256:'b'.repeat(64),archived_file_url:'https://example.gov/current.pdf',available_through:1,total_pages:1,complete_document_text:true,pages:[{page:1,source_document_id:'source',source_sha256:'b'.repeat(64),text_sha256:'c'.repeat(64),text:'Only CURRENT saved source page',truncated:false,needs_ocr_review:false}]}};}}};`);
- await writeFile(path.join(scratch,'main.jsx'),`import React from 'react';import {createRoot} from 'react-dom/client';import Library from '/@fs/app/src/components/permitting/PermittingDraftLibrary.jsx';
+ await writeFile(path.join(scratch,'main.jsx'),`import React from 'react';import {createRoot} from 'react-dom/client';import Library from '/@fs/${repoRoot}/src/components/permitting/PermittingDraftLibrary.jsx';
  const meta={id:'source',jurisdiction_id:'oh',title:'Retained sign code',file_hash_sha256:'b'.repeat(64),archived_file_url:'https://example.gov/current.pdf',file_bytes:1000,official_url:'https://example.gov/signs',content_status:'historical',superseded_by:'new-code-record',verification_status:'needs_verification',text_extraction_state:{pages_extracted:1}};
  const citation={source_document_id:'source',rule_id:'rule',section_or_page:'Page 1',physical_page:1,excerpt:'Opened snapshot quote '+ 'full retained evidence '.repeat(15),source_sha256:'b'.repeat(64),archived_file_url:meta.archived_file_url};
  const oldCitation={...citation,excerpt:'Earlier snapshot quote preserved exactly',source_sha256:'a'.repeat(64),archived_file_url:'https://example.gov/old.pdf'};
