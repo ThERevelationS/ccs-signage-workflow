@@ -97,7 +97,10 @@ function setup({ entryCount = 1, serverNow = null, auditIdForRequest = null } = 
         updated_date: new Date(Date.now() + revision).toISOString() };
       // Opaque Base44 IDs are not chronological. Fixture-only overrides test
       // same-time ordering without fabricating any actual audit payloads.
-      if (entityName === 'TimeClockAudit' && typeof auditIdForRequest === 'function') {
+      // Scoped to correction rows: a request id can legitimately appear once
+      // per action (the correction audit and its approval evidence audit).
+      if (entityName === 'TimeClockAudit' && typeof auditIdForRequest === 'function' &&
+          String(data.action || '') === 'admin_correction') {
         const opaqueId = auditIdForRequest(String(data.request_id || ''));
         if (opaqueId) {
           assert.equal((rows.TimeClockAudit || []).some((audit) => audit.id === opaqueId), false);
@@ -5828,11 +5831,10 @@ test('v28 manager-only ambiguous semantic suffix blocks payroll finalization for
     if (matches && state.every((value, j) => value === normalized(after)[j])) matchingSuffixes++;
   }
   assert.equal(matchingSuffixes, 2, 'Fixture must contain two distinct valid suffixes');
-  await ok(h.invoke({
-    action: 'admin_set_entry_approval', target_email: employee.email,
-    request_id: 'v28-normal-amb-approve-d', entry_id: entry.id,
-    expected_updated_date: entry.updated_date, decision: 'approve', note: 'Review D',
-  }));
+  // Each correction in the chain auto-approved as its own review act, so the
+  // shift is already finalize-eligible — the rejection below can only come
+  // from the suffix-ambiguity check this scenario isolates.
+  assert.equal(h.rows.TimeEntry[0].approval_status, 'approved');
   const summaryBefore = clone(period.finalized_summary);
   const historyBefore = clone(period.finalized_summary_history);
   const attempt = () => h.action('finalize', 'v28-normal-amb-finalize-d');
@@ -5890,7 +5892,10 @@ async function exerciseV28OpaqueCorrectionOrdering({ includeDuplicates = false }
       };
       const result = await ok(h.invoke(request));
       await ok(h.invoke(request));
-      const auditRows = h.rows.TimeClockAudit.filter((row) => row.request_id === request.request_id);
+      // Auto-approved corrections also write one time_approval evidence audit
+      // under the same request id; the correction uniqueness invariant is
+      // scoped to admin_correction rows.
+      const auditRows = h.rows.TimeClockAudit.filter((row) => row.action === 'admin_correction' && row.request_id === request.request_id);
       assert.equal(auditRows.length, 1, 'Exact retry must not duplicate the correction');
       assert.equal(result.audit_id, auditRows[0].id);
       return auditRows[0];
@@ -5903,11 +5908,9 @@ async function exerciseV28OpaqueCorrectionOrdering({ includeDuplicates = false }
     assert.equal(c.server_timestamp === d.server_timestamp, tied);
     assert.equal(c.details.corrected.clock_in, d.details.original.clock_in);
     h.setServerNow('2026-09-20T22:04:00.000Z');
-    await ok(h.invoke({
-      action: 'admin_set_entry_approval', target_email: employee.email,
-      request_id: prefix + '-approve-d', entry_id: entry.id,
-      expected_updated_date: entry.updated_date, decision: 'approve', note: 'Approve D',
-    }));
+    // Correction D auto-approved as its own review act, so the shift is
+    // already finalize-eligible without a separate approval action.
+    assert.equal(entry.approval_status, 'approved');
     if (includeDuplicates) {
       // Insert conflicting immutable evidence after manager review to test
       // finalization independently of the earlier approval protection.
@@ -5922,7 +5925,7 @@ async function exerciseV28OpaqueCorrectionOrdering({ includeDuplicates = false }
         duplicate.details.corrected.total_hours = 7.483333333333333;
       }
       h.rows.TimeClockAudit.push(duplicate);
-      assert.equal(h.rows.TimeClockAudit.filter((row) => row.request_id === source.request_id).length, 2,
+      assert.equal(h.rows.TimeClockAudit.filter((row) => row.action === 'admin_correction' && row.request_id === source.request_id).length, 2,
         'Fixture requires two confirmed rows with one exact request ID and timestamp');
       assert.equal(duplicate.server_timestamp, source.server_timestamp);
     }
@@ -6969,7 +6972,9 @@ test('direct admin correction and shift approval serialize on the same employee 
     request_id: 'race-admin-correction-001', entry_id: correctionEntry.id,
     expected_updated_date: loadedVersion, reason: 'Concurrent verified correction',
     correction: {
-      clock_in: '2026-09-20T14:05:00.000Z', clock_out: '2026-09-20T22:05:00.000Z',
+      // Egregious duration (>24h) skips correction auto-approve: this scenario
+      // verifies the needs_review invalidation workflow specifically.
+      clock_in: '2026-09-20T14:05:00.000Z', clock_out: '2026-09-21T15:05:00.000Z',
       lunch_minutes: 0, notes: 'Concurrent correction', job_allocations: [],
     },
   });
@@ -7038,7 +7043,9 @@ test('direct admin correction and shift approval serialize on the same employee 
     request_id: 'race-correction-after-approval-001', entry_id: approvalEntry.id,
     expected_updated_date: approvedVersion, reason: 'Correction discovered after approval',
     correction: {
-      clock_in: '2026-09-20T14:15:00.000Z', clock_out: '2026-09-20T22:15:00.000Z',
+      // Egregious duration (>24h) skips correction auto-approve so the prior
+      // approval fields are stripped for a fresh review, as this scenario pins.
+      clock_in: '2026-09-20T14:15:00.000Z', clock_out: '2026-09-21T15:15:00.000Z',
       lunch_minutes: 0, notes: 'Approval must be invalidated', job_allocations: [],
     },
   });
@@ -7063,7 +7070,9 @@ test('exact direct admin correction retry releases a stranded shared mutation ga
     request_id: 'direct-admin-gate-recovery-001', entry_id: entry.id,
     expected_updated_date: entry.updated_date, reason: 'Verified correction with interrupted gate release',
     correction: {
-      clock_in: '2026-09-20T14:20:00.000Z', clock_out: '2026-09-20T22:20:00.000Z',
+      // Egregious duration (>24h) skips correction auto-approve, keeping the
+      // needs_review assertion below on the manual review path.
+      clock_in: '2026-09-20T14:20:00.000Z', clock_out: '2026-09-21T15:20:00.000Z',
       lunch_minutes: 0, notes: 'Gate recovery test', job_allocations: [],
     },
   };
@@ -7105,8 +7114,10 @@ test('direct admin correction remains Needs Review and final approval is bound t
     expected_updated_date: original.updated_date,
     reason: 'Correct verified punch time',
     correction: {
+      // Egregious duration (>24h) skips correction auto-approve, keeping this
+      // scenario on the manual needs_review workflow it verifies.
       clock_in: '2026-09-20T14:05:00.000Z',
-      clock_out: '2026-09-20T22:05:00.000Z',
+      clock_out: '2026-09-21T15:05:00.000Z',
       lunch_minutes: 0,
       notes: 'Verified by manager',
       job_allocations: [],
@@ -7153,8 +7164,10 @@ test('direct admin correction with mismatched audit evidence fails closed before
     expected_updated_date: original.updated_date,
     reason: 'Correct verified punch time',
     correction: {
+      // Egregious duration (>24h) skips correction auto-approve, keeping this
+      // scenario on the manual needs_review workflow it verifies.
       clock_in: '2026-09-20T14:10:00.000Z',
-      clock_out: '2026-09-20T22:10:00.000Z',
+      clock_out: '2026-09-21T15:10:00.000Z',
       lunch_minutes: 0,
       notes: 'Verified by manager',
       job_allocations: [],
@@ -7184,15 +7197,20 @@ test('direct admin correction with mismatched audit evidence fails closed before
 });
 
 test('final corrected-shift approval is bound to terminal correction evidence', async () => {
-  const approvalSlice = source.slice(source.indexOf('const verifyResolvedCorrectionForApproval'), source.indexOf('if (action === \'admin_archive_entry\')'));
+  // The verification helpers live inside the approval action itself; slicing
+  // between the two definitions captures exactly the evidence-binding region.
+  const approvalSlice = source.slice(
+    source.indexOf('const correctionAuditMatchesRecord'),
+    source.indexOf('const approvalPayloadHash'),
+  );
   assert.match(approvalSlice, /approved_modified/);
   assert.match(approvalSlice, /applied_audit_id/);
-  assert.match(source, /const correctionAuditMatchesRecord/);
-  assert.match(source, /details\?\.corrected/);
+  assert.match(approvalSlice, /const correctionAuditMatchesRecord/);
+  assert.match(approvalSlice, /details\?\.corrected/);
   assert.match(approvalSlice, /correction_request_id/);
   assert.match(approvalSlice, /directAudits/);
-  assert.match(approvalSlice, /verifyResolvedCorrectionForApproval\(entry\)/);
-  assert.match(approvalSlice, /verifyResolvedCorrectionForApproval\(savedEntry\)/);
+  assert.match(source, /verifyResolvedCorrectionForApproval\(entry\)/);
+  assert.match(source, /verifyResolvedCorrectionForApproval\(savedEntry\)/);
 });
 
 test('employee-reported missed Clock In works before the late-day cutoff, flags manager review, and retries idempotently', async () => {
