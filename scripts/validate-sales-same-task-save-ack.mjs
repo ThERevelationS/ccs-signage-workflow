@@ -98,9 +98,11 @@ ok(code.includes('pendingSameTaskRepairRef.current.add(orderId)') &&
 ok(code.includes('if (reconcileSameTask) {\n      // Preserve the true review warning') &&
    code.includes('pendingSameTaskRepairRef.current.has(order.id)'),
    'Production same-task correction does not optimistically overwrite the original review row.');
-ok(code.includes('pendingRecordScopesRef.current[id] === activeRecordScopeRef.current && !pendingSameTaskRepairRef.current.has(id)') &&
-   code.includes('pendingRecordScopesRef.current[order.id] === scope && !pendingSameTaskRepairRef.current.has(order.id)'),
-   'Realtime and reload paths do not inject unsaved reconciliation fields.');
+// The realtime subscription was deliberately removed (id-less dead events);
+// row injection consolidated into one merge chokepoint used by reload and
+// live-view projection alike — the guard there covers every injection path.
+ok(code.includes('pendingRecordScopesRef.current[order.id] === scope && !pendingSameTaskRepairRef.current.has(order.id)'),
+   'The unified row-merge path must not inject unsaved reconciliation fields.');
 ok(code.includes('if (!reconcileSameTask && selectedWorkOrder?.id === orderId') &&
    code.includes('if (verifiedSameTaskRepair && selectedWorkOrder?.id === orderId)'),
    'Queue-exit protection arms on acknowledged same-task save, not optimistic request.');

@@ -133,7 +133,10 @@ assert.match(backend, /time_budget_reached: true/);
 assert.match(backend, /Remaining Orders stay queued for the next sync/);
 console.log('PASS combined Order sync pushes only durable local edits, emits row-level heartbeat data, and stops safely before platform timeout');
 
-assert.match(widget, /compactOrderForm && status\?\.status === 'running' \? 1000 : 5000/);
+// Poll cadence deliberately relaxed for the entity-read budget: 5s while a
+// compact Order Form run is active, 120s idle (was 1s/5s — the aggressive
+// polling multiplied read avalanches across open tabs).
+assert.match(widget, /compactOrderForm && status\?\.status === 'running' \? 5000 : 120000/);
 assert.match(widget, /orderSyncLiveProgress\([\s\S]*?enabled: compactOrderForm \|\| status\?\.progress_dataset === 'sales'/);
 assert.match(widget, /\$\{progressCurrent\.toLocaleString\(\)\} \/ \$\{progressTotal\.toLocaleString\(\)\} line items/);
 assert.match(widget, /progressItemLabel/);

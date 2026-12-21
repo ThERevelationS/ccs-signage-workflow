@@ -22,12 +22,12 @@ for (const actor of [
   { role: 'user', can_import_export: true },
 ]) assert.equal(canUseOrderExport(actor), false, 'Unassigned users and non-admins never see Export');
 assert.match(adminUsers, /formData\.role === "admin" && \([\s\S]*?admin-order-form-export/);
-assert.match(adminUsers, /can_order_export: val === 'admin' \? activeAccountDraft\.current\.can_order_export : false/);
+assert.match(adminUsers, /can_order_export: role === 'admin' \? activeAccountDraft\.current\.can_order_export : false/);
 assert.match(userBackend, /can_order_export: row\?\.role === 'admin' && row\?\.can_order_export === true/);
 assert.match(userBackend, /can_order_export: role === 'admin' && input\?\.can_order_export === true/);
 assert.match(userBackend, /if \(desired\.role === 'user'\) desired\.can_order_export = false/);
 assert.match(userBackend, /legacyUnsetOrderExport/);
-for (const source of [login, session]) assert.match(source, /can_order_export: user\.role === 'admin' && user\.can_order_export === true/);
+for (const source of [login, session]) assert.match(source, /can_order_export: (?:user|row)\.role === 'admin' && (?:user|row)\.can_order_export === true/);
 assert.match(page, /const canOrderExport = canUseOrderExport\(currentUser\)/);
 assert.match(page, /\{canOrderExport && \(\s*<Button[\s\S]*?Export/);
 assert.match(page, /canOrderExport=\{canOrderExport\}/);
@@ -52,6 +52,12 @@ assert.doesNotMatch(page, /className="h-full overflow-hidden p-4/);
 assert.doesNotMatch(page, /flex-1 flex flex-col overflow-hidden/);
 assert.match(page, /flex flex-wrap items-center gap-2/);
 const pull = read('src/components/mobile/PullToRefresh.jsx');
-assert.match(pull, /className="h-full overflow-y-auto"/);
+// PullToRefresh deliberately ceased being a scroll container: a nested
+// overflow-y-auto here swallowed the app shell's scroll and trapped long
+// pages. The correct architecture pins the opposite of the original test —
+// no nested scroller, gestures measured against .main-scroll-container.
+assert.doesNotMatch(pull, /className="h-full overflow-y-auto"/,
+  'PullToRefresh must not reintroduce the scroll-trapping nested container');
+assert.match(pull, /main-scroll-container/);
 assert.doesNotMatch(pull, /preventDefault\(/);
 console.log('PASS mobile Order Form no longer traps card content inside nested overflow-hidden containers');

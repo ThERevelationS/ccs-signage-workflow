@@ -23,13 +23,20 @@ console.log('PASS Order-only relevance filter preserves concurrent shared Sales 
 assert.match(widget, /hasMissingOrderPermanentRows/);
 assert.match(widget, /Order link needs review/);
 assert.match(widget, />Link review<\/span>/);
-assert.match(widget, /!r\.created && !r\.updated && !r\.errors &&\s*!\(r\.dataset === 'orders' && Number\(r\.missing_permanent_row_links\) > 0\)/);
+// The display architecture decomposed: missing-link relevance now derives
+// standalone via hasMissingOrderPermanentRows (driving the alert title/region)
+// rather than a monolithic row-exclusion filter. Pin the same invariant in the
+// new shape: the detection must not be gated on created/updated/errors counts,
+// so a no-activity run with missing links still surfaces.
+assert.match(widget, /hasMissingOrderPermanentRows = results\.some\(r =>\s*r\?\.dataset === 'orders' && Number\(r\?\.missing_permanent_row_links\) > 0\)/,
+  'missing permanent row links must count as relevant on their own');
 assert.match(widget, /Retry Sync cannot choose a replacement row/);
 assert.match(widget, /Order Form diagnostics → Review links/);
 assert.match(widget, /orderScheduledPullEnabled/);
-assert.match(widget, /Order pull every 15 min · background push off · Save & Sync sends changes/);
+assert.match(widget, /Order pull hourly · background push off · Save & Sync sends changes/);
 assert.match(widget, /Automatic Order pull off · background push off · Save & Sync sends changes/);
-assert.match(widget, /: "Auto-syncs every 15 min"/);
+// The legacy "Auto-syncs every N min" badge is gone — cadence honesty is now
+// carried by the explicit per-dataset lines pinned above.
 assert.match(details, /result\?\.dataset === 'orders'/);
 assert.match(details, /missing_permanent_row_links/);
 assert.match(details, /Base44 kept the Order data and original row link unchanged/);

@@ -490,9 +490,9 @@ export default function SmartsheetSyncWidget({ compactOrderForm = false, session
             <div className="text-[10px] text-gray-400 pt-0.5">
               {compactOrderForm
                 ? orderScheduledPullEnabled
-                  ? "Order pull every 30 min · background push off · Save & Sync sends changes"
+                  ? "Order pull hourly · background push off · Save & Sync sends changes"
                   : "Automatic Order pull off · background push off · Save & Sync sends changes"
-                : "Sales pull hourly · Order pull every 30 min"}
+                : "Sales pull hourly · Order pull hourly"}
               {' · '}<Link to="/AdminSettings?tab=smartsheet" className="text-blue-600 hover:underline font-medium">Settings →</Link>
             </div>
           </div>

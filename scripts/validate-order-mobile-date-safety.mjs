@@ -27,7 +27,7 @@ assert.match(source, /const dateReceivedOption = typeof order\.receipt_option ==
 assert.match(source, /\{dateReceivedOption \|\| format\(dateReceived, 'MMM d, yyyy'\)\}/);
 assert.ok(source.indexOf('dateReceivedOption || format(dateReceived') > source.indexOf('dateReceivedOption || dateReceived'),
   'mobile Received display should prefer a translated receipt option over a paired calendar date');
-assert.match(source, /<button\s+key=\{order\.id\}\s+type="button"/,
+assert.match(source, /<button type="button"\s+key=\{order\.id\}/,
   'each mobile Order card should be a native keyboard-operable button');
 assert.ok(source.includes("const customerName = typeof order.customer_name === 'string' ? order.customer_name.trim() : '';"),
   'mobile Order cards should normalize customer names before display');
