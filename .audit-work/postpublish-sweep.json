@@ -1,0 +1,47 @@
+{
+ "at": "2026-12-21T20:42:22.429Z",
+ "out": {
+  "SalesHome": {
+   "rendered": true,
+   "textLen": 478,
+   "hasContent": true
+  },
+  "Estimates": {
+   "rendered": false,
+   "textLen": 89,
+   "hasContent": false
+  },
+  "Parts": {
+   "rendered": false,
+   "textLen": 85,
+   "hasContent": false
+  },
+  "MasterInventory": {
+   "rendered": false,
+   "textLen": 0,
+   "hasContent": false
+  },
+  "Customer360": {
+   "rendered": false,
+   "textLen": 89,
+   "hasContent": false
+  },
+  "TimeClock": {
+   "rendered": true,
+   "textLen": 1099,
+   "hasContent": true
+  },
+  "JobCosting": {
+   "rendered": true,
+   "textLen": 867,
+   "hasContent": true
+  },
+  "ProductionSchedule": {
+   "rendered": true,
+   "textLen": 18644,
+   "hasContent": true
+  }
+ },
+ "errors": [],
+ "badResponses": []
+}
