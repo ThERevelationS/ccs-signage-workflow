@@ -96,8 +96,39 @@ try {
     '<link rel="stylesheet" href="/styles.css"></head><body><div id="root"></div><script type="module" src="/main.jsx"></script></body></html>');
   await writeFile(path.join(scratch, "mockClient.js"), [
     "// These marker entities never connect to Base44.",
+    'export const isRetryableFunction = () => false;',
+    'export const primeReadResponse = () => {};',
+    'export const requestGovernor = { acquire: () => {}, release: () => {} };',
     'export const base44 = { entities: { ChecklistSubItem: { fixtureKind: "options" },',
-    'AuthorizedEmail: { fixtureKind: "users" }, GlobalSettings: { fixtureKind: "settings" } } };',
+    'AuthorizedEmail: { fixtureKind: "users" }, GlobalSettings: { fixtureKind: "settings" } },',
+    'functions: { invoke: async (name, payload) => {',
+    '  if (String(name && name.name || name).startsWith("staffDataRead")) {',
+    '    if (payload && Array.isArray(payload.entities)) {',
+    '      const out = {};',
+    '      for (const e of payload.entities) {',
+    '        out[e.entity] = e.entity === "ChecklistSubItem" ? [',
+    '          { id: "safety", name: "Safety Review", applies_to_product_types: ["Cabinet Sign"], order: 0 },',
+    '          { id: "permit", name: "Permit Review", applies_to_product_types: ["Cabinet Sign"], order: 1 },',
+    '        ] : [];',
+    '      }',
+    '      return { entities: out };',
+    '    }',
+    '    if (payload && payload.entity === "ChecklistSubItem") return { items: [',
+    '      { id: "safety", name: "Safety Review", applies_to_product_types: ["Cabinet Sign"], order: 0 },',
+    '      { id: "permit", name: "Permit Review", applies_to_product_types: ["Cabinet Sign"], order: 1 },',
+    '    ] };',
+    '    return { items: [] };',
+    '  }',
+    '  throw Error("Unexpected synthetic function call: " + name);',
+    '} } };',
+  ].join("\n"));
+  await writeFile(path.join(scratch, "mockAuth.js"), [
+    'export const getSessionToken = () => "fixture-session";',
+    'export const getSessionUser = () => ({ id: "fixture", email: "fixture@example.test", role: "admin" });',
+    'export const getStoredAdminSettingsCapability = () => true;',
+    'export const useAuth = () => ({ currentUser: { id: "fixture", email: "fixture@example.test", role: "user" }, sessionToken: "fixture" });',
+    'export const readKioskKey = () => "";',
+    'export const AuthProvider = ({ children }) => children;',
   ].join("\n"));
   await writeFile(path.join(scratch, "mockReaders.js"), [
     "// Read-only synthetic template data. Any save attempt is a test failure.",
@@ -126,7 +157,7 @@ try {
   ].join("\n"));
   await writeFile(path.join(scratch, "main.jsx"), [
     'import React from "react"; import {createRoot} from "react-dom/client";',
-    'import TemplateBuilder from "/@fs/" + path.join(root, "src/components/sips/TemplateBuilder.jsx").replace(/\\/g, "/") + '";',
+    'import TemplateBuilder from "/@fs/' + path.join(root, "src/components/sips/TemplateBuilder.jsx").replace(/\\/g, "/") + '";',
     'window.__sipsSaved = [',
     '  {id:"saved-base", product_name:"Existing Cabinet", product_type:"Cabinet Sign", text:"Base checklist", status:"Completed", approved_by:"Supervisor"},',
     '  {id:"saved-option", product_name:"Existing Cabinet", product_type:"Cabinet Sign", sub_template_name:"Safety Review", text:"Review safety", status:"Completed", approved_by:"Supervisor"}',
@@ -146,6 +177,7 @@ try {
       { find: "@/api/base44Client", replacement: path.join(scratch, "mockClient.js") },
       { find: "@/components/estimator/loadAllEntityRows", replacement: path.join(scratch, "mockReaders.js") },
       { find: "@/components/permitting/permitGlobalSettingsPersistence", replacement: path.join(scratch, "mockReaders.js") },
+      { find: "@/components/auth/EmailGate", replacement: path.join(scratch, "mockAuth.js") },
       { find: /^@\//, replacement: path.join(root, "src") + "/" },
     ] },
     server: { host: "127.0.0.1", port: 0, fs: { allow: [root, scratch] } },
