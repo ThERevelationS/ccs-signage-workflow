@@ -18,7 +18,7 @@ try {
  await writeFile(path.join(scratch,"index.html"),'<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/styles.css"></head><body><div id="root"></div><script type="module" src="/main.jsx"></script></body></html>');
  await writeFile(path.join(scratch,"api.js"),`
 const canonical=v=>Array.isArray(v)?v.map(canonical):v&&typeof v==="object"?Object.fromEntries(Object.keys(v).sort().map(k=>[k,canonical(v[k])])):v;
-export const base44={entities:{GlobalSettings:{filter:async()=>{window.fixture.reads++;return [{id:"setting",updated_date:"catalog1",setting_value:{items:[structuredClone(window.fixture.original)]}}];}}},functions:{invoke:async(name,body)=>{
+export const isRetryableFunction=()=>false;export const primeReadResponse=()=>{};export const requestGovernor={acquire:()=>{},release:()=>{}};export const base44={entities:{GlobalSettings:{filter:async()=>{window.fixture.reads++;return [{id:"setting",updated_date:"catalog1",setting_value:{items:[structuredClone(window.fixture.original)]}}];}}},functions:{invoke:async(name,body)=>{
  window.fixture.calls.push({name,body});if(name!=="permittingOfficeCandidate" || body.action!=="identity_preview"){window.fixture.writes++;throw Error("Unexpected action");}
  const mode=window.fixture.mode,office=structuredClone(window.fixture.original),historical=structuredClone(office.office_candidate_registration.snapshot),fresh=structuredClone(historical);
  fresh.source.authority_classification="administrative_guidance";
