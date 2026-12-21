@@ -106,10 +106,13 @@ try {
   ' ChecklistSubItem:{fixtureKind:"option"},AuthorizedEmail:{fixtureKind:"users"},',
   ' GlobalSettings:{fixtureKind:"setting"}',
   '}};',
+ 'export const isRetryableFunction=()=>false;',
+ 'export const primeReadResponse=()=>{};',
+ 'export const requestGovernor={acquire:()=>{},release:()=>{}};',
  ].join("\n"));
  await writeFile(path.join(scratch,"mockReaders.js"),[
-  'export async function loadAllEntityRows({entity}){',
-  ' if(entity.fixtureKind==="users"){',
+  'export async function loadAllEntityRows({entity,label}){',
+  ' if(entity.fixtureKind==="users"||/authorized users/i.test(label||"")){',
   '  const snapshot=(window.__syntheticAuthorizedUsers||[]).map(u=>({...u}));',
   '  if(window.__holdNextAuthorizedUserRead){',
   '   window.__holdNextAuthorizedUserRead=false;',
@@ -120,7 +123,7 @@ try {
   '  }',
   '  return snapshot;',
   ' }',
-  ' if(entity.fixtureKind==="option")return [',
+  ' if(entity.fixtureKind==="option"||/sub-templates/i.test(label||""))return [',
   '  {id:"safety",name:"Safety Review",order:0,applies_to_product_types:["Cabinet Sign"]},',
   '  {id:"permit",name:"Permit Review",order:1,applies_to_product_types:["Cabinet Sign"]} ];',
   ' throw Error("Unexpected entity read");',
@@ -173,7 +176,7 @@ try {
  ].join("\n"));
  await writeFile(path.join(scratch,"main.jsx"),[
   'import React from "react"; import {createRoot} from "react-dom/client";',
-  'import TemplateBuilder from "/@fs'+path.join(root,"src/components/sips/TemplateBuilder.jsx")+'";',
+  'import TemplateBuilder from "/@fs/'+path.join(root,"src/components/sips/TemplateBuilder.jsx").replace(/\\/g,"/")+'";',
   'window.__savedRows=[{id:"saved-1",text:"Completed installation",status:"Completed",approved_by:"Supervisor"}];',
   'window.__writeAttempts=0;window.__closeCount=0;window.__applyCount=0;',
   'window.__saveCalls=[];window.__pendingSaves=[];window.__settledSaves=[];',
@@ -194,6 +197,7 @@ try {
   resolve:{alias:[
    {find:"@/api/base44Client",replacement:path.join(scratch,"mockClient.js")},
    {find:"@/components/estimator/loadAllEntityRows",replacement:path.join(scratch,"mockReaders.js")},
+   {find:"@/lib/loadAllEntityRows",replacement:path.join(scratch,"mockReaders.js")},
    {find:"@/components/permitting/permitGlobalSettingsPersistence",replacement:path.join(scratch,"mockReaders.js")},
    {find:"./templateBuilderPersistence",replacement:path.join(scratch,"mockPersistence.js")},
    {find:/^@\//,replacement:path.join(root,"src")+"/"},
