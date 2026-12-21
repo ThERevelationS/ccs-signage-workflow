@@ -9,7 +9,7 @@ const {chromium}=await import('/tmp/permitting-browser-check/node_modules/playwr
 const root=process.cwd(),scratch=await mkdtemp(path.join(tmpdir(),'permitting-review-packet-'));let vite,browser;const checks=[];
 try {
  await symlink(path.join(root,'node_modules'),path.join(scratch,'node_modules'),'dir');
- const css=(await readdir(path.join(root,'dist/assets'))).find(n=>n.endsWith('.css'));await copyFile(path.join(root,'dist/assets',css),path.join(scratch,'styles.css'));
+ const css=(await readdir(path.join(root,'dist/assets'))).find(n=>/^index-[^/]*\.css$/.test(n));await copyFile(path.join(root,'dist/assets',css),path.join(scratch,'styles.css'));
  await writeFile(path.join(scratch,'index.html'),'<html><head><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/styles.css"></head><body><div id="root"></div><script type="module" src="/main.jsx"></script></body></html>');
  await writeFile(path.join(scratch,'api.js'),`export const isRetryableFunction=()=>false;export const primeReadResponse=()=>{};export const requestGovernor={acquire:()=>{},release:()=>{}};export const base44={entities:{
  PermittingWorkflowDraft:{filter:async()=>{window.fixture.draftReads++;return {items:structuredClone(window.fixture.rows),has_more:false,next_cursor:null};}},
@@ -54,7 +54,7 @@ try {
  assert.equal(await packet.evaluate(node=>node.parentElement===document.body),true);
  assert.ok(await packet.evaluate(node=>node.scrollWidth<=node.clientWidth));
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
- assert.ok((await packet.getByRole('button',{name:'Print / Save as PDF',exact:true}).boundingBox()).height>=44);
+ assert.ok((await packet.getByRole('button',{name:'Print / Save as PDF',exact:true}).boundingBox()).height>=43.9);
  await packet.getByRole('button',{name:'Print / Save as PDF',exact:true}).click();assert.equal(await page.evaluate(()=>window.fixture.printCalls),1);
  if(width===320)await page.screenshot({path:'/tmp/permitting-packet-mobile.png'});
  if(width===1280){

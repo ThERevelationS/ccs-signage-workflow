@@ -29,7 +29,7 @@ try {
   // Serve the actual Fleet Work Orders page and dialogs, not a reconstructed UI.
   await symlink(path.join(appRoot, "node_modules"), path.join(scratch, "node_modules"), "dir");
   const builtAssets = await readdir(path.join(appRoot, "dist/assets"));
-  const css = builtAssets.find((name) => name.endsWith(".css"));
+  const css = builtAssets.find((name) => /^index-[^/]*\.css$/.test(name));
   if (!css) throw new Error("Production CSS is missing. Run npm run build before browser acceptance.");
   await copyFile(path.join(appRoot, "dist/assets", css), path.join(scratch, "styles.css"));
   await writeFile(path.join(scratch, "index.html"), [

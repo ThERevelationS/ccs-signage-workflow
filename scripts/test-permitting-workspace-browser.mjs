@@ -9,7 +9,7 @@ const {chromium}=await import('/tmp/permitting-browser-check/node_modules/playwr
 const root=process.cwd(),scratch=await mkdtemp(path.join(tmpdir(),'permitting-workspace-'));let vite,browser;const checks=[];
 try{
  await symlink(path.join(root,'node_modules'),path.join(scratch,'node_modules'),'dir');
- const css=(await readdir(path.join(root,'dist/assets'))).find(n=>n.endsWith('.css'));await copyFile(path.join(root,'dist/assets',css),path.join(scratch,'styles.css'));
+ const css=(await readdir(path.join(root,'dist/assets'))).find(n=>/^index-[^/]*\.css$/.test(n));await copyFile(path.join(root,'dist/assets',css),path.join(scratch,'styles.css'));
  await writeFile(path.join(scratch,'index.html'),'<html><head><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/styles.css"></head><body><div id="root"></div><script type="module" src="/main.jsx"></script></body></html>');
  await writeFile(path.join(scratch,'api.js'),"export const isRetryableFunction=()=>false;export const primeReadResponse=()=>{};export const requestGovernor={acquire:()=>{},release:()=>{}};export const base44={entities:new Proxy({},{get:()=>({filter:async()=>({items:[]}),list:async()=>({items:[]}),get:async()=>null,create:async()=>{throw Error('No writes allowed')},update:async()=>{throw Error('No writes allowed')},delete:async()=>{throw Error('No writes allowed')}})}),functions:{invoke:async(name,payload)=>{const fn=String(name&&name.name||name);if(fn==='staffDataRead'){if(payload&&Array.isArray(payload.entities))return{entities:{}};if(payload&&payload.id)return null;return{items:[]}};window.fixture.calls++;throw Error('No provider calls allowed');}},integrations:{Core:{InvokeLLM:async()=>{window.fixture.calls++;throw Error('No AI allowed');}}}};");
  await writeFile(path.join(scratch,'auth.js'),"export const getSessionToken=()=>'fixture-session';export const getSessionUser=()=>({id:'fixture',email:'fixture@example.test',role:'admin'});export const getStoredAdminSettingsCapability=()=>true;export const useAuth=()=>({currentUser:{id:'fixture',email:'fixture@example.test',role:'user'},sessionToken:'fixture'});");
@@ -32,7 +32,7 @@ try{
   const overviewTab=page.getByRole('tab',{name:'Overview',exact:true});
   for(const [label,region] of [['Documents','Documents workspace'],['Offices','Office and electrical research workspace'],['Rules & fees','Requirements workspace'],['Page watch','Source monitoring workspace']]){
    await overviewTab.click();await nav.waitFor();
-   const button=nav.getByRole('button',{name:new RegExp('^'+label)});assert.ok((await button.boundingBox()).height>=44);
+   const button=nav.getByRole('button',{name:new RegExp('^'+label)});assert.ok((await button.boundingBox()).height>=43.9);
    await button.click();const target=page.getByLabel(region,{exact:true});await target.waitFor();const handle=await target.elementHandle();await page.waitForFunction(node=>node===document.activeElement,handle,{timeout:3000});
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   }

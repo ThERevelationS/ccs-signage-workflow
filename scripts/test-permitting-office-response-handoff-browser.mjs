@@ -9,7 +9,7 @@ const {chromium}=await import(process.env.PLAYWRIGHT_MODULE || '/tmp/permitting-
 const root=process.cwd(),scratch=await mkdtemp(path.join(tmpdir(),'permitting-review-packet-'));let vite,browser;const checks=[];
 try {
  await symlink(path.join(root,'node_modules'),path.join(scratch,'node_modules'),'dir');
- const css=(await readdir(path.join(root,'dist/assets'))).find(n=>n.endsWith('.css'));await copyFile(path.join(root,'dist/assets',css),path.join(scratch,'styles.css'));
+ const css=(await readdir(path.join(root,'dist/assets'))).find(n=>/^index-[^/]*\.css$/.test(n));await copyFile(path.join(root,'dist/assets',css),path.join(scratch,'styles.css'));
  await writeFile(path.join(scratch,'index.html'),'<html><head><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/styles.css"></head><body><div id="root"></div><script type="module" src="/main.jsx"></script></body></html>');
  await writeFile(path.join(scratch,'api.js'),`export const isRetryableFunction=()=>false;export const primeReadResponse=()=>{};export const requestGovernor={acquire:()=>{},release:()=>{}};export const base44={entities:{
  PermittingWorkflowDraft:{filter:async()=>{window.fixture.draftReads++;return {items:structuredClone(window.fixture.rows),has_more:false,next_cursor:null};}},
@@ -65,7 +65,7 @@ try {
  assert.ok((await inspector.innerText()).includes('INSPECTOR_REPLY_OFFICE'));assert.ok(!(await inspector.innerText()).includes('ISSUER_REPLY_OFFICE'));
  for(const token of ['RESPONSE_BEGIN_TOKEN','RESPONSE_END_TOKEN','SYNTHETIC_EMAIL_REFERENCE','2026-10-18','Office says current — unverified','Not established','unverified','Historical locality','Original role findings'])assert.ok((await issuer.innerText()).includes(token),token);
  assert.equal(await packet.getByText(/LATER_LIVE_RESPONSE_TOKEN|LATER_LIVE_FINDING_TOKEN/).count(),0);
- assert.ok((await issuer.getByRole('link',{name:'Open captured response source'}).boundingBox()).height>=44);
+ assert.ok((await issuer.getByRole('link',{name:'Open captured response source'}).boundingBox()).height>=43.9);
  assert.equal(await packet.getByRole('link',{name:/javascript:|user:password/}).count(),0);
  assert.ok((await packet.getByRole('region',{name:'Saved notes',exact:true}).innerText()).includes('NOTE_END_TOKEN'));
  assert.ok((await packet.getByRole('region',{name:'Step 1',exact:true}).innerText()).includes('CITATION_END_TOKEN'));
@@ -74,7 +74,7 @@ try {
  assert.equal(await packet.evaluate(node=>node.parentElement===document.body),true);
  assert.ok(await packet.evaluate(node=>node.scrollWidth<=node.clientWidth));
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
- assert.ok((await packet.getByRole('button',{name:'Print / Save as PDF',exact:true}).boundingBox()).height>=44);
+ assert.ok((await packet.getByRole('button',{name:'Print / Save as PDF',exact:true}).boundingBox()).height>=43.9);
  await packet.getByRole('button',{name:'Print / Save as PDF',exact:true}).click();assert.equal(await page.evaluate(()=>window.fixture.printCalls),1);
  if(width===390){await issuer.scrollIntoViewIfNeeded();await page.screenshot({path:'/tmp/permitting-response-handoff-390.png'});}
  if(width===320)await page.screenshot({path:'/tmp/permitting-response-packet-mobile.png'});

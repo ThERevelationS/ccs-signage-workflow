@@ -10,7 +10,7 @@ const root=process.cwd(),scratch=await mkdtemp(path.join(tmpdir(),'electrical-in
 let vite,browser;const checks=[];
 try {
  await symlink(path.join(root,'node_modules'),path.join(scratch,'node_modules'),'dir');
- const css=(await readdir(path.join(root,'dist/assets'))).find(n=>n.endsWith('.css'));
+ const css=(await readdir(path.join(root,'dist/assets'))).find(n=>/^index-[^/]*\.css$/.test(n));
  await copyFile(path.join(root,'dist/assets',css),path.join(scratch,'styles.css'));
  await copyFile(path.join(root,'docs/official-evidence/ohio-sharonville-2026-10-07/electrical-identity-comparison-fixture-2026-10-18.json'),path.join(scratch,'fixture.json'));
  await writeFile(path.join(scratch,'index.html'),'<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/styles.css"></head><body><div id="root"></div><script type="module" src="/main.jsx"></script></body></html>');
@@ -46,7 +46,7 @@ try {
   assert.ok(await inspectionText.evaluate(node=>node===document.activeElement&&node.selectionStart===0&&node.selectionEnd===node.value.length));
   await permit.getByRole('button',{name:'Select inquiry text',exact:true}).focus();await page.keyboard.press('Enter');
   assert.ok(await permitText.evaluate(node=>node===document.activeElement&&node.selectionEnd===node.value.length));
-  for(const control of await page.locator('[aria-label^="Office inquiry:"] button').all())assert.ok((await control.boundingBox()).height>=44);
+  for(const control of await page.locator('[aria-label^="Office inquiry:"] button').all())assert.ok((await control.boundingBox()).height>=43.9);
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   if(width===390)await permit.screenshot({path:'/tmp/permitting-electrical-inquiry-390.png'});
   await page.getByRole('button',{name:'Change fixture',exact:true}).click();

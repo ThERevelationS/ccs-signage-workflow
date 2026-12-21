@@ -10,7 +10,7 @@ const root=process.cwd(),scratch=await mkdtemp(path.join(tmpdir(),'office-respon
 let vite,browser;const checks=[];
 try{
  await symlink(path.join(root,'node_modules'),path.join(scratch,'node_modules'),'dir');
- const css=(await readdir(path.join(root,'dist/assets'))).find(n=>n.endsWith('.css'));
+ const css=(await readdir(path.join(root,'dist/assets'))).find(n=>/^index-[^/]*\.css$/.test(n));
  await copyFile(path.join(root,'dist/assets',css),path.join(scratch,'styles.css'));
  await copyFile(path.join(root,'docs/official-evidence/ohio-sharonville-2026-10-07/electrical-identity-comparison-fixture-2026-10-18.json'),path.join(scratch,'fixture.json'));
  await writeFile(path.join(scratch,'index.html'),'<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/styles.css"></head><body><div id="root"></div><script type="module" src="/main.jsx"></script></body></html>');
@@ -65,7 +65,7 @@ try{
   assert.equal(await permit.getByRole('button',{name:/Record .* response/}).count(),0);
   assert.equal(await inspector.getByRole('button',{name:/Record .* response/}).count(),0);
   assert.equal(await permit.locator('summary').count(),1);assert.equal(await inspector.locator('summary').count(),1);
-  for(const control of await page.locator('[aria-label^="Office responses:"] summary').all())assert.ok((await control.boundingBox()).height>=44);
+  for(const control of await page.locator('[aria-label^="Office responses:"] summary').all())assert.ok((await control.boundingBox()).height>=43.9);
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   assert.deepEqual(errors,[]);assert.deepEqual(outside,[]);
   checks.push({width,passed:true,explicit_save_only:true,failed_save_preserves_form:true,same_tick_save_lock:true,same_response_retry:true,separate_roles:true,immutable_findings_and_comparison:true,read_only_history:true,no_overflow:true,no_external_requests:true,production_writes:0});

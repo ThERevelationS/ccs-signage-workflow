@@ -15,7 +15,7 @@ try{
  await symlink(path.join(root,'node_modules'),path.join(scratch,'node_modules'),'dir');
  await writeFile(path.join(scratch,'older.pdf'),pdf);await writeFile(path.join(scratch,'latest.pdf'),pdf);
  await writeFile(path.join(scratch,'oversized.pdf'),Buffer.concat([pdf,Buffer.alloc(12*1024*1024+1)]));
- const css=(await readdir(path.join(root,'dist/assets'))).find(n=>n.endsWith('.css'));await copyFile(path.join(root,'dist/assets',css),path.join(scratch,'styles.css'));
+ const css=(await readdir(path.join(root,'dist/assets'))).find(n=>/^index-[^/]*\.css$/.test(n));await copyFile(path.join(root,'dist/assets',css),path.join(scratch,'styles.css'));
  await writeFile(path.join(scratch,'index.html'),'<html><head><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/styles.css"></head><body><div id="root"></div><script type="module" src="/main.jsx"></script></body></html>');
  await writeFile(path.join(scratch,'api.js'),`export const isRetryableFunction=()=>false;export const primeReadResponse=()=>{};export const requestGovernor={acquire:()=>{},release:()=>{}};export const base44={entities:{
  PermittingRule:{filter:async(query,options)=>{window.fixture.reads.push({entity:'rules',query,options});return {items:query.jurisdiction_id==='fixture-populated'?window.fixture.rules:[]};}},

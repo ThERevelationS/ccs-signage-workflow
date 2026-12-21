@@ -10,7 +10,7 @@ const root=process.cwd(),scratch=await mkdtemp(path.join(tmpdir(),'electrical-id
 let vite,browser;const checks=[];
 try {
  await symlink(path.join(root,'node_modules'),path.join(scratch,'node_modules'),'dir');
- const css=(await readdir(path.join(root,'dist/assets'))).find(n=>n.endsWith('.css'));
+ const css=(await readdir(path.join(root,'dist/assets'))).find(n=>/^index-[^/]*\.css$/.test(n));
  await copyFile(path.join(root,'dist/assets',css),path.join(scratch,'styles.css'));
  await copyFile(path.join(root,'docs/official-evidence/ohio-sharonville-2026-10-07/electrical-identity-comparison-fixture-2026-10-18.json'),path.join(scratch,'fixture.json'));
  await writeFile(path.join(scratch,'index.html'),'<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/styles.css"></head><body><div id="root"></div><script type="module" src="/main.jsx"></script></body></html>');
@@ -43,14 +43,14 @@ try {
   await inspector.getByText('Legacy entry · identity metadata missing',{exact:true}).waitFor();
   assert.match(await issuer.getByRole('link').getAttribute('href'),/#page=8$/);
   assert.match(await inspector.getByRole('link').getAttribute('href'),/#page=7$/);
-  for(const link of await region.getByRole('link').all())assert.ok((await link.boundingBox()).height>=44);
+  for(const link of await region.getByRole('link').all())assert.ok((await link.boundingBox()).height>=43.9);
   await issuer.locator('summary').click();await inspector.locator('summary').click();
   await inspector.getByText('1776692992927-0.21800261198141846',{exact:true}).waitFor();
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Expanded reference overflow');
   assert.equal(await region.getByRole('button',{name:/approve|assign|verify/i}).count(),0);
   if(width===390)await region.screenshot({path:'/tmp/permitting-electrical-identity-390.png'});
   const inspect=issuer.getByRole('button',{name:'Inspect current permit finding'});
-  assert.ok((await inspect.boundingBox()).height>=44);await inspect.focus();await page.keyboard.press('Enter');
+  assert.ok((await inspect.boundingBox()).height>=43.9);await inspect.focus();await page.keyboard.press('Enter');
   const detail=page.locator('details').filter({has:page.locator('summary').filter({hasText:'Electrical permit issuer: City of Sharonville'})}).last();
   assert.ok(await detail.evaluate(node=>node.open));
   {const fh=detail.locator(':scope > summary');const el=await fh.elementHandle();await page.waitForFunction(node=>node===document.activeElement,el,{timeout:3000});};

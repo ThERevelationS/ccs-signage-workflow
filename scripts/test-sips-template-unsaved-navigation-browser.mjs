@@ -95,7 +95,7 @@ async function assertBlockedNavigation(page, otherEditor, otherTab, busyLabel) {
 try {
  await symlink(path.join(root,"node_modules"),path.join(scratch,"node_modules"),"dir");
  const assets=await readdir(path.join(root,"dist/assets"));
- const css=assets.find(a=>a.endsWith(".css"));
+ const css=assets.find(a=>/^index-[^/]*\.css$/.test(a));
  if(!css) throw Error("Build production CSS first");
  await copyFile(path.join(root,"dist/assets",css),path.join(scratch,"styles.css"));
  await writeFile(path.join(scratch,"index.html"),

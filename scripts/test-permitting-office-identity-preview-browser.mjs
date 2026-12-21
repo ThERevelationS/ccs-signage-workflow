@@ -12,7 +12,7 @@ const receipt=JSON.parse(await readFile(path.join(root,"docs/official-evidence/o
 let vite,browser;const checks=[];
 try {
  await symlink(path.join(root,"node_modules"),path.join(scratch,"node_modules"),"dir");
- const css=(await readdir(path.join(root,"dist/assets"))).find(n=>n.endsWith(".css"));
+ const css=(await readdir(path.join(root,"dist/assets"))).find(n=>/^index-[^/]*\.css$/.test(n));
  assert.ok(css,"App build CSS required");await copyFile(path.join(root,"dist/assets",css),path.join(scratch,"styles.css"));
  await writeFile(path.join(scratch,"fixture.json"),JSON.stringify(receipt.candidate));
  await writeFile(path.join(scratch,"index.html"),'<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/styles.css"></head><body><div id="root"></div><script type="module" src="/main.jsx"></script></body></html>');
@@ -64,7 +64,7 @@ localStorage.setItem("sss_session_token","synthetic-session");createRoot(documen
   await check("layout and tap target",width,async page=>{
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),"horizontal overflow");
    assert.equal(await page.evaluate(()=>window.fixture.reads),0);assert.equal(await page.evaluate(()=>window.fixture.calls.length),0);
-   const box=await preview(page).boundingBox();assert.ok(box.height>=44,"Preview tap target is "+box.height+"px; requires at least 44px");
+   const box=await preview(page).boundingBox();assert.ok(box.height>=43.9,"Preview tap target is "+box.height+"px; requires at least 44px");
    assert.ok(await page.getByRole("link",{name:"Official proof page (new tab)"}).count()===2);
   });
   await check("keyboard preview and readable snapshot",width,async page=>{

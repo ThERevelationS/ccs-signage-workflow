@@ -47,7 +47,7 @@ const stateKey = "ccs_focus_timer:v1:synthetic-person-a";
 try {
   await symlink(path.join(appRoot, "node_modules"), path.join(scratch, "node_modules"), "dir");
   const assets = await readdir(path.join(appRoot, "dist/assets"));
-  const css = assets.find((name) => name.endsWith(".css"));
+  const css = assets.find((name) => /^index-[^/]*\.css$/.test(name));
   assert.ok(css, "First build the CCS site to produce Tailwind CSS");
   await copyFile(path.join(appRoot, "dist/assets", css), path.join(scratch, "styles.css"));
   await writeFile(path.join(scratch, "index.html"),

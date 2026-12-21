@@ -9,7 +9,7 @@ const {chromium}=await import('/tmp/permitting-browser-check/node_modules/playwr
 const root=process.cwd(),scratch=await mkdtemp(path.join(tmpdir(),'permitting-citation-evidence-'));let vite,browser;const checks=[];
 try {
  await symlink(path.join(root,'node_modules'),path.join(scratch,'node_modules'),'dir');
- const css=(await readdir(path.join(root,'dist/assets'))).find(n=>n.endsWith('.css'));await copyFile(path.join(root,'dist/assets',css),path.join(scratch,'styles.css'));
+ const css=(await readdir(path.join(root,'dist/assets'))).find(n=>/^index-[^/]*\.css$/.test(n));await copyFile(path.join(root,'dist/assets',css),path.join(scratch,'styles.css'));
  await writeFile(path.join(scratch,'index.html'),'<html><head><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/styles.css"></head><body><div id="root"></div><script type="module" src="/main.jsx"></script></body></html>');
  await writeFile(path.join(scratch,'api.js'),`export const isRetryableFunction=()=>false;export const primeReadResponse=()=>{};export const requestGovernor={acquire:()=>{},release:()=>{}};export const base44={entities:{
  PermittingWorkflowDraft:{filter:async()=>({items:window.fixture.rows,has_more:false,next_cursor:null}),get:async id=>structuredClone(window.fixture.ancestors[id])},

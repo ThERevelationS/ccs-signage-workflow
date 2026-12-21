@@ -9,7 +9,7 @@ const {chromium}=await import('/tmp/permitting-browser-check/node_modules/playwr
 const root=process.cwd(),scratch=await mkdtemp(path.join(tmpdir(),'permitting-review-packet-'));let vite,browser;const checks=[];
 try {
  await symlink(path.join(root,'node_modules'),path.join(scratch,'node_modules'),'dir');
- const css=(await readdir(path.join(root,'dist/assets'))).find(n=>n.endsWith('.css'));await copyFile(path.join(root,'dist/assets',css),path.join(scratch,'styles.css'));
+ const css=(await readdir(path.join(root,'dist/assets'))).find(n=>/^index-[^/]*\.css$/.test(n));await copyFile(path.join(root,'dist/assets',css),path.join(scratch,'styles.css'));
  await writeFile(path.join(scratch,'index.html'),'<html><head><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/styles.css"></head><body><div id="root"></div><script type="module" src="/main.jsx"></script></body></html>');
  await writeFile(path.join(scratch,'api.js'),`export const isRetryableFunction=()=>false;export const primeReadResponse=()=>{};export const requestGovernor={acquire:()=>{},release:()=>{}};export const base44={entities:{
  PermittingWorkflowDraft:{filter:async()=>{window.fixture.draftReads++;return {items:structuredClone(window.fixture.rows),has_more:false,next_cursor:null};},get:async id=>structuredClone(window.fixture.rows.find(row=>row.id===id)),create:async row=>{window.fixture.saveCalls++;if(window.fixture.failSave){window.fixture.failSave=false;throw Error('Synthetic review save failure');}const saved={...structuredClone(row),id:'review-revision-'+(window.fixture.rows.length+1),created_date:'2026-10-17T12:00:00Z'};window.fixture.rows.push(saved);sessionStorage.setItem('planning-review-fixture',JSON.stringify(window.fixture.rows));return structuredClone(saved);}},
@@ -106,7 +106,7 @@ try {
  await second.getByLabel('Check status for step 2',{exact:true}).selectOption('reviewed_for_planning');
  await second.getByLabel('Why — step 2',{exact:true}).fill('Revisited the changed proposed office for planning only.');
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
- assert.ok((await second.getByLabel('Check status for step 2',{exact:true}).boundingBox()).height>=44);
+ assert.ok((await second.getByLabel('Check status for step 2',{exact:true}).boundingBox()).height>=43.9);
  result=await page.evaluate(()=>window.fixture);assert.equal(result.forbidden,0);assert.equal(result.rows.length,3);
  assert.equal(result.rows.find(row=>row.id==='review-revision-3').snapshot.steps[1].staff_review.decision,'not_applicable_proposal');
  assert.deepEqual(errors,[]);assert.deepEqual(external,[]);

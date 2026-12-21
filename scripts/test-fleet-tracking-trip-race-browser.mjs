@@ -27,7 +27,7 @@ const aliases = [
 
 try {
   await symlink(path.join(appRoot, "node_modules"), path.join(scratch, "node_modules"), "dir");
-  const css = (await readdir(path.join(appRoot, "dist/assets"))).find(name => name.endsWith(".css"));
+  const css = (await readdir(path.join(appRoot, "dist/assets"))).find(name=>/^index-[^/]*\.css$/.test(name));
   if (!css) throw new Error("Run npm run build before browser acceptance.");
   await copyFile(path.join(appRoot, "dist/assets", css), path.join(scratch, "styles.css"));
   await writeFile(path.join(scratch, "index.html"),

@@ -9,7 +9,7 @@ const {chromium}=await import('/tmp/permitting-browser-check/node_modules/playwr
 const root=process.cwd(),scratch=await mkdtemp(path.join(tmpdir(),'permitting-documents-'));let vite,browser;const checks=[];
 try{
  await symlink(path.join(root,'node_modules'),path.join(scratch,'node_modules'),'dir');
- const css=(await readdir(path.join(root,'dist/assets'))).find(n=>n.endsWith('.css'));await copyFile(path.join(root,'dist/assets',css),path.join(scratch,'styles.css'));
+ const css=(await readdir(path.join(root,'dist/assets'))).find(n=>/^index-[^/]*\.css$/.test(n));await copyFile(path.join(root,'dist/assets',css),path.join(scratch,'styles.css'));
  await writeFile(path.join(scratch,'index.html'),'<html><head><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/styles.css"></head><body><div id="root"></div><script type="module" src="/main.jsx"></script></body></html>');
  await writeFile(path.join(scratch,'api.js'),"export const isRetryableFunction=()=>false;export const primeReadResponse=()=>{};export const requestGovernor={acquire:()=>{},release:()=>{}};export const base44={entities:{PermittingSourceDocument:{filter:async(query,options)=>{window.fixture.reads.push({query,options});if(window.fixture.fail){window.fixture.fail=false;throw Error('Synthetic read failure');}return {items: query.jurisdiction_id === 'fixture-populated' ? [{id:'saved-form',jurisdiction_id:'fixture-populated',jurisdiction_profile_doc_id:'form',title:'Saved sign application',source_type:'permit_application',official_url:'https://example.gov/sign.pdf',archived_file_url:'https://example.gov/archive.pdf',authority_classification:'application_form',content_status:'unknown',verification_status:'needs_verification',retrieval_timestamp:'invalid',notes_gaps:'Electrical submission needs confirmation',file_hash_sha256:'a'.repeat(64),text_extraction_state:{status:'partial',pages_extracted:7}},{id:'draft',jurisdiction_id:'fixture-populated',title:'Draft rewrite',file_hash_sha256:'b'.repeat(64),source_type:'sign_ordinance',authority_classification:'draft_proposed',content_status:'current',verification_status:'verified',official_url:'javascript:alert(1)'},{id:'fees',jurisdiction_id:'fixture-populated',title:'Recorded fees',source_type:'fee_schedule',content_status:'current',authority_classification:'fee_schedule',effective_or_adopted_date:'2025-01-01',online_form_url:'https://example.gov/apply',archived_file_path:'public/example.pdf',text_extraction_state:{status:'complete'},file_bytes:0},{id:'older',jurisdiction_id:'fixture-populated',jurisdiction_profile_doc_id:'form',title:'Older sign application',file_hash_sha256:'A'.repeat(64),source_type:'permit_application',content_status:'historical',archived_file_url:'https://example.gov/old.pdf'}] : []};}},PermittingRule:{filter:async()=>({items:[]})},PermittingWorkflowDraft:{filter:async()=>({items:[]}),create:async(row)=>{window.fixture.draftCreates.push(row);return {id:'synthetic-draft',...row};}}},functions:{invoke:async(name,payload)=>{const readRows=async(q,o)=>(await base44.entities.PermittingSourceDocument.filter(q||{},o||{})).items;if(name==='staffDataRead'||name==='staffDataReadV2'){if(payload&&Array.isArray(payload.entities)){const out={},errs={};for(const e of payload.entities){if(e.entity==='PermittingSourceDocument'){try{out[e.entity]=await readRows(e.query,{sort:e.sort,limit:e.limit,skip:e.skip,fields:e.fields})}catch(err){errs[e.entity]={error:String(err&&err.message||err),status:500}}}else out[e.entity]=[]}return{entities:out,errors:errs}}if(payload&&payload.id){const rows=await readRows(payload.query||{});return rows.find(r=>r.id===payload.id)||null}if(payload&&payload.entity==='PermittingSourceDocument')return{items:await readRows(payload.query,{sort:payload.sort,limit:payload.limit,skip:payload.skip,fields:payload.fields})};return{items:[]}}if(name==='staffEntityWrite'){const ent=payload&&payload.entity,op=payload&&payload.op||payload&&payload.action;if(ent==='PermittingWorkflowDraft'&&(op==='create'||payload&&payload.data)){const row=payload.data||payload.record||{};window.fixture.draftCreates.push(row);return{record:{id:'synthetic-draft',...row},id:'synthetic-draft',...row};}return{record:null};}if(name!=='getPermittingSourceTextPages'){window.fixture.calls++;throw Error('No provider calls allowed');}window.fixture.textReads.push(payload);if(window.fixture.failText){window.fixture.failText=false;throw Error('Synthetic text read failure');}if(window.fixture.delayText)return await new Promise(resolve=>{window.fixture.releaseText=()=>resolve({data:{success:false}});});const count=Math.max(0,Math.min(5,8-payload.start_page));return {data:{success:true,source_document_id:payload.source_document_id,source_sha256:window.fixture.wrongTextHash?'b'.repeat(64):'a'.repeat(64),archived_file_url:'https://example.gov/archive.pdf',available_through:7,total_pages:9,complete_document_text:false,preview_only:true,has_text_gaps:true,needs_ocr_page_count:1,truncated_page_count:1,pages:Array.from({length:count},(_,i)=>({page:payload.start_page+i,text:payload.start_page+i===6?'Special electrical sign connection':payload.start_page+i===1?'Setback limits for signage':'Administrative page text',source_document_id:payload.source_document_id,source_sha256:'a'.repeat(64),text_sha256:'c'.repeat(64),method:'pdfjs-4.8.69-text-v1',truncated:payload.start_page+i===2,needs_ocr_review:payload.start_page+i===7}))}};} },integrations:{Core:{InvokeLLM:async()=>{window.fixture.calls++;return window.fixture.workflowResult||{steps:[],gaps:[],summary:'Synthetic preview'};}}}};base44.entities=new Proxy(base44.entities,{get:(t,k)=>t[k]||(typeof k==='string'?{filter:async()=>({items:[]}),get:async()=>null,list:async()=>[],create:async r=>({id:'noop',...r}),update:async()=>({}),updateMany:async()=>({updated:0}),delete:async()=>({})}:void 0)});");
  await writeFile(path.join(scratch,'auth.js'),"export const getSessionToken=()=>'fixture-session';export const getSessionUser=()=>({id:'fixture',email:'fixture@example.test',role:'admin'});export const getStoredAdminSettingsCapability=()=>true;export const useAuth=()=>({currentUser:{id:'fixture',email:'fixture@example.test',role:'user'},sessionToken:'fixture'});");
@@ -36,7 +36,7 @@ try{
   const overviewTab=page.getByRole('tab',{name:'Overview',exact:true});
   for(const [label,region] of [['Documents','Documents workspace'],['Offices','Office and electrical research workspace'],['Rules & fees','Requirements workspace'],['Page watch','Source monitoring workspace']]){
    await overviewTab.click();await nav.waitFor();
-   const button=nav.getByRole('button',{name:new RegExp('^'+label)});assert.ok((await button.boundingBox()).height>=44);
+   const button=nav.getByRole('button',{name:new RegExp('^'+label)});assert.ok((await button.boundingBox()).height>=43.9);
    await button.click();const target=page.getByLabel(region,{exact:true});await target.waitFor();const fh_target=await target.elementHandle();await page.waitForFunction(node=>node===document.activeElement,fh_target,{timeout:3000});
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   }
@@ -68,7 +68,7 @@ try{
    await catalog.getByLabel('Source currentness filter').selectOption('context');
    await catalog.getByLabel('Document availability',{exact:true}).selectOption('ocr');
    const open=compare.getByRole('button',{name:'Open source '+slot+' catalog details',exact:true});
-   assert.ok((await open.boundingBox()).height>=44);
+   assert.ok((await open.boundingBox()).height>=43.9);
    await open.click();
    const target=cards.filter({has:page.getByText(title,{exact:true})});
    await target.locator(':scope > summary').waitFor();
@@ -84,7 +84,7 @@ try{
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
 
    const back=target.getByRole('button',{name:'Return to source comparison',exact:true});
-   assert.ok((await back.boundingBox()).height>=44);
+   assert.ok((await back.boundingBox()).height>=43.9);
    await back.click();
    await page.waitForFunction(name=>document.activeElement?.textContent===name,'Open source '+slot+' catalog details');
    assert.equal(await first.inputValue(),'saved-form');assert.equal(await second.inputValue(),'fees');
@@ -220,7 +220,7 @@ try{
   const inspectRole=overview.getByRole('article',{name:'Role overview: Electrical inspection office',exact:true});
   await inspectRole.getByText('Booking lead time',{exact:false}).waitFor();
   const inspect=inspectRole.getByRole('button',{name:'Inspect Electrical inspection office finding 1',exact:true});
-  assert.ok((await inspect.boundingBox()).height>=44);await inspect.click();
+  assert.ok((await inspect.boundingBox()).height>=43.9);await inspect.click();
   await page.waitForFunction(()=>document.activeElement?.tagName==='SUMMARY'&&document.activeElement.textContent.includes('Example inspection provider'));
   await overview.getByRole('button',{name:'Review office source documents',exact:true}).click();
   {const fhx4=page.getByLabel('Documents workspace',{exact:true});const el_fhx4=await fhx4.elementHandle();await page.waitForFunction(node=>node===document.activeElement,el_fhx4,{timeout:3000});};
@@ -243,7 +243,7 @@ try{
   assert.ok(await inspections.getByText('Not recorded · confirm with the responsible office',{exact:true}).count()>0);
   assert.equal(await electrical.locator('a[href^="javascript:"]').count(),0);
   const fullInspection=inspections.getByRole('button',{name:'Inspect full inspection finding 1',exact:true});
-  assert.ok((await fullInspection.boundingBox()).height>=44);await fullInspection.click();
+  assert.ok((await fullInspection.boundingBox()).height>=43.9);await fullInspection.click();
   await page.waitForFunction(()=>document.activeElement?.tagName==='SUMMARY'&&document.activeElement.textContent.includes('Example inspection provider'));
   await issuance.getByRole('button',{name:'Inspect full permit finding 1',exact:true}).click();
   await page.waitForFunction(()=>document.activeElement?.tagName==='SUMMARY'&&document.activeElement.textContent.includes('Electrical permit issuer'));

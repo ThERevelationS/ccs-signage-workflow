@@ -179,7 +179,7 @@ async function caseRun(name, origin, run, { denyStorage = false, twoContexts = f
 try {
   await symlink(path.join(root, "node_modules"), path.join(scratch, "node_modules"), "dir");
   const assets = await readdir(path.join(root, "dist/assets"));
-  const css = assets.find((name) => name.endsWith(".css"));
+  const css = assets.find((name) => /^index-[^/]*\.css$/.test(name));
   assert.ok(css, "Run npm run build first");
   await copyFile(path.join(root, "dist/assets", css), path.join(scratch, "styles.css"));
   await writeFile(path.join(scratch, "index.html"),
