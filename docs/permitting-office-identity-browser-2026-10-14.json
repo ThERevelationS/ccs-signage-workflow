@@ -1,5 +1,5 @@
 {
-  "tested_at": "2026-12-21T13:11:08.218Z",
+  "tested_at": "2026-12-21T13:36:29.029Z",
   "browser": "159.0.8154.6",
   "mode": "isolated Chromium; actual components and app CSS; synthetic SDK; all external HTTP blocked",
   "production_writes": 0,

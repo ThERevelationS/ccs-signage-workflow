@@ -1,3 +1,4 @@
+const repoRoot=process.cwd().replace(/\\/g,'/');
 import assert from 'node:assert/strict';
 import {mkdtemp,writeFile,symlink,copyFile,readdir,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
@@ -15,7 +16,7 @@ try {
  await writeFile(path.join(scratch,'index.html'),'<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/styles.css"></head><body><div id="root"></div><script type="module" src="/main.jsx"></script></body></html>');
  await writeFile(path.join(scratch,'main.jsx'),[
   "import React,{useState} from 'react';import {createRoot} from 'react-dom/client';import initial from './fixture.json';",
-  "import Panel from "+JSON.stringify('/@fs'+root+'/src/components/permitting/OfficeResearchFindings.jsx')+";",
+  "import Panel from "+JSON.stringify('/@fs/'+repoRoot+'/src/components/permitting/OfficeResearchFindings.jsx')+";",
   "window.saves=[];function App(){const [research,setResearch]=useState(initial);window.current=research;return <main className='max-w-5xl mx-auto p-3'><button className='min-h-11' onClick={()=>{const next=structuredClone(initial);next.roles.find(r=>r.role==='electrical_permit').office_name='Changed candidate';setResearch(next);}}>Change fixture</button><Panel research={research} onSave={async next=>window.saves.push(next)}/></main>}createRoot(document.getElementById('root')).render(<App/>);"
  ].join('\n'));
  vite=await createServer({configFile:false,root:scratch,plugins:[react()],resolve:{alias:{'@':path.join(root,'src')}},server:{host:'127.0.0.1',port:0,fs:{allow:[root,scratch]}},logLevel:'error'});

@@ -1,3 +1,4 @@
+const repoRoot=process.cwd().replace(/\\/g,'/');
 import assert from 'node:assert/strict';
 import {mkdtemp,writeFile,symlink,copyFile,readdir,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
@@ -15,7 +16,7 @@ try {
  await writeFile(path.join(scratch,'index.html'),'<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/styles.css"></head><body><div id="root"></div><script type="module" src="/main.jsx"></script></body></html>');
  const main=[
  "import React,{useState} from 'react';import {createRoot} from 'react-dom/client';import initial from './fixture.json';",
- "import Panel from "+JSON.stringify('/@fs'+root+'/src/components/permitting/OfficeResearchFindings.jsx')+";",
+ "import Panel from "+JSON.stringify('/@fs/'+repoRoot+'/src/components/permitting/OfficeResearchFindings.jsx')+";",
  "window.fixture={original:JSON.stringify(initial),saves:[]};",
  "function App(){const [research,setResearch]=useState(initial);window.fixture.current=research;",
  "return <main className='max-w-5xl mx-auto p-3'><nav>{['legacy','unsafe','profile','reset'].map(mode=><button className='min-h-11 border p-2' key={mode} onClick={()=>{",
