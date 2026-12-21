@@ -12,8 +12,8 @@ const equal = (actual, expected, message) => {
   assert.deepEqual(JSON.parse(JSON.stringify(actual)), expected, message);
   checks++;
 };
-const persistence = readFileSync("src/components/workflow/workOrderPersistence.js", "utf8");
-const form = readFileSync("src/components/workflow/WorkOrderForm.jsx", "utf8");
+const persistence = readFileSync("src/components/workflow/workOrderPersistence.js", "utf8").replace(/\r\n/g,"\n");
+const form = readFileSync("src/components/workflow/WorkOrderForm.jsx", "utf8").replace(/\r\n/g,"\n");
 const ctx = {
   base44: {entities: {WorkOrder: {}}},
   saveTrackedFields(){throw Error("Unrelated tracked-field save");},
@@ -139,7 +139,7 @@ yes(injected.smartsheet_row_id===protectedNow.smartsheet_row_id &&
   "Even explicitly supplied sync identities cannot be changed via normal edit form.");
 const pages = ["Estimating","Design","Fabrication","Production","InstallationDeliver"];
 for (const page of pages) {
-  const source = readFileSync("src/pages/"+page+".jsx","utf8");
+  const source = readFileSync("src/pages/"+page+".jsx","utf8").replace(/\r\n/g,"\n");
   yes(source.includes("updateWorkOrderFromLoadedSnapshot("),
     page+" ordinary WorkOrder editing uses the same protected save boundary.");
 }

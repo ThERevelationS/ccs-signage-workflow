@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 
 // Execute actual Order action entry points against synthetic refs only.
 // No Base44 entity, import backend or real Smartsheet requests are contacted.
-const ui = readFileSync('src/components/orders/OrderSpreadsheet.jsx', 'utf8');
+const ui = readFileSync('src/components/orders/OrderSpreadsheet.jsx', 'utf8').replace(/\r\n/g,"\n");
 
 function isolate(start, end, identifier, env) {
   const a = ui.indexOf(start);

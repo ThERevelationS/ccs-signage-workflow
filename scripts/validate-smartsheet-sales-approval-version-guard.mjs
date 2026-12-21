@@ -54,7 +54,7 @@ const blocked=verifiedSalesConflictResolutionTargets({
 });
 same(blocked,{approvedDecisionIds:[],openReviewWorkOrderIds:[]},
   'An unverified record cannot resolve its pending approved review.');
-const backend=readFileSync('base44/functions/smartsheetSyncAction/entry.ts','utf8');
+const backend=readFileSync('base44/functions/smartsheetSyncAction/entry.ts','utf8').replace(/\r\n/g,"\n");
 check(backend.includes('approvedSalesPlanSnapshots = new Map<string, any>()') &&
   backend.includes('approvedSalesRecordStillCurrent(planned, latestById.get(id))'),
   'Production preflights approved plan versions from a batched fresh WorkOrder read.');

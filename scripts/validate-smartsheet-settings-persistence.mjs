@@ -2,9 +2,9 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { sameStableConfig, stableConfigString } from "../src/components/admin/smartsheetConfigState.mjs";
 
-const ui = readFileSync("src/components/admin/SmartsheetSyncSettings.jsx", "utf8");
-const persistence = readFileSync("src/components/admin/smartsheetSyncPersistence.js", "utf8");
-const backend = readFileSync("base44/functions/smartsheetSyncAction/entry.ts", "utf8");
+const ui = readFileSync("src/components/admin/SmartsheetSyncSettings.jsx", "utf8").replace(/\r\n/g,"\n");
+const persistence = readFileSync("src/components/admin/smartsheetSyncPersistence.js", "utf8").replace(/\r\n/g,"\n");
+const backend = readFileSync("base44/functions/smartsheetSyncAction/entry.ts", "utf8").replace(/\r\n/g,"\n");
 const globalSettingsSchema = readFileSync("base44/entities/GlobalSettings.jsonc", "utf8");
 
 let checks = 0;

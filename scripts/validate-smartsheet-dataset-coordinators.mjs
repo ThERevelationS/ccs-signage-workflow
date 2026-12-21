@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-const entry = readFileSync('base44/functions/smartsheetSyncAction/entry.ts', 'utf8');
-const review = readFileSync('base44/shared/smartsheetConflictReview.ts', 'utf8');
-const widget = readFileSync('src/components/admin/SmartsheetSyncWidget.jsx', 'utf8');
+const entry = readFileSync('base44/functions/smartsheetSyncAction/entry.ts', 'utf8').replace(/\r\n/g,"\n");
+const review = readFileSync('base44/shared/smartsheetConflictReview.ts', 'utf8').replace(/\r\n/g,"\n");
+const widget = readFileSync('src/components/admin/SmartsheetSyncWidget.jsx', 'utf8').replace(/\r\n/g,"\n");
 const salesWf = JSON.parse(readFileSync('base44/workflows/Smartsheet Scheduled Sync.jsonc', 'utf8'));
 const orderWf = JSON.parse(readFileSync('base44/workflows/Smartsheet Scheduled Order Sync.jsonc', 'utf8'));
 

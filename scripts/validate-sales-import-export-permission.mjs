@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-const page = readFileSync("src/pages/SalesPipeline.jsx", "utf8");
-const sheet = readFileSync("src/components/sales/SalesPipelineSpreadsheet.jsx", "utf8");
-const verifyLogin = readFileSync("base44/functions/verifyLogin/entry.ts", "utf8");
-const verifySession = readFileSync("base44/functions/verifySession/entry.ts", "utf8");
-const importer = readFileSync("base44/functions/importSalesPipeline/entry.ts", "utf8");
+const page = readFileSync("src/pages/SalesPipeline.jsx", "utf8").replace(/\r\n/g,"\n");
+const sheet = readFileSync("src/components/sales/SalesPipelineSpreadsheet.jsx", "utf8").replace(/\r\n/g,"\n");
+const verifyLogin = readFileSync("base44/functions/verifyLogin/entry.ts", "utf8").replace(/\r\n/g,"\n");
+const verifySession = readFileSync("base44/functions/verifySession/entry.ts", "utf8").replace(/\r\n/g,"\n");
+const importer = readFileSync("base44/functions/importSalesPipeline/entry.ts", "utf8").replace(/\r\n/g,"\n");
 
 let checks = 0;
 const check = (value, label) => { assert.ok(value, label); checks += 1; };

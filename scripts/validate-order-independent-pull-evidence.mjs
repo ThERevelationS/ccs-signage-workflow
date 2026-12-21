@@ -107,7 +107,7 @@ await assert.rejects(() => saveOrderPullEvidence(badReadback, { startedAt: run1,
 await assert.rejects(() => assertNoUnresolvedOrderPullEvidence(badReadback), /unresolved/);
 console.log('PASS duplicate records, lost ACK, concurrent CAS, and silently lost readback all fail closed');
 
-const backend = readFileSync('base44/functions/smartsheetSyncAction/entry.ts', 'utf8');
+const backend = readFileSync('base44/functions/smartsheetSyncAction/entry.ts', 'utf8').replace(/\r\n/g,"\n");
 const claim = backend.slice(backend.indexOf('async function claimSyncRun('), backend.indexOf('const ALERT_SETTING_KEY'));
 assert.ok(claim.indexOf('assertNoUnresolvedOrderPullEvidence(') < claim.indexOf('entities.GlobalSettings.updateMany('));
 assert.match(claim, /if \(status\?\.order_pull_requested === true\)/);

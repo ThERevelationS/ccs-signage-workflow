@@ -11,7 +11,7 @@ const checks=[
  ['filtered selected row clears Est Inv draft', /setCorbridgeDraft\(\{ invoiceNumber: "", link: "" \}\)/],
  ['filtered selected row clears Est Inv error', /setCorbridgeSaveError\(""\)/],
  ['filtered selected row clears navigation anchor', /selectedQueueIndexRef\.current = null;/],
- ['effect responds to filtered queue changes', /\}, \[selectedWorkOrder\?\.id, filteredWorkOrders\]\);/],
+ ['effect responds to filtered queue changes', /\}, \[selectedWorkOrder\?\.id, filteredWorkOrders[,\]]/],
 ];
 let pass=0; for(const [name,re] of checks){if(re.test(src)) pass++; else {console.error('FAIL:',name); process.exitCode=1;}}
 console.log(`Sales filtered-detail isolation: ${pass}/${checks.length} PASS.`);

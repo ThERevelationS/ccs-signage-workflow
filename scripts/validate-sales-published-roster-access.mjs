@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-const spreadsheet = readFileSync("src/components/sales/SalesPipelineSpreadsheet.jsx", "utf8");
-const filterDialog = readFileSync("src/components/sales/CustomFilterDialog.jsx", "utf8");
-const persistence = readFileSync("src/components/sales/salesFilterPersistence.js", "utf8");
-const backend = readFileSync("base44/functions/manageSalesFilters/entry.ts", "utf8");
+const spreadsheet = readFileSync("src/components/sales/SalesPipelineSpreadsheet.jsx", "utf8").replace(/\r\n/g,"\n");
+const filterDialog = readFileSync("src/components/sales/CustomFilterDialog.jsx", "utf8").replace(/\r\n/g,"\n");
+const persistence = readFileSync("src/components/sales/salesFilterPersistence.js", "utf8").replace(/\r\n/g,"\n");
+const backend = readFileSync("base44/functions/manageSalesFilters/entry.ts", "utf8").replace(/\r\n/g,"\n");
 const authorizedSchema = readFileSync("base44/entities/AuthorizedEmail.jsonc", "utf8");
 
 let checks = 0;

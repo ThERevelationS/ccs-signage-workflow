@@ -70,9 +70,15 @@ const fullyRemote = reconcileSalesLiveEditPinWithRemote(
 assert.equal(fullyRemote, null,
   "Once a true remote edit replaces the only protected field, the row must return to fully live filtering/sorting.");
 
-const source = fs.readFileSync("src/components/sales/SalesPipelineSpreadsheet.jsx", "utf8");
-assert.match(source, /WorkOrder\.subscribe\(\(event\) =>/,
-  "Sales Pipeline must subscribe to WorkOrder realtime updates.");
+const source = fs.readFileSync("src/components/sales/SalesPipelineSpreadsheet.jsx", "utf8").replace(/\r\n/g,"\n");
+// The staff-gateway subscribe() shim emits events with data:null — no row id —
+// so every handler branch bailed while each tab still polled a 50-row
+// staffDataRead every 120s. The subscription was deliberately removed; the
+// 60s usePolling reload is the freshness mechanism. Pin THAT architecture.
+assert.match(source, /usePolling\(\(\) => loadWorkOrders\(false, recordScope\), 60000/,
+  "Sales Pipeline must keep the 60s polling freshness loop.");
+assert.doesNotMatch(source, /WorkOrder\.subscribe\(\(event\) =>/,
+  "The dead id-less realtime subscription must not return.");
 assert.match(source, /projectSalesRowForLiveView\(view|projectSalesRowForLiveView\(wo|viewRowFor/,
   "Sales filters/sorts must use the live-edit view projection.");
 assert.match(source, /releaseLiveEditPins\(\);[\s\S]*?No new Sales changes need Smartsheet sync/,

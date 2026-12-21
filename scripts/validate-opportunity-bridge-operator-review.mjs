@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 
-const review = fs.readFileSync(new URL('../src/components/admin/OpportunityBridgeReview.jsx', import.meta.url), 'utf8');
-const admin = fs.readFileSync(new URL('../src/pages/AdminSettings.jsx', import.meta.url), 'utf8');
+const review = fs.readFileSync(new URL('../src/components/admin/OpportunityBridgeReview.jsx', import.meta.url), 'utf8').replace(/\r\n/g,"\n");
+const admin = fs.readFileSync(new URL('../src/pages/AdminSettings.jsx', import.meta.url), 'utf8').replace(/\r\n/g,"\n");
 
 assert(review.includes('base44.functions.invoke("opportunityBridgeSimulation"'), 'Review UI must invoke only the guarded simulation endpoint.');
 assert(review.includes('simulation_only !== true'), 'Review UI must verify the backend simulation-only contract.');

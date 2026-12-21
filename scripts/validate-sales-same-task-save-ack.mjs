@@ -89,8 +89,8 @@ const safeRemote=guardSalesPushTaskPlan(after,
  {current_task_description:taskCol});
 ok(!safeRemote.taskStageHeld,'A same-Quoted-stage remote task remains reconcilable.');
 
-const code=readFileSync('src/components/sales/SalesPipelineSpreadsheet.jsx','utf8');
-const detail=readFileSync('src/components/sales/SalesOpportunityDialog.jsx','utf8');
+const code=readFileSync('src/components/sales/SalesPipelineSpreadsheet.jsx','utf8').replace(/\r\n/g,"\n");
+const detail=readFileSync('src/components/sales/SalesOpportunityDialog.jsx','utf8').replace(/\r\n/g,"\n");
 ok(code.includes('pendingSameTaskRepairRef.current.add(orderId)') &&
    code.includes('pendingSameTaskRepairRef.current.delete(orderId)') &&
    code.includes('const verifiedRepairFields = verifiedSameTaskRepair'),

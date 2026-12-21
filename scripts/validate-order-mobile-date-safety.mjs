@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-const source = readFileSync('src/components/orders/OrderMobileCards.jsx', 'utf8');
+const source = readFileSync('src/components/orders/OrderMobileCards.jsx', 'utf8').replace(/\r\n/g,"\n");
 const helperMatch = source.match(/export const safeOrderMobileDate = \(value\) => \{([\s\S]*?)\n\};/);
 assert.ok(helperMatch, 'mobile Order date parser should be exported for regression coverage');
 

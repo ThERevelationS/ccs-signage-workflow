@@ -56,9 +56,9 @@ const capped = compareHistoricalWorkOrderIds([
 ], [{id:"fresh"}]);
 assert.equal(capped.missing_backup_ids.length, 12, "bounded sample only");
 assert.equal(capped.backup_ids_absent_from_current,25, "exact total independent of sample limit");
-const gateway = readFileSync(new URL("../base44/functions/corebridgeApiAction/entry.ts", import.meta.url), "utf8");
-const verifier = readFileSync(new URL("../base44/shared/verifySeptember22WorkOrderBackup.ts", import.meta.url), "utf8");
-const ui = readFileSync(new URL("../src/components/admin/CorebridgeApiSettings.jsx", import.meta.url), "utf8");
+const gateway = readFileSync(new URL("../base44/functions/corebridgeApiAction/entry.ts", import.meta.url), "utf8").replace(/\r\n/g,"\n");
+const verifier = readFileSync(new URL("../base44/shared/verifySeptember22WorkOrderBackup.ts", import.meta.url), "utf8").replace(/\r\n/g,"\n");
+const ui = readFileSync(new URL("../src/components/admin/CorebridgeApiSettings.jsx", import.meta.url), "utf8").replace(/\r\n/g,"\n");
 assert(gateway.includes("authenticateSignShopSession"), "signed admin session required");
 assert(gateway.includes("verifySeptember22WorkOrderBackup(base44, records)"), "complete current snapshot compared");
 assert(!/\.(create|update|delete|bulkCreate|bulkUpdate)\s*\(/.test(gateway + verifier), "all verification paths read-only");

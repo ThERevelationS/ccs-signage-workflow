@@ -197,7 +197,7 @@ same(planSalesRemoteTaskApplication(
 }
 
 // 10. Backend wiring: arbitration, adoption batch, and the newly-reported gate.
-const backend = readFileSync("base44/functions/smartsheetSyncAction/entry.ts", "utf8");
+const backend = readFileSync("base44/functions/smartsheetSyncAction/entry.ts", "utf8").replace(/\r\n/g,"\n");
 check(backend.includes("local_pending_newly_reported"),
   "Pull result reports how much of the preserved set is newly reported.");
 check(backend.includes("local_wins_silent"),
@@ -210,7 +210,7 @@ check(backend.includes("adoptionBatch") && backend.includes("buildSalesTaskAdopt
   "Terminal adoptions commit through their own CAS batch.");
 check(backend.includes("openConflictLabels") && backend.includes("tab=${openConflicts > 0 ? 'sync_conflicts' : 'smartsheet'}"),
   "Alert email names pending conflicts and links to the review tab.");
-const reviewModule = readFileSync("base44/shared/smartsheetConflictReview.ts", "utf8");
+const reviewModule = readFileSync("base44/shared/smartsheetConflictReview.ts", "utf8").replace(/\r\n/g,"\n");
 check(reviewModule.includes("buildSalesTaskAdoptionPatch"),
   "Admin conflict resolution and pull adoption share the same transition builder.");
 

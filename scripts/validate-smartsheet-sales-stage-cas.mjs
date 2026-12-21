@@ -117,7 +117,7 @@ assert.equal(concurrent.record.current_task_description,"Conduct Site Survey","C
 assert.equal(concurrent.record.sales_stage_changed_at,undefined,"No fabricated timestamp on failed CAS"); checks++;
 assert(concurrent.audit.every(e=>e.status==="aborted"),"Failed CAS audit intents must be aborted");checks++;
 
-const backend = readFileSync("base44/functions/smartsheetSyncAction/entry.ts","utf8");
+const backend = readFileSync("base44/functions/smartsheetSyncAction/entry.ts","utf8").replace(/\r\n/g,"\n");
 assert(backend.includes("const stageBatch = dataset === 'sales' ? batch.filter"),"Stage candidates bypass bulkUpdate");checks++;
 assert(backend.includes("if (payload.length) await base44.asServiceRole.entities[entityName].bulkUpdate(payload)"),
   "Ordinary records retain existing bulk path without empty bulk calls"); checks++;
@@ -127,7 +127,7 @@ assert(backend.includes("CellHistory.bulkCreate(historyRows)") &&
   backend.includes("CellHistory.filter({ id: { $in: historyIds } }") &&
   backend.includes("Sales stage history did not pass ID-based read-back."),
   "Regular-user stage history is created and read back before sync completion");checks++;
-const detail = readFileSync("src/components/sales/SalesOpportunityDialog.jsx","utf8");
+const detail = readFileSync("src/components/sales/SalesOpportunityDialog.jsx","utf8").replace(/\r\n/g,"\n");
 assert(detail.includes('"sales_stage_changed_at"') && detail.includes('Stage timing recorded'),
   "Opportunity Detail displays the verified stage history event");checks++;
 assert(backend.includes("salesStageMetadataCandidates.push({ record: persisted, patch: snapshotPatch })") &&

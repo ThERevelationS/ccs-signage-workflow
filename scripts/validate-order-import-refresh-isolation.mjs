@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { canCommitOrderReload } from '../src/components/orders/orderReloadSafety.mjs';
 import { durablePendingOrderIds } from '../src/components/orders/orderSyncReconnect.mjs';
 
-const source = readFileSync('src/components/orders/OrderSpreadsheet.jsx', 'utf8');
+const source = readFileSync('src/components/orders/OrderSpreadsheet.jsx', 'utf8').replace(/\r\n/g,"\n");
 const start = source.indexOf('  const loadData = async (showLoading = true,');
 const end = source.indexOf('  useEffect(() => {\n    const refreshAuthoritativeOrders', start);
 assert.ok(start >= 0 && end > start, 'Real guarded Order reload must be isolated');

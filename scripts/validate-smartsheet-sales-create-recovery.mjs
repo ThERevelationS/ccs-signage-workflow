@@ -197,9 +197,9 @@ for (const at of [6,7]) {
 const bad=setup();bad.args.actor={email:''};
 await rejects(()=>recoverVerifiedSalesCreateLink(bad.args),/authenticated actor/);
 eq(bad.counts().writes,0,'No unauthenticated recovery write.');
-const source=readFileSync('base44/functions/smartsheetSyncAction/entry.ts','utf8');
-const client=readFileSync('src/components/admin/smartsheetSyncPersistence.js','utf8');
-const ui=readFileSync('src/components/sales/SalesCreateAttemptReview.jsx','utf8');
+const source=readFileSync('base44/functions/smartsheetSyncAction/entry.ts','utf8').replace(/\r\n/g,"\n");
+const client=readFileSync('src/components/admin/smartsheetSyncPersistence.js','utf8').replace(/\r\n/g,"\n");
+const ui=readFileSync('src/components/sales/SalesCreateAttemptReview.jsx','utf8').replace(/\r\n/g,"\n");
 ok(source.includes("if (action === 'recover_verified_sales_create')") &&
   source.includes("!hasSessionToken || adminActor?.role !== 'admin'"),
   'Production action explicitly requires an authenticated admin session.');

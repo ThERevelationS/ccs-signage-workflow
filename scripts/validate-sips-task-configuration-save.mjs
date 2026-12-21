@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 // Synthetic-only verification of the protected SIPS checklist save branch.
-const src = readFileSync(new URL("../base44/functions/fieldHistoryAction/entry.ts", import.meta.url), "utf8");
-const frontend = readFileSync(new URL("../src/components/sips/ProductChecklistDialog.jsx", import.meta.url), "utf8");
+const src = readFileSync(new URL("../base44/functions/fieldHistoryAction/entry.ts", import.meta.url), "utf8").replace(/\r\n/g,"\n");
+const frontend = readFileSync(new URL("../src/components/sips/ProductChecklistDialog.jsx", import.meta.url), "utf8").replace(/\r\n/g,"\n");
 
 let passed = 0;
 async function check(title, fn) {

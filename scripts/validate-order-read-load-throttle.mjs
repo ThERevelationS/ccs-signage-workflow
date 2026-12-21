@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createSmartsheetOrderPageGuard } from '../base44/shared/smartsheetOrderPageGuard.mjs';
 
-const sheet = readFileSync('src/components/orders/OrderSpreadsheet.jsx', 'utf8');
-const entry = readFileSync('base44/functions/smartsheetSyncAction/entry.ts', 'utf8');
+const sheet = readFileSync('src/components/orders/OrderSpreadsheet.jsx', 'utf8').replace(/\r\n/g,"\n");
+const entry = readFileSync('base44/functions/smartsheetSyncAction/entry.ts', 'utf8').replace(/\r\n/g,"\n");
 
 // Single-flight: quiet background loads must not stack in parallel while a
 // load is already paging entity rows.

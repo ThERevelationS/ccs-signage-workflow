@@ -27,8 +27,8 @@ assert.equal(action({
 }).kind, 'protected_edits');
 console.log('PASS Order recovery distinguishes remote retry, safe reload and protected drafts without offering a no-op reload');
 
-const sheet = readFileSync('src/components/orders/OrderSpreadsheet.jsx', 'utf8');
-const page = readFileSync('src/pages/OrderForm.jsx', 'utf8');
+const sheet = readFileSync('src/components/orders/OrderSpreadsheet.jsx', 'utf8').replace(/\r\n/g,"\n");
+const page = readFileSync('src/pages/OrderForm.jsx', 'utf8').replace(/\r\n/g,"\n");
 assert.match(sheet, /import \{ orderSaveRecoveryAction \} from/);
 assert.match(sheet, /const saveRecovery = orderSaveRecoveryAction\(\{[\s\S]*?hasProtectedDrafts: hasUnsavedChanges \|\| hasActiveOrderEdits\(\),[\s\S]*?busy: isLoading \|\| isSaving \|\| isSyncing/);
 assert.match(sheet, /saveRecovery\?\.kind === 'protected_edits'/);

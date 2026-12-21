@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-const page = readFileSync("src/pages/SalesPipeline.jsx", "utf8");
+const page = readFileSync("src/pages/SalesPipeline.jsx", "utf8").replace(/\r\n/g,"\n");
 let checks = 0;
 const check = (value, message) => { assert.ok(value, message); checks += 1; };
 

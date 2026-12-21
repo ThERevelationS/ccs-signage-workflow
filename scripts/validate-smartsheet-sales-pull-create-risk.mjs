@@ -158,7 +158,7 @@ const boundedDuplicates=classifySalesPullDuplicateLinkedRowRisks(manyDuplicates,
 equal(boundedDuplicates.count,26,'Complete collision count is preserved.');
 equal(boundedDuplicates.permanent_row_ids.length,20,'Review row ID samples are bounded.');
 yes(boundedDuplicates.rows_truncated,'Truncated collision samples are disclosed.');
-const backend=readFileSync('base44/functions/smartsheetSyncAction/entry.ts','utf8');
+const backend=readFileSync('base44/functions/smartsheetSyncAction/entry.ts','utf8').replace(/\r\n/g,"\n");
 const duplicateGateIndex=backend.indexOf('const duplicateSalesLinks = classifySalesPullDuplicateLinkedRowRisks(existingRecords, sheetId)');
 const deletedFilterIndex=backend.indexOf('existingRecords = (Array.isArray(existingRecords) ? existingRecords : []).filter');
 const matchingIndex=backend.indexOf('const recordsByRowId: Record<string, any> = {}');
@@ -214,7 +214,7 @@ yes(salesRunRequiresReview([{dataset:'sales',direction:'pull',created:0,updated:
 yes(!salesRunRequiresReview([{dataset:'sales',direction:'pull',created:0,updated:3,
   create_attempts_need_review:0,new_workorder_imports_held_for_create_review:0,errors:0}]),
   'A clean Sales pull is not mislabeled Needs Review by the new guard.');
-const admin=readFileSync('src/components/admin/SmartsheetSyncSettings.jsx','utf8');
+const admin=readFileSync('src/components/admin/SmartsheetSyncSettings.jsx','utf8').replace(/\r\n/g,"\n");
 yes(admin.includes('r.direction === "pull" && Number(r.create_attempts_need_review) > 0') &&
   admin.includes('new_workorder_imports_held_for_create_review'),
   'Admin sync result displays held new-workorder count only for affected Sales pull.');

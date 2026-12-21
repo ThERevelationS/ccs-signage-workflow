@@ -28,10 +28,10 @@ same(salesOpportunityDisplayName({ client_name: "" }), "Unnamed opportunity",
 same(salesOpportunityDisplayName({ client_name: "" }, "Unnamed customer"), "Unnamed customer",
   "Callers can retain surface-specific unnamed wording.");
 
-const row = readFileSync("src/components/sales/SalesPipelineRow.jsx", "utf8");
-const mobile = readFileSync("src/components/sales/SalesPipelineMobileCards.jsx", "utf8");
-const kanban = readFileSync("src/components/sales/SalesPipelineKanban.jsx", "utf8");
-const dialog = readFileSync("src/components/sales/SalesOpportunityDialog.jsx", "utf8");
+const row = readFileSync("src/components/sales/SalesPipelineRow.jsx", "utf8").replace(/\r\n/g,"\n");
+const mobile = readFileSync("src/components/sales/SalesPipelineMobileCards.jsx", "utf8").replace(/\r\n/g,"\n");
+const kanban = readFileSync("src/components/sales/SalesPipelineKanban.jsx", "utf8").replace(/\r\n/g,"\n");
+const dialog = readFileSync("src/components/sales/SalesOpportunityDialog.jsx", "utf8").replace(/\r\n/g,"\n");
 
 for (const [name, source] of [
   ["desktop table", row],

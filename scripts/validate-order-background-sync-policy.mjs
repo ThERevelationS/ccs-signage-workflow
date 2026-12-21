@@ -15,9 +15,9 @@ assert.equal(existsSync('src/shared/smartsheetOrderBackgroundPolicy.mjs'), false
 assert.equal(existsSync('base44/functions/smartsheetSyncAction/base44/shared/smartsheetOrderBackgroundPolicy.mjs'), false,
   'retired Order background lock module must not remain in the deploy bundle');
 
-const backend = readFileSync('base44/functions/smartsheetSyncAction/entry.ts', 'utf8');
-const bundle = readFileSync('base44/functions/smartsheetSyncAction/base44/functions/smartsheetSyncAction/entry.ts', 'utf8');
-const settings = readFileSync('src/components/admin/SmartsheetSyncSettings.jsx', 'utf8');
+const backend = readFileSync('base44/functions/smartsheetSyncAction/entry.ts', 'utf8').replace(/\r\n/g,"\n");
+const bundle = readFileSync('base44/functions/smartsheetSyncAction/base44/functions/smartsheetSyncAction/entry.ts', 'utf8').replace(/\r\n/g,"\n");
+const settings = readFileSync('src/components/admin/SmartsheetSyncSettings.jsx', 'utf8').replace(/\r\n/g,"\n");
 const orderWorkflow = readFileSync('base44/workflows/Smartsheet Scheduled Order Sync.jsonc', 'utf8');
 
 for (const [label, source] of [['backend', backend], ['deploy bundle', bundle]]) {

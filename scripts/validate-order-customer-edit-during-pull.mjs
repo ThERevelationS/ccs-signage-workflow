@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 
 // Synthetic Order Form UI event checks only. No app login, entity write, or
 // Smartsheet request is made by this regression.
-const source = readFileSync('src/components/orders/OrderSpreadsheet.jsx', 'utf8');
+const source = readFileSync('src/components/orders/OrderSpreadsheet.jsx', 'utf8').replace(/\r\n/g,"\n");
 const customerStart = source.indexOf('{/* Customer Name with Work Order Link */}');
 const customerEnd = source.indexOf('{/* Request Type */}', customerStart);
 assert.ok(customerStart >= 0 && customerEnd > customerStart, 'Customer input is inside Order Form only');

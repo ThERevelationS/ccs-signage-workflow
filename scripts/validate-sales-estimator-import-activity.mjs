@@ -85,7 +85,8 @@ equal(resolvePipelineLifecycleDates({
 equal(existing,initial,'New estimate Sales activity helper does not mutate live records.');
 
 const source=readFileSync('src/components/estimator/customerSync.js','utf8');
-const conversion=readFileSync('src/components/estimator/ConvertToWorkOrder.jsx','utf8');
+// Conversion pipeline extracted to estimateConversionService for the queue-level bulk actions.
+const conversion=readFileSync('src/components/estimator/estimateConversionService.js','utf8');
 check(source.includes('hasVerifiedEstimateSalesActivity(existing, fields, {') &&
   source.includes('quoteDateVerificationRequested,') &&
   source.includes('if (salesActivityChanged) {'),

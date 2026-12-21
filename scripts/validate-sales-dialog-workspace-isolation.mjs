@@ -24,7 +24,7 @@ check(effect.indexOf("setFollowUpCompletion(null);") < effect.indexOf("loadWorkO
 check(effect.indexOf("setCorbridgeDialog") < effect.indexOf("loadWorkOrders(true, recordScope);"), "Row-bound Est/Inv dialog is closed before the new workspace load starts.");
 
 check(source.includes("<SalesStatusTransitionDialog") && source.includes("onClose={() => setStatusTransition(null)}"), "Existing status confirmation close path remains intact.");
-check(source.includes("<SalesFollowUpCompleteDialog") && source.includes("onClose={() => setFollowUpCompletion(null)}"), "Existing follow-up confirmation close path remains intact.");
+check(source.includes("<SalesFollowUpCompleteDialog") && source.includes("onClose={() => { setFollowUpCompletion(null); setFollowUpCompletionError(\"\"); }}"), "Existing follow-up confirmation close path remains intact (now also clearing stale completion errors).");
 check(source.includes('<Dialog open={corbridgeDialog.open}') && source.includes("!open && closeCorbridgeDialog()"), "Existing Est/Inv dialog close path remains intact.");
 check(source.includes("const pendingRecordScopesRef = useRef({});"), "Pending quick-edit workspace isolation remains intact.");
 
