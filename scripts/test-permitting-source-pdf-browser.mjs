@@ -64,8 +64,8 @@ try{
   const catalog=page.getByRole('region',{name:'Document repository catalog'});
   await overviewTab.click();await nav.waitFor();await nav.getByRole('button',{name:/^Rules & fees/}).click();
   await page.getByText('Cited older source',{exact:true}).click();
-  const rule=page.getByRole('region',{name:'Saved requirements and evidence'}).locator('details').filter({has:page.getByText('Cited older source',{exact:true})});
-  await rule.getByRole('button',{name:'Open saved source details'}).click();
+  const rule=page.getByRole('region',{name:'Saved rules and proof'}).locator('details').filter({has:page.getByText('Cited older source',{exact:true})});
+  await rule.getByRole('button',{name:'Open the saved source'}).click();
   const card=catalog.locator(':scope > details').filter({has:page.getByText('Source record: beyond',{exact:true})});
   await card.getByRole('button',{name:'Preview retained PDF',exact:true}).waitFor();
   const preview=page.getByRole('region',{name:'Retained PDF preview'});
@@ -125,7 +125,7 @@ try{
   {const fhx9=page.getByRole('button',{name:'Open Example sign application',exact:true});const el_fhx9=await fhx9.elementHandle();await page.waitForFunction(node=>node===document.activeElement,el_fhx9,{timeout:3000});};
   // Reopen selected source after the parent viewer remounts the catalog.
   await overviewTab.click();await nav.waitFor();await nav.getByRole('button',{name:/^Rules & fees/}).click();
-  await page.getByText('Cited older source',{exact:true}).click();await rule.getByRole('button',{name:'Open saved source details'}).click();
+  await page.getByText('Cited older source',{exact:true}).click();await rule.getByRole('button',{name:'Open the saved source'}).click();
   await card.getByRole('button',{name:'Preview retained PDF',exact:true}).click();await preview.getByText('PDF page rendered.',{exact:false}).waitFor();
   await page.getByRole('button',{name:'Switch fixture',exact:true}).click();assert.equal(await page.locator('iframe').count(),0);
   await catalog.getByText('No saved sources or collected links found.',{exact:false}).waitFor();
