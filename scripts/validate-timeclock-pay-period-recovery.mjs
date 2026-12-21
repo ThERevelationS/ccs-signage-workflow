@@ -12,23 +12,21 @@ const secret = 'synthetic-session-signing-key';
 const staleMonitorWorkflow = readFileSync(new URL('../base44/workflows/Time Clock Stale Shift Monitor.jsonc', import.meta.url), 'utf8');
 const staleMonitorCapability = staleMonitorWorkflow.match(/"_workflow_capability"\s*:\s*"([^"]+)"/)?.[1] || '';
 assert.ok(staleMonitorCapability, 'Synthetic stale-shift monitor workflow capability must be present');
-const source = readFileSync(new URL('../base44/functions/timeClockAction/entry.ts', import.meta.url), 'utf8');
-const compiled = transformSync(
-  source
-    .replace("import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';",
-      'const createClientFromRequest = globalThis.__syntheticClient;')
-    .replace("import { withEmployeeAccessReads } from '../../shared/employeeAccessReads.ts';",
-      'const withEmployeeAccessReads = (client) => client;')
-    .replace("import { withEntityRateLimitRetry } from '../../shared/entityRateLimitRetry.ts';",
-      'const withEntityRateLimitRetry = (client) => client;')
-    .replace("import { buildStatusLite } from '../../shared/timeClockStatusLite.ts';",
-      'const buildStatusLite = () => ({ requires_full_status: true });')
-    .replace("import { processWorkflowTriggerEvent } from '../../shared/workflowTriggerEngine.ts';",
-      'const processWorkflowTriggerEvent = async (args) => { const { base44: _ignored, ...rest } = args || {}; globalThis.__emittedWorkflowEvents.push(JSON.parse(JSON.stringify(rest))); };')
-    .replace("import { PAYROLL_MEMBERSHIP_EVIDENCE_CONTRACT_VERSION, normalizedPayrollMembershipFromAudit, payrollMembershipConflictEvidenceIsMalformed, payrollMembershipFromAudit, validatePayrollMembershipConflictEvidence } from '../../shared/timeClockPayrollMembershipEvidence.mjs';",
-      'const { PAYROLL_MEMBERSHIP_EVIDENCE_CONTRACT_VERSION, normalizedPayrollMembershipFromAudit, payrollMembershipConflictEvidenceIsMalformed, payrollMembershipFromAudit, validatePayrollMembershipConflictEvidence } = globalThis.__payrollMembershipEvidence;'),
+// Dependency-injection loader: esbuild transpiles each TypeScript module to
+// CJS untouched, and a require shim inside the vm resolves every import —
+// advisory layers as pass-through stubs, pure logic as the real shared
+// modules. Unmapped imports throw, so new entry dependencies surface loudly
+// instead of silently executing un-neutered.
+const compileTs = (rel) => transformSync(
+  readFileSync(new URL(rel, import.meta.url), 'utf8'),
   { loader: 'ts', format: 'cjs', target: 'es2022' },
 ).code;
+const source = readFileSync(new URL('../base44/functions/timeClockAction/entry.ts', import.meta.url), 'utf8');
+const compiled = compileTs('../base44/functions/timeClockAction/entry.ts');
+const REAL_SHARED_MODULES = [
+  'pagedEntityRows.ts', 'timeClockStatusLite.ts', 'timeClockBadgeVerify.ts',
+  'constantTime.ts', 'bearerTokenHash.ts', 'safeExternalFetch.ts',
+];
 
 const administrator = { id: 'synthetic-admin', email: 'admin@synthetic.invalid', full_name: 'Synthetic Admin', role: 'admin' };
 const employee = { id: 'synthetic-employee', email: 'worker@synthetic.invalid', full_name: 'Synthetic Employee', role: 'employee' };
@@ -127,13 +125,63 @@ function setup({ entryCount = 1, serverNow = null, auditIdForRequest = null } = 
   const client = { asServiceRole: { entities } };
   let handler = null;
   const context = vm.createContext({
-    __syntheticClient: () => client,
-    __emittedWorkflowEvents: emittedEvents,
-    __payrollMembershipEvidence: { PAYROLL_MEMBERSHIP_EVIDENCE_CONTRACT_VERSION, normalizedPayrollMembershipFromAudit, payrollMembershipConflictEvidenceIsMalformed, payrollMembershipFromAudit, validatePayrollMembershipConflictEvidence },
     Deno: { serve: (fn) => { handler = fn; }, env: { get: (key) => key === 'SESSION_SIGNING_SECRET' ? secret : '' } },
     crypto: webcrypto, TextEncoder, TextDecoder, Response, Request, btoa, atob,
     Date: ServerDate, console: { error: () => {} },
   });
+  const sharedModuleCache = new Map();
+  const stubModules = {
+    'npm:@base44/sdk@0.8.25': { createClientFromRequest: () => client },
+    'employeeAccessReads.ts': { withEmployeeAccessReads: (anyClient) => anyClient },
+    'entityRateLimitRetry.ts': {
+      withEntityRateLimitRetry: (anyClient) => anyClient,
+      entityCallIsolateStats: () => ({ calls: 0 }),
+    },
+    // Memo pass-through: never caching means reads are always fresh — strictly
+    // more conservative than production and immune to cross-fixture bleed.
+    'invokeMemo.ts': { memo: (_scope, _key, _ttl, compute) => compute(), bust: () => {} },
+    'workflowTriggerEngine.ts': {
+      processWorkflowTriggerEvent: async (args) => {
+        const { base44: _ignored, ...rest } = args || {};
+        emittedEvents.push(JSON.parse(JSON.stringify(rest)));
+      },
+    },
+    'timeClockPayrollMembershipEvidence.mjs': {
+      PAYROLL_MEMBERSHIP_EVIDENCE_CONTRACT_VERSION, normalizedPayrollMembershipFromAudit,
+      payrollMembershipConflictEvidenceIsMalformed, payrollMembershipFromAudit,
+      validatePayrollMembershipConflictEvidence,
+    },
+  };
+  const loadSharedInContext = (file) => {
+    if (sharedModuleCache.has(file)) return sharedModuleCache.get(file);
+    const code = compileTs('../base44/shared/' + file);
+    const factory = vm.runInContext(
+      '(function (require, module, exports) {\n' + code + '\n})',
+      context, { filename: 'synthetic-shared-' + file },
+    );
+    const mod = { exports: {} };
+    sharedModuleCache.set(file, mod.exports);
+    factory(requireInContext, mod, mod.exports);
+    sharedModuleCache.set(file, mod.exports);
+    return mod.exports;
+  };
+  function requireInContext(spec) {
+    for (const [key, value] of Object.entries(stubModules)) {
+      if (spec === key || spec.endsWith(key)) return value;
+    }
+    const real = REAL_SHARED_MODULES.find((file) => spec.endsWith(file));
+    if (real) {
+      const loaded = loadSharedInContext(real);
+      // The lite-status fast path is a pure optimization; forcing the full
+      // status computation keeps every assertion on the complete code path.
+      if (real === 'timeClockStatusLite.ts') {
+        return { ...loaded, buildStatusLite: () => ({ requires_full_status: true }) };
+      }
+      return loaded;
+    }
+    throw new Error('Unexpected dependency: ' + spec);
+  }
+  context.require = requireInContext;
   vm.runInContext(compiled, context, { filename: 'synthetic-time-clock-handler.js' });
   assert.equal(typeof handler, 'function');
   const sessionTokenFor = (user) => {
@@ -781,7 +829,10 @@ test('direct admin correction gate wins and finalization retries into an unappro
     request_id: 'correction-wins-finalize-race-001', entry_id: entry.id,
     expected_updated_date: loadedVersion, reason: 'Correction discovered before payroll commit',
     correction: {
-      clock_in: '2026-09-20T14:10:00.000Z', clock_out: '2026-09-20T22:10:00.000Z',
+      // Deliberately egregious: a manager correction normally auto-approves as
+      // its own review act, but a corrected shift beyond 24 hours skips
+      // auto-approve so this scenario still exercises the needs_review path.
+      clock_in: '2026-09-20T14:10:00.000Z', clock_out: '2026-09-21T15:10:00.000Z',
       lunch_minutes: 0, notes: 'Needs fresh manager review', job_allocations: [],
     },
   });
@@ -876,7 +927,9 @@ test('pay-period reopen holds mutation gates until payroll snapshot invalidation
     request_id: 'reopen-window-after-correction-001', entry_id: freshEntry.id,
     expected_updated_date: freshEntry.updated_date, reason: 'Correction after audited reopen boundary',
     correction: {
-      clock_in: '2026-09-20T14:15:00.000Z', clock_out: '2026-09-20T22:15:00.000Z',
+      // Egregious duration (>24h) skips correction auto-approve; see the
+      // correction-wins-finalize scenario above.
+      clock_in: '2026-09-20T14:15:00.000Z', clock_out: '2026-09-21T15:15:00.000Z',
       lunch_minutes: 0, notes: 'Inside next payroll generation causal window', job_allocations: [],
     },
   });
@@ -938,7 +991,9 @@ test('cross-pay-period direct correction requires both finalized periods reopene
     request_id: 'cross-period-correction-001', entry_id: entryBeforeCorrection.id,
     expected_updated_date: entryBeforeCorrection.updated_date, reason: 'Move shift to corrected company date',
     correction: {
-      clock_in: '2026-09-27T14:00:00.000Z', clock_out: '2026-09-27T22:00:00.000Z',
+      // Egregious duration (>24h) skips correction auto-approve so the
+      // post-move explicit approval below still exercises the review path.
+      clock_in: '2026-09-27T14:00:00.000Z', clock_out: '2026-09-28T15:00:00.000Z',
       lunch_minutes: 0, notes: 'Corrected into adjacent payroll period', job_allocations: [],
     },
   });
