@@ -17,7 +17,10 @@ function SourceChangeReview({ monitor, jurisdictionId, onNavigate }) {
     let active = true; setLoading(true); setSource(null); setError('');
     const query = { id: monitor.source_document_id, ...(jurisdictionId ? { jurisdiction_id: jurisdictionId } : { jurisdiction_name: monitor.jurisdiction_name }) };
     if (!monitor.source_document_id) { setLoading(false); return () => { active = false; }; }
-    staffEntities.PermittingSourceDocument.filter(query, { limit: 1 }).then(result => {
+    // A manual Try-again must bypass the 30s client read cache — re-showing the
+    // cached copy is exactly what the user is retrying past.
+    const readSource = retry > 0 ? staffEntities.PermittingSourceDocument.filterFresh : staffEntities.PermittingSourceDocument.filter;
+    readSource(query, { limit: 1 }).then(result => {
       if (active) setSource((Array.isArray(result) ? result : result.items || [])[0] || null);
     }).catch(() => { if (active) setError("Couldn't load the saved copy. Try again or check Documents."); })
       .finally(() => { if (active) setLoading(false); });
@@ -59,7 +62,10 @@ export default function SourceMonitorPanel({ jurisdictionName, jurisdictionId, o
   const [refresh, setRefresh] = useState(0);
   useEffect(() => {
     let active = true; setLoading(true); setError(''); setMonitors([]); setSelected(null);
-    staffEntities.SourceMonitorState.filter({ ...(jurisdictionId ? {jurisdiction_id: jurisdictionId} : {jurisdiction_name: jurisdictionName}), monitor_enabled: true }, {sort: '-last_changed', limit: 100}).then(result => {
+    // A manual Refresh must bypass the 30s client read cache — re-showing the cached
+    // watch rows is exactly what the user is trying to refresh past.
+    const readMonitors = refresh > 0 ? staffEntities.SourceMonitorState.filterFresh : staffEntities.SourceMonitorState.filter;
+    readMonitors({ ...(jurisdictionId ? {jurisdiction_id: jurisdictionId} : {jurisdiction_name: jurisdictionName}), monitor_enabled: true }, {sort: '-last_changed', limit: 100}).then(result => {
       if (active) setMonitors(Array.isArray(result) ? result : result.items || []);
     }).catch(() => { if (active) setError("Couldn't load the page watch — refresh to try again."); }).finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
