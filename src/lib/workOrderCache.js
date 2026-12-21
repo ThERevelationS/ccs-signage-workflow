@@ -26,6 +26,7 @@ const stateFor = (entity) => {
       cursor: "",
       fullSyncAt: 0,
       inFlight: null,
+      generation: 0,
       hydrated: false,
       // True when the last FULL pull hit the backend row cap — the row set is
       // then the first N rows, not the whole table. Boards read this through
@@ -141,16 +142,26 @@ async function fetchFeedRows(entity, { forceFull = false, preferSnapshot = false
   // the last signed-in session's board and would leak it to a signed-out tab
   // on a shared device. Guests get an empty board, same as the gateways give.
   if (!getSessionToken()) return [];
-  if (state.inFlight) {
-    // A snapshot-first caller joins a running refresh only through hydration;
-    // it must not wait out the network pass it did not start.
-    if (preferSnapshot && !forceFull) {
-      await (state.hydratePromise || Promise.resolve());
-      if (state.rows.size > 0) return [...state.rows.values()];
-    }
+  if (state.inFlight && preferSnapshot && !forceFull) {
+    // A snapshot-first caller declares tolerance for slightly older data, so
+    // it may join a running refresh: hydration first, then the in-flight pass
+    // when nothing has hydrated yet. It never starts a duplicate pull.
+    await (state.hydratePromise || Promise.resolve());
+    if (state.rows.size > 0) return [...state.rows.values()];
     return state.inFlight;
   }
-  state.inFlight = (async () => {
+  // Every network read is its own generation and never joins an in-flight
+  // one. A refresh triggered by a mutation must observe post-mutation state,
+  // but a read already in flight may have started before that mutation — the
+  // SIPs conflict-recovery loop that joined it consumed pre-conflict rows and
+  // conflicted again forever. When a newer generation starts, the older read
+  // is superseded: its rows are still returned to its own caller as the
+  // point-in-time snapshot they are, but they never merge into the shared
+  // store, never advance the delta cursor past mutations they cannot have
+  // seen, and never publish. The 30-minute full resync remains the safety
+  // net for deletions a discarded full pull could have detected.
+  const generation = ++state.generation;
+  const readPromise = (async () => {
     const hydrate = ensureHydrated(entity);
     state.hydratePromise = hydrate;
     await hydrate;
@@ -160,24 +171,19 @@ async function fetchFeedRows(entity, { forceFull = false, preferSnapshot = false
     if (!forceFull && isFleetCoolingDown() && state.rows.size > 0) {
       return [...state.rows.values()];
     }
+    // Fetch phase — no shared-state mutation here. A read superseded while in
+    // flight must be able to discard its result without having already
+    // cleared the row base out from under the newer read.
+    const needsFull = forceFull || !state.cursor || Date.now() - state.fullSyncAt > FULL_RESYNC_MS;
     let data;
-    let dataIsFullPull;
+    let dataIsFullPull = needsFull;
     try {
-      const needsFull = forceFull || !state.cursor || Date.now() - state.fullSyncAt > FULL_RESYNC_MS;
       data = await boardFeed({ entity, sort: "-updated_date", since: needsFull ? null : state.cursor });
-      // A delta pull merges onto the current base; only a full pull replaces it
-      // and can prove the row set complete again.
-      dataIsFullPull = needsFull;
       if (!needsFull && data.truncated) {
         // More changed than one delta can carry — resync rather than merge a
         // partial change window over stale rows.
         data = await boardFeed({ entity, sort: "-updated_date" });
-        state.rows = new Map();
-        state.fullSyncAt = Date.now();
         dataIsFullPull = true;
-      } else if (needsFull) {
-        state.rows = new Map();
-        state.fullSyncAt = Date.now();
       }
     } catch (err) {
       // A rate-limited refresh must never surface as a broken board: keep the
@@ -188,7 +194,17 @@ async function fetchFeedRows(entity, { forceFull = false, preferSnapshot = false
       }
       throw err;
     }
+    if (generation !== state.generation) {
+      // Superseded in flight — return the honest point-in-time rows to the
+      // caller (its own freshness guards decide whether to use them) but
+      // leave the shared store, cursor and published snapshot untouched.
+      return data.rows.filter((row) => row?.id);
+    }
     if (dataIsFullPull) {
+      // A delta pull merges onto the current base; only a full pull replaces
+      // it and can prove the row set complete again.
+      state.rows = new Map();
+      state.fullSyncAt = Date.now();
       // "truncated" is the backend's hard row-cap flag and a FULL pull can
       // arrive truncated too — the branch above only catches the delta case.
       // Keep the flag on state so boards can warn "showing first N" instead
@@ -209,17 +225,21 @@ async function fetchFeedRows(entity, { forceFull = false, preferSnapshot = false
     idbWrite(entity, state);
     publishSnapshot(entity, state);
     return [...state.rows.values()];
-  })().finally(() => {
-    state.inFlight = null;
-  });
+  })();
+  // The newest read owns the snapshot-join slot; a superseded read clearing
+  // the slot must not disconnect joiners from the newer read replacing it.
+  state.inFlight = readPromise;
+  readPromise.finally(() => {
+    if (state.inFlight === readPromise) state.inFlight = null;
+  }).catch(() => {});
   // Snapshot-first reads paint the hydrated board immediately while the
   // refresh continues in the background; publishSnapshot still lands the
   // delta for react-query subscribers and sibling tabs when it completes.
   if (preferSnapshot && !forceFull) {
-    await (state.hydratePromise || state.inFlight);
+    await (state.hydratePromise || Promise.resolve());
     if (state.rows.size > 0) return [...state.rows.values()];
   }
-  return state.inFlight;
+  return readPromise;
 }
 
 const boardMetaKey = (entity) => ["boardFeedMeta", entity];
