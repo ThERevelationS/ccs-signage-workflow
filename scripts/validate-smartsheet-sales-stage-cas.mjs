@@ -133,7 +133,14 @@ assert(detail.includes('"sales_stage_changed_at"') && detail.includes('Stage tim
 assert(backend.includes("salesStageMetadataCandidates.push({ record: persisted, patch: snapshotPatch })") &&
   backend.includes("trackedConditionalSave(base44, 'WorkOrder', candidate.record, metadata"),
   "Stage snapshot metadata uses its own CAS rather than unprotected bulk update");checks++;
-assert(backend.includes("if (!businessFieldsVerified || !parentRowVerified || !stageVerified)"),
+// The triple verification composed into verifyPersisted's boolean return; the
+// gate is the structural `if (!verified) { ...failure...; continue; }` ahead
+// of the candidate accumulation — unverified records can never reach the
+// metadata write. Pin both halves of that structure.
+assert(backend.includes("return businessFieldsVerified && parentRowVerified && stageVerified;") &&
+  backend.includes("if (!verified) {") &&
+  backend.indexOf("salesStageMetadataCandidates.push({ record: persisted, patch: snapshotPatch })") >
+    backend.indexOf("if (!verified) {"),
   "Stage verification must gate metadata advancement");checks++;
 assert(!backend.includes("bulkUpdate(stageBatch)"),"Stage rows never use bulk updates");checks++;
 

@@ -217,11 +217,13 @@ ok(ui.includes('result?.classification === "verified_candidate"') &&
   ui.includes('disabled={!confirmed || busy}') &&
   ui.includes('setConfirmed(false)'),
   'Recovery button requires exact reviewed identity, explicit confirmation and resets stale review state.');
-ok(source.includes("current?.action === 'recover_verified_sales_create'") &&
-  source.includes('Explicit stale Sales run recovery is required before another claim'),
+// Pin the structural guard rather than the wrapping comment text: a running
+// recovery must produce a 409 conflict for any subsequent claim.
+ok(source.includes("current?.status === 'running' && current?.action === 'recover_verified_sales_create'") &&
+  /recover_verified_sales_create'\) \{\s*throw Object\.assign\(new Error\('A Sales permanent-row recovery still owns/.test(source),
   'Running manual recovery cannot be automatically superseded by another sync.');
-ok(source.includes("await claimInvocationRun({\n          status:'running',started_at:recoveryRunStartedAt") &&
-  source.includes("assertRunOwnership:()=>assertSyncRunOwnership(base44,recoveryRunStartedAt)"),
+ok(/await claimInvocationRun\(\{\s*status:'running',started_at:recoveryRunStartedAt/.test(source) &&
+  source.includes("assertRunOwnership:()=>assertSyncRunOwnership(base44,recoveryRunStartedAt"),
   'Recovery claims the existing run coordinator before execution and passes its run identity.');
 ok(source.includes("await saveSyncStatusForRun(base44,{\n          status:'completed'") &&
   source.includes("status:'needs_review',needs_review:true,action,"),

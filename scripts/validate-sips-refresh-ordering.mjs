@@ -145,6 +145,21 @@ function fixture(date = yesterday, { completed = false } = {}) {
     ctx.reopeningWipIds = typeof updater === 'function' ? updater(ctx.reopeningWipIds) : updater;
   };
   ctx.setReopenedFocusWorkOrderId = (value) => { ctx.reopenedFocusWorkOrderId = value; };
+  // The staff-gateway entity surface is only ever passed as an argument to
+  // the faked settings loader in this flow — an inert stand-in suffices.
+  ctx.staffEntities = { GlobalSettings: globalSettings, WorkOrder: entity };
+  // Revisit saves fire a silent notification hook (catch-swallowed in
+  // production) — inert in the harness; currentUser only feeds its email arg.
+  ctx.NotificationTriggers = { sipItemRevisitSet: async () => {} };
+  ctx.currentUser = null;
+  // Work-order reads migrated to the board-feed snapshot helper; it carries
+  // the deferred-read choreography the pre-migration entity read did.
+  ctx.fetchAllWorkOrders = () => {
+    const waiting = deferred();
+    const snapshot = [structuredClone(record)];
+    reads.push({ ...waiting, snapshot, finish: (rows = snapshot) => waiting.resolve(rows) });
+    return waiting.promise;
+  };
   ctx.loadAllEntityRows = ({ entity: requested }) => {
     if (requested === authorizedEmail) return Promise.resolve([]);
     assert.equal(requested, entity);

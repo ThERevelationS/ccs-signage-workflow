@@ -143,11 +143,13 @@ try {
   assert.match(engine, /sharedOrderRequestorColumnId\(profile\?\.column_bindings\)/);
   assert.match(engine, /type: 'CONTACT_LIST', contactOptions: plan\.options/);
   assert.match(engine, /orderRequestorOptionsPreserved\(plan\.options, verifiedOptions\)/);
-  const userManagement = await readFile('src/components/admin/UserManagement.jsx', 'utf8');
+  // User creation decomposed into the dedicated invite dialog — the requestor
+  // chaining choreography moved with it (same ordering invariant).
+  const userManagement = await readFile('src/components/admin/users/InviteUserDialog.jsx', 'utf8');
   assert.match(userManagement, /const inviteResult = await createAuthorizedUserAdmin/);
   assert.ok(userManagement.indexOf('action: "order_requestor_contact_sync"') >
     userManagement.indexOf('const inviteResult = await createAuthorizedUserAdmin'));
-  assert.match(userManagement, /Order Requestor Smartsheet sync needs attention/);
+  assert.match(userManagement, /Order requestor sync needs attention/);
   console.log('PASS push payload and conflict guard use Order contact semantics');
 
   const salesCells = buildCells(

@@ -63,7 +63,9 @@ const calls=[];
 const entity={async filter(query,sort,limit,skip){
   calls.push({query,sort,limit,skip});
   return [
-    ...Array.from({length:498},(_,i)=>({id:'linked-'+i,
+    // Filler scaled past the shared pager's default page size (now 2000) so
+    // the two-page choreography stays observable whatever the constant is.
+    ...Array.from({length:2100},(_,i)=>({id:'linked-'+i,
       smartsheet_sheet_id:sheetId,smartsheet_row_id:String(70000+i),
       smartsheet_create_attempt:{status:'linked',sheet_id:sheetId,row_id:String(70000+i)}})),
     reserved,acknowledged,
@@ -71,9 +73,9 @@ const entity={async filter(query,sort,limit,skip){
   ].slice(skip,skip+limit);
 }};
 const paged=await readSalesPullCreateAttemptRisks(entity,sheetId);
-equal(paged.count,3,'Paged durable marker scan spans the first 500 WorkOrders and the next page.');
-yes(calls.length===2 && calls[0].skip===0 && calls[1].skip===500,
-  'Production review uses bounded pagination, not an incomplete first 500 rows.');
+equal(paged.count,3,'Paged durable marker scan spans the first page of WorkOrders and the next page.');
+yes(calls.length===2 && calls[0].skip===0 && calls[1].skip===calls[0].limit && calls[1].limit===calls[0].limit,
+  'Production review uses bounded pagination, not an incomplete first page.');
 equal(calls[0].query,{smartsheet_create_attempt:{$exists:true}},
   'Creation evidence is discovered by its marker, not a top-level Smartsheet link or all-history list.');
 equal(calls[0].sort,'id','Durable attempt review pages through a stable sort.');
@@ -112,13 +114,13 @@ equal(classifySalesPullLinkedRowRisks([{}],sheetId,['123']).count,0,
 const linkedCalls=[];
 const linkedEntity={async filter(query,sort,limit,skip){
   linkedCalls.push({query,sort,limit,skip});
-  return [...Array.from({length:500},(_,i)=>({id:'other-'+i,smartsheet_row_id:String(80000+i)})),
+  return [...Array.from({length:2100},(_,i)=>({id:'other-'+i,smartsheet_row_id:String(80000+i)})),
     legacyLinked].slice(skip,skip+limit);
 }};
 const linkedPaged=await readSalesPullLinkedRowRisks(linkedEntity,sheetId,['90555']);
 equal(linkedPaged.count,1,'Legacy permanent row on page two blocks import.');
-yes(linkedCalls.length===2 && linkedCalls[1].skip===500,
-  'Existing link scan requires all pages, not just the first 500 records.');
+yes(linkedCalls.length===2 && linkedCalls[1].skip===linkedCalls[0].limit,
+  'Existing link scan requires all pages, not just the first page of records.');
 equal(linkedCalls[0].query,{smartsheet_row_id:{$exists:true}},
   'Linked owner scan includes missing-sheet legacy WorkOrders.');
 await assert.rejects(readSalesPullLinkedRowRisks({async filter(){return {items:[]};}},sheetId,planned),
@@ -263,15 +265,15 @@ assert.throws(()=>classifySalesPushRowOwnershipRisks([], 'invalid',pushSelected)
 const pushCalls=[];
 const pushEntity={async filter(query,sort,limit,skip) {
   pushCalls.push({query,sort,limit,skip});
-  return [...Array.from({length:500},(_,i)=>({id:'noise-'+i,
+  return [...Array.from({length:2100},(_,i)=>({id:'noise-'+i,
     smartsheet_sheet_id:alternateSheet,smartsheet_row_id:'90555'})),
     pushOwner,pushDeleted].slice(skip,skip+limit);
 }};
 const pushPaged=await readSalesPushRowOwnershipRisks(pushEntity,sheetId,pushSelected);
-equal(pushPaged.count,1,'Scoped paginated ownership read finds conflicting deleted link past page 500.');
+equal(pushPaged.count,1,'Scoped paginated ownership read finds conflicting deleted link past page one.');
 equal(pushCalls[0].query,{smartsheet_row_id:{$in:['90555']}},
   'Push ownership scan queries only exact permanent row IDs.');
-yes(pushCalls.length===2 && pushCalls[1].skip===500,
+yes(pushCalls.length===2 && pushCalls[1].skip===pushCalls[0].limit,
   'Push ownership scan reads all matching pages before remote writes.');
 // A scheduled push can plan thousands of linked WorkOrders; serializing them
 // all into one $in URL is rejected with HTTP 414 before any Smartsheet write.
