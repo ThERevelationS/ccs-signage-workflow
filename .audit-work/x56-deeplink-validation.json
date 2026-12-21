@@ -1,5 +1,5 @@
 {
- "at": "2026-12-21T17:53:35.173Z",
+ "at": "2026-12-21T20:47:13.980Z",
  "out": {
   "foundation": {
    "editorOpened": false,
@@ -10,56 +10,80 @@
    "explainVisible": false
   },
   "laser": {
+   "editorOpened": false,
+   "explainVisible": false
+  },
+  "metal": {
    "editorOpened": true,
    "explainVisible": true,
    "rows": [
     {
-     "label": "Machine",
-     "amount": "$10.16"
+     "label": "Materials",
+     "amount": "$43.78"
+    },
+    {
+     "label": "Supplies",
+     "amount": "$5.00"
+    },
+    {
+     "label": "Fabrication labor",
+     "amount": "$97.50"
+    },
+    {
+     "label": "Welding labor",
+     "amount": "$37.50"
+    },
+    {
+     "label": "Finishing labor",
+     "amount": "$13.75"
+    },
+    {
+     "label": "Added parts",
+     "amount": "$197.53"
+    },
+    {
+     "label": "Builder cost + added parts",
+     "amount": "$395.06"
+    }
+   ],
+   "rowCount": 7,
+   "total": 395.06,
+   "partSum": 395.06,
+   "reconciles": true,
+   "totalLabel": "Builder cost + added parts",
+   "hasAiButton": true
+  },
+  "brick_stone": {
+   "editorOpened": false,
+   "explainVisible": false
+  },
+  "maintenance": {
+   "editorOpened": true,
+   "explainVisible": true,
+   "rows": [
+    {
+     "label": "Service labor",
+     "amount": "$43.33"
+    },
+    {
+     "label": "Materials",
+     "amount": "$0.00"
     },
     {
      "label": "Supplies",
      "amount": "$0.00"
     },
     {
-     "label": "Labor",
-     "amount": "$1.14"
+     "label": "Equipment",
+     "amount": "$0.00"
     },
     {
-     "label": "Added parts",
-     "amount": "$11.30"
+     "label": "Personnel",
+     "amount": "$0.00"
     },
     {
-     "label": "Builder cost + added parts",
-     "amount": "$22.61"
-    }
-   ],
-   "rowCount": 5,
-   "total": 22.61,
-   "partSum": 22.6,
-   "reconciles": true,
-   "totalLabel": "Builder cost + added parts",
-   "hasAiButton": true
-  },
-  "metal": {
-   "editorOpened": false,
-   "explainVisible": false
-  },
-  "brick_stone": {
-   "editorOpened": true,
-   "explainVisible": true,
-   "rows": [
-    {
-     "label": "Masonry units",
-     "amount": "$161.70"
-    },
-    {
-     "label": "Mortar",
-     "amount": "$24.00"
-    },
-    {
-     "label": "Labor",
-     "amount": "$226.88"
+     "label": "Travel",
+     "amount": "$0.00"
     },
     {
      "label": "Builder markup",
@@ -67,59 +91,75 @@
     },
     {
      "label": "Added parts",
-     "amount": "$412.58"
+     "amount": "$43.33"
     },
     {
      "label": "Builder cost + added parts",
-     "amount": "$825.15"
+     "amount": "$86.67"
     }
    ],
-   "rowCount": 6,
-   "total": 825.15,
-   "partSum": 825.16,
+   "rowCount": 9,
+   "total": 86.67,
+   "partSum": 86.66,
    "reconciles": true,
    "totalLabel": "Builder cost + added parts",
    "hasAiButton": true
   },
-  "maintenance": {
+  "painting": {
    "editorOpened": false,
    "explainVisible": false
   },
-  "painting": {
+  "vinyl": {
    "editorOpened": true,
    "explainVisible": true,
    "rows": [
     {
-     "label": "Paint mask",
+     "label": "Workflow materials",
+     "amount": "$1.97"
+    },
+    {
+     "label": "Machine time",
+     "amount": "$8.00"
+    },
+    {
+     "label": "Workflow labor",
+     "amount": "$11.00"
+    },
+    {
+     "label": "Installation equipment",
      "amount": "$0.00"
     },
     {
-     "label": "Paint and supplies",
-     "amount": "$30.00"
+     "label": "Installation personnel",
+     "amount": "$0.00"
     },
     {
-     "label": "Painting labor",
-     "amount": "$91.91"
+     "label": "Travel",
+     "amount": "$0.00"
+    },
+    {
+     "label": "Supplies",
+     "amount": "$0.10"
+    },
+    {
+     "label": "Builder markup",
+     "amount": "$0.00"
     },
     {
      "label": "Added parts",
-     "amount": "$121.91"
+     "amount": "$21.07"
     },
     {
      "label": "Builder cost + added parts",
-     "amount": "$243.83"
+     "amount": "$42.13"
     }
    ],
-   "rowCount": 5,
-   "total": 243.83,
-   "partSum": 243.82,
+   "rowCount": 10,
+   "total": 42.13,
+   "partSum": 42.14,
    "reconciles": true,
    "totalLabel": "Builder cost + added parts",
    "hasAiButton": true
-  },
-  "vinyl": {
-   "editorOpened": false,
-   "explainVisible": false
   },
   "channel_letters": {
    "editorOpened": false,

@@ -1,9 +1,9 @@
 {
- "at": "2026-12-21T17:59:47.446Z",
+ "at": "2026-12-21T20:55:45.511Z",
  "out": {
   "foundation": {
    "visible": true,
-   "tryNo": 1,
+   "tryNo": 2,
    "rowCount": 10,
    "total": 13.75,
    "partSum": 13.75,
@@ -54,32 +54,8 @@
    ]
   },
   "cnc": {
-   "visible": true,
-   "tryNo": 2,
-   "rowCount": 4,
-   "total": 66.6,
-   "partSum": 66.6,
-   "reconciles": true,
-   "totalLabel": "Builder cost + added parts",
-   "hasAiButton": true,
-   "rows": [
-    {
-     "label": "Machine",
-     "amount": "$10.80"
-    },
-    {
-     "label": "Labor",
-     "amount": "$22.50"
-    },
-    {
-     "label": "Added parts",
-     "amount": "$33.30"
-    },
-    {
-     "label": "Builder cost + added parts",
-     "amount": "$66.60"
-    }
-   ]
+   "visible": false,
+   "tryNo": 2
   },
   "metal": {
    "visible": true,
@@ -123,7 +99,7 @@
   },
   "maintenance": {
    "visible": true,
-   "tryNo": 1,
+   "tryNo": 2,
    "rowCount": 9,
    "total": 86.67,
    "partSum": 86.66,
@@ -170,60 +146,12 @@
    ]
   },
   "vinyl": {
-   "visible": true,
-   "tryNo": 2,
-   "rowCount": 10,
-   "total": 42.13,
-   "partSum": 42.14,
-   "reconciles": true,
-   "totalLabel": "Builder cost + added parts",
-   "hasAiButton": true,
-   "rows": [
-    {
-     "label": "Workflow materials",
-     "amount": "$1.97"
-    },
-    {
-     "label": "Machine time",
-     "amount": "$8.00"
-    },
-    {
-     "label": "Workflow labor",
-     "amount": "$11.00"
-    },
-    {
-     "label": "Installation equipment",
-     "amount": "$0.00"
-    },
-    {
-     "label": "Installation personnel",
-     "amount": "$0.00"
-    },
-    {
-     "label": "Travel",
-     "amount": "$0.00"
-    },
-    {
-     "label": "Supplies",
-     "amount": "$0.10"
-    },
-    {
-     "label": "Builder markup",
-     "amount": "$0.00"
-    },
-    {
-     "label": "Added parts",
-     "amount": "$21.07"
-    },
-    {
-     "label": "Builder cost + added parts",
-     "amount": "$42.13"
-    }
-   ]
+   "visible": false,
+   "tryNo": 2
   },
   "channel_letters": {
    "visible": true,
-   "tryNo": 2,
+   "tryNo": 1,
    "rowCount": 10,
    "total": 2521.32,
    "partSum": 2521.32,
@@ -275,7 +203,7 @@
   },
   "custom_items": {
    "visible": true,
-   "tryNo": 1,
+   "tryNo": 2,
    "rowCount": 4,
    "total": 31.12,
    "partSum": 31.12,

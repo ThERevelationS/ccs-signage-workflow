@@ -489,7 +489,10 @@ export async function runInventoryPartRequest({ entities, user, body, now = () =
               decision_note: `Duplicate of submission ${survivor.id}; voided automatically. The identical request is still pending.`,
               reviewed_at: now(),
             },
-          }).catch(() => null);
+          }).catch((err) => {
+            console.warn("[inventoryPartRequest] duplicate void write failed; the resolution loop retries it next round", err);
+            return null;
+          });
         }
         // Let racer writes become visible before re-evaluating — immediate re-reads can
         // miss rows created milliseconds ago, stranding them outside every resolution set.

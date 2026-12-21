@@ -8,7 +8,31 @@ import { createServer } from "node:http";
 import path from "node:path";
 import { build } from "esbuild";
 
-const { chromium } = await import(process.env.JOB_INTAKE_PLAYWRIGHT_PATH || "playwright-core");
+// Fall back automatically to the machine-global playwright install when
+// playwright-core is not a local dep, so the suite passes in fleet sweeps
+// without env knowledge. JOB_INTAKE_PLAYWRIGHT_PATH still wins when set.
+async function importPlaywright() {
+  const { pathToFileURL } = await import("node:url");
+  const os = await import("node:os");
+  const globalPlaywright = pathToFileURL(
+    path.join(os.homedir(), "AppData", "Roaming", "npm", "node_modules", "playwright", "index.mjs"),
+  ).href;
+  const candidates = [
+    process.env.JOB_INTAKE_PLAYWRIGHT_PATH,
+    "playwright-core",
+    globalPlaywright,
+  ].filter(Boolean);
+  let lastErr;
+  for (const spec of candidates) {
+    try {
+      return await import(spec);
+    } catch (err) {
+      lastErr = err;
+    }
+  }
+  throw lastErr;
+}
+const { chromium } = await importPlaywright();
 const bundle = await build({
   stdin: { resolveDir: process.cwd(), loader: "jsx", contents: `
     import { useState } from "react";
