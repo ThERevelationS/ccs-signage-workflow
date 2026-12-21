@@ -1,0 +1,130 @@
+[
+ {
+  "name": "tubelite",
+  "url": "https://tubelite.com/product-category/sign-supplies/",
+  "verdict": "error:TypeError: fetch failed",
+  "ms": 364
+ },
+ {
+  "name": "grimco",
+  "url": "https://www.grimco.com/",
+  "status": 200,
+  "contentType": "text/html",
+  "priceTokens": 0,
+  "ms": 433,
+  "verdict": "html_no_visible_prices",
+  "htmlBytes": 200000
+ },
+ {
+  "name": "signwarehouse",
+  "url": "https://www.signwarehouse.com/",
+  "status": 301,
+  "contentType": "text/html",
+  "priceTokens": 0,
+  "ms": 292,
+  "verdict": "http_301",
+  "htmlBytes": 0
+ },
+ {
+  "name": "beacon-graphics",
+  "url": "https://www.beacon-graphics.com/",
+  "verdict": "error:TypeError: fetch failed",
+  "ms": 39
+ },
+ {
+  "name": "homedepot",
+  "url": "https://www.homedepot.com/p/Quikrete-50-lb-Fast-Setting-Concrete-Mix-100450/100318521",
+  "status": 403,
+  "contentType": "text/html",
+  "priceTokens": 0,
+  "ms": 378,
+  "verdict": "http_403",
+  "htmlBytes": 2407
+ },
+ {
+  "name": "grainger",
+  "url": "https://www.grainger.com/",
+  "status": 403,
+  "contentType": "text/html",
+  "priceTokens": 0,
+  "ms": 394,
+  "verdict": "http_403",
+  "htmlBytes": 772
+ },
+ {
+  "name": "menards",
+  "url": "https://www.menards.com/",
+  "status": 301,
+  "contentType": "text/html",
+  "priceTokens": 0,
+  "ms": 354,
+  "verdict": "http_301",
+  "htmlBytes": 640
+ },
+ {
+  "name": "fastenal",
+  "url": "https://www.fastenal.com/",
+  "status": 200,
+  "contentType": "text/html",
+  "priceTokens": 0,
+  "ms": 439,
+  "verdict": "html_no_visible_prices",
+  "htmlBytes": 5773
+ },
+ {
+  "name": "lowes",
+  "url": "https://www.lowes.com/",
+  "status": 200,
+  "contentType": "text/html",
+  "priceTokens": 0,
+  "ms": 637,
+  "verdict": "html_no_visible_prices",
+  "htmlBytes": 200000
+ },
+ {
+  "name": "amazon-signsupply",
+  "url": "https://www.amazon.com/",
+  "status": 200,
+  "contentType": "text/html",
+  "priceTokens": 0,
+  "ms": 1217,
+  "verdict": "html_no_visible_prices",
+  "htmlBytes": 200000
+ },
+ {
+  "name": "uscutter",
+  "url": "https://www.uscutter.com/",
+  "status": 301,
+  "contentType": "text/html",
+  "priceTokens": 0,
+  "ms": 306,
+  "verdict": "http_301",
+  "htmlBytes": 96
+ },
+ {
+  "name": "heatpressnation",
+  "url": "https://www.heatpressnation.com/",
+  "status": 301,
+  "contentType": "text/html",
+  "priceTokens": 0,
+  "ms": 237,
+  "verdict": "http_301",
+  "htmlBytes": 0
+ },
+ {
+  "name": "signsupplyusa",
+  "url": "https://www.signsupplyusa.com/",
+  "status": 200,
+  "contentType": "text/html",
+  "priceTokens": 0,
+  "ms": 195,
+  "verdict": "html_no_visible_prices",
+  "htmlBytes": 114
+ },
+ {
+  "name": "dtsignsupply",
+  "url": "https://www.dtsignsupply.com/",
+  "verdict": "error:TypeError: fetch failed",
+  "ms": 37
+ }
+]
