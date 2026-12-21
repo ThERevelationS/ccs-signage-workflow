@@ -3,6 +3,10 @@ import { runInventoryPartRequest } from "../../shared/inventoryPartRequest.mjs";
 import { notifyInventoryPartRequest } from "../../shared/inventoryPartRequestNotifications.mjs";
 import { authenticateSignShopSession } from "../../shared/signShopSession.ts";
 
+// Deployed artifact revision — bump to force redeploys when shared modules change.
+const ARTIFACT_REVISION = "2026-12-21.race-resolution-refined.1";
+void ARTIFACT_REVISION;
+
 Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return Response.json({ ok: false, error: "Method not allowed." }, { status: 405 });
   const body = await req.json().catch(() => null);
