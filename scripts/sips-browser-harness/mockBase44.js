@@ -67,8 +67,32 @@ export const base44 = {
     invoke: (name, request) => {
       const fn = String(name && name.name || name);
       if (fn === "staffDataRead") {
-        if (request && Array.isArray(request.entities)) return { entities: {} };
-        if (request && request.id) return null;
+        // The gateway migration routes every gated read through staffDataRead —
+        // delegate to the entity surface so fixture-backed rows still flow.
+        const serve = async (entity, query, opts) => {
+          const ent = base44.entities[entity];
+          if (!ent || !ent.filter) return [];
+          const r = await ent.filter(query || {}, opts.sort, opts.limit, opts.skip);
+          return Array.isArray(r) ? r : (r && r.items) || [];
+        };
+        if (request && Array.isArray(request.entities)) {
+          const out = {}, errs = {};
+          return Promise.all(request.entities.map((e) =>
+            serve(e.entity, e.query, { sort: e.sort, limit: e.limit, skip: e.skip })
+              .then((rows) => { out[e.entity] = rows; })
+              .catch((err) => { errs[e.entity] = { error: String(err && err.message || err), status: 500 }; })
+          )).then(() => ({ entities: out, errors: errs }));
+        }
+        if (request && request.id) {
+          return Promise.resolve(
+            serve(request.entity, { id: request.id }, {})
+              .then((rows) => rows.find((x) => x.id === request.id) || null)
+          );
+        }
+        if (request && request.entity) {
+          return serve(request.entity, request.query, { sort: request.sort, limit: request.limit, skip: request.skip })
+            .then((items) => ({ items }));
+        }
         return { items: [] };
       }
       if (name !== "fieldHistoryAction") throw new Error("Unexpected synthetic backend function: " + name);

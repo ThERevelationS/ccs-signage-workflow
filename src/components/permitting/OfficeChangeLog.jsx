@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { base44 } from "@/api/base44Client";
+import { staffEntities } from "@/components/staff/staffEntities";
 import { History, RefreshCw } from "lucide-react";
 
 // MP-11.1 — renders the locality's office_change_log (written by the
@@ -13,8 +13,11 @@ export default function OfficeChangeLog({ jurisdiction }) {
     let dead = false;
     (async () => {
       if (!jurisdiction?.id) { setLog([]); setObserved(null); return; }
-      const locs = await base44.entities.PermitLocality.filter({ jurisdiction_profile_id: jurisdiction.id }).catch(() => []);
-      const loc = (Array.isArray(locs) ? locs : [])[0];
+      // PermitLocality is gateway-gated: raw entity reads come back empty for
+      // staff sessions, which used to leave this panel permanently blank.
+      const locsResult = await staffEntities.PermitLocality.filter({ jurisdiction_profile_id: jurisdiction.id }).catch(() => []);
+      const locs = Array.isArray(locsResult) ? locsResult : locsResult?.items || [];
+      const loc = locs[0];
       if (dead) return;
       setLog(Array.isArray(loc?.office_change_log) ? loc.office_change_log : []);
       setObserved(loc?.observed_outcomes && loc.observed_outcomes.permits_observed ? loc.observed_outcomes : null);

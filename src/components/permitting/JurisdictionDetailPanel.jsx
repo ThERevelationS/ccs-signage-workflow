@@ -104,7 +104,12 @@ export default function JurisdictionDetailPanel({ jurisdiction, permitLines = []
     }
     const tab = SECTION_TAB[section];
     if (tab) setActiveTab(tab);
-    setTimeout(() => {
+    // A documents navigation carrying a source id must not focus the section:
+    // the catalog focuses the cited source card itself once the read resolves,
+    // and a fast (cached) read would otherwise have its focus stolen back by
+    // this deferred section focus.
+    const yieldToSourceCard = section === 'documents' && typeof sourceId === 'string' && Boolean(sourceId.trim());
+    if (!yieldToSourceCard) setTimeout(() => {
       const target=workspaceSections.current[section];
       if(target){target.scrollIntoView({block:"start",behavior:"auto"});target.focus({preventScroll:true});}
     }, 60);
@@ -684,8 +689,11 @@ Answer only from the provided excerpts and cite the document title and official 
                 // MP-11.5 — fetch the PermitLocality's offices then build the
                 // filing bundle PDF (contacts, forms, fees, docs, code).
                 try {
-                  const locs = await base44.entities.PermitLocality.filter({ jurisdiction_profile_id: jurisdiction.id }).catch(() => []);
-                  const locality = (Array.isArray(locs) ? locs : [])[0] || null;
+                  // PermitLocality is gateway-gated — a raw read silently comes
+                  // back empty for staff and the bundle loses its office data.
+                  const locsResult = await staffEntities.PermitLocality.filter({ jurisdiction_profile_id: jurisdiction.id }).catch(() => []);
+                  const locs = Array.isArray(locsResult) ? locsResult : locsResult?.items || [];
+                  const locality = locs[0] || null;
                   downloadPermitPack({ jurisdiction, locality });
                 } catch { downloadPermitPack({ jurisdiction, locality: null }); }
               }}
