@@ -57,8 +57,8 @@ try {
   await writeFile(path.join(scratch, "main.jsx"), [
     'import React from "react";',
     'import { createRoot } from "react-dom/client";',
-    'import GlobalFocusTimer from "/@fs' +
-      path.join(appRoot, "src/components/timeclock/GlobalFocusTimer.jsx") + '";',
+    'import GlobalFocusTimer from "/@fs/' +
+      path.join(appRoot, "src/components/timeclock/GlobalFocusTimer.jsx").replace(/\\/g, "/") + '";',
     'const id = new URLSearchParams(location.search).get("user") || "synthetic-person-a";',
     'createRoot(document.getElementById("root")).render(<GlobalFocusTimer key={id} currentUser={{ id }} />);',
   ].join("\n"));
