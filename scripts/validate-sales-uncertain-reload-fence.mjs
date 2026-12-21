@@ -4,14 +4,16 @@ import {runInNewContext} from "node:vm";
 let n=0;
 const ok=(v,msg)=>{assert.ok(v,msg);n++;};
 const eq=(a,b,msg)=>{assert.deepEqual(a,b,msg);n++;};
-const src=readFileSync("src/components/sales/SalesPipelineSpreadsheet.jsx","utf8");
+// Windows git materializes CRLF; the pinned semantics are line-ending agnostic.
+const src=readFileSync("src/components/sales/SalesPipelineSpreadsheet.jsx","utf8").replace(/\r\n/g,"\n");
 const start=src.indexOf("  const discardPendingQuickEdits = async () => {");
 const stop=src.indexOf("\n  const [deleteConfirm",start);
 ok(start>0&&stop>start,"Real Reload latest handler is used, not a test-only implementation.");
 const code=src.slice(start,stop)+"\nglobalThis.reload=discardPendingQuickEdits;";
 ok(src.includes("if (requestId !== loadRequestRef.current || scopeAtStart !== activeRecordScopeRef.current) return false;"),
  "Superseded reload cannot be reported successful.");
-ok(src.includes("      return true;\n    } catch (error)")&&src.includes("      return false;\n    } finally {"),
+ok(src.includes("return requiredIds.every((id) => rows.some((row) => row?.id === id))")&&
+ src.includes('? true : "missing_required";')&&src.includes("      return false;\n    } finally {"),
  "Production loader distinguishes a verified reload from a failed request.");
 ok(src.includes("if (reloadingSalesQuickEditsRef.current)")&&
  src.includes("disabled={reloadingSalesQuickEdits}"),

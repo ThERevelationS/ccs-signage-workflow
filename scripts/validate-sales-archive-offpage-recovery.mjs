@@ -97,6 +97,10 @@ const ctx={
  loadAllEntityRows:async()=>[],
  recoverRequiredSalesArchiveRows,
  salesRecordBelongsToLoadedScope:belongs,
+ // loader architecture additions: load-error surfacing, overlay-identity merge ref,
+ // and the snapshot-universe read used by the All Records modern-outcomes leg.
+ setLoadError:()=>{},mergedOverlayIdsRef:{current:new Set()},
+ fetchAllWorkOrders:async()=>[],
  setArchiveHasMore:v=>{hasMore=v;},setIsLoading:()=>{},setUsers:()=>{},
  setWorkOrders:fn=>{visible=fn(visible);},
  projectSalesRowForLiveView:x=>x,

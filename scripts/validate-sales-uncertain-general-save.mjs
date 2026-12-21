@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {runInNewContext} from "node:vm";
-import {inspectUncertainSalesQuickEdit,uncertainSalesQuickEditWarning} from "../src/components/sales/salesQuickEditUncertainRecovery.mjs";
+import {inspectUncertainSalesQuickEdit,uncertainSalesQuickEditWarning,classifySalesQuickEditSaveError,analyzeSalesQuickEditDrift} from "../src/components/sales/salesQuickEditUncertainRecovery.mjs";
 
 let n=0;
 const check=(value,label)=>{assert.ok(value,label);n++;};
@@ -45,7 +45,7 @@ const start=sheet.indexOf(begin),stop=sheet.indexOf(end,start);
 check(start>0&&stop>start,"Real Sales quick-edit timer is available for VM simulation.");
 const timerBlock=sheet.slice(start,stop+end.length);
 async function simulate({mode,observed=latest,blockedInitially=false,reloadingInitially=false}={}){
- let writes=0,reads=0,syncs=0,warning="",timer=null;
+ let writes=0,reads=0,syncs=0,warning="",timer=null,writeAttempted=false;
  let display={...base,...patch},selection={...base,...patch};
  const blockedFollowUpSavesRef={current:new Set(blockedInitially?[id]:[])};
  const reloadingSalesQuickEditsRef={current:reloadingInitially};
@@ -63,12 +63,18 @@ async function simulate({mode,observed=latest,blockedInitially=false,reloadingIn
   failedSameTaskRepairRef,blockedFollowUpSavesRef,reloadingSalesQuickEditsRef,debounceTimers,
   setTimeout:fn=>{timer=fn;return 1;},clearTimeout:()=>{},
   setQuickEditError:value=>{warning=value;},
-  replaceWorkOrderFieldsIfUnchanged:async()=>{writes++;
+  replaceWorkOrderFieldsIfUnchanged:async()=>{writeAttempted=true;writes++;
    if(mode==="success")return latest;
    throw new Error("Synthetic response lost");
   },
   inspectUncertainSalesQuickEdit,uncertainSalesQuickEditWarning,
-  WorkOrder:{get:async()=>{reads++;if(mode==="read_failed")throw Error("Read unavailable");return observed;}},
+  classifySalesQuickEditSaveError,analyzeSalesQuickEditDrift,
+  WorkOrder:{get:async()=>{
+   // Pre-write freshness fence reads see the baseline-consistent record; only
+   // reads after a write attempt are recovery readbacks that count here.
+   if(!writeAttempted)return {...base};
+   reads++;if(mode==="read_failed")throw Error("Read unavailable");return observed;
+  }},
   readBackUncertainSalesFollowUpSave:async()=>{throw Error("Non-follow-up must not use completion recovery");},
   untouchedSalesTransitionGuards:()=>({}),
   trackChange:async()=>{},setWorkOrders:fn=>{display=fn([display])[0];},

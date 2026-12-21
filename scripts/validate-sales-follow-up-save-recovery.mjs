@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
 import { readBackUncertainSalesFollowUpSave } from "../src/components/sales/salesFollowUpSaveRecovery.mjs";
 import { captureSalesFollowUpCompletionGuards } from "../src/components/sales/salesFollowUpCompletionGuards.mjs";
+import { classifySalesQuickEditSaveError, analyzeSalesQuickEditDrift } from "../src/components/sales/salesQuickEditUncertainRecovery.mjs";
 
 let checks=0;
 const check=(value,label)=>{assert.ok(value,label);checks++;};
@@ -81,7 +82,7 @@ check(startAt>0 && stopAt>startAt,"Real quick-edit timer callback can be exercis
 const timerBlock=sheet.slice(startAt,stopAt+end.length);
 
 const simulate=async ({mode,latest=committed})=>{
-  let writes=0,readCount=0,sync=0,warning="",timerFn=null;
+  let writes=0,readCount=0,sync=0,warning="",timerFn=null,writeAttempted=false;
   const pendingChangesRef={current:{[base.id]:{...changes}}};
   const pendingBaselinesRef={current:{[base.id]:Object.fromEntries(Object.keys(changes).map(k=>[k,base[k]??null]))}};
   const pendingFollowUpGuardsRef={current:{[base.id]:captureSalesFollowUpCompletionGuards(base)}};
@@ -97,14 +98,17 @@ const simulate=async ({mode,latest=committed})=>{
     pendingSameTaskRepairRef,failedSameTaskRepairRef,blockedFollowUpSavesRef,reloadingSalesQuickEditsRef,
     debounceTimers,
     setTimeout:(fn)=>{timerFn=fn;return 44;},clearTimeout:()=>{},
-    replaceWorkOrderFieldsIfUnchanged:async()=>{writes++;
+    replaceWorkOrderFieldsIfUnchanged:async()=>{writeAttempted=true;writes++;
       if(mode==="success")return committed;
       throw new Error("Network acknowledgment lost");
     },
-    WorkOrder:{get:async()=>{readCount++;if(mode==="read_failed")throw new Error("Unavailable");
+    WorkOrder:{get:async()=>{
+      if(!writeAttempted)return {...base};
+      readCount++;if(mode==="read_failed")throw new Error("Unavailable");
       return latest;
     }},
     readBackUncertainSalesFollowUpSave,
+    classifySalesQuickEditSaveError,analyzeSalesQuickEditDrift,
     untouchedSalesTransitionGuards:()=>({}),
     trackChange:async()=>{},
     setWorkOrders:fn=>{display=fn([display])[0];},

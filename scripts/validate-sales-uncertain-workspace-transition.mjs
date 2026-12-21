@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
+import {recoverRequiredSalesArchiveRows} from '../src/components/sales/salesArchiveRecovery.mjs';
 
 let checks=0;
 const ok=(x,m)=>{assert.ok(x,m);checks++;};
@@ -18,12 +19,13 @@ const lead={id,updated_date:'v1',sales_status:'lead',in_pipeline:true,is_rider:f
 const won={...lead,updated_date:'v2',sales_status:'won',close_date:'2026-10-18'};
 let scope='current',loaded=[lead],pins={};
 let dbActive=[lead],dbOutcomes=[],called=[];
-let simulateScopeSwitch=false,simulateNewerRequest=false;
+let simulateScopeSwitch=false,simulateNewerRequest=false,snapshotReads=0;
 const refs={
  loadRequestRef:{current:0},activeRecordScopeRef:{current:'current'},
  archiveSkipRef:{current:0},liveEditPinsRef:{current:pins},
  pendingRecordScopesRef:{current:{}},pendingSameTaskRepairRef:{current:new Set()},
  pendingChangesRef:{current:{}},
+ mergedOverlayIdsRef:{current:new Set()},
 };
 const ctx={
  ...refs,recordScope:'current',sessionToken:'synthetic',ARCHIVE_PAGE_SIZE:35,
@@ -33,8 +35,10 @@ const ctx={
  setArchiveHasMore:()=>{},setUsers:()=>{},
  setWorkOrders(fn){loaded=fn(loaded);},
  loadSalesPersonRosterSafely:async()=>[],
- loadAllEntityRows:async({query})=>{
-   called.push(query);
+ // current/outcomes scopes read one snapshot universe and filter client-side;
+ // the concurrency triggers ride the snapshot read exactly as production races.
+ fetchAllWorkOrders:async()=>{
+   snapshotReads++;
    if(simulateScopeSwitch) {
      refs.activeRecordScopeRef.current='outcomes';
      simulateScopeSwitch=false;
@@ -43,8 +47,14 @@ const ctx={
      refs.loadRequestRef.current+=1;
      simulateNewerRequest=false;
    }
+   return [...dbActive,...dbOutcomes];
+ },
+ loadAllEntityRows:async({query})=>{
+   called.push(query);
    return query.sales_status?.$in ? dbOutcomes : dbActive;
  },
+ recoverRequiredSalesArchiveRows,
+ setLoadError:()=>{},
  readArchivePage:async()=>[],
  projectSalesRowForLiveView:(row)=>row,
  salesRecordBelongsToLoadedScope:(row,which)=>
@@ -56,7 +66,8 @@ runInNewContext(mergeSource+loadSource+'\nglobalThis.loadSales=loadWorkOrders;',
 let result=await ctx.loadSales(false,'current',[id]);
 eq(result,true,'Active WorkOrder is verifiably present in Current Pipeline.');
 eq(loaded.map(r=>r.id),[id],'Confirmed active WorkOrder appears in the current workspace.');
-eq(called.length,1,'Current scope performs one existing scoped query.');
+eq(snapshotReads,1,'Current scope performs one snapshot read.');
+snapshotReads=0;
 
 dbActive=[];dbOutcomes=[won];
 loaded=[lead];refs.liveEditPinsRef.current={[id]:{active:true}};
