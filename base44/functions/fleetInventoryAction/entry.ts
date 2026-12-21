@@ -71,7 +71,7 @@ async function claimUsageReceipt(Receipt: any, data: any) {
   const contenders = await Receipt.filter({ operation_key: data.operation_key, status: 'started' });
   const winner = canonical(contenders) || created;
   if (winner.id !== created.id) {
-    await Receipt.delete(created.id).catch(() => null);
+    await Receipt.delete(created.id).catch((err) => { console.warn('functions:fleetInventoryAction:entry/claimUsageReceipt write-path failure:', err); return null; });
     return { receipt: winner, applied: false, owner: false };
   }
   return { receipt: created, applied: false, owner: true };
@@ -112,7 +112,7 @@ async function dispatchLowStock(base44: any, itemType: string, item: any, eventT
       level: 'warning',
       message: 'Fleet inventory changed to low stock, but notification dispatch failed.',
       details: { item_type: itemType, item_id: item.id, error: error?.message || String(error) },
-    }).catch(() => null);
+    }).catch((err) => { console.warn('functions:fleetInventoryAction:entry/dispatchLowStock write-path failure:', err); return null; });
   }
 }
 
@@ -284,7 +284,7 @@ Deno.serve(async (req) => {
       if (contenders.length > 1) {
         const winner = canonical(contenders) || created;
         if (winner.id !== created.id) {
-          await Entity.delete(created.id).catch(() => null);
+          await Entity.delete(created.id).catch((err) => { console.warn('functions:fleetInventoryAction:entry/create write-path failure:', err); return null; });
           if (!sameInventoryCreate(itemType, winner, payload)) {
             return Response.json({ error: `Another Fleet ${itemType} create won this identity with different details. The losing duplicate was discarded; reopen the dialog.` }, { status: 409 });
           }
@@ -293,7 +293,7 @@ Deno.serve(async (req) => {
           }
           return Response.json({ success: true, reused: true, item: winner });
         }
-        for (const duplicate of contenders) if (duplicate.id !== winner.id) await Entity.delete(duplicate.id).catch(() => null);
+        for (const duplicate of contenders) if (duplicate.id !== winner.id) await Entity.delete(duplicate.id).catch((err) => { console.warn('functions:fleetInventoryAction:entry/create write-path failure:', err); return null; });
       }
       if (inventoryIsLow(itemType, created)) {
         await dispatchLowStock(base44, itemType, created, `inventory-created-low:${itemType}:${creationKey}`);
@@ -449,7 +449,7 @@ Deno.serve(async (req) => {
               ...(inventoryApplied ? { inventory_applied: true } : {}),
               ...(!inventoryApplied && !safeRetry ? { inventory_outcome_ambiguous: true } : {}),
             },
-          }).catch(() => null);
+          }).catch((err) => { console.warn('functions:fleetInventoryAction:entry/record_usage write-path failure:', err); return null; });
         }
         throw error;
       }
@@ -510,7 +510,7 @@ Deno.serve(async (req) => {
             unit: itemType === 'part' ? 'units' : (updated.unit || existing.unit || ''),
             changed_by: auth.user?.email || '',
           },
-        }).catch(() => null);
+        }).catch((err) => { console.warn('functions:fleetInventoryAction:entry/update write-path failure:', err); return null; });
       }
       if (!wasLow && inventoryIsLow(itemType, updated)) {
         await dispatchLowStock(base44, itemType, updated, `inventory-manual-low:${id}:${updated.updated_date || nowIso()}`);

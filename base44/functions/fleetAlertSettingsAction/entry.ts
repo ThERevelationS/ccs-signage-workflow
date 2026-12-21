@@ -122,7 +122,7 @@ Deno.serve(async (req) => {
             return String(a?.id || '').localeCompare(String(b?.id || ''));
           })[0];
           if (winner?.id !== created.id) {
-            await Settings.delete(created.id).catch(() => null);
+            await Settings.delete(created.id).catch((err) => { console.warn('functions:fleetAlertSettingsAction:entry/get write-path failure:', err); return null; });
             return Response.json({ error: `${rule.rule_key} alert settings were created concurrently by another admin. The duplicate from this save was discarded; reload before editing.` }, { status: 409 });
           }
         }

@@ -3437,7 +3437,7 @@ Deno.serve(async (req) => {
       const existing = await deviceEntity.filter({ device_key: key }, '-updated_date', 1).catch(() => []);
       const device = Array.isArray(existing) && existing.length > 0 ? existing[0] : null;
       if (device?.id) {
-        await deviceEntity.update(device.id, { device_name: name || device.device_name, location: loc || device.location, firmware_version: ver || device.firmware_version, last_seen_at: nowIso, status: 'active', is_active: true }).catch(() => null);
+        await deviceEntity.update(device.id, { device_name: name || device.device_name, location: loc || device.location, firmware_version: ver || device.firmware_version, last_seen_at: nowIso, status: 'active', is_active: true }).catch((err) => { console.warn('functions:timeClockAction:entry/register_device write-path failure:', err); return null; });
         return Response.json({ success: true, device_id: device.id, registered: false });
       }
       const created = await deviceEntity.create({ device_key: key, device_name: name || key, location: loc, device_type: 'kiosk', firmware_version: ver, status: 'active', is_active: true, last_seen_at: nowIso, provisioned_at: nowIso, provisioned_by_email: '' }).catch(() => null);
@@ -3635,7 +3635,7 @@ Deno.serve(async (req) => {
             await stateEntity.updateMany(
               { id: snapState.id, updated_date: snapState.updated_date },
               { $set: { lite_snapshot: snap } },
-            ).catch(() => null);
+            ).catch((err) => { console.warn('functions:timeClockAction:entry/(arrow write-path failure:', err); return null; });
           }
           return built;
         },
@@ -8042,7 +8042,7 @@ Deno.serve(async (req) => {
       if (!row?.id) return Response.json({ success: false, error: 'TimeEntry not found.' }, { status: 404 });
       if (String(row.updated_date || '') !== expected) return Response.json({ success: false, retry_same_request: false, error: 'The entry changed since it was loaded. Reload and retry.' }, { status: 409 });
       const updated = await entryEntity.update(entryId, { payroll_hold: hold, payroll_hold_reason: hold ? reason : '' });
-      await auditEntity.create({ action: 'toggle_payroll_hold', request_id: requestId, time_entry_id: entryId, user_email: row.user_email || '', actor_email: actorEmail, details: { hold, reason } }).catch(() => null);
+      await auditEntity.create({ action: 'toggle_payroll_hold', request_id: requestId, time_entry_id: entryId, user_email: row.user_email || '', actor_email: actorEmail, details: { hold, reason } }).catch((err) => { console.warn('functions:timeClockAction:entry/toggle_payroll_hold write-path failure:', err); return null; });
       return Response.json({ success: true, entry: updated });
     }
 
@@ -8065,7 +8065,7 @@ Deno.serve(async (req) => {
             status: 'cancelled',
             resolution_note: `Entry archived by ${actorEmail}: ${String(reason).slice(0, 200)}`,
             resolution_audit_id: requestId,
-          }).then(() => true).catch(() => false);
+          }).then(() => true).catch((err) => { console.warn('functions:timeClockAction:entry/cancelEntryPunchCases write-path failure:', err); return false; });
           if (closed) cancelled += 1;
         }
         return cancelled;
@@ -8083,7 +8083,7 @@ Deno.serve(async (req) => {
         action: 'admin_archive_entry', request_id: requestId, time_entry_id: entryId,
         user_email: row.user_email || '', actor_email: actorEmail,
         details: { reason, expected_updated_date: expected, cancelled_punch_cases: cancelledCases },
-      }).catch(() => null);
+      }).catch((err) => { console.warn('functions:timeClockAction:entry/admin_archive_entry write-path failure:', err); return null; });
       return Response.json({ success: true, entry: updated });
     }
 
@@ -8137,7 +8137,7 @@ Deno.serve(async (req) => {
         action: 'admin_repair_state', request_id: requestId, time_entry_id: String(row.active_entry_id || ''),
         user_email: row.user_email || '', actor_email: actorEmail,
         details: { reason, expected_updated_date: expected, prior_status: row.status, prior_active_entry_id: row.active_entry_id || null, stale_entry_link: staleEntryLink, stale_break_link: staleBreakLink, stale_pause_link: stalePauseLink },
-      }).catch(() => null);
+      }).catch((err) => { console.warn('functions:timeClockAction:entry/admin_repair_state write-path failure:', err); return null; });
       return Response.json({ success: true, state: repaired });
     }
 
@@ -8211,7 +8211,7 @@ Deno.serve(async (req) => {
       const row = existing?.id
         ? await shiftTemplateEntity.update(existing.id, clean)
         : await shiftTemplateEntity.create(clean);
-      await auditEntity.create({ action: 'upsert_shift_template', request_id: requestId, user_email: userEmail, actor_email: actorEmail, details: { template_id: row?.id || null } }).catch(() => null);
+      await auditEntity.create({ action: 'upsert_shift_template', request_id: requestId, user_email: userEmail, actor_email: actorEmail, details: { template_id: row?.id || null } }).catch((err) => { console.warn('functions:timeClockAction:entry/upsert_shift_template write-path failure:', err); return null; });
       return Response.json({ success: true, template: row });
     }
 
@@ -8220,7 +8220,7 @@ Deno.serve(async (req) => {
       const row = await shiftTemplateEntity.get(String(body?.template_id || '')).catch(() => null);
       if (!row?.id) return Response.json({ success: false, error: 'Shift template not found.' }, { status: 404 });
       await shiftTemplateEntity.update(row.id, { archived_admin: true });
-      await auditEntity.create({ action: 'delete_shift_template', request_id: requestId, user_email: row.user_email || '', actor_email: actorEmail, details: { template_id: row.id } }).catch(() => null);
+      await auditEntity.create({ action: 'delete_shift_template', request_id: requestId, user_email: row.user_email || '', actor_email: actorEmail, details: { template_id: row.id } }).catch((err) => { console.warn('functions:timeClockAction:entry/delete_shift_template write-path failure:', err); return null; });
       return Response.json({ success: true });
     }
 
@@ -8255,7 +8255,7 @@ Deno.serve(async (req) => {
         const rosters = await authorized.filter({ timeclock_enabled: true }).catch(() => []);
         const missing = (Array.isArray(rosters) ? rosters : []).filter((u: any) => u.archived_test_data !== true && u.is_active !== false && u.email && !clockedIn.has(asEmail(u.email))).map((u: any) => asEmail(u.email));
         if (!missing.length) return Response.json({ success: true, sent: 0, message: 'Everyone scheduled is already clocked in.' });
-        await announcementEntity.create({ title: 'Clock-in reminder', message: `Reminder to clock in — ${missing.length} team member${missing.length === 1 ? '' : 's'} not yet on the clock today.`, target_users: missing, display_pages: ['TimeClock'], is_active: true, priority: 'normal', sent_at: new Date().toISOString(), sent_by: actor.email, expires_at: expires, sound_type: 'chime', duration_seconds: 15 }).catch(() => null);
+        await announcementEntity.create({ title: 'Clock-in reminder', message: `Reminder to clock in — ${missing.length} team member${missing.length === 1 ? '' : 's'} not yet on the clock today.`, target_users: missing, display_pages: ['TimeClock'], is_active: true, priority: 'normal', sent_at: new Date().toISOString(), sent_by: actor.email, expires_at: expires, sound_type: 'chime', duration_seconds: 15 }).catch((err) => { console.warn('functions:timeClockAction:entry/nudge_missing_clockins write-path failure:', err); return null; });
         return Response.json({ success: true, sent: missing.length });
       }
 
@@ -8267,7 +8267,7 @@ Deno.serve(async (req) => {
         });
         if (!late.length) return Response.json({ success: true, sent: 0, message: 'No one is over 12 hours without clocking out.' });
         const emails = late.map((e: any) => asEmail(e.user_email)).filter(Boolean);
-        await announcementEntity.create({ title: 'Still on the clock?', message: `You've been clocked in for 12+ hours — if you forgot to clock out, ask a manager to correct your time.`, target_users: emails, display_pages: ['TimeClock'], is_active: true, priority: 'high', sent_at: new Date().toISOString(), sent_by: actor.email, expires_at: expires, sound_type: 'alert', duration_seconds: 20 }).catch(() => null);
+        await announcementEntity.create({ title: 'Still on the clock?', message: `You've been clocked in for 12+ hours — if you forgot to clock out, ask a manager to correct your time.`, target_users: emails, display_pages: ['TimeClock'], is_active: true, priority: 'high', sent_at: new Date().toISOString(), sent_by: actor.email, expires_at: expires, sound_type: 'alert', duration_seconds: 20 }).catch((err) => { console.warn('functions:timeClockAction:entry/alert_missed_clockouts write-path failure:', err); return null; });
         return Response.json({ success: true, sent: emails.length });
       }
 
@@ -8279,7 +8279,7 @@ Deno.serve(async (req) => {
         const active = todayRows.filter((e: any) => !e.clock_out).length;
         const requests = await correctionRequestEntity.filter({ status: 'pending' }, '-requested_at', 200).catch(() => []);
         const pending = Array.isArray(requests) ? requests.length : 0;
-        await announcementEntity.create({ title: `Time Clock digest — ${todayKey}`, message: `${todayRows.length} shifts (${totalH.toFixed(1)}h), ${active} still on the clock, ${pending} correction${pending === 1 ? '' : 's'} awaiting review.`, target_users: adminEmails, display_pages: ['TimeClock', 'Dashboard'], is_active: true, priority: 'low', sent_at: new Date().toISOString(), sent_by: actor.email, expires_at: expires, sound_type: 'ding', duration_seconds: 15 }).catch(() => null);
+        await announcementEntity.create({ title: `Time Clock digest — ${todayKey}`, message: `${todayRows.length} shifts (${totalH.toFixed(1)}h), ${active} still on the clock, ${pending} correction${pending === 1 ? '' : 's'} awaiting review.`, target_users: adminEmails, display_pages: ['TimeClock', 'Dashboard'], is_active: true, priority: 'low', sent_at: new Date().toISOString(), sent_by: actor.email, expires_at: expires, sound_type: 'ding', duration_seconds: 15 }).catch((err) => { console.warn('functions:timeClockAction:entry/manager_digest write-path failure:', err); return null; });
         return Response.json({ success: true, sent: adminEmails.length });
       }
 
@@ -8336,7 +8336,7 @@ Deno.serve(async (req) => {
       // Export audit trail (#223): every payroll export is logged with the
       // range, row count, and who ran it - required for certified-payroll
       // dispute defense.
-      await auditEntity.create({ action: 'payroll_export', outcome: 'confirmed', user_email: actor.email, server_timestamp: new Date().toISOString(), request_id: requestId, details: { from, to, rows: exportRows.length, on_hold: rows.length - included.length } }).catch(() => null);
+      await auditEntity.create({ action: 'payroll_export', outcome: 'confirmed', user_email: actor.email, server_timestamp: new Date().toISOString(), request_id: requestId, details: { from, to, rows: exportRows.length, on_hold: rows.length - included.length } }).catch((err) => { console.warn('functions:timeClockAction:entry/payroll_export write-path failure:', err); return null; });
       return Response.json({ success: true, rows: exportRows, on_hold: rows.length - included.length });
     }
 
@@ -8359,7 +8359,7 @@ Deno.serve(async (req) => {
       if (typeof body.status === 'string' && ['active', 'provisioning', 'offline', 'retired'].includes(body.status)) patch.status = body.status;
       if (typeof body.is_active === 'boolean') patch.is_active = body.is_active;
       if (Object.keys(patch).length === 0) return Response.json({ success: false, error: 'Nothing to update.' }, { status: 400 });
-      await deviceEntity.update(devId, patch).catch(() => null);
+      await deviceEntity.update(devId, patch).catch((err) => { console.warn('functions:timeClockAction:entry/update_device write-path failure:', err); return null; });
       return Response.json({ success: true });
     }
 
@@ -9233,7 +9233,7 @@ Deno.serve(async (req) => {
           const origMin = Number.isFinite(origIn) && Number.isFinite(origOut) && origOut > origIn ? Math.floor((origOut - origIn) / 60000) - Math.max(0, Number(linkedEntry?.lunch_minutes || 0)) : 0;
           const deltaMin = reqMin > 0 && origMin > 0 ? Math.abs(reqMin - origMin) : 0;
           if (deltaMin > twoStepThresholdMin) {
-            await correctionRequestEntity.update(correctionRequest.id, { first_approved_by: actor.email, first_approved_at: new Date().toISOString(), first_decision: decision, first_reason: reviewerReason }).catch(() => null);
+            await correctionRequestEntity.update(correctionRequest.id, { first_approved_by: actor.email, first_approved_at: new Date().toISOString(), first_decision: decision, first_reason: reviewerReason }).catch((err) => { console.warn('functions:timeClockAction:entry/review_correction_request write-path failure:', err); return null; });
             return Response.json({ success: true, needs_second_approval: true, delta_minutes: deltaMin, message: `Delta of ${Math.round(deltaMin)}m exceeds ${twoStepThresholdMin}m - a second approver must confirm.` });
           }
         } else if (asEmail(alreadyFirst) === asEmail(actor.email)) {
@@ -10014,7 +10014,7 @@ Deno.serve(async (req) => {
             correction_audit_id: correctionAuditId || null, decision: 'approve',
             original: record?.last_correction_original || null,
           },
-        }).catch(() => null);
+        }).catch((err) => { console.warn('functions:timeClockAction:entry/ensureCorrectionApprovalEvidence write-path failure:', err); return null; });
         return Boolean(created?.id);
       };
       const priorCorrectionAudits = await auditEntity.filter({ action: 'admin_correction', request_id: requestId });
@@ -10773,7 +10773,7 @@ Deno.serve(async (req) => {
           request_id: perEntryRequestId, time_entry_id: entry.id,
           reason: 'Automatic approval: this shift had no conflicts, errors, or corrections.',
           details: { auto_review: true, sweep_request_id: sweepRequestId, original: entryAuditSnapshot(entry), decision: 'approve' },
-        }).catch(() => null);
+        }).catch((err) => { console.warn('functions:timeClockAction:entry/admin_auto_review write-path failure:', err); return null; });
         approvedIds.push(entry.id);
       }
       return Response.json({
@@ -12073,7 +12073,7 @@ Deno.serve(async (req) => {
       const entry = await entryEntity.get(activeId).catch(() => null);
       if (!entry?.id) return Response.json({ success: false, error: 'Active entry not found.' }, { status: 404 });
       const clean = allocations.filter((a: any) => a && (a.work_order_id || a.inhouse_task)).map((a: any) => ({ work_order_id: a.work_order_id || null, work_order_title: String(a.work_order_title || a.inhouse_task || ''), client_name: String(a.client_name || ''), hours: Math.max(0, Number(a.hours || 0)), minutes: Math.max(0, Number(a.minutes || 0)), is_inhouse: !a.work_order_id, inhouse_task: a.inhouse_task || null }));
-      await entryEntity.update(entry.id, { job_allocations: clean }).catch(() => null);
+      await entryEntity.update(entry.id, { job_allocations: clean }).catch((err) => { console.warn('functions:timeClockAction:entry/labor_split write-path failure:', err); return null; });
       return Response.json({ success: true, allocated: clean.length });
     }
 
@@ -12106,8 +12106,8 @@ Deno.serve(async (req) => {
       if (actor.role !== 'admin') return Response.json({ success: false, error: 'Manager access is required.' }, { status: 403 });
       const emails = Array.isArray(body.emails) ? body.emails.map((e: any) => asEmail(e)).filter(Boolean).slice(0, 50) : [];
       const existing = await base44.asServiceRole.entities.GlobalSettings.filter({ setting_key: 'timeclockDelegatedApprovers' }).catch(() => []);
-      if (Array.isArray(existing) && existing[0]?.id) await base44.asServiceRole.entities.GlobalSettings.update(existing[0].id, { setting_value: { value: emails } }).catch(() => null);
-      else await base44.asServiceRole.entities.GlobalSettings.create({ setting_key: 'timeclockDelegatedApprovers', setting_value: { value: emails } }).catch(() => null);
+      if (Array.isArray(existing) && existing[0]?.id) await base44.asServiceRole.entities.GlobalSettings.update(existing[0].id, { setting_value: { value: emails } }).catch((err) => { console.warn('functions:timeClockAction:entry/set_delegated_approvers write-path failure:', err); return null; });
+      else await base44.asServiceRole.entities.GlobalSettings.create({ setting_key: 'timeclockDelegatedApprovers', setting_value: { value: emails } }).catch((err) => { console.warn('functions:timeClockAction:entry/set_delegated_approvers write-path failure:', err); return null; });
       return Response.json({ success: true, delegated_approvers: emails });
     }
 
@@ -12115,8 +12115,8 @@ Deno.serve(async (req) => {
       if (actor.role !== 'admin') return Response.json({ success: false, error: 'Manager access is required.' }, { status: 403 });
       const minutes = Math.max(0, Math.min(1440, Number(body.minutes || 0)));
       const existing = await base44.asServiceRole.entities.GlobalSettings.filter({ setting_key: 'twoStepThresholdMinutes' }).catch(() => []);
-      if (Array.isArray(existing) && existing[0]?.id) await base44.asServiceRole.entities.GlobalSettings.update(existing[0].id, { setting_value: { value: minutes } }).catch(() => null);
-      else await base44.asServiceRole.entities.GlobalSettings.create({ setting_key: 'twoStepThresholdMinutes', setting_value: { value: minutes } }).catch(() => null);
+      if (Array.isArray(existing) && existing[0]?.id) await base44.asServiceRole.entities.GlobalSettings.update(existing[0].id, { setting_value: { value: minutes } }).catch((err) => { console.warn('functions:timeClockAction:entry/set_two_step_threshold write-path failure:', err); return null; });
+      else await base44.asServiceRole.entities.GlobalSettings.create({ setting_key: 'twoStepThresholdMinutes', setting_value: { value: minutes } }).catch((err) => { console.warn('functions:timeClockAction:entry/set_two_step_threshold write-path failure:', err); return null; });
       return Response.json({ success: true, two_step_threshold_minutes: minutes });
     }
 
@@ -12264,7 +12264,7 @@ Deno.serve(async (req) => {
         });
         if (clash) { errors.push(`row ${i + 1}: overlaps an existing shift for ${email}`); continue; }
         const hrs = Math.max(0, (outDate.getTime() - inDate.getTime()) / 3600000);
-        const created = await entryEntity.create({ user_email: email, user_name: String(r.user_name || email), clock_in: inDate.toISOString(), clock_out: outDate.toISOString(), status: 'clocked_out', total_hours: Math.round(hrs * 100) / 100, clock_source: 'bulk_import', notes: String(r.notes || '') }).catch(() => null);
+        const created = await entryEntity.create({ user_email: email, user_name: String(r.user_name || email), clock_in: inDate.toISOString(), clock_out: outDate.toISOString(), status: 'clocked_out', total_hours: Math.round(hrs * 100) / 100, clock_source: 'bulk_import', notes: String(r.notes || '') }).catch((err) => { console.warn('functions:timeClockAction:entry/bulk_import_entries write-path failure:', err); return null; });
         if (created?.id) { imported += 1; existing.push(created); } else errors.push(`row ${i + 1}: create failed`);
       }
       return Response.json({ success: true, imported, reused, errors: errors.slice(0, 20) });
@@ -12300,7 +12300,7 @@ Deno.serve(async (req) => {
       if (typeof body.quiet_hours === 'string' && /^\d{1,2}-\d{1,2}$/.test(body.quiet_hours)) config.quiet_hours = body.quiet_hours;
       if (typeof body.wallpaper_note === 'string') config.wallpaper_note = body.wallpaper_note.slice(0, 120);
       if (typeof body.config === 'object' && body.config) for (const [k, v] of Object.entries(body.config)) if (typeof v === 'string' && v.length <= 120) config[k] = v;
-      await deviceEntity.update(dev.id, { config }).catch(() => null);
+      await deviceEntity.update(dev.id, { config }).catch((err) => { console.warn('functions:timeClockAction:entry/kiosk_config write-path failure:', err); return null; });
       return Response.json({ success: true, config });
     }
 
@@ -12485,7 +12485,7 @@ Deno.serve(async (req) => {
       config.camera_health = String(body.health || 'unknown').slice(0, 20);
       config.camera_health_at = new Date().toISOString();
       config.brightness = Number.isFinite(Number(body.brightness)) ? Math.round(Number(body.brightness)) : null;
-      await deviceEntity.update(dev.id, { config }).catch(() => null);
+      await deviceEntity.update(dev.id, { config }).catch((err) => { console.warn('functions:timeClockAction:entry/report_camera_health write-path failure:', err); return null; });
       return Response.json({ success: true });
     }
 
@@ -12496,7 +12496,7 @@ Deno.serve(async (req) => {
       const req = await correctionRequestEntity.get(reqId).catch(() => null);
       if (!req?.id) return Response.json({ success: false, error: 'Request not found.' }, { status: 404 });
       if (asEmail(req.user_email) !== asEmail(actor.email) && actor.role !== 'admin') return Response.json({ success: false, error: 'Not your correction.' }, { status: 403 });
-      await correctionRequestEntity.update(req.id, { attachment_url: url }).catch(() => null);
+      await correctionRequestEntity.update(req.id, { attachment_url: url }).catch((err) => { console.warn('functions:timeClockAction:entry/attach_correction_document write-path failure:', err); return null; });
       return Response.json({ success: true });
     }
 

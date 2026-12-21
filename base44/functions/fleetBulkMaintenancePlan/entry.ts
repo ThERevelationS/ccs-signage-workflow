@@ -246,12 +246,12 @@ Deno.serve(async (req) => {
         if (contenders.length > 1) {
           const winner = canonical(contenders) || newTask;
           if (winner.id !== newTask.id) {
-            await Task.delete(newTask.id).catch(() => null);
+            await Task.delete(newTask.id).catch((err) => { console.warn('functions:fleetBulkMaintenancePlan:entry/skip_existing_equivalent write-path failure:', err); return null; });
             if (!sameCreate(winner, desired)) throw new Error('A concurrent create won this identity with different schedule details.');
             reused.push({ equipment_id: entry.equipment_id, equipment_name: entry.equipment_name, task_id: winner.id, reason: 'concurrent_retry_converged' });
             continue;
           }
-          for (const duplicate of contenders) if (duplicate.id !== winner.id) await Task.delete(duplicate.id).catch(() => null);
+          for (const duplicate of contenders) if (duplicate.id !== winner.id) await Task.delete(duplicate.id).catch((err) => { console.warn('functions:fleetBulkMaintenancePlan:entry/skip_existing_equivalent write-path failure:', err); return null; });
         }
         created.push({ equipment_id: entry.equipment_id, equipment_name: entry.equipment_name, task_id: newTask.id });
       } catch (error: any) {

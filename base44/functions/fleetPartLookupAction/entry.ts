@@ -159,7 +159,7 @@ Deno.serve(async (req) => {
       const contenders = await Identification.filter({ creation_key: creationKey });
       if (contenders.length > 1) {
         const winner = canonical(contenders) || created;
-        for (const row of contenders) if (row.id !== winner.id) await Identification.delete(row.id).catch(() => null);
+        for (const row of contenders) if (row.id !== winner.id) await Identification.delete(row.id).catch((err) => { console.warn('functions:fleetPartLookupAction:entry/analyze_result write-path failure:', err); return null; });
         return Response.json({ success: true, identification: winner, duplicate_part_ids: winner.duplicate_part_ids || duplicates, reused: winner.id !== created.id });
       }
       return Response.json({ success: true, identification: created, duplicate_part_ids: duplicates });
@@ -231,7 +231,7 @@ Deno.serve(async (req) => {
         await new Promise(resolve => setTimeout(resolve, 75));
         const contenders = await Part.filter({ creation_key: creationKey });
         const winner = canonical(contenders) || part;
-        for (const row of contenders) if (row.id !== winner.id) await Part.delete(row.id).catch(() => null);
+        for (const row of contenders) if (row.id !== winner.id) await Part.delete(row.id).catch((err) => { console.warn('functions:fleetPartLookupAction:entry/promote write-path failure:', err); return null; });
         part = winner;
       }
       const expected = norm(body?.expected_updated_date || identification.updated_date);

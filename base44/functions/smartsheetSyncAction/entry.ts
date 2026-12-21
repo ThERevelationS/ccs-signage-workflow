@@ -3698,8 +3698,8 @@ async function smartsheetSyncHandler(req: Request): Promise<Response> {
     }
     if (action === 'status') {
       const [orderStatusRecord, salesStatusRecord] = await Promise.all([
-        ensureSyncStatusRecord(base44, SYNC_STATUS_KEYS.orders).catch(() => null),
-        ensureSyncStatusRecord(base44, SYNC_STATUS_KEYS.sales).catch(() => null),
+        ensureSyncStatusRecord(base44, SYNC_STATUS_KEYS.orders).catch((err) => { console.warn('functions:smartsheetSyncAction:entry/status write-path failure:', err); return null; }),
+        ensureSyncStatusRecord(base44, SYNC_STATUS_KEYS.sales).catch((err) => { console.warn('functions:smartsheetSyncAction:entry/status write-path failure:', err); return null; }),
       ]);
       return Response.json({
         success: true,

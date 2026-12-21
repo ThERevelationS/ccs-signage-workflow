@@ -212,7 +212,7 @@ Deno.serve(async (req) => {
       for (let attempt = 0; attempt < 2; attempt++) {
         const anchor = clean(keep?.updated_date);
         if (!anchor) { winnerWarning = 'winner row had no version anchor — patch skipped'; break; }
-        const result = await Customer.updateMany({ id: keepId, updated_date: anchor }, { $set: winnerPatch }).catch(() => null);
+        const result = await Customer.updateMany({ id: keepId, updated_date: anchor }, { $set: winnerPatch }).catch((err) => { console.warn('functions:customerMergeV2:entry/customer_ref write-path failure:', err); return null; });
         if (result && result.updated === 1) { winnerWarning = ''; break; }
         const fresh = await Customer.get(keepId).catch(() => null);
         if (!fresh?.id) { winnerWarning = 'winner row could not be re-read — patch skipped'; break; }
@@ -242,7 +242,7 @@ Deno.serve(async (req) => {
     let auditId = '';
     try {
       const audit = buildMergeAuditRow({ keep, lose: loseRow, actor, runKey, status: 'merged', entities: results, masterDecision: master, at: nowIso() });
-      const existing = await OpportunityActivity.filter({ creation_request_key: mergeAuditRequestKey(runKey) }, null, 5).catch(() => []);
+      const existing = await OpportunityActivity.filter({ creation_request_key: mergeAuditRequestKey(runKey) }, null, 5).catch((err) => { console.warn('functions:customerMergeV2:entry/customer_ref write-path failure:', err); return []; });
       const found = (Array.isArray(existing) ? existing : []).find((row: any) => clean(row?.creation_request_key) === mergeAuditRequestKey(runKey));
       if (found?.id) auditId = clean(found.id);
       else auditId = clean((await OpportunityActivity.create(audit))?.id);

@@ -104,7 +104,7 @@ async function computeActiveFeed(Announcement: any) {
     if (row?.is_active !== true) continue;
     const expiresMs = Date.parse(String(row.expires_at || ''));
     if (Number.isFinite(expiresMs) && expiresMs <= now) {
-      const saved = await deactivateIfStillLive(Announcement, row).catch(() => null);
+      const saved = await deactivateIfStillLive(Announcement, row).catch((err) => { console.warn('functions:manageAnnouncements:entry/computeActiveFeed write-path failure:', err); return null; });
       if (saved?.id) clearActiveFeedCache();
       continue;
     }

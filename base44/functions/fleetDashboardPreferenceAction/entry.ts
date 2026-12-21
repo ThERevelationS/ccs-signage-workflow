@@ -68,7 +68,7 @@ Deno.serve(async req=>{
         const contenders=await Preference.filter({creation_key:creationKey});
         if(contenders.length>1){
           const winner=contenders.slice().sort((a:any,b:any)=>String(a.id).localeCompare(String(b.id)))[0];
-          for(const row of contenders)if(row.id!==winner.id)await Preference.delete(row.id).catch(()=>null);
+          for(const row of contenders)if(row.id!==winner.id)await Preference.delete(row.id).catch((err) => { console.warn('functions:fleetDashboardPreferenceAction:entry/save write-path failure:', err); return null; });
           return Response.json({success:true,preference:normalizedPreference(winner,email),record:winner,reused:winner.id!==created.id});
         }
         return Response.json({success:true,preference:normalizedPreference(created,email),record:created});

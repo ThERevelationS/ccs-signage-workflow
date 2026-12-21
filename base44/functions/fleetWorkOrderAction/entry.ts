@@ -117,7 +117,7 @@ async function claimReceipt(Receipt: any, data: any) {
   const contenders = await Receipt.filter({ operation_key: data.operation_key, status: 'started' });
   const winner = canonical(contenders) || created;
   if (winner.id !== created.id) {
-    await Receipt.delete(created.id).catch(() => null);
+    await Receipt.delete(created.id).catch((err) => { console.warn('functions:fleetWorkOrderAction:entry/claimReceipt write-path failure:', err); return null; });
     return { receipt: winner, applied: false, owner: false, concurrent: true };
   }
   return { receipt: created, applied: false, owner: true };
@@ -317,7 +317,7 @@ async function applyInventoryPlan(base44: any, Receipt: any, plan: any, workOrde
     await Receipt.update(receiptClaim.receipt.id, {
       status: 'failed', failed_at: nowIso(), error_message: error?.message || String(error),
       result_summary: { ...summary, safe_retry: safeRetry, ...(safeRetry ? { inventory_applied: false } : { inventory_outcome_ambiguous: true }) },
-    }).catch(() => null);
+    }).catch((err) => { console.warn('functions:fleetWorkOrderAction:entry/applyInventoryPlan write-path failure:', err); return null; });
     throw error;
   }
 
@@ -407,7 +407,7 @@ async function applySchedule(base44: any, Receipt: any, workOrder: any, completi
       failed_at: nowIso(),
       error_message: `Maintenance schedule changed after completion began; expected ${summary.before_status}/${summary.before_start_date || ''} at ${summary.before_updated_date || 'unknown version'}.`,
       result_summary: { ...summary, safe_retry: false, schedule_outcome_ambiguous: false, schedule_conflict: true },
-    }).catch(() => null);
+    }).catch((err) => { console.warn('functions:fleetWorkOrderAction:entry/recurring write-path failure:', err); return null; });
     const conflict: any = new Error('The linked maintenance schedule changed while this work order was being completed. The newer schedule was not overwritten. Review the schedule, then reconcile the completion receipt before retrying.');
     conflict.code = 'FLEET_RECORD_CONFLICT';
     throw conflict;
@@ -437,7 +437,7 @@ async function applySchedule(base44: any, Receipt: any, workOrder: any, completi
         applied_at: nowIso(),
         error_message: '',
         result_summary: { ...summary, schedule_applied: true, reconciled_after_update_error: true },
-      }).catch(() => null);
+      }).catch((err) => { console.warn('functions:fleetWorkOrderAction:entry/recurring write-path failure:', err); return null; });
       return { operation_key: key, applied: true, reused: true, recovered: true, after };
     }
     await Receipt.update(claim.receipt.id, {
@@ -445,7 +445,7 @@ async function applySchedule(base44: any, Receipt: any, workOrder: any, completi
       failed_at: nowIso(),
       error_message: error?.message || String(error),
       result_summary: { ...summary, safe_retry: false, schedule_conflict: error?.code === 'FLEET_RECORD_CONFLICT' },
-    }).catch(() => null);
+    }).catch((err) => { console.warn('functions:fleetWorkOrderAction:entry/recurring write-path failure:', err); return null; });
     throw error;
   }
 }
@@ -505,7 +505,7 @@ async function applyMeterRules(base44: any, Receipt: any, workOrder: any, comple
       continue;
     }
     if (!isBefore) {
-      await Receipt.update(claim.receipt.id,{status:'failed',failed_at:nowIso(),error_message:'Meter maintenance rule changed while work-order completion was running.',result_summary:{...summary,safe_retry:false,meter_conflict:true}}).catch(()=>null);
+      await Receipt.update(claim.receipt.id,{status:'failed',failed_at:nowIso(),error_message:'Meter maintenance rule changed while work-order completion was running.',result_summary:{...summary,safe_retry:false,meter_conflict:true}}).catch((err) => { console.warn('functions:fleetWorkOrderAction:entry/applyMeterRules write-path failure:', err); return null; });
       const conflict:any = new Error('A linked meter maintenance rule changed while this work order was being completed. The newer rule was not overwritten.');
       conflict.code = 'FLEET_RECORD_CONFLICT';
       throw conflict;
@@ -556,7 +556,7 @@ async function applyCompletionEquipmentStatus(base44: any, Receipt: any, mainRec
         equipment_current_updated_date: current.updated_date || '',
         equipment_current_status: current.status || '',
       },
-    }).catch(() => null);
+    }).catch((err) => { console.warn('functions:fleetWorkOrderAction:entry/applyCompletionEquipmentStatus write-path failure:', err); return null; });
     const conflict: any = new Error(message);
     conflict.code = 'FLEET_RECORD_CONFLICT';
     throw conflict;
@@ -590,7 +590,7 @@ async function applyCompletionEquipmentStatus(base44: any, Receipt: any, mainRec
           equipment_status_updated_date: latest.updated_date || '',
         },
         error_message: '',
-      }).catch(() => null);
+      }).catch((err) => { console.warn('functions:fleetWorkOrderAction:entry/applyCompletionEquipmentStatus write-path failure:', err); return null; });
       return { applied: true, reused: true, recovered: true, equipment: latest };
     }
     await Receipt.update(receipt.id, {
@@ -602,7 +602,7 @@ async function applyCompletionEquipmentStatus(base44: any, Receipt: any, mainRec
         equipment_status_applied: false,
         equipment_status_conflict: error?.code === 'FLEET_RECORD_CONFLICT',
       },
-    }).catch(() => null);
+    }).catch((err) => { console.warn('functions:fleetWorkOrderAction:entry/applyCompletionEquipmentStatus write-path failure:', err); return null; });
     throw error;
   }
 }
@@ -781,7 +781,7 @@ Deno.serve(async (req) => {
       if (contenders?.length > 1) {
         const winner = canonical(contenders) || created;
         if (winner.id !== created.id) {
-          await WorkOrder.delete(created.id).catch(() => null);
+          await WorkOrder.delete(created.id).catch((err) => { console.warn('functions:fleetWorkOrderAction:entry/create write-path failure:', err); return null; });
           if (String(winner.equipment_id || '') !== String(patch.equipment_id || '')
             || String(winner.maintenance_task_id || '') !== String(patch.maintenance_task_id || '')
             || String(winner.title || '').trim() !== String(patch.title || '').trim()) {
@@ -796,7 +796,7 @@ Deno.serve(async (req) => {
           return Response.json({ success: true, reused: true, work_order: winner });
         }
         for (const duplicate of contenders) {
-          if (duplicate.id !== winner.id) await WorkOrder.delete(duplicate.id).catch(() => null);
+          if (duplicate.id !== winner.id) await WorkOrder.delete(duplicate.id).catch((err) => { console.warn('functions:fleetWorkOrderAction:entry/create write-path failure:', err); return null; });
         }
       }
 
@@ -810,7 +810,7 @@ Deno.serve(async (req) => {
             label: 'Fleet maintenance schedule manual work-order link',
           });
         } catch (error) {
-          await WorkOrder.delete(created.id).catch(() => null);
+          await WorkOrder.delete(created.id).catch((err) => { console.warn('functions:fleetWorkOrderAction:entry/create write-path failure:', err); return null; });
           throw error;
         }
       }
@@ -953,11 +953,11 @@ Deno.serve(async (req) => {
               const res = await itemEntity.updateMany(
                 { id: item.id, updated_date: item.updated_date },
                 { $set: { [field]: num(item[field], 0) + qty } },
-              ).catch(() => null);
+              ).catch((err) => { console.warn('functions:fleetWorkOrderAction:entry/reopen write-path failure:', err); return null; });
               if (res?.updated === 1) break;
             }
           }
-          await Receipt.update(usage.id, { result_summary: { ...us, inventory_reversed: true } }).catch(() => null);
+          await Receipt.update(usage.id, { result_summary: { ...us, inventory_reversed: true } }).catch((err) => { console.warn('functions:fleetWorkOrderAction:entry/reopen write-path failure:', err); return null; });
           inventoryReversed = true;
         }
         await Receipt.update(claim.receipt.id, { status: 'applied', applied_at: nowIso(), error_message: '', result_summary: { ...(claim.receipt.result_summary || {}), inventory_reversed: inventoryReversed } });
@@ -968,7 +968,7 @@ Deno.serve(async (req) => {
           failed_at: nowIso(),
           error_message: error?.message || String(error),
           result_summary: { ...(claim.receipt.result_summary || {}), safe_retry: error?.code === 'FLEET_RECORD_CONFLICT' },
-        }).catch(() => null);
+        }).catch((err) => { console.warn('functions:fleetWorkOrderAction:entry/reopen write-path failure:', err); return null; });
         throw error;
       }
     }
@@ -1144,7 +1144,7 @@ Deno.serve(async (req) => {
       } else if (mainClaim.owner) {
         const expectedForLock = expectedUpdatedAt || String(existing.updated_date || '');
         if (!expectedForLock) {
-          await Receipt.delete(activeMainReceipt.id).catch(() => null);
+          await Receipt.delete(activeMainReceipt.id).catch((err) => { console.warn('functions:fleetWorkOrderAction:entry/recurring write-path failure:', err); return null; });
           return Response.json({ error: 'Fleet work-order version is missing. Reload before completing.' }, { status: 409 });
         }
         try {
@@ -1184,7 +1184,7 @@ Deno.serve(async (req) => {
             activeMainReceipt = await Receipt.get(activeMainReceipt.id);
             lockSummary = activeMainReceipt?.result_summary || lockSummary;
           } else {
-            await Receipt.delete(activeMainReceipt.id).catch(() => null);
+            await Receipt.delete(activeMainReceipt.id).catch((err) => { console.warn('functions:fleetWorkOrderAction:entry/recurring write-path failure:', err); return null; });
             throw error;
           }
         }
@@ -1212,7 +1212,7 @@ Deno.serve(async (req) => {
         const expectedForLock = String(lockSummary.work_order_expected_updated_date || expectedUpdatedAt || '').trim();
         lockCurrent = await WorkOrder.get(id);
         if (!expectedForLock || String(lockCurrent?.updated_date || '') !== expectedForLock) {
-          await Receipt.delete(activeMainReceipt.id).catch(() => null);
+          await Receipt.delete(activeMainReceipt.id).catch((err) => { console.warn('functions:fleetWorkOrderAction:entry/recurring write-path failure:', err); return null; });
           return Response.json({
             error: 'The stale completion claim expired before acquiring its lock and the work order has since changed. No side effects were replayed; reload and complete again.',
           }, { status: 409 });
@@ -1241,7 +1241,7 @@ Deno.serve(async (req) => {
           activeMainReceipt = await Receipt.get(activeMainReceipt.id);
           lockSummary = activeMainReceipt?.result_summary || lockSummary;
         } catch (error: any) {
-          await Receipt.delete(activeMainReceipt.id).catch(() => null);
+          await Receipt.delete(activeMainReceipt.id).catch((err) => { console.warn('functions:fleetWorkOrderAction:entry/recurring write-path failure:', err); return null; });
           throw error;
         }
       }
@@ -1337,7 +1337,7 @@ Deno.serve(async (req) => {
           status: 'failed',
           failed_at: nowIso(),
           error_message: error?.message || String(error),
-        }).catch(() => null);
+        }).catch((err) => { console.warn('functions:fleetWorkOrderAction:entry/recurring write-path failure:', err); return null; });
         throw error;
       }
     }

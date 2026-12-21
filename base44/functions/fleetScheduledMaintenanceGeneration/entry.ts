@@ -14,7 +14,7 @@ const todayEastern = () => new Intl.DateTimeFormat('en-CA',{timeZone:'America/Ne
 const canonical = (rows:any[]=[]) => rows.slice().sort((a,b)=>String(a.id||'').localeCompare(String(b.id||'')))[0] || null;
 
 async function logRun(base44:any, level:'info'|'warning'|'error', message:string, details:any={}) {
-  await base44.asServiceRole.entities.FleetSystemLog.create({source:'fleetScheduledMaintenanceGeneration',level,message,details}).catch(()=>null);
+  await base44.asServiceRole.entities.FleetSystemLog.create({source:'fleetScheduledMaintenanceGeneration',level,message,details}).catch((err) => { console.warn('functions:fleetScheduledMaintenanceGeneration:entry/logRun write-path failure:', err); return null; });
 }
 
 function workOrderNumber(task:any) {
@@ -58,7 +58,7 @@ async function claim(Receipt:any, key:string, task:any) {
   const contenders = await Receipt.filter({operation_key:key,status:'started'});
   const winner = canonical(contenders) || created;
   if (winner.id !== created.id) {
-    await Receipt.delete(created.id).catch(()=>null);
+    await Receipt.delete(created.id).catch((err) => { console.warn('functions:fleetScheduledMaintenanceGeneration:entry/claim write-path failure:', err); return null; });
     return {applied:false,owner:false,receipt:winner};
   }
   return {applied:false,owner:true,receipt:created};
@@ -202,7 +202,7 @@ Deno.serve(async (req) => {
             && String(currentTask?.start_date || '') === String(task.start_date || '');
           if (!lockEvidence) {
             if (recoveryReceipt && recoveryReceipt.status !== 'failed') {
-              await Receipt.update(recoveryReceipt.id,{status:'failed',failed_at:nowIso(),error_message:'Generated work order exists but the maintenance schedule no longer matches its generation lock.'}).catch(()=>null);
+              await Receipt.update(recoveryReceipt.id,{status:'failed',failed_at:nowIso(),error_message:'Generated work order exists but the maintenance schedule no longer matches its generation lock.'}).catch((err) => { console.warn('functions:fleetScheduledMaintenanceGeneration:entry/(arrow write-path failure:', err); return null; });
             }
             results.push({task_id:task.id,status:'error',reason:'generation_recovery_lock_mismatch',work_order_id:exact.id,work_order_number:exact.work_order_number});
             continue;
@@ -210,7 +210,7 @@ Deno.serve(async (req) => {
           try {
             await advanceLockedTask(Task,Receipt,task.id,key,recoveryReceipt,task.start_date);
           } catch (error:any) {
-            await Receipt.update(recoveryReceipt.id,{status:'failed',failed_at:nowIso(),error_message:error?.message || String(error)}).catch(()=>null);
+            await Receipt.update(recoveryReceipt.id,{status:'failed',failed_at:nowIso(),error_message:error?.message || String(error)}).catch((err) => { console.warn('functions:fleetScheduledMaintenanceGeneration:entry/(arrow write-path failure:', err); return null; });
             results.push({task_id:task.id,status:'error',reason:'generation_recovery_conflict',error:error?.message || String(error),work_order_id:exact.id});
             continue;
           }
@@ -256,7 +256,7 @@ Deno.serve(async (req) => {
             results.push({task_id:task.id,status:'recovered',work_order_id:found.id});
           } catch (error:any) {
             const message = error?.message || String(error);
-            await Receipt.update(receipt.receipt.id,{status:'failed',failed_at:nowIso(),error_message:message}).catch(()=>null);
+            await Receipt.update(receipt.receipt.id,{status:'failed',failed_at:nowIso(),error_message:message}).catch((err) => { console.warn('functions:fleetScheduledMaintenanceGeneration:entry/(arrow write-path failure:', err); return null; });
             results.push({task_id:task.id,status:'error',reason:'generation_recovery_conflict',error:message,work_order_id:found.id});
           }
         } else {
@@ -268,7 +268,7 @@ Deno.serve(async (req) => {
       try {
         const fresh = await Task.get(task.id);
         if (!fresh || !DUE_TASK_STATUSES.has(fresh.status) || !fresh.start_date || fresh.start_date>today || String(fresh.start_date) !== String(task.start_date)) {
-          await Receipt.delete(receipt.receipt.id).catch(()=>null);
+          await Receipt.delete(receipt.receipt.id).catch((err) => { console.warn('functions:fleetScheduledMaintenanceGeneration:entry/(arrow write-path failure:', err); return null; });
           results.push({task_id:task.id,status:'skipped',reason:'task_changed'});
           continue;
         }
@@ -333,9 +333,9 @@ Deno.serve(async (req) => {
           try { released = await releaseTaskGenerationLock(Task,currentTask,activeReceipt); } catch {}
         }
         if (!generated && (!hasTaskLock || released)) {
-          await Receipt.delete(activeReceipt.id).catch(()=>null);
+          await Receipt.delete(activeReceipt.id).catch((err) => { console.warn('functions:fleetScheduledMaintenanceGeneration:entry/(arrow write-path failure:', err); return null; });
         } else {
-          await Receipt.update(activeReceipt.id,{status:'failed',failed_at:nowIso(),error_message:message,result_summary:{...(activeReceipt.result_summary||{}),generated_work_order_id:generated?.id || '',task_lock_release_failed:!generated&&hasTaskLock&&!released}}).catch(()=>null);
+          await Receipt.update(activeReceipt.id,{status:'failed',failed_at:nowIso(),error_message:message,result_summary:{...(activeReceipt.result_summary||{}),generated_work_order_id:generated?.id || '',task_lock_release_failed:!generated&&hasTaskLock&&!released}}).catch((err) => { console.warn('functions:fleetScheduledMaintenanceGeneration:entry/(arrow write-path failure:', err); return null; });
         }
         results.push({task_id:task.id,status:'error',error:message,work_order_id:generated?.id || ''});
       }

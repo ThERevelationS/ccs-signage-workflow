@@ -103,7 +103,7 @@ async function createOwnPendingRequest(Request: any, actor: any, actorId: string
   if (contenders.length > 1) {
     for (const duplicate of contenders) {
       if (duplicate?.id && duplicate.id !== winner.id) {
-        await Request.delete(duplicate.id).catch(() => null);
+        await Request.delete(duplicate.id).catch((err) => { console.warn('functions:manageAccountDeletionRequest:entry/createOwnPendingRequest write-path failure:', err); return null; });
       }
     }
     await delay(25);

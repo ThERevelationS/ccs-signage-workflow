@@ -67,7 +67,7 @@ async function kickOfficeResearch(base44:any,matched:any,_profiles:any[]){
   if(!already){
    const typeMap:Record<string,string>={city:'city',village:'city',municipality:'city',county:'county',township:'township'};
    const jurisdictionType=typeMap[String(profile?.type||matched.jurisdiction_type||'city').toLowerCase()]||'city';
-   await base44.asServiceRole.entities.SourceCollectionQueue.create({jurisdiction_name:matched.name,state:matched.state,jurisdiction_type:jurisdictionType,parent_county_name:county,status:'not_started',dispatch_rank:0,missing_next:'Office research — auto-queued by an address lookup that needed verified offices.'}).catch(()=>null);
+   await base44.asServiceRole.entities.SourceCollectionQueue.create({jurisdiction_name:matched.name,state:matched.state,jurisdiction_type:jurisdictionType,parent_county_name:county,status:'not_started',dispatch_rank:0,missing_next:'Office research — auto-queued by an address lookup that needed verified offices.'}).catch((err) => { console.warn('functions:findLocalityByAddress:handler/kickOfficeResearch write-path failure:', err); return null; });
   }
   return{state:held?'research_held':(already?'already_queued':'queued')};
  }catch{return{state:'unknown'};}

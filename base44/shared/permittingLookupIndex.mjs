@@ -103,8 +103,8 @@ export function indexWrite(base44, entry) {
     const existing = await ent.filter({ address_key: entry.address_key }, null, 1).catch(() => null);
     const row = Array.isArray(existing) ? existing[0] : null;
     const data = { ...entry, hit_count: row ? (Number(row.hit_count) || 0) : 0 };
-    if (row?.id) await ent.update(row.id, data).catch(() => null);
-    else await ent.create(data).catch(() => null);
+    if (row?.id) await ent.update(row.id, data).catch((err) => { console.warn('shared:permittingLookupIndex/(arrow) write-path failure:', err); return null; });
+    else await ent.create(data).catch((err) => { console.warn('shared:permittingLookupIndex/(arrow) write-path failure:', err); return null; });
   })().catch(() => {});
 }
 

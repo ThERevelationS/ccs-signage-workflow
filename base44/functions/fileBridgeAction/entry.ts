@@ -106,7 +106,7 @@ async function enqueue(sr: any, user: any, type: string, args: Record<string, an
     event_type: 'command_enqueued', actor: user.email, agent_id: agent_id || '',
     command_id, root_key: args.root_key, path: args.path || args.src || '',
     details: { type, deduped: false }, ts: now(), severity: 'info',
-  }).catch(() => null);
+  }).catch((err) => { console.warn('functions:fileBridgeAction:entry/enqueue write-path failure:', err); return null; });
   return { ok: true, command_id, row_id: row?.id, served_by: route.served_by, queued_for: agent_id || 'primary' };
 }
 
@@ -308,7 +308,7 @@ Deno.serve(async (req) => {
       await sr.entities.FileBridgeEvent.create({
         event_type: 'upload_ledger_write_failed', actor: user.email, root_key, path: final_path,
         severity: 'error', details: { upload_id, err: (up as any).__err }, ts: now(),
-      }).catch(() => null);
+      }).catch((err) => { console.warn('functions:fileBridgeAction:entry/revision write-path failure:', err); return null; });
     }
     return Response.json({ ok: true, upload_id, path: final_path, ...enq });
   }
@@ -331,7 +331,7 @@ Deno.serve(async (req) => {
             await sr.entities.FileBridgeEvent.create({
               event_type: 'delete_rejected', actor: user.email, root_key: built.args.root_key, path: p,
               severity: 'warn', details: { reason: 'external origin', origin: row.origin }, ts: now(),
-            }).catch(() => null);
+            }).catch((err) => { console.warn('functions:fileBridgeAction:entry/delete write-path failure:', err); return null; });
             return Response.json({ error: `'${p}' was not created by this app and cannot be deleted.`, path: p }, { status: 403 });
           }
         }
@@ -469,7 +469,7 @@ Deno.serve(async (req) => {
     await sr.entities.FileBridgeEvent.create({
       event_type: 'link_decision', actor: user.email, customer_id: link.customer_id,
       root_key: link.root_key, path: link.folder_path, details: { decision }, ts: now(), severity: 'info',
-    }).catch(() => null);
+    }).catch((err) => { console.warn('functions:fileBridgeAction:entry/link_decide write-path failure:', err); return null; });
     return Response.json({ ok: true, status: decision });
   }
 
@@ -505,7 +505,7 @@ Deno.serve(async (req) => {
     await sr.entities.FileBridgeEvent.create({
       event_type: 'file_emailed', actor: user.email, root_key, path: p.path,
       severity: 'info', details: { to }, ts: now(),
-    }).catch(() => null);
+    }).catch((err) => { console.warn('functions:fileBridgeAction:entry/send_file_email write-path failure:', err); return null; });
     return Response.json({ ok: true, sent_to: to, file_url: row.delivered_url });
   }
 
@@ -538,15 +538,15 @@ Deno.serve(async (req) => {
       const next = normalizeFileBridgeSettings({ ...settings, primary_agent_id: target });
       if (!settingsRow?.[0]?.id) return Response.json({ error: 'settings row missing' }, { status: 503 });
       await sr.entities.GlobalSettings.update(settingsRow[0].id, { setting_value: next });
-      await sr.entities.FileBridgeHealth.update(hs[0].id, { role: 'primary' }).catch(() => null);
+      await sr.entities.FileBridgeHealth.update(hs[0].id, { role: 'primary' }).catch((err) => { console.warn('functions:fileBridgeAction:entry/promote_agent write-path failure:', err); return null; });
       if (current) {
         const ch = await sr.entities.FileBridgeHealth.filter({ agent_id: current }, '-updated_date', 1).catch(() => []);
-        if (ch?.[0]) await sr.entities.FileBridgeHealth.update(ch[0].id, { role: 'backup' }).catch(() => null);
+        if (ch?.[0]) await sr.entities.FileBridgeHealth.update(ch[0].id, { role: 'backup' }).catch((err) => { console.warn('functions:fileBridgeAction:entry/promote_agent write-path failure:', err); return null; });
       }
       await sr.entities.FileBridgeEvent.create({
         event_type: 'staff_promote', agent_id: target, actor: user.email || 'staff',
         severity: 'warn', details: { previous_primary: current || null },
-      }).catch(() => null);
+      }).catch((err) => { console.warn('functions:fileBridgeAction:entry/promote_agent write-path failure:', err); return null; });
       return Response.json({ ok: true, primary: target, previous_primary: current || null });
     }
     // demote: only allowed on the configured primary
@@ -554,11 +554,11 @@ Deno.serve(async (req) => {
     const next = normalizeFileBridgeSettings({ ...settings, primary_agent_id: '' });
     if (!settingsRow?.[0]?.id) return Response.json({ error: 'settings row missing' }, { status: 503 });
     await sr.entities.GlobalSettings.update(settingsRow[0].id, { setting_value: next });
-    await sr.entities.FileBridgeHealth.update(hs[0].id, { role: 'backup' }).catch(() => null);
+    await sr.entities.FileBridgeHealth.update(hs[0].id, { role: 'backup' }).catch((err) => { console.warn('functions:fileBridgeAction:entry/promote_agent write-path failure:', err); return null; });
     await sr.entities.FileBridgeEvent.create({
       event_type: 'staff_demote', agent_id: target, actor: user.email || 'staff',
       severity: 'warn', details: {},
-    }).catch(() => null);
+    }).catch((err) => { console.warn('functions:fileBridgeAction:entry/promote_agent write-path failure:', err); return null; });
     return Response.json({ ok: true, demoted: target, primary: null });
   }
 
@@ -590,14 +590,14 @@ Deno.serve(async (req) => {
       extraction_enabled: body.extraction_enabled !== undefined ? !!body.extraction_enabled : (existing?.[0]?.extraction_enabled ?? false),
     };
     if (existing?.[0]) {
-      await sr.entities.FileShareRoot.update(existing[0].id, row).catch(() => null);
+      await sr.entities.FileShareRoot.update(existing[0].id, row).catch((err) => { console.warn('functions:fileBridgeAction:entry/save_root write-path failure:', err); return null; });
     } else {
       await sr.entities.FileShareRoot.create(row).catch((e: any) => ({ __err: String(e?.message || e) }));
     }
     // bump config_version so agents pick it up on next handshake
     if (settingsRow?.[0]?.id) {
       const next = normalizeFileBridgeSettings({ ...settings, config_version: (settings.config_version || 0) + 1 });
-      await sr.entities.GlobalSettings.update(settingsRow[0].id, { setting_value: next }).catch(() => null);
+      await sr.entities.GlobalSettings.update(settingsRow[0].id, { setting_value: next }).catch((err) => { console.warn('functions:fileBridgeAction:entry/save_root write-path failure:', err); return null; });
     }
     return Response.json({ ok: true, root: row, config_version: (settings.config_version || 0) + 1 });
   }
@@ -608,10 +608,10 @@ Deno.serve(async (req) => {
     ).catch((e: any) => ({ __err: String(e?.message || e) }));
     if ((rows as any)?.__err) return Response.json({ error: 'read_unavailable' }, { status: 503 });
     if (!rows?.[0]) return Response.json({ error: 'root not found' }, { status: 404 });
-    await sr.entities.FileShareRoot.delete(rows[0].id).catch(() => null);
+    await sr.entities.FileShareRoot.delete(rows[0].id).catch((err) => { console.warn('functions:fileBridgeAction:entry/delete_root write-path failure:', err); return null; });
     if (settingsRow?.[0]?.id) {
       const next = normalizeFileBridgeSettings({ ...settings, config_version: (settings.config_version || 0) + 1 });
-      await sr.entities.GlobalSettings.update(settingsRow[0].id, { setting_value: next }).catch(() => null);
+      await sr.entities.GlobalSettings.update(settingsRow[0].id, { setting_value: next }).catch((err) => { console.warn('functions:fileBridgeAction:entry/delete_root write-path failure:', err); return null; });
     }
     return Response.json({ ok: true, deleted: body.root_key });
   }

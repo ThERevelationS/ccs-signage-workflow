@@ -134,7 +134,7 @@ Deno.serve(async req=>{
       const contenders=await Reservation.filter({creation_key:creationKey});
       if(contenders.length>1){
         const winner=contenders.slice().sort((a:any,b:any)=>String(a.id).localeCompare(String(b.id)))[0];
-        for(const row of contenders)if(row.id!==winner.id)await Reservation.delete(row.id).catch(()=>null);
+        for(const row of contenders)if(row.id!==winner.id)await Reservation.delete(row.id).catch((err) => { console.warn('functions:fleetReservationAction:entry/create write-path failure:', err); return null; });
         if(!sameCreate(winner,patch))return Response.json({error:'A concurrent reservation won this create identity with different details.'},{status:409});
         if(winner.id!==created.id)return Response.json({success:true,reused:true,reservation:winner});
       }
@@ -143,7 +143,7 @@ Deno.serve(async req=>{
         const candidates=[created,...overlapAfterCreate].sort((a:any,b:any)=>(Date.parse(a.created_date||'')||0)-(Date.parse(b.created_date||'')||0)||String(a.id).localeCompare(String(b.id)));
         const winner=candidates[0];
         if(winner.id!==created.id){
-          await Reservation.delete(created.id).catch(()=>null);
+          await Reservation.delete(created.id).catch((err) => { console.warn('functions:fleetReservationAction:entry/create write-path failure:', err); return null; });
           return Response.json({error:`${equipment.name} was reserved by another user at the same time. Reload to see the winning reservation.`,conflict:winner},{status:409});
         }
       }

@@ -126,7 +126,7 @@ async function ensureFailureWorkOrder(base44: any, WorkOrder: any, Equipment: an
       source: 'fleetInspectionAction', level: 'warning',
       message: 'Inspection-generated Fleet work order was created, but notification dispatch failed.',
       details: { inspection_id: inspection.id, work_order_id: created.id, item_key: response.item_key, error: error?.message || String(error) },
-    }).catch(() => null);
+    }).catch((err) => { console.warn('functions:fleetInspectionAction:entry/(arrow write-path failure:', err); return null; });
   });
   return created;
 }

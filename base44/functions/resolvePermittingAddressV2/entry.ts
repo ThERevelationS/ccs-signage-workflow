@@ -933,8 +933,8 @@ function indexWrite(base44, entry) {
     const existing = await ent.filter({ address_key: entry.address_key }, null, 1).catch(() => null);
     const row = Array.isArray(existing) ? existing[0] : null;
     const data = { ...entry, hit_count: row ? Number(row.hit_count) || 0 : 0 };
-    if (row?.id) await ent.update(row.id, data).catch(() => null);
-    else await ent.create(data).catch(() => null);
+    if (row?.id) await ent.update(row.id, data).catch((err) => { console.warn('functions:resolvePermittingAddressV2:entry/(arrow) write-path failure:', err); return null; });
+    else await ent.create(data).catch((err) => { console.warn('functions:resolvePermittingAddressV2:entry/(arrow) write-path failure:', err); return null; });
   })().catch(() => {
   });
 }
@@ -1036,7 +1036,7 @@ async function kickOfficeResearch(base44, matched, _profiles) {
     if (!already) {
       const typeMap = { city: "city", village: "city", municipality: "city", county: "county", township: "township" };
       const jurisdictionType = typeMap[String(profile?.type || matched.jurisdiction_type || "city").toLowerCase()] || "city";
-      await base44.asServiceRole.entities.SourceCollectionQueue.create({ jurisdiction_name: matched.name, state: matched.state, jurisdiction_type: jurisdictionType, parent_county_name: county, status: "not_started", dispatch_rank: 0, missing_next: "Office research \u2014 auto-queued by an address lookup that needed verified offices." }).catch(() => null);
+      await base44.asServiceRole.entities.SourceCollectionQueue.create({ jurisdiction_name: matched.name, state: matched.state, jurisdiction_type: jurisdictionType, parent_county_name: county, status: "not_started", dispatch_rank: 0, missing_next: "Office research \u2014 auto-queued by an address lookup that needed verified offices." }).catch((err) => { console.warn('functions:resolvePermittingAddressV2:entry/kickOfficeResearch write-path failure:', err); return null; });
     }
     return { state: held ? "research_held" : already ? "already_queued" : "queued" };
   } catch {

@@ -84,7 +84,7 @@ Deno.serve(async (req) => {
       if (contenders.length > 1) {
         const winner = canonical(contenders) || created;
         if (winner.id !== created.id) {
-          await Report.delete(created.id).catch(() => null);
+          await Report.delete(created.id).catch((err) => { console.warn('functions:fleetSystemReportAction:entry/create write-path failure:', err); return null; });
           if (!sameFeedbackCreate(winner, desired)) {
             return Response.json({ error: 'Another Fleet feedback submission won this identity with different details. The losing duplicate was discarded; reopen the form.' }, { status: 409 });
           }
@@ -93,7 +93,7 @@ Deno.serve(async (req) => {
           }).catch(() => null);
           return Response.json({ success: true, reused: true, report: winner });
         }
-        for (const duplicate of contenders) if (duplicate.id !== winner.id) await Report.delete(duplicate.id).catch(() => null);
+        for (const duplicate of contenders) if (duplicate.id !== winner.id) await Report.delete(duplicate.id).catch((err) => { console.warn('functions:fleetSystemReportAction:entry/create write-path failure:', err); return null; });
       }
       await base44.asServiceRole.functions.invoke('fleetNotificationDispatcher', { _internal_capability: INTERNAL_FUNCTION_CAPABILITY,
         event_type: 'system_report_created', target_id: created.id, event_token: `system-report-created:${creationKey}`,
@@ -133,7 +133,7 @@ Deno.serve(async (req) => {
         after_status: status,
         changed_by: auth.user?.email || '',
       },
-    }).catch(() => null);
+    }).catch((err) => { console.warn('functions:fleetSystemReportAction:entry/create write-path failure:', err); return null; });
 
     return Response.json({ success: true, report: updated });
   } catch (error: any) {

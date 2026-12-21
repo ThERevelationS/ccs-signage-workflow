@@ -51,7 +51,7 @@ async function getCutoverState(base44:any, createIfMissing = false) {
   const contenders = (await base44.asServiceRole.entities.FleetCutoverState.filter({ state_key:CUTOVER_STATE_KEY }).catch(() => [])) || [];
   const canonical = canonicalCutoverRow(contenders);
   if (canonical && canonical.id !== created.id) {
-    await base44.asServiceRole.entities.FleetCutoverState.delete(created.id).catch(() => null);
+    await base44.asServiceRole.entities.FleetCutoverState.delete(created.id).catch((err) => { console.warn('functions:fleetCutoverControl:entry/getCutoverState write-path failure:', err); return null; });
     return canonical;
   }
   return created;

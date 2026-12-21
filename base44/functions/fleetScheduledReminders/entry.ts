@@ -10,7 +10,7 @@ const weekday = () => new Intl.DateTimeFormat('en-US',{ weekday:'long', timeZone
 const localDate = () => new Intl.DateTimeFormat('en-CA',{ timeZone:'America/New_York', year:'numeric', month:'2-digit', day:'2-digit' }).format(new Date());
 
 async function logRun(base44:any, level:'info'|'warning'|'error', message:string, details:any={}) {
-  await base44.asServiceRole.entities.FleetSystemLog.create({source:'fleetScheduledReminders',level,message,details}).catch(()=>null);
+  await base44.asServiceRole.entities.FleetSystemLog.create({source:'fleetScheduledReminders',level,message,details}).catch((err) => { console.warn('functions:fleetScheduledReminders:entry/logRun write-path failure:', err); return null; });
 }
 
 Deno.serve(async (req) => {

@@ -109,13 +109,13 @@ Deno.serve(async (req) => {
       if (contenders.length > 1) {
         const winner = canonical(contenders) || created;
         if (winner.id !== created.id) {
-          await Document.delete(created.id).catch(() => null);
+          await Document.delete(created.id).catch((err) => { console.warn('functions:fleetEquipmentDocumentAction:entry/create write-path failure:', err); return null; });
           if (!sameCreateIntent(winner, desired)) {
             return Response.json({ error: 'Another Fleet document create won this identity with different details. The duplicate was discarded; reopen Add Document.' }, { status: 409 });
           }
           return Response.json({ success: true, reused: true, document: winner });
         }
-        for (const duplicate of contenders) if (duplicate.id !== winner.id) await Document.delete(duplicate.id).catch(() => null);
+        for (const duplicate of contenders) if (duplicate.id !== winner.id) await Document.delete(duplicate.id).catch((err) => { console.warn('functions:fleetEquipmentDocumentAction:entry/create write-path failure:', err); return null; });
       }
       return Response.json({ success: true, document: created });
     }

@@ -121,7 +121,7 @@ export default async function(req) {
         duplicate = (contenders || []).length > 1;
         for (const contender of contenders || []) {
           if (contender.id !== winner.id) {
-            await Notification.delete(contender.id).catch(() => null);
+            await Notification.delete(contender.id).catch((err) => { console.warn('functions:bouncieWebhook:entry/(anon write-path failure:', err); return null; });
           }
         }
       }
@@ -144,7 +144,7 @@ export default async function(req) {
           timestamp: normalized.timestamp,
           error: error?.message || String(error),
         },
-      }).catch(() => null);
+      }).catch((err) => { console.warn('functions:bouncieWebhook:entry/(anon write-path failure:', err); return null; });
     }
 
     try {

@@ -141,7 +141,7 @@ Deno.serve(async req => {
       const contenders = await Fuel.filter({creation_key:creationKey});
       if (contenders.length > 1) {
         const winner = contenders.slice().sort((a:any,b:any)=>String(a.id).localeCompare(String(b.id)))[0];
-        for (const row of contenders) if (row.id !== winner.id) await Fuel.delete(row.id).catch(()=>null);
+        for (const row of contenders) if (row.id !== winner.id) await Fuel.delete(row.id).catch((err) => { console.warn('functions:fleetFuelAction:entry/create write-path failure:', err); return null; });
         if (!sameCreate(winner,patch)) return Response.json({error:'A concurrent fuel entry won this create identity with different details.'},{status:409});
         return Response.json({success:true,reused:winner.id!==created.id,entry:winner});
       }
@@ -174,7 +174,7 @@ Deno.serve(async req => {
           const contenders = await Fuel.filter({creation_key:creationKey});
           if (contenders.length > 1) {
             const winner = contenders.slice().sort((a:any,b:any)=>String(a.id).localeCompare(String(b.id)))[0];
-            for (const candidate of contenders) if (candidate.id !== winner.id) await Fuel.delete(candidate.id).catch(()=>null);
+            for (const candidate of contenders) if (candidate.id !== winner.id) await Fuel.delete(candidate.id).catch((err) => { console.warn('functions:fleetFuelAction:entry/import write-path failure:', err); return null; });
             if (!sameCreate(winner,patch)) throw new Error('A concurrent import won this create identity with different fuel details.');
             results.push({index,status:winner.id===created.id?'created':'reused',id:winner.id});
             continue;

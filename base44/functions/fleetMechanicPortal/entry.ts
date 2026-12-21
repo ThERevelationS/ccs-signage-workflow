@@ -187,7 +187,7 @@ async function claimMechanicReceipt(Receipt: any, data: any) {
   const rows = await Receipt.filter({ operation_key:data.operation_key });
   const winner = canonicalReceipt(rows) || created;
   if (String(winner.id || '') !== String(created.id || '')) {
-    await Receipt.delete(created.id).catch(()=>null);
+    await Receipt.delete(created.id).catch((err) => { console.warn('functions:fleetMechanicPortal:entry/claimMechanicReceipt write-path failure:', err); return null; });
     return { receipt:winner, owner:false };
   }
   return { receipt:created, owner:true };
@@ -411,7 +411,7 @@ async function resolveReusedUploadReceipt(Receipt: any, receipt: any) {
     status:'applied',applied_at:nowIso(),failed_at:null,error_message:'',
     'result_summary.resolved_by_operation_key':receipt.operation_key || '',
     'result_summary.resolved_by_retry':true,
-  }}).catch(()=>null);
+  }}).catch((err) => { console.warn('functions:fleetMechanicPortal:entry/resolveReusedUploadReceipt write-path failure:', err); return null; });
 }
 
 async function releaseReservedMechanicUpload(Receipt:any, sourceId:string, retry:any) {
@@ -425,7 +425,7 @@ async function releaseReservedMechanicUpload(Receipt:any, sourceId:string, retry
     status:'failed',
     'result_summary.retry_reserved_by_request_id':'',
     'result_summary.retry_reservation_released_at':nowIso(),
-  }}).catch(()=>null);
+  }}).catch((err) => { console.warn('functions:fleetMechanicPortal:entry/releaseReservedMechanicUpload write-path failure:', err); return null; });
 }
 
 async function findReservedMechanicPhotoRetry(
@@ -627,7 +627,7 @@ async function reconcileMechanicReceiptForAdmin(base44:any, Access:any, Receipt:
   } catch (error) {
     const fresh = await WorkOrder.get(current.id).catch(()=>null);
     if (fresh && workOrderHasMechanicReceipt(fresh,receipt)) {
-      await markMechanicReceiptApplied(Receipt,receipt,fresh,true).catch(()=>null);
+      await markMechanicReceiptApplied(Receipt,receipt,fresh,true).catch((err) => { console.warn('functions:fleetMechanicPortal:entry/save write-path failure:', err); return null; });
       await resolveReusedUploadReceipt(Receipt,receipt);
       return {status:'applied',recovered:true,work_order:fresh,admin_email:adminEmail};
     }
@@ -1054,7 +1054,7 @@ Deno.serve(async (req) => {
           ...(expiresAt ? {expires_at:expiresAt} : {}),
           notes,
         });
-        await Log.create({source:'fleetMechanicPortal',level:'info',message:'Standalone Fleet mechanic access link created.',details:{grant_id:created.id,name:created.name,created_by:auth.user.email || '',expires_at:expiresAt}}).catch(()=>null);
+        await Log.create({source:'fleetMechanicPortal',level:'info',message:'Standalone Fleet mechanic access link created.',details:{grant_id:created.id,name:created.name,created_by:auth.user.email || '',expires_at:expiresAt}}).catch((err) => { console.warn('functions:fleetMechanicPortal:entry/admin_create_link write-path failure:', err); return null; });
         return json({success:true,link:publicGrant(created),token});
       }
 
@@ -1067,7 +1067,7 @@ Deno.serve(async (req) => {
         const retained = currentActions.filter((item:string)=>!['estimate_save','estimate_submit'].includes(item));
         const allowedActions = [...new Set([...retained,...(allowEstimates?['estimate_save','estimate_submit']:[])])];
         const updated = await updateMechanicGrantIfCurrent(Access,found,{allowed_actions:allowedActions});
-        await Log.create({source:'fleetMechanicPortal',level:'info',message:`Standalone Fleet mechanic estimate permission ${allowEstimates?'enabled':'disabled'}.`,details:{grant_id:id,name:found.name || '',changed_by:auth.user.email || ''}}).catch(()=>null);
+        await Log.create({source:'fleetMechanicPortal',level:'info',message:`Standalone Fleet mechanic estimate permission ${allowEstimates?'enabled':'disabled'}.`,details:{grant_id:id,name:found.name || '',changed_by:auth.user.email || ''}}).catch((err) => { console.warn('functions:fleetMechanicPortal:entry/admin_update_estimate_permission write-path failure:', err); return null; });
         return json({success:true,link:publicGrant(updated)});
       }
 
@@ -1085,7 +1085,7 @@ Deno.serve(async (req) => {
           if (missing.length) return json({error:'One or more selected Fleet equipment records no longer exist. Refresh Fleet Settings and choose the scope again.'},{status:409});
         }
         const updated = await updateMechanicGrantIfCurrent(Access,found,{scope_mode:scopeMode,allowed_equipment_ids:scopeMode === 'selected_equipment' ? requestedEquipmentIds : []});
-        await Log.create({source:'fleetMechanicPortal',level:'info',message:'Standalone Fleet mechanic work scope updated.',details:{grant_id:id,name:found.name || '',scope_mode:scopeMode,equipment_count:scopeMode === 'selected_equipment' ? requestedEquipmentIds.length : 0,changed_by:auth.user.email || ''}}).catch(()=>null);
+        await Log.create({source:'fleetMechanicPortal',level:'info',message:'Standalone Fleet mechanic work scope updated.',details:{grant_id:id,name:found.name || '',scope_mode:scopeMode,equipment_count:scopeMode === 'selected_equipment' ? requestedEquipmentIds.length : 0,changed_by:auth.user.email || ''}}).catch((err) => { console.warn('functions:fleetMechanicPortal:entry/admin_update_scope write-path failure:', err); return null; });
         return json({success:true,link:publicGrant(updated)});
       }
 
@@ -1096,7 +1096,7 @@ Deno.serve(async (req) => {
         const receipt = await Receipt.get(receiptId).catch(()=>null);
         if (!receipt) return json({error:'Fleet operation receipt was not found.'},{status:404});
         const result = await reconcileMechanicReceiptForAdmin(base44,Access,Receipt,receipt,auth.user.email || '');
-        await Log.create({source:'fleetMechanicPortal',level:'info',message:'Fleet mechanic operation receipt reconciled by CCS admin.',details:{receipt_id:receipt.id,operation_key:receipt.operation_key || '',operation_type:receipt.operation_type || '',status:result.status,recovered:result.recovered === true,reconciled_by:auth.user.email || ''}}).catch(()=>null);
+        await Log.create({source:'fleetMechanicPortal',level:'info',message:'Fleet mechanic operation receipt reconciled by CCS admin.',details:{receipt_id:receipt.id,operation_key:receipt.operation_key || '',operation_type:receipt.operation_type || '',status:result.status,recovered:result.recovered === true,reconciled_by:auth.user.email || ''}}).catch((err) => { console.warn('functions:fleetMechanicPortal:entry/admin_reconcile_mechanic_mutation write-path failure:', err); return null; });
         return json({success:true,status:result.status,recovered:result.recovered === true,error_message:result.error_message || '',work_order:sanitizeWorkOrder(result.work_order)});
       }
 
@@ -1111,12 +1111,12 @@ Deno.serve(async (req) => {
         let reconciledCancelled = 0;
         let reconciledBlocked = 0;
         for (const receipt of (started || []).filter((row:any)=>String(row?.result_summary?.grant_id || '') === id)) {
-          const result = await reconcileMechanicReceiptForAdmin(base44,Access,Receipt,receipt,auth.user.email || '').catch(()=>null);
+          const result = await reconcileMechanicReceiptForAdmin(base44,Access,Receipt,receipt,auth.user.email || '').catch((err) => { console.warn('functions:fleetMechanicPortal:entry/admin_revoke_link write-path failure:', err); return null; });
           if (result?.status === 'applied') reconciledApplied += 1;
           else if (result?.status === 'cancelled') reconciledCancelled += 1;
           else if (result?.status === 'blocked') reconciledBlocked += 1;
         }
-        await Log.create({source:'fleetMechanicPortal',level:'info',message:'Standalone Fleet mechanic access link revoked.',details:{grant_id:id,name:found.name || '',revoked_by:auth.user.email || '',reconciled_applied:reconciledApplied,reconciled_cancelled:reconciledCancelled,reconciled_blocked:reconciledBlocked}}).catch(()=>null);
+        await Log.create({source:'fleetMechanicPortal',level:'info',message:'Standalone Fleet mechanic access link revoked.',details:{grant_id:id,name:found.name || '',revoked_by:auth.user.email || '',reconciled_applied:reconciledApplied,reconciled_cancelled:reconciledCancelled,reconciled_blocked:reconciledBlocked}}).catch((err) => { console.warn('functions:fleetMechanicPortal:entry/admin_revoke_link write-path failure:', err); return null; });
         const grants = await loadAllEntityRows({entity:Access,sort:'-created_date',label:'Fleet mechanic access links'});
         return json({success:true,links:(grants || []).map(publicGrant),reconciled_applied:reconciledApplied,reconciled_cancelled:reconciledCancelled,reconciled_blocked:reconciledBlocked});
       }
@@ -1131,7 +1131,7 @@ Deno.serve(async (req) => {
       if (!MECHANIC_MUTATION_TYPES[statusMutationAction]) return json({error:'Unsupported mechanic mutation status request.'},{status:400});
       if (!allowed.has(statusMutationAction)) return json({error:'This mechanic link is not allowed to verify that action.'},{status:403});
     } else if (!allowed.has(action)) return json({error:'This mechanic link is not allowed to perform that action.'},{status:403});
-    await Access.update(grant.id,{last_used_at:nowIso()}).catch(()=>null);
+    await Access.update(grant.id,{last_used_at:nowIso()}).catch((err) => { console.warn('functions:fleetMechanicPortal:entry/mutation_status write-path failure:', err); return null; });
 
     if (action === 'bootstrap') return json(await portalPayload(base44,grant,Access));
 
@@ -1233,7 +1233,7 @@ Deno.serve(async (req) => {
           if (isMechanicAccessChangedError(error)) throw error;
           const fresh = await WorkOrder.get(id).catch(()=>null);
           if (fresh && workOrderHasMechanicReceipt(fresh,receipt)) {
-            await markMechanicReceiptApplied(Receipt,receipt,fresh,true).catch(()=>null);
+            await markMechanicReceiptApplied(Receipt,receipt,fresh,true).catch((err) => { console.warn('functions:fleetMechanicPortal:entry/mutation_status write-path failure:', err); return null; });
             await resolveReusedUploadReceipt(Receipt,receipt);
             return await statusWorkOrderResponse({success:true,status:'applied',request_id:requestId,recovered:true});
           }
@@ -1347,7 +1347,7 @@ Deno.serve(async (req) => {
           if (isMechanicAccessChangedError(error)) throw error;
           const fresh = await WorkOrder.get(id).catch(()=>null);
           if (fresh && workOrderHasMechanicReceipt(fresh,receipt)) {
-            await markMechanicReceiptApplied(Receipt,receipt,fresh,true).catch(()=>null);
+            await markMechanicReceiptApplied(Receipt,receipt,fresh,true).catch((err) => { console.warn('functions:fleetMechanicPortal:entry/mutation_status write-path failure:', err); return null; });
             await resolveReusedUploadReceipt(Receipt,receipt);
             return await mechanicWorkOrderResponse(Access,WorkOrder,String(grant.id || ''),receiptAction,fresh,{error:'A previous mechanic update was safely recovered. Refresh the current Fleet work order before making another change.',recovered_previous:true},{status:409});
           }
@@ -1433,7 +1433,7 @@ Deno.serve(async (req) => {
       const autoApproved=policy.approval_required===false;
       await requireCurrentMechanicEstimateWriteTarget(Access,WorkOrder,String(grant.id || ''),'estimate_submit',current);
       const updated=await mechanicEstimateWriteWithUncertainOutcome(()=>updateFleetRecordIfCurrent({entity:Estimate,id:estimate.id,expectedUpdatedAt:estimateExpected,patch:{approval_required:policy.approval_required,approval_tier:policy.approval_tier,status:autoApproved?'approved':'submitted',submitted_by_email:'',submitted_at:nowIso(),mechanic_name:clean(grant.name,80),decision_by_email:autoApproved?'policy:auto':'',decision_at:autoApproved?nowIso():null,decision_notes:autoApproved?'Automatically approved by Fleet repair approval policy.':estimate.decision_notes||''},label:'Mechanic Fleet repair estimate submission'}),'Submit Estimate');
-      await Log.create({source:'fleetMechanicPortal',level:'info',message:'External mechanic submitted Fleet repair estimate.',details:{grant_id:grant.id,mechanic_name:grant.name||'',work_order_id:id,estimate_id:updated.id,estimated_total:updated.estimated_total,status:updated.status}}).catch(()=>null);
+      await Log.create({source:'fleetMechanicPortal',level:'info',message:'External mechanic submitted Fleet repair estimate.',details:{grant_id:grant.id,mechanic_name:grant.name||'',work_order_id:id,estimate_id:updated.id,estimated_total:updated.estimated_total,status:updated.status}}).catch((err) => { console.warn('functions:fleetMechanicPortal:entry/estimate_save write-path failure:', err); return null; });
       return await mechanicCommittedEstimateResponse(Access,WorkOrder,Estimate,String(grant.id || ''),'estimate_submit',id,updated,{success:true,policy,auto_approved:autoApproved});
     }
 
@@ -1456,7 +1456,7 @@ Deno.serve(async (req) => {
         if (String(claim.receipt?.payload_fingerprint || '') !== mechanicMutation.fingerprint) return json({error:'This mechanic request id is already bound to different start data.'},{status:409});
         const fresh = await WorkOrder.get(id).catch(()=>null);
         if (fresh && workOrderHasMechanicReceipt(fresh,claim.receipt)) {
-          await markMechanicReceiptApplied(Receipt,claim.receipt,fresh,true).catch(()=>null);
+          await markMechanicReceiptApplied(Receipt,claim.receipt,fresh,true).catch((err) => { console.warn('functions:fleetMechanicPortal:entry/start write-path failure:', err); return null; });
           return await mechanicWorkOrderResponse(Access,WorkOrder,String(grant.id || ''),'start',fresh,{success:true,reused:true,recovered:true,request_id:mechanicMutation.requestId});
         }
         if (claim.receipt?.status === 'applied') {
@@ -1485,7 +1485,7 @@ Deno.serve(async (req) => {
         if (isMechanicAccessChangedError(error)) throw error;
         const fresh = await WorkOrder.get(id).catch(()=>null);
         if (fresh && workOrderHasMechanicReceipt(fresh,receipt)) {
-          await markMechanicReceiptApplied(Receipt,receipt,fresh,true).catch(()=>null);
+          await markMechanicReceiptApplied(Receipt,receipt,fresh,true).catch((err) => { console.warn('functions:fleetMechanicPortal:entry/start write-path failure:', err); return null; });
           return await mechanicWorkOrderResponse(Access,WorkOrder,String(grant.id || ''),'start',fresh,{success:true,recovered:true,request_id:mechanicMutation.requestId});
         }
         await failMechanicReceipt(Receipt,WorkOrder,receipt,error);
@@ -1531,7 +1531,7 @@ Deno.serve(async (req) => {
         if (String(claim.receipt?.payload_fingerprint || '') !== mechanicMutation.fingerprint) return json({error:'This mechanic request id is already bound to different progress data.'},{status:409});
         const fresh = await WorkOrder.get(id).catch(()=>null);
         if (fresh && workOrderHasMechanicReceipt(fresh,claim.receipt)) {
-          await markMechanicReceiptApplied(Receipt,claim.receipt,fresh,true).catch(()=>null);
+          await markMechanicReceiptApplied(Receipt,claim.receipt,fresh,true).catch((err) => { console.warn('functions:fleetMechanicPortal:entry/save write-path failure:', err); return null; });
           await resolveReusedUploadReceipt(Receipt,claim.receipt);
           return await mechanicWorkOrderResponse(Access,WorkOrder,String(grant.id || ''),'save',fresh,{success:true,reused:true,recovered:true,request_id:mechanicMutation.requestId});
         }
@@ -1589,7 +1589,7 @@ Deno.serve(async (req) => {
         if (isMechanicAccessChangedError(error)) throw error;
         const fresh = await WorkOrder.get(id).catch(()=>null);
         if (fresh && workOrderHasMechanicReceipt(fresh,receipt)) {
-          await markMechanicReceiptApplied(Receipt,receipt,fresh,true).catch(()=>null);
+          await markMechanicReceiptApplied(Receipt,receipt,fresh,true).catch((err) => { console.warn('functions:fleetMechanicPortal:entry/save write-path failure:', err); return null; });
           await resolveReusedUploadReceipt(Receipt,receipt);
           return await mechanicWorkOrderResponse(Access,WorkOrder,String(grant.id || ''),'save',fresh,{success:true,recovered:true,request_id:mechanicMutation.requestId});
         }

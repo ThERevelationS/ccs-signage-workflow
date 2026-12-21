@@ -90,7 +90,7 @@ Deno.serve(async (req) => {
       level: 'info',
       message: 'Fleet notification/reminder settings updated.',
       details: { actor_email: user.email || '', editable_fields_only: true },
-    }).catch(() => null);
+    }).catch((err) => { console.warn('functions:fleetSettingsAction:entry/get write-path failure:', err); return null; });
 
     return Response.json({ success: true, settings: updated });
   } catch (error: any) {

@@ -41,7 +41,7 @@ Deno.serve(async (req) => {
     { status: 'queued', expires_at_ms: { $lt: now() } }, 'created_ts', 100,
   ).catch(() => []);
   for (const c of staleQueued || []) {
-    await sr.entities.FileBridgeCommand.update(c.id, { status: 'expired', updated_ts: now(), error: 'queue ttl' }).catch(() => null);
+    await sr.entities.FileBridgeCommand.update(c.id, { status: 'expired', updated_ts: now(), error: 'queue ttl' }).catch((err) => { console.warn('functions:fileBridgeMaintenance:entry/(arrow write-path failure:', err); return null; });
     expired += 1;
   }
   const staleLeases = await sr.entities.FileBridgeCommand.filter(
@@ -54,10 +54,10 @@ Deno.serve(async (req) => {
       await sr.entities.FileBridgeCommand.update(c.id, {
         status: 'queued', leased_by: '', lease_expires_ms: 0, updated_ts: now(),
         args: { ...(c.args || {}), _lease_retries: retries + 1 },
-      }).catch(() => null);
+      }).catch((err) => { console.warn('functions:fileBridgeMaintenance:entry/(arrow write-path failure:', err); return null; });
       requeued += 1;
     } else {
-      await sr.entities.FileBridgeCommand.update(c.id, { status: 'expired', updated_ts: now(), error: 'lease lost' }).catch(() => null);
+      await sr.entities.FileBridgeCommand.update(c.id, { status: 'expired', updated_ts: now(), error: 'lease lost' }).catch((err) => { console.warn('functions:fileBridgeMaintenance:entry/(arrow write-path failure:', err); return null; });
       expired += 1;
     }
   }
@@ -70,7 +70,7 @@ Deno.serve(async (req) => {
     const age = now() - (a.last_seen_ms || 0);
     const to = age > FB_HEALTHY_AGE_MS * 4 ? 'offline' : age > FB_HEALTHY_AGE_MS ? 'stale' : '';
     if (to) {
-      await sr.entities.FileBridgeHealth.update(a.id, { state: to }).catch(() => null);
+      await sr.entities.FileBridgeHealth.update(a.id, { state: to }).catch((err) => { console.warn('functions:fileBridgeMaintenance:entry/(arrow write-path failure:', err); return null; });
       marked += 1;
     }
   }
@@ -80,18 +80,18 @@ Deno.serve(async (req) => {
   const cutoff90 = now() - 90 * DAY;
   const oldEvents = await sr.entities.FileBridgeEvent.filter({ ts: { $lt: cutoff90 } }, 'ts', 200).catch(() => []);
   if (oldEvents?.length) {
-    await sr.entities.FileBridgeEvent.deleteMany({ id: { $in: oldEvents.map((r: any) => r.id) } }).catch(() => null);
+    await sr.entities.FileBridgeEvent.deleteMany({ id: { $in: oldEvents.map((r: any) => r.id) } }).catch((err) => { console.warn('functions:fileBridgeMaintenance:entry/(arrow write-path failure:', err); return null; });
   }
   const recentRows = await sr.entities.FileBridgeRecent.filter({}, '-event_ts', FB_RECENT_RING_CAP + 500).catch(() => []);
   let recentDeleted = 0;
   if ((recentRows || []).length > FB_RECENT_RING_CAP) {
     const excess = recentRows.slice(FB_RECENT_RING_CAP).map((r: any) => r.id);
-    await sr.entities.FileBridgeRecent.deleteMany({ id: { $in: excess } }).catch(() => null);
+    await sr.entities.FileBridgeRecent.deleteMany({ id: { $in: excess } }).catch((err) => { console.warn('functions:fileBridgeMaintenance:entry/(arrow write-path failure:', err); return null; });
     recentDeleted = excess.length;
   }
   const oldChunks = await sr.entities.FileBridgeChunk.filter({ received_at: { $lt: now() - 3_600_000 } }, 'received_at', 200).catch(() => []);
   if (oldChunks?.length) {
-    await sr.entities.FileBridgeChunk.deleteMany({ id: { $in: oldChunks.map((r: any) => r.id) } }).catch(() => null);
+    await sr.entities.FileBridgeChunk.deleteMany({ id: { $in: oldChunks.map((r: any) => r.id) } }).catch((err) => { console.warn('functions:fileBridgeMaintenance:entry/(arrow write-path failure:', err); return null; });
   }
   // completed commands older than 24h — keep results visible but bounded
   const oldCmds = await sr.entities.FileBridgeCommand.filter(
@@ -99,7 +99,7 @@ Deno.serve(async (req) => {
     'updated_ts', 200,
   ).catch(() => []);
   if (oldCmds?.length) {
-    await sr.entities.FileBridgeCommand.deleteMany({ id: { $in: oldCmds.map((r: any) => r.id) } }).catch(() => null);
+    await sr.entities.FileBridgeCommand.deleteMany({ id: { $in: oldCmds.map((r: any) => r.id) } }).catch((err) => { console.warn('functions:fileBridgeMaintenance:entry/(arrow write-path failure:', err); return null; });
   }
   out.sweeps.retention = {
     events_deleted: oldEvents?.length || 0, recent_deleted: recentDeleted,
@@ -118,7 +118,7 @@ Deno.serve(async (req) => {
   for (const row of delivered || []) {
     keptBytes += Number(row.size || 0);
     if (keptBytes > capBytes) {
-      await sr.entities.FileIndex.update(row.id, { delivered_url: '', delivered_at_ms: 0 }).catch(() => null);
+      await sr.entities.FileIndex.update(row.id, { delivered_url: '', delivered_at_ms: 0 }).catch((err) => { console.warn('functions:fileBridgeMaintenance:entry/(arrow write-path failure:', err); return null; });
       derefed += 1;
     }
   }
@@ -223,12 +223,12 @@ Deno.serve(async (req) => {
     if (!alive && l.status !== 'broken') {
       await sr.entities.CustomerFolderLink.update(l.id, {
         status: 'broken', broken_at: now(), prev_status: l.status,
-      }).catch(() => null);
+      }).catch((err) => { console.warn('functions:fileBridgeMaintenance:entry/(arrow write-path failure:', err); return null; });
       recStats.broken += 1;
     } else if (alive && l.status === 'broken') {
       await sr.entities.CustomerFolderLink.update(l.id, {
         status: l.prev_status || 'suggested', broken_at: 0, prev_status: '',
-      }).catch(() => null);
+      }).catch((err) => { console.warn('functions:fileBridgeMaintenance:entry/(arrow write-path failure:', err); return null; });
       recStats.healed += 1;
     }
   }
@@ -268,14 +268,14 @@ Deno.serve(async (req) => {
   }
   for (const [rowId, ids] of pendingCids) {
     if (cidBudget <= 0) break;
-    const u = await sr.entities.FileIndex.update(rowId, { customer_ids: [...ids] }).catch(() => null);
+    const u = await sr.entities.FileIndex.update(rowId, { customer_ids: [...ids] }).catch((err) => { console.warn('functions:fileBridgeMaintenance:entry/(arrow write-path failure:', err); return null; });
     if (u !== null) { recStats.cid_updates += 1; cidBudget -= 1; }
   }
   out.sweeps.link_reconcile = recStats;
 
   await sr.entities.FileBridgeEvent.create({
     event_type: 'maintenance_run', actor: 'system', severity: 'info', ts: now(), details: out.sweeps,
-  }).catch(() => null);
+  }).catch((err) => { console.warn('functions:fileBridgeMaintenance:entry/(arrow write-path failure:', err); return null; });
 
   return Response.json(out);
 });

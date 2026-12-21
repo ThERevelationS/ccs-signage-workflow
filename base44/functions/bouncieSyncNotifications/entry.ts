@@ -24,7 +24,7 @@ async function maybeLogSync(base44, level, message, details = {}) {
       level,
       message,
       details,
-    }).catch(() => null);
+    }).catch((err) => { console.warn('functions:bouncieSyncNotifications:entry/maybeLogSync write-path failure:', err); return null; });
   }
 }
 
@@ -94,7 +94,7 @@ async function ensureNotification(Notification, record) {
   const contenders = await Notification.filter({ event_key: record.event_key });
   const winner = canonical(contenders) || created;
   for (const duplicate of contenders || []) {
-    if (duplicate.id !== winner.id) await Notification.delete(duplicate.id).catch(() => null);
+    if (duplicate.id !== winner.id) await Notification.delete(duplicate.id).catch((err) => { console.warn('functions:bouncieSyncNotifications:entry/ensureNotification write-path failure:', err); return null; });
   }
   return { row: winner, created: winner.id === created.id };
 }
@@ -104,7 +104,7 @@ async function loadRuntime(Runtime, stateKey) {
   const winner = canonical(rows);
   if (winner && rows.length > 1) {
     for (const duplicate of rows) {
-      if (duplicate.id !== winner.id) await Runtime.delete(duplicate.id).catch(() => null);
+      if (duplicate.id !== winner.id) await Runtime.delete(duplicate.id).catch((err) => { console.warn('functions:bouncieSyncNotifications:entry/loadRuntime write-path failure:', err); return null; });
     }
   }
   return winner;
@@ -119,7 +119,7 @@ async function upsertRuntime(Runtime, stateKey, base, patch) {
   const contenders = await Runtime.filter({ state_key: stateKey });
   const winner = canonical(contenders) || created;
   for (const duplicate of contenders || []) {
-    if (duplicate.id !== winner.id) await Runtime.delete(duplicate.id).catch(() => null);
+    if (duplicate.id !== winner.id) await Runtime.delete(duplicate.id).catch((err) => { console.warn('functions:bouncieSyncNotifications:entry/upsertRuntime write-path failure:', err); return null; });
   }
   if (winner.id !== created.id) row = await Runtime.update(winner.id, patch);
   else row = winner;
@@ -350,7 +350,7 @@ export default async function(req) {
     const base44 = withEntityRateLimitRetry(createClientFromRequest(req));
     await maybeLogSync(base44, 'error', 'Fleet Bouncie alert sync failed.', {
       error: error?.message || String(error),
-    }).catch(() => null);
+    }).catch((err) => { console.warn('functions:bouncieSyncNotifications:entry/(anon write-path failure:', err); return null; });
     if (error.message === 'BOUNCIE_NOT_CONNECTED') {
       return Response.json({ error: 'Bouncie is not connected.' }, { status: 400 });
     }

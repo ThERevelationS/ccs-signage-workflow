@@ -425,7 +425,7 @@ Deno.serve(async (req) => {
         const res = await base44.asServiceRole.entities.AllInOneEstimate.updateMany(
           { id: e.id, updated_date: e.updated_date },
           { $set: { quote_expired: expired } },
-        ).catch(() => null);
+        ).catch((err) => { console.warn('functions:checkDeadlineReminders:entry/(arrow write-path failure:', err); return null; });
         if (res?.updated === 1) quoteExpiredSynced += 1; else quoteExpiredSkipped += 1;
       }
     } catch (error) {

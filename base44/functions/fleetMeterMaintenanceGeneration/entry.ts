@@ -33,12 +33,12 @@ async function claim(Receipt:any,key:string,rule:any,reading:any) {
   await new Promise(r=>setTimeout(r,75));
   const contenders = await Receipt.filter({operation_key:key,status:'started'});
   const winner = canonical(contenders) || created;
-  if (winner.id !== created.id) { await Receipt.delete(created.id).catch(()=>null); return {owner:false,applied:false,receipt:winner}; }
+  if (winner.id !== created.id) { await Receipt.delete(created.id).catch((err) => { console.warn('functions:fleetMeterMaintenanceGeneration:entry/claim write-path failure:', err); return null; }); return {owner:false,applied:false,receipt:winner}; }
   return {owner:true,applied:false,receipt:created};
 }
 
 async function log(base44:any,level:string,message:string,details:any) {
-  await base44.asServiceRole.entities.FleetSystemLog.create({source:'fleetMeterMaintenanceGeneration',level,message,details}).catch(()=>null);
+  await base44.asServiceRole.entities.FleetSystemLog.create({source:'fleetMeterMaintenanceGeneration',level,message,details}).catch((err) => { console.warn('functions:fleetMeterMaintenanceGeneration:entry/log write-path failure:', err); return null; });
 }
 
 Deno.serve(async req => {
@@ -115,7 +115,7 @@ Deno.serve(async req => {
         await Receipt.update(receipt.receipt.id,{status:'applied',applied_at:nowIso(),error_message:'',result_summary:{...(receipt.receipt.result_summary||{}),work_order_id:created.id,work_order_number:created.work_order_number,operation_key:operationKey}});
         results.push({rule_id:rule.id,status:response?.data?.reused?'recovered':'created',work_order_id:created.id,work_order_number:created.work_order_number,reading:currentReading.value,next_due:currentRule.next_due_value});
       } catch (error:any) {
-        await Receipt.update(receipt.receipt.id,{status:'failed',failed_at:nowIso(),error_message:error?.message||String(error),result_summary:{...(receipt.receipt.result_summary||{}),safe_retry:false}}).catch(()=>null);
+        await Receipt.update(receipt.receipt.id,{status:'failed',failed_at:nowIso(),error_message:error?.message||String(error),result_summary:{...(receipt.receipt.result_summary||{}),safe_retry:false}}).catch((err) => { console.warn('functions:fleetMeterMaintenanceGeneration:entry/(arrow write-path failure:', err); return null; });
         results.push({rule_id:rule.id,status:'error',error:error?.message||String(error)});
       }
     }

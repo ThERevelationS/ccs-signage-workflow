@@ -181,7 +181,7 @@ Deno.serve(async req => {
       const contenders = await Warranty.filter({creation_key:creationKey});
       if (contenders.length > 1) {
         const winner = contenders.slice().sort((a:any,b:any)=>String(a.id).localeCompare(String(b.id)))[0];
-        for (const row of contenders) if (row.id !== winner.id) await Warranty.delete(row.id).catch(()=>null);
+        for (const row of contenders) if (row.id !== winner.id) await Warranty.delete(row.id).catch((err) => { console.warn('functions:fleetWarrantyAction:entry/create write-path failure:', err); return null; });
         if (!sameCreate(winner,patch)) return Response.json({error:'A concurrent warranty won this create identity with different details.'},{status:409});
         return Response.json({success:true,reused:winner.id!==created.id,...await evaluate(base44,winner,equipment)});
       }

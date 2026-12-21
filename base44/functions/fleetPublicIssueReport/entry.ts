@@ -111,7 +111,7 @@ async function consumeThrottleRow(Throttle:any, row:any, now:Date) {
     const result = await Throttle.updateMany(
       {id:current.id,updated_date:String(current.updated_date)},
       {$set:next},
-    ).catch(()=>null);
+    ).catch((err) => { console.warn('functions:fleetPublicIssueReport:entry/consumeThrottleRow write-path failure:', err); return null; });
     if (result?.updated === 1) return {limited:false,tracked:true};
     if (result?.updated != null && result.updated > 1) return {limited:true,tracked:true,conflict:true};
   }
@@ -137,14 +137,14 @@ async function consumeThrottle(base44:any, req:Request) {
     const contenders = await Throttle.filter({fingerprint_hash:fingerprint});
     row = canonical(contenders) || created;
     for (const duplicate of contenders || []) {
-      if (duplicate.id !== row.id) await Throttle.delete(duplicate.id).catch(()=>null);
+      if (duplicate.id !== row.id) await Throttle.delete(duplicate.id).catch((err) => { console.warn('functions:fleetPublicIssueReport:entry/consumeThrottle write-path failure:', err); return null; });
     }
     if (row.id === created.id) return {limited:false,tracked:true};
     return consumeThrottleRow(Throttle,row,now);
   }
 
   for (const duplicate of rows || []) {
-    if (duplicate.id !== row.id) await Throttle.delete(duplicate.id).catch(()=>null);
+    if (duplicate.id !== row.id) await Throttle.delete(duplicate.id).catch((err) => { console.warn('functions:fleetPublicIssueReport:entry/consumeThrottle write-path failure:', err); return null; });
   }
   return consumeThrottleRow(Throttle,row,now);
 }

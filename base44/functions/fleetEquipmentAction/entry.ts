@@ -132,14 +132,14 @@ Deno.serve(async (req) => {
       if (contenders.length > 1) {
         const winner = canonical(contenders) || created;
         if (winner.id !== created.id) {
-          await Equipment.delete(created.id).catch(() => null);
+          await Equipment.delete(created.id).catch((err) => { console.warn('functions:fleetEquipmentAction:entry/create write-path failure:', err); return null; });
           const sameTrackingIntent = trackingApplicable ? winner.bouncie_link_status !== 'not_applicable' : winner.bouncie_link_status === 'not_applicable';
           if (!equipmentCreateMatches(winner, desired) || !sameTrackingIntent) {
             return Response.json({ error: 'Another Fleet equipment create won this identity with different details. The losing duplicate was discarded; reopen New Equipment.' }, { status: 409 });
           }
           return Response.json({ success: true, reused: true, equipment: winner, bouncie_link: { bouncie_link_status: winner.bouncie_link_status, bouncie_imei: winner.bouncie_imei || null } });
         }
-        for (const duplicate of contenders) if (duplicate.id !== winner.id) await Equipment.delete(duplicate.id).catch(() => null);
+        for (const duplicate of contenders) if (duplicate.id !== winner.id) await Equipment.delete(duplicate.id).catch((err) => { console.warn('functions:fleetEquipmentAction:entry/create write-path failure:', err); return null; });
       }
       return Response.json({ success: true, equipment: created, bouncie_link: link });
     }
@@ -182,7 +182,7 @@ Deno.serve(async (req) => {
           return String(a?.id || '').localeCompare(String(b?.id || ''));
         })[0];
         if (winner?.id !== created.id) {
-          await Metadata.delete(created.id).catch(() => null);
+          await Metadata.delete(created.id).catch((err) => { console.warn('functions:fleetEquipmentAction:entry/save_metadata write-path failure:', err); return null; });
           return Response.json({ error: 'Vehicle metadata was created concurrently by another admin. The duplicate created by this save was discarded; reload before editing.' }, { status: 409 });
         }
       }

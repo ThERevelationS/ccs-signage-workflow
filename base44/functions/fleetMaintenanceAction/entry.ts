@@ -109,13 +109,13 @@ Deno.serve(async (req) => {
       if (contenders.length > 1) {
         const winner = canonical(contenders) || created;
         if (winner.id !== created.id) {
-          await Task.delete(created.id).catch(() => null);
+          await Task.delete(created.id).catch((err) => { console.warn('functions:fleetMaintenanceAction:entry/create write-path failure:', err); return null; });
           if (!sameMaintenanceCreate(winner, desired)) {
             return Response.json({ error: 'Another maintenance schedule create won this identity with different details. The losing duplicate was discarded; reopen New Schedule.' }, { status: 409 });
           }
           return Response.json({ success: true, reused: true, task: winner });
         }
-        for (const duplicate of contenders) if (duplicate.id !== winner.id) await Task.delete(duplicate.id).catch(() => null);
+        for (const duplicate of contenders) if (duplicate.id !== winner.id) await Task.delete(duplicate.id).catch((err) => { console.warn('functions:fleetMaintenanceAction:entry/create write-path failure:', err); return null; });
       }
       return Response.json({ success: true, task: created });
     }

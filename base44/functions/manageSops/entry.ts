@@ -365,7 +365,7 @@ Deno.serve(async (req) => {
                   status: 'completed', completed_at: new Date().toISOString(),
                   completed_method: 'sop_ack', expires_at: expiresAt,
                 } },
-              ).catch(() => {});
+              ).catch((err) => { console.warn('functions:manageSops:entry/acknowledge write-path failure:', err); return {}; });
             }
           }
           return Response.json({ acknowledged: true, sop: forViewer(saved || row, canEdit, viewer) });
@@ -542,7 +542,7 @@ Deno.serve(async (req) => {
         await TrainingItem.updateMany(
           { sop_id: String(body?.id || '').trim(), active: true },
           { $set: { active: false } },
-        ).catch(() => {});
+        ).catch((err) => { console.warn('functions:manageSops:entry/delete write-path failure:', err); return {}; });
       }
       return Response.json(result);
     }

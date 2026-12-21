@@ -9,7 +9,7 @@ const STALE_CLAIM_MS = 30 * 60 * 1000;
 const canonical = (rows: any[] = []) => rows.slice().sort((a,b) => String(a.id || '').localeCompare(String(b.id || '')))[0] || null;
 
 async function logWorker(base44: any, level: 'info' | 'warning' | 'error', message: string, details: any = {}) {
-  await base44.asServiceRole.entities.FleetSystemLog.create({ source: 'fleetNotificationWorker', level, message, details }).catch(() => null);
+  await base44.asServiceRole.entities.FleetSystemLog.create({ source: 'fleetNotificationWorker', level, message, details }).catch((err) => { console.warn('functions:fleetNotificationWorker:entry/logWorker write-path failure:', err); return null; });
 }
 
 async function maybeLogIdleHeartbeat(base44: any) {
@@ -60,7 +60,7 @@ async function maybeRunReminderFallback(base44: any, cutover: any) {
     level: error ? 'warning' : 'info',
     message: error ? 'Fleet reminder fallback invocation failed.' : 'Fleet reminder fallback invoked because no primary reminder heartbeat was present.',
     details: { date: local.date, day: local.day, error, response: error ? {} : (result?.data || {}) },
-  }).catch(() => null);
+  }).catch((err) => { console.warn('functions:fleetNotificationWorker:entry/maybeRunReminderFallback write-path failure:', err); return null; });
 }
 
 async function claimReceipt(Receipt: any, key: string, queue: any) {
@@ -92,7 +92,7 @@ async function claimReceipt(Receipt: any, key: string, queue: any) {
   const contenders = await Receipt.filter({ operation_key: key, status: 'started' });
   const winner = canonical(contenders) || created;
   if (winner.id !== created.id) {
-    await Receipt.delete(created.id).catch(() => null);
+    await Receipt.delete(created.id).catch((err) => { console.warn('functions:fleetNotificationWorker:entry/claimReceipt write-path failure:', err); return null; });
     return { applied: false, owner: false, receipt: winner };
   }
   return { applied: false, owner: true, receipt: created };

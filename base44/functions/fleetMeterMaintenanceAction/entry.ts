@@ -116,7 +116,7 @@ Deno.serve(async req => {
       await new Promise(r=>setTimeout(r,75));
       const contenders = await Rule.filter({creation_key:creationKey});
       const winner = canonical(contenders) || created;
-      for (const row of contenders) if (row.id !== winner.id) await Rule.delete(row.id).catch(()=>null);
+      for (const row of contenders) if (row.id !== winner.id) await Rule.delete(row.id).catch((err) => { console.warn('functions:fleetMeterMaintenanceAction:entry/create write-path failure:', err); return null; });
       return Response.json({success:true,rule:winner,reading});
     }
 

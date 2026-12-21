@@ -63,7 +63,7 @@ async function claimReceipt(Receipt: any, data: any) {
   const contenders = await Receipt.filter({ operation_key: data.operation_key, status: 'started' });
   const winner = canonical(contenders) || created;
   if (winner.id !== created.id) {
-    await Receipt.delete(created.id).catch(() => null);
+    await Receipt.delete(created.id).catch((err) => { console.warn('functions:fleetRequestAction:entry/claimReceipt write-path failure:', err); return null; });
     return { receipt: winner, applied: false, owner: false, concurrent: true };
   }
   return { receipt: created, applied: false, owner: true };
@@ -236,7 +236,7 @@ Deno.serve(async (req) => {
       if (contenders?.length > 1) {
         const winner = canonical(contenders) || created;
         if (winner.id !== created.id) {
-          await Request.delete(created.id).catch(() => null);
+          await Request.delete(created.id).catch((err) => { console.warn('functions:fleetRequestAction:entry/create write-path failure:', err); return null; });
           if (!matchesCreateIntent(winner)) {
             return Response.json({ error: 'Another Fleet request won this create identity with different details. The losing duplicate was discarded; reopen the New Request dialog.' }, { status: 409 });
           }
@@ -246,7 +246,7 @@ Deno.serve(async (req) => {
           return Response.json({ success: true, reused: true, request: winner });
         }
         for (const duplicate of contenders) {
-          if (duplicate.id !== winner.id) await Request.delete(duplicate.id).catch(() => null);
+          if (duplicate.id !== winner.id) await Request.delete(duplicate.id).catch((err) => { console.warn('functions:fleetRequestAction:entry/create write-path failure:', err); return null; });
         }
       }
 
@@ -466,7 +466,7 @@ Deno.serve(async (req) => {
       } else if (operationOwner) {
         const expectedForLock = expectedUpdatedAt || String(lockSummary.request_expected_updated_date || '').trim();
         if (!expectedForLock) {
-          await Receipt.delete(claim.receipt.id).catch(() => null);
+          await Receipt.delete(claim.receipt.id).catch((err) => { console.warn('functions:fleetRequestAction:entry/receive write-path failure:', err); return null; });
           return Response.json({ error: 'Fleet request version is missing. Reload before receiving inventory.' }, { status: 409 });
         }
         try {
@@ -506,7 +506,7 @@ Deno.serve(async (req) => {
             claim.receipt = await Receipt.get(claim.receipt.id);
             lockSummary = claim.receipt?.result_summary || lockSummary;
           } else {
-            await Receipt.delete(claim.receipt.id).catch(() => null);
+            await Receipt.delete(claim.receipt.id).catch((err) => { console.warn('functions:fleetRequestAction:entry/receive write-path failure:', err); return null; });
             throw error;
           }
         }
@@ -530,7 +530,7 @@ Deno.serve(async (req) => {
         const expectedForLock = String(lockSummary.request_expected_updated_date || expectedUpdatedAt || '').trim();
         lockRequest = await Request.get(id);
         if (!expectedForLock || String(lockRequest?.updated_date || '') !== expectedForLock) {
-          await Receipt.delete(claim.receipt.id).catch(() => null);
+          await Receipt.delete(claim.receipt.id).catch((err) => { console.warn('functions:fleetRequestAction:entry/receive write-path failure:', err); return null; });
           return Response.json({ error: 'The stale receive claim expired before acquiring its lock and the request has since changed. No inventory was modified; reload and receive again.' }, { status: 409 });
         }
         const locked = await updateFleetRecordIfCurrent({
@@ -577,7 +577,7 @@ Deno.serve(async (req) => {
           if (createdByReceiptEvidence && summary.new_item !== true) {
             await Receipt.update(claim.receipt.id, {
               result_summary: { ...summary, inventory_item_id: item.id, new_item: true, inventory_applied: true, safe_retry: false },
-            }).catch(() => null);
+            }).catch((err) => { console.warn('functions:fleetRequestAction:entry/receive write-path failure:', err); return null; });
           }
           const finalized = await finalizeReceive(Request, Receipt, existing, await Receipt.get(claim.receipt.id), item.id, body);
           await base44.asServiceRole.functions.invoke('fleetNotificationDispatcher', { _internal_capability: INTERNAL_FUNCTION_CAPABILITY,
@@ -640,7 +640,7 @@ Deno.serve(async (req) => {
             await Receipt.update(claim.receipt.id, {
               status: 'failed', failed_at: nowIso(), error_message: error?.message || String(error),
               result_summary: { ...summary, safe_retry: safeRetry, ...(safeRetry ? { inventory_applied: false } : { inventory_outcome_ambiguous: true }) },
-            }).catch(() => null);
+            }).catch((err) => { console.warn('functions:fleetRequestAction:entry/receive write-path failure:', err); return null; });
             return Response.json({ error: safeRetry
               ? 'Fleet part stock changed while this receipt was being applied. Reload the request and retry; no quantity was overwritten.'
               : 'Fleet part stock update could not be proven safe. Inventory was not replayed; review FleetOperationReceipt before retrying.' }, { status: 409 });
@@ -715,7 +715,7 @@ Deno.serve(async (req) => {
             await Receipt.update(claim.receipt.id, {
               status: 'failed', failed_at: nowIso(), error_message: error?.message || String(error),
               result_summary: { ...summary, safe_retry: safeRetry, ...(safeRetry ? { inventory_applied: false } : { inventory_outcome_ambiguous: true }) },
-            }).catch(() => null);
+            }).catch((err) => { console.warn('functions:fleetRequestAction:entry/receive write-path failure:', err); return null; });
             return Response.json({ error: safeRetry
               ? 'Fleet fluid stock changed while this receipt was being applied. Reload the request and retry; no quantity was overwritten.'
               : 'Fleet fluid stock update could not be proven safe. Inventory was not replayed; review FleetOperationReceipt before retrying.' }, { status: 409 });

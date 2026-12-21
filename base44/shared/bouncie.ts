@@ -77,7 +77,7 @@ export async function saveConnection(base44, data) {
   })[0] || created;
   for (const duplicate of contenders || []) {
     if (duplicate.id !== winner.id) {
-      await base44.asServiceRole.entities.BouncieConnection.delete(duplicate.id).catch(() => null);
+      await base44.asServiceRole.entities.BouncieConnection.delete(duplicate.id).catch((err) => { console.warn('shared:bouncie/saveConnection write-path failure:', err); return null; });
     }
   }
   return winner;
@@ -669,7 +669,7 @@ export async function coalesceLiveStateRows(LiveState, vin) {
   const patch = mergeLiveStateRows(rows);
   const saved = await LiveState.update(winner.id, patch);
   for (const row of rows) {
-    if (row.id !== winner.id) await LiveState.delete(row.id).catch(() => null);
+    if (row.id !== winner.id) await LiveState.delete(row.id).catch((err) => { console.warn('shared:bouncie/coalesceLiveStateRows write-path failure:', err); return null; });
   }
   return saved || { ...winner, ...patch };
 }

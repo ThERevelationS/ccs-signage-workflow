@@ -59,7 +59,7 @@ Deno.serve(async (req) => {
       let updated = 0;
       for (let index = 0; index < unread.length; index += 50) {
         const batch = unread.slice(index, index + 50);
-        const results = await Promise.all(batch.map((row: any) => Notification.update(row.id, { is_read: true }).then(() => true).catch(() => false)));
+        const results = await Promise.all(batch.map((row: any) => Notification.update(row.id, { is_read: true }).then(() => true).catch((err) => { console.warn('functions:fleetBouncieNotificationAction:entry/(arrow write-path failure:', err); return false; })));
         updated += results.filter(Boolean).length;
       }
       if (updated !== unread.length) {

@@ -77,7 +77,7 @@ async function getSettings(sr: any): Promise<{ v: any; error?: string }> {
 }
 
 const ev = (sr: any, e: Record<string, any>) =>
-  sr.entities.FileBridgeEvent.create({ ts: now(), severity: 'info', ...e }).catch(() => null);
+  sr.entities.FileBridgeEvent.create({ ts: now(), severity: 'info', ...e }).catch((err) => { console.warn('functions:fileBridgeIngest:entry/ev write-path failure:', err); return null; });
 
 async function getHealth(sr: any, agentId: string) {
   const rows = await sr.entities.FileBridgeHealth.filter({ agent_id: agentId }, '-updated_date', 1).catch(() => []);
@@ -124,7 +124,7 @@ async function stitchStaged(sr: any, cmd: any, ordered: any[], agentId: string, 
   let off = 0; for (const p of parts) { whole.set(p, off); off += p.length; }
   const wholeSha = await sha256Hex(whole);
   if (opts.file_sha256 && opts.file_sha256 !== wholeSha) {
-    await sr.entities.FileBridgeChunk.deleteMany({ id: { $in: ordered.map((c: any) => c.id).filter(Boolean) } }).catch(() => null);
+    await sr.entities.FileBridgeChunk.deleteMany({ id: { $in: ordered.map((c: any) => c.id).filter(Boolean) } }).catch((err) => { console.warn('functions:fileBridgeIngest:entry/stitchStaged write-path failure:', err); return null; });
     return { ok: false as const, status: 409, body: { error: 'assembled sha256 mismatch — chunks purged, re-deliver', retry: true } };
   }
   const file = new File([whole], String(opts.name || 'delivery.bin'));
@@ -135,10 +135,10 @@ async function stitchStaged(sr: any, cmd: any, ordered: any[], agentId: string, 
     if (ir?.[0]) {
       await sr.entities.FileIndex.update(ir[0].id, {
         delivered_url: up.file_url, delivered_at_ms: now(), sha256: wholeSha,
-      }).catch(() => null);
+      }).catch((err) => { console.warn('functions:fileBridgeIngest:entry/stitchStaged write-path failure:', err); return null; });
     }
   }
-  await sr.entities.FileBridgeChunk.deleteMany({ id: { $in: ordered.map((c: any) => c.id).filter(Boolean) } }).catch(() => null);
+  await sr.entities.FileBridgeChunk.deleteMany({ id: { $in: ordered.map((c: any) => c.id).filter(Boolean) } }).catch((err) => { console.warn('functions:fileBridgeIngest:entry/stitchStaged write-path failure:', err); return null; });
   if (!isTerminal(cmd.status)) {
     await sr.entities.FileBridgeCommand.update(cmd.id, {
       status: 'completed', updated_ts: now(),
@@ -243,7 +243,7 @@ Deno.serve(async (req) => {
       const lease_ms = spec?.lease_ms || 60_000;
       const u = await sr.entities.FileBridgeCommand.update(c.id, {
         status: 'leased', leased_by: agentId, lease_expires_ms: now() + lease_ms, updated_ts: now(),
-      }).catch(() => null);
+      }).catch((err) => { console.warn('functions:fileBridgeIngest:entry/command_poll write-path failure:', err); return null; });
       if (u) leased.push({ command_id: c.command_id, id: c.id, type: c.type, args: c.args });
     }
     return Response.json({ ok: true, commands: leased, server_time_ms: now(), rev: BUNDLE_REV });
@@ -269,7 +269,7 @@ Deno.serve(async (req) => {
               const u = await sr.entities.FileBridgeCommand.update(c.id, {
                 status: 'leased', leased_by: agentId,
                 lease_expires_ms: now() + (spec?.lease_ms || 60_000), updated_ts: now(),
-              }).catch(() => null);
+              }).catch((err) => { console.warn('functions:fileBridgeIngest:entry/start write-path failure:', err); return null; });
               if (u) send({ type: 'command', command_id: c.command_id, id: c.id, cmd_type: c.type, args: c.args });
             }
           }
@@ -317,7 +317,7 @@ Deno.serve(async (req) => {
             applied_at: to === 'completed' ? new Date().toISOString() : undefined,
             error: to === 'completed' ? '' : String(body.error || 'apply failed').slice(0, 300),
             path: body.result?.path || undefined,
-          }).catch(() => null);
+          }).catch((err) => { console.warn('functions:fileBridgeIngest:entry/(arrow write-path failure:', err); return null; });
         }
       });
     }
@@ -329,7 +329,7 @@ Deno.serve(async (req) => {
     const rows = await sr.entities.FileBridgeCommand.filter({ command_id: String(body.command_id || '') }, '-updated_date', 1).catch(() => []);
     const cmd = rows?.[0];
     if (!cmd || isTerminal(cmd.status)) return Response.json({ ok: true });
-    await sr.entities.FileBridgeCommand.update(cmd.id, { progress: body.progress || {}, status: 'running', updated_ts: now() }).catch(() => null);
+    await sr.entities.FileBridgeCommand.update(cmd.id, { progress: body.progress || {}, status: 'running', updated_ts: now() }).catch((err) => { console.warn('functions:fileBridgeIngest:entry/command_progress write-path failure:', err); return null; });
     return Response.json({ ok: true });
   }
 
@@ -443,7 +443,7 @@ Deno.serve(async (req) => {
       if (ir?.[0]) {
         await sr.entities.FileIndex.update(ir[0].id, {
           delivered_url: up.file_url, delivered_at_ms: now(), sha256: body.sha256 || undefined,
-        }).catch(() => null);
+        }).catch((err) => { console.warn('functions:fileBridgeIngest:entry/deliver_complete write-path failure:', err); return null; });
       }
     }
     if (!isTerminal(cmd.status)) {
@@ -485,14 +485,14 @@ Deno.serve(async (req) => {
       const up = await sr.integrations.Core.UploadFile({ file });
       const created = await sr.entities.FileBridgeChunk.create({
         command_id: cid, seq, file_url: up.file_url, bytes: bytes.length, sha256: csha, received_at: now(),
-      }).catch(() => null);
+      }).catch((err) => { console.warn('functions:fileBridgeIngest:entry/deliver_chunk write-path failure:', err); return null; });
       have.push({ id: created?.id, seq, file_url: up.file_url, bytes: bytes.length, sha256: csha });
     }
     const received = (have || []).length;
     if (!isTerminal(cmd.status)) {
       await sr.entities.FileBridgeCommand.update(cmd.id, {
         progress: { done: received, total, label: 'receiving' }, updated_ts: now(),
-      }).catch(() => null);
+      }).catch((err) => { console.warn('functions:fileBridgeIngest:entry/deliver_chunk write-path failure:', err); return null; });
     }
     if (received < total) return Response.json({ ok: true, received, total });
 
@@ -556,7 +556,7 @@ Deno.serve(async (req) => {
         customer_id: it.customer_id || undefined, event_ts: it.event_ts || now(), seq: it.seq || now(),
       } : null;
     }).filter(Boolean);
-    if (rows.length) await sr.entities.FileBridgeRecent.bulkCreate(rows).catch(() => null);
+    if (rows.length) await sr.entities.FileBridgeRecent.bulkCreate(rows).catch((err) => { console.warn('functions:fileBridgeIngest:entry/recent_batch write-path failure:', err); return null; });
     return Response.json({ ok: true, received: rows.length });
   }
 
@@ -618,7 +618,7 @@ Deno.serve(async (req) => {
       ...(status === 'completed' || status === 'failed' ? { finished_at: new Date(now()).toISOString() } : {}),
     };
     if (existing?.[0]) {
-      await sr.entities.FileBridgeInventory.update(existing[0].id, row).catch(() => null);
+      await sr.entities.FileBridgeInventory.update(existing[0].id, row).catch((err) => { console.warn('functions:fileBridgeIngest:entry/inventory_report write-path failure:', err); return null; });
       return Response.json({ ok: true, run_id: runId, updated: true });
     }
     const c = await sr.entities.FileBridgeInventory.create(row).catch((e: any) => ({ __err: String(e?.message || e) }));
@@ -657,7 +657,7 @@ Deno.serve(async (req) => {
     if (u?.__err) return Response.json({ error: 'write_unavailable', retry: true }, { status: 503 });
     settingsCache = { v: null, at: 0 };
     await upsertHealth(sr, agentId, { role: 'primary', state: 'online' });
-    if (current) await upsertHealth(sr, current, { role: 'backup', state: 'demoted' }).catch(() => null);
+    if (current) await upsertHealth(sr, current, { role: 'backup', state: 'demoted' }).catch((err) => { console.warn('functions:fileBridgeIngest:entry/become_primary write-path failure:', err); return null; });
     await ev(sr, { event_type: 'failover_promoted', agent_id: agentId, actor: agentId, severity: 'warn', details: { previous_primary: current || null, forced: !!body.force } });
     const roots = await sr.entities.FileShareRoot.filter({ agent_id: agentId }, 'root_key', 50).catch(() => []);
     return Response.json({
