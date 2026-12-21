@@ -382,7 +382,7 @@ async function approveRequest({ entities, entity, body, actor, now }) {
   }
   if (row.source_builder_part_id) {
     const { part } = await partOrigin(entities, row.source_builder_part_id, row.estimate_id, { id: item.id, entity: target.entity });
-    const patch = { inventory_entity: target.entity, inventory_item_id: item.id, manual_cost_override: true };
+    const patch = { inventory_entity: target.entity, inventory_item_id: item.id, inventory_item_name: String(item[target.nameField || "item_name"] || "").slice(0, 120), manual_cost_override: true };
     await changeRequest(entities.BuilderPart, part, patch, ({ current }) => {
       if (current.builder_product_id !== part.builder_product_id || current.is_active === false
         || !["manual", "manual_addon"].includes(current.builder_sync_state) || current.inventory_link_state !== "manual"

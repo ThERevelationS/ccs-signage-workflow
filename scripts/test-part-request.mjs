@@ -114,6 +114,7 @@ test("linked request round trip preserves estimate pricing and routes scoped not
   const approved = (await dispatch(approve, admin)).request;
   assert.equal((await dispatch(approve, admin)).request.created_inventory_id, approved.created_inventory_id);
   assert.equal(part.inventory_item_id, approved.created_inventory_id);
+  assert.equal(part.inventory_item_name, "Frozen bracket"); // denormalized from the created catalog item, which takes the linked part's name
   assert.equal(inventory[1].cost_per_unit, 12);
   assert.equal(inventory.length, 2);
   assert.equal(part.frozen_unit_cost, 7.5);
