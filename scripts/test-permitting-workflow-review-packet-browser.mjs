@@ -15,8 +15,9 @@ try {
  PermittingWorkflowDraft:{filter:async()=>{window.fixture.draftReads++;return {items:structuredClone(window.fixture.rows),has_more:false,next_cursor:null};}},
  PermittingSourceDocument:{filter:async()=>{window.fixture.forbidden++;throw Error('No source reads authorized');}},
  PermitLineItem:{create:async()=>{window.fixture.forbidden++;throw Error('No job writes authorized');}}
- },functions:{invoke:async()=>{window.fixture.forbidden++;throw Error('No backend calls authorized');}},integrations:{Core:{InvokeLLM:async()=>{window.fixture.forbidden++;throw Error('No AI calls authorized');}}}};`);
+ },functions:{invoke:async(name,payload)=>{const fn=String(name&&name.name||name);if(fn==='staffDataRead'){const serve=async(entity,query,opts)=>{if(entity!=='PermittingWorkflowDraft'){window.fixture.forbidden++;throw Error('No backend calls authorized');}const r=await base44.entities[entity].filter(query||{},opts||{});return (r&&r.items)||[]};if(payload&&Array.isArray(payload.entities)){const out={},errs={};for(const e of payload.entities){try{out[e.entity]=await serve(e.entity,e.query,{sort:e.sort,limit:e.limit,skip:e.skip})}catch(err){errs[e.entity]={error:String(err&&err.message||err),status:500}}}return{entities:out,errors:errs}}if(payload&&payload.entity){return{items:await serve(payload.entity,payload.query,{sort:payload.sort,limit:payload.limit,skip:payload.skip})}}return{items:[]}}if(fn==='verifySession')return{data:{success:true,user:{id:'fixture-staff',email:'fixture@example.test',role:'admin'}}};window.fixture.forbidden++;throw Error('No backend calls authorized');}},integrations:{Core:{InvokeLLM:async()=>{window.fixture.forbidden++;throw Error('No AI calls authorized');}}}};`);
  await writeFile(path.join(scratch,'main.jsx'),`import React from 'react';import {createRoot} from 'react-dom/client';import Library from '/@fs/${repoRoot}/src/components/permitting/PermittingDraftLibrary.jsx';
+ import {AuthProvider} from '/@fs/${repoRoot}/src/components/auth/EmailGate.jsx';
  import * as pdfjs from '/@fs/${repoRoot}/node_modules/pdfjs-dist/build/pdf.mjs';
  pdfjs.GlobalWorkerOptions.workerSrc='/@fs/${repoRoot}/node_modules/pdfjs-dist/build/pdf.worker.mjs';
  window.readPacketPdf=async data=>{const pdf=await pdfjs.getDocument({data:new Uint8Array(data),isEvalSupported:false}).promise;let text='';for(let i=1;i<=pdf.numPages;i++){const page=await pdf.getPage(i);text+=(await page.getTextContent()).items.map(item=>item.str).join(' ')+' ';}return {pages:pdf.numPages,text};};
@@ -32,7 +33,8 @@ try {
  const legacy={id:'legacy',title:'Legacy packet fixture',status:'draft',snapshot:{jurisdiction:{jurisdiction_name:'Unresolved'},steps:[],gaps:[],rule_counts:{approved:0,pending:0}}};
  window.fixture={rows:[row,legacy],draftReads:0,forbidden:0,printCalls:0};window.fixture.original=JSON.stringify(window.fixture.rows);
  window.print=()=>{window.fixture.printCalls++;};
- createRoot(document.getElementById('root')).render(<><p>UNRELATED_CLIENT_SECRET_TOKEN</p><Library onClose={()=>{}}/></>);`);
+ localStorage.setItem('sss_session_token','synthetic-session');
+ createRoot(document.getElementById('root')).render(<AuthProvider><><p>UNRELATED_CLIENT_SECRET_TOKEN</p><Library onClose={()=>{}}/></></AuthProvider>);`);
  vite=await createServer({configFile:false,root:scratch,plugins:[react()],resolve:{alias:[{find:'@/api/base44Client',replacement:path.join(scratch,'api.js')},{find:'@',replacement:path.join(root,'src')}]},server:{host:'127.0.0.1',port:0,fs:{allow:[root,scratch]}},logLevel:'error'});await vite.listen();const origin='http://127.0.0.1:'+vite.httpServer.address().port;
  browser=await chromium.launch({headless:true,args:['--no-sandbox']});
  for(const width of [320,390,1280]){
@@ -40,15 +42,15 @@ try {
  await page.route('**/*',route=>route.request().url().startsWith(origin)?route.continue():(external.push(route.request().url()),route.abort()));await page.goto(origin,{waitUntil:'networkidle'});
  await page.getByRole('heading',{name:'Opened packet fixture',exact:true}).waitFor();
  const openedCard=page.locator('article').filter({has:page.getByRole('heading',{name:'Opened packet fixture',exact:true})});
- await openedCard.getByRole('button',{name:'Review draft',exact:true}).click();
- const packetButton=page.getByRole('button',{name:'Open saved review packet',exact:true});await packetButton.click();
- const packet=page.getByRole('dialog',{name:'Saved workflow review packet',exact:true});await packet.waitFor();
+ await openedCard.getByRole('button',{name:'Open plan',exact:true}).click();
+ const packetButton=page.getByRole('button',{name:'Open the saved check sheet',exact:true});await packetButton.click();
+ const packet=page.getByRole('dialog',{name:'Saved plan check sheet',exact:true});await packet.waitFor();
  await packet.getByText('SAVED_ACTION_TOKEN',{exact:true}).waitFor();await packet.getByText('ISSUER_ONLY_OFFICE',{exact:true}).waitFor();await packet.getByText('INSPECTOR_ONLY_OFFICE',{exact:true}).waitFor();
  assert.equal(await packet.getByRole('link',{name:/javascript:|user:password/}).count(),0);
- assert.ok((await packet.getByRole('region',{name:'Saved review notes',exact:true}).innerText()).includes('NOTE_END_TOKEN'));
- assert.ok((await packet.getByRole('region',{name:'Proposed step 1',exact:true}).innerText()).includes('CITATION_END_TOKEN'));
- assert.ok(await packet.getByRole('region',{name:'Proposed step 2',exact:true}).getByText('Step 1',{exact:false}).count());
- assert.ok(await packet.getByText(/Captured source metadata was not recorded/).count());
+ assert.ok((await packet.getByRole('region',{name:'Saved notes',exact:true}).innerText()).includes('NOTE_END_TOKEN'));
+ assert.ok((await packet.getByRole('region',{name:'Step 1',exact:true}).innerText()).includes('CITATION_END_TOKEN'));
+ assert.ok(await packet.getByRole('region',{name:'Step 2',exact:true}).getByText('Step 1',{exact:false}).count());
+ assert.ok(await packet.getByText(/No source details were saved for this/).count());
  assert.equal(await packet.evaluate(node=>node.parentElement===document.body),true);
  assert.ok(await packet.evaluate(node=>node.scrollWidth<=node.clientWidth));
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
@@ -71,17 +73,17 @@ try {
    assert.ok(!pdf.text.includes('UNRELATED_CLIENT_SECRET_TOKEN'));assert.ok(!pdf.text.includes('Print / Save as PDF'));assert.ok(!pdf.text.includes('AI Permit Workflow Designer'));
    checks.push({width,printedPages:pdf.pages,pdf:'actual Chromium PDF text verified; complete long quotes/notes and saved metadata; no unrelated client/navigation content'});
  }
- await page.keyboard.press('Escape');await packet.waitFor({state:'detached'});await page.waitForFunction(()=>document.activeElement?.textContent==='Open saved review packet');const fh_packetButton=await packetButton.elementHandle();await page.waitForFunction(node=>node===document.activeElement,fh_packetButton,{timeout:3000});
- assert.equal(await page.getByLabel('Review notes / questions to resolve').inputValue(),await page.evaluate(()=>window.fixture.rows[0].review_notes));
+ await page.keyboard.press('Escape');await packet.waitFor({state:'detached'});await page.waitForFunction(()=>document.activeElement?.textContent==='Open the saved check sheet');const fh_packetButton=await packetButton.elementHandle();await page.waitForFunction(node=>node===document.activeElement,fh_packetButton,{timeout:3000});
+ assert.equal(await page.getByLabel('Notes / questions to answer').inputValue(),await page.evaluate(()=>window.fixture.rows[0].review_notes));
  // Reopen/return retains the saved review, then edited revisions have no print action until saved.
- await packetButton.click();await packet.waitFor();await page.evaluate(()=>{window.print=null;});await packet.getByRole('button',{name:'Print / Save as PDF',exact:true}).click();await packet.getByRole('alert').filter({hasText:'Printing is unavailable'}).waitFor();
- await packet.getByRole('button',{name:'Return to saved draft',exact:true}).click();await page.waitForFunction(()=>document.activeElement?.textContent==='Open saved review packet');const fh_packetButton=await packetButton.elementHandle();await page.waitForFunction(node=>node===document.activeElement,fh_packetButton,{timeout:3000});
- await page.getByRole('button',{name:'Create editable revision',exact:true}).click();await page.getByLabel('Action for step 1',{exact:true}).fill('UNSAVED_ACTION_TOKEN');
- assert.equal(await page.getByRole('button',{name:'Open saved review packet',exact:true}).count(),0);
- await page.getByRole('button',{name:'Close',exact:true}).first().click();
- const legacyCard=page.locator('article').filter({has:page.getByRole('heading',{name:'Legacy packet fixture',exact:true})});await legacyCard.getByRole('button',{name:'Review draft',exact:true}).click();await page.getByRole('button',{name:'Open saved review packet',exact:true}).click();
- await packet.getByText(/No captured source metadata recorded/).waitFor();await packet.getByText(/Responsibility remains unresolved/).waitFor();await packet.getByText('No proposed steps recorded.',{exact:true}).waitFor();
- await packet.getByRole('button',{name:'Return to saved draft',exact:true}).click();
+ await packetButton.click();await packet.waitFor();await page.evaluate(()=>{window.print=null;});await packet.getByRole('button',{name:'Print / Save as PDF',exact:true}).click();await packet.getByRole('alert').filter({hasText:/print/i}).waitFor();
+ await packet.getByRole('button',{name:'Back to the plan',exact:true}).click();await page.waitForFunction(()=>document.activeElement?.textContent==='Open the saved check sheet');const fh_packetButton2=await packetButton.elementHandle();await page.waitForFunction(node=>node===document.activeElement,fh_packetButton2,{timeout:3000});
+ await page.getByRole('button',{name:'Make a copy I can change',exact:true}).click();await page.getByLabel('What to do',{exact:true}).first().fill('UNSAVED_ACTION_TOKEN');
+ assert.equal(await page.getByRole('button',{name:'Open the saved check sheet',exact:true}).count(),0);
+ await page.locator('button[aria-label="Close"]').click();
+ const legacyCard=page.locator('article').filter({has:page.getByRole('heading',{name:'Legacy packet fixture',exact:true})});await legacyCard.getByRole('button',{name:'Open plan',exact:true}).click();await page.getByRole('button',{name:'Open the saved check sheet',exact:true}).click();
+ await packet.getByText(/No source details were saved/).waitFor();await packet.getByText(/No electrical permit or inspection plan was saved/).waitFor();await packet.getByText('No steps saved.',{exact:true}).waitFor();
+ await packet.getByRole('button',{name:'Back to the plan',exact:true}).click();
  assert.equal(await page.evaluate(()=>JSON.stringify(window.fixture.rows)===window.fixture.original),true);
  assert.equal(await page.evaluate(()=>window.fixture.forbidden),0);assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
  checks.push({width,passed:true,checks:'actual library/designer/packet; saved-only entry; full saved action/citations/forms/office metadata; unsafe links omitted; 44px controls; no overflow; print invocation and unavailable fallback; Escape/return focus; draft notes preserved; unsaved revision excluded; legacy missing evidence explicit; no mutations, source reads, AI or job writes'});
