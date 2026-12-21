@@ -324,9 +324,17 @@ Deno.serve(async (req) => {
       if (recipient !== me) {
         // Cross-recipient writes must target a real staff account — keeps a
         // mistyped address from silently dropping the notification.
-        const dir = await cachedScan("staff_directory", () =>
-          loadAllEntityRows({ entity: base44.asServiceRole.entities.AuthorizedEmail, label: "Notification staff directory" }));
-        const found = dir.find((u: any) => clean(u?.email).toLowerCase() === recipient && u?.is_deactivated !== true);
+        const loadDir = () =>
+          loadAllEntityRows({ entity: base44.asServiceRole.entities.AuthorizedEmail, label: "Notification staff directory" });
+        const matches = (rows: any[]) => rows.find((u: any) => clean(u?.email).toLowerCase() === recipient && u?.is_deactivated !== true);
+        let found = matches(await cachedScan("staff_directory", loadDir));
+        if (!found) {
+          // The 5-minute scan cache can predate a just-created staff account;
+          // without one fresh fallback their first decision notifications are
+          // dropped for good — terminal events cannot be re-notified.
+          scanCache.delete("staff_directory");
+          found = matches(await cachedScan("staff_directory", loadDir));
+        }
         if (!found) throw bad("recipient_email is not an active staff account.", 400);
       }
       const dedupeBase = clean(body?.dedupe_key);
