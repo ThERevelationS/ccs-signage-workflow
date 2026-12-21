@@ -39,7 +39,9 @@ check(spreadsheet.includes('loadSalesPersonRosterSafely({ sessionToken, label: "
 check(!spreadsheet.includes("base44.entities.AuthorizedEmail") &&
       !spreadsheet.includes("entity: AuthorizedEmail"),
   "Spreadsheet must not depend on RLS-protected direct AuthorizedEmail reads");
-check(spreadsheet.includes("}, [recordScope, sessionToken]);"),
+// The dep array widened with releaseLiveEditPins (hook correctness) — the
+// sessionToken reruns survive as a superset of the original pin.
+check(/\}, \[recordScope, sessionToken[^\]]*\]\);/.test(spreadsheet),
   "Spreadsheet roster/work-order load must rerun when the custom session token becomes available");
 check(spreadsheet.includes("personValuesReferToSameUser(fieldValue, val, salesFilterUsersForField(field, users))"),
   "Custom Is/Equals user filters must still evaluate aliases against the authenticated roster");

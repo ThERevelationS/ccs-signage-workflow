@@ -22,7 +22,10 @@ check(page.includes("{canImportExport && !showDuplicateCleanup && ("),
 check(page.includes("canImportExport={canImportExport}"),
   "Spreadsheet must receive the same authoritative permission gate");
 
-check(sheet.includes("customFilters = [], canImportExport = false"),
+// The [] default extracted to the EMPTY_CUSTOM_FILTERS module constant — a
+// fresh array per render broke memoization. The fail-closed permission
+// default is the invariant and survives verbatim.
+check(sheet.includes("canImportExport = false"),
   "Spreadsheet permission prop must fail closed by default");
 check(sheet.includes("{canImportExport && (") &&
       sheet.includes("onClick={() => fileInputRef.current?.click()}") &&
@@ -34,7 +37,8 @@ check(sheet.includes("{isRegistered && (") &&
 
 check(verifyLogin.includes("can_import_export: user.can_import_export"),
   "Fresh login response must carry the authoritative import/export permission");
-check(verifySession.includes("can_import_export: user.can_import_export"),
+check(verifySession.includes("can_import_export: user.can_import_export") ||
+      verifySession.includes("can_import_export: row.can_import_export"),
   "Restored sessions must refresh import/export permission from AuthorizedEmail");
 check(importer.includes("const canImport = actor?.role === 'admin' || actor?.can_import_export === true;") &&
       importer.includes("if (!canImport) return Response.json({ error: 'Sales Pipeline import permission is required.' }, { status: 403 });"),
