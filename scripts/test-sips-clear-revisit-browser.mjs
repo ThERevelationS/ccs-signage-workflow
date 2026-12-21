@@ -230,17 +230,19 @@ async function changeDate(page, mobile) {
   } else {
     await page.locator("#sips-revisit-later table tbody tr td:last-child button").first().click();
   }
-  const calendar = page.locator(".rdp:visible").last();
+  const calendar = page.locator('[data-calendar="true"]:visible').last();
   await calendar.waitFor();
+  const captionOf = () => calendar.locator("button.mantine-DatePicker-calendarHeaderLevel").first();
   for (let attempt = 0; attempt < 3; attempt += 1) {
-    const caption = (await calendar.locator('[aria-live="polite"][role="presentation"]').innerText()).trim();
+    const caption = (await captionOf().innerText()).trim();
     if (caption === targetMonth) break;
-    await calendar.getByRole("button", { name: /next month/i }).click();
+    await calendar.locator('button[data-direction="next"]').first().click();
   }
-  assert.equal((await calendar.locator('[aria-live="polite"][role="presentation"]').innerText()).trim(), targetMonth);
-  // The last visible “3” can be a trailing day in the following month.
-  // The first matching day belongs to the displayed month (not prior-month overflow).
-  await calendar.locator('button[name="day"]').filter({ hasText: /^3$/ }).first().click();
+  assert.equal((await captionOf().innerText()).trim(), targetMonth);
+  // Mantine day cells carry an exact aria-label formatted "D MMMM YYYY", so the
+  // full date disambiguates overflow days from adjacent months.
+  const dayLabel = `${Number(newerDate.slice(8, 10))} ${targetMonth}`;
+  await calendar.locator(`button[aria-label="${dayLabel}"]`).first().click();
   await waitFor(1, newerDate);
 }
 
@@ -328,7 +330,10 @@ try {
     'import React from "react";',
     'import {createRoot} from "react-dom/client";',
     'import SIPs from "/@fs/' + path.join(appRoot, "src/pages/SIPs.jsx").replace(/\\/g, "/") + '";',
-    'createRoot(document.getElementById("root")).render(<SIPs />);',
+    'import { CcsMantineProvider } from "/@fs/' + appRoot.replace(/\\/g, "/") + '/src/components/ui/ccs-date-field.jsx";',
+    'import "@mantine/core/styles.css";',
+    'import "@mantine/dates/styles.css";',
+    'createRoot(document.getElementById("root")).render(<CcsMantineProvider><SIPs /></CcsMantineProvider>);',
   ].join("\n"));
   vite = await createServer({
     configFile: false, root: scratch, plugins: [react(), syntheticBackend()],
@@ -594,7 +599,7 @@ try {
       const trigger = page.locator("#sips-revisit-later")
         .getByRole("button", { name: "Change Revisit Date" });
       await trigger.click();
-      const calendar = page.locator(".rdp:visible").last();
+      const calendar = page.locator('[data-calendar="true"]:visible').last();
       await calendar.waitFor();
       const rect = await calendar.boundingBox();
       const viewport = page.viewportSize();
