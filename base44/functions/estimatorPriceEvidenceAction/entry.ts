@@ -462,7 +462,8 @@ const ARTIFACT_REVISION = "2026-12-21.vendor-origins-env.3";
 void ARTIFACT_REVISION;
 
 Deno.serve(async (req: Request) => {
-  const base44 = withEntityRateLimitRetry(createClientFromRequest(req), { maxRetries: 1 });
+  const rawBase44 = createClientFromRequest(req);
+  const base44 = withEntityRateLimitRetry(rawBase44, { maxRetries: 1 });
   const body = await req.json().catch(() => ({}));
   const user = await authenticateSignShopSession(base44, (body as any)?.session_token).catch(() => null);
   if (!user?.email) return Response.json({ success: false, error: "unauthenticated" }, { status: 401 });
@@ -472,7 +473,15 @@ Deno.serve(async (req: Request) => {
     if (action === "create") return await handleCreate(base44, body, user);
     if (action === "list") return await handleList(base44, body);
     if (action === "search_inventory") {
-      const result = await searchInventoryPrices(base44.asServiceRole.entities, parseInventorySearch(body));
+      // The scan paginates every catalog sequentially — a dozen-plus reads in
+      // one invocation — so the shared service-role read budget is far more
+      // likely to bite mid-scan than on single-read actions. One thin retry
+      // leaves catalogs falsely "incomplete" whenever a burst outlasts 1.5s;
+      // this path earns a deeper (still bounded, still interactive-scale)
+      // retry budget. Cost when uncongested is identical: retries only fire
+      // on 429s that would otherwise have truncated the scan.
+      const scanEntities = withEntityRateLimitRetry(rawBase44, { maxRetries: 3 }).asServiceRole.entities;
+      const result = await searchInventoryPrices(scanEntities, parseInventorySearch(body));
       return Response.json({ success: true, action, ...result });
     }
     if (action === "verify") return await handleVerify(base44, body, user);
