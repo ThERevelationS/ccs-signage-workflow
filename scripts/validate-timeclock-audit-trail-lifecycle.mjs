@@ -4,12 +4,15 @@ import { readFileSync } from 'node:fs';
 import { PAYROLL_MEMBERSHIP_EVIDENCE_CONTRACT_VERSION, classifyAuthoritativePayrollAuditIntegrity, payrollMembershipCompanyDate, payrollMembershipFromAudit } from '../base44/shared/timeClockPayrollMembershipEvidence.mjs';
 import { validateAuthoritativeAuditPage } from '../src/shared/timeClockAuditPagination.mjs';
 
-const componentSource = readFileSync(new URL('../src/components/timeclock/TimeClockAuditTrail.jsx', import.meta.url), 'utf8');
-const paginationSource = readFileSync(new URL('../src/shared/timeClockAuditPagination.mjs', import.meta.url), 'utf8');
+// core.autocrlf materializes the working tree CRLF on Windows; positional
+// extraction anchors are LF-only, so normalize at read time.
+const readLf = (rel) => readFileSync(new URL(rel, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+const componentSource = readLf('../src/components/timeclock/TimeClockAuditTrail.jsx');
+const paginationSource = readLf('../src/shared/timeClockAuditPagination.mjs');
 const source = `${paginationSource}\n${componentSource}`;
-const backendSource = readFileSync(new URL('../base44/functions/timeClockAction/entry.ts', import.meta.url), 'utf8');
-const payPeriodManagerSource = readFileSync(new URL('../src/components/timeclock/PayPeriodManager.jsx', import.meta.url), 'utf8');
-const adminSource = readFileSync(new URL('../src/components/timeclock/TimeClockAdmin.jsx', import.meta.url), 'utf8');
+const backendSource = readLf('../base44/functions/timeClockAction/entry.ts');
+const payPeriodManagerSource = readLf('../src/components/timeclock/PayPeriodManager.jsx');
+const adminSource = readLf('../src/components/timeclock/TimeClockAdmin.jsx');
 
 assert.equal(PAYROLL_MEMBERSHIP_EVIDENCE_CONTRACT_VERSION, 1, 'shared payroll-membership evidence contract version must remain explicit');
 assert.match(backendSource, /from '\.\.\/\.\.\/shared\/timeClockPayrollMembershipEvidence\.mjs'/);
