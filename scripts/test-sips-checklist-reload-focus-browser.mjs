@@ -159,8 +159,8 @@ export const base44 = {
   entities: {
     WorkOrder: { filter: ({ id }) => call("read", { id }) },
     AuthorizedEmail: { list: async () => [] },
-    GlobalSettings: { filter: async ({ setting_key }) => setting_key === "salesTaskDescriptions"
-      ? [{ setting_key, setting_value: { items: [{ text: "Synthetic install", page: "SIPs", wip: true }] } }]
+    GlobalSettings: { filter: async (query) => !query || !query.setting_key || query.setting_key === "salesTaskDescriptions"
+      ? [{ setting_key: "salesTaskDescriptions", setting_value: { items: [{ text: "Synthetic install", page: "SIPs", wip: true }] } }]
       : [] },
   }
 };`);
