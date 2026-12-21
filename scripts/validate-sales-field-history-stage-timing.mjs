@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {runInNewContext} from "node:vm";
+import {incidentalVmStubs} from "./lib/vmBackendIncidentalStubs.mjs";
 import {validateSalesStageTimestampPatch} from "../base44/shared/salesStageTimestampGuard.mjs";
 import {validateSalesActivityTimestampPatch} from "../base44/shared/salesActivityTimestampGuard.mjs";
 
@@ -76,6 +77,7 @@ let row=structuredClone(start);
 let writes=0;
 const base44={asServiceRole:{entities:{WorkOrder:{async get(){return structuredClone(row);}}}}};
 const ctx={
+  ...incidentalVmStubs(),
   createClientFromRequest:()=>base44,
   measureSyncEntities:value=>value,
   authenticateSignShopSession:async()=>({role:"user",email:"operator@example.com"}),

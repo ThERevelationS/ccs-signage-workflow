@@ -3,6 +3,7 @@ import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 import {validateSalesActivityTimestampPatch} from '../base44/shared/salesActivityTimestampGuard.mjs';
 import {validateSalesStageTimestampPatch} from '../base44/shared/salesStageTimestampGuard.mjs';
+import {incidentalVmStubs} from './lib/vmBackendIncidentalStubs.mjs';
 
 let checks=0;
 const check=(condition,label)=>{assert.ok(condition,label);checks++};
@@ -81,7 +82,10 @@ equal(base,original,'Validation does not mutate an existing WorkOrder.');
 
 const backend=readFileSync('base44/functions/fieldHistoryAction/entry.ts','utf8');
 const sheet=readFileSync('src/components/sales/SalesPipelineSpreadsheet.jsx','utf8');
-const conversion=readFileSync('src/components/estimator/ConvertToWorkOrder.jsx','utf8');
+// The conversion pipeline lives in estimateConversionService since the queue-level
+// bulk actions were put on the same guarded steps; ConvertToWorkOrder is only the
+// interactive shell. The activity pins bind the single shared pipeline.
+const conversion=readFileSync('src/components/estimator/estimateConversionService.js','utf8');
 const estimator=readFileSync('src/components/estimator/customerSync.js','utf8');
 check(backend.includes('validateSalesActivityTimestampPatch(record,patch,equivalent)') &&
   backend.indexOf('validateSalesActivityTimestampPatch(record,patch,equivalent)')<
@@ -104,6 +108,9 @@ const entity={
 };
 const sdk={asServiceRole:{entities:{WorkOrder:entity}}};
 const context={
+  // Orthogonal backend plumbing (rate pacing, tracing, smartsheet telemetry)
+  // the save path never exercises; security validators below stay real.
+  ...incidentalVmStubs(),
   createClientFromRequest:()=>sdk,
   measureSyncEntities:x=>x,
   authenticateSignShopSession:async()=>({role:'user',email:'test@example.com'}),

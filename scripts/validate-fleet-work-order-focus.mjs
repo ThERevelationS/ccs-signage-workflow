@@ -5,7 +5,8 @@ import { dirname, join } from "node:path";
 import vm from "node:vm";
 
 // Pure, synthetic checks: no Base44 records, authentication, or network access.
-const source = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../src/pages/FleetWorkOrders.jsx"), "utf8");
+// Windows git materializes CRLF; the pinned semantics are line-ending agnostic.
+const source = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../src/pages/FleetWorkOrders.jsx"), "utf8").replace(/\r\n/g, "\n");
 
 function extract(startText, endText, prefix, context) {
   const start = source.indexOf(startText);
@@ -19,6 +20,9 @@ const rowsRead = [];
 const hasLoadedRef = { current: false };
 const loadSequenceRef = { current: 0 };
 const refreshContext = {
+  // Auth migrated off base44.auth.me() (EmailGate sessions reject there) onto
+  // the EmailGate session reader — same user-or-null contract.
+  getSessionUser: () => ({ role: "synthetic" }),
   hasLoadedRef,
   loadSequenceRef,
   setLoading: value => loadingCalls.push(value),
@@ -264,10 +268,16 @@ const submission = {
   setActionError() {},
   closeDialog() { submission.closed = true; },
   closed: false,
-  base44: { functions: { invoke: async (_name, payload) => {
+  // Backend calls moved off raw base44.functions.invoke onto the fleetInvoke
+  // wrapper (rate-limit pacing); same {data} contract. Swappable impl so the
+  // rejection scenario can substitute its failure.
+  invokeFleet: async (...args) => submission.invokeFleetImpl(...args),
+  invokeFleetImpl: async (_name, payload) => {
     completionRequests.push(payload);
     return { data: {} };
-  } } },
+  },
+  setRefreshError() {},
+  pendingSaveFocusRef: { current: null },
   async loadData() { completedRows.push("refreshed"); },
   attemptPostMutationRefresh: async refreshData => {
     try { await refreshData(); return true; } catch { return false; }
@@ -289,7 +299,7 @@ assert.equal(pendingCompletionFocusRef.current.id, "wo1");
 
 // Failed completion or failed post-save refresh cannot queue focus restoration.
 submission.dialog = { mode: "complete", workOrder: { id: "failed", work_order_number: "WO-F" } };
-submission.base44.functions.invoke = async () => ({ data: { error: "synthetic rejection" } });
+submission.invokeFleetImpl = async () => ({ data: { error: "synthetic rejection" } });
 pendingCompletionFocusRef.current = null;
 await assert.rejects(() => submitCompleted({}, "operational"), /synthetic rejection/);
 assert.equal(pendingCompletionFocusRef.current, null);

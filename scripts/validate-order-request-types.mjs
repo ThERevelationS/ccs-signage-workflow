@@ -6,9 +6,11 @@ const workOrderOrders = readFileSync("src/components/orders/WorkOrderOrders.jsx"
 const backend = readFileSync("base44/functions/smartsheetSyncAction/entry.ts", "utf8");
 const readiness = readFileSync("src/components/admin/smartsheetCreationReadinessModel.js", "utf8");
 const fields = readFileSync("base44/shared/smartsheetSyncFields.ts", "utf8");
+const settingsPersistence = readFileSync("src/components/shared/globalSettingsPersistence.js", "utf8");
 
 assert.match(spreadsheet, /ORDER_REQUEST_TYPES_SETTING_KEY = "orderRequestTypes"/);
-assert.match(spreadsheet, /GlobalSettings\.filter\(\{ setting_key: ORDER_REQUEST_TYPES_SETTING_KEY \}\)/);
+assert.match(spreadsheet, /loadSingleGlobalSetting\(\{/);
+assert.match(spreadsheet, /settingKey: ORDER_REQUEST_TYPES_SETTING_KEY/);
 assert.match(spreadsheet, /currentUser\?\.role === "admin"/);
 assert.match(spreadsheet, /action: "order_request_types_save"/);
 assert.match(spreadsheet, /expected_setting_id: requestTypeSetting\?\.id \|\| ""/);
@@ -16,11 +18,13 @@ assert.match(spreadsheet, /expected_setting_updated_date: requestTypeSetting\?\.
 assert.match(spreadsheet, /Manage Order Item Types/);
 assert.match(spreadsheet, /Smartsheet Request Type dropdown/);
 assert.doesNotMatch(spreadsheet, /localStorage\.setItem\('orderRequestTypes'/);
-assert.match(workOrderOrders, /GlobalSettings\.filter\(\{ setting_key: ORDER_REQUEST_TYPES_SETTING_KEY \}\)/);
+assert.match(workOrderOrders, /loadSingleGlobalSetting\(\{/);
+assert.match(workOrderOrders, /settingKey: ORDER_REQUEST_TYPES_SETTING_KEY/);
 assert.match(workOrderOrders, /currentUser\?\.role === "admin"/);
 assert.match(workOrderOrders, /action: "order_request_types_save"/);
 assert.match(workOrderOrders, /Manage Order Item Types/);
 assert.doesNotMatch(workOrderOrders, /localStorage\.setItem\('orderRequestTypes'/);
+assert.match(settingsPersistence, /entity\.filter\(\{ setting_key: key \}\)/);
 console.log("PASS both Order entry points use one shared admin-managed item-type list instead of browser-only storage");
 
 assert.match(backend, /if \(action === 'order_request_types_save'\)/);

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {runInNewContext} from "node:vm";
+import {incidentalVmStubs} from "./lib/vmBackendIncidentalStubs.mjs";
 import {SALES_OPPORTUNITY_HISTORY_FIELDS,mergeSalesOpportunityHistory} from "../base44/shared/salesOpportunityHistory.mjs";
 import {validateSalesHistoryPageVersion,verifySalesHistoryPageVersionAfterRead} from "../base44/shared/salesHistorySnapshotGuard.mjs";
 import {classifySalesHistoryPendingAudits} from "../base44/shared/salesHistoryFinalizationSignal.mjs";
@@ -77,7 +78,7 @@ const sdk={asServiceRole:{entities:{
  }},
  CellHistory:{async filter(){historyCalls++;return {items:[]};}},
 }}};
-const ctx={createClientFromRequest:()=>sdk,measureSyncEntities:x=>x,
+const ctx={...incidentalVmStubs(),createClientFromRequest:()=>sdk,measureSyncEntities:x=>x,
  authenticateSignShopSession:async()=>({role,email:"test@example.invalid"}),
  beginSyncTraceStorage:async()=>{},
  SALES_OPPORTUNITY_HISTORY_FIELDS,mergeSalesOpportunityHistory,

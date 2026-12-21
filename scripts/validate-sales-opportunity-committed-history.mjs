@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {runInNewContext} from "node:vm";
+import {incidentalVmStubs} from "./lib/vmBackendIncidentalStubs.mjs";
 import {
   SALES_OPPORTUNITY_HISTORY_FIELDS,mergeSalesOpportunityHistory,
 } from "../base44/shared/salesOpportunityHistory.mjs";
@@ -100,6 +101,7 @@ const sdk={asServiceRole:{entities:{
   CellHistory:collection("legacy",()=>legacy),
 }}};
 const ctx={
+  ...incidentalVmStubs(),
   createClientFromRequest:()=>sdk,
   measureSyncEntities:x=>x,
   authenticateSignShopSession:async()=>authed?{role:"user",email:"sales@example.invalid"}:null,

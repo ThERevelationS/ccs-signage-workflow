@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {runInNewContext} from "node:vm";
+import {incidentalVmStubs} from "./lib/vmBackendIncidentalStubs.mjs";
 import {
   captureSalesFollowUpCompletionGuards, isSalesFollowUpCompletionSnapshotCurrent,
 } from "../src/components/sales/salesFollowUpCompletionGuards.mjs";
@@ -78,6 +79,7 @@ let live=structuredClone(old);
 let writes=0;
 const sdk={asServiceRole:{entities:{WorkOrder:{async get(id){return id===live.id?structuredClone(live):null;}}}}};
 const mock={
+  ...incidentalVmStubs(),
   createClientFromRequest:()=>sdk,
   measureSyncEntities:value=>value,
   authenticateSignShopSession:async()=>({role:"user",email:"synthetic@example.invalid"}),

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
+import {incidentalVmStubs} from "./lib/vmBackendIncidentalStubs.mjs";
 import * as matching from '../base44/shared/orderImportMatching.mjs';
 import * as persistence from '../base44/shared/orderImportPersistence.mjs';
 
@@ -41,6 +42,7 @@ function fixture({ orders = [], rows = [], workOrderFilter = '', onIdentityRead,
     },
   };
   const env = {
+    ...incidentalVmStubs(),
     ...matching, ...persistence,
     Deno: { serve(fn) { handler = fn; } },
     createClientFromRequest: () => ({ asServiceRole: { entities: { Order: entity } } }),

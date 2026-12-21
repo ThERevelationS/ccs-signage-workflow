@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
+import {incidentalVmStubs} from "./lib/vmBackendIncidentalStubs.mjs";
 import {
   SALES_OPPORTUNITY_HISTORY_FIELDS,mergeSalesOpportunityHistory,
   appendSalesOpportunityHistoryPages,
@@ -52,6 +53,7 @@ function fetchPage(kind,query,options){
     next_cursor:more&&!unavailableCursors?kind+':'+(start+items.length):''});
 }
 const ctx={
+  ...incidentalVmStubs(),
   createClientFromRequest:()=>sdk,
   measureSyncEntities:value=>value,
   authenticateSignShopSession:async()=>({role:'user',email:'sales@example.invalid'}),

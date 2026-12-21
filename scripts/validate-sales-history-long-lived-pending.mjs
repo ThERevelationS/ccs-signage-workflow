@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
+import {incidentalVmStubs} from "./lib/vmBackendIncidentalStubs.mjs";
 import { SALES_OPPORTUNITY_HISTORY_FIELDS, mergeSalesOpportunityHistory } from "../base44/shared/salesOpportunityHistory.mjs";
 import { validateSalesHistoryPageVersion, verifySalesHistoryPageVersionAfterRead } from "../base44/shared/salesHistorySnapshotGuard.mjs";
 import { classifySalesHistoryPendingAudits, SALES_AUDIT_REVIEW_AFTER_MS } from "../base44/shared/salesHistoryFinalizationSignal.mjs";
@@ -50,6 +51,7 @@ const sdk={asServiceRole:{entities:{
 const source=readFileSync("base44/functions/fieldHistoryAction/entry.ts","utf8");
 const ui=readFileSync("src/components/sales/SalesOpportunityDialog.jsx","utf8");
 const ctx={
+ ...incidentalVmStubs(),
  createClientFromRequest:()=>sdk,measureSyncEntities:v=>v,
  authenticateSignShopSession:async()=>({role:"user"}),
  beginSyncTraceStorage:async()=>{},
