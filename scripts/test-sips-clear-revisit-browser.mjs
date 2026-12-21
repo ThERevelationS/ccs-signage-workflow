@@ -327,7 +327,7 @@ try {
   await writeFile(path.join(scratch, "main.jsx"), [
     'import React from "react";',
     'import {createRoot} from "react-dom/client";',
-    'import SIPs from "/@fs/" + path.join(appRoot, "src/pages/SIPs.jsx").replace(/\\/g, "/") + '";',
+    'import SIPs from "/@fs/' + path.join(appRoot, "src/pages/SIPs.jsx").replace(/\\/g, "/") + '";',
     'createRoot(document.getElementById("root")).render(<SIPs />);',
   ].join("\n"));
   vite = await createServer({

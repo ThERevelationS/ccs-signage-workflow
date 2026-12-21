@@ -56,9 +56,21 @@ async function syntheticFieldHistoryAction(request) {
   }
 }
 
+// Client surface added after this harness was written: the fleet invoke
+// wrapper and staff gateway import these alongside base44.
+export const isRetryableFunction = () => false;
+export const primeReadResponse = () => {};
+export const requestGovernor = { acquire: () => {}, release: () => {} };
+
 export const base44 = {
   functions: {
     invoke: (name, request) => {
+      const fn = String(name && name.name || name);
+      if (fn === "staffDataRead") {
+        if (request && Array.isArray(request.entities)) return { entities: {} };
+        if (request && request.id) return null;
+        return { items: [] };
+      }
       if (name !== "fieldHistoryAction") throw new Error("Unexpected synthetic backend function: " + name);
       return syntheticFieldHistoryAction(request);
     },

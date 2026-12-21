@@ -68,11 +68,15 @@ const aliases = [
 ].map(([find, file]) => ({ find, replacement: path.join(harnessRoot, file) }));
 
 try {
-  const [layoutSource, focusSource, pauseSource] = await Promise.all([
+  const [layoutSourceRaw, focusSource, pauseSource, shellControlsSource] = await Promise.all([
     readFile(path.join(appRoot, "src/Layout.jsx"), "utf8"),
     readFile(path.join(appRoot, "src/components/timeclock/GlobalFocusTimer.jsx"), "utf8"),
     readFile(path.join(appRoot, "src/components/timeclock/WorkPauseOverlay.jsx"), "utf8"),
+    readFile(path.join(appRoot, "src/components/layout/ShellViewControls.jsx"), "utf8"),
   ]);
+  // The shell view controls were extracted out of Layout.jsx — the invariants
+  // survive across the pair, so the pins read the concatenation.
+  const layoutSource = layoutSourceRaw + "\n" + shellControlsSource;
   assert.match(layoutSource, /<FocusPausePair[\s\S]*currentUser=\{currentUser\}/,
     "Layout mounts the paired Focus + official Work Pause control with authenticated identity");
   assert.doesNotMatch(layoutSource, /<GlobalFocusTimer/,
@@ -133,7 +137,7 @@ try {
     'import React from "react";',
     'import { createRoot } from "react-dom/client";',
     'import { BrowserRouter, Link, useLocation } from "react-router-dom";',
-    'import Layout from "/@fs/" + path.join(appRoot, "src/Layout.jsx").replace(/\\/g, "/") + '";',
+    'import Layout from "/@fs/' + path.join(appRoot, "src/Layout.jsx").replace(/\\/g, "/") + '";',
     'function SyntheticPage() {',
     '  const location = useLocation();',
     '  return <div className="p-4" data-testid="synthetic-page">',

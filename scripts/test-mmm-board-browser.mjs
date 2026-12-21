@@ -272,6 +272,9 @@ try {
     '    return { data: { success: false, error: error.message } };',
     '  }',
     '}',
+    'export const isRetryableFunction = () => false;',
+    'export const primeReadResponse = () => {};',
+    'export const requestGovernor = { acquire: () => {}, release: () => {} };',
     'export const base44 = {',
     '  functions: {',
     '    invoke: (name, request) => {',
@@ -306,7 +309,7 @@ try {
   await writeFile(path.join(scratch, "main.jsx"), [
     'import React from "react";',
     'import {createRoot} from "react-dom/client";',
-    'import MondayMorningMeeting from "/@fs/" + path.join(appRoot, "src/pages/MondayMorningMeeting.jsx").replace(/\\/g, "/") + '";',
+    'import MondayMorningMeeting from "/@fs/' + path.join(appRoot, "src/pages/MondayMorningMeeting.jsx").replace(/\\/g, "/") + '";',
     'createRoot(document.getElementById("root")).render(<MondayMorningMeeting />);',
   ].join("\n"));
 
