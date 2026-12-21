@@ -1,0 +1,10 @@
+{
+ "steps": {
+  "reject form opened": true,
+  "empty reason refused/still open": true,
+  "empty reason error or still form": true,
+  "post-reject: part gone from queue": true,
+  "post-reject: empty queue wording": "maybe"
+ },
+ "errors": []
+}

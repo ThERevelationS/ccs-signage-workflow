@@ -1,0 +1,10 @@
+{
+ "server": {
+  "status": "rejected",
+  "note": "ZZ X7 UI validation — rejected through the real admin review modal",
+  "id": "6b296a32be6c7077f26ac01b"
+ },
+ "render": {
+  "rejected": true
+ }
+}
