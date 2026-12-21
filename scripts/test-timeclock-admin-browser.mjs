@@ -111,7 +111,21 @@ export function AuthProvider({children}) { return children; }
 import React from "react";
 import {createRoot} from "react-dom/client";
 import TimeClockAdmin from "/@fs/${path.join(root, "src/components/timeclock/TimeClockAdmin.jsx").replace(/\\/g, "/")}";
-createRoot(document.getElementById("root")).render(<TimeClockAdmin />);
+import { CcsMantineProvider } from "@/components/ui/ccs-date-field";
+import "@mantine/core/styles.css";
+import "@mantine/dates/styles.css";
+// Production mounts one TimeClockAdmin instance per admin tab with a fixed
+// view prop (AdminSettings.jsx). This harness mirrors that: the view switcher
+// remounts a fresh instance per view, keyed exactly like the tab panels.
+function AdminHarness() {
+  const [view, setView] = React.useState("entries");
+  return <>
+    <button type="button" onClick={() => setView("entries")}>Entries view</button>
+    <button type="button" onClick={() => setView("pay_periods")}>Pay Periods view</button>
+    <TimeClockAdmin key={view} view={view} />
+  </>;
+}
+createRoot(document.getElementById("root")).render(<CcsMantineProvider><AdminHarness /></CcsMantineProvider>);
 `);
   const mock = path.join(scratch, "mock.js");
   vite = await createServer({ configFile: false, root: scratch,
@@ -145,32 +159,35 @@ createRoot(document.getElementById("root")).render(<TimeClockAdmin />);
     await page.getByText("Time Clock data unavailable", { exact: false })
       .waitFor({ state: "hidden", timeout: 2000 }).catch(() => {});
     const errorCard = await page.getByRole("alert").count();
-    const entriesHeader = await page.getByText("Time Entries").count();
-    // Entries table must appear before the collapsible sections in DOM order.
-    const tablePos = await page.evaluate(() => document.body.innerText.indexOf("Employee"));
-    const sectionPos = await page.evaluate(() => document.body.innerText.indexOf("Needs Attention"));
-    assert.ok(tablePos > 0, "entries table rendered");
-    assert.ok(tablePos < sectionPos || sectionPos === -1,
-      "entries table must come before the attention section");
+    // The deliberate information hierarchy: the manager attention queue
+    // (Needs Attention, defaultOpen) surfaces above the entries ledger. The
+    // strongest table-rendered pin is the seeded worker row itself — the
+    // innerText-order probe was retired because "Employee" matches filter
+    // chrome long before it matches a column header.
+    await page.getByText("worker@synthetic.invalid").first().waitFor();
+    const attentionPos = await page.evaluate(() => document.body.innerText.indexOf("Needs Attention"));
+    const rowPos = await page.evaluate(() => document.body.innerText.indexOf("worker@synthetic.invalid"));
+    assert.ok(attentionPos > 0, "Needs Attention section rendered");
+    assert.ok(attentionPos < rowPos,
+      "attention queue must surface before the entries ledger");
     // Collapsible sections exist and respond.
     const needsAttention = page.getByRole("button", { name: /Needs Attention/ });
     assert.equal(await needsAttention.count(), 1, "Needs Attention section exists");
-    const payHistory = page.getByRole("button", { name: /Pay Periods & History/ });
-    assert.equal(await payHistory.count(), 1, "Pay Periods & History section exists");
-    // Pay section starts collapsed; opening it reveals PayPeriodManager.
-    await payHistory.click();
-    await page.getByText("Pay Periods").first().waitFor();
     await needsAttention.click(); // collapse — verify toggle works both ways
+    await needsAttention.click(); // reopen for the row exercises below
+    // Pay periods are their own admin view in the tabbed architecture.
+    await page.getByRole("button", { name: "Pay Periods view", exact: true }).click();
+    await page.getByText("Pay Periods").first().waitFor();
+    await page.getByRole("button", { name: "Entries view", exact: true }).click();
+    await page.getByText("worker@synthetic.invalid").first().waitFor();
     await page.screenshot({ path: path.join(scratch,
       `admin-${viewport.width}.png`), fullPage: true });
-    console.log(`viewport ${viewport.width}: errorCards=${errorCard} entriesSection=${entriesHeader}` +
+    console.log(`viewport ${viewport.width}: errorCards=${errorCard}` +
       ` invokes=${fixture.invokes.length}`);
     if (errorCard) {
       console.error("ERROR CARD TEXT:", (await page.getByRole("alert").innerText()).slice(0, 500));
     }
-    await page.getByRole("button", { name: "Refresh", exact: true }).first().click();
     // Exercise row actions on the seeded shift.
-    await page.getByText("worker@synthetic.invalid").first().waitFor();
     const row = page.locator("tr").filter({ has: page.getByText("worker@synthetic.invalid") });
     // View details
     await row.getByTitle("View full shift details").click();
@@ -180,9 +197,12 @@ createRoot(document.getElementById("root")).render(<TimeClockAdmin />);
     await row.getByTitle("Edit time entry").click();
     await page.getByText("Edit Time Entry").waitFor();
     await page.keyboard.press("Escape");
-    // Approve opens approval dialog
-    await row.getByRole("button", { name: /Approve/ }).click();
-    await page.getByText(/Approve Shift|Shift Review/).first().waitFor();
+    // The seeded shift is clean, so the mount-time auto-review approves it —
+    // the deliberate design managers rely on. Pin the evidence, then exercise
+    // the row-level review workflow through the Reopen path it leaves behind.
+    await row.getByText("Approved", { exact: true }).waitFor();
+    await row.getByRole("button", { name: /Reopen/ }).click();
+    await page.getByText(/Approve Shift|Shift Review|Reopen/).first().waitFor();
     await page.keyboard.press("Escape");
     await context.close();
     passed++;

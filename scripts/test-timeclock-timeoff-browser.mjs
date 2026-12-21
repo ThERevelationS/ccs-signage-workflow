@@ -158,10 +158,13 @@ try {
   await writeFile(path.join(scratch, "main.jsx"), [
     'import React from "react";',
     'import { createRoot } from "react-dom/client";',
+    'import { CcsMantineProvider } from "@/components/ui/ccs-date-field";',
+    'import "@mantine/core/styles.css";',
+    'import "@mantine/dates/styles.css";',
     'import TimeOffApprovalPanel from "/@fs/' +
       path.join(root, "src/components/timeclock/TimeOffApprovalPanel.jsx").replace(/\\/g, "/") + '";',
     'createRoot(document.getElementById("root")).render(' +
-      '<TimeOffApprovalPanel sessionToken="synthetic-admin-session" />);',
+      '<CcsMantineProvider><TimeOffApprovalPanel sessionToken="synthetic-admin-session" /></CcsMantineProvider>);',
   ].join("\n"));
 
   vite = await createServer({
@@ -246,7 +249,10 @@ try {
       const dialog = await openReview(page, "Synthetic Employee");
       fixture.loseNextDecisionAck = true;
       await dialog.getByRole("button", { name: "Approve", exact: true }).click();
-      await dialog.getByText(/interrupted|Retry the same decision/).waitFor();
+      // Two distinct surfaces carry the recovery copy: the error line and the
+      // lock banner. Pin each precisely — a loose alternation matches both and
+      // strict mode never resolves.
+      await dialog.getByText(/Retry the same decision to recover safely/).waitFor();
       await dialog.getByText(/locked until you retry the same decision/).waitFor();
       assert.equal(fixture.h.rows.TimeOffRequest[0].status, "pending",
         "A pre-commit interruption must not mutate the request");

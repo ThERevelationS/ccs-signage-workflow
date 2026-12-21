@@ -93,8 +93,13 @@ async function fillCreate(page, label, startDate, endDate) {
   const dialog = page.getByRole("dialog", { name: "Create Pay Period" });
   await dialog.waitFor();
   await dialog.getByPlaceholder("Example: Sept 1–15").fill(label);
-  await dialog.locator('input[type="date"]').nth(0).fill(startDate);
-  await dialog.locator('input[type="date"]').nth(1).fill(endDate);
+  // Native date inputs were replaced app-wide by CcsDateField (Mantine
+  // DateInput): typed entry is mm/dd/yyyy, parsed and normalized on blur.
+  const typed = (iso) => `${iso.slice(5, 7)}/${iso.slice(8, 10)}/${iso.slice(0, 4)}`;
+  await dialog.locator('#period-start').fill(typed(startDate));
+  await dialog.locator('#period-start').press('Tab');
+  await dialog.locator('#period-end').fill(typed(endDate));
+  await dialog.locator('#period-end').press('Tab');
   return dialog;
 }
 
@@ -149,10 +154,13 @@ try {
   await writeFile(path.join(scratch, "main.jsx"), [
     'import React from "react";',
     'import { createRoot } from "react-dom/client";',
+    'import { CcsMantineProvider } from "@/components/ui/ccs-date-field";',
+    'import "@mantine/core/styles.css";',
+    'import "@mantine/dates/styles.css";',
     'import PayPeriodManager from "/@fs/' +
       path.join(root, "src/components/timeclock/PayPeriodManager.jsx").replace(/\\/g, "/") + '";',
     'createRoot(document.getElementById("root")).render(' +
-      '<PayPeriodManager sessionToken="synthetic-admin-session" />);',
+      '<CcsMantineProvider><PayPeriodManager sessionToken="synthetic-admin-session" /></CcsMantineProvider>);',
   ].join("\n"));
 
   vite = await createServer({
