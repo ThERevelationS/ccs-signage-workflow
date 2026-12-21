@@ -147,6 +147,7 @@ function readArgs(sortOrOptions, limit, skip) {
       limit: sortOrOptions.limit,
       skip: sortOrOptions.skip ?? sortOrOptions.offset,
       fields: sortOrOptions.fields,
+      cursor: sortOrOptions.cursor,
     };
   }
   return { paged: false, sort: sortOrOptions, limit, skip };
@@ -242,6 +243,31 @@ const batchedRead = (entity, args) => {
 };
 
 const listRead = (entity, args, paged, fresh) => {
+  if (paged) {
+    // The gateway rejects foreign cursors outright (the entity runtime cannot
+    // run the options-object read that real cursor pagination needs), so paged
+    // reads page by skip arithmetic instead, deriving has-more from a full
+    // window — the same rows.length >= limit heuristic the gateway itself uses
+    // for its `truncated` flag. The facade cursor is an opaque skip bookmark
+    // and never reaches the backend — until this wiring existed the paged
+    // response hardcoded has_more:false and every "load older" surface in the
+    // app was dead. The windowed read keeps the caller's exact shape so an
+    // identical positional read still shares the cache and in-flight slots.
+    const limit = Math.max(1, Math.floor(Number(args.limit) || 100));
+    let skip = Math.max(0, Math.floor(Number(args.skip) || 0));
+    if (args.cursor != null && args.cursor !== "") {
+      const decoded = /^ccs-page-(\d{1,12})$/.exec(String(args.cursor));
+      if (!decoded) return Promise.reject(new Error("Staff read cursor is invalid."));
+      skip = parseInt(decoded[1], 10);
+    }
+    const windowed = { ...args, limit, skip };
+    delete windowed.cursor;
+    return listRead(entity, windowed, false, fresh).then((rows) => ({
+      items: rows.slice(0, limit),
+      has_more: rows.length >= limit,
+      next_cursor: rows.length >= limit ? "ccs-page-" + (skip + limit) : null,
+    }));
+  }
   if (PRIVATE_LIBRARY_ENTITIES.has(entity)) {
     return batchedRead(entity, args).then((rows) => paged ? page(rows) : rows);
   }
@@ -276,7 +302,7 @@ const METHODS = {
       // failure or absence the user is trying to clear.
       const args = readArgs(sortOrOptions, limit, skip);
       if (isDenied(entity)) return Promise.resolve(args.paged ? page([]) : []);
-      return listRead(entity, { query, sort: args.sort, limit: args.limit, skip: args.skip, ...(args.fields ? { fields: args.fields } : {}) }, args.paged, true);
+      return listRead(entity, { query, sort: args.sort, limit: args.limit, skip: args.skip, ...(args.cursor ? { cursor: args.cursor } : {}), ...(args.fields ? { fields: args.fields } : {}) }, args.paged, true);
     }
     return invokeFleet("estimatorProjectWrite", { entity, op: "filter", query, sort: sortOrOptions, limit }).then((r) => {
       const items = bodyOf(r).items;
@@ -290,7 +316,7 @@ const METHODS = {
     const args = readArgs(sortOrOptions, limit, skip);
     if (isDenied(entity)) return Promise.resolve(args.paged ? page([]) : []);
     const projection = args.fields || fields;
-    return listRead(entity, { query, sort: args.sort, limit: args.limit, skip: args.skip, ...(projection ? { fields: projection } : {}) }, args.paged);
+    return listRead(entity, { query, sort: args.sort, limit: args.limit, skip: args.skip, ...(args.cursor ? { cursor: args.cursor } : {}), ...(projection ? { fields: projection } : {}) }, args.paged);
   },
   list: (entity, sortOrOptions, limit, skip, fields) => {
     const args = readArgs(sortOrOptions, limit, skip);

@@ -25,14 +25,17 @@ export default function PermittingDraftLibrary({ onClose }) {
   const [hasMore, setHasMore] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [olderError, setOlderError] = useState('');
-  const refreshDrafts = () => setRequest(previous => ({ cursor: null, revision: previous.revision + 1 }));
+  // A manual Refresh must bypass the 30s client read cache — serving the
+  // cached page would re-show exactly what the user is trying to refresh past.
+  const refreshDrafts = () => setRequest(previous => ({ cursor: null, revision: previous.revision + 1, fresh: true }));
   useEffect(() => {
     let active = true;
     const append = Boolean(request.cursor);
     setLoading(!append); setLoadingMore(append); setError(''); setOlderError('');
     if (!append) { setRows([]); setHasMore(false); setNextCursor(null); }
-    const options = append ? { cursor: request.cursor, limit: 100 } : { sort: '-created_date', limit: 100 };
-    staffEntities.PermittingWorkflowDraft.filter({}, options).then(page => {
+    const options = append ? { sort: '-created_date', cursor: request.cursor, limit: 100 } : { sort: '-created_date', limit: 100 };
+    const readPage = request.fresh ? staffEntities.PermittingWorkflowDraft.filterFresh : staffEntities.PermittingWorkflowDraft.filter;
+    readPage({}, options).then(page => {
       if (!active) return;
       if (!Array.isArray(page?.items) || typeof page.has_more !== 'boolean' ||
         page.items.some(row => !row?.id) || (page.has_more &&
