@@ -42,6 +42,14 @@ vm.runInNewContext(compiled, {
     '@/components/ui/badge': { Badge },
     '@/components/ui/button': { Button },
     '@/lib/usePolling': { usePolling: () => {} },
+    '@/components/fleet/fleetInvoke': { isFleetCoolingDown: () => false },
+    // Production reads through the read-cache wrapper: flatten the action into
+    // the payload and unwrap the data envelope, same as the real one.
+    '@/components/timeclock/timeClockReadCache': {
+      invokeTimeClockAction: ({ action, payload } = {}) => new Promise((resolve, reject) => {
+        calls.push({ payload: { action, ...payload }, resolve: (v) => resolve(v?.data ?? v), reject });
+      }),
+    },
     'lucide-react': new Proxy({}, { get: () => icon }),
   })[id] || require(id),
   console, window: windowStub, document: { visibilityState: 'visible', addEventListener() {}, removeEventListener() {} },

@@ -100,7 +100,7 @@ check('alert_minutes reminder effect', () => {
 
 // ---------- backend normalize ----------
 check('backend accepts new enums', () => {
-  assert.match(backend, /display_style: \['ring', 'bar', 'minimal', 'flip', 'roll', 'donut', 'arc', 'badge'\]/);
+  assert.match(backend, /display_style: \['ring', 'bar', 'minimal', 'flip', 'roll', 'donut', 'arc', 'badge', 'dual'\]/);
   assert.match(backend, /animation_style: \['smooth', 'pulse', 'glow', 'breathe', 'sweep', 'wave', 'sparkle', 'float', 'flicker', 'rainbow', 'pop', 'wobble', 'ripple', 'shake', 'gradient', 'none'\]/);
   assert.match(backend, /animation_target: \['all', 'digits', 'ring', 'icon'\]/);
   assert.match(backend, /device_scope: \['all', 'desktop_only', 'mobile_only'\]/);

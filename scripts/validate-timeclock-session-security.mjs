@@ -77,7 +77,10 @@ assert.equal(classifyTimeClockLoginStatus({ success: true, status: 'clocked_out'
 assert.equal(classifyTimeClockLoginStatus({ success: false, status: 'clocked_in' }).kind, 'unverified');
 console.log('PASS return-login reporting preserves authoritative state categories including unresolved prior punch review');
 
-const source = readFileSync(new URL('../src/pages/TimeClock.jsx', import.meta.url), 'utf8');
+// core.autocrlf materializes the working tree CRLF — normalize before any
+// newline-anchored positional matching.
+const readLf = (url) => readFileSync(url, 'utf8').replace(/\r\n/g, '\n');
+const source = readLf(new URL('../src/pages/TimeClock.jsx', import.meta.url));
 const clearStart = source.indexOf('const clearEmployeeSession');
 const loginStart = source.indexOf('const handleLogin', clearStart);
 const idleEffectStart = source.indexOf('useEffect(() => {\n    if (!loggedInUser?.email || !timeClockSessionToken)', loginStart);
@@ -117,7 +120,7 @@ assert.match(source, /Manager correction applied — shift still needs approval/
 assert.match(source, /correction does not count as final shift approval/);
 assert.match(source, /employee-reported Clock In is recorded/);
 assert.match(source, /separate manager shift-approval step/);
-const quickClockSource = readFileSync(new URL('../src/components/timeclock/QuickClockSection.jsx', import.meta.url), 'utf8');
+const quickClockSource = readLf(new URL('../src/components/timeclock/QuickClockSection.jsx', import.meta.url));
 assert.match(quickClockSource, /unresolved_punch_review/);
 assert.match(quickClockSource, /still awaiting manager follow-up/);
 assert.match(quickClockSource, /pending_shift_review/);
