@@ -1,0 +1,1 @@
+PASS partgroups + modifiers schema (3 entities, 21 fields, backend-only RLS)

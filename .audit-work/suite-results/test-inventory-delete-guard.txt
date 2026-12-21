@@ -1,0 +1,1 @@
+PASS inventory delete guard (11 cases)

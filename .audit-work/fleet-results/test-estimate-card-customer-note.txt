@@ -1,0 +1,5 @@
+PASS customer notes load lazily on estimate-card hover/focus
+PASS customer note requests are deduplicated and cached across estimate cards
+PASS estimates without a customer link do not make customer reads
+PASS estimate-card customer notes (3 regression groups)
+

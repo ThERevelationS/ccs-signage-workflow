@@ -1,0 +1,1611 @@
+✖ locality picker only presents staff-verified explicit authority relationships as confirmed (2.0249ms)
+✖ unverified localities remain usable under existing workflow with a warning (0.5552ms)
+✔ authority display covers the canonical role vocabulary (0.1109ms)
+✔ selection derives authority from the selected configured locality, not AI claims (0.06ms)
+✔ saved permit locality links retain partial review after Apply and later staff changes (1.5596ms)
+✔ unlinked and duplicate saved locality references fail closed instead of borrowing review (0.1408ms)
+✖ Work Order group recomputes live authority status from saved permit line locality IDs (1.1692ms)
+✔ permit lines identify the exact staff-reviewed office, not other offices in the locality (0.266ms)
+✔ renamed, duplicate, mismatched-type and missing offices fail closed (0.1681ms)
+✔ permit line row shows an accessible office-specific review badge from current configured offices (0.3628ms)
+✔ stable office ID survives office rename and type changes within its locality (0.1559ms)
+✔ missing or duplicate stable office IDs fail closed without legacy name fallback (0.1302ms)
+✔ new permit lines persist locality office IDs and locality changes clear unsafe old IDs (13.8945ms)
+✖ manual locality selection uses the same partial authority coverage language as address resolution (0.5106ms)
+✖ address result visually separates geographic confidence from staff-verified authority (0.4471ms)
+✔ address result authority labels come from backend verified roles, not AI text (0.0834ms)
+✖ address result visually separates geographic confidence from staff-verified authority (0.3861ms)
+✔ address result authority labels come from backend verified roles, not AI text (0.0606ms)
+✔ legacy office linking offers unique IDs only within the selected locality (8.1432ms)
+✔ deleted stable office references allow staff repair, but renamed or duplicate IDs remain protected (0.322ms)
+✖ repair UI is restricted to available explicit choices and preserves the old ID in concurrency guards (1.1503ms)
+✔ legacy office link dialog restores keyboard focus and keeps failures actionable (0.2719ms)
+✖ legacy link requires explicit staff confirmation and guarded single-line persistence (0.9399ms)
+✔ office repair freshness rejects concurrent deletion, rename, role revocation and duplicate IDs (0.1856ms)
+✔ repair handler checks office snapshot on both sides of CAS; post-save read uncertainty does not imply verified authority (0.401ms)
+ℹ tests 25
+ℹ suites 0
+ℹ pass 17
+ℹ fail 8
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 37.2859
+
+✖ failing tests:
+
+test at scripts\test-permitting-locality-authority-selection.mjs:7:1
+✖ locality picker only presents staff-verified explicit authority relationships as confirmed (2.0249ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /Only these roles are confirmed authority relationships/. Input:
+  
+  "import AddressSearchSummary from './AddressSearchSummary';\r\n" +
+    "import {runPickerDraftAction,requireReviewedRepositoryProfile} from './pickerDraftAction.mjs';\r\n" +
+    "import SavedAddressResearch from './SavedAddressResearch';\r\n" +
+    "import AutomaticAddressScanResults from './AutomaticAddressScanResults';\r\n" +
+    "import SelectorScanActions from './SelectorScanActions';\r\n" +
+    "import ResearchProgressBar from './ResearchProgressBar';\r\n" +
+    "import ElectricalAuthorityCoverage from './ElectricalAuthorityCoverage';\r\n" +
+    'import { useState, useEffect, useRef } from "react";\r\n' +
+    'import { base44 } from "@/api/base44Client";\r\n' +
+    'import { staffEntities } from "@/components/staff/staffEntities";\r\n' +
+    'import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";\r\n' +
+    'import {\r\n' +
+    '  AlertDialog,\r\n' +
+    '  AlertDialogAction,\r\n' +
+    '  AlertDialogCancel,\r\n' +
+    '  AlertDialogContent,\r\n' +
+    '  AlertDialogDescription,\r\n' +
+    '  AlertDialogFooter,\r\n' +
+    '  AlertDialogHeader,\r\n' +
+    '  AlertDialogTitle,\r\n' +
+    '} from "@/components/ui/alert-dialog";\r\n' +
+    'import { Button } from "@/components/ui/button";\r\n' +
+    'import { Input } from "@/components/ui/input";\r\n' +
+    'import { Label } from "@/components/ui/label";\r\n' +
+    'import { Search, Loader2, MapPin, AlertTriangle, CheckCircle2, Zap, ZapOff, X, Save , Mic} from "lucide-react";\r\n' +
+    'import GoogleMapView from "./GoogleMapView";\r\n' +
+    'import { useAuth } from "@/components/auth/EmailGate";\r\n' +
+    'import { loadAllEntityRows } from "@/lib/loadAllEntityRows";\r\n' +
+    'import { createPermitLocalityIfAbsent } from "./permitLocalityPersistence";\r\n' +
+    'import {\r\n' +
+    '  findRepositoryJurisdictionMatches,\r\n' +
+    '  hasDuplicateRepositoryIdentity,\r\n' +
+    '  jurisdictionToDraftPermitLocality,\r\n' +
+    '  normalizePermitJurisdictionName,\r\n' +
+    '  normalizeState,\r\n' +
+    '} from "./jurisdictionPermitBridge";\r\n' +
+    'import { assessJurisdictionTrust } from "./jurisdictionTrust";\r\n' +
+    'import { summarizeMatchedLocalityAuthority, officeResearchStatusLine } from "@/shared/permittingAddressLocality.js";\r\n' +
+    '\r\n' +
+    'const AUTHORITY_ROLE_LABELS = {\r\n' +
+    '  sign_permit: "Sign permit",\r\n' +
+    '  zoning: "Zoning",\r\n' +
+    '  building: "Building",\r\n' +
+    '  electrical: "Electrical (old combined role)",\r\n' +
+    '  electrical_permit: "Issues the electrical permit",\r\n' +
+    '  electrical_inspection: "Inspects the electrical work",\r\n' +
+    '  right_of_way: "Roads / sidewalks",\r\n' +
+    '  historic_review: "Historic review",\r\n' +
+    '  planning: "Planning",\r\n' +
+    '  transportation: "Transportation",\r\n' +
+    '  other: "Other",\r\n' +
+    '};\r\n' +
+    '\r\n' +
+    'function verifiedAuthoritySummary(locality) {\r\n' +
+    '  const review = summarizeMatchedLocalityAuthority(locality);\r\n' +
+    '  return {\r\n' +
+    '    ...review,\r\n' +
+    '    officeCount: review.verified_office_count,\r\n' +
+    '    labels: review.verified_roles.map(role => AUTHORITY_ROLE_LABELS[role] || role),\r\n' +
+    '    reviewLabels: review.roles_needing_review.map(role => AUTHORITY_ROLE_LABELS[role] || role),\r\n' +
+    '  };\r\n' +
+    '}\r\n' +
+    '\r\n' +
+    'const normalizeAddress=(raw)=>{let a=String(raw||"").replace(/\\s+/g," ").trim();a=a.replace(/\\b(unit|suite|ste|apt|apartment|#)\\s*[A-Za-z0-9-]+\\b/ig,"");a=a.replace(/,\\s*(USA|United States|US)\\.?$/i,"");a=a.replace(/\\b([0-9]{5})-[0-9]{4}\\b/g,"$1");a=a.replace(/[ \\t]+,/g,",").replace(/,(?=\\S)/g,", ").replace(/,\\s*,+/g,",").replace(/\\s+/g," ").trim().replace(/^,+|,+$/g,"");return a||String(raw||"").trim();};\r\n' +
+    'const RECENT_ADDR_KEY="permitting_recent_addresses";\r\n' +
+    'const loadRecentAddresses=()=>{try{return JSON.parse(localStorage.getItem(RECENT_ADDR_KEY)||"[]");}catch{return[];}};\r\n' +
+    'const rememberAddress=(addr)=>{const a=String(addr||"").trim();if(!a)return;try{const list=loadRecentAddresses().filter(x=>x!==a);list.unshift(a);localStorage.setItem(RECENT_ADDR_KEY,JSON.stringify(list.slice(0,5)));}catch{}};\r\n' +
+    '// Browser-side geocode → census_hint payload for the resolver. Shared by the\r\n' +
+    '// geocoding-issue resubmit and the total-failure last try.\r\n' +
+    'async function geocodeInBrowser(address){\r\n' +
+    '  const q=encodeURIComponent(normalizeAddress(address));\r\n' +
+    '  const r=await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=us&addressdetails=1&q=${q}`);\r\n' +
+    '  const hit=(await r.json())?.[0];\r\n' +
+    "  const st=hit?.address?.state||hit?.address?.state_district||'';\r\n" +
+    '  if(!hit?.lat||!hit?.lon||!/ohio|kentucky/i.test(st))return null;\r\n' +
+    "  return {lat:Number(hit.lat),lng:Number(hit.lon),matched_address:hit.display_name,address_parts:{state:st,city:hit.address?.city||hit.address?.town||hit.address?.village||'',zip:hit.address?.postcode||''}};\r\n" +
+    '}\r\n' +
+    '// When staff resolves a flagged address, mint a PermitResolutionRule so the\r\n' +
+    '// decision becomes reusable logic for every future lookup — reviews kill the\r\n' +
+    '// flag class instead of fixing one address. Best-effort: a failed write must\r\n' +
+    '// never break the apply the staff member just did. Default scope is this\r\n' +
+    '// parcel only (safe); the city checkbox broadens it to the postal-city pattern.\r\n' +
+    'const ruleNameNorm=(v)=>String(v||"").trim().toLowerCase().replace(/\\s+(city|village|town|county|township)$/,"").replace(/\\s+/g," ");\r\n' +
+    'function mintResolutionRule({address, resolution, pickedName, pickedType, forCity}){\r\n' +
+    "  if(!address||!pickedName||resolution?.status!=='needs_review')return;\r\n" +
+    "  const state=String(resolution?.state||'').toUpperCase();\r\n" +
+    '  if(!state)return;\r\n' +
+    '  const parts=String(address).split(",").map(s=>s.trim());\r\n' +
+    '  const enteredCity=parts.length>1?parts[1]:"";\r\n' +
+    '  const county=String(resolution?.target?.county||resolution?.candidates?.[0]?.county||"");\r\n' +
+    '  const data={\r\n' +
+    '    rule_type: forCity&&enteredCity ? "postal_name_map" : "address_override",\r\n' +
+    '    entered_name: forCity&&enteredCity ? ruleNameNorm(enteredCity) : "",\r\n' +
+    '    address_key: forCity&&enteredCity ? "" : ruleNameNorm(parts[0]),\r\n' +
+    '    state, county: ruleNameNorm(county),\r\n' +
+    '    jurisdiction_name: ruleNameNorm(pickedName),\r\n' +
+    '    jurisdiction_type: /township|twp/i.test(String(pickedType)) ? "township" : /county/i.test(String(pickedType)) ? "county" : /village/i.test(String(pickedType)) ? "village" : "municipality",\r\n' +
+    '    source: "staff_review",\r\n' +
+    '    evidence: `Staff resolved flagged address "${address}" -> ${pickedName}. ${String(resolution?.reason||\'\').slice(0,400)}`,\r\n' +
+    '    created_from_address: String(address).slice(0,300),\r\n' +
+    '    active: true,\r\n' +
+    '  };\r\n' +
+    '  staffEntities.PermitResolutionRule.create(data).catch((e)=>console.warn("PermitResolutionRule mint failed (apply still succeeded):", e?.message||e));\r\n' +
+    '}\r\n' +
+    'export default function LocalityPickerDialog(props) {\r\n' +
+    '  const {sessionToken,currentUser}=useAuth();\r\n' +
+    '  if(!sessionToken||!(currentUser?.id||currentUser?.email))return null;\r\n' +
+    '  const scope=JSON.stringify([currentUser.id || currentUser.email,currentUser.role,sessionToken]);\r\n' +
+    '  return <LocalityPickerSession key={scope} {...props} />;\r\n' +
+    '}\r\n' +
+    'function LocalityPickerSession({\r\n' +
+    '  isOpen,\r\n' +
+    '  onClose,\r\n' +
+    '  localities,\r\n' +
+    '  onApply,  // (localityId, { excludeElectrical, locality }) => void\r\n' +
+    '  onPendingApply, // (localityId, { excludeElectrical, locality }) => void — apply once offices verify\r\n' +
+    '  initialAddress = "",\r\n' +
+    '}) {\r\n' +
+    '  const { sessionToken,currentUser } = useAuth();\r\n' +
+    '\r\n' +
+    '  const searchVersion=useRef(0);\r\n' +
+    '  const serviceFails=useRef(0);\r\n' +
+    '  const pendingSearch=useRef(null),pendingDraft=useRef(null);\r\n' +
+    '  const openRef=useRef(isOpen);openRef.current=isOpen;\r\n' +
+    '  useEffect(()=>()=>{openRef.current=false;searchVersion.current++;},[]);\r\n' +
+    '  const [address, setAddressRaw] = useState("");\r\n' +
+    '  const [searching, setSearching] = useState(false);\r\n' +
+    '  const [recentAddresses, setRecentAddresses] = useState(() => loadRecentAddresses());\r\n' +
+    '  const [slowSearch, setSlowSearch] = useState(false);\r\n' +
+    '\r\n' +
+    '  const [firstRun, setFirstRun] = useState(() => { try { return localStorage.getItem("permitting_first_run_done") !== "1"; } catch { return true; } });\r\n' +
+    '  const [showOptions, setShowOptions] = useState(() => { try { return localStorage.getItem("permitting_show_options") === "1"; } catch { return false; } });\r\n' +
+    '  const [advanced, setAdvanced] = useState(() => { try { return localStorage.getItem("permitting_advanced_view") === "1"; } catch { return false; } });\r\n' +
+    '  const [result, setResult] = useState(null); // address location and reference research\r\n' +
+    '  const [error, setError] = useState("");\r\n' +
+    '  const [excludeElectrical, setExcludeElectrical] = useState(() => { try { return localStorage.getItem("permitting_exclude_electrical") === "1"; } catch { return false; } });\r\n' +
+    '  const [selectedLocalityId, setSelectedLocalityId] = useState("");\r\n' +
+    '  const [repositoryJurisdictions, setRepositoryJurisdictions] = useState([]);\r\n' +
+    '  const [repositoryLoading, setRepositoryLoading] = useState(false);\r\n' +
+    '  const [repositoryError, setRepositoryError] = useState("");\r\n' +
+    '  const [repositoryRetry, setRepositoryRetry] = useState(0);\r\n' +
+    '  const [draftCandidate, setDraftCandidate] = useState(null);\r\n' +
+    '  // When official boundary sources disagree, the resolver returns candidates\r\n' +
+    '  // instead of a target — the user picks one, which then behaves exactly like\r\n' +
+    '  // a detected target for office matching and admin drafts.\r\n' +
+    '  const [pickedCandidate, setPickedCandidate] = useState(null);\r\n' +
+    '  const [rememberForCity, setRememberForCity] = useState(false);\r\n' +
+    '  useEffect(() => { setPickedCandidate(null); }, [result]);\r\n' +
+    '  const [repositoryDraftId,setRepositoryDraftId]=useState("");\r\n' +
+    '  const [draftCreateError, setDraftCreateError] = useState("");\r\n' +
+    '  const [creatingDraft, setCreatingDraft] = useState(false);\r\n' +
+    '  const [multiMode, setMultiMode] = useState(false);\r\n' +
+    '  const [multiResults, setMultiResults] = useState([]);\r\n' +
+    '  const [autoSearchNonce, setAutoSearchNonce] = useState(0);\r\n' +
+    '  const [multiRunning, setMultiRunning] = useState(false);\r\n' +
+    '  const [gpsCoords, setGpsCoords] = useState(null);\r\n' +
+    '  // A new or edited address invalidates an earlier "Use my location" fix — the >500ft warning must never compare fresh coordinates against a stale pin.\r\n' +
+    '  const setAddress = (v) => { setAddressRaw(v); setGpsCoords(null); };\r\n' +
+    '  const [suggestions, setSuggestions] = useState([]);\r\n' +
+    '  const suggestionReq = useRef(0);\r\n' +
+    '  // Styled confirms replace window.confirm/alert — a pending ask renders an\r\n' +
+    "  // AlertDialog and resolves with the picked action's value ('cancel' on dismiss).\r\n" +
+    '  const [confirmUi, setConfirmUi] = useState(null);\r\n' +
+    '  const confirmResolve = useRef(null);\r\n' +
+    '  const askConfirm = (ui) => {\r\n' +
+    '    try { if (loc'... 83670 more characters
+  
+      at TestContext.<anonymous> (file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-permitting-locality-authority-selection.mjs:10:10)
+      at Test.runInAsyncScope (node:internal/test_runner/test:896:14)
+      at Test.run (node:internal/test_runner/test:1446:25)
+      at Test.start (node:internal/test_runner/test:1306:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:363:17) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: `import AddressSearchSummary from './AddressSearchSummary';\r\nimport {runPickerDraftAction,requireReviewedRepositoryProfile} from './pickerDraftAction.mjs';\r\nimport SavedAddressResearch from './SavedAddressResearch';\r\nimport AutomaticAddressScanResults from './AutomaticAddressScanResults';\r\nimport SelectorScanActions from './SelectorScanActions';\r\nimport ResearchProgressBar from './ResearchProgressBar';\r\nimport ElectricalAuthorityCoverage from './ElectricalAuthorityCoverage';\r\nimport { useState, useEffect, useRef } from "react";\r\nimport { base44 } from "@/api/base44Client";\r\nimport { staffEntities } from "@/components/staff/staffEntities";\r\n...`,
+    expected: /Only these roles are confirmed authority relationships/,
+    operator: 'match',
+    diff: 'simple'
+  }
+
+test at scripts\test-permitting-locality-authority-selection.mjs:14:1
+✖ unverified localities remain usable under existing workflow with a warning (0.5552ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /No staff-verified office authority/. Input:
+  
+  "import AddressSearchSummary from './AddressSearchSummary';\r\n" +
+    "import {runPickerDraftAction,requireReviewedRepositoryProfile} from './pickerDraftAction.mjs';\r\n" +
+    "import SavedAddressResearch from './SavedAddressResearch';\r\n" +
+    "import AutomaticAddressScanResults from './AutomaticAddressScanResults';\r\n" +
+    "import SelectorScanActions from './SelectorScanActions';\r\n" +
+    "import ResearchProgressBar from './ResearchProgressBar';\r\n" +
+    "import ElectricalAuthorityCoverage from './ElectricalAuthorityCoverage';\r\n" +
+    'import { useState, useEffect, useRef } from "react";\r\n' +
+    'import { base44 } from "@/api/base44Client";\r\n' +
+    'import { staffEntities } from "@/components/staff/staffEntities";\r\n' +
+    'import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";\r\n' +
+    'import {\r\n' +
+    '  AlertDialog,\r\n' +
+    '  AlertDialogAction,\r\n' +
+    '  AlertDialogCancel,\r\n' +
+    '  AlertDialogContent,\r\n' +
+    '  AlertDialogDescription,\r\n' +
+    '  AlertDialogFooter,\r\n' +
+    '  AlertDialogHeader,\r\n' +
+    '  AlertDialogTitle,\r\n' +
+    '} from "@/components/ui/alert-dialog";\r\n' +
+    'import { Button } from "@/components/ui/button";\r\n' +
+    'import { Input } from "@/components/ui/input";\r\n' +
+    'import { Label } from "@/components/ui/label";\r\n' +
+    'import { Search, Loader2, MapPin, AlertTriangle, CheckCircle2, Zap, ZapOff, X, Save , Mic} from "lucide-react";\r\n' +
+    'import GoogleMapView from "./GoogleMapView";\r\n' +
+    'import { useAuth } from "@/components/auth/EmailGate";\r\n' +
+    'import { loadAllEntityRows } from "@/lib/loadAllEntityRows";\r\n' +
+    'import { createPermitLocalityIfAbsent } from "./permitLocalityPersistence";\r\n' +
+    'import {\r\n' +
+    '  findRepositoryJurisdictionMatches,\r\n' +
+    '  hasDuplicateRepositoryIdentity,\r\n' +
+    '  jurisdictionToDraftPermitLocality,\r\n' +
+    '  normalizePermitJurisdictionName,\r\n' +
+    '  normalizeState,\r\n' +
+    '} from "./jurisdictionPermitBridge";\r\n' +
+    'import { assessJurisdictionTrust } from "./jurisdictionTrust";\r\n' +
+    'import { summarizeMatchedLocalityAuthority, officeResearchStatusLine } from "@/shared/permittingAddressLocality.js";\r\n' +
+    '\r\n' +
+    'const AUTHORITY_ROLE_LABELS = {\r\n' +
+    '  sign_permit: "Sign permit",\r\n' +
+    '  zoning: "Zoning",\r\n' +
+    '  building: "Building",\r\n' +
+    '  electrical: "Electrical (old combined role)",\r\n' +
+    '  electrical_permit: "Issues the electrical permit",\r\n' +
+    '  electrical_inspection: "Inspects the electrical work",\r\n' +
+    '  right_of_way: "Roads / sidewalks",\r\n' +
+    '  historic_review: "Historic review",\r\n' +
+    '  planning: "Planning",\r\n' +
+    '  transportation: "Transportation",\r\n' +
+    '  other: "Other",\r\n' +
+    '};\r\n' +
+    '\r\n' +
+    'function verifiedAuthoritySummary(locality) {\r\n' +
+    '  const review = summarizeMatchedLocalityAuthority(locality);\r\n' +
+    '  return {\r\n' +
+    '    ...review,\r\n' +
+    '    officeCount: review.verified_office_count,\r\n' +
+    '    labels: review.verified_roles.map(role => AUTHORITY_ROLE_LABELS[role] || role),\r\n' +
+    '    reviewLabels: review.roles_needing_review.map(role => AUTHORITY_ROLE_LABELS[role] || role),\r\n' +
+    '  };\r\n' +
+    '}\r\n' +
+    '\r\n' +
+    'const normalizeAddress=(raw)=>{let a=String(raw||"").replace(/\\s+/g," ").trim();a=a.replace(/\\b(unit|suite|ste|apt|apartment|#)\\s*[A-Za-z0-9-]+\\b/ig,"");a=a.replace(/,\\s*(USA|United States|US)\\.?$/i,"");a=a.replace(/\\b([0-9]{5})-[0-9]{4}\\b/g,"$1");a=a.replace(/[ \\t]+,/g,",").replace(/,(?=\\S)/g,", ").replace(/,\\s*,+/g,",").replace(/\\s+/g," ").trim().replace(/^,+|,+$/g,"");return a||String(raw||"").trim();};\r\n' +
+    'const RECENT_ADDR_KEY="permitting_recent_addresses";\r\n' +
+    'const loadRecentAddresses=()=>{try{return JSON.parse(localStorage.getItem(RECENT_ADDR_KEY)||"[]");}catch{return[];}};\r\n' +
+    'const rememberAddress=(addr)=>{const a=String(addr||"").trim();if(!a)return;try{const list=loadRecentAddresses().filter(x=>x!==a);list.unshift(a);localStorage.setItem(RECENT_ADDR_KEY,JSON.stringify(list.slice(0,5)));}catch{}};\r\n' +
+    '// Browser-side geocode → census_hint payload for the resolver. Shared by the\r\n' +
+    '// geocoding-issue resubmit and the total-failure last try.\r\n' +
+    'async function geocodeInBrowser(address){\r\n' +
+    '  const q=encodeURIComponent(normalizeAddress(address));\r\n' +
+    '  const r=await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=us&addressdetails=1&q=${q}`);\r\n' +
+    '  const hit=(await r.json())?.[0];\r\n' +
+    "  const st=hit?.address?.state||hit?.address?.state_district||'';\r\n" +
+    '  if(!hit?.lat||!hit?.lon||!/ohio|kentucky/i.test(st))return null;\r\n' +
+    "  return {lat:Number(hit.lat),lng:Number(hit.lon),matched_address:hit.display_name,address_parts:{state:st,city:hit.address?.city||hit.address?.town||hit.address?.village||'',zip:hit.address?.postcode||''}};\r\n" +
+    '}\r\n' +
+    '// When staff resolves a flagged address, mint a PermitResolutionRule so the\r\n' +
+    '// decision becomes reusable logic for every future lookup — reviews kill the\r\n' +
+    '// flag class instead of fixing one address. Best-effort: a failed write must\r\n' +
+    '// never break the apply the staff member just did. Default scope is this\r\n' +
+    '// parcel only (safe); the city checkbox broadens it to the postal-city pattern.\r\n' +
+    'const ruleNameNorm=(v)=>String(v||"").trim().toLowerCase().replace(/\\s+(city|village|town|county|township)$/,"").replace(/\\s+/g," ");\r\n' +
+    'function mintResolutionRule({address, resolution, pickedName, pickedType, forCity}){\r\n' +
+    "  if(!address||!pickedName||resolution?.status!=='needs_review')return;\r\n" +
+    "  const state=String(resolution?.state||'').toUpperCase();\r\n" +
+    '  if(!state)return;\r\n' +
+    '  const parts=String(address).split(",").map(s=>s.trim());\r\n' +
+    '  const enteredCity=parts.length>1?parts[1]:"";\r\n' +
+    '  const county=String(resolution?.target?.county||resolution?.candidates?.[0]?.county||"");\r\n' +
+    '  const data={\r\n' +
+    '    rule_type: forCity&&enteredCity ? "postal_name_map" : "address_override",\r\n' +
+    '    entered_name: forCity&&enteredCity ? ruleNameNorm(enteredCity) : "",\r\n' +
+    '    address_key: forCity&&enteredCity ? "" : ruleNameNorm(parts[0]),\r\n' +
+    '    state, county: ruleNameNorm(county),\r\n' +
+    '    jurisdiction_name: ruleNameNorm(pickedName),\r\n' +
+    '    jurisdiction_type: /township|twp/i.test(String(pickedType)) ? "township" : /county/i.test(String(pickedType)) ? "county" : /village/i.test(String(pickedType)) ? "village" : "municipality",\r\n' +
+    '    source: "staff_review",\r\n' +
+    '    evidence: `Staff resolved flagged address "${address}" -> ${pickedName}. ${String(resolution?.reason||\'\').slice(0,400)}`,\r\n' +
+    '    created_from_address: String(address).slice(0,300),\r\n' +
+    '    active: true,\r\n' +
+    '  };\r\n' +
+    '  staffEntities.PermitResolutionRule.create(data).catch((e)=>console.warn("PermitResolutionRule mint failed (apply still succeeded):", e?.message||e));\r\n' +
+    '}\r\n' +
+    'export default function LocalityPickerDialog(props) {\r\n' +
+    '  const {sessionToken,currentUser}=useAuth();\r\n' +
+    '  if(!sessionToken||!(currentUser?.id||currentUser?.email))return null;\r\n' +
+    '  const scope=JSON.stringify([currentUser.id || currentUser.email,currentUser.role,sessionToken]);\r\n' +
+    '  return <LocalityPickerSession key={scope} {...props} />;\r\n' +
+    '}\r\n' +
+    'function LocalityPickerSession({\r\n' +
+    '  isOpen,\r\n' +
+    '  onClose,\r\n' +
+    '  localities,\r\n' +
+    '  onApply,  // (localityId, { excludeElectrical, locality }) => void\r\n' +
+    '  onPendingApply, // (localityId, { excludeElectrical, locality }) => void — apply once offices verify\r\n' +
+    '  initialAddress = "",\r\n' +
+    '}) {\r\n' +
+    '  const { sessionToken,currentUser } = useAuth();\r\n' +
+    '\r\n' +
+    '  const searchVersion=useRef(0);\r\n' +
+    '  const serviceFails=useRef(0);\r\n' +
+    '  const pendingSearch=useRef(null),pendingDraft=useRef(null);\r\n' +
+    '  const openRef=useRef(isOpen);openRef.current=isOpen;\r\n' +
+    '  useEffect(()=>()=>{openRef.current=false;searchVersion.current++;},[]);\r\n' +
+    '  const [address, setAddressRaw] = useState("");\r\n' +
+    '  const [searching, setSearching] = useState(false);\r\n' +
+    '  const [recentAddresses, setRecentAddresses] = useState(() => loadRecentAddresses());\r\n' +
+    '  const [slowSearch, setSlowSearch] = useState(false);\r\n' +
+    '\r\n' +
+    '  const [firstRun, setFirstRun] = useState(() => { try { return localStorage.getItem("permitting_first_run_done") !== "1"; } catch { return true; } });\r\n' +
+    '  const [showOptions, setShowOptions] = useState(() => { try { return localStorage.getItem("permitting_show_options") === "1"; } catch { return false; } });\r\n' +
+    '  const [advanced, setAdvanced] = useState(() => { try { return localStorage.getItem("permitting_advanced_view") === "1"; } catch { return false; } });\r\n' +
+    '  const [result, setResult] = useState(null); // address location and reference research\r\n' +
+    '  const [error, setError] = useState("");\r\n' +
+    '  const [excludeElectrical, setExcludeElectrical] = useState(() => { try { return localStorage.getItem("permitting_exclude_electrical") === "1"; } catch { return false; } });\r\n' +
+    '  const [selectedLocalityId, setSelectedLocalityId] = useState("");\r\n' +
+    '  const [repositoryJurisdictions, setRepositoryJurisdictions] = useState([]);\r\n' +
+    '  const [repositoryLoading, setRepositoryLoading] = useState(false);\r\n' +
+    '  const [repositoryError, setRepositoryError] = useState("");\r\n' +
+    '  const [repositoryRetry, setRepositoryRetry] = useState(0);\r\n' +
+    '  const [draftCandidate, setDraftCandidate] = useState(null);\r\n' +
+    '  // When official boundary sources disagree, the resolver returns candidates\r\n' +
+    '  // instead of a target — the user picks one, which then behaves exactly like\r\n' +
+    '  // a detected target for office matching and admin drafts.\r\n' +
+    '  const [pickedCandidate, setPickedCandidate] = useState(null);\r\n' +
+    '  const [rememberForCity, setRememberForCity] = useState(false);\r\n' +
+    '  useEffect(() => { setPickedCandidate(null); }, [result]);\r\n' +
+    '  const [repositoryDraftId,setRepositoryDraftId]=useState("");\r\n' +
+    '  const [draftCreateError, setDraftCreateError] = useState("");\r\n' +
+    '  const [creatingDraft, setCreatingDraft] = useState(false);\r\n' +
+    '  const [multiMode, setMultiMode] = useState(false);\r\n' +
+    '  const [multiResults, setMultiResults] = useState([]);\r\n' +
+    '  const [autoSearchNonce, setAutoSearchNonce] = useState(0);\r\n' +
+    '  const [multiRunning, setMultiRunning] = useState(false);\r\n' +
+    '  const [gpsCoords, setGpsCoords] = useState(null);\r\n' +
+    '  // A new or edited address invalidates an earlier "Use my location" fix — the >500ft warning must never compare fresh coordinates against a stale pin.\r\n' +
+    '  const setAddress = (v) => { setAddressRaw(v); setGpsCoords(null); };\r\n' +
+    '  const [suggestions, setSuggestions] = useState([]);\r\n' +
+    '  const suggestionReq = useRef(0);\r\n' +
+    '  // Styled confirms replace window.confirm/alert — a pending ask renders an\r\n' +
+    "  // AlertDialog and resolves with the picked action's value ('cancel' on dismiss).\r\n" +
+    '  const [confirmUi, setConfirmUi] = useState(null);\r\n' +
+    '  const confirmResolve = useRef(null);\r\n' +
+    '  const askConfirm = (ui) => {\r\n' +
+    '    try { if (loc'... 83670 more characters
+  
+      at TestContext.<anonymous> (file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-permitting-locality-authority-selection.mjs:15:10)
+      at Test.runInAsyncScope (node:internal/test_runner/test:896:14)
+      at Test.run (node:internal/test_runner/test:1446:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:1018:18)
+      at Test.postRun (node:internal/test_runner/test:1588:19)
+      at Test.run (node:internal/test_runner/test:1511:12)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:363:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: `import AddressSearchSummary from './AddressSearchSummary';\r\nimport {runPickerDraftAction,requireReviewedRepositoryProfile} from './pickerDraftAction.mjs';\r\nimport SavedAddressResearch from './SavedAddressResearch';\r\nimport AutomaticAddressScanResults from './AutomaticAddressScanResults';\r\nimport SelectorScanActions from './SelectorScanActions';\r\nimport ResearchProgressBar from './ResearchProgressBar';\r\nimport ElectricalAuthorityCoverage from './ElectricalAuthorityCoverage';\r\nimport { useState, useEffect, useRef } from "react";\r\nimport { base44 } from "@/api/base44Client";\r\nimport { staffEntities } from "@/components/staff/staffEntities";\r\n...`,
+    expected: /No staff-verified office authority/,
+    operator: 'match',
+    diff: 'simple'
+  }
+
+test at scripts\test-permitting-locality-authority-selection.mjs:65:1
+✖ Work Order group recomputes live authority status from saved permit line locality IDs (1.1692ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /not complete legal coverage/. Input:
+  
+  'import { useState, useEffect, useRef } from "react";\r\n' +
+    'import { ChevronDown, ChevronRight, ExternalLink, Briefcase, User, Clipboard, MapPin, Clock, AlertTriangle, Trash2, Loader2, Check } from "lucide-react";\r\n' +
+    'import { staffEntities } from "@/components/staff/staffEntities";\r\n' +
+    'import { Button } from "@/components/ui/button";\r\n' +
+    'import {\r\n' +
+    '  AlertDialog,\r\n' +
+    '  AlertDialogAction,\r\n' +
+    '  AlertDialogCancel,\r\n' +
+    '  AlertDialogContent,\r\n' +
+    '  AlertDialogDescription,\r\n' +
+    '  AlertDialogFooter,\r\n' +
+    '  AlertDialogHeader,\r\n' +
+    '  AlertDialogTitle,\r\n' +
+    '} from "@/components/ui/alert-dialog";\r\n' +
+    'import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";\r\n' +
+    'import PermitSpreadsheetRow from "./PermitSpreadsheetRow";\r\n' +
+    'import PermitLineNotesSection from "./PermitLineNotesSection";\r\n' +
+    'import PermitJobDocuments from "./PermitJobDocuments";\r\n' +
+    'import InlineEditField from "./InlineEditField";\r\n' +
+    'import LocalityPickerDialog from "./LocalityPickerDialog";\r\n' +
+    'import PermitSetupWizard from "./PermitSetupWizard";\r\n' +
+    'import PermitStepWalkthrough from "./PermitStepWalkthrough";\r\n' +
+    'import { createGeneralTaskWithRecovery } from "@/components/workflow/generalTaskPersistence";\r\n' +
+    'import { useJobSiteAddress } from "./jobSiteAddress";\r\n' +
+    'import { getPermitGroupProgress, isPermitLineEffectivelyComplete, PERMIT_QUEUE_META } from "./permitQueue";\r\n' +
+    'import { summarizePermitGroupAuthorityCoverage, summarizePermitLineOfficeAuthority, legacyOfficeLinkOptions, officeResearchStatusLine } from "@/shared/permittingAddressLocality.js";\r\n' +
+    '\r\n' +
+    'const SECTION_ACTIONS = {\r\n' +
+    '  fee: "Review fee",\r\n' +
+    '  inspection: "Review inspection & wrap-up",\r\n' +
+    '  corrections: "Review corrections",\r\n' +
+    '  handoff: "Review closeout",\r\n' +
+    '};\r\n' +
+    '\r\n' +
+    '// One-tap next-step actions on the card itself — the exact patches the step\r\n' +
+    '// dialog saves, so the queue advances without opening the job or a permit row.\r\n' +
+    'const INLINE_STEP_ACTIONS = {\r\n' +
+    '  checkbox: { label: "Mark done", patch: (dateKey) => ({ checked: true, checked_date: dateKey }) },\r\n' +
+    '  submitted_date: { label: "Record submission", patch: (dateKey) => ({ value: dateKey }) },\r\n' +
+    '  permit_received_date: { label: "Record received date", patch: (dateKey) => ({ value: dateKey }) },\r\n' +
+    '  followup_date: { label: "Set follow-up date", patch: (dateKey) => ({ value: dateKey }) },\r\n' +
+    '};\r\n' +
+    '\r\n' +
+    'const LIFECYCLE_PROGRESS_TONES = {\r\n' +
+    '  neutral: "border-slate-200 bg-white text-slate-600",\r\n' +
+    '  info: "border-blue-200 bg-blue-50 text-blue-700",\r\n' +
+    '  warning: "border-amber-200 bg-amber-50 text-amber-800",\r\n' +
+    '  danger: "border-red-200 bg-red-50 text-red-800",\r\n' +
+    '  success: "border-emerald-200 bg-emerald-50 text-emerald-700",\r\n' +
+    '};\r\n' +
+    '\r\n' +
+    'export default function PermitClientGroup({\r\n' +
+    '  group,\r\n' +
+    '  onOpenStep,\r\n' +
+    '  onStepSave,\r\n' +
+    '  onUpdateField,\r\n' +
+    '  onUpdateNotes,\r\n' +
+    '  onUpdateLocality,\r\n' +
+    '  onSelectLocalityForWorkOrder,\r\n' +
+    '  onQueueLocalityApply,\r\n' +
+    '  onRemoveLocality,\r\n' +
+    '  onRefreshLines,\r\n' +
+    '  onLinkLegacyOffice,\r\n' +
+    '  onOpenWorkOrder,\r\n' +
+    '  onShowLocalityInfo,\r\n' +
+    '  onShowJurisdictionInfo,\r\n' +
+    '  onDeleteLine,\r\n' +
+    '  onUpdateWorkOrderField,\r\n' +
+    '  onWorkNotesChanged,\r\n' +
+    '  onFixPermittingStage,\r\n' +
+    '  currentUser,\r\n' +
+    '  isRegistered,\r\n' +
+    '  localities,\r\n' +
+    '  users,\r\n' +
+    '  taskDescriptions,\r\n' +
+    '  today,\r\n' +
+    '  sharedOfficeCount = 0,\r\n' +
+    '  onSearchLocality,\r\n' +
+    '  queueState,\r\n' +
+    '  initialLineId,\r\n' +
+    '  expanded: controlledExpanded,\r\n' +
+    '  onExpandedChange\r\n' +
+    '}) {\r\n' +
+    '  const expandKey = `permitting_expanded_${group?.work_order_id || "unknown"}`;\r\n' +
+    '  const [internalExpanded, setInternalExpanded] = useState(() => {\r\n' +
+    '    try { const saved = localStorage.getItem(expandKey); return saved == null ? true : saved === "1"; } catch { return true; }\r\n' +
+    '  });\r\n' +
+    '  const [showLocalityPicker, setShowLocalityPicker] = useState(false);\r\n' +
+    '  const [showSetupWizard, setShowSetupWizard] = useState(false);\r\n' +
+    '  const [wizardStep, setWizardStep] = useState(3);\r\n' +
+    '  const [openLines, setOpenLines] = useState(() => new Set(initialLineId ? [initialLineId] : []));\r\n' +
+    '  const [focusLine, setFocusLine] = useState("");\r\n' +
+    '  const groupRef = useRef(null);\r\n' +
+    '  useEffect(() => {\r\n' +
+    '    if (initialLineId) setOpenLines(previous => new Set([...previous, initialLineId]));\r\n' +
+    '  }, [initialLineId]);\r\n' +
+    '  useEffect(() => {\r\n' +
+    '    if (!focusLine) return;\r\n' +
+    '    const row = groupRef.current?.querySelector(`[data-permit-line="${CSS.escape(String(focusLine.id))}"]`);\r\n' +
+    '    const target = focusLine.section && row?.querySelector(`[data-permit-section="${CSS.escape(focusLine.section)}"]`);\r\n' +
+    '    if (target) {\r\n' +
+    '      // Open the targeted section and its enclosing disclosure without invoking any field actions.\r\n' +
+    '      for (let parent = target.parentElement; parent && parent !== row; parent = parent.parentElement) {\r\n' +
+    '        if (parent.tagName === "DETAILS") parent.open = true;\r\n' +
+    '      }\r\n' +
+    '      target.focus({ preventScroll: true });\r\n' +
+    '      target.scrollIntoView({ block: "center" });\r\n' +
+    '    } else {\r\n' +
+    '      row?.querySelector("button[aria-expanded]")?.focus();\r\n' +
+    '    }\r\n' +
+    '    setFocusLine("");\r\n' +
+    '  }, [focusLine]);\r\n' +
+    '  const toggleLine = id => setOpenLines(previous => {\r\n' +
+    '    const next = new Set(previous);\r\n' +
+    '    if (next.has(id)) next.delete(id); else next.add(id);\r\n' +
+    '    return next;\r\n' +
+    '  });\r\n' +
+    '  const setAllLinesExpanded = open => setOpenLines(new Set(open ? group.lines.map(li => li.id) : []));\r\n' +
+    '  const [stageFixOpen, setStageFixOpen] = useState(false);\r\n' +
+    '  const [stageFixSaving, setStageFixSaving] = useState(false);\r\n' +
+    '  const [showAllReadinessIssues, setShowAllReadinessIssues] = useState(false);\r\n' +
+    '  const [removeTarget, setRemoveTarget] = useState(null);\r\n' +
+    '  // "Mark all submitted" asks with a styled dialog — never window.confirm.\r\n' +
+    '  const [markSentAsk, setMarkSentAsk] = useState(null);\r\n' +
+    '  const expanded = controlledExpanded ?? internalExpanded;\r\n' +
+    '  const setExpanded = (nextExpanded) => {\r\n' +
+    '    if (onExpandedChange) onExpandedChange(nextExpanded);\r\n' +
+    '    else { setInternalExpanded(nextExpanded); try { localStorage.setItem(expandKey, nextExpanded ? "1" : "0"); } catch {} }\r\n' +
+    '  };\r\n' +
+    '  const wo = group.work_order;\r\n' +
+    '  // The picker reads its address once on open, so mount it after the job site resolves.\r\n' +
+    '  const pickerSite = useJobSiteAddress(wo, showLocalityPicker);\r\n' +
+    '  const hasLines = group.lines.length > 0;\r\n' +
+    "  // The job's applied office — only defined when every line shares one\r\n" +
+    '  // locality, which is what "remove the office from this job" means.\r\n' +
+    "  const lineLocalityIds = [...new Set(group.lines.map(li => String(li.locality_id || '')).filter(Boolean))];\r\n" +
+    '  const appliedLocality = lineLocalityIds.length === 1 ? (localities || []).find(l => l.id === lineLocalityIds[0]) : null;\r\n' +
+    '  const removeLocalityTargets = lineLocalityIds.map(id => {\r\n' +
+    '    const lines = group.lines.filter(line => String(line.locality_id || "") === id);\r\n' +
+    '    const locality = (localities || []).find(item => String(item.id) === id);\r\n' +
+    '    return {\r\n' +
+    '      id,\r\n' +
+    '      name: locality?.name || lines.find(line => line.locality_name)?.locality_name || "this jurisdiction",\r\n' +
+    '      count: lines.length,\r\n' +
+    '    };\r\n' +
+    '  });\r\n' +
+    "  const pendingLocalityName = String(wo?.pending_permit_locality_name || '').trim();\r\n" +
+    "  const pendingLocalityId = String(wo?.pending_permit_locality_id || '').trim();\r\n" +
+    '  const awaitingOffice = !hasLines && Boolean(pendingLocalityId || pendingLocalityName);\r\n' +
+    '  const startSetup = () => { setWizardStep(0); setShowSetupWizard(true); };\r\n' +
+    '  // Live pending-apply status — a static chip says nothing, so poll the\r\n' +
+    '  // locality: show verification progress, and the moment the worker consumes\r\n' +
+    "  // this job's pending_applies entry reload the page data so the finished\r\n" +
+    '  // lines appear without a manual refresh.\r\n' +
+    "  const [pendStatus, setPendStatus] = useState('');\r\n" +
+    '  const pendFiredRef = useRef(false);\r\n' +
+    '  useEffect(() => { pendFiredRef.current = false; }, [pendingLocalityId]);\r\n' +
+    '  useEffect(() => {\r\n' +
+    "    if (!pendingLocalityId || !group?.work_order_id || !isRegistered) { setPendStatus(''); return; }\r\n" +
+    '    let dead = false;\r\n' +
+    '    const tick = async () => {\r\n' +
+    "      // Hidden tabs don't need the office-watch status line — skip the reads.\r\n" +
+    '      if (document.hidden) return;\r\n' +
+    '      const loc = await staffEntities.PermitLocality.get(pendingLocalityId).catch(() => null);\r\n' +
+    '      if (dead || !loc?.id) return;\r\n' +
+    '      const stillQueued = (Array.isArray(loc.pending_applies) ? loc.pending_applies : [])\r\n' +
+    "        .some(p => String(p?.work_order_id || '') === String(group.work_order_id));\r\n" +
+    '      if (!stillQueued) {\r\n' +
+    '        if (!pendFiredRef.current) { pendFiredRef.current = true; onRefreshLines?.(); }\r\n' +
+    '        return;\r\n' +
+    '      }\r\n' +
+    '      const prof = loc.jurisdiction_profile_id\r\n' +
+    '        ? await staffEntities.JurisdictionProfile.get(loc.jurisdiction_profile_id).catch(() => null)\r\n' +
+    '        : null;\r\n' +
+    '      if (dead) return;\r\n' +
+    '      setPendStatus(officeResearchStatusLine(loc, prof));\r\n' +
+    '    };\r\n' +
+    '    tick();\r\n' +
+    '    const iv = setInterval(tick, 12000);\r\n' +
+    '    return () => { dead = true; clearInterval(iv); };\r\n' +
+    '  }, [pendingLocalityId, group?.work_order_id, isRegistered]);\r\n' +
+    '  const readiness = group.readiness || { blockers: [], reviews: [], issueCount: 0, hasBlockers: false, hasIssues: false };\r\n' +
+    '  const progress = getPermitGroupProgress(group, today);\r\n' +
+    '  // When the queue points at a specific step, that step is recordable right\r\n' +
+    '  // here on the card — no expanding the job, no permit row, no menu.\r\n' +
+    '  const nextStepLine = queueState?.nextStepId\r\n' +
+    '    ? group.lines.find(line => line.id === queueState.nextLineId) || null\r\n' +
+    '    : null;\r\n' +
+    '  const nextStep = nextStepLine\r\n' +
+    '    ? (nextStepLine.steps || []).find(step => step.id === queueState.nextStepId) || null\r\n' +
+    '    : null;\r\n' +
+    '  const inlineStepAction = nextStep ? INLINE_STEP_ACTIONS[nextStep.type] : null;\r\n' +
+    '  // Permit ownership is per line — show it so "who owns this" is never guessed.\r\n' +
+    '  const ownerLabels = [...new Set((group.lines || []).map(line => String(line.assigned_to || "").trim()).filter(Boolean))];\r\n' +
+    '  const permitOwnerLabel = ownerLabels.length === 0 ? "" : ownerLabels.length === 1 ? ownerLabels[0] : `${ownerLabels.length} people`;\r\n' +
+    '  const [inlineStep, setInlineStep] = useState({ busy: false, error: "" });\r\n' +
+    '  // Held at open time so the walkthrough keeps its step even after the queue advan'... 36351 more characters
+  
+      at TestContext.<anonymous> (file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-permitting-locality-authority-selection.mjs:71:10)
+      at Test.runInAsyncScope (node:internal/test_runner/test:896:14)
+      at Test.run (node:internal/test_runner/test:1446:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:1018:18)
+      at Test.postRun (node:internal/test_runner/test:1588:19)
+      at Test.run (node:internal/test_runner/test:1511:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1018:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'import { useState, useEffect, useRef } from "react";\r\nimport { ChevronDown, ChevronRight, ExternalLink, Briefcase, User, Clipboard, MapPin, Clock, AlertTriangle, Trash2, Loader2, Check } from "lucide-react";\r\nimport { staffEntities } from "@/components/staff/staffEntities";\r\nimport { Button } from "@/components/ui/button";\r\nimport {\r\n  AlertDialog,\r\n  AlertDialogAction,\r\n  AlertDialogCancel,\r\n  AlertDialogContent,\r\n  AlertDialogDescription,\r\n...',
+    expected: /not complete legal coverage/,
+    operator: 'match',
+    diff: 'simple'
+  }
+
+test at scripts\test-permitting-locality-authority-selection.mjs:156:1
+✖ manual locality selection uses the same partial authority coverage language as address resolution (0.5106ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /Partial office-authority review/. Input:
+  
+  "import AddressSearchSummary from './AddressSearchSummary';\r\n" +
+    "import {runPickerDraftAction,requireReviewedRepositoryProfile} from './pickerDraftAction.mjs';\r\n" +
+    "import SavedAddressResearch from './SavedAddressResearch';\r\n" +
+    "import AutomaticAddressScanResults from './AutomaticAddressScanResults';\r\n" +
+    "import SelectorScanActions from './SelectorScanActions';\r\n" +
+    "import ResearchProgressBar from './ResearchProgressBar';\r\n" +
+    "import ElectricalAuthorityCoverage from './ElectricalAuthorityCoverage';\r\n" +
+    'import { useState, useEffect, useRef } from "react";\r\n' +
+    'import { base44 } from "@/api/base44Client";\r\n' +
+    'import { staffEntities } from "@/components/staff/staffEntities";\r\n' +
+    'import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";\r\n' +
+    'import {\r\n' +
+    '  AlertDialog,\r\n' +
+    '  AlertDialogAction,\r\n' +
+    '  AlertDialogCancel,\r\n' +
+    '  AlertDialogContent,\r\n' +
+    '  AlertDialogDescription,\r\n' +
+    '  AlertDialogFooter,\r\n' +
+    '  AlertDialogHeader,\r\n' +
+    '  AlertDialogTitle,\r\n' +
+    '} from "@/components/ui/alert-dialog";\r\n' +
+    'import { Button } from "@/components/ui/button";\r\n' +
+    'import { Input } from "@/components/ui/input";\r\n' +
+    'import { Label } from "@/components/ui/label";\r\n' +
+    'import { Search, Loader2, MapPin, AlertTriangle, CheckCircle2, Zap, ZapOff, X, Save , Mic} from "lucide-react";\r\n' +
+    'import GoogleMapView from "./GoogleMapView";\r\n' +
+    'import { useAuth } from "@/components/auth/EmailGate";\r\n' +
+    'import { loadAllEntityRows } from "@/lib/loadAllEntityRows";\r\n' +
+    'import { createPermitLocalityIfAbsent } from "./permitLocalityPersistence";\r\n' +
+    'import {\r\n' +
+    '  findRepositoryJurisdictionMatches,\r\n' +
+    '  hasDuplicateRepositoryIdentity,\r\n' +
+    '  jurisdictionToDraftPermitLocality,\r\n' +
+    '  normalizePermitJurisdictionName,\r\n' +
+    '  normalizeState,\r\n' +
+    '} from "./jurisdictionPermitBridge";\r\n' +
+    'import { assessJurisdictionTrust } from "./jurisdictionTrust";\r\n' +
+    'import { summarizeMatchedLocalityAuthority, officeResearchStatusLine } from "@/shared/permittingAddressLocality.js";\r\n' +
+    '\r\n' +
+    'const AUTHORITY_ROLE_LABELS = {\r\n' +
+    '  sign_permit: "Sign permit",\r\n' +
+    '  zoning: "Zoning",\r\n' +
+    '  building: "Building",\r\n' +
+    '  electrical: "Electrical (old combined role)",\r\n' +
+    '  electrical_permit: "Issues the electrical permit",\r\n' +
+    '  electrical_inspection: "Inspects the electrical work",\r\n' +
+    '  right_of_way: "Roads / sidewalks",\r\n' +
+    '  historic_review: "Historic review",\r\n' +
+    '  planning: "Planning",\r\n' +
+    '  transportation: "Transportation",\r\n' +
+    '  other: "Other",\r\n' +
+    '};\r\n' +
+    '\r\n' +
+    'function verifiedAuthoritySummary(locality) {\r\n' +
+    '  const review = summarizeMatchedLocalityAuthority(locality);\r\n' +
+    '  return {\r\n' +
+    '    ...review,\r\n' +
+    '    officeCount: review.verified_office_count,\r\n' +
+    '    labels: review.verified_roles.map(role => AUTHORITY_ROLE_LABELS[role] || role),\r\n' +
+    '    reviewLabels: review.roles_needing_review.map(role => AUTHORITY_ROLE_LABELS[role] || role),\r\n' +
+    '  };\r\n' +
+    '}\r\n' +
+    '\r\n' +
+    'const normalizeAddress=(raw)=>{let a=String(raw||"").replace(/\\s+/g," ").trim();a=a.replace(/\\b(unit|suite|ste|apt|apartment|#)\\s*[A-Za-z0-9-]+\\b/ig,"");a=a.replace(/,\\s*(USA|United States|US)\\.?$/i,"");a=a.replace(/\\b([0-9]{5})-[0-9]{4}\\b/g,"$1");a=a.replace(/[ \\t]+,/g,",").replace(/,(?=\\S)/g,", ").replace(/,\\s*,+/g,",").replace(/\\s+/g," ").trim().replace(/^,+|,+$/g,"");return a||String(raw||"").trim();};\r\n' +
+    'const RECENT_ADDR_KEY="permitting_recent_addresses";\r\n' +
+    'const loadRecentAddresses=()=>{try{return JSON.parse(localStorage.getItem(RECENT_ADDR_KEY)||"[]");}catch{return[];}};\r\n' +
+    'const rememberAddress=(addr)=>{const a=String(addr||"").trim();if(!a)return;try{const list=loadRecentAddresses().filter(x=>x!==a);list.unshift(a);localStorage.setItem(RECENT_ADDR_KEY,JSON.stringify(list.slice(0,5)));}catch{}};\r\n' +
+    '// Browser-side geocode → census_hint payload for the resolver. Shared by the\r\n' +
+    '// geocoding-issue resubmit and the total-failure last try.\r\n' +
+    'async function geocodeInBrowser(address){\r\n' +
+    '  const q=encodeURIComponent(normalizeAddress(address));\r\n' +
+    '  const r=await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=us&addressdetails=1&q=${q}`);\r\n' +
+    '  const hit=(await r.json())?.[0];\r\n' +
+    "  const st=hit?.address?.state||hit?.address?.state_district||'';\r\n" +
+    '  if(!hit?.lat||!hit?.lon||!/ohio|kentucky/i.test(st))return null;\r\n' +
+    "  return {lat:Number(hit.lat),lng:Number(hit.lon),matched_address:hit.display_name,address_parts:{state:st,city:hit.address?.city||hit.address?.town||hit.address?.village||'',zip:hit.address?.postcode||''}};\r\n" +
+    '}\r\n' +
+    '// When staff resolves a flagged address, mint a PermitResolutionRule so the\r\n' +
+    '// decision becomes reusable logic for every future lookup — reviews kill the\r\n' +
+    '// flag class instead of fixing one address. Best-effort: a failed write must\r\n' +
+    '// never break the apply the staff member just did. Default scope is this\r\n' +
+    '// parcel only (safe); the city checkbox broadens it to the postal-city pattern.\r\n' +
+    'const ruleNameNorm=(v)=>String(v||"").trim().toLowerCase().replace(/\\s+(city|village|town|county|township)$/,"").replace(/\\s+/g," ");\r\n' +
+    'function mintResolutionRule({address, resolution, pickedName, pickedType, forCity}){\r\n' +
+    "  if(!address||!pickedName||resolution?.status!=='needs_review')return;\r\n" +
+    "  const state=String(resolution?.state||'').toUpperCase();\r\n" +
+    '  if(!state)return;\r\n' +
+    '  const parts=String(address).split(",").map(s=>s.trim());\r\n' +
+    '  const enteredCity=parts.length>1?parts[1]:"";\r\n' +
+    '  const county=String(resolution?.target?.county||resolution?.candidates?.[0]?.county||"");\r\n' +
+    '  const data={\r\n' +
+    '    rule_type: forCity&&enteredCity ? "postal_name_map" : "address_override",\r\n' +
+    '    entered_name: forCity&&enteredCity ? ruleNameNorm(enteredCity) : "",\r\n' +
+    '    address_key: forCity&&enteredCity ? "" : ruleNameNorm(parts[0]),\r\n' +
+    '    state, county: ruleNameNorm(county),\r\n' +
+    '    jurisdiction_name: ruleNameNorm(pickedName),\r\n' +
+    '    jurisdiction_type: /township|twp/i.test(String(pickedType)) ? "township" : /county/i.test(String(pickedType)) ? "county" : /village/i.test(String(pickedType)) ? "village" : "municipality",\r\n' +
+    '    source: "staff_review",\r\n' +
+    '    evidence: `Staff resolved flagged address "${address}" -> ${pickedName}. ${String(resolution?.reason||\'\').slice(0,400)}`,\r\n' +
+    '    created_from_address: String(address).slice(0,300),\r\n' +
+    '    active: true,\r\n' +
+    '  };\r\n' +
+    '  staffEntities.PermitResolutionRule.create(data).catch((e)=>console.warn("PermitResolutionRule mint failed (apply still succeeded):", e?.message||e));\r\n' +
+    '}\r\n' +
+    'export default function LocalityPickerDialog(props) {\r\n' +
+    '  const {sessionToken,currentUser}=useAuth();\r\n' +
+    '  if(!sessionToken||!(currentUser?.id||currentUser?.email))return null;\r\n' +
+    '  const scope=JSON.stringify([currentUser.id || currentUser.email,currentUser.role,sessionToken]);\r\n' +
+    '  return <LocalityPickerSession key={scope} {...props} />;\r\n' +
+    '}\r\n' +
+    'function LocalityPickerSession({\r\n' +
+    '  isOpen,\r\n' +
+    '  onClose,\r\n' +
+    '  localities,\r\n' +
+    '  onApply,  // (localityId, { excludeElectrical, locality }) => void\r\n' +
+    '  onPendingApply, // (localityId, { excludeElectrical, locality }) => void — apply once offices verify\r\n' +
+    '  initialAddress = "",\r\n' +
+    '}) {\r\n' +
+    '  const { sessionToken,currentUser } = useAuth();\r\n' +
+    '\r\n' +
+    '  const searchVersion=useRef(0);\r\n' +
+    '  const serviceFails=useRef(0);\r\n' +
+    '  const pendingSearch=useRef(null),pendingDraft=useRef(null);\r\n' +
+    '  const openRef=useRef(isOpen);openRef.current=isOpen;\r\n' +
+    '  useEffect(()=>()=>{openRef.current=false;searchVersion.current++;},[]);\r\n' +
+    '  const [address, setAddressRaw] = useState("");\r\n' +
+    '  const [searching, setSearching] = useState(false);\r\n' +
+    '  const [recentAddresses, setRecentAddresses] = useState(() => loadRecentAddresses());\r\n' +
+    '  const [slowSearch, setSlowSearch] = useState(false);\r\n' +
+    '\r\n' +
+    '  const [firstRun, setFirstRun] = useState(() => { try { return localStorage.getItem("permitting_first_run_done") !== "1"; } catch { return true; } });\r\n' +
+    '  const [showOptions, setShowOptions] = useState(() => { try { return localStorage.getItem("permitting_show_options") === "1"; } catch { return false; } });\r\n' +
+    '  const [advanced, setAdvanced] = useState(() => { try { return localStorage.getItem("permitting_advanced_view") === "1"; } catch { return false; } });\r\n' +
+    '  const [result, setResult] = useState(null); // address location and reference research\r\n' +
+    '  const [error, setError] = useState("");\r\n' +
+    '  const [excludeElectrical, setExcludeElectrical] = useState(() => { try { return localStorage.getItem("permitting_exclude_electrical") === "1"; } catch { return false; } });\r\n' +
+    '  const [selectedLocalityId, setSelectedLocalityId] = useState("");\r\n' +
+    '  const [repositoryJurisdictions, setRepositoryJurisdictions] = useState([]);\r\n' +
+    '  const [repositoryLoading, setRepositoryLoading] = useState(false);\r\n' +
+    '  const [repositoryError, setRepositoryError] = useState("");\r\n' +
+    '  const [repositoryRetry, setRepositoryRetry] = useState(0);\r\n' +
+    '  const [draftCandidate, setDraftCandidate] = useState(null);\r\n' +
+    '  // When official boundary sources disagree, the resolver returns candidates\r\n' +
+    '  // instead of a target — the user picks one, which then behaves exactly like\r\n' +
+    '  // a detected target for office matching and admin drafts.\r\n' +
+    '  const [pickedCandidate, setPickedCandidate] = useState(null);\r\n' +
+    '  const [rememberForCity, setRememberForCity] = useState(false);\r\n' +
+    '  useEffect(() => { setPickedCandidate(null); }, [result]);\r\n' +
+    '  const [repositoryDraftId,setRepositoryDraftId]=useState("");\r\n' +
+    '  const [draftCreateError, setDraftCreateError] = useState("");\r\n' +
+    '  const [creatingDraft, setCreatingDraft] = useState(false);\r\n' +
+    '  const [multiMode, setMultiMode] = useState(false);\r\n' +
+    '  const [multiResults, setMultiResults] = useState([]);\r\n' +
+    '  const [autoSearchNonce, setAutoSearchNonce] = useState(0);\r\n' +
+    '  const [multiRunning, setMultiRunning] = useState(false);\r\n' +
+    '  const [gpsCoords, setGpsCoords] = useState(null);\r\n' +
+    '  // A new or edited address invalidates an earlier "Use my location" fix — the >500ft warning must never compare fresh coordinates against a stale pin.\r\n' +
+    '  const setAddress = (v) => { setAddressRaw(v); setGpsCoords(null); };\r\n' +
+    '  const [suggestions, setSuggestions] = useState([]);\r\n' +
+    '  const suggestionReq = useRef(0);\r\n' +
+    '  // Styled confirms replace window.confirm/alert — a pending ask renders an\r\n' +
+    "  // AlertDialog and resolves with the picked action's value ('cancel' on dismiss).\r\n" +
+    '  const [confirmUi, setConfirmUi] = useState(null);\r\n' +
+    '  const confirmResolve = useRef(null);\r\n' +
+    '  const askConfirm = (ui) => {\r\n' +
+    '    try { if (loc'... 83670 more characters
+  
+      at TestContext.<anonymous> (file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-permitting-locality-authority-selection.mjs:160:10)
+      at Test.runInAsyncScope (node:internal/test_runner/test:896:14)
+      at Test.run (node:internal/test_runner/test:1446:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:1018:18)
+      at Test.postRun (node:internal/test_runner/test:1588:19)
+      at Test.run (node:internal/test_runner/test:1511:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1018:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: `import AddressSearchSummary from './AddressSearchSummary';\r\nimport {runPickerDraftAction,requireReviewedRepositoryProfile} from './pickerDraftAction.mjs';\r\nimport SavedAddressResearch from './SavedAddressResearch';\r\nimport AutomaticAddressScanResults from './AutomaticAddressScanResults';\r\nimport SelectorScanActions from './SelectorScanActions';\r\nimport ResearchProgressBar from './ResearchProgressBar';\r\nimport ElectricalAuthorityCoverage from './ElectricalAuthorityCoverage';\r\nimport { useState, useEffect, useRef } from "react";\r\nimport { base44 } from "@/api/base44Client";\r\nimport { staffEntities } from "@/components/staff/staffEntities";\r\n...`,
+    expected: /Partial office-authority review/,
+    operator: 'match',
+    diff: 'simple'
+  }
+
+test at scripts\test-permitting-locality-authority-selection.mjs:164:1
+✖ address result visually separates geographic confidence from staff-verified authority (0.4471ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /Permitting authority:/. Input:
+  
+  "import AddressSearchSummary from './AddressSearchSummary';\r\n" +
+    "import {runPickerDraftAction,requireReviewedRepositoryProfile} from './pickerDraftAction.mjs';\r\n" +
+    "import SavedAddressResearch from './SavedAddressResearch';\r\n" +
+    "import AutomaticAddressScanResults from './AutomaticAddressScanResults';\r\n" +
+    "import SelectorScanActions from './SelectorScanActions';\r\n" +
+    "import ResearchProgressBar from './ResearchProgressBar';\r\n" +
+    "import ElectricalAuthorityCoverage from './ElectricalAuthorityCoverage';\r\n" +
+    'import { useState, useEffect, useRef } from "react";\r\n' +
+    'import { base44 } from "@/api/base44Client";\r\n' +
+    'import { staffEntities } from "@/components/staff/staffEntities";\r\n' +
+    'import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";\r\n' +
+    'import {\r\n' +
+    '  AlertDialog,\r\n' +
+    '  AlertDialogAction,\r\n' +
+    '  AlertDialogCancel,\r\n' +
+    '  AlertDialogContent,\r\n' +
+    '  AlertDialogDescription,\r\n' +
+    '  AlertDialogFooter,\r\n' +
+    '  AlertDialogHeader,\r\n' +
+    '  AlertDialogTitle,\r\n' +
+    '} from "@/components/ui/alert-dialog";\r\n' +
+    'import { Button } from "@/components/ui/button";\r\n' +
+    'import { Input } from "@/components/ui/input";\r\n' +
+    'import { Label } from "@/components/ui/label";\r\n' +
+    'import { Search, Loader2, MapPin, AlertTriangle, CheckCircle2, Zap, ZapOff, X, Save , Mic} from "lucide-react";\r\n' +
+    'import GoogleMapView from "./GoogleMapView";\r\n' +
+    'import { useAuth } from "@/components/auth/EmailGate";\r\n' +
+    'import { loadAllEntityRows } from "@/lib/loadAllEntityRows";\r\n' +
+    'import { createPermitLocalityIfAbsent } from "./permitLocalityPersistence";\r\n' +
+    'import {\r\n' +
+    '  findRepositoryJurisdictionMatches,\r\n' +
+    '  hasDuplicateRepositoryIdentity,\r\n' +
+    '  jurisdictionToDraftPermitLocality,\r\n' +
+    '  normalizePermitJurisdictionName,\r\n' +
+    '  normalizeState,\r\n' +
+    '} from "./jurisdictionPermitBridge";\r\n' +
+    'import { assessJurisdictionTrust } from "./jurisdictionTrust";\r\n' +
+    'import { summarizeMatchedLocalityAuthority, officeResearchStatusLine } from "@/shared/permittingAddressLocality.js";\r\n' +
+    '\r\n' +
+    'const AUTHORITY_ROLE_LABELS = {\r\n' +
+    '  sign_permit: "Sign permit",\r\n' +
+    '  zoning: "Zoning",\r\n' +
+    '  building: "Building",\r\n' +
+    '  electrical: "Electrical (old combined role)",\r\n' +
+    '  electrical_permit: "Issues the electrical permit",\r\n' +
+    '  electrical_inspection: "Inspects the electrical work",\r\n' +
+    '  right_of_way: "Roads / sidewalks",\r\n' +
+    '  historic_review: "Historic review",\r\n' +
+    '  planning: "Planning",\r\n' +
+    '  transportation: "Transportation",\r\n' +
+    '  other: "Other",\r\n' +
+    '};\r\n' +
+    '\r\n' +
+    'function verifiedAuthoritySummary(locality) {\r\n' +
+    '  const review = summarizeMatchedLocalityAuthority(locality);\r\n' +
+    '  return {\r\n' +
+    '    ...review,\r\n' +
+    '    officeCount: review.verified_office_count,\r\n' +
+    '    labels: review.verified_roles.map(role => AUTHORITY_ROLE_LABELS[role] || role),\r\n' +
+    '    reviewLabels: review.roles_needing_review.map(role => AUTHORITY_ROLE_LABELS[role] || role),\r\n' +
+    '  };\r\n' +
+    '}\r\n' +
+    '\r\n' +
+    'const normalizeAddress=(raw)=>{let a=String(raw||"").replace(/\\s+/g," ").trim();a=a.replace(/\\b(unit|suite|ste|apt|apartment|#)\\s*[A-Za-z0-9-]+\\b/ig,"");a=a.replace(/,\\s*(USA|United States|US)\\.?$/i,"");a=a.replace(/\\b([0-9]{5})-[0-9]{4}\\b/g,"$1");a=a.replace(/[ \\t]+,/g,",").replace(/,(?=\\S)/g,", ").replace(/,\\s*,+/g,",").replace(/\\s+/g," ").trim().replace(/^,+|,+$/g,"");return a||String(raw||"").trim();};\r\n' +
+    'const RECENT_ADDR_KEY="permitting_recent_addresses";\r\n' +
+    'const loadRecentAddresses=()=>{try{return JSON.parse(localStorage.getItem(RECENT_ADDR_KEY)||"[]");}catch{return[];}};\r\n' +
+    'const rememberAddress=(addr)=>{const a=String(addr||"").trim();if(!a)return;try{const list=loadRecentAddresses().filter(x=>x!==a);list.unshift(a);localStorage.setItem(RECENT_ADDR_KEY,JSON.stringify(list.slice(0,5)));}catch{}};\r\n' +
+    '// Browser-side geocode → census_hint payload for the resolver. Shared by the\r\n' +
+    '// geocoding-issue resubmit and the total-failure last try.\r\n' +
+    'async function geocodeInBrowser(address){\r\n' +
+    '  const q=encodeURIComponent(normalizeAddress(address));\r\n' +
+    '  const r=await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=us&addressdetails=1&q=${q}`);\r\n' +
+    '  const hit=(await r.json())?.[0];\r\n' +
+    "  const st=hit?.address?.state||hit?.address?.state_district||'';\r\n" +
+    '  if(!hit?.lat||!hit?.lon||!/ohio|kentucky/i.test(st))return null;\r\n' +
+    "  return {lat:Number(hit.lat),lng:Number(hit.lon),matched_address:hit.display_name,address_parts:{state:st,city:hit.address?.city||hit.address?.town||hit.address?.village||'',zip:hit.address?.postcode||''}};\r\n" +
+    '}\r\n' +
+    '// When staff resolves a flagged address, mint a PermitResolutionRule so the\r\n' +
+    '// decision becomes reusable logic for every future lookup — reviews kill the\r\n' +
+    '// flag class instead of fixing one address. Best-effort: a failed write must\r\n' +
+    '// never break the apply the staff member just did. Default scope is this\r\n' +
+    '// parcel only (safe); the city checkbox broadens it to the postal-city pattern.\r\n' +
+    'const ruleNameNorm=(v)=>String(v||"").trim().toLowerCase().replace(/\\s+(city|village|town|county|township)$/,"").replace(/\\s+/g," ");\r\n' +
+    'function mintResolutionRule({address, resolution, pickedName, pickedType, forCity}){\r\n' +
+    "  if(!address||!pickedName||resolution?.status!=='needs_review')return;\r\n" +
+    "  const state=String(resolution?.state||'').toUpperCase();\r\n" +
+    '  if(!state)return;\r\n' +
+    '  const parts=String(address).split(",").map(s=>s.trim());\r\n' +
+    '  const enteredCity=parts.length>1?parts[1]:"";\r\n' +
+    '  const county=String(resolution?.target?.county||resolution?.candidates?.[0]?.county||"");\r\n' +
+    '  const data={\r\n' +
+    '    rule_type: forCity&&enteredCity ? "postal_name_map" : "address_override",\r\n' +
+    '    entered_name: forCity&&enteredCity ? ruleNameNorm(enteredCity) : "",\r\n' +
+    '    address_key: forCity&&enteredCity ? "" : ruleNameNorm(parts[0]),\r\n' +
+    '    state, county: ruleNameNorm(county),\r\n' +
+    '    jurisdiction_name: ruleNameNorm(pickedName),\r\n' +
+    '    jurisdiction_type: /township|twp/i.test(String(pickedType)) ? "township" : /county/i.test(String(pickedType)) ? "county" : /village/i.test(String(pickedType)) ? "village" : "municipality",\r\n' +
+    '    source: "staff_review",\r\n' +
+    '    evidence: `Staff resolved flagged address "${address}" -> ${pickedName}. ${String(resolution?.reason||\'\').slice(0,400)}`,\r\n' +
+    '    created_from_address: String(address).slice(0,300),\r\n' +
+    '    active: true,\r\n' +
+    '  };\r\n' +
+    '  staffEntities.PermitResolutionRule.create(data).catch((e)=>console.warn("PermitResolutionRule mint failed (apply still succeeded):", e?.message||e));\r\n' +
+    '}\r\n' +
+    'export default function LocalityPickerDialog(props) {\r\n' +
+    '  const {sessionToken,currentUser}=useAuth();\r\n' +
+    '  if(!sessionToken||!(currentUser?.id||currentUser?.email))return null;\r\n' +
+    '  const scope=JSON.stringify([currentUser.id || currentUser.email,currentUser.role,sessionToken]);\r\n' +
+    '  return <LocalityPickerSession key={scope} {...props} />;\r\n' +
+    '}\r\n' +
+    'function LocalityPickerSession({\r\n' +
+    '  isOpen,\r\n' +
+    '  onClose,\r\n' +
+    '  localities,\r\n' +
+    '  onApply,  // (localityId, { excludeElectrical, locality }) => void\r\n' +
+    '  onPendingApply, // (localityId, { excludeElectrical, locality }) => void — apply once offices verify\r\n' +
+    '  initialAddress = "",\r\n' +
+    '}) {\r\n' +
+    '  const { sessionToken,currentUser } = useAuth();\r\n' +
+    '\r\n' +
+    '  const searchVersion=useRef(0);\r\n' +
+    '  const serviceFails=useRef(0);\r\n' +
+    '  const pendingSearch=useRef(null),pendingDraft=useRef(null);\r\n' +
+    '  const openRef=useRef(isOpen);openRef.current=isOpen;\r\n' +
+    '  useEffect(()=>()=>{openRef.current=false;searchVersion.current++;},[]);\r\n' +
+    '  const [address, setAddressRaw] = useState("");\r\n' +
+    '  const [searching, setSearching] = useState(false);\r\n' +
+    '  const [recentAddresses, setRecentAddresses] = useState(() => loadRecentAddresses());\r\n' +
+    '  const [slowSearch, setSlowSearch] = useState(false);\r\n' +
+    '\r\n' +
+    '  const [firstRun, setFirstRun] = useState(() => { try { return localStorage.getItem("permitting_first_run_done") !== "1"; } catch { return true; } });\r\n' +
+    '  const [showOptions, setShowOptions] = useState(() => { try { return localStorage.getItem("permitting_show_options") === "1"; } catch { return false; } });\r\n' +
+    '  const [advanced, setAdvanced] = useState(() => { try { return localStorage.getItem("permitting_advanced_view") === "1"; } catch { return false; } });\r\n' +
+    '  const [result, setResult] = useState(null); // address location and reference research\r\n' +
+    '  const [error, setError] = useState("");\r\n' +
+    '  const [excludeElectrical, setExcludeElectrical] = useState(() => { try { return localStorage.getItem("permitting_exclude_electrical") === "1"; } catch { return false; } });\r\n' +
+    '  const [selectedLocalityId, setSelectedLocalityId] = useState("");\r\n' +
+    '  const [repositoryJurisdictions, setRepositoryJurisdictions] = useState([]);\r\n' +
+    '  const [repositoryLoading, setRepositoryLoading] = useState(false);\r\n' +
+    '  const [repositoryError, setRepositoryError] = useState("");\r\n' +
+    '  const [repositoryRetry, setRepositoryRetry] = useState(0);\r\n' +
+    '  const [draftCandidate, setDraftCandidate] = useState(null);\r\n' +
+    '  // When official boundary sources disagree, the resolver returns candidates\r\n' +
+    '  // instead of a target — the user picks one, which then behaves exactly like\r\n' +
+    '  // a detected target for office matching and admin drafts.\r\n' +
+    '  const [pickedCandidate, setPickedCandidate] = useState(null);\r\n' +
+    '  const [rememberForCity, setRememberForCity] = useState(false);\r\n' +
+    '  useEffect(() => { setPickedCandidate(null); }, [result]);\r\n' +
+    '  const [repositoryDraftId,setRepositoryDraftId]=useState("");\r\n' +
+    '  const [draftCreateError, setDraftCreateError] = useState("");\r\n' +
+    '  const [creatingDraft, setCreatingDraft] = useState(false);\r\n' +
+    '  const [multiMode, setMultiMode] = useState(false);\r\n' +
+    '  const [multiResults, setMultiResults] = useState([]);\r\n' +
+    '  const [autoSearchNonce, setAutoSearchNonce] = useState(0);\r\n' +
+    '  const [multiRunning, setMultiRunning] = useState(false);\r\n' +
+    '  const [gpsCoords, setGpsCoords] = useState(null);\r\n' +
+    '  // A new or edited address invalidates an earlier "Use my location" fix — the >500ft warning must never compare fresh coordinates against a stale pin.\r\n' +
+    '  const setAddress = (v) => { setAddressRaw(v); setGpsCoords(null); };\r\n' +
+    '  const [suggestions, setSuggestions] = useState([]);\r\n' +
+    '  const suggestionReq = useRef(0);\r\n' +
+    '  // Styled confirms replace window.confirm/alert — a pending ask renders an\r\n' +
+    "  // AlertDialog and resolves with the picked action's value ('cancel' on dismiss).\r\n" +
+    '  const [confirmUi, setConfirmUi] = useState(null);\r\n' +
+    '  const confirmResolve = useRef(null);\r\n' +
+    '  const askConfirm = (ui) => {\r\n' +
+    '    try { if (loc'... 83670 more characters
+  
+      at TestContext.<anonymous> (file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-permitting-locality-authority-selection.mjs:166:10)
+      at Test.runInAsyncScope (node:internal/test_runner/test:896:14)
+      at Test.run (node:internal/test_runner/test:1446:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:1018:18)
+      at Test.postRun (node:internal/test_runner/test:1588:19)
+      at Test.run (node:internal/test_runner/test:1511:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1018:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: `import AddressSearchSummary from './AddressSearchSummary';\r\nimport {runPickerDraftAction,requireReviewedRepositoryProfile} from './pickerDraftAction.mjs';\r\nimport SavedAddressResearch from './SavedAddressResearch';\r\nimport AutomaticAddressScanResults from './AutomaticAddressScanResults';\r\nimport SelectorScanActions from './SelectorScanActions';\r\nimport ResearchProgressBar from './ResearchProgressBar';\r\nimport ElectricalAuthorityCoverage from './ElectricalAuthorityCoverage';\r\nimport { useState, useEffect, useRef } from "react";\r\nimport { base44 } from "@/api/base44Client";\r\nimport { staffEntities } from "@/components/staff/staffEntities";\r\n...`,
+    expected: /Permitting authority:/,
+    operator: 'match',
+    diff: 'simple'
+  }
+
+test at scripts\test-permitting-locality-authority-selection.mjs:178:1
+✖ address result visually separates geographic confidence from staff-verified authority (0.3861ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /Permitting authority:/. Input:
+  
+  "import AddressSearchSummary from './AddressSearchSummary';\r\n" +
+    "import {runPickerDraftAction,requireReviewedRepositoryProfile} from './pickerDraftAction.mjs';\r\n" +
+    "import SavedAddressResearch from './SavedAddressResearch';\r\n" +
+    "import AutomaticAddressScanResults from './AutomaticAddressScanResults';\r\n" +
+    "import SelectorScanActions from './SelectorScanActions';\r\n" +
+    "import ResearchProgressBar from './ResearchProgressBar';\r\n" +
+    "import ElectricalAuthorityCoverage from './ElectricalAuthorityCoverage';\r\n" +
+    'import { useState, useEffect, useRef } from "react";\r\n' +
+    'import { base44 } from "@/api/base44Client";\r\n' +
+    'import { staffEntities } from "@/components/staff/staffEntities";\r\n' +
+    'import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";\r\n' +
+    'import {\r\n' +
+    '  AlertDialog,\r\n' +
+    '  AlertDialogAction,\r\n' +
+    '  AlertDialogCancel,\r\n' +
+    '  AlertDialogContent,\r\n' +
+    '  AlertDialogDescription,\r\n' +
+    '  AlertDialogFooter,\r\n' +
+    '  AlertDialogHeader,\r\n' +
+    '  AlertDialogTitle,\r\n' +
+    '} from "@/components/ui/alert-dialog";\r\n' +
+    'import { Button } from "@/components/ui/button";\r\n' +
+    'import { Input } from "@/components/ui/input";\r\n' +
+    'import { Label } from "@/components/ui/label";\r\n' +
+    'import { Search, Loader2, MapPin, AlertTriangle, CheckCircle2, Zap, ZapOff, X, Save , Mic} from "lucide-react";\r\n' +
+    'import GoogleMapView from "./GoogleMapView";\r\n' +
+    'import { useAuth } from "@/components/auth/EmailGate";\r\n' +
+    'import { loadAllEntityRows } from "@/lib/loadAllEntityRows";\r\n' +
+    'import { createPermitLocalityIfAbsent } from "./permitLocalityPersistence";\r\n' +
+    'import {\r\n' +
+    '  findRepositoryJurisdictionMatches,\r\n' +
+    '  hasDuplicateRepositoryIdentity,\r\n' +
+    '  jurisdictionToDraftPermitLocality,\r\n' +
+    '  normalizePermitJurisdictionName,\r\n' +
+    '  normalizeState,\r\n' +
+    '} from "./jurisdictionPermitBridge";\r\n' +
+    'import { assessJurisdictionTrust } from "./jurisdictionTrust";\r\n' +
+    'import { summarizeMatchedLocalityAuthority, officeResearchStatusLine } from "@/shared/permittingAddressLocality.js";\r\n' +
+    '\r\n' +
+    'const AUTHORITY_ROLE_LABELS = {\r\n' +
+    '  sign_permit: "Sign permit",\r\n' +
+    '  zoning: "Zoning",\r\n' +
+    '  building: "Building",\r\n' +
+    '  electrical: "Electrical (old combined role)",\r\n' +
+    '  electrical_permit: "Issues the electrical permit",\r\n' +
+    '  electrical_inspection: "Inspects the electrical work",\r\n' +
+    '  right_of_way: "Roads / sidewalks",\r\n' +
+    '  historic_review: "Historic review",\r\n' +
+    '  planning: "Planning",\r\n' +
+    '  transportation: "Transportation",\r\n' +
+    '  other: "Other",\r\n' +
+    '};\r\n' +
+    '\r\n' +
+    'function verifiedAuthoritySummary(locality) {\r\n' +
+    '  const review = summarizeMatchedLocalityAuthority(locality);\r\n' +
+    '  return {\r\n' +
+    '    ...review,\r\n' +
+    '    officeCount: review.verified_office_count,\r\n' +
+    '    labels: review.verified_roles.map(role => AUTHORITY_ROLE_LABELS[role] || role),\r\n' +
+    '    reviewLabels: review.roles_needing_review.map(role => AUTHORITY_ROLE_LABELS[role] || role),\r\n' +
+    '  };\r\n' +
+    '}\r\n' +
+    '\r\n' +
+    'const normalizeAddress=(raw)=>{let a=String(raw||"").replace(/\\s+/g," ").trim();a=a.replace(/\\b(unit|suite|ste|apt|apartment|#)\\s*[A-Za-z0-9-]+\\b/ig,"");a=a.replace(/,\\s*(USA|United States|US)\\.?$/i,"");a=a.replace(/\\b([0-9]{5})-[0-9]{4}\\b/g,"$1");a=a.replace(/[ \\t]+,/g,",").replace(/,(?=\\S)/g,", ").replace(/,\\s*,+/g,",").replace(/\\s+/g," ").trim().replace(/^,+|,+$/g,"");return a||String(raw||"").trim();};\r\n' +
+    'const RECENT_ADDR_KEY="permitting_recent_addresses";\r\n' +
+    'const loadRecentAddresses=()=>{try{return JSON.parse(localStorage.getItem(RECENT_ADDR_KEY)||"[]");}catch{return[];}};\r\n' +
+    'const rememberAddress=(addr)=>{const a=String(addr||"").trim();if(!a)return;try{const list=loadRecentAddresses().filter(x=>x!==a);list.unshift(a);localStorage.setItem(RECENT_ADDR_KEY,JSON.stringify(list.slice(0,5)));}catch{}};\r\n' +
+    '// Browser-side geocode → census_hint payload for the resolver. Shared by the\r\n' +
+    '// geocoding-issue resubmit and the total-failure last try.\r\n' +
+    'async function geocodeInBrowser(address){\r\n' +
+    '  const q=encodeURIComponent(normalizeAddress(address));\r\n' +
+    '  const r=await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=us&addressdetails=1&q=${q}`);\r\n' +
+    '  const hit=(await r.json())?.[0];\r\n' +
+    "  const st=hit?.address?.state||hit?.address?.state_district||'';\r\n" +
+    '  if(!hit?.lat||!hit?.lon||!/ohio|kentucky/i.test(st))return null;\r\n' +
+    "  return {lat:Number(hit.lat),lng:Number(hit.lon),matched_address:hit.display_name,address_parts:{state:st,city:hit.address?.city||hit.address?.town||hit.address?.village||'',zip:hit.address?.postcode||''}};\r\n" +
+    '}\r\n' +
+    '// When staff resolves a flagged address, mint a PermitResolutionRule so the\r\n' +
+    '// decision becomes reusable logic for every future lookup — reviews kill the\r\n' +
+    '// flag class instead of fixing one address. Best-effort: a failed write must\r\n' +
+    '// never break the apply the staff member just did. Default scope is this\r\n' +
+    '// parcel only (safe); the city checkbox broadens it to the postal-city pattern.\r\n' +
+    'const ruleNameNorm=(v)=>String(v||"").trim().toLowerCase().replace(/\\s+(city|village|town|county|township)$/,"").replace(/\\s+/g," ");\r\n' +
+    'function mintResolutionRule({address, resolution, pickedName, pickedType, forCity}){\r\n' +
+    "  if(!address||!pickedName||resolution?.status!=='needs_review')return;\r\n" +
+    "  const state=String(resolution?.state||'').toUpperCase();\r\n" +
+    '  if(!state)return;\r\n' +
+    '  const parts=String(address).split(",").map(s=>s.trim());\r\n' +
+    '  const enteredCity=parts.length>1?parts[1]:"";\r\n' +
+    '  const county=String(resolution?.target?.county||resolution?.candidates?.[0]?.county||"");\r\n' +
+    '  const data={\r\n' +
+    '    rule_type: forCity&&enteredCity ? "postal_name_map" : "address_override",\r\n' +
+    '    entered_name: forCity&&enteredCity ? ruleNameNorm(enteredCity) : "",\r\n' +
+    '    address_key: forCity&&enteredCity ? "" : ruleNameNorm(parts[0]),\r\n' +
+    '    state, county: ruleNameNorm(county),\r\n' +
+    '    jurisdiction_name: ruleNameNorm(pickedName),\r\n' +
+    '    jurisdiction_type: /township|twp/i.test(String(pickedType)) ? "township" : /county/i.test(String(pickedType)) ? "county" : /village/i.test(String(pickedType)) ? "village" : "municipality",\r\n' +
+    '    source: "staff_review",\r\n' +
+    '    evidence: `Staff resolved flagged address "${address}" -> ${pickedName}. ${String(resolution?.reason||\'\').slice(0,400)}`,\r\n' +
+    '    created_from_address: String(address).slice(0,300),\r\n' +
+    '    active: true,\r\n' +
+    '  };\r\n' +
+    '  staffEntities.PermitResolutionRule.create(data).catch((e)=>console.warn("PermitResolutionRule mint failed (apply still succeeded):", e?.message||e));\r\n' +
+    '}\r\n' +
+    'export default function LocalityPickerDialog(props) {\r\n' +
+    '  const {sessionToken,currentUser}=useAuth();\r\n' +
+    '  if(!sessionToken||!(currentUser?.id||currentUser?.email))return null;\r\n' +
+    '  const scope=JSON.stringify([currentUser.id || currentUser.email,currentUser.role,sessionToken]);\r\n' +
+    '  return <LocalityPickerSession key={scope} {...props} />;\r\n' +
+    '}\r\n' +
+    'function LocalityPickerSession({\r\n' +
+    '  isOpen,\r\n' +
+    '  onClose,\r\n' +
+    '  localities,\r\n' +
+    '  onApply,  // (localityId, { excludeElectrical, locality }) => void\r\n' +
+    '  onPendingApply, // (localityId, { excludeElectrical, locality }) => void — apply once offices verify\r\n' +
+    '  initialAddress = "",\r\n' +
+    '}) {\r\n' +
+    '  const { sessionToken,currentUser } = useAuth();\r\n' +
+    '\r\n' +
+    '  const searchVersion=useRef(0);\r\n' +
+    '  const serviceFails=useRef(0);\r\n' +
+    '  const pendingSearch=useRef(null),pendingDraft=useRef(null);\r\n' +
+    '  const openRef=useRef(isOpen);openRef.current=isOpen;\r\n' +
+    '  useEffect(()=>()=>{openRef.current=false;searchVersion.current++;},[]);\r\n' +
+    '  const [address, setAddressRaw] = useState("");\r\n' +
+    '  const [searching, setSearching] = useState(false);\r\n' +
+    '  const [recentAddresses, setRecentAddresses] = useState(() => loadRecentAddresses());\r\n' +
+    '  const [slowSearch, setSlowSearch] = useState(false);\r\n' +
+    '\r\n' +
+    '  const [firstRun, setFirstRun] = useState(() => { try { return localStorage.getItem("permitting_first_run_done") !== "1"; } catch { return true; } });\r\n' +
+    '  const [showOptions, setShowOptions] = useState(() => { try { return localStorage.getItem("permitting_show_options") === "1"; } catch { return false; } });\r\n' +
+    '  const [advanced, setAdvanced] = useState(() => { try { return localStorage.getItem("permitting_advanced_view") === "1"; } catch { return false; } });\r\n' +
+    '  const [result, setResult] = useState(null); // address location and reference research\r\n' +
+    '  const [error, setError] = useState("");\r\n' +
+    '  const [excludeElectrical, setExcludeElectrical] = useState(() => { try { return localStorage.getItem("permitting_exclude_electrical") === "1"; } catch { return false; } });\r\n' +
+    '  const [selectedLocalityId, setSelectedLocalityId] = useState("");\r\n' +
+    '  const [repositoryJurisdictions, setRepositoryJurisdictions] = useState([]);\r\n' +
+    '  const [repositoryLoading, setRepositoryLoading] = useState(false);\r\n' +
+    '  const [repositoryError, setRepositoryError] = useState("");\r\n' +
+    '  const [repositoryRetry, setRepositoryRetry] = useState(0);\r\n' +
+    '  const [draftCandidate, setDraftCandidate] = useState(null);\r\n' +
+    '  // When official boundary sources disagree, the resolver returns candidates\r\n' +
+    '  // instead of a target — the user picks one, which then behaves exactly like\r\n' +
+    '  // a detected target for office matching and admin drafts.\r\n' +
+    '  const [pickedCandidate, setPickedCandidate] = useState(null);\r\n' +
+    '  const [rememberForCity, setRememberForCity] = useState(false);\r\n' +
+    '  useEffect(() => { setPickedCandidate(null); }, [result]);\r\n' +
+    '  const [repositoryDraftId,setRepositoryDraftId]=useState("");\r\n' +
+    '  const [draftCreateError, setDraftCreateError] = useState("");\r\n' +
+    '  const [creatingDraft, setCreatingDraft] = useState(false);\r\n' +
+    '  const [multiMode, setMultiMode] = useState(false);\r\n' +
+    '  const [multiResults, setMultiResults] = useState([]);\r\n' +
+    '  const [autoSearchNonce, setAutoSearchNonce] = useState(0);\r\n' +
+    '  const [multiRunning, setMultiRunning] = useState(false);\r\n' +
+    '  const [gpsCoords, setGpsCoords] = useState(null);\r\n' +
+    '  // A new or edited address invalidates an earlier "Use my location" fix — the >500ft warning must never compare fresh coordinates against a stale pin.\r\n' +
+    '  const setAddress = (v) => { setAddressRaw(v); setGpsCoords(null); };\r\n' +
+    '  const [suggestions, setSuggestions] = useState([]);\r\n' +
+    '  const suggestionReq = useRef(0);\r\n' +
+    '  // Styled confirms replace window.confirm/alert — a pending ask renders an\r\n' +
+    "  // AlertDialog and resolves with the picked action's value ('cancel' on dismiss).\r\n" +
+    '  const [confirmUi, setConfirmUi] = useState(null);\r\n' +
+    '  const confirmResolve = useRef(null);\r\n' +
+    '  const askConfirm = (ui) => {\r\n' +
+    '    try { if (loc'... 83670 more characters
+  
+      at TestContext.<anonymous> (file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-permitting-locality-authority-selection.mjs:180:10)
+      at Test.runInAsyncScope (node:internal/test_runner/test:896:14)
+      at Test.run (node:internal/test_runner/test:1446:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:1018:18)
+      at Test.postRun (node:internal/test_runner/test:1588:19)
+      at Test.run (node:internal/test_runner/test:1511:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1018:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: `import AddressSearchSummary from './AddressSearchSummary';\r\nimport {runPickerDraftAction,requireReviewedRepositoryProfile} from './pickerDraftAction.mjs';\r\nimport SavedAddressResearch from './SavedAddressResearch';\r\nimport AutomaticAddressScanResults from './AutomaticAddressScanResults';\r\nimport SelectorScanActions from './SelectorScanActions';\r\nimport ResearchProgressBar from './ResearchProgressBar';\r\nimport ElectricalAuthorityCoverage from './ElectricalAuthorityCoverage';\r\nimport { useState, useEffect, useRef } from "react";\r\nimport { base44 } from "@/api/base44Client";\r\nimport { staffEntities } from "@/components/staff/staffEntities";\r\n...`,
+    expected: /Permitting authority:/,
+    operator: 'match',
+    diff: 'simple'
+  }
+
+test at scripts\test-permitting-locality-authority-selection.mjs:228:1
+✖ repair UI is restricted to available explicit choices and preserves the old ID in concurrency guards (1.1503ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /lineItem\.locality_office_id \? "Repair missing office link"/. Input:
+  
+  'import { useEffect, useRef, useState } from "react";\r\n' +
+    'import { base44 } from "@/api/base44Client";\r\n' +
+    'import { PermitChecklist } from "./PermitChecklist";\r\n' +
+    'import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";\r\n' +
+    'import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";\r\n' +
+    'import {\r\n' +
+    '  AlertDialog,\r\n' +
+    '  AlertDialogAction,\r\n' +
+    '  AlertDialogCancel,\r\n' +
+    '  AlertDialogContent,\r\n' +
+    '  AlertDialogDescription,\r\n' +
+    '  AlertDialogFooter,\r\n' +
+    '  AlertDialogHeader,\r\n' +
+    '  AlertDialogTitle,\r\n' +
+    '} from "@/components/ui/alert-dialog";\r\n' +
+    'import { format, differenceInDays } from "date-fns";\r\n' +
+    'import { ChevronDown, ChevronRight, ExternalLink, Info, Loader2, MapPin, ShieldAlert, Trash2, UserRoundPlus } from "lucide-react";\r\n' +
+    'import PermitLineLifecycleDetails, { PermitContactDetails } from "./PermitLineLifecycleDetails";\r\n' +
+    'import { getPermitLineRecommendation, getPermitLineHandoffReadiness, isPermitLineEffectivelyComplete } from "./permitQueue";\r\n' +
+    'import { loadAllEntityRows } from "@/lib/loadAllEntityRows";\r\n' +
+    'import { normalizePermitJurisdictionName } from "./jurisdictionPermitBridge";\r\n' +
+    'import { assessJurisdictionTrust, isJurisdictionPlaceholder } from "./jurisdictionTrust";\r\n' +
+    '\r\n' +
+    'const parseLocalDate = (dateString) => {\r\n' +
+    '  if (!dateString) return undefined;\r\n' +
+    "  const [year, month, day] = dateString.split('-').map(Number);\r\n" +
+    '  return new Date(year, month - 1, day);\r\n' +
+    '};\r\n' +
+    '\r\n' +
+    '// Office type color coding — supports multiple types via array\r\n' +
+    'const officeTypeColors = {\r\n' +
+    `  "Zoning": { bg: '#FEF3C7', text: '#92400E', border: '#F59E0B' },\r\n` +
+    `  "Building": { bg: '#DBEAFE', text: '#1E40AF', border: '#3B82F6' },\r\n` +
+    `  "Electrical Inspectors": { bg: '#FCE7F3', text: '#9D174D', border: '#EC4899' },\r\n` +
+    `  "Electrical": { bg: '#FCE7F3', text: '#9D174D', border: '#EC4899' },\r\n` +
+    '};\r\n' +
+    "const getTypeStyle = (t) => officeTypeColors[t] || { bg: '#F3F4F6', text: '#374151', border: '#9CA3AF' };\r\n" +
+    '\r\n' +
+    "// Normalize lineItem's office types to array\r\n" +
+    'const getOfficeTypes = (lineItem) => {\r\n' +
+    '  if (Array.isArray(lineItem?.office_types) && lineItem.office_types.length) return lineItem.office_types;\r\n' +
+    '  if (lineItem?.office_type) return [lineItem.office_type];\r\n' +
+    '  return [];\r\n' +
+    '};\r\n' +
+    '\r\n' +
+    'export default function PermitSpreadsheetRow({\r\n' +
+    '  lineItem,\r\n' +
+    '  onOpenStep,\r\n' +
+    '  onUpdateField,\r\n' +
+    '  onShowLocalityInfo,\r\n' +
+    '  onShowJurisdictionInfo,\r\n' +
+    '  localityState,\r\n' +
+    '  locality = null,\r\n' +
+    '  officeAuthority,\r\n' +
+    '  legacyOfficeOptions = [],\r\n' +
+    '  onLinkLegacyOffice,\r\n' +
+    '  onDeleteLine,\r\n' +
+    '  isRegistered,\r\n' +
+    '  users,\r\n' +
+    '  currentUser,\r\n' +
+    '  today,\r\n' +
+    '  expanded,\r\n' +
+    '  onToggle: toggleExpanded,\r\n' +
+    '  installDate = ""\r\n' +
+    '}) {\r\n' +
+    '  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);\r\n' +
+    '  const [linkOfficeOpen, setLinkOfficeOpen] = useState(false);\r\n' +
+    '  const [selectedOfficeId, setSelectedOfficeId] = useState("");\r\n' +
+    '  const [linkSaving, setLinkSaving] = useState(false);\r\n' +
+    '  const [linkError, setLinkError] = useState("");\r\n' +
+    '  const [jurisdictionPreviewOpen, setJurisdictionPreviewOpen] = useState(false);\r\n' +
+    '  const [jurisdictionPreviewLoading, setJurisdictionPreviewLoading] = useState(false);\r\n' +
+    '  const [jurisdictionPreviewError, setJurisdictionPreviewError] = useState("");\r\n' +
+    '  const [jurisdictionMatches, setJurisdictionMatches] = useState(null);\r\n' +
+    '  const linkOfficeTriggerRef = useRef(null);\r\n' +
+    '  const linkOfficeSelectRef = useRef(null);\r\n' +
+    '\r\n' +
+    '  const isCompleted = isPermitLineEffectivelyComplete(lineItem);\r\n' +
+    '  const blockers = getPermitLineHandoffReadiness(lineItem, today).blockers;\r\n' +
+    '\r\n' +
+    '  useEffect(() => {\r\n' +
+    '    if (linkOfficeOpen && !linkSaving) {\r\n' +
+    '      requestAnimationFrame(() => linkOfficeSelectRef.current?.focus());\r\n' +
+    '    }\r\n' +
+    '  }, [linkOfficeOpen, linkSaving]);\r\n' +
+    '\r\n' +
+    '  useEffect(() => {\r\n' +
+    '    setJurisdictionMatches(null);\r\n' +
+    '    setJurisdictionPreviewError("");\r\n' +
+    '    setJurisdictionPreviewOpen(false);\r\n' +
+    '  }, [lineItem.locality_name, localityState]);\r\n' +
+    '\r\n' +
+    '  // Follow-up highlighting\r\n' +
+    '  const getFollowupStyle = () => {\r\n' +
+    '    if (isCompleted) return {};\r\n' +
+    '    const followupDate = lineItem.next_followup_date;\r\n' +
+    '    if (!followupDate || !today) return {};\r\n' +
+    '    const fd = parseLocalDate(followupDate);\r\n' +
+    '    const td = parseLocalDate(today);\r\n' +
+    '    if (!fd || !td) return {};\r\n' +
+    '    const diff = differenceInDays(fd, td);\r\n' +
+    "    if (diff < -7) return { borderLeft: '4px solid #dc2626', backgroundColor: '#fef2f2' };\r\n" +
+    "    if (diff < 0) return { borderLeft: '4px solid #f59e0b', backgroundColor: '#fffbeb' };\r\n" +
+    "    if (diff <= 3) return { borderLeft: '4px solid #3b82f6', backgroundColor: '#eff6ff' };\r\n" +
+    '    return {};\r\n' +
+    '  };\r\n' +
+    '\r\n' +
+    '  const officeTypes = getOfficeTypes(lineItem);\r\n' +
+    '  const followupStyle = getFollowupStyle();\r\n' +
+    '  const expectedReplyOverdue = (() => {\r\n' +
+    '    if (isCompleted || !today || !lineItem.expected_response_date) return false;\r\n' +
+    '    const ed = parseLocalDate(lineItem.expected_response_date);\r\n' +
+    '    const td = parseLocalDate(today);\r\n' +
+    '    return !!(ed && td && differenceInDays(ed, td) < 0);\r\n' +
+    '  })();\r\n' +
+    '  const permitExpired = (() => {\r\n' +
+    '    if (isCompleted || !today || !lineItem.permit_expiration_date) return false;\r\n' +
+    '    const ed = parseLocalDate(lineItem.permit_expiration_date);\r\n' +
+    '    const td = parseLocalDate(today);\r\n' +
+    '    return !!(ed && td && differenceInDays(ed, td) < 0);\r\n' +
+    '  })();\r\n' +
+    '  const permitExpiresBeforeInstall = (() => {\r\n' +
+    '    if (isCompleted || !installDate || !lineItem.permit_expiration_date) return false;\r\n' +
+    '    const ed = parseLocalDate(lineItem.permit_expiration_date);\r\n' +
+    '    const id = parseLocalDate(installDate);\r\n' +
+    '    return !!(ed && id && differenceInDays(ed, id) < 0);\r\n' +
+    '  })();\r\n' +
+    '  const localityLabel = lineItem.locality_name || "—";\r\n' +
+    '  const appliedByLabel = (() => {\r\n' +
+    '    const who = lineItem.applied_by || lineItem.created_by || "";\r\n' +
+    '    const when = lineItem.applied_date || lineItem.created_date || "";\r\n' +
+    '    if (!who && !when) return "";\r\n' +
+    '    const date = when ? (() => { try { return format(new Date(when), "MMM d"); } catch { return when.slice(0, 10); } })() : "";\r\n' +
+    '    return `Linked by ${who || "unknown"}${date ? ` · ${date}` : ""}`;\r\n' +
+    '  })();\r\n' +
+    '  const currentUserOwnerLabel = currentUser?.full_name || currentUser?.email || "";\r\n' +
+    '  const ownerOptions = [...new Set((users || []).map((user) => user.full_name || user.email).filter(Boolean))].sort();\r\n' +
+    '  if (currentUserOwnerLabel && !ownerOptions.includes(currentUserOwnerLabel)) ownerOptions.unshift(currentUserOwnerLabel);\r\n' +
+    '  if (lineItem.assigned_to && !ownerOptions.includes(lineItem.assigned_to)) ownerOptions.unshift(lineItem.assigned_to);\r\n' +
+    '  const canAssignToMe = isRegistered && !isCompleted && !String(lineItem.assigned_to || "").trim() && !!currentUserOwnerLabel;\r\n' +
+    '\r\n' +
+    '  const loadJurisdictionPreview = async () => {\r\n' +
+    '    if (jurisdictionMatches !== null || jurisdictionPreviewLoading || !lineItem.locality_name) return;\r\n' +
+    '    setJurisdictionPreviewLoading(true);\r\n' +
+    '    setJurisdictionPreviewError("");\r\n' +
+    '    try {\r\n' +
+    '      const rows = await loadAllEntityRows({\r\n' +
+    '        entity: base44.entities.JurisdictionProfile,\r\n' +
+    '        sort: "name",\r\n' +
+    '        label: `Jurisdiction preview ${lineItem.locality_name}`,\r\n' +
+    '      });\r\n' +
+    '      const normalizedName = normalizePermitJurisdictionName(lineItem.locality_name);\r\n' +
+    '      const normalizedState = String(localityState || "").trim().toLowerCase();\r\n' +
+    '      const matches = (Array.isArray(rows) ? rows : []).filter((jurisdiction) => {\r\n' +
+    '        if (normalizePermitJurisdictionName(jurisdiction?.name) !== normalizedName) return false;\r\n' +
+    '        if (!normalizedState) return true;\r\n' +
+    '        return String(jurisdiction?.state || "").trim().toLowerCase() === normalizedState;\r\n' +
+    '      });\r\n' +
+    '      setJurisdictionMatches(matches);\r\n' +
+    '    } catch (error) {\r\n' +
+    '      console.error("Could not load jurisdiction knowledge preview:", error);\r\n' +
+    '      setJurisdictionPreviewError("Jurisdiction knowledge could not be loaded. Open the full Jurisdictions view to retry.");\r\n' +
+    '    } finally {\r\n' +
+    '      setJurisdictionPreviewLoading(false);\r\n' +
+    '    }\r\n' +
+    '  };\r\n' +
+    '\r\n' +
+    '  return (\r\n' +
+    '    <div\r\n' +
+    "      className={`group/line px-3 py-2 transition-colors ${isCompleted ? 'opacity-60 bg-gray-50/40' : 'hover:bg-gray-50/40'}`}\r\n" +
+    '      style={followupStyle}\r\n' +
+    '    >\r\n' +
+    '      {!expanded ? (() => {\r\n' +
+    '        const next = getPermitLineRecommendation(lineItem, today);\r\n' +
+    '        return <button type="button" onClick={toggleExpanded} aria-expanded={false}\r\n' +
+    '          className="grid w-full min-w-0 gap-2 rounded py-2 text-left text-xs sm:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,.8fr)] sm:items-center">\r\n' +
+    '          <span className="flex min-w-0 items-start gap-2"><ChevronRight className="mt-0.5 h-4 w-4 shrink-0 text-purple-700" /><span className="min-w-0">\r\n' +
+    '            <strong className="block break-words text-sm text-slate-900">{lineItem.row_name || officeAuthority?.office_name || officeTypes.join(", ") || "Permit"}</strong>\r\n' +
+    '            <span className="text-slate-600">{localityLabel}{lineItem.permit_number && ` · #${lineItem.permit_number}`}</span>\r\n' +
+    '          </span></span>\r\n' +
+    '          <span className="pl-6 sm:pl-0"><span className="block text-slate-500">{next.key === "waiting" ? "Waiting" : "Permit status"}</span>{next.step?.name || next.nextAction}\r\n' +
+    '            {blockers.length > 0 && <strong className="block text-red-800">{blockers[0]}</strong>}\r\n' +
+    '            {(expectedReplyOverdue || permitExpired) && <strong className="block text-amber-800">{permitExpired ? "Renewal needed" : "Reply overdue"}</strong>}\r\n' +
+    '          </span>\r\n' +
+    '          <span className="pl-6 text-slate-700 sm:pl-0">{lineItem.assigned_to || "Unassigned"}<span className="block text-slate-500">Next follow-up: {lineItem.next_followup_date || "Not scheduled"}</span></span>\r\n' +
+    '        </button>;\r\n' +
+    '      })() : (\r\n' +
+    '      <>\r\n' +
+    '      <div className="mb-3 flex flex-wrap items-center gap-2">\r\n' +
+    '        <button type="button" onClick={toggleExpanded} aria-expanded={true} title="Collapse permit"\r\n' +
+    '          className="flex min-h-10 min-w-0 items-center gap-2 rounded text-left font-semibold text-slate-900 hover:text-purple-800">\r\n' +
+    '          <ChevronDown className="h-4 w-4 shrink-0" />\r\n' +
+    '          {lineItem.row_name || officeAuthority?.office_name || "Permit details"} · {localityLabel}\r\n' +
+    '        </button>\r\n' +
+    '      '... 24760 more characters
+  
+      at TestContext.<anonymous> (file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-permitting-locality-authority-selection.mjs:231:10)
+      at Test.runInAsyncScope (node:internal/test_runner/test:896:14)
+      at Test.run (node:internal/test_runner/test:1446:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:1018:18)
+      at Test.postRun (node:internal/test_runner/test:1588:19)
+      at Test.run (node:internal/test_runner/test:1511:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1018:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'import { useEffect, useRef, useState } from "react";\r\nimport { base44 } from "@/api/base44Client";\r\nimport { PermitChecklist } from "./PermitChecklist";\r\nimport { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";\r\nimport { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";\r\nimport {\r\n  AlertDialog,\r\n  AlertDialogAction,\r\n  AlertDialogCancel,\r\n  AlertDialogContent,\r\n...',
+    expected: /lineItem\.locality_office_id \? "Repair missing office link"/,
+    operator: 'match',
+    diff: 'simple'
+  }
+
+test at scripts\test-permitting-locality-authority-selection.mjs:254:1
+✖ legacy link requires explicit staff confirmation and guarded single-line persistence (0.9399ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /Link legacy line to office/. Input:
+  
+  'import { useEffect, useRef, useState } from "react";\r\n' +
+    'import { base44 } from "@/api/base44Client";\r\n' +
+    'import { PermitChecklist } from "./PermitChecklist";\r\n' +
+    'import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";\r\n' +
+    'import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";\r\n' +
+    'import {\r\n' +
+    '  AlertDialog,\r\n' +
+    '  AlertDialogAction,\r\n' +
+    '  AlertDialogCancel,\r\n' +
+    '  AlertDialogContent,\r\n' +
+    '  AlertDialogDescription,\r\n' +
+    '  AlertDialogFooter,\r\n' +
+    '  AlertDialogHeader,\r\n' +
+    '  AlertDialogTitle,\r\n' +
+    '} from "@/components/ui/alert-dialog";\r\n' +
+    'import { format, differenceInDays } from "date-fns";\r\n' +
+    'import { ChevronDown, ChevronRight, ExternalLink, Info, Loader2, MapPin, ShieldAlert, Trash2, UserRoundPlus } from "lucide-react";\r\n' +
+    'import PermitLineLifecycleDetails, { PermitContactDetails } from "./PermitLineLifecycleDetails";\r\n' +
+    'import { getPermitLineRecommendation, getPermitLineHandoffReadiness, isPermitLineEffectivelyComplete } from "./permitQueue";\r\n' +
+    'import { loadAllEntityRows } from "@/lib/loadAllEntityRows";\r\n' +
+    'import { normalizePermitJurisdictionName } from "./jurisdictionPermitBridge";\r\n' +
+    'import { assessJurisdictionTrust, isJurisdictionPlaceholder } from "./jurisdictionTrust";\r\n' +
+    '\r\n' +
+    'const parseLocalDate = (dateString) => {\r\n' +
+    '  if (!dateString) return undefined;\r\n' +
+    "  const [year, month, day] = dateString.split('-').map(Number);\r\n" +
+    '  return new Date(year, month - 1, day);\r\n' +
+    '};\r\n' +
+    '\r\n' +
+    '// Office type color coding — supports multiple types via array\r\n' +
+    'const officeTypeColors = {\r\n' +
+    `  "Zoning": { bg: '#FEF3C7', text: '#92400E', border: '#F59E0B' },\r\n` +
+    `  "Building": { bg: '#DBEAFE', text: '#1E40AF', border: '#3B82F6' },\r\n` +
+    `  "Electrical Inspectors": { bg: '#FCE7F3', text: '#9D174D', border: '#EC4899' },\r\n` +
+    `  "Electrical": { bg: '#FCE7F3', text: '#9D174D', border: '#EC4899' },\r\n` +
+    '};\r\n' +
+    "const getTypeStyle = (t) => officeTypeColors[t] || { bg: '#F3F4F6', text: '#374151', border: '#9CA3AF' };\r\n" +
+    '\r\n' +
+    "// Normalize lineItem's office types to array\r\n" +
+    'const getOfficeTypes = (lineItem) => {\r\n' +
+    '  if (Array.isArray(lineItem?.office_types) && lineItem.office_types.length) return lineItem.office_types;\r\n' +
+    '  if (lineItem?.office_type) return [lineItem.office_type];\r\n' +
+    '  return [];\r\n' +
+    '};\r\n' +
+    '\r\n' +
+    'export default function PermitSpreadsheetRow({\r\n' +
+    '  lineItem,\r\n' +
+    '  onOpenStep,\r\n' +
+    '  onUpdateField,\r\n' +
+    '  onShowLocalityInfo,\r\n' +
+    '  onShowJurisdictionInfo,\r\n' +
+    '  localityState,\r\n' +
+    '  locality = null,\r\n' +
+    '  officeAuthority,\r\n' +
+    '  legacyOfficeOptions = [],\r\n' +
+    '  onLinkLegacyOffice,\r\n' +
+    '  onDeleteLine,\r\n' +
+    '  isRegistered,\r\n' +
+    '  users,\r\n' +
+    '  currentUser,\r\n' +
+    '  today,\r\n' +
+    '  expanded,\r\n' +
+    '  onToggle: toggleExpanded,\r\n' +
+    '  installDate = ""\r\n' +
+    '}) {\r\n' +
+    '  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);\r\n' +
+    '  const [linkOfficeOpen, setLinkOfficeOpen] = useState(false);\r\n' +
+    '  const [selectedOfficeId, setSelectedOfficeId] = useState("");\r\n' +
+    '  const [linkSaving, setLinkSaving] = useState(false);\r\n' +
+    '  const [linkError, setLinkError] = useState("");\r\n' +
+    '  const [jurisdictionPreviewOpen, setJurisdictionPreviewOpen] = useState(false);\r\n' +
+    '  const [jurisdictionPreviewLoading, setJurisdictionPreviewLoading] = useState(false);\r\n' +
+    '  const [jurisdictionPreviewError, setJurisdictionPreviewError] = useState("");\r\n' +
+    '  const [jurisdictionMatches, setJurisdictionMatches] = useState(null);\r\n' +
+    '  const linkOfficeTriggerRef = useRef(null);\r\n' +
+    '  const linkOfficeSelectRef = useRef(null);\r\n' +
+    '\r\n' +
+    '  const isCompleted = isPermitLineEffectivelyComplete(lineItem);\r\n' +
+    '  const blockers = getPermitLineHandoffReadiness(lineItem, today).blockers;\r\n' +
+    '\r\n' +
+    '  useEffect(() => {\r\n' +
+    '    if (linkOfficeOpen && !linkSaving) {\r\n' +
+    '      requestAnimationFrame(() => linkOfficeSelectRef.current?.focus());\r\n' +
+    '    }\r\n' +
+    '  }, [linkOfficeOpen, linkSaving]);\r\n' +
+    '\r\n' +
+    '  useEffect(() => {\r\n' +
+    '    setJurisdictionMatches(null);\r\n' +
+    '    setJurisdictionPreviewError("");\r\n' +
+    '    setJurisdictionPreviewOpen(false);\r\n' +
+    '  }, [lineItem.locality_name, localityState]);\r\n' +
+    '\r\n' +
+    '  // Follow-up highlighting\r\n' +
+    '  const getFollowupStyle = () => {\r\n' +
+    '    if (isCompleted) return {};\r\n' +
+    '    const followupDate = lineItem.next_followup_date;\r\n' +
+    '    if (!followupDate || !today) return {};\r\n' +
+    '    const fd = parseLocalDate(followupDate);\r\n' +
+    '    const td = parseLocalDate(today);\r\n' +
+    '    if (!fd || !td) return {};\r\n' +
+    '    const diff = differenceInDays(fd, td);\r\n' +
+    "    if (diff < -7) return { borderLeft: '4px solid #dc2626', backgroundColor: '#fef2f2' };\r\n" +
+    "    if (diff < 0) return { borderLeft: '4px solid #f59e0b', backgroundColor: '#fffbeb' };\r\n" +
+    "    if (diff <= 3) return { borderLeft: '4px solid #3b82f6', backgroundColor: '#eff6ff' };\r\n" +
+    '    return {};\r\n' +
+    '  };\r\n' +
+    '\r\n' +
+    '  const officeTypes = getOfficeTypes(lineItem);\r\n' +
+    '  const followupStyle = getFollowupStyle();\r\n' +
+    '  const expectedReplyOverdue = (() => {\r\n' +
+    '    if (isCompleted || !today || !lineItem.expected_response_date) return false;\r\n' +
+    '    const ed = parseLocalDate(lineItem.expected_response_date);\r\n' +
+    '    const td = parseLocalDate(today);\r\n' +
+    '    return !!(ed && td && differenceInDays(ed, td) < 0);\r\n' +
+    '  })();\r\n' +
+    '  const permitExpired = (() => {\r\n' +
+    '    if (isCompleted || !today || !lineItem.permit_expiration_date) return false;\r\n' +
+    '    const ed = parseLocalDate(lineItem.permit_expiration_date);\r\n' +
+    '    const td = parseLocalDate(today);\r\n' +
+    '    return !!(ed && td && differenceInDays(ed, td) < 0);\r\n' +
+    '  })();\r\n' +
+    '  const permitExpiresBeforeInstall = (() => {\r\n' +
+    '    if (isCompleted || !installDate || !lineItem.permit_expiration_date) return false;\r\n' +
+    '    const ed = parseLocalDate(lineItem.permit_expiration_date);\r\n' +
+    '    const id = parseLocalDate(installDate);\r\n' +
+    '    return !!(ed && id && differenceInDays(ed, id) < 0);\r\n' +
+    '  })();\r\n' +
+    '  const localityLabel = lineItem.locality_name || "—";\r\n' +
+    '  const appliedByLabel = (() => {\r\n' +
+    '    const who = lineItem.applied_by || lineItem.created_by || "";\r\n' +
+    '    const when = lineItem.applied_date || lineItem.created_date || "";\r\n' +
+    '    if (!who && !when) return "";\r\n' +
+    '    const date = when ? (() => { try { return format(new Date(when), "MMM d"); } catch { return when.slice(0, 10); } })() : "";\r\n' +
+    '    return `Linked by ${who || "unknown"}${date ? ` · ${date}` : ""}`;\r\n' +
+    '  })();\r\n' +
+    '  const currentUserOwnerLabel = currentUser?.full_name || currentUser?.email || "";\r\n' +
+    '  const ownerOptions = [...new Set((users || []).map((user) => user.full_name || user.email).filter(Boolean))].sort();\r\n' +
+    '  if (currentUserOwnerLabel && !ownerOptions.includes(currentUserOwnerLabel)) ownerOptions.unshift(currentUserOwnerLabel);\r\n' +
+    '  if (lineItem.assigned_to && !ownerOptions.includes(lineItem.assigned_to)) ownerOptions.unshift(lineItem.assigned_to);\r\n' +
+    '  const canAssignToMe = isRegistered && !isCompleted && !String(lineItem.assigned_to || "").trim() && !!currentUserOwnerLabel;\r\n' +
+    '\r\n' +
+    '  const loadJurisdictionPreview = async () => {\r\n' +
+    '    if (jurisdictionMatches !== null || jurisdictionPreviewLoading || !lineItem.locality_name) return;\r\n' +
+    '    setJurisdictionPreviewLoading(true);\r\n' +
+    '    setJurisdictionPreviewError("");\r\n' +
+    '    try {\r\n' +
+    '      const rows = await loadAllEntityRows({\r\n' +
+    '        entity: base44.entities.JurisdictionProfile,\r\n' +
+    '        sort: "name",\r\n' +
+    '        label: `Jurisdiction preview ${lineItem.locality_name}`,\r\n' +
+    '      });\r\n' +
+    '      const normalizedName = normalizePermitJurisdictionName(lineItem.locality_name);\r\n' +
+    '      const normalizedState = String(localityState || "").trim().toLowerCase();\r\n' +
+    '      const matches = (Array.isArray(rows) ? rows : []).filter((jurisdiction) => {\r\n' +
+    '        if (normalizePermitJurisdictionName(jurisdiction?.name) !== normalizedName) return false;\r\n' +
+    '        if (!normalizedState) return true;\r\n' +
+    '        return String(jurisdiction?.state || "").trim().toLowerCase() === normalizedState;\r\n' +
+    '      });\r\n' +
+    '      setJurisdictionMatches(matches);\r\n' +
+    '    } catch (error) {\r\n' +
+    '      console.error("Could not load jurisdiction knowledge preview:", error);\r\n' +
+    '      setJurisdictionPreviewError("Jurisdiction knowledge could not be loaded. Open the full Jurisdictions view to retry.");\r\n' +
+    '    } finally {\r\n' +
+    '      setJurisdictionPreviewLoading(false);\r\n' +
+    '    }\r\n' +
+    '  };\r\n' +
+    '\r\n' +
+    '  return (\r\n' +
+    '    <div\r\n' +
+    "      className={`group/line px-3 py-2 transition-colors ${isCompleted ? 'opacity-60 bg-gray-50/40' : 'hover:bg-gray-50/40'}`}\r\n" +
+    '      style={followupStyle}\r\n' +
+    '    >\r\n' +
+    '      {!expanded ? (() => {\r\n' +
+    '        const next = getPermitLineRecommendation(lineItem, today);\r\n' +
+    '        return <button type="button" onClick={toggleExpanded} aria-expanded={false}\r\n' +
+    '          className="grid w-full min-w-0 gap-2 rounded py-2 text-left text-xs sm:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,.8fr)] sm:items-center">\r\n' +
+    '          <span className="flex min-w-0 items-start gap-2"><ChevronRight className="mt-0.5 h-4 w-4 shrink-0 text-purple-700" /><span className="min-w-0">\r\n' +
+    '            <strong className="block break-words text-sm text-slate-900">{lineItem.row_name || officeAuthority?.office_name || officeTypes.join(", ") || "Permit"}</strong>\r\n' +
+    '            <span className="text-slate-600">{localityLabel}{lineItem.permit_number && ` · #${lineItem.permit_number}`}</span>\r\n' +
+    '          </span></span>\r\n' +
+    '          <span className="pl-6 sm:pl-0"><span className="block text-slate-500">{next.key === "waiting" ? "Waiting" : "Permit status"}</span>{next.step?.name || next.nextAction}\r\n' +
+    '            {blockers.length > 0 && <strong className="block text-red-800">{blockers[0]}</strong>}\r\n' +
+    '            {(expectedReplyOverdue || permitExpired) && <strong className="block text-amber-800">{permitExpired ? "Renewal needed" : "Reply overdue"}</strong>}\r\n' +
+    '          </span>\r\n' +
+    '          <span className="pl-6 text-slate-700 sm:pl-0">{lineItem.assigned_to || "Unassigned"}<span className="block text-slate-500">Next follow-up: {lineItem.next_followup_date || "Not scheduled"}</span></span>\r\n' +
+    '        </button>;\r\n' +
+    '      })() : (\r\n' +
+    '      <>\r\n' +
+    '      <div className="mb-3 flex flex-wrap items-center gap-2">\r\n' +
+    '        <button type="button" onClick={toggleExpanded} aria-expanded={true} title="Collapse permit"\r\n' +
+    '          className="flex min-h-10 min-w-0 items-center gap-2 rounded text-left font-semibold text-slate-900 hover:text-purple-800">\r\n' +
+    '          <ChevronDown className="h-4 w-4 shrink-0" />\r\n' +
+    '          {lineItem.row_name || officeAuthority?.office_name || "Permit details"} · {localityLabel}\r\n' +
+    '        </button>\r\n' +
+    '      '... 24760 more characters
+  
+      at TestContext.<anonymous> (file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-permitting-locality-authority-selection.mjs:265:10)
+      at Test.runInAsyncScope (node:internal/test_runner/test:896:14)
+      at Test.run (node:internal/test_runner/test:1446:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:1018:18)
+      at Test.postRun (node:internal/test_runner/test:1588:19)
+      at Test.run (node:internal/test_runner/test:1511:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1018:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'import { useEffect, useRef, useState } from "react";\r\nimport { base44 } from "@/api/base44Client";\r\nimport { PermitChecklist } from "./PermitChecklist";\r\nimport { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";\r\nimport { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";\r\nimport {\r\n  AlertDialog,\r\n  AlertDialogAction,\r\n  AlertDialogCancel,\r\n  AlertDialogContent,\r\n...',
+    expected: /Link legacy line to office/,
+    operator: 'match',
+    diff: 'simple'
+  }
+

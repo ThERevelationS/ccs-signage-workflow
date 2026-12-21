@@ -1,0 +1,2 @@
+PASS CustomerSummary service role, authenticated identity, 404-only missing, transient errors and client guard
+

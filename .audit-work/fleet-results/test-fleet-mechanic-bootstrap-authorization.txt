@@ -1,0 +1,11 @@
+✔ mechanic bootstrap revalidates the live grant after Fleet data loads and before scope projection (0.6532ms)
+✔ bootstrap passes the access entity into portal payload revalidation (0.1038ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 3.8688
+

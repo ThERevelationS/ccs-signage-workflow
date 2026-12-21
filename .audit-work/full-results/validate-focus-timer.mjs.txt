@@ -1,0 +1,16 @@
+PASS default is one 25-minute focus block and a 5-minute break
+PASS start uses a deadline instead of counting browser interval ticks
+PASS pause freezes the actual remainder, resume gets a new deadline
+PASS refresh after deadline completes exactly one focus block
+PASS finished focus waits for explicit user action before starting a break
+PASS a completed break does not change focus-block count or auto start
+PASS custom durations remain bounded to supported presets
+PASS running timers cannot silently change their mode or duration
+PASS reset stops the timer without losing task or preferences
+PASS corrupted running state pauses safely and does not manufacture completions
+PASS malformed preferences, task and statuses are bounded
+PASS stored data is scoped separately for each account
+PASS display remains predictable and accessible
+PASS explicit start from finished begins a fresh block, never modifies payroll
+PASS 14/14 Focus Timer synthetic scenarios
+

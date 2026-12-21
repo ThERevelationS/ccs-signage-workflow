@@ -1,0 +1,38 @@
+✖ Changing or leaving Admin revokes delete owner and confirmation (1.3111ms)
+✔ Ordinary deletion succeeds once, closes its confirmation, and refreshes current directory (0.9148ms)
+✔ Late old deletion success cannot dismiss new confirmation or refresh current directory (0.1708ms)
+✔ Late old deletion failure cannot dismiss new confirmation or refresh current directory (0.0873ms)
+✔ Returning to identical session token cannot re-own an old response (0.1718ms)
+✔ Current-session backend failure displays error, closes confirmation, refreshes, and releases lock (0.0986ms)
+✔ Stale, missing, or cross-user confirmations never dispatch a deletion (0.1254ms)
+✔ Unauthenticated, updating, or unverified directory cannot dispatch delete (0.1096ms)
+✔ Unmounted deletion completion cannot mutate the page or trigger a refresh (0.1032ms)
+ℹ tests 9
+ℹ suites 0
+ℹ pass 8
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 7.0711
+
+✖ failing tests:
+
+test at scripts\test-admin-user-deletion-session-fencing.mjs:54:1
+✖ Changing or leaving Admin revokes delete owner and confirmation (1.3111ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /deletionOwner\.current = null;\s*deletionInFlight\.current = false;\s*setDeletionSaving\(false\);\s*setDeleteConfirm\(null\)/. Input:
+  
+  ''
+  
+      at TestContext.<anonymous> (file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-admin-user-deletion-session-fencing.mjs:56:10)
+      at Test.runInAsyncScope (node:internal/test_runner/test:896:14)
+      at Test.run (node:internal/test_runner/test:1446:25)
+      at Test.start (node:internal/test_runner/test:1306:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:363:17) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: '',
+    expected: /deletionOwner\.current = null;\s*deletionInFlight\.current = false;\s*setDeletionSaving\(false\);\s*setDeleteConfirm\(null\)/,
+    operator: 'match',
+    diff: 'simple'
+  }

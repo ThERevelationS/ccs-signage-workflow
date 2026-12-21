@@ -1,0 +1,5 @@
+PASS successful Order sync expires nine seconds after completion; six-hour-old completion never reopens
+PASS review, errors, skipped stages, conflicts, malformed dates and running status never auto-dismiss
+PASS each completion receives a distinct dismissal identity
+PASS healthy syncs use app-wide compact horizontal UI and expire from actual completion time
+

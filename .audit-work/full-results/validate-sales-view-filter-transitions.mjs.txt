@@ -1,0 +1,2 @@
+Sales Table/Board/Daily filter transitions: 10/10 PASS.
+

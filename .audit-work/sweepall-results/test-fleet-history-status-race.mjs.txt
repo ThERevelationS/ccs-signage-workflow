@@ -1,0 +1,15 @@
+✔ FleetHistory: a superseded status response cannot overwrite a newer status (0.7624ms)
+✔ FleetHistory: a chained status change uses the freshly applied updated_date (0.4904ms)
+✔ FleetHistory: a second status change on the same report is blocked while one is in flight (0.0747ms)
+✔ FleetHistory: a stale status failure cannot surface an error over a newer change (0.103ms)
+✔ FleetHistory: status changes on different reports can proceed concurrently (0.1222ms)
+✔ FleetHistory: a report cannot be sent an invalid status (0.0525ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 6
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 3.988
+

@@ -1,0 +1,1 @@
+PASS module-wire-ownership (89 asserts: 6 wires x {line uniqueness, deterministic projection, fail-closed malformed, verbatim passthrough, no_record} + vinyl line-source precedence)

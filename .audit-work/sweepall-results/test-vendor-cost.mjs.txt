@@ -1,0 +1,2 @@
+PASS vendor-cost (130 asserts)
+

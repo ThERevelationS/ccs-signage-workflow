@@ -1,0 +1,2 @@
+PASS cnc-pricing-wire (193 asserts)
+

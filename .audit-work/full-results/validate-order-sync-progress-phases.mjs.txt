@@ -1,0 +1,6 @@
+PASS explicit backend phase fraction keeps granular progress moving during rate-limit wait
+PASS transport emits live wait and retry lifecycle callbacks around a safe 429 retry
+PASS Order backend publishes write, backoff, retry, verification, Base44 confirmation and review stages
+PASS compact Order sync toast shows the live phase and detailed current operation
+PASS Sales creation is guarded without changing Order-only progress hooks
+

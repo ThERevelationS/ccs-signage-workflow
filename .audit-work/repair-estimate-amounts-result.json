@@ -1,0 +1,257 @@
+{
+ "probe": false,
+ "done": 49,
+ "skipped": 1,
+ "failed": 0,
+ "results": [
+  {
+   "id": "6b19acfad82e968af50b1a09",
+   "why": "already number"
+  },
+  {
+   "id": "6b19acfad82e968af50b1a08",
+   "ok": true,
+   "value": 1580.52
+  },
+  {
+   "id": "6b1725eafbea20b4d893d314",
+   "ok": true,
+   "value": 2165.62
+  },
+  {
+   "id": "6b13315e1468dc401db38f02",
+   "ok": true,
+   "value": 4268.84
+  },
+  {
+   "id": "6b0db32d118d42864678cfb7",
+   "ok": true,
+   "value": 9187.08
+  },
+  {
+   "id": "6b0db32d118d42864678cfb5",
+   "ok": true,
+   "value": 5434.41
+  },
+  {
+   "id": "6b073733a616926b76ae2a1d",
+   "ok": true,
+   "value": 5250.89
+  },
+  {
+   "id": "6b04788bb4ad3a78af5c8361",
+   "ok": true,
+   "value": 2597.34
+  },
+  {
+   "id": "6b0408a245a8a6b9e9716ac9",
+   "ok": true,
+   "value": 1058.64
+  },
+  {
+   "id": "6b0408a245a8a6b9e9716ac8",
+   "ok": true,
+   "value": 5885.95
+  },
+  {
+   "id": "6b0408a245a8a6b9e9716ac4",
+   "ok": true,
+   "value": 43208.4
+  },
+  {
+   "id": "6aff0b6f19152eae306f9f9e",
+   "ok": true,
+   "value": 619038.66
+  },
+  {
+   "id": "6aff0b6f19152eae306f9f9b",
+   "ok": true,
+   "value": 1506.11
+  },
+  {
+   "id": "6af6142cbf23a00e423a03fc",
+   "ok": true,
+   "value": 3852.14
+  },
+  {
+   "id": "6aeb7a8d7a4e05808552b78e",
+   "ok": true,
+   "value": 12070.39
+  },
+  {
+   "id": "6ae4f14bd9d2fae80b0299ed",
+   "ok": true,
+   "value": 400
+  },
+  {
+   "id": "6ae20937313ade2322c4fed8",
+   "ok": true,
+   "value": 1910.38
+  },
+  {
+   "id": "6ae0fe15dfee6f80e6c32627",
+   "ok": true,
+   "value": 1383.01
+  },
+  {
+   "id": "6ae0f3869c6e1a633d2c35af",
+   "ok": true,
+   "value": 2311.09
+  },
+  {
+   "id": "6ae0e8f02b7b6d47a36cca6f",
+   "ok": true,
+   "value": 3308.73
+  },
+  {
+   "id": "6adf62b4595d0a2bc6bcfb95",
+   "ok": true,
+   "value": 1941.5
+  },
+  {
+   "id": "6adabff1d8bdac6656452cc2",
+   "ok": true,
+   "value": 350
+  },
+  {
+   "id": "6adabff1d8bdac6656452cbc",
+   "ok": true,
+   "value": 9841.46
+  },
+  {
+   "id": "6adabff1d8bdac6656452cb9",
+   "ok": true,
+   "value": 6153.06
+  },
+  {
+   "id": "6adabff1d8bdac6656452cb4",
+   "ok": true,
+   "value": 10164.43
+  },
+  {
+   "id": "6adabff1d8bdac6656452cac",
+   "ok": true,
+   "value": 17015.17
+  },
+  {
+   "id": "6adabff1d8bdac6656452cab",
+   "ok": true,
+   "value": 4357.92
+  },
+  {
+   "id": "6adabff1d8bdac6656452c96",
+   "ok": true,
+   "value": 11837.59
+  },
+  {
+   "id": "6abffd45d6fdf6b01da761b9",
+   "ok": true,
+   "value": 2377.05
+  },
+  {
+   "id": "6abe75c88ce11a0e48ab2d31",
+   "ok": true,
+   "value": 526.02
+  },
+  {
+   "id": "6abdbb51d4a5bbdf2d56ee75",
+   "ok": true,
+   "value": 4715.48
+  },
+  {
+   "id": "6abdbb51d4a5bbdf2d56ee73",
+   "ok": true,
+   "value": 2580.2
+  },
+  {
+   "id": "6abdbb51d4a5bbdf2d56ee71",
+   "ok": true,
+   "value": 6463.98
+  },
+  {
+   "id": "6ab444e0f84d8ff6a30bb8d6",
+   "ok": true,
+   "value": 9365.54
+  },
+  {
+   "id": "6ab444dc1527e1647231929c",
+   "ok": true,
+   "value": 4145.75
+  },
+  {
+   "id": "6ab444b49d2ceaa41dfc15b6",
+   "ok": true,
+   "value": 13391.81
+  },
+  {
+   "id": "6ab444b49d2ceaa41dfc15b0",
+   "ok": true,
+   "value": 1110.28
+  },
+  {
+   "id": "6ab444b49d2ceaa41dfc15a7",
+   "ok": true,
+   "value": 4802.24
+  },
+  {
+   "id": "6ab444b49d2ceaa41dfc159b",
+   "ok": true,
+   "value": 14347.6
+  },
+  {
+   "id": "6ab444b49d2ceaa41dfc1589",
+   "ok": true,
+   "value": 14108.57
+  },
+  {
+   "id": "6ab444b49d2ceaa41dfc1588",
+   "ok": true,
+   "value": 8106.55
+  },
+  {
+   "id": "6ab444b49d2ceaa41dfc1584",
+   "ok": true,
+   "value": 13121.11
+  },
+  {
+   "id": "6ab444b49d2ceaa41dfc1577",
+   "ok": true,
+   "value": 2014.09
+  },
+  {
+   "id": "6ab444b49d2ceaa41dfc1575",
+   "ok": true,
+   "value": 4900.28
+  },
+  {
+   "id": "6ab444b49d2ceaa41dfc1571",
+   "ok": true,
+   "value": 8911.23
+  },
+  {
+   "id": "6ab444b49d2ceaa41dfc1570",
+   "ok": true,
+   "value": 1897.09
+  },
+  {
+   "id": "6ab444b0321a02eebe9472b5",
+   "ok": true,
+   "value": 113636.96
+  },
+  {
+   "id": "6ab444b0321a02eebe9472a7",
+   "ok": true,
+   "value": 44678.86
+  },
+  {
+   "id": "6ab444aa837e2f2441dcc560",
+   "ok": true,
+   "value": 7543.21
+  },
+  {
+   "id": "6ab44487de80f1e43484b7d8",
+   "ok": true,
+   "value": 8038.85
+  }
+ ]
+}

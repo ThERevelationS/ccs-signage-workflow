@@ -1,0 +1,5 @@
+PASS mocked response-loss read-back distinguishes verified completion from durable pending without repeating a write
+PASS omissions, duplicates, deleted/mislinked Orders, unverified metadata and malformed reads fail closed
+PASS mocked read timeout and incomplete response cannot be mistaken for successful synchronization
+PASS UI recovery refuses filtered-list absence as success and preserves pending Orders after uncertain responses
+

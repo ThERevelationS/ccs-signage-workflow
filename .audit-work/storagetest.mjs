@@ -1,0 +1,11 @@
+const { chromium } = await import("/tmp/sips-browser-check/node_modules/playwright/index.mjs");
+const browser = await chromium.launch({ headless: true });
+const context = await browser.newContext();
+const page = await browser.newPage ? null : null;
+const p = await context.newPage();
+await p.goto("data:text/html,<html><body>hi</body></html>");
+await p.evaluate(() => localStorage.setItem("darkMode", "true"));
+console.log("before reload:", await p.evaluate(() => localStorage.getItem("darkMode")));
+await p.reload();
+console.log("after reload:", await p.evaluate(() => localStorage.getItem("darkMode")));
+await browser.close();

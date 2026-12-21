@@ -1,0 +1,9 @@
+ok PM1 non-reinforcement and malformed rows return null — never break printing
+ok PM2 a valid reinforcement part renders the honesty disclosures
+ok PM3 print rows never throw on adversarial input
+ok PS1 every dimension field carries an honestly-shaped metadata entry
+ok PS2 signedness follows the documented rule — offsets signed, dimensions unsigned
+ok PS3 the resolver fails closed — unknown sections/fields never render guessed labels
+ok PS4 the schema map is frozen — mutation never corrupts the shared source
+foundation-print-schema passed=7 failed=0
+

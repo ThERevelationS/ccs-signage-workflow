@@ -1,0 +1,10 @@
+PASS finished conflict focuses Close & review board
+PASS in-flight conflict does not focus the disabled cancel button
+PASS transient save errors do not force review focus
+PASS closed dialog does not move keyboard focus
+PASS dismissal prevents missing-trigger focus and returns focus to board heading
+PASS modal still blocks stale confirmation after a conflict
+PASS mobile dialog leaves screen gutters and scrolls long errors
+PASS board heading can receive visible programmatic keyboard focus
+PASS 8 Clear Revisit accessibility checks
+

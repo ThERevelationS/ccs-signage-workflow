@@ -1,0 +1,4 @@
+PASS Order Export is default OFF, admin-only, independently assigned and guarded at the button and export method
+PASS review buttons are removed from Order Form without losing admin-only diagnostics
+PASS mobile Order Form no longer traps card content inside nested overflow-hidden containers
+

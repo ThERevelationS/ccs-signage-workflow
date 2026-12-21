@@ -1,0 +1,15 @@
+✔ catalog normalization preserves state and retained evidence from newer office reviews (0.9151ms)
+✔ workflow edits preserve current identity review and state without changing authority (0.1585ms)
+✔ contact changes revoke verification while retaining evidence and history (0.1337ms)
+✔ candidate revocation preserves provenance and shortcut re-verification is rejected (0.2903ms)
+✔ retained evidence never fabricates a verification flag (0.0691ms)
+✔ locality copy keeps independent workflow and does not inherit identity review as authority (0.1654ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 6
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 4.7743
+

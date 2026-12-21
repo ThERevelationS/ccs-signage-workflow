@@ -1,0 +1,20 @@
+ok RR1 the seed corpus registers with zero errors
+ok RR2 no ACTIVE rule lacks a verified citation — the license policy holds
+ok RR3 every active rule carries a complete register-shaped citation
+ok RR4 the corpus is deeply immutable — mutation never corrupts the registry
+ok RR5 gated max comparator passes at/below the ceiling and fails above
+ok RR6 a missing actual is unverified — and unverified fails closed
+ok RR7 informational (bare) param keys never gate
+ok RR8 a held rule can never gate — the gap documents but does not certify
+ok RR9 an unverified source coerces a would-be active rule to held
+ok RR10 malformed rules fail registration closed with honest errors
+ok RR11 invalid seeds never silently activate — they record as errors
+ok RR12 domain lookup matches subtrees exactly
+ok RR13 applicability contradiction excludes; missing context never excludes
+ok RR14 bar-size classes map per the documented boundary
+ok RR15 the source index carries a class on every entry — no open holes
+ok RR16 every method domain has a seed — the open-hole enumeration is honest
+ok RR17 the license policy forbids paid-standard content reproduction
+ok RR18 authority-class lookup resolves honestly for known and unknown ids
+ok RR19 held rules are visible by default in allRules but excluded from gating lookups
+foundation-rule-registry passed=19 failed=0

@@ -1,0 +1,36 @@
+✔ Timed-out client scan retains ownership until original SDK response settles (197.3422ms)
+✔ Recognized backend deadline response initiates pause without exposing another operation (61.7672ms)
+✔ Ordinary fast read errors do not delay manual recovery (0.2449ms)
+✔ Invalid parameters block invocation before server access (0.1411ms)
+✖ Read-only scan uses coordination, while backend exposes only the known deadline safely (11.4548ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 4
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 273.8028
+
+✖ failing tests:
+
+test at scripts\test-admin-deletion-impact-retry-coordination.mjs:82:1
+✖ Read-only scan uses coordination, while backend exposes only the known deadline safely (11.4548ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  2 !== 1
+  
+      at TestContext.<anonymous> (file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-admin-deletion-impact-retry-coordination.mjs:88:10)
+      at Test.runInAsyncScope (node:internal/test_runner/test:896:14)
+      at Test.run (node:internal/test_runner/test:1446:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:1018:18)
+      at Test.postRun (node:internal/test_runner/test:1588:19)
+      at Test.run (node:internal/test_runner/test:1511:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1018:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 2,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

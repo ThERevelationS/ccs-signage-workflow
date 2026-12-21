@@ -1,0 +1,17 @@
+✔ locality office retains canonical catalog provenance with independent workflow IDs (0.5913ms)
+✔ same catalog office can serve multiple localities without sharing editable IDs (0.1063ms)
+✔ legacy catalog entries without IDs still copy without inventing a link (0.3067ms)
+✔ optional provenance field coexists with existing locality and workflow schema (1.1221ms)
+✔ staff-verified catalog identity and official source resolve for locality review (0.1257ms)
+✔ legacy catalog and ID-only links resolve but never fabricate verification (0.0595ms)
+✔ stale, contradictory or duplicate canonical catalog links fail closed (0.0527ms)
+✔ locality selection and linked office review display provenance without legal-authority claims (0.2977ms)
+ℹ tests 8
+ℹ suites 0
+ℹ pass 8
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 5.5644
+

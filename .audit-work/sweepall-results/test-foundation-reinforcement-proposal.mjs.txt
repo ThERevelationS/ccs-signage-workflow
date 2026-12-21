@@ -1,0 +1,19 @@
+ok happy path: proposal computes, comparisons compose, canAccept true
+ok comparisons carry before/proposed/delta for steel supports and item
+ok missing preliminary acknowledgment blocks acceptance
+ok partial warning acknowledgment blocks acceptance
+ok context mismatch: stale sourceUpdatedAt is rejected
+ok duplicate component ids are ambiguous, never first-match priced
+ok unsupported active calculation version is never silently replaced
+ok modeled-but-unresolvable supports hold the proposal
+ok deterministic: identical inputs yield identical basis keys
+ok basis key changes when the design changes
+ok accept: exact eligible proposal commits immutable item with support money
+ok accept: stale inputs (design drift after preview) are rejected
+ok accept: wrong proposal id is rejected before any recalculation
+ok accept: non-accepting proposal is rejected
+ok accept: acceptance requires an explicit parseable timestamp
+ok accept: catalog drift after preview is stale-rejected
+ok accept: untargeted items pass through untouched
+foundation-reinforcement-proposal passed=17 failed=0
+

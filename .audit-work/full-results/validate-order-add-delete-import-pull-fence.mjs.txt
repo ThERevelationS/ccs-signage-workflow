@@ -1,0 +1,5 @@
+PASS Add, Delete and Excel import all reject same-tick and rendered manual pulls before any entity or backend write
+PASS import picker cannot open during the active pull, including the synchronous pre-render window
+PASS visible Delete actions disable during pulls and existing pull-start action serialization remains intact
+PASS in-flight Add, Delete and import each block manual Smartsheet Sync without changing action ownership
+

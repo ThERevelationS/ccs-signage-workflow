@@ -1,0 +1,1 @@
+PASS po-required (36 asserts)

@@ -6967,6 +6967,7 @@ function formatFoundationDimension(inches) {
 
 // src/components/estimator/foundation/FoundationLayoutCanvas.jsx
 import { Fragment, jsx as jsx2, jsxs } from "react/jsx-runtime";
+var EMPTY_ARRAY = [];
 var HANDLE_CURSORS = {
   nw: "nwse-resize",
   se: "nwse-resize",
@@ -7173,11 +7174,11 @@ var ElevationStrip = ({ items, poles, cabinets = [], selIds, widthIn, onSelect }
   ] });
 };
 function FoundationLayoutCanvas({
-  items = [],
-  poles = [],
-  walls = [],
-  wallCaps = [],
-  signageCabinets = [],
+  items = EMPTY_ARRAY,
+  poles = EMPTY_ARRAY,
+  walls = EMPTY_ARRAY,
+  wallCaps = EMPTY_ARRAY,
+  signageCabinets = EMPTY_ARRAY,
   onMoveItem,
   sceneHistory = null,
   sceneSelection = null,

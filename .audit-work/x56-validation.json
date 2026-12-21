@@ -1,0 +1,307 @@
+{
+ "h1": "Sign Shop",
+ "builders": [
+  {
+   "index": 0,
+   "rowText": "test — Concrete | Masonry | Poles BUILDER · Concrete | Masonry | Poles⚡ Built here Price c",
+   "explainVisible": true,
+   "rows": [
+    {
+     "label": "Footing line items",
+     "amount": "$0.00"
+    },
+    {
+     "label": "Delivered concrete",
+     "amount": "$0.00"
+    },
+    {
+     "label": "Walls",
+     "amount": "$0.00"
+    },
+    {
+     "label": "Wall caps",
+     "amount": "$0.00"
+    },
+    {
+     "label": "Poles and pole-mounted signs",
+     "amount": "$0.00"
+    },
+    {
+     "label": "Equipment",
+     "amount": "$0.00"
+    },
+    {
+     "label": "Signage cabinets",
+     "amount": "$0.00"
+    },
+    {
+     "label": "Landscaping",
+     "amount": "$0.00"
+    },
+    {
+     "label": "Added parts",
+     "amount": "$13.75"
+    },
+    {
+     "label": "Builder cost + added parts",
+     "amount": "$13.75"
+    }
+   ],
+   "reconciles": true,
+   "totalLabel": "Builder cost + added parts",
+   "rowCount": 10,
+   "total": 13.75,
+   "partSum": 13.75
+  },
+  {
+   "index": 1,
+   "rowText": "ZZ X3 Permits & Fees BUILDER · Permits & Fees⚡ Built here Price currentin progress · 0 Par",
+   "explainVisible": false
+  },
+  {
+   "index": 2,
+   "rowText": "ZZ X4-05 stale browser finalization QA — CNC Router BUILDER · CNC Router⚡ Built here Price",
+   "explainVisible": true,
+   "rows": [
+    {
+     "label": "Machine",
+     "amount": "$10.80"
+    },
+    {
+     "label": "Labor",
+     "amount": "$22.50"
+    },
+    {
+     "label": "Added parts",
+     "amount": "$33.30"
+    },
+    {
+     "label": "Builder cost + added parts",
+     "amount": "$66.60"
+    }
+   ],
+   "reconciles": true,
+   "totalLabel": "Builder cost + added parts",
+   "rowCount": 4,
+   "total": 66.6,
+   "partSum": 66.6
+  },
+  {
+   "index": 3,
+   "rowText": "ZZ X4-05 stale browser finalization QA — Laser BUILDER · Laser⚡ Built here Price currentin",
+   "explainVisible": true,
+   "rows": [
+    {
+     "label": "Machine",
+     "amount": "$10.16"
+    },
+    {
+     "label": "Supplies",
+     "amount": "$0.00"
+    },
+    {
+     "label": "Labor",
+     "amount": "$1.14"
+    },
+    {
+     "label": "Added parts",
+     "amount": "$11.30"
+    },
+    {
+     "label": "Builder cost + added parts",
+     "amount": "$22.61"
+    }
+   ],
+   "reconciles": true,
+   "totalLabel": "Builder cost + added parts",
+   "rowCount": 5,
+   "total": 22.61,
+   "partSum": 22.6
+  },
+  {
+   "index": 4,
+   "error": "locator.evaluate: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('button', { name: /Edit Pr"
+  },
+  {
+   "index": 5,
+   "rowText": "ZZ X4-05 stale browser finalization QA — Brick & Stone BUILDER · Brick & Stone⚡ Built here",
+   "explainVisible": true,
+   "rows": [
+    {
+     "label": "Masonry units",
+     "amount": "$161.70"
+    },
+    {
+     "label": "Mortar",
+     "amount": "$24.00"
+    },
+    {
+     "label": "Labor",
+     "amount": "$226.88"
+    },
+    {
+     "label": "Builder markup",
+     "amount": "$0.00"
+    },
+    {
+     "label": "Added parts",
+     "amount": "$412.58"
+    },
+    {
+     "label": "Builder cost + added parts",
+     "amount": "$825.15"
+    }
+   ],
+   "reconciles": true,
+   "totalLabel": "Builder cost + added parts",
+   "rowCount": 6,
+   "total": 825.15,
+   "partSum": 825.16
+  },
+  {
+   "index": 6,
+   "rowText": "ZZ X4-05 stale browser finalization QA — Sign Maintenance BUILDER · Sign Maintenance⚡ Buil",
+   "explainVisible": true,
+   "rows": [
+    {
+     "label": "Service labor",
+     "amount": "$43.33"
+    },
+    {
+     "label": "Materials",
+     "amount": "$0.00"
+    },
+    {
+     "label": "Supplies",
+     "amount": "$0.00"
+    },
+    {
+     "label": "Equipment",
+     "amount": "$0.00"
+    },
+    {
+     "label": "Personnel",
+     "amount": "$0.00"
+    },
+    {
+     "label": "Travel",
+     "amount": "$0.00"
+    },
+    {
+     "label": "Builder markup",
+     "amount": "$0.00"
+    },
+    {
+     "label": "Added parts",
+     "amount": "$43.33"
+    },
+    {
+     "label": "Builder cost + added parts",
+     "amount": "$86.67"
+    }
+   ],
+   "reconciles": true,
+   "totalLabel": "Builder cost + added parts",
+   "rowCount": 9,
+   "total": 86.67,
+   "partSum": 86.66
+  },
+  {
+   "index": 7,
+   "rowText": "ZZ X4-05 stale browser finalization QA — Painting BUILDER · Painting⚡ Built here Price cur",
+   "explainVisible": true,
+   "rows": [
+    {
+     "label": "Paint mask",
+     "amount": "$0.00"
+    },
+    {
+     "label": "Paint and supplies",
+     "amount": "$30.00"
+    },
+    {
+     "label": "Painting labor",
+     "amount": "$91.91"
+    },
+    {
+     "label": "Added parts",
+     "amount": "$121.91"
+    },
+    {
+     "label": "Builder cost + added parts",
+     "amount": "$243.83"
+    }
+   ],
+   "reconciles": true,
+   "totalLabel": "Builder cost + added parts",
+   "rowCount": 5,
+   "total": 243.83,
+   "partSum": 243.82
+  },
+  {
+   "index": 8,
+   "rowText": "ZZ X4-05 stale browser finalization QA — Vinyl & Graphics BUILDER · Vinyl & Graphics⚡ Buil",
+   "explainVisible": true,
+   "rows": [
+    {
+     "label": "Workflow materials",
+     "amount": "$1.97"
+    },
+    {
+     "label": "Machine time",
+     "amount": "$8.00"
+    },
+    {
+     "label": "Workflow labor",
+     "amount": "$11.00"
+    },
+    {
+     "label": "Installation equipment",
+     "amount": "$0.00"
+    },
+    {
+     "label": "Installation personnel",
+     "amount": "$0.00"
+    },
+    {
+     "label": "Travel",
+     "amount": "$0.00"
+    },
+    {
+     "label": "Supplies",
+     "amount": "$0.10"
+    },
+    {
+     "label": "Builder markup",
+     "amount": "$0.00"
+    },
+    {
+     "label": "Added parts",
+     "amount": "$21.07"
+    },
+    {
+     "label": "Builder cost + added parts",
+     "amount": "$42.13"
+    }
+   ],
+   "reconciles": true,
+   "totalLabel": "Builder cost + added parts",
+   "rowCount": 10,
+   "total": 42.13,
+   "partSum": 42.14
+  },
+  {
+   "index": 9,
+   "error": "locator.evaluate: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('button', { name: /Edit Pr"
+  },
+  {
+   "index": 10,
+   "error": "locator.evaluate: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('button', { name: /Edit Pr"
+  },
+  {
+   "index": 11,
+   "error": "locator.evaluate: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('button', { name: /Edit Pr"
+  }
+ ],
+ "errors": []
+}

@@ -1,0 +1,12 @@
+PASS Source stacking and Layout integration contracts
+PASS Desktop top navigation and route persistence use the real CCS Layout
+PASS Compact View persists and actually tightens desktop navigation density
+PASS Top bar spring-collapse is multi-frame; Navigation Bar bump previews and pins
+PASS Sidebar becomes truly compact and uses the same smooth bump-out collapse
+PASS Glass shell and Focus dialog remain dark-mode compatible
+PASS Signed-out state hides Focus Timer and account remounts remain isolated
+PASS Mobile keeps Focus paired inside More menu with no floating obstruction or overflow
+PASS Official Work Pause layer outranks Focus UI without altering personal timer state
+PASS 9/9 real-Layout Focus Timer acceptance scenarios
+
+[baseline-browser-mapping] The data in this module is over two months old.  To ensure accurate Baseline data, please update: `npm i baseline-browser-mapping@latest -D`

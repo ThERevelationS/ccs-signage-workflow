@@ -1,0 +1,1 @@
+PASS product removal service: fresh child reads, 404 recovery, non-404, caps, malformed rows, late child

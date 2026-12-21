@@ -1,0 +1,8 @@
+PASS newer successful read wins if older successful read finishes last
+PASS older failed read cannot replace successful newer state with stale error
+PASS latest failed read stays authoritative and older success does not clear error
+PASS a confirmed product type setting write invalidates an older pending read
+PASS saving a reusable checklist option prevents a pending load from restoring older items
+PASS saving a product checklist prevents a pending load from restoring older rows
+6/6 SIPS Template Builder read/write ordering checks passed
+

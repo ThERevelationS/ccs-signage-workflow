@@ -1,0 +1,18 @@
+PASS Desktop: acknowledged draft plus failed refresh keeps retry and keyboard focus
+PASS Desktop: Save & Submit announces result; Tab and Escape remain safe
+PASS Desktop: approval removes decision buttons without stranding focus
+PASS Mobile: submitted estimate filtered out returns focus to status filter
+PASS Desktop: uncertain submit preserves draft and requires status check
+PASS Desktop: failed GET blocks all estimate mutations until retry succeeds
+PASS Mobile: failed GET allows safe Escape and a clean reopen
+PASS Desktop: uncertain submit and failed status GET never replay save or submit
+PASS Desktop: lost acknowledgment after committed submit reconciles as submitted
+PASS Desktop: conflicting draft version keeps uncertain submission blocked
+PASS Desktop: an old in-flight GET cannot overwrite a reopened estimate
+PASS Desktop: lost approval acknowledgment reconciles without repeating the decision
+PASS Desktop: uncommitted decision is unlocked only after server verification
+PASS Desktop: failed decision-status GET keeps approval actions blocked
+PASS Desktop: concurrent estimate change keeps an uncertain decision fail-closed
+REPAIR_ESTIMATE_BROWSER_PASS=15
+
+[baseline-browser-mapping] The data in this module is over two months old.  To ensure accurate Baseline data, please update: `npm i baseline-browser-mapping@latest -D`

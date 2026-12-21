@@ -1,0 +1,2 @@
+Estimate sales_stage stamp skipped: Estimate sales_stage sync stamp changed in another session (updated_date). Reload before saving. No Estimate fields were overwritten.
+PASS customer sync pipeline (30 cases)

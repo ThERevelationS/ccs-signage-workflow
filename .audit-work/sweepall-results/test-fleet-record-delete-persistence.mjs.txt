@@ -1,0 +1,15 @@
+✔ deletes only the exact expected Fleet record version (0.8589ms)
+✔ changed record is preserved and reported as a conflict (0.3498ms)
+✔ lost delete acknowledgement can safely reuse an already-absent result (0.0778ms)
+✔ missing version fails before any delete is attempted (0.0878ms)
+✔ unverifiable delete result fails closed (0.0768ms)
+✔ impossible multi-record delete fails closed (0.07ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 6
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 5.3885
+

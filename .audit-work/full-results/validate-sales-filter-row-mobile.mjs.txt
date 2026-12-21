@@ -1,0 +1,2 @@
+Sales Pipeline mobile secondary-filter layout: 14/14 PASS.
+

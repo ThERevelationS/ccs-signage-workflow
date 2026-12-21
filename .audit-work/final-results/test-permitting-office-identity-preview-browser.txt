@@ -1,0 +1,385 @@
+FAIL layout and tap target 320: locator.waitFor: Timeout 5000ms exceeded.
+Call log:
+[2m  - waiting for getByRole('button', { name: 'Preview saved identity evidence', exact: true }) to be visible[22m
+
+FAIL keyboard preview and readable snapshot 320: locator.waitFor: Timeout 5000ms exceeded.
+Call log:
+[2m  - waiting for getByRole('button', { name: 'Preview saved identity evidence', exact: true }) to be visible[22m
+
+FAIL layout and tap target 390: locator.waitFor: Timeout 5000ms exceeded.
+Call log:
+[2m  - waiting for getByRole('button', { name: 'Preview saved identity evidence', exact: true }) to be visible[22m
+
+FAIL keyboard preview and readable snapshot 390: locator.waitFor: Timeout 5000ms exceeded.
+Call log:
+[2m  - waiting for getByRole('button', { name: 'Preview saved identity evidence', exact: true }) to be visible[22m
+
+FAIL layout and tap target 1280: locator.waitFor: Timeout 5000ms exceeded.
+Call log:
+[2m  - waiting for getByRole('button', { name: 'Preview saved identity evidence', exact: true }) to be visible[22m
+
+FAIL keyboard preview and readable snapshot 1280: locator.waitFor: Timeout 5000ms exceeded.
+Call log:
+[2m  - waiting for getByRole('button', { name: 'Preview saved identity evidence', exact: true }) to be visible[22m
+
+FAIL unsaved draft refused without invocation 390: locator.waitFor: Timeout 5000ms exceeded.
+Call log:
+[2m  - waiting for getByRole('button', { name: 'Preview saved identity evidence', exact: true }) to be visible[22m
+
+FAIL late result and return to old selection stay hidden 390: locator.waitFor: Timeout 5000ms exceeded.
+Call log:
+[2m  - waiting for getByRole('button', { name: 'Preview saved identity evidence', exact: true }) to be visible[22m
+
+FAIL explicit conflict failure 390: locator.waitFor: Timeout 5000ms exceeded.
+Call log:
+[2m  - waiting for getByRole('button', { name: 'Preview saved identity evidence', exact: true }) to be visible[22m
+
+FAIL explicit digest failure 390: locator.waitFor: Timeout 5000ms exceeded.
+Call log:
+[2m  - waiting for getByRole('button', { name: 'Preview saved identity evidence', exact: true }) to be visible[22m
+
+FAIL explicit approved failure 390: locator.waitFor: Timeout 5000ms exceeded.
+Call log:
+[2m  - waiting for getByRole('button', { name: 'Preview saved identity evidence', exact: true }) to be visible[22m
+
+FAIL panel closure suppresses late response 390: locator.waitFor: Timeout 5000ms exceeded.
+Call log:
+[2m  - waiting for getByRole('button', { name: 'Preview saved identity evidence', exact: true }) to be visible[22m
+
+0/12 Chromium checks passed
+
+[baseline-browser-mapping] The data in this module is over two months old.  To ensure accurate Baseline data, please update: `npm i baseline-browser-mapping@latest -D`
+[2m5:41:41 PM[22m [31m[1m[vite][22m[39m [31mInternal server error: Failed to resolve import "/@fsD:DevinProjectsccs-deploy-tip/src/components/permitting/OfficeCandidateEvidencePanel.jsx" from "E:/Temp/permitting-identity-browser-IyUeJ9/main.jsx". Does the file exist?[39m
+  Plugin: [35mvite:import-analysis[39m
+  File: [36mE:/Temp/permitting-identity-browser-IyUeJ9/main.jsx[39m:3:18
+[33m  19 |  import { createRoot } from "react-dom/client";
+  20 |  import original from "./fixture.json";
+  21 |  import Panel from "/@fsD:DevinProjectsccs-deploy-tip/src/components/permitting/OfficeCandidateEvidencePanel.jsx";
+     |                     ^
+  22 |  window.fixture = { original, reads: 0, calls: [], completed: 0, writes: 0, mode: "ok" };
+  23 |  function Fixture() {[39m
+      at TransformPluginContext._formatLog (file:///D:/DevinProjects/ccs-deploy-tip/node_modules/vite/dist/node/chunks/dep-CkSfqg8D.js:42846:41)
+      at TransformPluginContext.error (file:///D:/DevinProjects/ccs-deploy-tip/node_modules/vite/dist/node/chunks/dep-CkSfqg8D.js:42843:16)
+      at normalizeUrl (file:///D:/DevinProjects/ccs-deploy-tip/node_modules/vite/dist/node/chunks/dep-CkSfqg8D.js:40820:23)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async file:///D:/DevinProjects/ccs-deploy-tip/node_modules/vite/dist/node/chunks/dep-CkSfqg8D.js:40939:37
+      at async Promise.all (index 6)
+      at async TransformPluginContext.transform (file:///D:/DevinProjects/ccs-deploy-tip/node_modules/vite/dist/node/chunks/dep-CkSfqg8D.js:40866:7)
+      at async EnvironmentPluginContainer.transform (file:///D:/DevinProjects/ccs-deploy-tip/node_modules/vite/dist/node/chunks/dep-CkSfqg8D.js:42641:18)
+      at async loadAndTransform (file:///D:/DevinProjects/ccs-deploy-tip/node_modules/vite/dist/node/chunks/dep-CkSfqg8D.js:36053:27)
+[2m5:41:41 PM[22m [31m[1m[vite][22m[39m Pre-transform error: Failed to resolve import "/@fsD:DevinProjectsccs-deploy-tip/src/components/permitting/OfficeCandidateEvidencePanel.jsx" from "E:/Temp/permitting-identity-browser-IyUeJ9/main.jsx". Does the file exist?
+  Plugin: [35mvite:import-analysis[39m
+  File: [36mE:/Temp/permitting-identity-browser-IyUeJ9/main.jsx[39m:3:18
+[33m  19 |  import { createRoot } from "react-dom/client";
+  20 |  import original from "./fixture.json";
+  21 |  import Panel from "/@fsD:DevinProjectsccs-deploy-tip/src/components/permitting/OfficeCandidateEvidencePanel.jsx";
+     |                     ^
+  22 |  window.fixture = { original, reads: 0, calls: [], completed: 0, writes: 0, mode: "ok" };
+  23 |  function Fixture() {[39m
+[2m5:41:47 PM[22m [31m[1m[vite][22m[39m Pre-transform error: Failed to resolve import "/@fsD:DevinProjectsccs-deploy-tip/src/components/permitting/OfficeCandidateEvidencePanel.jsx" from "E:/Temp/permitting-identity-browser-IyUeJ9/main.jsx". Does the file exist?
+  Plugin: [35mvite:import-analysis[39m
+  File: [36mE:/Temp/permitting-identity-browser-IyUeJ9/main.jsx[39m:3:18
+[33m  19 |  import { createRoot } from "react-dom/client";
+  20 |  import original from "./fixture.json";
+  21 |  import Panel from "/@fsD:DevinProjectsccs-deploy-tip/src/components/permitting/OfficeCandidateEvidencePanel.jsx";
+     |                     ^
+  22 |  window.fixture = { original, reads: 0, calls: [], completed: 0, writes: 0, mode: "ok" };
+  23 |  function Fixture() {[39m
+[2m5:41:47 PM[22m [31m[1m[vite][22m[39m [31mInternal server error: Failed to resolve import "/@fsD:DevinProjectsccs-deploy-tip/src/components/permitting/OfficeCandidateEvidencePanel.jsx" from "E:/Temp/permitting-identity-browser-IyUeJ9/main.jsx". Does the file exist?[39m
+  Plugin: [35mvite:import-analysis[39m
+  File: [36mE:/Temp/permitting-identity-browser-IyUeJ9/main.jsx[39m:3:18
+[33m  19 |  import { createRoot } from "react-dom/client";
+  20 |  import original from "./fixture.json";
+  21 |  import Panel from "/@fsD:DevinProjectsccs-deploy-tip/src/components/permitting/OfficeCandidateEvidencePanel.jsx";
+     |                     ^
+  22 |  window.fixture = { original, reads: 0, calls: [], completed: 0, writes: 0, mode: "ok" };
+  23 |  function Fixture() {[39m
+      at TransformPluginContext._formatLog (file:///D:/DevinProjects/ccs-deploy-tip/node_modules/vite/dist/node/chunks/dep-CkSfqg8D.js:42846:41)
+      at TransformPluginContext.error (file:///D:/DevinProjects/ccs-deploy-tip/node_modules/vite/dist/node/chunks/dep-CkSfqg8D.js:42843:16)
+      at normalizeUrl (file:///D:/DevinProjects/ccs-deploy-tip/node_modules/vite/dist/node/chunks/dep-CkSfqg8D.js:40820:23)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async file:///D:/DevinProjects/ccs-deploy-tip/node_modules/vite/dist/node/chunks/dep-CkSfqg8D.js:40939:37
+      at async Promise.all (index 6)
+      at async TransformPluginContext.transform (file:///D:/DevinProjects/ccs-deploy-tip/node_modules/vite/dist/node/chunks/dep-CkSfqg8D.js:40866:7)
+      at async EnvironmentPluginContainer.transform (file:///D:/DevinProjects/ccs-deploy-tip/node_modules/vite/dist/node/chunks/dep-CkSfqg8D.js:42641:18)
+      at async loadAndTransform (file:///D:/DevinProjects/ccs-deploy-tip/node_modules/vite/dist/node/chunks/dep-CkSfqg8D.js:36053:27)
+      at async viteTransformMiddleware (file:///D:/DevinProjects/ccs-deploy-tip/node_modules/vite/dist/node/chunks/dep-CkSfqg8D.js:37550:24)
+[2m5:41:53 PM[22m [31m[1m[vite][22m[39m Pre-transform error: Failed to resolve import "/@fsD:DevinProjectsccs-deploy-tip/src/components/permitting/OfficeCandidateEvidencePanel.jsx" from "E:/Temp/permitting-identity-browser-IyUeJ9/main.jsx". Does the file exist?
+  Plugin: [35mvite:import-analysis[39m
+  File: [36mE:/Temp/permitting-identity-browser-IyUeJ9/main.jsx[39m:3:18
+[33m  19 |  import { createRoot } from "react-dom/client";
+  20 |  import original from "./fixture.json";
+  21 |  import Panel from "/@fsD:DevinProjectsccs-deploy-tip/src/components/permitting/OfficeCandidateEvidencePanel.jsx";
+     |                     ^
+  22 |  window.fixture = { original, reads: 0, calls: [], completed: 0, writes: 0, mode: "ok" };
+  23 |  function Fixture() {[39m
+[2m5:41:53 PM[22m [31m[1m[vite][22m[39m [31mInternal server error: Failed to resolve import "/@fsD:DevinProjectsccs-deploy-tip/src/components/permitting/OfficeCandidateEvidencePanel.jsx" from "E:/Temp/permitting-identity-browser-IyUeJ9/main.jsx". Does the file exist?[39m
+  Plugin: [35mvite:import-analysis[39m
+  File: [36mE:/Temp/permitting-identity-browser-IyUeJ9/main.jsx[39m:3:18
+[33m  19 |  import { createRoot } from "react-dom/client";
+  20 |  import original from "./fixture.json";
+  21 |  import Panel from "/@fsD:DevinProjectsccs-deploy-tip/src/components/permitting/OfficeCandidateEvidencePanel.jsx";
+     |                     ^
+  22 |  window.fixture = { original, reads: 0, calls: [], completed: 0, writes: 0, mode: "ok" };
+  23 |  function Fixture() {[39m
+      at TransformPluginContext._formatLog (file:///D:/DevinProjects/ccs-deploy-tip/node_modules/vite/dist/node/chunks/dep-CkSfqg8D.js:42846:41)
+      at TransformPluginContext.error (file:///D:/DevinProjects/ccs-deploy-tip/node_modules/vite/dist/node/chunks/dep-CkSfqg8D.js:42843:16)
+      at normalizeUrl (file:///D:/DevinProjects/ccs-deploy-tip/node_modules/vite/dist/node/chunks/dep-CkSfqg8D.js:40820:23)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async file:///D:/DevinProjects/ccs-deploy-tip/node_modules/vite/dist/node/chunks/dep-CkSfqg8D.js:40939:37
+      at async Promise.all (index 6)
+      at async TransformPluginContext.transform (file:///D:/DevinProjects/ccs-deploy-tip/node_modules/vite/dist/node/chunks/dep-CkSfqg8D.js:40866:7)
+      at async EnvironmentPluginContainer.transform (file:///D:/DevinProjects/ccs-deploy-tip/node_modules/vite/dist/node/chunks/dep-CkSfqg8D.js:42641:18)
+      at async loadAndTransform (file:///D:/DevinProjects/ccs-deploy-tip/node_modules/vite/dist/node/chunks/dep-CkSfqg8D.js:36053:27)
+      at async viteTransformMiddleware (file:///D:/DevinProjects/ccs-deploy-tip/node_modules/vite/dist/node/chunks/dep-CkSfqg8D.js:37550:24)
+[2m5:41:59 PM[22m [31m[1m[vite][22m[39m Pre-transform error: Failed to resolve import "/@fsD:DevinProjectsccs-deploy-tip/src/components/permitting/OfficeCandidateEvidencePanel.jsx" from "E:/Temp/permitting-identity-browser-IyUeJ9/main.jsx". Does the file exist?
+  Plugin: [35mvite:import-analysis[39m
+  File: [36mE:/Temp/permitting-identity-browser-IyUeJ9/main.jsx[39m:3:18
+[33m  19 |  import { createRoot } from "react-dom/client";
+  20 |  import original from "./fixture.json";
+  21 |  import Panel from "/@fsD:DevinProjectsccs-deploy-tip/src/components/permitting/OfficeCandidateEvidencePanel.jsx";
+     |                     ^
+  22 |  window.fixture = { original, reads: 0, calls: [], completed: 0, writes: 0, mode: "ok" };
+  23 |  function Fixture() {[39m
+[2m5:41:59 PM[22m [31m[1m[vite][22m[39m [31mInternal server error: Failed to resolve import "/@fsD:DevinProjectsccs-deploy-tip/src/components/permitting/OfficeCandidateEvidencePanel.jsx" from "E:/Temp/permitting-identity-browser-IyUeJ9/main.jsx". Does the file exist?[39m
+  Plugin: [35mvite:import-analysis[39m
+  File: [36mE:/Temp/permitting-identity-browser-IyUeJ9/main.jsx[39m:3:18
+[33m  19 |  import { createRoot } from "react-dom/client";
+  20 |  import original from "./fixture.json";
+  21 |  import Panel from "/@fsD:DevinProjectsccs-deploy-tip/src/components/permitting/OfficeCandidateEvidencePanel.jsx";
+     |                     ^
+  22 |  window.fixture = { original, reads: 0, calls: [], completed: 0, writes: 0, mode: "ok" };
+  23 |  function Fixture() {[39m
+      at TransformPluginContext._formatLog (file:///D:/DevinProjects/ccs-deploy-tip/node_modules/vite/dist/node/chunks/dep-CkSfqg8D.js:42846:41)
+      at TransformPluginContext.error (file:///D:/DevinProjects/ccs-deploy-tip/node_modules/vite/dist/node/chunks/dep-CkSfqg8D.js:42843:16)
+      at normalizeUrl (file:///D:/DevinProjects/ccs-deploy-tip/node_modules/vite/dist/node/chunks/dep-CkSfqg8D.js:40820:23)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async file:///D:/DevinProjects/ccs-deploy-tip/node_modules/vite/dist/node/chunks/dep-CkSfqg8D.js:40939:37
+      at async Promise.all (index 6)
+      at async TransformPluginContext.transform (file:///D:/DevinProjects/ccs-deploy-tip/node_modules/vite/dist/node/chunks/dep-CkSfqg8D.js:40866:7)
+      at async EnvironmentPluginContainer.transform (file:///D:/DevinProjects/ccs-deploy-tip/node_modules/vite/dist/node/chunks/dep-CkSfqg8D.js:42641:18)
+      at async loadAndTransform (file:///D:/DevinProjects/ccs-deploy-tip/node_modules/vite/dist/node/chunks/dep-CkSfqg8D.js:36053:27)
+      at async viteTransformMiddleware (file:///D:/DevinProjects/ccs-deploy-tip/node_modules/vite/dist/node/chunks/dep-CkSfqg8D.js:37550:24)
+[2m5:42:05 PM[22m [31m[1m[vite][22m[39m Pre-transform error: Failed to resolve import "/@fsD:DevinProjectsccs-deploy-tip/src/components/permitting/OfficeCandidateEvidencePanel.jsx" from "E:/Temp/permitting-identity-browser-IyUeJ9/main.jsx". Does the file exist?
+  Plugin: [35mvite:import-analysis[39m
+  File: [36mE:/Temp/permitting-identity-browser-IyUeJ9/main.jsx[39m:3:18
+[33m  19 |  import { createRoot } from "react-dom/client";
+  20 |  import original from "./fixture.json";
+  21 |  import Panel from "/@fsD:DevinProjectsccs-deploy-tip/src/components/permitting/OfficeCandidateEvidencePanel.jsx";
+     |                     ^
+  22 |  window.fixture = { original, reads: 0, calls: [], completed: 0, writes: 0, mode: "ok" };
+  23 |  function Fixture() {[39m
+[2m5:42:05 PM[22m [31m[1m[vite][22m[39m [31mInternal server error: Failed to resolve import "/@fsD:DevinProjectsccs-deploy-tip/src/components/permitting/OfficeCandidateEvidencePanel.jsx" from "E:/Temp/permitting-identity-browser-IyUeJ9/main.jsx". Does the file exist?[39m
+  Plugin: [35mvite:import-analysis[39m
+  File: [36mE:/Temp/permitting-identity-browser-IyUeJ9/main.jsx[39m:3:18
+[33m  19 |  import { createRoot } from "react-dom/client";
+  20 |  import original from "./fixture.json";
+  21 |  import Panel from "/@fsD:DevinProjectsccs-deploy-tip/src/components/permitting/OfficeCandidateEvidencePanel.jsx";
+     |                     ^
+  22 |  window.fixture = { original, reads: 0, calls: [], completed: 0, writes: 0, mode: "ok" };
+  23 |  function Fixture() {[39m
+      at TransformPluginContext._formatLog (file:///D:/DevinProjects/ccs-deploy-tip/node_modules/vite/dist/node/chunks/dep-CkSfqg8D.js:42846:41)
+      at TransformPluginContext.error (file:///D:/DevinProjects/ccs-deploy-tip/node_modules/vite/dist/node/chunks/dep-CkSfqg8D.js:42843:16)
+      at normalizeUrl (file:///D:/DevinProjects/ccs-deploy-tip/node_modules/vite/dist/node/chunks/dep-CkSfqg8D.js:40820:23)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async file:///D:/DevinProjects/ccs-deploy-tip/node_modules/vite/dist/node/chunks/dep-CkSfqg8D.js:40939:37
+      at async Promise.all (index 6)
+      at async TransformPluginContext.transform (file:///D:/DevinProjects/ccs-deploy-tip/node_modules/vite/dist/node/chunks/dep-CkSfqg8D.js:40866:7)
+      at async EnvironmentPluginContainer.transform (file:///D:/DevinProjects/ccs-deploy-tip/node_modules/vite/dist/node/chunks/dep-CkSfqg8D.js:42641:18)
+      at async loadAndTransform (file:///D:/DevinProjects/ccs-deploy-tip/node_modules/vite/dist/node/chunks/dep-CkSfqg8D.js:36053:27)
+      at async viteTransformMiddleware (file:///D:/DevinProjects/ccs-deploy-tip/node_modules/vite/dist/node/chunks/dep-CkSfqg8D.js:37550:24)
+[2m5:42:12 PM[22m [31m[1m[vite][22m[39m Pre-transform error: Failed to resolve import "/@fsD:DevinProjectsccs-deploy-tip/src/components/permitting/OfficeCandidateEvidencePanel.jsx" from "E:/Temp/permitting-identity-browser-IyUeJ9/main.jsx". Does the file exist?
+  Plugin: [35mvite:import-analysis[39m
+  File: [36mE:/Temp/permitting-identity-browser-IyUeJ9/main.jsx[39m:3:18
+[33m  19 |  import { createRoot } from "react-dom/client";
+  20 |  import original from "./fixture.json";
+  21 |  import Panel from "/@fsD:DevinProjectsccs-deploy-tip/src/components/permitting/OfficeCandidateEvidencePanel.jsx";
+     |                     ^
+  22 |  window.fixture = { original, reads: 0, calls: [], completed: 0, writes: 0, mode: "ok" };
+  23 |  function Fixture() {[39m
+[2m5:42:12 PM[22m [31m[1m[vite][22m[39m [31mInternal server error: Failed to resolve import "/@fsD:DevinProjectsccs-deploy-tip/src/components/permitting/OfficeCandidateEvidencePanel.jsx" from "E:/Temp/permitting-identity-browser-IyUeJ9/main.jsx". Does the file exist?[39m
+  Plugin: [35mvite:import-analysis[39m
+  File: [36mE:/Temp/permitting-identity-browser-IyUeJ9/main.jsx[39m:3:18
+[33m  19 |  import { createRoot } from "react-dom/client";
+  20 |  import original from "./fixture.json";
+  21 |  import Panel from "/@fsD:DevinProjectsccs-deploy-tip/src/components/permitting/OfficeCandidateEvidencePanel.jsx";
+     |                     ^
+  22 |  window.fixture = { original, reads: 0, calls: [], completed: 0, writes: 0, mode: "ok" };
+  23 |  function Fixture() {[39m
+      at TransformPluginContext._formatLog (file:///D:/DevinProjects/ccs-deploy-tip/node_modules/vite/dist/node/chunks/dep-CkSfqg8D.js:42846:41)
+      at TransformPluginContext.error (file:///D:/DevinProjects/ccs-deploy-tip/node_modules/vite/dist/node/chunks/dep-CkSfqg8D.js:42843:16)
+      at normalizeUrl (file:///D:/DevinProjects/ccs-deploy-tip/node_modules/vite/dist/node/chunks/dep-CkSfqg8D.js:40820:23)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async file:///D:/DevinProjects/ccs-deploy-tip/node_modules/vite/dist/node/chunks/dep-CkSfqg8D.js:40939:37
+      at async Promise.all (index 6)
+      at async TransformPluginContext.transform (file:///D:/DevinProjects/ccs-deploy-tip/node_modules/vite/dist/node/chunks/dep-CkSfqg8D.js:40866:7)
+      at async EnvironmentPluginContainer.transform (file:///D:/DevinProjects/ccs-deploy-tip/node_modules/vite/dist/node/chunks/dep-CkSfqg8D.js:42641:18)
+      at async loadAndTransform (file:///D:/DevinProjects/ccs-deploy-tip/node_modules/vite/dist/node/chunks/dep-CkSfqg8D.js:36053:27)
+      at async viteTransformMiddleware (file:///D:/DevinProjects/ccs-deploy-tip/node_modules/vite/dist/node/chunks/dep-CkSfqg8D.js:37550:24)
+[2m5:42:18 PM[22m [31m[1m[vite][22m[39m Pre-transform error: Failed to resolve import "/@fsD:DevinProjectsccs-deploy-tip/src/components/permitting/OfficeCandidateEvidencePanel.jsx" from "E:/Temp/permitting-identity-browser-IyUeJ9/main.jsx". Does the file exist?
+  Plugin: [35mvite:import-analysis[39m
+  File: [36mE:/Temp/permitting-identity-browser-IyUeJ9/main.jsx[39m:3:18
+[33m  19 |  import { createRoot } from "react-dom/client";
+  20 |  import original from "./fixture.json";
+  21 |  import Panel from "/@fsD:DevinProjectsccs-deploy-tip/src/components/permitting/OfficeCandidateEvidencePanel.jsx";
+     |                     ^
+  22 |  window.fixture = { original, reads: 0, calls: [], completed: 0, writes: 0, mode: "ok" };
+  23 |  function Fixture() {[39m
+[2m5:42:18 PM[22m [31m[1m[vite][22m[39m [31mInternal server error: Failed to resolve import "/@fsD:DevinProjectsccs-deploy-tip/src/components/permitting/OfficeCandidateEvidencePanel.jsx" from "E:/Temp/permitting-identity-browser-IyUeJ9/main.jsx". Does the file exist?[39m
+  Plugin: [35mvite:import-analysis[39m
+  File: [36mE:/Temp/permitting-identity-browser-IyUeJ9/main.jsx[39m:3:18
+[33m  19 |  import { createRoot } from "react-dom/client";
+  20 |  import original from "./fixture.json";
+  21 |  import Panel from "/@fsD:DevinProjectsccs-deploy-tip/src/components/permitting/OfficeCandidateEvidencePanel.jsx";
+     |                     ^
+  22 |  window.fixture = { original, reads: 0, calls: [], completed: 0, writes: 0, mode: "ok" };
+  23 |  function Fixture() {[39m
+      at TransformPluginContext._formatLog (file:///D:/DevinProjects/ccs-deploy-tip/node_modules/vite/dist/node/chunks/dep-CkSfqg8D.js:42846:41)
+      at TransformPluginContext.error (file:///D:/DevinProjects/ccs-deploy-tip/node_modules/vite/dist/node/chunks/dep-CkSfqg8D.js:42843:16)
+      at normalizeUrl (file:///D:/DevinProjects/ccs-deploy-tip/node_modules/vite/dist/node/chunks/dep-CkSfqg8D.js:40820:23)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async file:///D:/DevinProjects/ccs-deploy-tip/node_modules/vite/dist/node/chunks/dep-CkSfqg8D.js:40939:37
+      at async Promise.all (index 6)
+      at async TransformPluginContext.transform (file:///D:/DevinProjects/ccs-deploy-tip/node_modules/vite/dist/node/chunks/dep-CkSfqg8D.js:40866:7)
+      at async EnvironmentPluginContainer.transform (file:///D:/DevinProjects/ccs-deploy-tip/node_modules/vite/dist/node/chunks/dep-CkSfqg8D.js:42641:18)
+      at async loadAndTransform (file:///D:/DevinProjects/ccs-deploy-tip/node_modules/vite/dist/node/chunks/dep-CkSfqg8D.js:36053:27)
+      at async viteTransformMiddleware (file:///D:/DevinProjects/ccs-deploy-tip/node_modules/vite/dist/node/chunks/dep-CkSfqg8D.js:37550:24)
+[2m5:42:24 PM[22m [31m[1m[vite][22m[39m Pre-transform error: Failed to resolve import "/@fsD:DevinProjectsccs-deploy-tip/src/components/permitting/OfficeCandidateEvidencePanel.jsx" from "E:/Temp/permitting-identity-browser-IyUeJ9/main.jsx". Does the file exist?
+  Plugin: [35mvite:import-analysis[39m
+  File: [36mE:/Temp/permitting-identity-browser-IyUeJ9/main.jsx[39m:3:18
+[33m  19 |  import { createRoot } from "react-dom/client";
+  20 |  import original from "./fixture.json";
+  21 |  import Panel from "/@fsD:DevinProjectsccs-deploy-tip/src/components/permitting/OfficeCandidateEvidencePanel.jsx";
+     |                     ^
+  22 |  window.fixture = { original, reads: 0, calls: [], completed: 0, writes: 0, mode: "ok" };
+  23 |  function Fixture() {[39m
+[2m5:42:24 PM[22m [31m[1m[vite][22m[39m [31mInternal server error: Failed to resolve import "/@fsD:DevinProjectsccs-deploy-tip/src/components/permitting/OfficeCandidateEvidencePanel.jsx" from "E:/Temp/permitting-identity-browser-IyUeJ9/main.jsx". Does the file exist?[39m
+  Plugin: [35mvite:import-analysis[39m
+  File: [36mE:/Temp/permitting-identity-browser-IyUeJ9/main.jsx[39m:3:18
+[33m  19 |  import { createRoot } from "react-dom/client";
+  20 |  import original from "./fixture.json";
+  21 |  import Panel from "/@fsD:DevinProjectsccs-deploy-tip/src/components/permitting/OfficeCandidateEvidencePanel.jsx";
+     |                     ^
+  22 |  window.fixture = { original, reads: 0, calls: [], completed: 0, writes: 0, mode: "ok" };
+  23 |  function Fixture() {[39m
+      at TransformPluginContext._formatLog (file:///D:/DevinProjects/ccs-deploy-tip/node_modules/vite/dist/node/chunks/dep-CkSfqg8D.js:42846:41)
+      at TransformPluginContext.error (file:///D:/DevinProjects/ccs-deploy-tip/node_modules/vite/dist/node/chunks/dep-CkSfqg8D.js:42843:16)
+      at normalizeUrl (file:///D:/DevinProjects/ccs-deploy-tip/node_modules/vite/dist/node/chunks/dep-CkSfqg8D.js:40820:23)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async file:///D:/DevinProjects/ccs-deploy-tip/node_modules/vite/dist/node/chunks/dep-CkSfqg8D.js:40939:37
+      at async Promise.all (index 6)
+      at async TransformPluginContext.transform (file:///D:/DevinProjects/ccs-deploy-tip/node_modules/vite/dist/node/chunks/dep-CkSfqg8D.js:40866:7)
+      at async EnvironmentPluginContainer.transform (file:///D:/DevinProjects/ccs-deploy-tip/node_modules/vite/dist/node/chunks/dep-CkSfqg8D.js:42641:18)
+      at async loadAndTransform (file:///D:/DevinProjects/ccs-deploy-tip/node_modules/vite/dist/node/chunks/dep-CkSfqg8D.js:36053:27)
+      at async viteTransformMiddleware (file:///D:/DevinProjects/ccs-deploy-tip/node_modules/vite/dist/node/chunks/dep-CkSfqg8D.js:37550:24)
+[2m5:42:30 PM[22m [31m[1m[vite][22m[39m Pre-transform error: Failed to resolve import "/@fsD:DevinProjectsccs-deploy-tip/src/components/permitting/OfficeCandidateEvidencePanel.jsx" from "E:/Temp/permitting-identity-browser-IyUeJ9/main.jsx". Does the file exist?
+  Plugin: [35mvite:import-analysis[39m
+  File: [36mE:/Temp/permitting-identity-browser-IyUeJ9/main.jsx[39m:3:18
+[33m  19 |  import { createRoot } from "react-dom/client";
+  20 |  import original from "./fixture.json";
+  21 |  import Panel from "/@fsD:DevinProjectsccs-deploy-tip/src/components/permitting/OfficeCandidateEvidencePanel.jsx";
+     |                     ^
+  22 |  window.fixture = { original, reads: 0, calls: [], completed: 0, writes: 0, mode: "ok" };
+  23 |  function Fixture() {[39m
+[2m5:42:30 PM[22m [31m[1m[vite][22m[39m [31mInternal server error: Failed to resolve import "/@fsD:DevinProjectsccs-deploy-tip/src/components/permitting/OfficeCandidateEvidencePanel.jsx" from "E:/Temp/permitting-identity-browser-IyUeJ9/main.jsx". Does the file exist?[39m
+  Plugin: [35mvite:import-analysis[39m
+  File: [36mE:/Temp/permitting-identity-browser-IyUeJ9/main.jsx[39m:3:18
+[33m  19 |  import { createRoot } from "react-dom/client";
+  20 |  import original from "./fixture.json";
+  21 |  import Panel from "/@fsD:DevinProjectsccs-deploy-tip/src/components/permitting/OfficeCandidateEvidencePanel.jsx";
+     |                     ^
+  22 |  window.fixture = { original, reads: 0, calls: [], completed: 0, writes: 0, mode: "ok" };
+  23 |  function Fixture() {[39m
+      at TransformPluginContext._formatLog (file:///D:/DevinProjects/ccs-deploy-tip/node_modules/vite/dist/node/chunks/dep-CkSfqg8D.js:42846:41)
+      at TransformPluginContext.error (file:///D:/DevinProjects/ccs-deploy-tip/node_modules/vite/dist/node/chunks/dep-CkSfqg8D.js:42843:16)
+      at normalizeUrl (file:///D:/DevinProjects/ccs-deploy-tip/node_modules/vite/dist/node/chunks/dep-CkSfqg8D.js:40820:23)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async file:///D:/DevinProjects/ccs-deploy-tip/node_modules/vite/dist/node/chunks/dep-CkSfqg8D.js:40939:37
+      at async Promise.all (index 6)
+      at async TransformPluginContext.transform (file:///D:/DevinProjects/ccs-deploy-tip/node_modules/vite/dist/node/chunks/dep-CkSfqg8D.js:40866:7)
+      at async EnvironmentPluginContainer.transform (file:///D:/DevinProjects/ccs-deploy-tip/node_modules/vite/dist/node/chunks/dep-CkSfqg8D.js:42641:18)
+      at async loadAndTransform (file:///D:/DevinProjects/ccs-deploy-tip/node_modules/vite/dist/node/chunks/dep-CkSfqg8D.js:36053:27)
+      at async viteTransformMiddleware (file:///D:/DevinProjects/ccs-deploy-tip/node_modules/vite/dist/node/chunks/dep-CkSfqg8D.js:37550:24)
+[2m5:42:40 PM[22m [31m[1m[vite][22m[39m [31mInternal server error: Failed to resolve import "/@fsD:DevinProjectsccs-deploy-tip/src/components/permitting/OfficeCandidateEvidencePanel.jsx" from "E:/Temp/permitting-identity-browser-IyUeJ9/main.jsx". Does the file exist?[39m
+  Plugin: [35mvite:import-analysis[39m
+  File: [36mE:/Temp/permitting-identity-browser-IyUeJ9/main.jsx[39m:3:18
+[33m  19 |  import { createRoot } from "react-dom/client";
+  20 |  import original from "./fixture.json";
+  21 |  import Panel from "/@fsD:DevinProjectsccs-deploy-tip/src/components/permitting/OfficeCandidateEvidencePanel.jsx";
+     |                     ^
+  22 |  window.fixture = { original, reads: 0, calls: [], completed: 0, writes: 0, mode: "ok" };
+  23 |  function Fixture() {[39m
+      at TransformPluginContext._formatLog (file:///D:/DevinProjects/ccs-deploy-tip/node_modules/vite/dist/node/chunks/dep-CkSfqg8D.js:42846:41)
+      at TransformPluginContext.error (file:///D:/DevinProjects/ccs-deploy-tip/node_modules/vite/dist/node/chunks/dep-CkSfqg8D.js:42843:16)
+      at normalizeUrl (file:///D:/DevinProjects/ccs-deploy-tip/node_modules/vite/dist/node/chunks/dep-CkSfqg8D.js:40820:23)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async file:///D:/DevinProjects/ccs-deploy-tip/node_modules/vite/dist/node/chunks/dep-CkSfqg8D.js:40939:37
+      at async Promise.all (index 6)
+      at async TransformPluginContext.transform (file:///D:/DevinProjects/ccs-deploy-tip/node_modules/vite/dist/node/chunks/dep-CkSfqg8D.js:40866:7)
+      at async EnvironmentPluginContainer.transform (file:///D:/DevinProjects/ccs-deploy-tip/node_modules/vite/dist/node/chunks/dep-CkSfqg8D.js:42641:18)
+      at async loadAndTransform (file:///D:/DevinProjects/ccs-deploy-tip/node_modules/vite/dist/node/chunks/dep-CkSfqg8D.js:36053:27)
+[2m5:42:40 PM[22m [31m[1m[vite][22m[39m Pre-transform error: Failed to resolve import "/@fsD:DevinProjectsccs-deploy-tip/src/components/permitting/OfficeCandidateEvidencePanel.jsx" from "E:/Temp/permitting-identity-browser-IyUeJ9/main.jsx". Does the file exist?
+  Plugin: [35mvite:import-analysis[39m
+  File: [36mE:/Temp/permitting-identity-browser-IyUeJ9/main.jsx[39m:3:18
+[33m  19 |  import { createRoot } from "react-dom/client";
+  20 |  import original from "./fixture.json";
+  21 |  import Panel from "/@fsD:DevinProjectsccs-deploy-tip/src/components/permitting/OfficeCandidateEvidencePanel.jsx";
+     |                     ^
+  22 |  window.fixture = { original, reads: 0, calls: [], completed: 0, writes: 0, mode: "ok" };
+  23 |  function Fixture() {[39m
+[2m5:42:46 PM[22m [31m[1m[vite][22m[39m Pre-transform error: Failed to resolve import "/@fsD:DevinProjectsccs-deploy-tip/src/components/permitting/OfficeCandidateEvidencePanel.jsx" from "E:/Temp/permitting-identity-browser-IyUeJ9/main.jsx". Does the file exist?
+  Plugin: [35mvite:import-analysis[39m
+  File: [36mE:/Temp/permitting-identity-browser-IyUeJ9/main.jsx[39m:3:18
+[33m  19 |  import { createRoot } from "react-dom/client";
+  20 |  import original from "./fixture.json";
+  21 |  import Panel from "/@fsD:DevinProjectsccs-deploy-tip/src/components/permitting/OfficeCandidateEvidencePanel.jsx";
+     |                     ^
+  22 |  window.fixture = { original, reads: 0, calls: [], completed: 0, writes: 0, mode: "ok" };
+  23 |  function Fixture() {[39m
+[2m5:42:46 PM[22m [31m[1m[vite][22m[39m [31mInternal server error: Failed to resolve import "/@fsD:DevinProjectsccs-deploy-tip/src/components/permitting/OfficeCandidateEvidencePanel.jsx" from "E:/Temp/permitting-identity-browser-IyUeJ9/main.jsx". Does the file exist?[39m
+  Plugin: [35mvite:import-analysis[39m
+  File: [36mE:/Temp/permitting-identity-browser-IyUeJ9/main.jsx[39m:3:18
+[33m  19 |  import { createRoot } from "react-dom/client";
+  20 |  import original from "./fixture.json";
+  21 |  import Panel from "/@fsD:DevinProjectsccs-deploy-tip/src/components/permitting/OfficeCandidateEvidencePanel.jsx";
+     |                     ^
+  22 |  window.fixture = { original, reads: 0, calls: [], completed: 0, writes: 0, mode: "ok" };
+  23 |  function Fixture() {[39m
+      at TransformPluginContext._formatLog (file:///D:/DevinProjects/ccs-deploy-tip/node_modules/vite/dist/node/chunks/dep-CkSfqg8D.js:42846:41)
+      at TransformPluginContext.error (file:///D:/DevinProjects/ccs-deploy-tip/node_modules/vite/dist/node/chunks/dep-CkSfqg8D.js:42843:16)
+      at normalizeUrl (file:///D:/DevinProjects/ccs-deploy-tip/node_modules/vite/dist/node/chunks/dep-CkSfqg8D.js:40820:23)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async file:///D:/DevinProjects/ccs-deploy-tip/node_modules/vite/dist/node/chunks/dep-CkSfqg8D.js:40939:37
+      at async Promise.all (index 6)
+      at async TransformPluginContext.transform (file:///D:/DevinProjects/ccs-deploy-tip/node_modules/vite/dist/node/chunks/dep-CkSfqg8D.js:40866:7)
+      at async EnvironmentPluginContainer.transform (file:///D:/DevinProjects/ccs-deploy-tip/node_modules/vite/dist/node/chunks/dep-CkSfqg8D.js:42641:18)
+      at async loadAndTransform (file:///D:/DevinProjects/ccs-deploy-tip/node_modules/vite/dist/node/chunks/dep-CkSfqg8D.js:36053:27)
+      at async viteTransformMiddleware (file:///D:/DevinProjects/ccs-deploy-tip/node_modules/vite/dist/node/chunks/dep-CkSfqg8D.js:37550:24)
+[2m5:42:53 PM[22m [31m[1m[vite][22m[39m Pre-transform error: Failed to resolve import "/@fsD:DevinProjectsccs-deploy-tip/src/components/permitting/OfficeCandidateEvidencePanel.jsx" from "E:/Temp/permitting-identity-browser-IyUeJ9/main.jsx". Does the file exist?
+  Plugin: [35mvite:import-analysis[39m
+  File: [36mE:/Temp/permitting-identity-browser-IyUeJ9/main.jsx[39m:3:18
+[33m  19 |  import { createRoot } from "react-dom/client";
+  20 |  import original from "./fixture.json";
+  21 |  import Panel from "/@fsD:DevinProjectsccs-deploy-tip/src/components/permitting/OfficeCandidateEvidencePanel.jsx";
+     |                     ^
+  22 |  window.fixture = { original, reads: 0, calls: [], completed: 0, writes: 0, mode: "ok" };
+  23 |  function Fixture() {[39m
+[2m5:42:53 PM[22m [31m[1m[vite][22m[39m [31mInternal server error: Failed to resolve import "/@fsD:DevinProjectsccs-deploy-tip/src/components/permitting/OfficeCandidateEvidencePanel.jsx" from "E:/Temp/permitting-identity-browser-IyUeJ9/main.jsx". Does the file exist?[39m
+  Plugin: [35mvite:import-analysis[39m
+  File: [36mE:/Temp/permitting-identity-browser-IyUeJ9/main.jsx[39m:3:18
+[33m  19 |  import { createRoot } from "react-dom/client";
+  20 |  import original from "./fixture.json";
+  21 |  import Panel from "/@fsD:DevinProjectsccs-deploy-tip/src/components/permitting/OfficeCandidateEvidencePanel.jsx";
+     |                     ^
+  22 |  window.fixture = { original, reads: 0, calls: [], completed: 0, writes: 0, mode: "ok" };
+  23 |  function Fixture() {[39m
+      at TransformPluginContext._formatLog (file:///D:/DevinProjects/ccs-deploy-tip/node_modules/vite/dist/node/chunks/dep-CkSfqg8D.js:42846:41)
+      at TransformPluginContext.error (file:///D:/DevinProjects/ccs-deploy-tip/node_modules/vite/dist/node/chunks/dep-CkSfqg8D.js:42843:16)
+      at normalizeUrl (file:///D:/DevinProjects/ccs-deploy-tip/node_modules/vite/dist/node/chunks/dep-CkSfqg8D.js:40820:23)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async file:///D:/DevinProjects/ccs-deploy-tip/node_modules/vite/dist/node/chunks/dep-CkSfqg8D.js:40939:37
+      at async Promise.all (index 6)
+      at async TransformPluginContext.transform (file:///D:/DevinProjects/ccs-deploy-tip/node_modules/vite/dist/node/chunks/dep-CkSfqg8D.js:40866:7)
+      at async EnvironmentPluginContainer.transform (file:///D:/DevinProjects/ccs-deploy-tip/node_modules/vite/dist/node/chunks/dep-CkSfqg8D.js:42641:18)
+      at async loadAndTransform (file:///D:/DevinProjects/ccs-deploy-tip/node_modules/vite/dist/node/chunks/dep-CkSfqg8D.js:36053:27)
+      at async viteTransformMiddleware (file:///D:/DevinProjects/ccs-deploy-tip/node_modules/vite/dist/node/chunks/dep-CkSfqg8D.js:37550:24)

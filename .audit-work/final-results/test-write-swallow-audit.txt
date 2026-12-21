@@ -1,0 +1,1100 @@
+WRITE-SWALLOW AUDIT — L-02 silent-catch sweep on write paths
+files scanned: 545 (parse warnings: 0)
+total .catch(()=>…) hits: 1939
+  read-load (acceptable): 1236
+  write-swallow: 251  (violations: 225, justified: 26)
+  side-effect swallows (info): 30
+  handled catches (info): 98
+  non-entity swallows (info): 324
+
+== WRITE-SWALLOW HITS ==
+  base44/functions/bouncieSyncNotifications/entry.ts:27  VIOLATION  action=maybeLogSync  via=create  res=null
+      src: }).catch(() => null);
+  base44/functions/bouncieSyncNotifications/entry.ts:97  VIOLATION  action=ensureNotification  via=delete  res=null
+      src: if (duplicate.id !== winner.id) await Notification.delete(duplicate.id).catch(() => null);
+  base44/functions/bouncieSyncNotifications/entry.ts:107  VIOLATION  action=loadRuntime  via=delete  res=null
+      src: if (duplicate.id !== winner.id) await Runtime.delete(duplicate.id).catch(() => null);
+  base44/functions/bouncieSyncNotifications/entry.ts:122  VIOLATION  action=upsertRuntime  via=delete  res=null
+      src: if (duplicate.id !== winner.id) await Runtime.delete(duplicate.id).catch(() => null);
+  base44/functions/bouncieSyncNotifications/entry.ts:353  VIOLATION  action=(anon fn)  via=~maybeLogSync  res=null
+      src: }).catch(() => null);
+  base44/functions/bouncieWebhook/entry.ts:124  VIOLATION  action=(anon fn)  via=delete  res=null
+      src: await Notification.delete(contender.id).catch(() => null);
+  base44/functions/bouncieWebhook/entry.ts:147  VIOLATION  action=(anon fn)  via=create  res=null
+      src: }).catch(() => null);
+  base44/functions/checkDeadlineReminders/entry.ts:428  VIOLATION  action=(arrow in serve)  via=updateMany  res=null
+      src: ).catch(() => null);
+  base44/functions/customerMergeV2/entry.ts:215  VIOLATION  action=customer_ref  via=updateMany  res=null
+      src: const result = await Customer.updateMany({ id: keepId, updated_date: anchor }, { $set: winnerPatch }).catch(() => null);
+      note: warn-var-declared-not-in-response
+  base44/functions/customerMergeV2/entry.ts:245  VIOLATION  action=customer_ref  via=mergeAuditRequestKey  res=[]
+      src: const existing = await OpportunityActivity.filter({ creation_request_key: mergeAuditRequestKey(runKey) }, null, 5).catch(() => []);
+      note: warn-var-declared-not-in-response
+  base44/functions/customerPortalAction/entry.ts:101  justified:comment: // justified: best-effort open-tracking telemetry — callers fire-and-forget  action=bumpOpen  via=replaceFoundationFieldsIfUnchanged  res=null
+  base44/functions/customerPortalAction/entry.ts:254  justified:comment: // justified: auxiliary activity log — every call site fire-and-forgets  action=logPortalOpportunityActivity  via=createFoundationRecordWithRecovery  res=null
+  base44/functions/customerPortalAction/entry.ts:815  justified:warning-field(response-field)  action=post_message  via=create  res=empty-block
+  base44/functions/ensureNewEstimate/entry.ts:192  justified:error-return(null-check→error-return(claim))  action=cloneProject  via=updateMany  res=null
+  base44/functions/fileBridgeAction/entry.ts:109  VIOLATION  action=enqueue  via=create  res=null
+      src: }).catch(() => null);
+  base44/functions/fileBridgeAction/entry.ts:311  VIOLATION  action=revision  via=create  res=null
+      src: }).catch(() => null);
+  base44/functions/fileBridgeAction/entry.ts:334  VIOLATION  action=delete  via=create  res=null
+      src: }).catch(() => null);
+  base44/functions/fileBridgeAction/entry.ts:472  VIOLATION  action=link_decide  via=create  res=null
+      src: }).catch(() => null);
+  base44/functions/fileBridgeAction/entry.ts:508  VIOLATION  action=send_file_email  via=create  res=null
+      src: }).catch(() => null);
+  base44/functions/fileBridgeAction/entry.ts:541  VIOLATION  action=promote_agent  via=update  res=null
+      src: await sr.entities.FileBridgeHealth.update(hs[0].id, { role: 'primary' }).catch(() => null);
+  base44/functions/fileBridgeAction/entry.ts:544  VIOLATION  action=promote_agent  via=update  res=null
+      src: if (ch?.[0]) await sr.entities.FileBridgeHealth.update(ch[0].id, { role: 'backup' }).catch(() => null);
+  base44/functions/fileBridgeAction/entry.ts:549  VIOLATION  action=promote_agent  via=create  res=null
+      src: }).catch(() => null);
+  base44/functions/fileBridgeAction/entry.ts:557  VIOLATION  action=promote_agent  via=update  res=null
+      src: await sr.entities.FileBridgeHealth.update(hs[0].id, { role: 'backup' }).catch(() => null);
+  base44/functions/fileBridgeAction/entry.ts:561  VIOLATION  action=promote_agent  via=create  res=null
+      src: }).catch(() => null);
+  base44/functions/fileBridgeAction/entry.ts:593  VIOLATION  action=save_root  via=update  res=null
+      src: await sr.entities.FileShareRoot.update(existing[0].id, row).catch(() => null);
+  base44/functions/fileBridgeAction/entry.ts:600  VIOLATION  action=save_root  via=update  res=null
+      src: await sr.entities.GlobalSettings.update(settingsRow[0].id, { setting_value: next }).catch(() => null);
+  base44/functions/fileBridgeAction/entry.ts:611  VIOLATION  action=delete_root  via=delete  res=null
+      src: await sr.entities.FileShareRoot.delete(rows[0].id).catch(() => null);
+  base44/functions/fileBridgeAction/entry.ts:614  VIOLATION  action=delete_root  via=update  res=null
+      src: await sr.entities.GlobalSettings.update(settingsRow[0].id, { setting_value: next }).catch(() => null);
+  base44/functions/fileBridgeIngest/entry.ts:80  VIOLATION  action=ev  via=create  res=null
+      src: sr.entities.FileBridgeEvent.create({ ts: now(), severity: 'info', ...e }).catch(() => null);
+  base44/functions/fileBridgeIngest/entry.ts:127  VIOLATION  action=stitchStaged  via=deleteMany  res=null
+      src: await sr.entities.FileBridgeChunk.deleteMany({ id: { $in: ordered.map((c: any) => c.id).filter(Boolean) } }).catch(() => null);
+  base44/functions/fileBridgeIngest/entry.ts:138  VIOLATION  action=stitchStaged  via=update  res=null
+      src: }).catch(() => null);
+  base44/functions/fileBridgeIngest/entry.ts:141  VIOLATION  action=stitchStaged  via=deleteMany  res=null
+      src: await sr.entities.FileBridgeChunk.deleteMany({ id: { $in: ordered.map((c: any) => c.id).filter(Boolean) } }).catch(() => null);
+  base44/functions/fileBridgeIngest/entry.ts:246  VIOLATION  action=command_poll  via=update  res=null
+      src: }).catch(() => null);
+  base44/functions/fileBridgeIngest/entry.ts:272  VIOLATION  action=start  via=update  res=null
+      src: }).catch(() => null);
+  base44/functions/fileBridgeIngest/entry.ts:320  VIOLATION  action=(arrow in catch)  via=update  res=null
+      src: }).catch(() => null);
+  base44/functions/fileBridgeIngest/entry.ts:332  VIOLATION  action=command_progress  via=update  res=null
+      src: await sr.entities.FileBridgeCommand.update(cmd.id, { progress: body.progress || {}, status: 'running', updated_ts: now() }).catch(() => null
+  base44/functions/fileBridgeIngest/entry.ts:397  justified:error-return(null-check→error-return(r))  action=index_batch  via=update  res=null
+  base44/functions/fileBridgeIngest/entry.ts:446  VIOLATION  action=deliver_complete  via=update  res=null
+      src: }).catch(() => null);
+  base44/functions/fileBridgeIngest/entry.ts:488  VIOLATION  action=deliver_chunk  via=create  res=null
+      src: }).catch(() => null);
+  base44/functions/fileBridgeIngest/entry.ts:495  VIOLATION  action=deliver_chunk  via=update  res=null
+      src: }).catch(() => null);
+  base44/functions/fileBridgeIngest/entry.ts:559  VIOLATION  action=recent_batch  via=bulkCreate  res=null
+      src: if (rows.length) await sr.entities.FileBridgeRecent.bulkCreate(rows).catch(() => null);
+  base44/functions/fileBridgeIngest/entry.ts:621  VIOLATION  action=inventory_report  via=update  res=null
+      src: await sr.entities.FileBridgeInventory.update(existing[0].id, row).catch(() => null);
+  base44/functions/fileBridgeIngest/entry.ts:660  VIOLATION  action=become_primary  via=upsertHealth  res=null
+      src: if (current) await upsertHealth(sr, current, { role: 'backup', state: 'demoted' }).catch(() => null);
+  base44/functions/fileBridgeMaintenance/entry.ts:44  VIOLATION  action=(arrow in serve)  via=update  res=null
+      src: await sr.entities.FileBridgeCommand.update(c.id, { status: 'expired', updated_ts: now(), error: 'queue ttl' }).catch(() => null);
+  base44/functions/fileBridgeMaintenance/entry.ts:57  VIOLATION  action=(arrow in serve)  via=update  res=null
+      src: }).catch(() => null);
+  base44/functions/fileBridgeMaintenance/entry.ts:60  VIOLATION  action=(arrow in serve)  via=update  res=null
+      src: await sr.entities.FileBridgeCommand.update(c.id, { status: 'expired', updated_ts: now(), error: 'lease lost' }).catch(() => null);
+  base44/functions/fileBridgeMaintenance/entry.ts:73  VIOLATION  action=(arrow in serve)  via=update  res=null
+      src: await sr.entities.FileBridgeHealth.update(a.id, { state: to }).catch(() => null);
+  base44/functions/fileBridgeMaintenance/entry.ts:83  VIOLATION  action=(arrow in serve)  via=deleteMany  res=null
+      src: await sr.entities.FileBridgeEvent.deleteMany({ id: { $in: oldEvents.map((r: any) => r.id) } }).catch(() => null);
+  base44/functions/fileBridgeMaintenance/entry.ts:89  VIOLATION  action=(arrow in serve)  via=deleteMany  res=null
+      src: await sr.entities.FileBridgeRecent.deleteMany({ id: { $in: excess } }).catch(() => null);
+  base44/functions/fileBridgeMaintenance/entry.ts:94  VIOLATION  action=(arrow in serve)  via=deleteMany  res=null
+      src: await sr.entities.FileBridgeChunk.deleteMany({ id: { $in: oldChunks.map((r: any) => r.id) } }).catch(() => null);
+  base44/functions/fileBridgeMaintenance/entry.ts:102  VIOLATION  action=(arrow in serve)  via=deleteMany  res=null
+      src: await sr.entities.FileBridgeCommand.deleteMany({ id: { $in: oldCmds.map((r: any) => r.id) } }).catch(() => null);
+  base44/functions/fileBridgeMaintenance/entry.ts:121  VIOLATION  action=(arrow in serve)  via=update  res=null
+      src: await sr.entities.FileIndex.update(row.id, { delivered_url: '', delivered_at_ms: 0 }).catch(() => null);
+  base44/functions/fileBridgeMaintenance/entry.ts:226  VIOLATION  action=(arrow in serve)  via=update  res=null
+      src: }).catch(() => null);
+  base44/functions/fileBridgeMaintenance/entry.ts:231  VIOLATION  action=(arrow in serve)  via=update  res=null
+      src: }).catch(() => null);
+  base44/functions/fileBridgeMaintenance/entry.ts:271  VIOLATION  action=(arrow in serve)  via=update  res=null
+      src: const u = await sr.entities.FileIndex.update(rowId, { customer_ids: [...ids] }).catch(() => null);
+  base44/functions/fileBridgeMaintenance/entry.ts:278  VIOLATION  action=(arrow in serve)  via=create  res=null
+      src: }).catch(() => null);
+  base44/functions/findLocalityByAddress/entry.ts:936  VIOLATION  action=(arrow)  via=update  res=null
+      src: if (row?.id) await ent.update(row.id, data).catch(() => null);
+  base44/functions/findLocalityByAddress/entry.ts:937  VIOLATION  action=(arrow)  via=create  res=null
+      src: else await ent.create(data).catch(() => null);
+  base44/functions/findLocalityByAddress/entry.ts:1039  VIOLATION  action=kickOfficeResearch  via=create  res=null
+      src: await base44.asServiceRole.entities.SourceCollectionQueue.create({ jurisdiction_name: matched.name, state: matched.state, jurisdiction_type:
+  base44/functions/findLocalityByAddress/entry.ts:1120  justified:generated-copy(source base44/functions/findLocalityByAddress/handler.ts:152 comment)  action=places_autocomplete  via=createScanReporter  res=fallback:silentScanReporter
+  base44/functions/findLocalityByAddress/handler.ts:70  VIOLATION  action=kickOfficeResearch  via=create  res=null
+      src: await base44.asServiceRole.entities.SourceCollectionQueue.create({jurisdiction_name:matched.name,state:matched.state,jurisdiction_type:juris
+  base44/functions/findLocalityByAddress/handler.ts:152  justified:comment: // telemetry setup must never kill the lookup — degrade to silent on entity-cap pressure  action=places_autocomplete  via=createScanReporter  res=fallback:silentScanReporter
+  base44/functions/findLocalityByAddress/main.ts:936  VIOLATION  action=(arrow)  via=update  res=null
+      src: if (row?.id) await ent.update(row.id, data).catch(() => null);
+  base44/functions/findLocalityByAddress/main.ts:937  VIOLATION  action=(arrow)  via=create  res=null
+      src: else await ent.create(data).catch(() => null);
+  base44/functions/findLocalityByAddress/main.ts:1039  VIOLATION  action=kickOfficeResearch  via=create  res=null
+      src: await base44.asServiceRole.entities.SourceCollectionQueue.create({ jurisdiction_name: matched.name, state: matched.state, jurisdiction_type:
+  base44/functions/findLocalityByAddress/main.ts:1120  justified:generated-copy(source base44/functions/findLocalityByAddress/handler.ts:152 comment)  action=places_autocomplete  via=createScanReporter  res=fallback:silentScanReporter
+  base44/functions/fleetAlertSettingsAction/entry.ts:125  VIOLATION  action=get  via=delete  res=null
+      src: await Settings.delete(created.id).catch(() => null);
+  base44/functions/fleetBouncieNotificationAction/entry.ts:62  VIOLATION  action=(arrow in map)  via=update  res=false
+      src: const results = await Promise.all(batch.map((row: any) => Notification.update(row.id, { is_read: true }).then(() => true).catch(() => false)
+  base44/functions/fleetBulkMaintenancePlan/entry.ts:249  VIOLATION  action=skip_existing_equivalent  via=delete  res=null
+      src: await Task.delete(newTask.id).catch(() => null);
+  base44/functions/fleetBulkMaintenancePlan/entry.ts:254  VIOLATION  action=skip_existing_equivalent  via=delete  res=null
+      src: for (const duplicate of contenders) if (duplicate.id !== winner.id) await Task.delete(duplicate.id).catch(() => null);
+  base44/functions/fleetCutoverControl/entry.ts:54  VIOLATION  action=getCutoverState  via=delete  res=null
+      src: await base44.asServiceRole.entities.FleetCutoverState.delete(created.id).catch(() => null);
+  base44/functions/fleetDashboardPreferenceAction/entry.ts:71  VIOLATION  action=save  via=delete  res=null
+      src: for(const row of contenders)if(row.id!==winner.id)await Preference.delete(row.id).catch(()=>null);
+  base44/functions/fleetEquipmentAction/entry.ts:135  VIOLATION  action=create  via=delete  res=null
+      src: await Equipment.delete(created.id).catch(() => null);
+  base44/functions/fleetEquipmentAction/entry.ts:142  VIOLATION  action=create  via=delete  res=null
+      src: for (const duplicate of contenders) if (duplicate.id !== winner.id) await Equipment.delete(duplicate.id).catch(() => null);
+  base44/functions/fleetEquipmentAction/entry.ts:185  VIOLATION  action=save_metadata  via=delete  res=null
+      src: await Metadata.delete(created.id).catch(() => null);
+  base44/functions/fleetEquipmentDocumentAction/entry.ts:112  VIOLATION  action=create  via=delete  res=null
+      src: await Document.delete(created.id).catch(() => null);
+  base44/functions/fleetEquipmentDocumentAction/entry.ts:118  VIOLATION  action=create  via=delete  res=null
+      src: for (const duplicate of contenders) if (duplicate.id !== winner.id) await Document.delete(duplicate.id).catch(() => null);
+  base44/functions/fleetFuelAction/entry.ts:144  VIOLATION  action=create  via=delete  res=null
+      src: for (const row of contenders) if (row.id !== winner.id) await Fuel.delete(row.id).catch(()=>null);
+  base44/functions/fleetFuelAction/entry.ts:177  VIOLATION  action=import  via=delete  res=null
+      src: for (const candidate of contenders) if (candidate.id !== winner.id) await Fuel.delete(candidate.id).catch(()=>null);
+  base44/functions/fleetInspectionAction/entry.ts:129  VIOLATION  action=(arrow in catch)  via=create  res=null
+      src: }).catch(() => null);
+  base44/functions/fleetInventoryAction/entry.ts:74  VIOLATION  action=claimUsageReceipt  via=delete  res=null
+      src: await Receipt.delete(created.id).catch(() => null);
+  base44/functions/fleetInventoryAction/entry.ts:115  VIOLATION  action=dispatchLowStock  via=create  res=null
+      src: }).catch(() => null);
+  base44/functions/fleetInventoryAction/entry.ts:287  VIOLATION  action=create  via=delete  res=null
+      src: await Entity.delete(created.id).catch(() => null);
+  base44/functions/fleetInventoryAction/entry.ts:296  VIOLATION  action=create  via=delete  res=null
+      src: for (const duplicate of contenders) if (duplicate.id !== winner.id) await Entity.delete(duplicate.id).catch(() => null);
+  base44/functions/fleetInventoryAction/entry.ts:452  VIOLATION  action=record_usage  via=update  res=null
+      src: }).catch(() => null);
+  base44/functions/fleetInventoryAction/entry.ts:513  VIOLATION  action=update  via=create  res=null
+      src: }).catch(() => null);
+  base44/functions/fleetMaintenanceAction/entry.ts:112  VIOLATION  action=create  via=delete  res=null
+      src: await Task.delete(created.id).catch(() => null);
+  base44/functions/fleetMaintenanceAction/entry.ts:118  VIOLATION  action=create  via=delete  res=null
+      src: for (const duplicate of contenders) if (duplicate.id !== winner.id) await Task.delete(duplicate.id).catch(() => null);
+  base44/functions/fleetMechanicPortal/entry.ts:190  VIOLATION  action=claimMechanicReceipt  via=delete  res=null
+      src: await Receipt.delete(created.id).catch(()=>null);
+  base44/functions/fleetMechanicPortal/entry.ts:414  VIOLATION  action=resolveReusedUploadReceipt  via=updateMany  res=null
+      src: }}).catch(()=>null);
+  base44/functions/fleetMechanicPortal/entry.ts:428  VIOLATION  action=releaseReservedMechanicUpload  via=updateMany  res=null
+      src: }}).catch(()=>null);
+  base44/functions/fleetMechanicPortal/entry.ts:630  VIOLATION  action=save  via=markMechanicReceiptApplied  res=null
+      src: await markMechanicReceiptApplied(Receipt,receipt,fresh,true).catch(()=>null);
+  base44/functions/fleetMechanicPortal/entry.ts:1057  VIOLATION  action=admin_create_link  via=create  res=null
+      src: await Log.create({source:'fleetMechanicPortal',level:'info',message:'Standalone Fleet mechanic access link created.',details:{grant_id:creat
+  base44/functions/fleetMechanicPortal/entry.ts:1070  VIOLATION  action=admin_update_estimate_permission  via=create  res=null
+      src: await Log.create({source:'fleetMechanicPortal',level:'info',message:`Standalone Fleet mechanic estimate permission ${allowEstimates?'enabled
+  base44/functions/fleetMechanicPortal/entry.ts:1088  VIOLATION  action=admin_update_scope  via=create  res=null
+      src: await Log.create({source:'fleetMechanicPortal',level:'info',message:'Standalone Fleet mechanic work scope updated.',details:{grant_id:id,nam
+  base44/functions/fleetMechanicPortal/entry.ts:1099  VIOLATION  action=admin_reconcile_mechanic_mutation  via=create  res=null
+      src: await Log.create({source:'fleetMechanicPortal',level:'info',message:'Fleet mechanic operation receipt reconciled by CCS admin.',details:{rec
+  base44/functions/fleetMechanicPortal/entry.ts:1114  VIOLATION  action=admin_revoke_link  via=reconcileMechanicReceiptForAdmin  res=null
+      src: const result = await reconcileMechanicReceiptForAdmin(base44,Access,Receipt,receipt,auth.user.email || '').catch(()=>null);
+  base44/functions/fleetMechanicPortal/entry.ts:1119  VIOLATION  action=admin_revoke_link  via=create  res=null
+      src: await Log.create({source:'fleetMechanicPortal',level:'info',message:'Standalone Fleet mechanic access link revoked.',details:{grant_id:id,na
+  base44/functions/fleetMechanicPortal/entry.ts:1134  VIOLATION  action=mutation_status  via=update  res=null
+      src: await Access.update(grant.id,{last_used_at:nowIso()}).catch(()=>null);
+  base44/functions/fleetMechanicPortal/entry.ts:1236  VIOLATION  action=mutation_status  via=markMechanicReceiptApplied  res=null
+      src: await markMechanicReceiptApplied(Receipt,receipt,fresh,true).catch(()=>null);
+  base44/functions/fleetMechanicPortal/entry.ts:1350  VIOLATION  action=mutation_status  via=markMechanicReceiptApplied  res=null
+      src: await markMechanicReceiptApplied(Receipt,receipt,fresh,true).catch(()=>null);
+  base44/functions/fleetMechanicPortal/entry.ts:1436  VIOLATION  action=estimate_save  via=create  res=null
+      src: await Log.create({source:'fleetMechanicPortal',level:'info',message:'External mechanic submitted Fleet repair estimate.',details:{grant_id:g
+  base44/functions/fleetMechanicPortal/entry.ts:1459  VIOLATION  action=start  via=markMechanicReceiptApplied  res=null
+      src: await markMechanicReceiptApplied(Receipt,claim.receipt,fresh,true).catch(()=>null);
+  base44/functions/fleetMechanicPortal/entry.ts:1488  VIOLATION  action=start  via=markMechanicReceiptApplied  res=null
+      src: await markMechanicReceiptApplied(Receipt,receipt,fresh,true).catch(()=>null);
+  base44/functions/fleetMechanicPortal/entry.ts:1534  VIOLATION  action=save  via=markMechanicReceiptApplied  res=null
+      src: await markMechanicReceiptApplied(Receipt,claim.receipt,fresh,true).catch(()=>null);
+  base44/functions/fleetMechanicPortal/entry.ts:1592  VIOLATION  action=save  via=markMechanicReceiptApplied  res=null
+      src: await markMechanicReceiptApplied(Receipt,receipt,fresh,true).catch(()=>null);
+  base44/functions/fleetMeterMaintenanceAction/entry.ts:119  VIOLATION  action=create  via=delete  res=null
+      src: for (const row of contenders) if (row.id !== winner.id) await Rule.delete(row.id).catch(()=>null);
+  base44/functions/fleetMeterMaintenanceGeneration/entry.ts:36  VIOLATION  action=claim  via=delete  res=null
+      src: if (winner.id !== created.id) { await Receipt.delete(created.id).catch(()=>null); return {owner:false,applied:false,receipt:winner}; }
+  base44/functions/fleetMeterMaintenanceGeneration/entry.ts:41  VIOLATION  action=log  via=create  res=null
+      src: await base44.asServiceRole.entities.FleetSystemLog.create({source:'fleetMeterMaintenanceGeneration',level,message,details}).catch(()=>null);
+  base44/functions/fleetMeterMaintenanceGeneration/entry.ts:118  VIOLATION  action=(arrow in serve)  via=update  res=null
+      src: await Receipt.update(receipt.receipt.id,{status:'failed',failed_at:nowIso(),error_message:error?.message||String(error),result_summary:{...(
+  base44/functions/fleetNotificationWorker/entry.ts:12  VIOLATION  action=logWorker  via=create  res=null
+      src: await base44.asServiceRole.entities.FleetSystemLog.create({ source: 'fleetNotificationWorker', level, message, details }).catch(() => null);
+  base44/functions/fleetNotificationWorker/entry.ts:63  VIOLATION  action=maybeRunReminderFallback  via=create  res=null
+      src: }).catch(() => null);
+  base44/functions/fleetNotificationWorker/entry.ts:95  VIOLATION  action=claimReceipt  via=delete  res=null
+      src: await Receipt.delete(created.id).catch(() => null);
+  base44/functions/fleetPartLookupAction/entry.ts:162  VIOLATION  action=analyze_result  via=delete  res=null
+      src: for (const row of contenders) if (row.id !== winner.id) await Identification.delete(row.id).catch(() => null);
+  base44/functions/fleetPartLookupAction/entry.ts:234  VIOLATION  action=promote  via=delete  res=null
+      src: for (const row of contenders) if (row.id !== winner.id) await Part.delete(row.id).catch(() => null);
+  base44/functions/fleetPublicIssueReport/entry.ts:114  VIOLATION  action=consumeThrottleRow  via=updateMany  res=null
+      src: ).catch(()=>null);
+  base44/functions/fleetPublicIssueReport/entry.ts:140  VIOLATION  action=consumeThrottle  via=delete  res=null
+      src: if (duplicate.id !== row.id) await Throttle.delete(duplicate.id).catch(()=>null);
+  base44/functions/fleetPublicIssueReport/entry.ts:147  VIOLATION  action=consumeThrottle  via=delete  res=null
+      src: if (duplicate.id !== row.id) await Throttle.delete(duplicate.id).catch(()=>null);
+  base44/functions/fleetPublicIssueReport/entry.ts:289  justified:warning-field(response-field)  action=list  via=delete  res=null
+  base44/functions/fleetRequestAction/entry.ts:66  VIOLATION  action=claimReceipt  via=delete  res=null
+      src: await Receipt.delete(created.id).catch(() => null);
+  base44/functions/fleetRequestAction/entry.ts:239  VIOLATION  action=create  via=delete  res=null
+      src: await Request.delete(created.id).catch(() => null);
+  base44/functions/fleetRequestAction/entry.ts:249  VIOLATION  action=create  via=delete  res=null
+      src: if (duplicate.id !== winner.id) await Request.delete(duplicate.id).catch(() => null);
+  base44/functions/fleetRequestAction/entry.ts:469  VIOLATION  action=receive  via=delete  res=null
+      src: await Receipt.delete(claim.receipt.id).catch(() => null);
+  base44/functions/fleetRequestAction/entry.ts:509  VIOLATION  action=receive  via=delete  res=null
+      src: await Receipt.delete(claim.receipt.id).catch(() => null);
+  base44/functions/fleetRequestAction/entry.ts:533  VIOLATION  action=receive  via=delete  res=null
+      src: await Receipt.delete(claim.receipt.id).catch(() => null);
+  base44/functions/fleetRequestAction/entry.ts:580  VIOLATION  action=receive  via=update  res=null
+      src: }).catch(() => null);
+  base44/functions/fleetRequestAction/entry.ts:643  VIOLATION  action=receive  via=update  res=null
+      src: }).catch(() => null);
+  base44/functions/fleetRequestAction/entry.ts:718  VIOLATION  action=receive  via=update  res=null
+      src: }).catch(() => null);
+  base44/functions/fleetReservationAction/entry.ts:137  VIOLATION  action=create  via=delete  res=null
+      src: for(const row of contenders)if(row.id!==winner.id)await Reservation.delete(row.id).catch(()=>null);
+  base44/functions/fleetReservationAction/entry.ts:146  VIOLATION  action=create  via=delete  res=null
+      src: await Reservation.delete(created.id).catch(()=>null);
+  base44/functions/fleetScheduledMaintenanceGeneration/entry.ts:17  VIOLATION  action=logRun  via=create  res=null
+      src: await base44.asServiceRole.entities.FleetSystemLog.create({source:'fleetScheduledMaintenanceGeneration',level,message,details}).catch(()=>nu
+  base44/functions/fleetScheduledMaintenanceGeneration/entry.ts:61  VIOLATION  action=claim  via=delete  res=null
+      src: await Receipt.delete(created.id).catch(()=>null);
+  base44/functions/fleetScheduledMaintenanceGeneration/entry.ts:205  VIOLATION  action=(arrow in serve)  via=update  res=null
+      src: await Receipt.update(recoveryReceipt.id,{status:'failed',failed_at:nowIso(),error_message:'Generated work order exists but the maintenance s
+  base44/functions/fleetScheduledMaintenanceGeneration/entry.ts:213  VIOLATION  action=(arrow in serve)  via=update  res=null
+      src: await Receipt.update(recoveryReceipt.id,{status:'failed',failed_at:nowIso(),error_message:error?.message || String(error)}).catch(()=>null);
+  base44/functions/fleetScheduledMaintenanceGeneration/entry.ts:259  VIOLATION  action=(arrow in serve)  via=update  res=null
+      src: await Receipt.update(receipt.receipt.id,{status:'failed',failed_at:nowIso(),error_message:message}).catch(()=>null);
+  base44/functions/fleetScheduledMaintenanceGeneration/entry.ts:271  VIOLATION  action=(arrow in serve)  via=delete  res=null
+      src: await Receipt.delete(receipt.receipt.id).catch(()=>null);
+  base44/functions/fleetScheduledMaintenanceGeneration/entry.ts:336  VIOLATION  action=(arrow in serve)  via=delete  res=null
+      src: await Receipt.delete(activeReceipt.id).catch(()=>null);
+  base44/functions/fleetScheduledMaintenanceGeneration/entry.ts:338  VIOLATION  action=(arrow in serve)  via=update  res=null
+      src: await Receipt.update(activeReceipt.id,{status:'failed',failed_at:nowIso(),error_message:message,result_summary:{...(activeReceipt.result_sum
+  base44/functions/fleetScheduledReminders/entry.ts:13  VIOLATION  action=logRun  via=create  res=null
+      src: await base44.asServiceRole.entities.FleetSystemLog.create({source:'fleetScheduledReminders',level,message,details}).catch(()=>null);
+  base44/functions/fleetSettingsAction/entry.ts:93  VIOLATION  action=get  via=create  res=null
+      src: }).catch(() => null);
+  base44/functions/fleetSystemReportAction/entry.ts:87  VIOLATION  action=create  via=delete  res=null
+      src: await Report.delete(created.id).catch(() => null);
+  base44/functions/fleetSystemReportAction/entry.ts:96  VIOLATION  action=create  via=delete  res=null
+      src: for (const duplicate of contenders) if (duplicate.id !== winner.id) await Report.delete(duplicate.id).catch(() => null);
+  base44/functions/fleetSystemReportAction/entry.ts:136  VIOLATION  action=create  via=create  res=null
+      src: }).catch(() => null);
+  base44/functions/fleetWarrantyAction/entry.ts:184  VIOLATION  action=create  via=delete  res=null
+      src: for (const row of contenders) if (row.id !== winner.id) await Warranty.delete(row.id).catch(()=>null);
+  base44/functions/fleetWorkOrderAction/entry.ts:120  VIOLATION  action=claimReceipt  via=delete  res=null
+      src: await Receipt.delete(created.id).catch(() => null);
+  base44/functions/fleetWorkOrderAction/entry.ts:320  VIOLATION  action=applyInventoryPlan  via=update  res=null
+      src: }).catch(() => null);
+  base44/functions/fleetWorkOrderAction/entry.ts:410  VIOLATION  action=recurring  via=update  res=null
+      src: }).catch(() => null);
+  base44/functions/fleetWorkOrderAction/entry.ts:440  VIOLATION  action=recurring  via=update  res=null
+      src: }).catch(() => null);
+  base44/functions/fleetWorkOrderAction/entry.ts:448  VIOLATION  action=recurring  via=update  res=null
+      src: }).catch(() => null);
+  base44/functions/fleetWorkOrderAction/entry.ts:508  VIOLATION  action=applyMeterRules  via=update  res=null
+      src: await Receipt.update(claim.receipt.id,{status:'failed',failed_at:nowIso(),error_message:'Meter maintenance rule changed while work-order com
+  base44/functions/fleetWorkOrderAction/entry.ts:559  VIOLATION  action=applyCompletionEquipmentStatus  via=update  res=null
+      src: }).catch(() => null);
+  base44/functions/fleetWorkOrderAction/entry.ts:593  VIOLATION  action=applyCompletionEquipmentStatus  via=update  res=null
+      src: }).catch(() => null);
+  base44/functions/fleetWorkOrderAction/entry.ts:605  VIOLATION  action=applyCompletionEquipmentStatus  via=update  res=null
+      src: }).catch(() => null);
+  base44/functions/fleetWorkOrderAction/entry.ts:784  VIOLATION  action=create  via=delete  res=null
+      src: await WorkOrder.delete(created.id).catch(() => null);
+  base44/functions/fleetWorkOrderAction/entry.ts:799  VIOLATION  action=create  via=delete  res=null
+      src: if (duplicate.id !== winner.id) await WorkOrder.delete(duplicate.id).catch(() => null);
+  base44/functions/fleetWorkOrderAction/entry.ts:813  VIOLATION  action=create  via=delete  res=null
+      src: await WorkOrder.delete(created.id).catch(() => null);
+  base44/functions/fleetWorkOrderAction/entry.ts:956  VIOLATION  action=reopen  via=updateMany  res=null
+      src: ).catch(() => null);
+  base44/functions/fleetWorkOrderAction/entry.ts:960  VIOLATION  action=reopen  via=update  res=null
+      src: await Receipt.update(usage.id, { result_summary: { ...us, inventory_reversed: true } }).catch(() => null);
+  base44/functions/fleetWorkOrderAction/entry.ts:971  VIOLATION  action=reopen  via=update  res=null
+      src: }).catch(() => null);
+  base44/functions/fleetWorkOrderAction/entry.ts:1147  VIOLATION  action=recurring  via=delete  res=null
+      src: await Receipt.delete(activeMainReceipt.id).catch(() => null);
+  base44/functions/fleetWorkOrderAction/entry.ts:1187  VIOLATION  action=recurring  via=delete  res=null
+      src: await Receipt.delete(activeMainReceipt.id).catch(() => null);
+  base44/functions/fleetWorkOrderAction/entry.ts:1215  VIOLATION  action=recurring  via=delete  res=null
+      src: await Receipt.delete(activeMainReceipt.id).catch(() => null);
+  base44/functions/fleetWorkOrderAction/entry.ts:1244  VIOLATION  action=recurring  via=delete  res=null
+      src: await Receipt.delete(activeMainReceipt.id).catch(() => null);
+  base44/functions/fleetWorkOrderAction/entry.ts:1340  VIOLATION  action=recurring  via=update  res=null
+      src: }).catch(() => null);
+  base44/functions/kioskAction/entry.ts:90  justified:comment: // Best-effort liveness stamp; never blocks or fails the answer.  action=validate  via=update  res=empty-block
+  base44/functions/manageAccountDeletionRequest/entry.ts:106  VIOLATION  action=createOwnPendingRequest  via=delete  res=null
+      src: await Request.delete(duplicate.id).catch(() => null);
+  base44/functions/manageAnnouncements/entry.ts:107  VIOLATION  action=computeActiveFeed  via=deactivateIfStillLive  res=null
+      src: const saved = await deactivateIfStillLive(Announcement, row).catch(() => null);
+  base44/functions/manageCustomerLifecycle/entry.ts:463  justified:comment: // winnerWarning surface the outcome to the caller, never silently.  action=merge_customers  via=updateMany  res=null
+  base44/functions/manageCustomerLifecycle/entry.ts:507  justified:comment: // deliberate: dedupe read — empty = "no prior audit row"; creation_request_key still guard  action=merge_customers  via=mergeAuditRequestKey  res=[]
+  base44/functions/manageMigration/entry.ts:607  justified:comment: // skipped_dup rows are deliberately retained for the audit trail.  action=unimport_batch  via=delete  res=null
+  base44/functions/manageMigration/entry.ts:612  justified:comment: // skipped_dup rows are deliberately retained for the audit trail.  action=unimport_batch  via=delete  res=null
+  base44/functions/manageReconciliation/entry.ts:142  justified:comment: // simply left unreconciled rather than silently double-counted.  action=(arrow in map)  via=updateMany  res=null
+  base44/functions/manageReconciliation/entry.ts:161  justified:comment: // the caller rather than silently dropping it.  action=(arrow in map)  via=updateMany  res=null
+  base44/functions/manageSops/entry.ts:368  VIOLATION  action=acknowledge  via=updateMany  res=empty-block
+      src: ).catch(() => {});
+  base44/functions/manageSops/entry.ts:545  VIOLATION  action=delete  via=updateMany  res=empty-block
+      src: ).catch(() => {});
+  base44/functions/resolvePermittingAddressV2/entry.ts:936  VIOLATION  action=(arrow)  via=update  res=null
+      src: if (row?.id) await ent.update(row.id, data).catch(() => null);
+  base44/functions/resolvePermittingAddressV2/entry.ts:937  VIOLATION  action=(arrow)  via=create  res=null
+      src: else await ent.create(data).catch(() => null);
+  base44/functions/resolvePermittingAddressV2/entry.ts:1039  VIOLATION  action=kickOfficeResearch  via=create  res=null
+      src: await base44.asServiceRole.entities.SourceCollectionQueue.create({ jurisdiction_name: matched.name, state: matched.state, jurisdiction_type:
+  base44/functions/resolvePermittingAddressV2/entry.ts:1120  justified:generated-copy(source base44/functions/findLocalityByAddress/handler.ts:152 comment)  action=places_autocomplete  via=createScanReporter  res=fallback:silentScanReporter
+  base44/functions/resolvePermittingAddressV3/entry.ts:936  VIOLATION  action=(arrow)  via=update  res=null
+      src: if (row?.id) await ent.update(row.id, data).catch(() => null);
+  base44/functions/resolvePermittingAddressV3/entry.ts:937  VIOLATION  action=(arrow)  via=create  res=null
+      src: else await ent.create(data).catch(() => null);
+  base44/functions/resolvePermittingAddressV3/entry.ts:1039  VIOLATION  action=kickOfficeResearch  via=create  res=null
+      src: await base44.asServiceRole.entities.SourceCollectionQueue.create({ jurisdiction_name: matched.name, state: matched.state, jurisdiction_type:
+  base44/functions/resolvePermittingAddressV3/entry.ts:1120  justified:generated-copy(source base44/functions/findLocalityByAddress/handler.ts:152 comment)  action=places_autocomplete  via=createScanReporter  res=fallback:silentScanReporter
+  base44/functions/resolvePermittingAddress/entry.ts:936  VIOLATION  action=(arrow)  via=update  res=null
+      src: if (row?.id) await ent.update(row.id, data).catch(() => null);
+  base44/functions/resolvePermittingAddress/entry.ts:937  VIOLATION  action=(arrow)  via=create  res=null
+      src: else await ent.create(data).catch(() => null);
+  base44/functions/resolvePermittingAddress/entry.ts:1039  VIOLATION  action=kickOfficeResearch  via=create  res=null
+      src: await base44.asServiceRole.entities.SourceCollectionQueue.create({ jurisdiction_name: matched.name, state: matched.state, jurisdiction_type:
+  base44/functions/resolvePermittingAddress/entry.ts:1120  justified:generated-copy(source base44/functions/findLocalityByAddress/handler.ts:152 comment)  action=places_autocomplete  via=createScanReporter  res=fallback:silentScanReporter
+  base44/functions/resolvePermittingAddress/main.ts:936  VIOLATION  action=(arrow)  via=update  res=null
+      src: if (row?.id) await ent.update(row.id, data).catch(() => null);
+  base44/functions/resolvePermittingAddress/main.ts:937  VIOLATION  action=(arrow)  via=create  res=null
+      src: else await ent.create(data).catch(() => null);
+  base44/functions/resolvePermittingAddress/main.ts:1039  VIOLATION  action=kickOfficeResearch  via=create  res=null
+      src: await base44.asServiceRole.entities.SourceCollectionQueue.create({ jurisdiction_name: matched.name, state: matched.state, jurisdiction_type:
+  base44/functions/resolvePermittingAddress/main.ts:1120  justified:generated-copy(source base44/functions/findLocalityByAddress/handler.ts:152 comment)  action=places_autocomplete  via=createScanReporter  res=fallback:silentScanReporter
+  base44/functions/smartsheetSyncAction/entry.ts:3701  VIOLATION  action=status  via=ensureSyncStatusRecord  res=null
+      src: ensureSyncStatusRecord(base44, SYNC_STATUS_KEYS.orders).catch(() => null),
+  base44/functions/smartsheetSyncAction/entry.ts:3702  VIOLATION  action=status  via=ensureSyncStatusRecord  res=null
+      src: ensureSyncStatusRecord(base44, SYNC_STATUS_KEYS.sales).catch(() => null),
+  base44/functions/timeClockActionV2/entry.ts:3444  VIOLATION  action=register_device  via=update  res=null
+      src: await deviceEntity.update(device.id, { device_name: name || device.device_name, location: loc || device.location, firmware_version: ver || d
+  base44/functions/timeClockActionV2/entry.ts:3447  justified:error-return(null-check→error-return(created))  action=register_device  via=create  res=null
+  base44/functions/timeClockActionV2/entry.ts:3693  VIOLATION  action=(arrow in memo)  via=updateMany  res=null
+      src: ).catch(() => null);
+  base44/functions/timeClockActionV2/entry.ts:5456  justified:error-return(null-check→error-return(released))  action=acquireReopenMutationGates  via=~releaseCorrectionCreateLock  res=false
+  base44/functions/timeClockActionV2/entry.ts:8099  VIOLATION  action=toggle_payroll_hold  via=create  res=null
+      src: await auditEntity.create({ action: 'toggle_payroll_hold', request_id: requestId, time_entry_id: entryId, user_email: row.user_email || '', a
+  base44/functions/timeClockActionV2/entry.ts:8122  VIOLATION  action=cancelEntryPunchCases  via=update  res=false
+      src: }).then(() => true).catch(() => false);
+  base44/functions/timeClockActionV2/entry.ts:8140  VIOLATION  action=admin_archive_entry  via=create  res=null
+      src: }).catch(() => null);
+  base44/functions/timeClockActionV2/entry.ts:8194  VIOLATION  action=admin_repair_state  via=create  res=null
+      src: }).catch(() => null);
+  base44/functions/timeClockActionV2/entry.ts:8268  VIOLATION  action=upsert_shift_template  via=create  res=null
+      src: await auditEntity.create({ action: 'upsert_shift_template', request_id: requestId, user_email: userEmail, actor_email: actorEmail, details: 
+  base44/functions/timeClockActionV2/entry.ts:8277  VIOLATION  action=delete_shift_template  via=create  res=null
+      src: await auditEntity.create({ action: 'delete_shift_template', request_id: requestId, user_email: row.user_email || '', actor_email: actorEmail
+  base44/functions/timeClockActionV2/entry.ts:8312  VIOLATION  action=nudge_missing_clockins  via=create  res=null
+      src: await announcementEntity.create({ title: 'Clock-in reminder', message: `Reminder to clock in — ${missing.length} team member${missing.length
+  base44/functions/timeClockActionV2/entry.ts:8324  VIOLATION  action=alert_missed_clockouts  via=create  res=null
+      src: await announcementEntity.create({ title: 'Still on the clock?', message: `You've been clocked in for 12+ hours — if you forgot to clock out,
+  base44/functions/timeClockActionV2/entry.ts:8336  VIOLATION  action=manager_digest  via=create  res=null
+      src: await announcementEntity.create({ title: `Time Clock digest — ${todayKey}`, message: `${todayRows.length} shifts (${totalH.toFixed(1)}h), ${
+  base44/functions/timeClockActionV2/entry.ts:8393  VIOLATION  action=payroll_export  via=create  res=null
+      src: await auditEntity.create({ action: 'payroll_export', outcome: 'confirmed', user_email: actor.email, server_timestamp: new Date().toISOString
+  base44/functions/timeClockActionV2/entry.ts:8416  VIOLATION  action=update_device  via=update  res=null
+      src: await deviceEntity.update(devId, patch).catch(() => null);
+  base44/functions/timeClockActionV2/entry.ts:8742  justified:comment: // Best-effort: if it loses the race the employee just sees one prompt.  action=ungroup_work_day  via=updateMany  res=null
+  base44/functions/timeClockActionV2/entry.ts:9291  VIOLATION  action=review_correction_request  via=update  res=null
+      src: await correctionRequestEntity.update(correctionRequest.id, { first_approved_by: actor.email, first_approved_at: new Date().toISOString(), fi
+  base44/functions/timeClockActionV2/entry.ts:10791  VIOLATION  action=admin_auto_review  via=create  res=null
+      src: }).catch(() => null);
+  base44/functions/timeClockActionV2/entry.ts:12091  VIOLATION  action=labor_split  via=update  res=null
+      src: await entryEntity.update(entry.id, { job_allocations: clean }).catch(() => null);
+  base44/functions/timeClockActionV2/entry.ts:12124  VIOLATION  action=set_delegated_approvers  via=update  res=null
+      src: if (Array.isArray(existing) && existing[0]?.id) await base44.asServiceRole.entities.GlobalSettings.update(existing[0].id, { setting_value: {
+  base44/functions/timeClockActionV2/entry.ts:12125  VIOLATION  action=set_delegated_approvers  via=create  res=null
+      src: else await base44.asServiceRole.entities.GlobalSettings.create({ setting_key: 'timeclockDelegatedApprovers', setting_value: { value: emails 
+  base44/functions/timeClockActionV2/entry.ts:12133  VIOLATION  action=set_two_step_threshold  via=update  res=null
+      src: if (Array.isArray(existing) && existing[0]?.id) await base44.asServiceRole.entities.GlobalSettings.update(existing[0].id, { setting_value: {
+  base44/functions/timeClockActionV2/entry.ts:12134  VIOLATION  action=set_two_step_threshold  via=create  res=null
+      src: else await base44.asServiceRole.entities.GlobalSettings.create({ setting_key: 'twoStepThresholdMinutes', setting_value: { value: minutes } }
+  base44/functions/timeClockActionV2/entry.ts:12282  VIOLATION  action=bulk_import_entries  via=create  res=null
+      src: const created = await entryEntity.create({ user_email: email, user_name: String(r.user_name || email), clock_in: inDate.toISOString(), clock
+  base44/functions/timeClockActionV2/entry.ts:12318  VIOLATION  action=kiosk_config  via=update  res=null
+      src: await deviceEntity.update(dev.id, { config }).catch(() => null);
+  base44/functions/timeClockActionV2/entry.ts:12503  VIOLATION  action=report_camera_health  via=update  res=null
+      src: await deviceEntity.update(dev.id, { config }).catch(() => null);
+  base44/functions/timeClockActionV2/entry.ts:12514  VIOLATION  action=attach_correction_document  via=update  res=null
+      src: await correctionRequestEntity.update(req.id, { attachment_url: url }).catch(() => null);
+  base44/functions/timeClockAction/entry.ts:3440  VIOLATION  action=register_device  via=update  res=null
+      src: await deviceEntity.update(device.id, { device_name: name || device.device_name, location: loc || device.location, firmware_version: ver || d
+  base44/functions/timeClockAction/entry.ts:3443  justified:error-return(null-check→error-return(created))  action=register_device  via=create  res=null
+  base44/functions/timeClockAction/entry.ts:3638  VIOLATION  action=(arrow in memo)  via=updateMany  res=null
+      src: ).catch(() => null);
+  base44/functions/timeClockAction/entry.ts:5401  justified:error-return(null-check→error-return(released))  action=acquireReopenMutationGates  via=~releaseCorrectionCreateLock  res=false
+  base44/functions/timeClockAction/entry.ts:8045  VIOLATION  action=toggle_payroll_hold  via=create  res=null
+      src: await auditEntity.create({ action: 'toggle_payroll_hold', request_id: requestId, time_entry_id: entryId, user_email: row.user_email || '', a
+  base44/functions/timeClockAction/entry.ts:8068  VIOLATION  action=cancelEntryPunchCases  via=update  res=false
+      src: }).then(() => true).catch(() => false);
+  base44/functions/timeClockAction/entry.ts:8086  VIOLATION  action=admin_archive_entry  via=create  res=null
+      src: }).catch(() => null);
+  base44/functions/timeClockAction/entry.ts:8140  VIOLATION  action=admin_repair_state  via=create  res=null
+      src: }).catch(() => null);
+  base44/functions/timeClockAction/entry.ts:8214  VIOLATION  action=upsert_shift_template  via=create  res=null
+      src: await auditEntity.create({ action: 'upsert_shift_template', request_id: requestId, user_email: userEmail, actor_email: actorEmail, details: 
+  base44/functions/timeClockAction/entry.ts:8223  VIOLATION  action=delete_shift_template  via=create  res=null
+      src: await auditEntity.create({ action: 'delete_shift_template', request_id: requestId, user_email: row.user_email || '', actor_email: actorEmail
+  base44/functions/timeClockAction/entry.ts:8258  VIOLATION  action=nudge_missing_clockins  via=create  res=null
+      src: await announcementEntity.create({ title: 'Clock-in reminder', message: `Reminder to clock in — ${missing.length} team member${missing.length
+  base44/functions/timeClockAction/entry.ts:8270  VIOLATION  action=alert_missed_clockouts  via=create  res=null
+      src: await announcementEntity.create({ title: 'Still on the clock?', message: `You've been clocked in for 12+ hours — if you forgot to clock out,
+  base44/functions/timeClockAction/entry.ts:8282  VIOLATION  action=manager_digest  via=create  res=null
+      src: await announcementEntity.create({ title: `Time Clock digest — ${todayKey}`, message: `${todayRows.length} shifts (${totalH.toFixed(1)}h), ${
+  base44/functions/timeClockAction/entry.ts:8339  VIOLATION  action=payroll_export  via=create  res=null
+      src: await auditEntity.create({ action: 'payroll_export', outcome: 'confirmed', user_email: actor.email, server_timestamp: new Date().toISOString
+  base44/functions/timeClockAction/entry.ts:8362  VIOLATION  action=update_device  via=update  res=null
+      src: await deviceEntity.update(devId, patch).catch(() => null);
+  base44/functions/timeClockAction/entry.ts:8687  justified:comment: // Best-effort: if it loses the race the employee just sees one prompt.  action=ungroup_work_day  via=updateMany  res=null
+  base44/functions/timeClockAction/entry.ts:9236  VIOLATION  action=review_correction_request  via=update  res=null
+      src: await correctionRequestEntity.update(correctionRequest.id, { first_approved_by: actor.email, first_approved_at: new Date().toISOString(), fi
+  base44/functions/timeClockAction/entry.ts:10736  VIOLATION  action=admin_auto_review  via=create  res=null
+      src: }).catch(() => null);
+  base44/functions/timeClockAction/entry.ts:12036  VIOLATION  action=labor_split  via=update  res=null
+      src: await entryEntity.update(entry.id, { job_allocations: clean }).catch(() => null);
+  base44/functions/timeClockAction/entry.ts:12069  VIOLATION  action=set_delegated_approvers  via=update  res=null
+      src: if (Array.isArray(existing) && existing[0]?.id) await base44.asServiceRole.entities.GlobalSettings.update(existing[0].id, { setting_value: {
+  base44/functions/timeClockAction/entry.ts:12070  VIOLATION  action=set_delegated_approvers  via=create  res=null
+      src: else await base44.asServiceRole.entities.GlobalSettings.create({ setting_key: 'timeclockDelegatedApprovers', setting_value: { value: emails 
+  base44/functions/timeClockAction/entry.ts:12078  VIOLATION  action=set_two_step_threshold  via=update  res=null
+      src: if (Array.isArray(existing) && existing[0]?.id) await base44.asServiceRole.entities.GlobalSettings.update(existing[0].id, { setting_value: {
+  base44/functions/timeClockAction/entry.ts:12079  VIOLATION  action=set_two_step_threshold  via=create  res=null
+      src: else await base44.asServiceRole.entities.GlobalSettings.create({ setting_key: 'twoStepThresholdMinutes', setting_value: { value: minutes } }
+  base44/functions/timeClockAction/entry.ts:12227  VIOLATION  action=bulk_import_entries  via=create  res=null
+      src: const created = await entryEntity.create({ user_email: email, user_name: String(r.user_name || email), clock_in: inDate.toISOString(), clock
+  base44/functions/timeClockAction/entry.ts:12263  VIOLATION  action=kiosk_config  via=update  res=null
+      src: await deviceEntity.update(dev.id, { config }).catch(() => null);
+  base44/functions/timeClockAction/entry.ts:12448  VIOLATION  action=report_camera_health  via=update  res=null
+      src: await deviceEntity.update(dev.id, { config }).catch(() => null);
+  base44/functions/timeClockAction/entry.ts:12459  VIOLATION  action=attach_correction_document  via=update  res=null
+      src: await correctionRequestEntity.update(req.id, { attachment_url: url }).catch(() => null);
+  base44/shared/bouncie.ts:80  VIOLATION  action=saveConnection  via=delete  res=null
+      src: await base44.asServiceRole.entities.BouncieConnection.delete(duplicate.id).catch(() => null);
+  base44/shared/bouncie.ts:672  VIOLATION  action=coalesceLiveStateRows  via=delete  res=null
+      src: if (row.id !== winner.id) await LiveState.delete(row.id).catch(() => null);
+  base44/shared/permittingLookupIndex.mjs:106  VIOLATION  action=(arrow)  via=update  res=null
+      src: if (row?.id) await ent.update(row.id, data).catch(() => null);
+  base44/shared/permittingLookupIndex.mjs:107  VIOLATION  action=(arrow)  via=create  res=null
+      src: else await ent.create(data).catch(() => null);
+
+== VIOLATIONS (write-swallow with no warning field and no justification) ==
+  base44/functions/bouncieSyncNotifications/entry.ts:27  action=maybeLogSync  via=create
+  base44/functions/bouncieSyncNotifications/entry.ts:97  action=ensureNotification  via=delete
+  base44/functions/bouncieSyncNotifications/entry.ts:107  action=loadRuntime  via=delete
+  base44/functions/bouncieSyncNotifications/entry.ts:122  action=upsertRuntime  via=delete
+  base44/functions/bouncieSyncNotifications/entry.ts:353  action=(anon fn)  via=~maybeLogSync
+  base44/functions/bouncieWebhook/entry.ts:124  action=(anon fn)  via=delete
+  base44/functions/bouncieWebhook/entry.ts:147  action=(anon fn)  via=create
+  base44/functions/checkDeadlineReminders/entry.ts:428  action=(arrow in serve)  via=updateMany
+  base44/functions/customerMergeV2/entry.ts:215  action=customer_ref  via=updateMany
+  base44/functions/customerMergeV2/entry.ts:245  action=customer_ref  via=mergeAuditRequestKey
+  base44/functions/fileBridgeAction/entry.ts:109  action=enqueue  via=create
+  base44/functions/fileBridgeAction/entry.ts:311  action=revision  via=create
+  base44/functions/fileBridgeAction/entry.ts:334  action=delete  via=create
+  base44/functions/fileBridgeAction/entry.ts:472  action=link_decide  via=create
+  base44/functions/fileBridgeAction/entry.ts:508  action=send_file_email  via=create
+  base44/functions/fileBridgeAction/entry.ts:541  action=promote_agent  via=update
+  base44/functions/fileBridgeAction/entry.ts:544  action=promote_agent  via=update
+  base44/functions/fileBridgeAction/entry.ts:549  action=promote_agent  via=create
+  base44/functions/fileBridgeAction/entry.ts:557  action=promote_agent  via=update
+  base44/functions/fileBridgeAction/entry.ts:561  action=promote_agent  via=create
+  base44/functions/fileBridgeAction/entry.ts:593  action=save_root  via=update
+  base44/functions/fileBridgeAction/entry.ts:600  action=save_root  via=update
+  base44/functions/fileBridgeAction/entry.ts:611  action=delete_root  via=delete
+  base44/functions/fileBridgeAction/entry.ts:614  action=delete_root  via=update
+  base44/functions/fileBridgeIngest/entry.ts:80  action=ev  via=create
+  base44/functions/fileBridgeIngest/entry.ts:127  action=stitchStaged  via=deleteMany
+  base44/functions/fileBridgeIngest/entry.ts:138  action=stitchStaged  via=update
+  base44/functions/fileBridgeIngest/entry.ts:141  action=stitchStaged  via=deleteMany
+  base44/functions/fileBridgeIngest/entry.ts:246  action=command_poll  via=update
+  base44/functions/fileBridgeIngest/entry.ts:272  action=start  via=update
+  base44/functions/fileBridgeIngest/entry.ts:320  action=(arrow in catch)  via=update
+  base44/functions/fileBridgeIngest/entry.ts:332  action=command_progress  via=update
+  base44/functions/fileBridgeIngest/entry.ts:446  action=deliver_complete  via=update
+  base44/functions/fileBridgeIngest/entry.ts:488  action=deliver_chunk  via=create
+  base44/functions/fileBridgeIngest/entry.ts:495  action=deliver_chunk  via=update
+  base44/functions/fileBridgeIngest/entry.ts:559  action=recent_batch  via=bulkCreate
+  base44/functions/fileBridgeIngest/entry.ts:621  action=inventory_report  via=update
+  base44/functions/fileBridgeIngest/entry.ts:660  action=become_primary  via=upsertHealth
+  base44/functions/fileBridgeMaintenance/entry.ts:44  action=(arrow in serve)  via=update
+  base44/functions/fileBridgeMaintenance/entry.ts:57  action=(arrow in serve)  via=update
+  base44/functions/fileBridgeMaintenance/entry.ts:60  action=(arrow in serve)  via=update
+  base44/functions/fileBridgeMaintenance/entry.ts:73  action=(arrow in serve)  via=update
+  base44/functions/fileBridgeMaintenance/entry.ts:83  action=(arrow in serve)  via=deleteMany
+  base44/functions/fileBridgeMaintenance/entry.ts:89  action=(arrow in serve)  via=deleteMany
+  base44/functions/fileBridgeMaintenance/entry.ts:94  action=(arrow in serve)  via=deleteMany
+  base44/functions/fileBridgeMaintenance/entry.ts:102  action=(arrow in serve)  via=deleteMany
+  base44/functions/fileBridgeMaintenance/entry.ts:121  action=(arrow in serve)  via=update
+  base44/functions/fileBridgeMaintenance/entry.ts:226  action=(arrow in serve)  via=update
+  base44/functions/fileBridgeMaintenance/entry.ts:231  action=(arrow in serve)  via=update
+  base44/functions/fileBridgeMaintenance/entry.ts:271  action=(arrow in serve)  via=update
+  base44/functions/fileBridgeMaintenance/entry.ts:278  action=(arrow in serve)  via=create
+  base44/functions/findLocalityByAddress/entry.ts:936  action=(arrow)  via=update
+  base44/functions/findLocalityByAddress/entry.ts:937  action=(arrow)  via=create
+  base44/functions/findLocalityByAddress/entry.ts:1039  action=kickOfficeResearch  via=create
+  base44/functions/findLocalityByAddress/handler.ts:70  action=kickOfficeResearch  via=create
+  base44/functions/findLocalityByAddress/main.ts:936  action=(arrow)  via=update
+  base44/functions/findLocalityByAddress/main.ts:937  action=(arrow)  via=create
+  base44/functions/findLocalityByAddress/main.ts:1039  action=kickOfficeResearch  via=create
+  base44/functions/fleetAlertSettingsAction/entry.ts:125  action=get  via=delete
+  base44/functions/fleetBouncieNotificationAction/entry.ts:62  action=(arrow in map)  via=update
+  base44/functions/fleetBulkMaintenancePlan/entry.ts:249  action=skip_existing_equivalent  via=delete
+  base44/functions/fleetBulkMaintenancePlan/entry.ts:254  action=skip_existing_equivalent  via=delete
+  base44/functions/fleetCutoverControl/entry.ts:54  action=getCutoverState  via=delete
+  base44/functions/fleetDashboardPreferenceAction/entry.ts:71  action=save  via=delete
+  base44/functions/fleetEquipmentAction/entry.ts:135  action=create  via=delete
+  base44/functions/fleetEquipmentAction/entry.ts:142  action=create  via=delete
+  base44/functions/fleetEquipmentAction/entry.ts:185  action=save_metadata  via=delete
+  base44/functions/fleetEquipmentDocumentAction/entry.ts:112  action=create  via=delete
+  base44/functions/fleetEquipmentDocumentAction/entry.ts:118  action=create  via=delete
+  base44/functions/fleetFuelAction/entry.ts:144  action=create  via=delete
+  base44/functions/fleetFuelAction/entry.ts:177  action=import  via=delete
+  base44/functions/fleetInspectionAction/entry.ts:129  action=(arrow in catch)  via=create
+  base44/functions/fleetInventoryAction/entry.ts:74  action=claimUsageReceipt  via=delete
+  base44/functions/fleetInventoryAction/entry.ts:115  action=dispatchLowStock  via=create
+  base44/functions/fleetInventoryAction/entry.ts:287  action=create  via=delete
+  base44/functions/fleetInventoryAction/entry.ts:296  action=create  via=delete
+  base44/functions/fleetInventoryAction/entry.ts:452  action=record_usage  via=update
+  base44/functions/fleetInventoryAction/entry.ts:513  action=update  via=create
+  base44/functions/fleetMaintenanceAction/entry.ts:112  action=create  via=delete
+  base44/functions/fleetMaintenanceAction/entry.ts:118  action=create  via=delete
+  base44/functions/fleetMechanicPortal/entry.ts:190  action=claimMechanicReceipt  via=delete
+  base44/functions/fleetMechanicPortal/entry.ts:414  action=resolveReusedUploadReceipt  via=updateMany
+  base44/functions/fleetMechanicPortal/entry.ts:428  action=releaseReservedMechanicUpload  via=updateMany
+  base44/functions/fleetMechanicPortal/entry.ts:630  action=save  via=markMechanicReceiptApplied
+  base44/functions/fleetMechanicPortal/entry.ts:1057  action=admin_create_link  via=create
+  base44/functions/fleetMechanicPortal/entry.ts:1070  action=admin_update_estimate_permission  via=create
+  base44/functions/fleetMechanicPortal/entry.ts:1088  action=admin_update_scope  via=create
+  base44/functions/fleetMechanicPortal/entry.ts:1099  action=admin_reconcile_mechanic_mutation  via=create
+  base44/functions/fleetMechanicPortal/entry.ts:1114  action=admin_revoke_link  via=reconcileMechanicReceiptForAdmin
+  base44/functions/fleetMechanicPortal/entry.ts:1119  action=admin_revoke_link  via=create
+  base44/functions/fleetMechanicPortal/entry.ts:1134  action=mutation_status  via=update
+  base44/functions/fleetMechanicPortal/entry.ts:1236  action=mutation_status  via=markMechanicReceiptApplied
+  base44/functions/fleetMechanicPortal/entry.ts:1350  action=mutation_status  via=markMechanicReceiptApplied
+  base44/functions/fleetMechanicPortal/entry.ts:1436  action=estimate_save  via=create
+  base44/functions/fleetMechanicPortal/entry.ts:1459  action=start  via=markMechanicReceiptApplied
+  base44/functions/fleetMechanicPortal/entry.ts:1488  action=start  via=markMechanicReceiptApplied
+  base44/functions/fleetMechanicPortal/entry.ts:1534  action=save  via=markMechanicReceiptApplied
+  base44/functions/fleetMechanicPortal/entry.ts:1592  action=save  via=markMechanicReceiptApplied
+  base44/functions/fleetMeterMaintenanceAction/entry.ts:119  action=create  via=delete
+  base44/functions/fleetMeterMaintenanceGeneration/entry.ts:36  action=claim  via=delete
+  base44/functions/fleetMeterMaintenanceGeneration/entry.ts:41  action=log  via=create
+  base44/functions/fleetMeterMaintenanceGeneration/entry.ts:118  action=(arrow in serve)  via=update
+  base44/functions/fleetNotificationWorker/entry.ts:12  action=logWorker  via=create
+  base44/functions/fleetNotificationWorker/entry.ts:63  action=maybeRunReminderFallback  via=create
+  base44/functions/fleetNotificationWorker/entry.ts:95  action=claimReceipt  via=delete
+  base44/functions/fleetPartLookupAction/entry.ts:162  action=analyze_result  via=delete
+  base44/functions/fleetPartLookupAction/entry.ts:234  action=promote  via=delete
+  base44/functions/fleetPublicIssueReport/entry.ts:114  action=consumeThrottleRow  via=updateMany
+  base44/functions/fleetPublicIssueReport/entry.ts:140  action=consumeThrottle  via=delete
+  base44/functions/fleetPublicIssueReport/entry.ts:147  action=consumeThrottle  via=delete
+  base44/functions/fleetRequestAction/entry.ts:66  action=claimReceipt  via=delete
+  base44/functions/fleetRequestAction/entry.ts:239  action=create  via=delete
+  base44/functions/fleetRequestAction/entry.ts:249  action=create  via=delete
+  base44/functions/fleetRequestAction/entry.ts:469  action=receive  via=delete
+  base44/functions/fleetRequestAction/entry.ts:509  action=receive  via=delete
+  base44/functions/fleetRequestAction/entry.ts:533  action=receive  via=delete
+  base44/functions/fleetRequestAction/entry.ts:580  action=receive  via=update
+  base44/functions/fleetRequestAction/entry.ts:643  action=receive  via=update
+  base44/functions/fleetRequestAction/entry.ts:718  action=receive  via=update
+  base44/functions/fleetReservationAction/entry.ts:137  action=create  via=delete
+  base44/functions/fleetReservationAction/entry.ts:146  action=create  via=delete
+  base44/functions/fleetScheduledMaintenanceGeneration/entry.ts:17  action=logRun  via=create
+  base44/functions/fleetScheduledMaintenanceGeneration/entry.ts:61  action=claim  via=delete
+  base44/functions/fleetScheduledMaintenanceGeneration/entry.ts:205  action=(arrow in serve)  via=update
+  base44/functions/fleetScheduledMaintenanceGeneration/entry.ts:213  action=(arrow in serve)  via=update
+  base44/functions/fleetScheduledMaintenanceGeneration/entry.ts:259  action=(arrow in serve)  via=update
+  base44/functions/fleetScheduledMaintenanceGeneration/entry.ts:271  action=(arrow in serve)  via=delete
+  base44/functions/fleetScheduledMaintenanceGeneration/entry.ts:336  action=(arrow in serve)  via=delete
+  base44/functions/fleetScheduledMaintenanceGeneration/entry.ts:338  action=(arrow in serve)  via=update
+  base44/functions/fleetScheduledReminders/entry.ts:13  action=logRun  via=create
+  base44/functions/fleetSettingsAction/entry.ts:93  action=get  via=create
+  base44/functions/fleetSystemReportAction/entry.ts:87  action=create  via=delete
+  base44/functions/fleetSystemReportAction/entry.ts:96  action=create  via=delete
+  base44/functions/fleetSystemReportAction/entry.ts:136  action=create  via=create
+  base44/functions/fleetWarrantyAction/entry.ts:184  action=create  via=delete
+  base44/functions/fleetWorkOrderAction/entry.ts:120  action=claimReceipt  via=delete
+  base44/functions/fleetWorkOrderAction/entry.ts:320  action=applyInventoryPlan  via=update
+  base44/functions/fleetWorkOrderAction/entry.ts:410  action=recurring  via=update
+  base44/functions/fleetWorkOrderAction/entry.ts:440  action=recurring  via=update
+  base44/functions/fleetWorkOrderAction/entry.ts:448  action=recurring  via=update
+  base44/functions/fleetWorkOrderAction/entry.ts:508  action=applyMeterRules  via=update
+  base44/functions/fleetWorkOrderAction/entry.ts:559  action=applyCompletionEquipmentStatus  via=update
+  base44/functions/fleetWorkOrderAction/entry.ts:593  action=applyCompletionEquipmentStatus  via=update
+  base44/functions/fleetWorkOrderAction/entry.ts:605  action=applyCompletionEquipmentStatus  via=update
+  base44/functions/fleetWorkOrderAction/entry.ts:784  action=create  via=delete
+  base44/functions/fleetWorkOrderAction/entry.ts:799  action=create  via=delete
+  base44/functions/fleetWorkOrderAction/entry.ts:813  action=create  via=delete
+  base44/functions/fleetWorkOrderAction/entry.ts:956  action=reopen  via=updateMany
+  base44/functions/fleetWorkOrderAction/entry.ts:960  action=reopen  via=update
+  base44/functions/fleetWorkOrderAction/entry.ts:971  action=reopen  via=update
+  base44/functions/fleetWorkOrderAction/entry.ts:1147  action=recurring  via=delete
+  base44/functions/fleetWorkOrderAction/entry.ts:1187  action=recurring  via=delete
+  base44/functions/fleetWorkOrderAction/entry.ts:1215  action=recurring  via=delete
+  base44/functions/fleetWorkOrderAction/entry.ts:1244  action=recurring  via=delete
+  base44/functions/fleetWorkOrderAction/entry.ts:1340  action=recurring  via=update
+  base44/functions/manageAccountDeletionRequest/entry.ts:106  action=createOwnPendingRequest  via=delete
+  base44/functions/manageAnnouncements/entry.ts:107  action=computeActiveFeed  via=deactivateIfStillLive
+  base44/functions/manageSops/entry.ts:368  action=acknowledge  via=updateMany
+  base44/functions/manageSops/entry.ts:545  action=delete  via=updateMany
+  base44/functions/resolvePermittingAddressV2/entry.ts:936  action=(arrow)  via=update
+  base44/functions/resolvePermittingAddressV2/entry.ts:937  action=(arrow)  via=create
+  base44/functions/resolvePermittingAddressV2/entry.ts:1039  action=kickOfficeResearch  via=create
+  base44/functions/resolvePermittingAddressV3/entry.ts:936  action=(arrow)  via=update
+  base44/functions/resolvePermittingAddressV3/entry.ts:937  action=(arrow)  via=create
+  base44/functions/resolvePermittingAddressV3/entry.ts:1039  action=kickOfficeResearch  via=create
+  base44/functions/resolvePermittingAddress/entry.ts:936  action=(arrow)  via=update
+  base44/functions/resolvePermittingAddress/entry.ts:937  action=(arrow)  via=create
+  base44/functions/resolvePermittingAddress/entry.ts:1039  action=kickOfficeResearch  via=create
+  base44/functions/resolvePermittingAddress/main.ts:936  action=(arrow)  via=update
+  base44/functions/resolvePermittingAddress/main.ts:937  action=(arrow)  via=create
+  base44/functions/resolvePermittingAddress/main.ts:1039  action=kickOfficeResearch  via=create
+  base44/functions/smartsheetSyncAction/entry.ts:3701  action=status  via=ensureSyncStatusRecord
+  base44/functions/smartsheetSyncAction/entry.ts:3702  action=status  via=ensureSyncStatusRecord
+  base44/functions/timeClockActionV2/entry.ts:3444  action=register_device  via=update
+  base44/functions/timeClockActionV2/entry.ts:3693  action=(arrow in memo)  via=updateMany
+  base44/functions/timeClockActionV2/entry.ts:8099  action=toggle_payroll_hold  via=create
+  base44/functions/timeClockActionV2/entry.ts:8122  action=cancelEntryPunchCases  via=update
+  base44/functions/timeClockActionV2/entry.ts:8140  action=admin_archive_entry  via=create
+  base44/functions/timeClockActionV2/entry.ts:8194  action=admin_repair_state  via=create
+  base44/functions/timeClockActionV2/entry.ts:8268  action=upsert_shift_template  via=create
+  base44/functions/timeClockActionV2/entry.ts:8277  action=delete_shift_template  via=create
+  base44/functions/timeClockActionV2/entry.ts:8312  action=nudge_missing_clockins  via=create
+  base44/functions/timeClockActionV2/entry.ts:8324  action=alert_missed_clockouts  via=create
+  base44/functions/timeClockActionV2/entry.ts:8336  action=manager_digest  via=create
+  base44/functions/timeClockActionV2/entry.ts:8393  action=payroll_export  via=create
+  base44/functions/timeClockActionV2/entry.ts:8416  action=update_device  via=update
+  base44/functions/timeClockActionV2/entry.ts:9291  action=review_correction_request  via=update
+  base44/functions/timeClockActionV2/entry.ts:10791  action=admin_auto_review  via=create
+  base44/functions/timeClockActionV2/entry.ts:12091  action=labor_split  via=update
+  base44/functions/timeClockActionV2/entry.ts:12124  action=set_delegated_approvers  via=update
+  base44/functions/timeClockActionV2/entry.ts:12125  action=set_delegated_approvers  via=create
+  base44/functions/timeClockActionV2/entry.ts:12133  action=set_two_step_threshold  via=update
+  base44/functions/timeClockActionV2/entry.ts:12134  action=set_two_step_threshold  via=create
+  base44/functions/timeClockActionV2/entry.ts:12282  action=bulk_import_entries  via=create
+  base44/functions/timeClockActionV2/entry.ts:12318  action=kiosk_config  via=update
+  base44/functions/timeClockActionV2/entry.ts:12503  action=report_camera_health  via=update
+  base44/functions/timeClockActionV2/entry.ts:12514  action=attach_correction_document  via=update
+  base44/functions/timeClockAction/entry.ts:3440  action=register_device  via=update
+  base44/functions/timeClockAction/entry.ts:3638  action=(arrow in memo)  via=updateMany
+  base44/functions/timeClockAction/entry.ts:8045  action=toggle_payroll_hold  via=create
+  base44/functions/timeClockAction/entry.ts:8068  action=cancelEntryPunchCases  via=update
+  base44/functions/timeClockAction/entry.ts:8086  action=admin_archive_entry  via=create
+  base44/functions/timeClockAction/entry.ts:8140  action=admin_repair_state  via=create
+  base44/functions/timeClockAction/entry.ts:8214  action=upsert_shift_template  via=create
+  base44/functions/timeClockAction/entry.ts:8223  action=delete_shift_template  via=create
+  base44/functions/timeClockAction/entry.ts:8258  action=nudge_missing_clockins  via=create
+  base44/functions/timeClockAction/entry.ts:8270  action=alert_missed_clockouts  via=create
+  base44/functions/timeClockAction/entry.ts:8282  action=manager_digest  via=create
+  base44/functions/timeClockAction/entry.ts:8339  action=payroll_export  via=create
+  base44/functions/timeClockAction/entry.ts:8362  action=update_device  via=update
+  base44/functions/timeClockAction/entry.ts:9236  action=review_correction_request  via=update
+  base44/functions/timeClockAction/entry.ts:10736  action=admin_auto_review  via=create
+  base44/functions/timeClockAction/entry.ts:12036  action=labor_split  via=update
+  base44/functions/timeClockAction/entry.ts:12069  action=set_delegated_approvers  via=update
+  base44/functions/timeClockAction/entry.ts:12070  action=set_delegated_approvers  via=create
+  base44/functions/timeClockAction/entry.ts:12078  action=set_two_step_threshold  via=update
+  base44/functions/timeClockAction/entry.ts:12079  action=set_two_step_threshold  via=create
+  base44/functions/timeClockAction/entry.ts:12227  action=bulk_import_entries  via=create
+  base44/functions/timeClockAction/entry.ts:12263  action=kiosk_config  via=update
+  base44/functions/timeClockAction/entry.ts:12448  action=report_camera_health  via=update
+  base44/functions/timeClockAction/entry.ts:12459  action=attach_correction_document  via=update
+  base44/shared/bouncie.ts:80  action=saveConnection  via=delete
+  base44/shared/bouncie.ts:672  action=coalesceLiveStateRows  via=delete
+  base44/shared/permittingLookupIndex.mjs:106  action=(arrow)  via=update
+  base44/shared/permittingLookupIndex.mjs:107  action=(arrow)  via=create
+
+== SIDE-EFFECT SWALLOWS (send/notify/log/dispatch/invoke — review, non-fatal) ==
+  base44/functions/fleetInventoryAction/entry.ts:466  action=record_usage  via=invoke:fleetNotificationDispatcher  res=null
+  base44/functions/fleetNotificationDispatcher/entry.ts:137  action=(arrow in serve)  via=invoke:fleetNotificationWorker  res=null
+  base44/functions/fleetPublicIssueReport/entry.ts:257  action=list  via=invoke:fleetNotificationDispatcher  res=null
+  base44/functions/fleetPublicIssueReport/entry.ts:297  action=list  via=invoke:fleetNotificationDispatcher  res=null
+  base44/functions/fleetPublicIssueReport/entry.ts:315  action=list  via=invoke:fleetNotificationDispatcher  res=null
+  base44/functions/fleetRequestAction/entry.ts:223  action=create  via=invoke:fleetNotificationDispatcher  res=null
+  base44/functions/fleetRequestAction/entry.ts:245  action=create  via=invoke:fleetNotificationDispatcher  res=null
+  base44/functions/fleetRequestAction/entry.ts:255  action=create  via=invoke:fleetNotificationDispatcher  res=null
+  base44/functions/fleetRequestAction/entry.ts:369  action=receive  via=invoke:fleetNotificationDispatcher  res=null
+  base44/functions/fleetRequestAction/entry.ts:585  action=receive  via=invoke:fleetNotificationDispatcher  res=null
+  base44/functions/fleetRequestAction/entry.ts:592  action=receive  via=invoke:fleetNotificationDispatcher  res=null
+  base44/functions/fleetRequestAction/entry.ts:763  action=receive  via=invoke:fleetNotificationDispatcher  res=null
+  base44/functions/fleetScheduledMaintenanceGeneration/entry.ts:323  action=(arrow in serve)  via=invoke:fleetNotificationDispatcher  res=null
+  base44/functions/fleetScheduledReminders/entry.ts:69  action=(arrow in serve)  via=invoke:fleetNotificationWorker  res=null
+  base44/functions/fleetSystemReportAction/entry.ts:78  action=create  via=invoke:fleetNotificationDispatcher  res=null
+  base44/functions/fleetSystemReportAction/entry.ts:93  action=create  via=invoke:fleetNotificationDispatcher  res=null
+  base44/functions/fleetSystemReportAction/entry.ts:100  action=create  via=invoke:fleetNotificationDispatcher  res=null
+  base44/functions/fleetWorkOrderAction/entry.ts:760  action=create  via=invoke:fleetNotificationDispatcher  res=null
+  base44/functions/fleetWorkOrderAction/entry.ts:820  action=create  via=invoke:fleetNotificationDispatcher  res=null
+  base44/functions/fleetWorkOrderAction/entry.ts:999  action=complete  via=invoke:fleetNotificationDispatcher  res=null
+  base44/functions/fleetWorkOrderAction/entry.ts:1114  action=recurring  via=invoke:fleetNotificationDispatcher  res=null
+  base44/functions/fleetWorkOrderAction/entry.ts:1254  action=recurring  via=invoke:fleetNotificationDispatcher  res=null
+  base44/functions/fleetWorkOrderAction/entry.ts:1312  action=recurring  via=invoke:fleetNotificationDispatcher  res=null
+  base44/functions/fleetWorkOrderAction/entry.ts:1326  action=recurring  via=invoke:fleetNotificationDispatcher  res=null
+  base44/functions/inventoryPartRequestAction/entry.ts:21  action=(arrow in serve)  via=invoke:notificationAction  res=fallback:console.warn("Inventory request saved; n
+  base44/functions/opportunityWorkspaceAction/entry.ts:379  action=send_digest  via=invoke:sendGmail  res=null
+  base44/functions/smartsheetSyncAction/entry.ts:1803  action=orders  via=~checkAndSendSyncAlert  res=empty-block
+  base44/functions/timeClockActionV2/entry.ts:3664  action=(arrow in memo)  via=~asEmail  res=null
+  base44/functions/timeClockAction/entry.ts:3609  action=(arrow in memo)  via=~asEmail  res=null
+  base44/shared/bouncie.ts:154  action=queueReconnectAlert  via=invoke:fleetNotificationWorker  res=null
+
+== READ-LOAD COUNTS (info only — acceptable `.catch(() => [])` family) ==
+  225	base44/functions/timeClockActionV2/entry.ts
+  224	base44/functions/timeClockAction/entry.ts
+  96	base44/functions/opportunityWorkspaceAction/entry.ts
+  53	base44/functions/customerPortalAction/entry.ts
+  42	base44/functions/fleetMechanicPortal/entry.ts
+  36	base44/functions/invoicingAction/entry.ts
+  18	base44/functions/manageCustomerLifecycle/entry.ts
+  17	base44/functions/fileBridgeAction/entry.ts
+  16	base44/functions/notificationAction/entry.ts
+  15	base44/functions/fileBridgeMaintenance/entry.ts
+  15	base44/functions/manageSops/entry.ts
+  14	base44/functions/fleetWorkOrderAction/entry.ts
+  13	base44/functions/changeOrderAction/entry.ts
+  13	base44/functions/ensureNewEstimate/entry.ts
+  13	base44/functions/managePTOConfig/entry.ts
+  13	base44/functions/manageTraining/entry.ts
+  12	base44/functions/purchaseOrderAction/entry.ts
+  12	base44/functions/smartsheetSyncAction/entry.ts
+  11	base44/functions/manageReconciliation/entry.ts
+  10	base44/functions/fileBridgeIngest/entry.ts
+  9	base44/functions/findLocalityByAddress/entry.ts
+  9	base44/functions/findLocalityByAddress/main.ts
+  9	base44/functions/recordEstimateQuoteDelivery/entry.ts
+  9	base44/functions/resolvePermittingAddressV2/entry.ts
+  9	base44/functions/resolvePermittingAddressV3/entry.ts
+  9	base44/functions/resolvePermittingAddress/entry.ts
+  9	base44/functions/resolvePermittingAddress/main.ts
+  8	base44/functions/fleetScheduledMaintenanceGeneration/entry.ts
+  8	base44/functions/manageAnnouncements/entry.ts
+  8	base44/functions/manageAutomationConfig/entry.ts
+  8	base44/functions/manageSalesFilters/entry.ts
+  8	base44/functions/recordEstimateAcceptance/entry.ts
+  7	base44/functions/customerMergeV2/entry.ts
+  7	base44/functions/fleetRequestAction/entry.ts
+  7	base44/functions/followUpSweepAction/entry.ts
+  7	base44/functions/manageAuthorizedUsers/entry.ts
+  6	base44/functions/fleetInspectionAction/entry.ts
+  6	base44/functions/fleetMeterMaintenanceAction/entry.ts
+  6	base44/functions/inventoryAction/entry.ts
+  6	base44/functions/permitFeeAction/entry.ts
+  5	base44/functions/ensureEstimateCustomerV2/entry.ts
+  5	base44/functions/ensureEstimateCustomer/entry.ts
+  5	base44/functions/fleetReservationAction/entry.ts
+  5	base44/functions/manageFeatureReports/entry.ts
+  5	base44/functions/updateEstimateRevisionAudit/entry.ts
+  5	base44/functions/weeklyAdminDigest/entry.ts
+  5	base44/shared/fleetMechanicWorkOrderCommitGate.ts
+  5	base44/shared/regulationAlertPersistence.mjs
+  4	base44/functions/ensureBuilderPriceRevisionV2/entry.ts
+  4	base44/functions/ensureBuilderPriceRevision/entry.ts
+  4	base44/functions/findLocalityByAddress/handler.ts
+  4	base44/functions/fleetFuelAction/entry.ts
+  4	base44/functions/fleetPartLookupAction/entry.ts
+  4	base44/functions/manageCalendarEvents/entry.ts
+  4	base44/functions/opportunityBridgeProductionApply/entry.ts
+  4	base44/functions/workOrderTraveler/entry.ts
+  4	base44/shared/bouncie.ts
+  4	base44/shared/opportunityBridgeApplyEngine.mjs
+  3	base44/functions/appBootstrap/entry.ts
+  3	base44/functions/deleteCreatedDuplicateWorkOrder/entry.ts
+  3	base44/functions/ensureEstimateLifecycleRevisionV2/entry.ts
+  3	base44/functions/ensureEstimateLifecycleRevision/entry.ts
+  3	base44/functions/ensureOpenEstimateRevisionV2/entry.ts
+  3	base44/functions/ensureOpenEstimateRevision/entry.ts
+  3	base44/functions/fleetInventoryAction/entry.ts
+  3	base44/functions/fleetNotificationWorker/entry.ts
+  3	base44/functions/fleetWarrantyAction/entry.ts
+  3	base44/functions/googleDriveOperations/entry.ts
+  3	base44/functions/staffEntityWrite/entry.ts
+  3	base44/shared/jurisdictionArchiveContinuation.mjs
+  3	base44/shared/opportunityFoundationPersistence.mjs
+  3	base44/shared/pendingImportCreatePersistence.mjs
+  3	base44/shared/permittingLookupIndex.mjs
+  3	base44/shared/timeClockStatusLite.ts
+  2	base44/functions/dailyAnomalyDigest/entry.ts
+  2	base44/functions/ensureNewCustomer/entry.ts
+  2	base44/functions/estimatorPriceEvidenceAction/entry.ts
+  2	base44/functions/fleetEquipmentDocumentAction/entry.ts
+  2	base44/functions/fleetNotificationDispatcher/entry.ts
+  2	base44/functions/fleetPublicIssueReport/entry.ts
+  2	base44/functions/fleetRepairEstimateAction/entry.ts
+  2	base44/functions/fleetSearch/entry.ts
+  2	base44/functions/issueTimeClockBadge/entry.ts
+  2	base44/functions/manageBroadcasts/entry.ts
+  2	base44/functions/permittingResearchBacklogDispatch/entry.ts
+  2	base44/functions/quickbooksExport/entry.ts
+  2	base44/functions/staffEntityBulkWrite/entry.ts
+  2	base44/shared/authorizedEmailCredentialPersistence.mjs
+  2	base44/shared/fleetRepairApprovalPolicyCreate.ts
+  2	base44/shared/fleetRepairEstimateCreate.ts
+  2	base44/shared/jurisdictionPersistence.mjs
+  2	base44/shared/permittingOfficeCandidate.mjs
+  2	base44/shared/permittingRuleEvidenceRun.mjs
+  2	base44/shared/permittingScanReporter.mjs
+  2	base44/shared/workOrderCreatePersistence.mjs
+  1	base44/functions/accessRequestAction/entry.ts
+  1	base44/functions/bouncieSyncNotifications/entry.ts
+  1	base44/functions/checkDeadlineReminders/entry.ts
+  1	base44/functions/enrollFaceAction/entry.ts
+  1	base44/functions/estimatorDesignAction/entry.ts
+  1	base44/functions/estimatorProjectWrite/entry.ts
+  1	base44/functions/fleetBouncieNotificationAction/entry.ts
+  1	base44/functions/fleetBulkMaintenancePlan/entry.ts
+  1	base44/functions/fleetCutoverControl/entry.ts
+  1	base44/functions/fleetDataRead/entry.ts
+  1	base44/functions/fleetIntegrityAudit/entry.ts
+  1	base44/functions/fleetLifecycleAction/entry.ts
+  1	base44/functions/fleetSystemReportAction/entry.ts
+  1	base44/functions/issueAdminSettingsAccess/entry.ts
+  1	base44/functions/jobCostingAction/entry.ts
+  1	base44/functions/manageMigration/entry.ts
+  1	base44/functions/manageUserCalendarSettings/entry.ts
+  1	base44/functions/manageUserCapacity/entry.ts
+  1	base44/functions/opportunityBridgePilotVerification/entry.ts
+  1	base44/functions/permittingRuleReview/entry.ts
+  1	base44/functions/processWorkflowTriggers/entry.ts
+  1	base44/functions/sessionAdminAction/entry.ts
+  1	base44/functions/shiftSwapAction/entry.ts
+  1	base44/functions/sourceMonitorScan/entry.ts
+  1	base44/functions/staffPermittingDocWrite/entry.ts
+  1	base44/functions/verifyLogin/entry.ts
+  1	base44/shared/fleetInventoryQuantity.ts
+  1	base44/shared/fleetMechanicCommittedResponse.ts
+  1	base44/shared/fleetRecordPersistence.ts
+  1	base44/shared/globalSettingSingleton.ts
+  1	base44/shared/jurisdictionArchiveCatalog.mjs
+  1	base44/shared/jurisdictionIdentityCorrection.mjs
+  1	base44/shared/jurisdictionSourceTextContinuation.mjs
+  1	base44/shared/permittingAddressDocumentLink.mjs
+  1	base44/shared/permittingCollectionCycle.mjs
+  1	base44/shared/permittingHtmlEvidence.mjs
+  1	base44/shared/permittingOfficeAuthority.mjs
+  1	base44/shared/permittingSourceAuthorityReview.mjs
+  1	base44/shared/permittingSourceOcrEvidence.mjs
+  1	base44/shared/permittingSourceRuleInvalidation.mjs
+  1	base44/shared/permittingVisualTranscription.mjs
+  1	base44/shared/signShopSession.ts
+  1	base44/shared/workflowScheduleManager.ts
+
+== NON-ENTITY/HANDLED COUNTS (info only) ==
+  20	base44/functions/fileBridgeIngest/entry.ts
+  15	base44/functions/opportunityWorkspaceAction/entry.ts
+  11	base44/functions/fileBridgeAction/entry.ts
+  10	base44/functions/customerPortalAction/entry.ts
+  10	base44/functions/googleDriveOperations/entry.ts
+  6	base44/functions/fileBridgeMaintenance/entry.ts
+  5	base44/functions/calculateTravelMiles/entry.ts
+  5	base44/functions/notificationAction/entry.ts
+  5	base44/functions/verifyLogin/entry.ts
+  4	base44/functions/backupPermittingRepository/entry.ts
+  4	base44/functions/importSalesPipeline/entry.ts
+  4	base44/functions/invoicingAction/entry.ts
+  4	base44/functions/placesAutocomplete/entry.ts
+  4	base44/functions/smartsheetSyncAction/entry.ts
+  4	base44/functions/streetViewPreview/entry.ts
+  4	base44/functions/timeClockActionV2/entry.ts
+  4	base44/functions/timeClockAction/entry.ts
+  4	base44/shared/vendorPriceVerification.ts
+  3	base44/functions/checkDeadlineReminders/entry.ts
+  3	base44/functions/ensureCustomerSummary/entry.ts
+  3	base44/functions/ensureNewEstimate/entry.ts
+  3	base44/functions/findLocalityByAddress/entry.ts
+  3	base44/functions/findLocalityByAddress/main.ts
+  3	base44/functions/fleetInspectionAction/entry.ts
+  3	base44/functions/manageAnnouncements/entry.ts
+  3	base44/functions/manageCustomerLifecycle/entry.ts
+  3	base44/functions/recordEstimateQuoteDelivery/entry.ts
+  3	base44/functions/resolvePermittingAddressV2/entry.ts
+  3	base44/functions/resolvePermittingAddressV3/entry.ts
+  3	base44/functions/resolvePermittingAddress/entry.ts
+  3	base44/functions/resolvePermittingAddress/main.ts
+  2	base44/functions/auditJurisdictionAccuracy/entry.ts
+  2	base44/functions/bouncieSyncNotifications/entry.ts
+  2	base44/functions/checkPermitFollowupReminders/entry.ts
+  2	base44/functions/continueJurisdictionArchives/entry.ts
+  2	base44/functions/continuePermittingSourceText/entry.ts
+  2	base44/functions/customerHistoryFeed/entry.ts
+  2	base44/functions/customerMergeV2/entry.ts
+  2	base44/functions/dailyAnomalyDigest/entry.ts
+  2	base44/functions/deleteCreatedDuplicateWorkOrder/entry.ts
+  2	base44/functions/detectSalesDuplicates/entry.ts
+  2	base44/functions/downloadPermitPDF/entry.ts
+  2	base44/functions/ensureBuilderPriceRevisionV2/entry.ts
+  2	base44/functions/ensureBuilderPriceRevision/entry.ts
+  2	base44/functions/ensureEstimateLifecycleRevisionV2/entry.ts
+  2	base44/functions/ensureEstimateLifecycleRevision/entry.ts
+  2	base44/functions/ensureOpenEstimateRevisionV2/entry.ts
+  2	base44/functions/ensureOpenEstimateRevision/entry.ts
+  2	base44/functions/estimatorDesignAction/entry.ts
+  2	base44/functions/estimatorPriceEvidenceAction/entry.ts
+  2	base44/functions/estimatorProjectWrite/entry.ts
+  2	base44/functions/fixtureBusinessSearch/entry.ts
+  2	base44/functions/fleetAlertSettingsAction/entry.ts
+  2	base44/functions/fleetBulkMaintenancePlan/entry.ts
+  2	base44/functions/fleetCutoverControl/entry.ts
+  2	base44/functions/fleetDashboardPreferenceAction/entry.ts
+  2	base44/functions/fleetDataRead/entry.ts
+  2	base44/functions/fleetEquipmentAction/entry.ts
+  2	base44/functions/fleetEquipmentDocumentAction/entry.ts
+  2	base44/functions/fleetFuelAction/entry.ts
+  2	base44/functions/fleetInventoryAction/entry.ts
+  2	base44/functions/fleetLifecycleAction/entry.ts
+  2	base44/functions/fleetMaintenanceAction/entry.ts
+  2	base44/functions/fleetMechanicPortal/entry.ts
+  2	base44/functions/fleetMeterMaintenanceAction/entry.ts
+  2	base44/functions/fleetNotificationDispatcher/entry.ts
+  2	base44/functions/fleetPartLookupAction/entry.ts
+  2	base44/functions/fleetRepairEstimateAction/entry.ts
+  2	base44/functions/fleetRequestAction/entry.ts
+  2	base44/functions/fleetReservationAction/entry.ts
+  2	base44/functions/fleetScheduledMaintenanceGeneration/entry.ts
+  2	base44/functions/fleetScheduledReminders/entry.ts
+  2	base44/functions/fleetSearch/entry.ts
+  2	base44/functions/fleetSettingsAction/entry.ts
+  2	base44/functions/fleetSystemReportAction/entry.ts
+  2	base44/functions/fleetWarrantyAction/entry.ts
+  2	base44/functions/fleetWorkOrderAction/entry.ts
+  2	base44/functions/getPermittingSourceTextPages/entry.ts
+  2	base44/functions/hostedAssetManifest/entry.ts
+  2	base44/functions/importWipSheet/entry.ts
+  2	base44/functions/inventoryPartRequestAction/entry.ts
+  2	base44/functions/kioskAction/entry.ts
+  2	base44/functions/manageAuthorizedUsers/entry.ts
+  2	base44/functions/manageBroadcasts/entry.ts
+  2	base44/functions/manageCalendarEvents/entry.ts
+  2	base44/functions/manageFeatureReports/entry.ts
+  2	base44/functions/manageSops/entry.ts
+  2	base44/functions/migrateCredentials/entry.ts
+  2	base44/functions/opportunityBridgePilotVerification/entry.ts
+  2	base44/functions/opportunityBridgeProductionApply/entry.ts
+  2	base44/functions/opportunityBridgeSimulation/entry.ts
+  2	base44/functions/permittingHealth/entry.ts
+  2	base44/functions/permittingHtmlEvidence/entry.ts
+  2	base44/functions/permittingOfficeAuthorityReview/entry.ts
+  2	base44/functions/permittingOfficeCandidate/entry.ts
+  2	base44/functions/permittingOperationalAlerts/entry.ts
+  2	base44/functions/permittingResearchBacklogDispatch/entry.ts
+  2	base44/functions/permittingRuleExtraction/entry.ts
+  2	base44/functions/permittingRuleInvalidate/entry.ts
+  2	base44/functions/permittingRuleReview/entry.ts
+  2	base44/functions/permittingSourceAuthorityReview/entry.ts
+  2	base44/functions/searchExternalClients/entry.ts
+  2	base44/functions/sendGmail/entry.ts
+  2	base44/functions/sendStaffEmail/entry.ts
+  2	base44/functions/smartsheetMetadataAdminAction/entry.ts
+  2	base44/functions/sourceMonitorScan/entry.ts
+  2	base44/functions/sourceMonitorSeed/entry.ts
+  2	base44/functions/staffDataRead/entry.ts
+  2	base44/functions/updateEstimateRevisionAudit/entry.ts
+  2	base44/functions/updateJurisdictionRewriteAuthority/entry.ts
+  2	base44/functions/weeklyAdminDigest/entry.ts
+  2	base44/shared/jurisdictionSourcePdfText.mjs
+  2	base44/shared/smartsheetTraceLifecycle.ts
+  2	base44/shared/workflowScheduleManager.ts
+  1	base44/functions/accessRequestAction/entry.ts
+  1	base44/functions/accountingAdminAction/entry.ts
+  1	base44/functions/analyzeDocument/entry.ts
+  1	base44/functions/appBootstrap/entry.ts
+  1	base44/functions/backupToGoogleDrive/entry.ts
+  1	base44/functions/boardFeed/entry.ts
+  1	base44/functions/bouncieApi/entry.ts
+  1	base44/functions/bouncieAuthInitiate/entry.ts
+  1	base44/functions/bouncieRepairWebhook/entry.ts
+  1	base44/functions/bouncieStatus/entry.ts
+  1	base44/functions/bouncieWebhook/entry.ts
+  1	base44/functions/cagisSearch/entry.ts
+  1	base44/functions/callJurisdictionAgent/entry.ts
+  1	base44/functions/changeOrderAction/entry.ts
+  1	base44/functions/checkGmailConnection/entry.ts
+  1	base44/functions/corebridgeApiAction/entry.ts
+  1	base44/functions/corebridgeHistoryImport/entry.ts
+  1	base44/functions/corebridgeSyncLock/entry.ts
+  1	base44/functions/dataIntegrityAction/entry.ts
+  1	base44/functions/enrollFaceAction/entry.ts
+  1	base44/functions/ensureEstimateCustomerV2/entry.ts
+  1	base44/functions/ensureEstimateCustomer/entry.ts
+  1	base44/functions/ensureNewCustomer/entry.ts
+  1	base44/functions/estimatorAiSettingsAction/entry.ts
+  1	base44/functions/findLocalityByAddress/handler.ts
+  1	base44/functions/fleetBouncieNotificationAction/entry.ts
+  1	base44/functions/fleetIntegrityAudit/entry.ts
+  1	base44/functions/fleetMeterMaintenanceGeneration/entry.ts
+  1	base44/functions/fleetNotificationWorker/entry.ts
+  1	base44/functions/fleetPublicIssueReport/entry.ts
+  1	base44/functions/followUpSweepAction/entry.ts
+  1	base44/functions/generateDocNumber/entry.ts
+  1	base44/functions/getGoogleMapsKey/entry.ts
+  1	base44/functions/googleDriveCustomCallback/entry.ts
+  1	base44/functions/importOrders/entry.ts
+  1	base44/functions/inventoryAction/entry.ts
+  1	base44/functions/issueAdminSettingsAccess/entry.ts
+  1	base44/functions/issuePasswordReset/entry.ts
+  1	base44/functions/issueTimeClockBadge/entry.ts
+  1	base44/functions/jobCostingAction/entry.ts
+  1	base44/functions/jurisdiction_research/entry.ts
+  1	base44/functions/listAuthorizedUserDirectory/entry.ts
+  1	base44/functions/manageAccountDeletionRequest/entry.ts
+  1	base44/functions/manageAutomationConfig/entry.ts
+  1	base44/functions/manageMigration/entry.ts
+  1	base44/functions/manageOwnProfile/entry.ts
+  1	base44/functions/managePTOConfig/entry.ts
+  1	base44/functions/manageQuoteApprovalSettings/entry.ts
+  1	base44/functions/manageReconciliation/entry.ts
+  1	base44/functions/manageSalesFilters/entry.ts
+  1	base44/functions/manageTraining/entry.ts
+  1	base44/functions/manageUserCalendarSettings/entry.ts
+  1	base44/functions/manageUserCapacity/entry.ts
+  1	base44/functions/manageWorkflowSchedules/entry.ts
+  1	base44/functions/manualLocalityResearch/entry.ts
+  1	base44/functions/monitorJurisdictionChanges/entry.ts
+  1	base44/functions/onboardingAccountActionV2/entry.ts
+  1	base44/functions/onboardingAccountAction/entry.ts
+  1	base44/functions/permitFeeAction/entry.ts
+  1	base44/functions/permittingProxy/entry.ts
+  1	base44/functions/permittingScanStatus/entry.ts
+  1	base44/functions/permittingSourceOcrEvidence/entry.ts
+  1	base44/functions/processWorkflowTriggers/entry.ts
+  1	base44/functions/purchaseOrderAction/entry.ts
+  1	base44/functions/queueFeed/entry.ts
+  1	base44/functions/quickbooksExport/entry.ts
+  1	base44/functions/recordEstimateAcceptance/entry.ts
+  1	base44/functions/refreshJurisdiction/entry.ts
+  1	base44/functions/scanPermittingOffice/entry.ts
+  1	base44/functions/searchJurisdictions/entry.ts
+  1	base44/functions/seedNotificationTemplates/entry.ts
+  1	base44/functions/sendEmail/entry.ts
+  1	base44/functions/sessionAdminAction/entry.ts
+  1	base44/functions/shiftSwapAction/entry.ts
+  1	base44/functions/staffArchiveFile/entry.ts
+  1	base44/functions/staffEntityBulkWrite/entry.ts
+  1	base44/functions/staffEntityWrite/entry.ts
+  1	base44/functions/staffPermittingDocWrite/entry.ts
+  1	base44/functions/translateSmartsheetNotes/entry.ts
+  1	base44/functions/validateDocumentUrl/entry.ts
+  1	base44/functions/verifySession/entry.ts
+  1	base44/functions/workOrderTraveler/entry.ts
+  1	base44/functions/workspacePrefsAction/entry.ts
+  1	base44/functions/zzCleanupAction/entry.ts
+  1	base44/shared/bouncie.ts
+  1	base44/shared/entityRateLimitRetry.ts
+  1	base44/shared/jurisdictionArchiveContinuation.mjs
+  1	base44/shared/jurisdictionIdentityCorrectionAction.mjs
+  1	base44/shared/kioskAccess.ts
+  1	base44/shared/permittingLookupIndex.mjs
+  1	base44/shared/permittingResourceResponse.mjs
+  1	base44/shared/smartsheetOrderCreateSafety.mjs
+  1	base44/shared/timeClockBadgeVerify.ts
+  1	base44/shared/workflowTriggerEngine.ts
+
+FAIL write-swallow-audit — 225 write-swallow violation(s)
+

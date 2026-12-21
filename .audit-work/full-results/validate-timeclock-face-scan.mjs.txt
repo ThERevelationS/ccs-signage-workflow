@@ -1,0 +1,32 @@
+PASS quality gate enforces score floor and scaled 32px size floor
+PASS two-pass detection: cheap 320 pass wins when a face is found
+PASS two-pass detection: 512 fallback finds smaller/distant faces
+PASS weak first-pass detection escalates to the 512 pass for a better descriptor
+PASS weak first-pass detection is kept when the deep pass misses
+PASS detectDetailedFace skips unready video without detector calls
+PASS match voter requires 3-of-5 on the same identity
+PASS match voter tolerates a miss inside the window
+PASS match voter cannot confirm while latest frame is a different user or a miss
+PASS match voter evicts votes older than the window
+PASS brightness estimator guards malformed boxes
+PASS shared scan session serializes detections and feeds the voter only on real frames
+PASS shared scan session confirms through the voter and reports verified winners
+PASS shared scan session reports low-quality and dim frames as misses
+PASS runtime owns the voter defaults and the dim-light match gate
+PASS component requests higher-resolution video and delegates to the shared session
+PASS component dims out instead of matching under poor light
+PASS enrollment captures continuously with pose dedupe instead of per-shot countdowns
+PASS admin and kiosk scans share the runtime session and descriptor pipeline
+PASS scan reticle is a pointer-events-none overlay keyed to scan state
+PASS reticle tone derives from recognition state
+PASS success overlay draws the check and bursts the ring
+PASS scan CSS provides all tones and reduced-motion fallbacks
+PASS QuickClockSection inline face scan uses the same reticle
+PASS clock-in notification draws its check/x and bursts
+PASS punch button has press feedback and focus ring
+PASS TimeClock page has the ambient backdrop
+PASS QRScanner shows the scan reticle while scanning
+
+FACE SCAN VALIDATOR: 28 scenarios PASS
+PASS 28/28 face-scan scenarios
+

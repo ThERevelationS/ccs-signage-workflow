@@ -1,0 +1,5 @@
+PASS separate Order evidence record persists before writes, preserves run/sheet and rejects regressed batches
+PASS Sales-only coordinator overwrite cannot clear unresolved Order evidence; only exact verified completion releases it
+PASS duplicate records, lost ACK, concurrent CAS, and silently lost readback all fail closed
+PASS backend gates Order coordinator claims and persists batch evidence before Order writes without changing Sales-only claims
+

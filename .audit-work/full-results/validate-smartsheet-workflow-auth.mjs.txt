@@ -1,0 +1,2 @@
+Smartsheet workflow authorization: 18/18 PASS (credential never displayed).
+

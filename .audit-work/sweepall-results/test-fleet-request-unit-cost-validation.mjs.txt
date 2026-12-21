@@ -1,0 +1,13 @@
+✔ optional costs allow blank, zero, and non-negative finite amounts (0.8864ms)
+✔ negative, malformed, non-finite, and non-scalar costs fail closed (0.1326ms)
+✔ create, edit, and order validate unit cost before writing the request (0.1584ms)
+✔ receive blocks invalid legacy costs before claiming or changing Fleet inventory (0.0842ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 3.7485
+

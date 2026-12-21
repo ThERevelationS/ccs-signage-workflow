@@ -1,0 +1,19 @@
+
+[baseline-browser-mapping] The data in this module is over two months old.  To ensure accurate Baseline data, please update: `npm i baseline-browser-mapping@latest -D`
+node:internal/modules/run_main:111
+    triggerUncaughtException(
+    ^
+
+locator.waitFor: Timeout 30000ms exceeded.
+Call log:
+[2m  - waiting for getByRole('heading', { name: 'Choose your jurisdiction' }) to be visible[22m
+
+    at check (D:\DevinProjects\ccs-deploy-tip\scripts\test-permitting-selector-scan-browser.mjs:21:595)
+    at async file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-permitting-selector-scan-browser.mjs:22:36 {
+  log: [
+    "  - waiting for getByRole('heading', { name: 'Choose your jurisdiction' }) to be visible"
+  ],
+  name: 'TimeoutError'
+}
+
+Node.js v26.15.1

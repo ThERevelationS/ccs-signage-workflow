@@ -1,0 +1,9 @@
+PASS WIP and SIPS-page settings authorize the same task as the SIPS board
+PASS Revoked configuration blocks an unchanged Work Order at server save time
+PASS Direct SIPS assignment remains eligible without configuration
+PASS Malformed or ambiguous task settings reject guarded writes
+PASS Completed or rider Work Orders reject guarded checklist saves
+PASS Only SIPS snapshot-guarded checklist saves trigger cross-entity checks
+PASS Revocation during synchronous validation is rejected before guarded write
+7/7 protected SIPS task configuration checks passed
+

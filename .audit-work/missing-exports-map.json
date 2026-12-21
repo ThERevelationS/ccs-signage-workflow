@@ -1,0 +1,87 @@
+{
+ "test-admin-navigation-browser": {
+  "mockAuthorizedUserPersistence.js": [
+   "getUserDeletionImpactAdmin"
+  ],
+  "mockAuth.js": [
+   "getSessionToken",
+   "getSessionUser"
+  ],
+  "mockData.js": [
+   "isRetryableFunction"
+  ]
+ },
+ "test-automation-builder-browser": {
+  "mockAuthorizedUserPersistence.js": [
+   "getUserDeletionImpactAdmin"
+  ],
+  "mockData.js": [
+   "isRetryableFunction"
+  ]
+ },
+ "test-fleet-mechanic-repair-estimate-browser": {
+  "mockBase44.js": [
+   "isRetryableFunction"
+  ]
+ },
+ "test-fleet-mechanic-work-recovery-browser": {
+  "mockBase44.js": [
+   "isRetryableFunction"
+  ]
+ },
+ "test-fleet-part-lookup-browser": {
+  "mockBase44.js": [
+   "isRetryableFunction"
+  ]
+ },
+ "test-fleet-repair-approval-policies-browser": {
+  "mockPolicy.js": [
+   "isRetryableFunction"
+  ]
+ },
+ "test-fleet-repair-estimate-browser": {
+  "mockEstimate.js": [
+   "isRetryableFunction"
+  ]
+ },
+ "test-fleet-requests-browser": {
+  "mockFleetRequests.js": [
+   "isRetryableFunction"
+  ]
+ },
+ "test-fleet-tracking-trip-race-browser": {
+  "mockFleetTracking.js": [
+   "isRetryableFunction"
+  ]
+ },
+ "test-fleet-work-order-browser": {
+  "mockBase44.js": [
+   "isRetryableFunction"
+  ]
+ },
+ "test-permitting-coverage-sdk-adapter": {
+  "base44Client": [
+   "isRetryableFunction"
+  ],
+  "EmailGate": [
+   "getSessionToken"
+  ]
+ },
+ "test-permitting-metrics-lifecycle": {
+  "staffEntities": [
+   "staffEntities"
+  ],
+  "globalSettingsPersistence": [
+   "loadSingleGlobalSetting",
+   "saveGlobalSettingValueIfUnchanged"
+  ]
+ },
+ "test-permitting-recorded-coverage": {
+  "base44Client": [
+   "isRetryableFunction"
+  ],
+  "EmailGate": [
+   "getSessionToken"
+  ]
+ }
+}

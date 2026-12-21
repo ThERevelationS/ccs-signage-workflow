@@ -1,0 +1,6 @@
+PASS Date Received and nonempty receipt options enter History; stale status alone stays open
+PASS Order pull derives receipt state but never clears existing dates, cancelled Orders or explicit bound status
+PASS changing or clearing Date Ordered never demotes received markers, reopens cancelled Orders or retains stale Ordered status
+PASS default split layout, virtual History divider and zero/open/history-only cases
+PASS main Order Form, mobile display and Order-only backend pull are wired consistently
+

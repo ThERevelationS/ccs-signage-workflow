@@ -1,0 +1,13 @@
+PASS visible map, authenticated loader and early address marker 320
+PASS visible map, authenticated loader and early address marker 390
+PASS visible map, authenticated loader and early address marker 1280
+PASS unconfirmed address fallback opens without key and closes before exact map 320
+PASS unconfirmed address fallback opens without key and closes before exact map 390
+PASS unconfirmed address fallback opens without key and closes before exact map 1280
+PASS late address updates pin and recenter restores address 390
+PASS layers, outline visibility and distance measurement work independently 390
+PASS failed map loading is visible and retry recovers 390
+PASS stalled configuration times out, late response stays ignored and retry recovers 390
+10 map Chromium checks passed
+
+[baseline-browser-mapping] The data in this module is over two months old.  To ensure accurate Baseline data, please update: `npm i baseline-browser-mapping@latest -D`

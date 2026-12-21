@@ -1,0 +1,4 @@
+opportunityWorkspaceAction error: Authentication required
+opportunityWorkspaceAction error: Authentication required
+opportunityWorkspaceAction error: Unsupported opportunity workspace action: bogus_action
+PASS revision + workspace function guards (17 cases)

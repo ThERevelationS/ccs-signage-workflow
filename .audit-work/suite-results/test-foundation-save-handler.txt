@@ -1,0 +1,28 @@
+Warning: Cannot update a component (`FoundationEstimator`) while rendering a different component (`FoundationEstimator`). To locate the bad setState() call inside `FoundationEstimator`, follow the stack trace as described in https://reactjs.org/link/setstate-in-render
+    at FoundationEstimator (file:///D:/DevinProjects/ccs-deploy-tip/.audit-work/foundation-save01/fe-patched.bundle.mjs:11085:32)
+Error: observer broke
+    at onSaved (file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-foundation-save-handler.mjs:256:53)
+    at file:///D:/DevinProjects/ccs-deploy-tip/.audit-work/foundation-save01/fe-patched.bundle.mjs:12167:20
+    at async Object.handleSaveAndExit [as onSaveAndExit] (file:///D:/DevinProjects/ccs-deploy-tip/.audit-work/foundation-save01/fe-patched.bundle.mjs:12217:21)
+Error: lost reply
+    at globalThis.__ensureIdempotent (file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-foundation-save-handler.mjs:704:110)
+    at ensureIdempotentEntityCreate (file:///D:/DevinProjects/ccs-deploy-tip/.audit-work/foundation-save01/fe-patched.bundle.mjs:7839:109)
+    at file:///D:/DevinProjects/ccs-deploy-tip/.audit-work/foundation-save01/fe-patched.bundle.mjs:12288:28
+    at async file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-foundation-save-handler.mjs:707:29
+Error: boom
+    at globalThis.__ensureIdempotent (file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-foundation-save-handler.mjs:830:90)
+    at ensureIdempotentEntityCreate (file:///D:/DevinProjects/ccs-deploy-tip/.audit-work/foundation-save01/fe-patched.bundle.mjs:7839:109)
+    at file:///D:/DevinProjects/ccs-deploy-tip/.audit-work/foundation-save01/fe-patched.bundle.mjs:12288:28
+    at async file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-foundation-save-handler.mjs:833:29
+Foundation Builder prerequisites could not be loaded: Error: synthetic reload failure
+    at globalThis.__getProject (file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-foundation-save-handler.mjs:997:52)
+    at Object.get (file:///D:/DevinProjects/ccs-deploy-tip/.audit-work/foundation-save01/fe-patched.bundle.mjs:10989:100)
+    at file:///D:/DevinProjects/ccs-deploy-tip/.audit-work/foundation-save01/fe-patched.bundle.mjs:11212:39
+    at commitHookEffectListMount (D:\DevinProjects\ccs-deploy-tip\node_modules\react-test-renderer\cjs\react-test-renderer.development.js:13038:26)
+    at commitPassiveMountOnFiber (D:\DevinProjects\ccs-deploy-tip\node_modules\react-test-renderer\cjs\react-test-renderer.development.js:14461:11)
+    at commitPassiveMountEffects_complete (D:\DevinProjects\ccs-deploy-tip\node_modules\react-test-renderer\cjs\react-test-renderer.development.js:14421:9)
+    at commitPassiveMountEffects_begin (D:\DevinProjects\ccs-deploy-tip\node_modules\react-test-renderer\cjs\react-test-renderer.development.js:14408:7)
+    at commitPassiveMountEffects (D:\DevinProjects\ccs-deploy-tip\node_modules\react-test-renderer\cjs\react-test-renderer.development.js:14396:3)
+    at flushPassiveEffectsImpl (D:\DevinProjects\ccs-deploy-tip\node_modules\react-test-renderer\cjs\react-test-renderer.development.js:16287:3)
+    at flushPassiveEffects (D:\DevinProjects\ccs-deploy-tip\node_modules\react-test-renderer\cjs\react-test-renderer.development.js:16236:14)
+PASS save-handler passed=58 failed=0

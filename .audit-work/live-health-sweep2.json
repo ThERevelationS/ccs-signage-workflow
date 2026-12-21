@@ -1,0 +1,96 @@
+{
+ "at": "2026-12-21T21:38:10.278Z",
+ "report": [
+  {
+   "surface": "TimeClock",
+   "ok": true,
+   "title": "Time Clock - Workflow Manager",
+   "h1": [
+    "Sign Shop",
+    "Time Clock"
+   ],
+   "bodyLen": 79009,
+   "alerts": [],
+   "spinners": 0,
+   "errors": [],
+   "serverFails": []
+  },
+  {
+   "surface": "JobCosting",
+   "ok": false,
+   "title": "Job Costing - Workflow Manager",
+   "h1": [
+    "Sign Shop",
+    "Job Costing"
+   ],
+   "bodyLen": 77270,
+   "alerts": [],
+   "spinners": 1,
+   "errors": [],
+   "serverFails": []
+  },
+  {
+   "surface": "Customer360",
+   "ok": true,
+   "title": "Customer 360",
+   "h1": [
+    "Sign Shop"
+   ],
+   "bodyLen": 69240,
+   "alerts": [],
+   "spinners": 0,
+   "errors": [],
+   "serverFails": []
+  },
+  {
+   "surface": "ProductionSchedule",
+   "ok": true,
+   "title": "Production Schedule - Workflow Manager",
+   "h1": [
+    "Sign Shop",
+    "Production Schedule"
+   ],
+   "bodyLen": 230302,
+   "alerts": [],
+   "spinners": 0,
+   "errors": [],
+   "serverFails": []
+  },
+  {
+   "surface": "SalesPipeline",
+   "ok": true,
+   "title": "Sales Pipeline - Workflow Manager",
+   "h1": [
+    "Sign Shop",
+    "Sales Pipeline"
+   ],
+   "bodyLen": 2492206,
+   "alerts": [],
+   "spinners": 0,
+   "errors": [],
+   "serverFails": []
+  },
+  {
+   "surface": "SIPs",
+   "ok": false,
+   "title": "SI Ps | CCS Signage Workflow",
+   "h1": [],
+   "bodyLen": 2927,
+   "alerts": [],
+   "spinners": 1,
+   "errors": [],
+   "serverFails": []
+  },
+  {
+   "surface": "MasterInventory",
+   "ok": false,
+   "title": "Master Inventory | CCS Signage Workflow",
+   "h1": [],
+   "bodyLen": 2927,
+   "alerts": [],
+   "spinners": 1,
+   "errors": [],
+   "serverFails": []
+  }
+ ]
+}

@@ -1,0 +1,1 @@
+County choices passed: 1500 values without cap, dedupe/blanks, stuck-cursor rejection and stale-read cancellation. No live calls.

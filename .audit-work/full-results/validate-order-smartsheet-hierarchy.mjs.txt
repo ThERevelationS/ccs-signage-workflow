@@ -1,0 +1,5 @@
+PASS WorkOrder has a stable Smartsheet parent-row metadata field
+PASS Workflow pulls preserve hierarchy metadata without rewriting Fleet/Sales rider relationships
+PASS Order picker treats permanent Smartsheet hierarchy as authoritative and shows only the top-level active job
+PASS malformed hierarchy metadata does not silently hide a job
+

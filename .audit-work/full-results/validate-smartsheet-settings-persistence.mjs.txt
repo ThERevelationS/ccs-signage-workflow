@@ -1,0 +1,2 @@
+Smartsheet settings persistence: 15/15 PASS.
+

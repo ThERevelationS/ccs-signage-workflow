@@ -1,0 +1,1001 @@
+ok        test-accounting-alerts.mjs
+ok        test-accounting-export.mjs
+ok        test-accounting-suite.mjs
+VIOLATION test-admin-account-changed-fields.mjs :: no PASS print path (no console.*/stdout print call)  [node:test runner]
+VIOLATION test-admin-account-draft-exit-guard.mjs :: no PASS print path (no console.*/stdout print call)  [node:test runner]
+VIOLATION test-admin-account-field-resolution.mjs :: no PASS print path (no console.*/stdout print call)  [node:test runner]
+VIOLATION test-admin-account-password-partial-recovery.mjs :: no PASS print path (no console.*/stdout print call)  [node:test runner]
+VIOLATION test-admin-account-server-conflict.mjs :: no PASS print path (no console.*/stdout print call)  [node:test runner]
+VIOLATION test-admin-automation-honesty.mjs :: no PASS print path (no console.*/stdout print call)  [node:test runner]
+VIOLATION test-admin-automation-loading.mjs :: no PASS print path (no console.*/stdout print call)  [node:test runner]
+VIOLATION test-admin-automation-operations.mjs :: no PASS print path (no console.*/stdout print call)  [node:test runner]
+VIOLATION test-admin-automation-pre-dispatch.mjs :: no PASS print path (no console.*/stdout print call)  [node:test runner]
+VIOLATION test-admin-automation-read-deadline.mjs :: no PASS print path (no console.*/stdout print call)  [node:test runner]
+VIOLATION test-admin-automation-recovered-list.mjs :: no PASS print path (no console.*/stdout print call)  [node:test runner]
+VIOLATION test-admin-automation-recovery-guidance.mjs :: no PASS print path (no console.*/stdout print call)  [node:test runner]
+VIOLATION test-admin-automation-uncertain-save.mjs :: no PASS print path (no console.*/stdout print call)  [node:test runner]
+VIOLATION test-admin-category-keyboard.mjs :: no PASS print path (no console.*/stdout print call)  [node:test runner]
+VIOLATION test-admin-credential-request-session-fencing.mjs :: no PASS print path (no console.*/stdout print call)  [node:test runner]
+VIOLATION test-admin-deletion-impact-backend-parity.mjs :: no PASS print path (no console.*/stdout print call)  [node:test runner]
+VIOLATION test-admin-deletion-impact-validation.mjs :: no PASS print path (no console.*/stdout print call)  [node:test runner]
+VIOLATION test-admin-email-group-loading.mjs :: no PASS print path (no console.*/stdout print call)  [node:test runner]
+VIOLATION test-admin-hr-conflict-recovery.mjs :: no PASS print path (no console.*/stdout print call)  [node:test runner]
+VIOLATION test-admin-hr-draft-exit-guard.mjs :: no PASS print path (no console.*/stdout print call)  [node:test runner]
+VIOLATION test-admin-hr-field-merge.mjs :: no PASS print path (no console.*/stdout print call)  [node:test runner]
+VIOLATION test-admin-hr-resolution-preview.mjs :: no PASS print path (no console.*/stdout print call)  [node:test runner]
+VIOLATION test-admin-hr-session-fencing.mjs :: no PASS print path (no console.*/stdout print call)  [node:test runner]
+VIOLATION test-admin-invitation-session-fencing.mjs :: no PASS print path (no console.*/stdout print call)  [node:test runner]
+VIOLATION test-admin-navigation-browser.mjs :: DOM global refs in node-run file: document×70 window×279 (document@L414, document@L415, document@L453, document@L454,…)  [browser-harness]
+VIOLATION test-admin-navigation-persistence.mjs :: no PASS print path (no console.*/stdout print call)  [node:test runner]
+VIOLATION test-admin-panel-boundary.mjs :: no PASS print path (no console.*/stdout print call)  [node:test runner]
+VIOLATION test-admin-panel-capability-freshness.mjs :: no PASS print path (no console.*/stdout print call)  [node:test runner]
+VIOLATION test-admin-search-keyboard.mjs :: no PASS print path (no console.*/stdout print call)  [node:test runner]
+VIOLATION test-admin-settings-conflict-reload.mjs :: no PASS print path (no console.*/stdout print call)  [node:test runner]
+VIOLATION test-admin-settings-search.mjs :: no PASS print path (no console.*/stdout print call)  [node:test runner]
+VIOLATION test-admin-tab-navigation.mjs :: no PASS print path (no console.*/stdout print call)  [node:test runner]
+VIOLATION test-admin-unverified-account-save.mjs :: no PASS print path (no console.*/stdout print call)  [node:test runner]
+VIOLATION test-admin-user-deletion-session-fencing.mjs :: no PASS print path (no console.*/stdout print call)  [node:test runner]
+VIOLATION test-admin-user-directory-loading.mjs :: no PASS print path (no console.*/stdout print call)  [node:test runner]
+VIOLATION test-admin-user-update-session-fencing.mjs :: no PASS print path (no console.*/stdout print call)  [node:test runner]
+VIOLATION test-admin-write-authorization.mjs :: no PASS print path (no console.*/stdout print call)  [node:test runner]
+ok        test-ai-auditor.mjs
+ok        test-ai-extract-guard.mjs
+ok        test-aio-pricing.mjs
+ok        test-alert-subscriptions.mjs
+ok        test-ar-aging-reports.mjs
+ok        test-audit-log.mjs
+VIOLATION test-automation-behavior.mjs :: no PASS print path (no console.*/stdout print call)  [node:test runner]
+VIOLATION test-automation-builder-browser.mjs :: no PASS print path (no console.*/stdout print call)  [browser-harness]
+ok        test-blank-product-draft.mjs
+ok        test-boost-loop-memory.mjs
+VIOLATION test-bouncie-connection-singleton-race.mjs :: no PASS print path (no console.*/stdout print call)  [node:test runner]
+ok        test-brick-pricing-wire.mjs
+ok        test-broadcast.mjs
+ok        test-builder-bridge.mjs
+VIOLATION test-builder-cas-baseline.mjs :: no PASS print path (no 'PASS <name>' literal)  [freeform 'passed' print]
+ok        test-builder-intake-removal.mjs
+ok        test-builder-line-sync-retry.mjs
+ok        test-builder-part-identity.mjs
+ok        test-builder-parts-batch-loader.mjs
+ok        test-builder-persistence.mjs
+ok        test-builder-product.mjs
+ok        test-builder-recovery.mjs
+ok        test-builder-service.mjs
+ok        test-canonical-compares.mjs
+ok        test-cas-key-parity.mjs
+ok        test-catalog-import.mjs
+ok        test-channel-cost-ownership.mjs
+ok        test-channel-pricing-wire.mjs
+ok        test-cnc-pricing-wire.mjs
+ok        test-completed-vs-paid.mjs
+ok        test-contact-roles.mjs
+ok        test-conversion-seeding.mjs
+ok        test-copy-estimate-dialog.mjs
+ok        test-copy-estimate-products.mjs
+ok        test-corebridge-sync-lock.mjs
+ok        test-county-cascade.mjs
+ok        test-credit-memo.mjs
+ok        test-credit-terms.mjs
+ok        test-crm-event-queue.mjs
+ok        test-crm-events.mjs
+ok        test-crm-suggestion.mjs
+ok        test-crm-suite.mjs
+ok        test-custom-items-pricing-wire.mjs
+ok        test-custom-status.mjs
+ok        test-customer-analytics.mjs
+VIOLATION test-customer-context-panel.mjs :: no PASS print path (no console.*/stdout print call)  [node:test runner]
+ok        test-customer-import.mjs
+ok        test-customer-lifecycle.mjs
+ok        test-customer-location-opt-in.mjs
+ok        test-customer-merge-v2.mjs
+ok        test-customer-merge.mjs
+ok        test-customer-persistence.mjs
+ok        test-customer-pricing-config.mjs
+ok        test-customer-pricing.mjs
+ok        test-customer-quote.mjs
+ok        test-customer-reports.mjs
+ok        test-customer-statement.mjs
+ok        test-customer-summary-service-role.mjs
+ok        test-customer-sync-pipeline.mjs
+ok        test-customer-sync.mjs
+ok        test-customer-tier.mjs
+ok        test-customer-warning.mjs
+ok        test-customer360-page.mjs
+ok        test-customer360.mjs
+ok        test-dashboard-bounded-status.mjs
+ok        test-dashboard-research-funnel.mjs
+ok        test-data-export.mjs
+ok        test-deep-links.mjs
+ok        test-delivery-adapter.mjs
+ok        test-delivery-telemetry.mjs
+ok        test-digest-batch.mjs
+ok        test-double-sided.mjs
+ok        test-due-date-engine.mjs
+ok        test-due-date-suite.mjs
+ok        test-due-date-wiring.mjs
+ok        test-duplicate-estimate.mjs
+ok        test-email-settings.mjs
+ok        test-entity-persistence.mjs
+ok        test-equipment-relationship-persistence.mjs
+ok        test-estimate-acceptance.mjs
+ok        test-estimate-approval-watch.mjs
+ok        test-estimate-card-customer-note.mjs
+ok        test-estimate-cas.mjs
+VIOLATION test-estimate-files-integration.mjs :: no PASS print path (no console.*/stdout print call)  [node:test runner]
+ok        test-estimate-import-export.mjs
+ok        test-estimate-lifecycle.mjs
+ok        test-estimate-number-assignment.mjs
+VIOLATION test-estimate-number-explanation.mjs :: DOM global refs in node-run file: window×2 (window@L121, window@L124)  [browser-harness]
+ok        test-estimate-readiness.mjs
+ok        test-estimate-refresh-single-flight.mjs
+ok        test-estimate-relax.mjs
+ok        test-estimate-reports.mjs
+ok        test-estimate-save-recovery.mjs
+VIOLATION test-estimate-scope-review.mjs :: DOM global refs in node-run file: window×2 (window@L72, window@L77)  [browser-harness]
+ok        test-estimator-ai-client-migration.mjs
+ok        test-estimator-ai-gateway.mjs
+ok        test-estimator-ai-usage.mjs
+ok        test-estimator-dead-code.mjs
+VIOLATION test-estimator-guided-browser.mjs :: DOM global refs in node-run file: window×3 (window@L123, window@L150, window@L155)  [browser-harness]
+VIOLATION test-estimator-help-qa.mjs :: DOM global refs in node-run file: window×2 (window@L70, window@L75)  [browser-harness]
+ok        test-estimator-home.mjs
+ok        test-estimator-mode.mjs
+ok        test-estimator-module-registry.mjs
+ok        test-estimator-modules.mjs
+ok        test-estimator-price-evidence.mjs
+ok        test-estimator-price-research.mjs
+ok        test-estimator-project-write.mjs
+ok        test-estimator-proposal-selection.mjs
+ok        test-estimator-unattended.mjs
+ok        test-estimator-workflow-batch.mjs
+ok        test-evidence-extraction.mjs
+ok        test-exclusive-toggle.mjs
+ok        test-extract-parts.mjs
+ok        test-face-match.mjs
+VIOLATION test-face-scan-browser.mjs :: DOM global refs in node-run file: document×1 (document@L137)  [browser-harness]
+VIOLATION test-field-help.mjs :: no PASS print path (no 'PASS <name>' literal)
+ok        test-file-bridge.mjs
+ok        test-financial-reports.mjs
+ok        test-financial-trio.mjs
+VIOLATION test-fleet-analytics-detail-load-race.mjs :: no PASS print path (no console.*/stdout print call)  [node:test runner]
+VIOLATION test-fleet-component-load-race.mjs :: no PASS print path (no console.*/stdout print call)  [node:test runner]
+VIOLATION test-fleet-cutover-reader-election.mjs :: no PASS print path (no console.*/stdout print call)  [node:test runner]
+VIOLATION test-fleet-cutover-singleton-race.mjs :: no PASS print path (no console.*/stdout print call)  [node:test runner]
+VIOLATION test-fleet-entity-loader-resilience.mjs :: no PASS print path (no 'PASS <name>' literal)  [node:test runner | freeform 'passed' print]
+VIOLATION test-fleet-equipment-scoped-load-race.mjs :: no PASS print path (no console.*/stdout print call)  [node:test runner]
+VIOLATION test-fleet-history-equipment-load-race.mjs :: no PASS print path (no console.*/stdout print call)  [node:test runner]
+VIOLATION test-fleet-history-status-race.mjs :: no PASS print path (no console.*/stdout print call)  [node:test runner]
+VIOLATION test-fleet-inspections-load-race.mjs :: no PASS print path (no console.*/stdout print call)  [node:test runner]
+VIOLATION test-fleet-inventory-load-race.mjs :: no PASS print path (no console.*/stdout print call)  [node:test runner]
+VIOLATION test-fleet-inventory-update-version-race.mjs :: no PASS print path (no console.*/stdout print call)  [node:test runner]
+VIOLATION test-fleet-maintenance-load-race.mjs :: no PASS print path (no console.*/stdout print call)  [node:test runner]
+VIOLATION test-fleet-mechanic-bootstrap-authorization.mjs :: no PASS print path (no console.*/stdout print call)  [node:test runner]
+VIOLATION test-fleet-mechanic-estimate-handoff-race.mjs :: no PASS print path (no console.*/stdout print call)  [node:test runner]
+VIOLATION test-fleet-mechanic-estimate-response-race.mjs :: no PASS print path (no console.*/stdout print call)  [node:test runner]
+VIOLATION test-fleet-mechanic-last-save-guard.mjs :: no PASS print path (no console.*/stdout print call) ; direct source import w/o esbuild bundle: ../base44/shared/fleetMechanicLastSaveGuard.ts@L4  [node:test runner]
+VIOLATION test-fleet-mechanic-mutation-recovery.mjs :: no PASS print path (no console.*/stdout print call) ; direct source import w/o esbuild bundle: ../base44/shared/fleetMechanicMutationRecovery.ts@L8  [node:test runner]
+VIOLATION test-fleet-mechanic-post-commit-race.mjs :: no PASS print path (no console.*/stdout print call) ; direct source import w/o esbuild bundle: ../base44/shared/fleetMechanicCommittedResponse.ts@L3  [node:test runner]
+VIOLATION test-fleet-mechanic-recovery-selection-race.mjs :: no PASS print path (no console.*/stdout print call)  [node:test runner]
+VIOLATION test-fleet-mechanic-repair-estimate-browser.mjs :: DOM global refs in node-run file: window×30 (window@L120, window@L125, window@L136, window@L146,…)  [browser-harness]
+VIOLATION test-fleet-mechanic-started-receipt-race.mjs :: no PASS print path (no console.*/stdout print call)  [node:test runner]
+VIOLATION test-fleet-mechanic-status-authorization.mjs :: no PASS print path (no console.*/stdout print call)  [node:test runner]
+VIOLATION test-fleet-mechanic-work-handoff-race.mjs :: no PASS print path (no console.*/stdout print call)  [node:test runner]
+VIOLATION test-fleet-mechanic-work-order-commit-gate.mjs :: no PASS print path (no console.*/stdout print call)  [node:test runner]
+VIOLATION test-fleet-mechanic-work-recovery-browser.mjs :: DOM global refs in node-run file: window×159 (window@L117, window@L121, window@L128, window@L138,…)  [browser-harness]
+VIOLATION test-fleet-mechanic-work-recovery-selection-race.mjs :: no PASS print path (no console.*/stdout print call)  [node:test runner]
+VIOLATION test-fleet-part-lookup-browser.mjs :: DOM global refs in node-run file: window×2 (window@L138, window@L221)  [browser-harness]
+ok        test-fleet-part-lookup-upgrade.mjs
+VIOLATION test-fleet-record-delete-persistence.mjs :: no PASS print path (no console.*/stdout print call) ; direct source import w/o esbuild bundle: ../base44/shared/fleetRecordPersistence.ts@L3  [node:test runner]
+VIOLATION test-fleet-repair-approval-policies-browser.mjs :: DOM global refs in node-run file: document×13 window×12 (document@L68, document@L80, window@L89, document@L96,…)  [browser-harness]
+VIOLATION test-fleet-repair-approval-policy-create-race.mjs :: no PASS print path (no console.*/stdout print call) ; direct source import w/o esbuild bundle: ../base44/shared/fleetRepairApprovalPolicyCreate.ts@L3, ../base44/shared/fleetRecordPersistence.ts@L4  [node:test runner]
+VIOLATION test-fleet-repair-estimate-browser.mjs :: DOM global refs in node-run file: document×7 window×38 (document@L112, document@L116, document@L117, window@L122,…)  [browser-harness]
+VIOLATION test-fleet-repair-estimate-create-race.mjs :: no PASS print path (no console.*/stdout print call) ; direct source import w/o esbuild bundle: ../base44/shared/fleetRepairEstimateCreate.ts@L3, ../base44/shared/fleetRecordPersistence.ts@L4  [node:test runner]
+VIOLATION test-fleet-repair-estimate-refresh.mjs :: no PASS print path (no console.*/stdout print call)  [node:test runner]
+VIOLATION test-fleet-request-unit-cost-validation.mjs :: no PASS print path (no console.*/stdout print call)  [node:test runner]
+VIOLATION test-fleet-requests-browser.mjs :: DOM global refs in node-run file: window×5 (window@L85, window@L86, window@L116, window@L120,…)  [browser-harness]
+VIOLATION test-fleet-requests-load-race.mjs :: no PASS print path (no console.*/stdout print call)  [node:test runner]
+VIOLATION test-fleet-session-read-gateway.mjs :: no PASS print path (no 'PASS <name>' literal) ; DOM global refs in node-run file: window×2 (window@L78, window@L79)  [node:test runner | freeform 'passed' print]
+VIOLATION test-fleet-settings-load-race.mjs :: no PASS print path (no console.*/stdout print call)  [node:test runner]
+VIOLATION test-fleet-settings-reader-election.mjs :: no PASS print path (no console.*/stdout print call)  [node:test runner]
+VIOLATION test-fleet-start-work-focus.mjs :: no PASS print path (no console.*/stdout print call)  [node:test runner]
+VIOLATION test-fleet-tracking-load-race.mjs :: no PASS print path (no console.*/stdout print call)  [node:test runner]
+VIOLATION test-fleet-tracking-trip-race-browser.mjs :: DOM global refs in node-run file: window×13 document×3 (window@L75, window@L77, window@L78, window@L80,…)  [browser-harness]
+VIOLATION test-fleet-work-order-browser.mjs :: DOM global refs in node-run file: document×16 window×20 (document@L98, document@L103, window@L105, window@L114,…)  [browser-harness]
+VIOLATION test-fleet-work-order-refresh.mjs :: no PASS print path (no console.*/stdout print call)  [node:test runner]
+VIOLATION test-fleet-work-order-save-focus.mjs :: no PASS print path (no console.*/stdout print call)  [node:test runner]
+VIOLATION test-focus-layout-browser.mjs :: DOM global refs in node-run file: document×4 localStorage×8 (document@L180, localStorage@L215, localStorage@L239, document@L255,…)  [browser-harness]
+VIOLATION test-focus-timer-browser.mjs :: DOM global refs in node-run file: localStorage×8 document×1 (localStorage@L85, localStorage@L89, localStorage@L101, document@L113,…)  [browser-harness]
+ok        test-follow-up-machine.mjs
+ok        test-follow-up-sweep.mjs
+ok        test-followups.mjs
+ok        test-formula-eval.mjs
+ok        test-foundation-ai-proposal.mjs
+VIOLATION test-foundation-ai-review.mjs :: no PASS print path (no 'PASS <name>' literal)  [freeform 'passed' print]
+VIOLATION test-foundation-assembly.mjs :: no PASS print path (no 'PASS <name>' literal)  [globalThis dom-shim | freeform 'passed' print]
+VIOLATION test-foundation-basiskey-anchor.mjs :: no PASS print path (no 'PASS <name>' literal)  [freeform 'passed' print]
+VIOLATION test-foundation-bulk-diff.mjs :: no PASS print path (no 'PASS <name>' literal)  [freeform 'passed' print]
+ok        test-foundation-catalog-integrity.mjs
+ok        test-foundation-catalog-visibility.mjs
+VIOLATION test-foundation-construction-checks.mjs :: no PASS print path (no 'PASS <name>' literal)  [freeform 'passed' print]
+ok        test-foundation-design-basis.mjs
+VIOLATION test-foundation-draft-itemproj.mjs :: no PASS print path (no 'PASS <name>' literal)  [freeform 'passed' print]
+ok        test-foundation-draft-recovery.mjs
+VIOLATION test-foundation-duplicate-mirror.mjs :: no PASS print path (no 'PASS <name>' literal)  [freeform 'passed' print]
+VIOLATION test-foundation-edit-ops.mjs :: no PASS print path (no 'PASS <name>' literal)  [freeform 'passed' print]
+VIOLATION test-foundation-editor-session.mjs :: no PASS print path (no 'PASS <name>' literal)  [freeform 'passed' print]
+VIOLATION test-foundation-entry-notice-export.mjs :: no PASS print path (no 'PASS <name>' literal)  [freeform 'passed' print]
+ok        test-foundation-equipment.mjs
+VIOLATION test-foundation-frozen-pricing.mjs :: no PASS print path (no 'PASS <name>' literal)  [freeform 'passed' print]
+VIOLATION test-foundation-input-validation.mjs :: no PASS print path (no 'PASS <name>' literal)  [freeform 'passed' print]
+VIOLATION test-foundation-landscape.mjs :: no PASS print path (no 'PASS <name>' literal)  [freeform 'passed' print]
+ok        test-foundation-layout.mjs
+VIOLATION test-foundation-masonry-bom.mjs :: no PASS print path (no 'PASS <name>' literal)  [freeform 'passed' print]
+ok        test-foundation-material-ui.mjs
+VIOLATION test-foundation-pole-calc.mjs :: no PASS print path (no 'PASS <name>' literal)  [freeform 'passed' print]
+ok        test-foundation-pricing-wire.mjs
+VIOLATION test-foundation-print-schema.mjs :: no PASS print path (no 'PASS <name>' literal)  [freeform 'passed' print]
+VIOLATION test-foundation-reinforcement-basis.mjs :: no PASS print path (no 'PASS <name>' literal)  [freeform 'passed' print]
+VIOLATION test-foundation-reinforcement-bom.mjs :: no PASS print path (no 'PASS <name>' literal)  [freeform 'passed' print]
+VIOLATION test-foundation-reinforcement-cost.mjs :: no PASS print path (no 'PASS <name>' literal)  [freeform 'passed' print]
+VIOLATION test-foundation-reinforcement-cutschedule.mjs :: no PASS print path (no 'PASS <name>' literal)  [freeform 'passed' print]
+VIOLATION test-foundation-reinforcement-handoff.mjs :: no PASS print path (no 'PASS <name>' literal)  [freeform 'passed' print]
+VIOLATION test-foundation-reinforcement-preview3d.mjs :: no PASS print path (no 'PASS <name>' literal)  [freeform 'passed' print]
+VIOLATION test-foundation-reinforcement-proposal.mjs :: no PASS print path (no 'PASS <name>' literal)  [freeform 'passed' print]
+VIOLATION test-foundation-reinforcement-supports.mjs :: no PASS print path (no 'PASS <name>' literal)  [freeform 'passed' print]
+VIOLATION test-foundation-reinforcement-workorder.mjs :: no PASS print path (no 'PASS <name>' literal)  [freeform 'passed' print]
+ok        test-foundation-reorder.mjs
+VIOLATION test-foundation-reparent.mjs :: no PASS print path (no 'PASS <name>' literal)  [freeform 'passed' print]
+VIOLATION test-foundation-rule-registry.mjs :: no PASS print path (no 'PASS <name>' literal)  [freeform 'passed' print]
+VIOLATION test-foundation-save-handler.mjs :: DOM global refs in node-run file: window×21 (window@L78, window@L88, window@L469, window@L470,…)  [globalThis dom-shim]
+ok        test-foundation-save-session.mjs
+VIOLATION test-foundation-scenario-matrix.mjs :: no PASS print path (no 'PASS <name>' literal)  [freeform 'passed' print]
+VIOLATION test-foundation-scene-diagnostics.mjs :: no PASS print path (no 'PASS <name>' literal)  [freeform 'passed' print]
+VIOLATION test-foundation-scene-history.mjs :: no PASS print path (no 'PASS <name>' literal)  [freeform 'passed' print]
+VIOLATION test-foundation-scene-input.mjs :: no PASS print path (no 'PASS <name>' literal)  [freeform 'passed' print]
+VIOLATION test-foundation-scene-selection.mjs :: no PASS print path (no 'PASS <name>' literal)  [freeform 'passed' print]
+VIOLATION test-foundation-scene-xform-equipment.mjs :: no PASS print path (no 'PASS <name>' literal)  [freeform 'passed' print]
+ok        test-foundation-schema.mjs
+VIOLATION test-foundation-support-summary-ui.mjs :: no PASS print path (no 'PASS <name>' literal)  [freeform 'passed' print]
+VIOLATION test-foundation-support-summary.mjs :: no PASS print path (no 'PASS <name>' literal)  [freeform 'passed' print]
+ok        test-foundation-sync-recovery.mjs
+VIOLATION test-foundation-template.mjs :: DOM global refs in node-run file: window×3 (window@L372, window@L378, window@L391)  [globalThis dom-shim]
+VIOLATION test-foundation-totals-summary.mjs :: no PASS print path (no 'PASS <name>' literal)  [freeform 'passed' print]
+VIOLATION test-foundation-wall-calc.mjs :: no PASS print path (no 'PASS <name>' literal)  [freeform 'passed' print]
+VIOLATION test-foundation-wallcap-calc.mjs :: no PASS print path (no 'PASS <name>' literal)  [freeform 'passed' print]
+ok        test-foundation-write-gateway.mjs
+ok        test-fulfillment.mjs
+ok        test-gap-targets.mjs
+ok        test-gl-account-admin.mjs
+ok        test-gl-splits.mjs
+ok        test-hard-due.mjs
+ok        test-hours-of-operation.mjs
+ok        test-import-mappers.mjs
+ok        test-imports.mjs
+ok        test-integrations-status.mjs
+ok        test-integrations-surface.mjs
+ok        test-inventory-delete-guard.mjs
+ok        test-inventory-persistence.mjs
+ok        test-inventory-request-review.mjs
+ok        test-inventory-sources.mjs
+ok        test-invoice-customer-display.mjs
+VIOLATION test-job-intake-ai.mjs :: no PASS print path (no console.*/stdout print call)  [node:test runner]
+VIOLATION test-job-intake-browser.mjs :: DOM global refs in node-run file: window×25 (window@L156, window@L179, window@L199, window@L201,…)  [browser-harness]
+VIOLATION test-job-intake-ui.mjs :: no PASS print path (no console.*/stdout print call)  [node:test runner]
+ok        test-job-workspace-tabs.mjs
+ok        test-job-workspace.mjs
+ok        test-labor-levels.mjs
+ok        test-labor-schema.mjs
+VIOLATION test-laser-new-item.mjs :: DOM global refs in node-run file: document×1 (document@L21)
+ok        test-laser-pricing-wire.mjs
+ok        test-legacy-migrator.mjs
+ok        test-library-ownership.mjs
+ok        test-library-staff-read.mjs
+ok        test-link-spine-a.mjs
+ok        test-link-spine-b.mjs
+ok        test-lump-sync.mjs
+ok        test-machine-costs.mjs
+ok        test-maintenance-pricing-wire.mjs
+ok        test-margin.mjs
+ok        test-markup-engine.mjs
+ok        test-master-account.mjs
+VIOLATION test-materials-shortage.mjs :: no PASS print path (no console.*/stdout print call)  [node:test runner]
+ok        test-metal-pricing-wire.mjs
+ok        test-migration-ui.mjs
+ok        test-migration.mjs
+ok        test-mirror-slim.mjs
+VIOLATION test-mmm-board-browser.mjs :: DOM global refs in node-run file: document×1 (document@L339)  [browser-harness]
+ok        test-modifier-pricing.mjs
+VIOLATION test-module-accuracy.mjs :: no PASS print path (no console.*/stdout print call)  [node:test runner]
+ok        test-module-registry.mjs
+ok        test-module-wire-ownership.mjs
+ok        test-mutation-guard.mjs
+ok        test-my-queue.mjs
+ok        test-nav-wiring.mjs
+ok        test-needs-person-cleanup.mjs
+ok        test-needs-review-adjudication.mjs
+ok        test-notes-override.mjs
+ok        test-notification-center.mjs
+ok        test-notification-suite.mjs
+ok        test-notification-templates.mjs
+ok        test-notifications.mjs
+ok        test-numbering-format.mjs
+ok        test-office-archive.mjs
+ok        test-ops-reports.mjs
+ok        test-order-entry-override.mjs
+ok        test-order-fees.mjs
+ok        test-order-header.mjs
+ok        test-order-waterfall-history.mjs
+ok        test-origination.mjs
+ok        test-outbox-maintenance.mjs
+ok        test-override-report.mjs
+ok        test-paint-pricing-wire.mjs
+ok        test-parent-sizes.mjs
+VIOLATION test-parity-items.mjs :: no PASS print path (no 'PASS <name>' literal)
+VIOLATION test-part-evidence-recovery.mjs :: no PASS print path (no console.*/stdout print call)  [node:test runner]
+ok        test-part-group.mjs
+VIOLATION test-part-request-notifications.mjs :: no PASS print path (no console.*/stdout print call)  [node:test runner]
+VIOLATION test-part-request.mjs :: no PASS print path (no console.*/stdout print call)  [node:test runner]
+ok        test-part-template-versioning.mjs
+ok        test-payment-register.mjs
+ok        test-payment-reminders.mjs
+ok        test-permit-fee-action.mjs
+ok        test-permit-fee-attention-feed.mjs
+ok        test-permit-fee-copy.mjs
+ok        test-permit-fee-invoicing.mjs
+ok        test-permit-fee-model.mjs
+ok        test-permit-relink.mjs
+ok        test-permit-server.mjs
+ok        test-permit-signs.mjs
+VIOLATION test-permitting-address-canonical-profile.mjs :: no PASS print path (no console.*/stdout print call)  [node:test runner]
+VIOLATION test-permitting-approved-evidence-search.mjs :: no PASS print path (no 'PASS <name>' literal)  [globalThis dom-shim | freeform 'passed' print]
+VIOLATION test-permitting-authority-verification.mjs :: no PASS print path (no console.*/stdout print call)  [node:test runner]
+VIOLATION test-permitting-catalog-office-link.mjs :: no PASS print path (no console.*/stdout print call)  [node:test runner]
+VIOLATION test-permitting-county-choices.mjs :: no PASS print path (no 'PASS <name>' literal)  [freeform 'passed' print]
+VIOLATION test-permitting-coverage-reader.mjs :: no PASS print path (no 'PASS <name>' literal)  [freeform 'passed' print]
+VIOLATION test-permitting-coverage-sdk-adapter.mjs :: no PASS print path (no 'PASS <name>' literal)  [globalThis dom-shim | freeform 'passed' print]
+VIOLATION test-permitting-documents-browser.mjs :: DOM global refs in node-run file: document×29 window×30 (document@L38, document@L39, window@L48, document@L50,…)  [browser-harness]
+VIOLATION test-permitting-draft-follow-up-browser.mjs :: DOM global refs in node-run file: window×16 document×5 (window@L26, window@L28, window@L30, window@L32,…)  [browser-harness]
+VIOLATION test-permitting-draft-library-browser.mjs :: DOM global refs in node-run file: window×9 document×2 (window@L26, window@L27, window@L27, document@L27,…)  [browser-harness]
+VIOLATION test-permitting-draft-revision-browser.mjs :: DOM global refs in node-run file: window×30 document×3 (window@L26, window@L27, window@L27, document@L27,…)  [browser-harness]
+VIOLATION test-permitting-electrical-identity-browser.mjs :: no PASS print path (no 'PASS <name>' literal) ; DOM global refs in node-run file: document×3 window×4 (document@L48, document@L55, window@L61, window@L62,…)  [browser-harness | freeform 'passed' print]
+VIOLATION test-permitting-electrical-inquiry-browser.mjs :: no PASS print path (no 'PASS <name>' literal) ; DOM global refs in node-run file: window×5 document×3 (window@L27, window@L27, window@L37, window@L42,…)  [browser-harness | freeform 'passed' print]
+VIOLATION test-permitting-electrical-source-audit.mjs :: no PASS print path (no console.*/stdout print call)  [node:test runner]
+VIOLATION test-permitting-external-referral-browser.mjs :: DOM global refs in node-run file: document×2 window×5 (document@L24, window@L25, window@L25, window@L27,…)  [browser-harness]
+VIOLATION test-permitting-government-office-catalog.mjs :: no PASS print path (no console.*/stdout print call)  [node:test runner]
+VIOLATION test-permitting-locality-authority-selection.mjs :: no PASS print path (no console.*/stdout print call)  [node:test runner]
+VIOLATION test-permitting-locality-evidence.mjs :: no PASS print path (no 'PASS <name>' literal)  [globalThis dom-shim | freeform 'passed' print]
+VIOLATION test-permitting-locality-office-evidence.mjs :: no PASS print path (no 'PASS <name>' literal)  [globalThis dom-shim | freeform 'passed' print]
+VIOLATION test-permitting-map-browser.mjs :: DOM global refs in node-run file: window×17 document×2 (window@L32, window@L32, window@L32, window@L33,…)  [browser-harness]
+VIOLATION test-permitting-metrics-lifecycle.mjs :: no PASS print path (no 'PASS <name>' literal)  [freeform 'passed' print]
+VIOLATION test-permitting-office-evidence-reconciliation.mjs :: no PASS print path (no console.*/stdout print call)  [node:test runner]
+VIOLATION test-permitting-office-identity-preservation.mjs :: no PASS print path (no console.*/stdout print call)  [node:test runner]
+VIOLATION test-permitting-office-identity-preview-browser.mjs :: DOM global refs in node-run file: window×11 document×2 (window@L58, document@L65, window@L66, window@L66,…)  [browser-harness]
+VIOLATION test-permitting-office-response-browser.mjs :: no PASS print path (no 'PASS <name>' literal) ; DOM global refs in node-run file: window×12 document×2 (window@L40, document@L41, window@L45, window@L48,…)  [browser-harness | freeform 'passed' print]
+VIOLATION test-permitting-office-response-handoff-browser.mjs :: DOM global refs in node-run file: document×6 window×7 (document@L72, document@L74, window@L76, window@L89,…)  [browser-harness]
+VIOLATION test-permitting-official-inventory.mjs :: no PASS print path (no 'PASS <name>' literal)  [freeform 'passed' print]
+VIOLATION test-permitting-pdf-delegation-ui.mjs :: no PASS print path (no 'PASS <name>' literal)  [globalThis dom-shim | freeform 'passed' print]
+VIOLATION test-permitting-pdf-keyboard.mjs :: no PASS print path (no console.*/stdout print call)  [node:test runner]
+VIOLATION test-permitting-picker-overview-browser.mjs :: DOM global refs in node-run file: window×4 document×1 (window@L32, window@L33, window@L45, document@L46,…)  [browser-harness]
+VIOLATION test-permitting-queue-browse.mjs :: no PASS print path (no 'PASS <name>' literal)  [freeform 'passed' print]
+VIOLATION test-permitting-recorded-coverage.mjs :: no PASS print path (no 'PASS <name>' literal)  [globalThis dom-shim | freeform 'passed' print]
+VIOLATION test-permitting-requirements-browser.mjs :: DOM global refs in node-run file: window×5 document×1 (window@L27, document@L28, window@L29, window@L29,…)  [browser-harness]
+VIOLATION test-permitting-retained-electrical-page-check.mjs :: no PASS print path (no console.*/stdout print call)  [node:test runner]
+VIOLATION test-permitting-retained-electrical-page-ui.mjs :: no PASS print path (no 'PASS <name>' literal)  [globalThis dom-shim | freeform 'passed' print]
+VIOLATION test-permitting-review-event-reconciliation.mjs :: no PASS print path (no console.*/stdout print call)  [node:test runner]
+VIOLATION test-permitting-reviewed-office-mirror.mjs :: no PASS print path (no console.*/stdout print call)  [node:test runner]
+VIOLATION test-permitting-rule-card-render.mjs :: no PASS print path (no 'PASS <name>' literal)  [globalThis dom-shim | freeform 'passed' print]
+VIOLATION test-permitting-saved-profile-links.mjs :: no PASS print path (no console.*/stdout print call)  [node:test runner]
+VIOLATION test-permitting-scan-activity-browser.mjs :: DOM global refs in node-run file: document×5 window×6 (document@L20, document@L20, window@L20, document@L20,…)  [browser-harness]
+VIOLATION test-permitting-selector-electrical-office-handoff.mjs :: no PASS print path (no console.*/stdout print call)  [node:test runner]
+VIOLATION test-permitting-selector-electrical-research-outcome.mjs :: no PASS print path (no console.*/stdout print call)  [node:test runner]
+VIOLATION test-permitting-selector-saved-source-review.mjs :: no PASS print path (no console.*/stdout print call) ; DOM global refs in node-run file: document×9 (document@L15, document@L33, document@L53, document@L65,…)  [node:test runner]
+VIOLATION test-permitting-selector-scan-browser.mjs :: DOM global refs in node-run file: window×85 document×15 (window@L22, document@L22, document@L22, window@L22,…)  [browser-harness]
+VIOLATION test-permitting-selector-source-review-refs.mjs :: no PASS print path (no console.*/stdout print call) ; DOM global refs in node-run file: document×32 (document@L6, document@L9, document@L35, document@L51,…)  [node:test runner]
+VIOLATION test-permitting-selector-source-review-ui.mjs :: no PASS print path (no console.*/stdout print call) ; DOM global refs in node-run file: document×8 (document@L22, document@L28, document@L51, document@L55,…)  [node:test runner]
+VIOLATION test-permitting-source-navigation-browser.mjs :: DOM global refs in node-run file: document×5 window×4 (document@L61, document@L70, document@L91, document@L96,…)  [browser-harness]
+VIOLATION test-permitting-source-pdf-browser.mjs :: DOM global refs in node-run file: document×6 window×2 (document@L73, document@L80, document@L86, document@L91,…)  [browser-harness]
+VIOLATION test-permitting-source-review-browser.mjs :: DOM global refs in node-run file: window×7 document×1 (window@L23, window@L26, window@L26, document@L27,…)  [browser-harness]
+VIOLATION test-permitting-workflow-draft-browser.mjs :: DOM global refs in node-run file: window×2 document×2 (window@L32, document@L45, document@L53, window@L54)  [browser-harness]
+VIOLATION test-permitting-workflow-planning-review-browser.mjs :: DOM global refs in node-run file: window×5 document×2 (window@L66, window@L71, window@L80, window@L88,…)  [browser-harness]
+VIOLATION test-permitting-workflow-review-packet-browser.mjs :: DOM global refs in node-run file: document×6 window×7 (document@L52, document@L54, window@L56, window@L68,…)  [browser-harness]
+VIOLATION test-permitting-workflow-source-evidence-browser.mjs :: DOM global refs in node-run file: window×4 document×2 (window@L47, document@L55, window@L60, window@L71,…)  [browser-harness]
+VIOLATION test-permitting-workspace-browser.mjs :: DOM global refs in node-run file: document×2 window×1 (document@L34, document@L35, window@L45)  [browser-harness]
+ok        test-po-required.mjs
+ok        test-poll-registry.mjs
+ok        test-portal-invoice-permit-lines.mjs
+ok        test-portal-payment.mjs
+ok        test-portal-products.mjs
+ok        test-portal-upload.mjs
+ok        test-preflight-source-mutation.mjs
+VIOLATION test-price-evidence-preview.mjs :: DOM global refs in node-run file: window×13 (window@L261, window@L274, window@L278, window@L282,…)  [browser-harness]
+ok        test-pricing-admin.mjs
+ok        test-pricing-engine.mjs
+ok        test-pricing-matrix.mjs
+ok        test-pricing-regression.mjs
+ok        test-pricing-template.mjs
+ok        test-pricing-variables.mjs
+ok        test-print-templates.mjs
+ok        test-priority-reorder.mjs
+ok        test-procurement.mjs
+ok        test-product-audit-stage.mjs
+ok        test-product-operational-status.mjs
+ok        test-product-queue-model.mjs
+ok        test-product-removal-service.mjs
+ok        test-product-row-meta.mjs
+ok        test-product-stage-sync.mjs
+ok        test-product-status-model.mjs
+ok        test-product-timer.mjs
+ok        test-production-reports.mjs
+ok        test-products-to-parts.mjs
+ok        test-profile-union.mjs
+ok        test-profitability.mjs
+ok        test-project-categorizer.mjs
+VIOLATION test-promote-judge.mjs :: no PASS print path (no 'PASS <name>' literal)  [freeform 'passed' print]
+ok        test-proof-batch.mjs
+ok        test-proof-change-request.mjs
+ok        test-proof-due-recalc.mjs
+ok        test-proof-follow-up.mjs
+ok        test-proof-pipeline.mjs
+ok        test-proof-share-link.mjs
+ok        test-proof-targeted-research.mjs
+ok        test-proof-transitions.mjs
+ok        test-proof-workflow.mjs
+ok        test-qbo-adapter.mjs
+ok        test-queue-auto-refresh.mjs
+ok        test-queue-counters.mjs
+ok        test-queue-feed.mjs
+ok        test-queue-grouping.mjs
+ok        test-queue-rows.mjs
+ok        test-queue-url-state.mjs
+ok        test-quick-price-persistence.mjs
+VIOLATION test-quote-crm-loop.mjs :: no PASS print path (no console.*/stdout print call)  [node:test runner]
+ok        test-quote-defaults.mjs
+ok        test-quote-delivery-recovery.mjs
+ok        test-quote-delivery-safeurl.mjs
+ok        test-quote-lifecycle.mjs
+ok        test-quote-recipient-contact.mjs
+VIOLATION test-quote-scope-draft.mjs :: DOM global refs in node-run file: window×3 (window@L71, window@L75, window@L76)  [browser-harness]
+ok        test-ready-triggers.mjs
+ok        test-recent-customers.mjs
+ok        test-recheck.mjs
+ok        test-reconciliation-ui.mjs
+ok        test-reconciliation.mjs
+ok        test-refunds.mjs
+ok        test-relationship-ids.mjs
+ok        test-report-catalog.mjs
+ok        test-report-drilldown.mjs
+ok        test-report-engine-suite.mjs
+ok        test-report-engine.mjs
+ok        test-research-claims.mjs
+ok        test-revision-functions.mjs
+ok        test-revision-reads.mjs
+ok        test-revision-service.mjs
+ok        test-sales-activity.mjs
+ok        test-sales-funnel.mjs
+ok        test-sales-reports.mjs
+ok        test-samevalue-emptyclass.mjs
+ok        test-saved-queue-views.mjs
+ok        test-saved-report-runs.mjs
+ok        test-saved-views.mjs
+ok        test-scale-frontend.mjs
+ok        test-scale-functions.mjs
+ok        test-scale-invoicing.mjs
+ok        test-scale-reads.mjs
+ok        test-schema-additions.mjs
+ok        test-schema-crm-fields.mjs
+ok        test-schema-crmevent.mjs
+ok        test-schema-featurereport.mjs
+ok        test-schema-globalsettings.mjs
+ok        test-schema-income-cogs.mjs
+ok        test-schema-invoice-fields.mjs
+ok        test-schema-machine-tax.mjs
+ok        test-schema-order-fields.mjs
+ok        test-schema-part-fields.mjs
+ok        test-schema-partgroups-modifiers.mjs
+ok        test-schema-payment-fields.mjs
+ok        test-schema-pricing-entities.mjs
+ok        test-schema-savedqueueview.mjs
+ok        test-schema-vendor.mjs
+ok        test-scoped-reconciliation.mjs
+ok        test-sendgmail-staff-auth.mjs
+ok        test-sendstaffemail.mjs
+ok        test-setup-fee-compose.mjs
+VIOLATION test-sips-checklist-reload-focus-browser.mjs :: DOM global refs in node-run file: document×6 (document@L83, document@L90, document@L104, document@L187,…)  [browser-harness]
+VIOLATION test-sips-clear-revisit-browser.mjs :: DOM global refs in node-run file: document×16 (document@L249, document@L255, document@L347, document@L365,…)  [browser-harness]
+VIOLATION test-sips-template-selection-browser.mjs :: DOM global refs in node-run file: document×1 window×7 (document@L36, window@L36, window@L54, window@L59,…)  [browser-harness]
+VIOLATION test-sips-template-unsaved-navigation-browser.mjs :: DOM global refs in node-run file: window×55 document×8 (window@L32, window@L35, document@L36, window@L60,…)  [browser-harness]
+ok        test-size-discounts.mjs
+ok        test-smtp.mjs
+ok        test-sop-module.mjs
+ok        test-source-project-persistence.mjs
+ok        test-stable-hook-defaults.mjs
+ok        test-staff-entities-catalog-cache.mjs
+ok        test-staff-entities-inflight.mjs
+ok        test-staff-entities-live-reads.mjs
+ok        test-staff-entities.mjs
+VIOLATION test-staff-read-gateway.mjs :: no PASS print path (no console.*/stdout print call)  [node:test runner]
+ok        test-staff-read-live-cache.mjs
+ok        test-statement-batch.mjs
+ok        test-statement-depth.mjs
+ok        test-statements.mjs
+ok        test-store-credit.mjs
+ok        test-strict-evidence.mjs
+ok        test-suite-conventions.mjs
+ok        test-tag-responsibility.mjs
+ok        test-tax-exempt.mjs
+ok        test-tax-liability.mjs
+ok        test-template-render.mjs
+VIOLATION test-timeclock-admin-browser.mjs :: DOM global refs in node-run file: document×2 (document@L168, document@L169)  [browser-harness]
+VIOLATION test-timeclock-pay-period-browser.mjs :: DOM global refs in node-run file: document×1 (document@L199)  [browser-harness]
+VIOLATION test-timeclock-quickclock-browser.mjs :: DOM global refs in node-run file: window×1 (window@L309)  [browser-harness]
+ok        test-timeclock-subtabs-browser.mjs
+ok        test-timeclock-timeoff-browser.mjs
+ok        test-timeclock-timeoff-decision.mjs
+ok        test-training-module.mjs
+ok        test-ui-pass-financial.mjs
+ok        test-ui-pass-ops.mjs
+ok        test-ui-pass.mjs
+ok        test-uikit.mjs
+ok        test-unified-alerts.mjs
+ok        test-user-defaults.mjs
+ok        test-user-prefs.mjs
+ok        test-vendor-cost.mjs
+ok        test-vendor-notify.mjs
+VIOLATION test-verify-login-lockout.mjs :: no PASS print path (no console.*/stdout print call) ; DOM global refs in node-run file: window×2 (window@L25, window@L26)  [node:test runner]
+ok        test-vinyl-helpers.mjs
+ok        test-vinyl-persistence.mjs
+ok        test-vinyl-pricing-wire.mjs
+ok        test-walk-in.mjs
+ok        test-work-order-array-mutations.mjs
+ok        test-work-order-create.mjs
+ok        test-work-order-item-mutation.mjs
+ok        test-work-order-persistence.mjs
+ok        test-work-order-transition.mjs
+ok        test-write-swallow-audit.mjs
+
+audited 554 test-*.mjs files — 340 ok, 214 flagged
+violations: 214 file(s) — 3 untagged, 211 exempt-looking
+  test-admin-account-changed-fields.mjs [node:test runner]
+    - no PASS print path (no console.*/stdout print call)
+  test-admin-account-draft-exit-guard.mjs [node:test runner]
+    - no PASS print path (no console.*/stdout print call)
+  test-admin-account-field-resolution.mjs [node:test runner]
+    - no PASS print path (no console.*/stdout print call)
+  test-admin-account-password-partial-recovery.mjs [node:test runner]
+    - no PASS print path (no console.*/stdout print call)
+  test-admin-account-server-conflict.mjs [node:test runner]
+    - no PASS print path (no console.*/stdout print call)
+  test-admin-automation-honesty.mjs [node:test runner]
+    - no PASS print path (no console.*/stdout print call)
+  test-admin-automation-loading.mjs [node:test runner]
+    - no PASS print path (no console.*/stdout print call)
+  test-admin-automation-operations.mjs [node:test runner]
+    - no PASS print path (no console.*/stdout print call)
+  test-admin-automation-pre-dispatch.mjs [node:test runner]
+    - no PASS print path (no console.*/stdout print call)
+  test-admin-automation-read-deadline.mjs [node:test runner]
+    - no PASS print path (no console.*/stdout print call)
+  test-admin-automation-recovered-list.mjs [node:test runner]
+    - no PASS print path (no console.*/stdout print call)
+  test-admin-automation-recovery-guidance.mjs [node:test runner]
+    - no PASS print path (no console.*/stdout print call)
+  test-admin-automation-uncertain-save.mjs [node:test runner]
+    - no PASS print path (no console.*/stdout print call)
+  test-admin-category-keyboard.mjs [node:test runner]
+    - no PASS print path (no console.*/stdout print call)
+  test-admin-credential-request-session-fencing.mjs [node:test runner]
+    - no PASS print path (no console.*/stdout print call)
+  test-admin-deletion-impact-backend-parity.mjs [node:test runner]
+    - no PASS print path (no console.*/stdout print call)
+  test-admin-deletion-impact-validation.mjs [node:test runner]
+    - no PASS print path (no console.*/stdout print call)
+  test-admin-email-group-loading.mjs [node:test runner]
+    - no PASS print path (no console.*/stdout print call)
+  test-admin-hr-conflict-recovery.mjs [node:test runner]
+    - no PASS print path (no console.*/stdout print call)
+  test-admin-hr-draft-exit-guard.mjs [node:test runner]
+    - no PASS print path (no console.*/stdout print call)
+  test-admin-hr-field-merge.mjs [node:test runner]
+    - no PASS print path (no console.*/stdout print call)
+  test-admin-hr-resolution-preview.mjs [node:test runner]
+    - no PASS print path (no console.*/stdout print call)
+  test-admin-hr-session-fencing.mjs [node:test runner]
+    - no PASS print path (no console.*/stdout print call)
+  test-admin-invitation-session-fencing.mjs [node:test runner]
+    - no PASS print path (no console.*/stdout print call)
+  test-admin-navigation-browser.mjs [browser-harness]
+    - DOM global refs in node-run file: document×70 window×279 (document@L414, document@L415, document@L453, document@L454,…)
+  test-admin-navigation-persistence.mjs [node:test runner]
+    - no PASS print path (no console.*/stdout print call)
+  test-admin-panel-boundary.mjs [node:test runner]
+    - no PASS print path (no console.*/stdout print call)
+  test-admin-panel-capability-freshness.mjs [node:test runner]
+    - no PASS print path (no console.*/stdout print call)
+  test-admin-search-keyboard.mjs [node:test runner]
+    - no PASS print path (no console.*/stdout print call)
+  test-admin-settings-conflict-reload.mjs [node:test runner]
+    - no PASS print path (no console.*/stdout print call)
+  test-admin-settings-search.mjs [node:test runner]
+    - no PASS print path (no console.*/stdout print call)
+  test-admin-tab-navigation.mjs [node:test runner]
+    - no PASS print path (no console.*/stdout print call)
+  test-admin-unverified-account-save.mjs [node:test runner]
+    - no PASS print path (no console.*/stdout print call)
+  test-admin-user-deletion-session-fencing.mjs [node:test runner]
+    - no PASS print path (no console.*/stdout print call)
+  test-admin-user-directory-loading.mjs [node:test runner]
+    - no PASS print path (no console.*/stdout print call)
+  test-admin-user-update-session-fencing.mjs [node:test runner]
+    - no PASS print path (no console.*/stdout print call)
+  test-admin-write-authorization.mjs [node:test runner]
+    - no PASS print path (no console.*/stdout print call)
+  test-automation-behavior.mjs [node:test runner]
+    - no PASS print path (no console.*/stdout print call)
+  test-automation-builder-browser.mjs [browser-harness]
+    - no PASS print path (no console.*/stdout print call)
+  test-bouncie-connection-singleton-race.mjs [node:test runner]
+    - no PASS print path (no console.*/stdout print call)
+  test-builder-cas-baseline.mjs [freeform 'passed' print]
+    - no PASS print path (no 'PASS <name>' literal)
+  test-customer-context-panel.mjs [node:test runner]
+    - no PASS print path (no console.*/stdout print call)
+  test-estimate-files-integration.mjs [node:test runner]
+    - no PASS print path (no console.*/stdout print call)
+  test-estimate-number-explanation.mjs [browser-harness]
+    - DOM global refs in node-run file: window×2 (window@L121, window@L124)
+  test-estimate-scope-review.mjs [browser-harness]
+    - DOM global refs in node-run file: window×2 (window@L72, window@L77)
+  test-estimator-guided-browser.mjs [browser-harness]
+    - DOM global refs in node-run file: window×3 (window@L123, window@L150, window@L155)
+  test-estimator-help-qa.mjs [browser-harness]
+    - DOM global refs in node-run file: window×2 (window@L70, window@L75)
+  test-face-scan-browser.mjs [browser-harness]
+    - DOM global refs in node-run file: document×1 (document@L137)
+  test-field-help.mjs
+    - no PASS print path (no 'PASS <name>' literal)
+  test-fleet-analytics-detail-load-race.mjs [node:test runner]
+    - no PASS print path (no console.*/stdout print call)
+  test-fleet-component-load-race.mjs [node:test runner]
+    - no PASS print path (no console.*/stdout print call)
+  test-fleet-cutover-reader-election.mjs [node:test runner]
+    - no PASS print path (no console.*/stdout print call)
+  test-fleet-cutover-singleton-race.mjs [node:test runner]
+    - no PASS print path (no console.*/stdout print call)
+  test-fleet-entity-loader-resilience.mjs [node:test runner | freeform 'passed' print]
+    - no PASS print path (no 'PASS <name>' literal)
+  test-fleet-equipment-scoped-load-race.mjs [node:test runner]
+    - no PASS print path (no console.*/stdout print call)
+  test-fleet-history-equipment-load-race.mjs [node:test runner]
+    - no PASS print path (no console.*/stdout print call)
+  test-fleet-history-status-race.mjs [node:test runner]
+    - no PASS print path (no console.*/stdout print call)
+  test-fleet-inspections-load-race.mjs [node:test runner]
+    - no PASS print path (no console.*/stdout print call)
+  test-fleet-inventory-load-race.mjs [node:test runner]
+    - no PASS print path (no console.*/stdout print call)
+  test-fleet-inventory-update-version-race.mjs [node:test runner]
+    - no PASS print path (no console.*/stdout print call)
+  test-fleet-maintenance-load-race.mjs [node:test runner]
+    - no PASS print path (no console.*/stdout print call)
+  test-fleet-mechanic-bootstrap-authorization.mjs [node:test runner]
+    - no PASS print path (no console.*/stdout print call)
+  test-fleet-mechanic-estimate-handoff-race.mjs [node:test runner]
+    - no PASS print path (no console.*/stdout print call)
+  test-fleet-mechanic-estimate-response-race.mjs [node:test runner]
+    - no PASS print path (no console.*/stdout print call)
+  test-fleet-mechanic-last-save-guard.mjs [node:test runner]
+    - no PASS print path (no console.*/stdout print call)
+    - direct source import w/o esbuild bundle: ../base44/shared/fleetMechanicLastSaveGuard.ts@L4
+  test-fleet-mechanic-mutation-recovery.mjs [node:test runner]
+    - no PASS print path (no console.*/stdout print call)
+    - direct source import w/o esbuild bundle: ../base44/shared/fleetMechanicMutationRecovery.ts@L8
+  test-fleet-mechanic-post-commit-race.mjs [node:test runner]
+    - no PASS print path (no console.*/stdout print call)
+    - direct source import w/o esbuild bundle: ../base44/shared/fleetMechanicCommittedResponse.ts@L3
+  test-fleet-mechanic-recovery-selection-race.mjs [node:test runner]
+    - no PASS print path (no console.*/stdout print call)
+  test-fleet-mechanic-repair-estimate-browser.mjs [browser-harness]
+    - DOM global refs in node-run file: window×30 (window@L120, window@L125, window@L136, window@L146,…)
+  test-fleet-mechanic-started-receipt-race.mjs [node:test runner]
+    - no PASS print path (no console.*/stdout print call)
+  test-fleet-mechanic-status-authorization.mjs [node:test runner]
+    - no PASS print path (no console.*/stdout print call)
+  test-fleet-mechanic-work-handoff-race.mjs [node:test runner]
+    - no PASS print path (no console.*/stdout print call)
+  test-fleet-mechanic-work-order-commit-gate.mjs [node:test runner]
+    - no PASS print path (no console.*/stdout print call)
+  test-fleet-mechanic-work-recovery-browser.mjs [browser-harness]
+    - DOM global refs in node-run file: window×159 (window@L117, window@L121, window@L128, window@L138,…)
+  test-fleet-mechanic-work-recovery-selection-race.mjs [node:test runner]
+    - no PASS print path (no console.*/stdout print call)
+  test-fleet-part-lookup-browser.mjs [browser-harness]
+    - DOM global refs in node-run file: window×2 (window@L138, window@L221)
+  test-fleet-record-delete-persistence.mjs [node:test runner]
+    - no PASS print path (no console.*/stdout print call)
+    - direct source import w/o esbuild bundle: ../base44/shared/fleetRecordPersistence.ts@L3
+  test-fleet-repair-approval-policies-browser.mjs [browser-harness]
+    - DOM global refs in node-run file: document×13 window×12 (document@L68, document@L80, window@L89, document@L96,…)
+  test-fleet-repair-approval-policy-create-race.mjs [node:test runner]
+    - no PASS print path (no console.*/stdout print call)
+    - direct source import w/o esbuild bundle: ../base44/shared/fleetRepairApprovalPolicyCreate.ts@L3, ../base44/shared/fleetRecordPersistence.ts@L4
+  test-fleet-repair-estimate-browser.mjs [browser-harness]
+    - DOM global refs in node-run file: document×7 window×38 (document@L112, document@L116, document@L117, window@L122,…)
+  test-fleet-repair-estimate-create-race.mjs [node:test runner]
+    - no PASS print path (no console.*/stdout print call)
+    - direct source import w/o esbuild bundle: ../base44/shared/fleetRepairEstimateCreate.ts@L3, ../base44/shared/fleetRecordPersistence.ts@L4
+  test-fleet-repair-estimate-refresh.mjs [node:test runner]
+    - no PASS print path (no console.*/stdout print call)
+  test-fleet-request-unit-cost-validation.mjs [node:test runner]
+    - no PASS print path (no console.*/stdout print call)
+  test-fleet-requests-browser.mjs [browser-harness]
+    - DOM global refs in node-run file: window×5 (window@L85, window@L86, window@L116, window@L120,…)
+  test-fleet-requests-load-race.mjs [node:test runner]
+    - no PASS print path (no console.*/stdout print call)
+  test-fleet-session-read-gateway.mjs [node:test runner | freeform 'passed' print]
+    - no PASS print path (no 'PASS <name>' literal)
+    - DOM global refs in node-run file: window×2 (window@L78, window@L79)
+  test-fleet-settings-load-race.mjs [node:test runner]
+    - no PASS print path (no console.*/stdout print call)
+  test-fleet-settings-reader-election.mjs [node:test runner]
+    - no PASS print path (no console.*/stdout print call)
+  test-fleet-start-work-focus.mjs [node:test runner]
+    - no PASS print path (no console.*/stdout print call)
+  test-fleet-tracking-load-race.mjs [node:test runner]
+    - no PASS print path (no console.*/stdout print call)
+  test-fleet-tracking-trip-race-browser.mjs [browser-harness]
+    - DOM global refs in node-run file: window×13 document×3 (window@L75, window@L77, window@L78, window@L80,…)
+  test-fleet-work-order-browser.mjs [browser-harness]
+    - DOM global refs in node-run file: document×16 window×20 (document@L98, document@L103, window@L105, window@L114,…)
+  test-fleet-work-order-refresh.mjs [node:test runner]
+    - no PASS print path (no console.*/stdout print call)
+  test-fleet-work-order-save-focus.mjs [node:test runner]
+    - no PASS print path (no console.*/stdout print call)
+  test-focus-layout-browser.mjs [browser-harness]
+    - DOM global refs in node-run file: document×4 localStorage×8 (document@L180, localStorage@L215, localStorage@L239, document@L255,…)
+  test-focus-timer-browser.mjs [browser-harness]
+    - DOM global refs in node-run file: localStorage×8 document×1 (localStorage@L85, localStorage@L89, localStorage@L101, document@L113,…)
+  test-foundation-ai-review.mjs [freeform 'passed' print]
+    - no PASS print path (no 'PASS <name>' literal)
+  test-foundation-assembly.mjs [globalThis dom-shim | freeform 'passed' print]
+    - no PASS print path (no 'PASS <name>' literal)
+  test-foundation-basiskey-anchor.mjs [freeform 'passed' print]
+    - no PASS print path (no 'PASS <name>' literal)
+  test-foundation-bulk-diff.mjs [freeform 'passed' print]
+    - no PASS print path (no 'PASS <name>' literal)
+  test-foundation-construction-checks.mjs [freeform 'passed' print]
+    - no PASS print path (no 'PASS <name>' literal)
+  test-foundation-draft-itemproj.mjs [freeform 'passed' print]
+    - no PASS print path (no 'PASS <name>' literal)
+  test-foundation-duplicate-mirror.mjs [freeform 'passed' print]
+    - no PASS print path (no 'PASS <name>' literal)
+  test-foundation-edit-ops.mjs [freeform 'passed' print]
+    - no PASS print path (no 'PASS <name>' literal)
+  test-foundation-editor-session.mjs [freeform 'passed' print]
+    - no PASS print path (no 'PASS <name>' literal)
+  test-foundation-entry-notice-export.mjs [freeform 'passed' print]
+    - no PASS print path (no 'PASS <name>' literal)
+  test-foundation-frozen-pricing.mjs [freeform 'passed' print]
+    - no PASS print path (no 'PASS <name>' literal)
+  test-foundation-input-validation.mjs [freeform 'passed' print]
+    - no PASS print path (no 'PASS <name>' literal)
+  test-foundation-landscape.mjs [freeform 'passed' print]
+    - no PASS print path (no 'PASS <name>' literal)
+  test-foundation-masonry-bom.mjs [freeform 'passed' print]
+    - no PASS print path (no 'PASS <name>' literal)
+  test-foundation-pole-calc.mjs [freeform 'passed' print]
+    - no PASS print path (no 'PASS <name>' literal)
+  test-foundation-print-schema.mjs [freeform 'passed' print]
+    - no PASS print path (no 'PASS <name>' literal)
+  test-foundation-reinforcement-basis.mjs [freeform 'passed' print]
+    - no PASS print path (no 'PASS <name>' literal)
+  test-foundation-reinforcement-bom.mjs [freeform 'passed' print]
+    - no PASS print path (no 'PASS <name>' literal)
+  test-foundation-reinforcement-cost.mjs [freeform 'passed' print]
+    - no PASS print path (no 'PASS <name>' literal)
+  test-foundation-reinforcement-cutschedule.mjs [freeform 'passed' print]
+    - no PASS print path (no 'PASS <name>' literal)
+  test-foundation-reinforcement-handoff.mjs [freeform 'passed' print]
+    - no PASS print path (no 'PASS <name>' literal)
+  test-foundation-reinforcement-preview3d.mjs [freeform 'passed' print]
+    - no PASS print path (no 'PASS <name>' literal)
+  test-foundation-reinforcement-proposal.mjs [freeform 'passed' print]
+    - no PASS print path (no 'PASS <name>' literal)
+  test-foundation-reinforcement-supports.mjs [freeform 'passed' print]
+    - no PASS print path (no 'PASS <name>' literal)
+  test-foundation-reinforcement-workorder.mjs [freeform 'passed' print]
+    - no PASS print path (no 'PASS <name>' literal)
+  test-foundation-reparent.mjs [freeform 'passed' print]
+    - no PASS print path (no 'PASS <name>' literal)
+  test-foundation-rule-registry.mjs [freeform 'passed' print]
+    - no PASS print path (no 'PASS <name>' literal)
+  test-foundation-save-handler.mjs [globalThis dom-shim]
+    - DOM global refs in node-run file: window×21 (window@L78, window@L88, window@L469, window@L470,…)
+  test-foundation-scenario-matrix.mjs [freeform 'passed' print]
+    - no PASS print path (no 'PASS <name>' literal)
+  test-foundation-scene-diagnostics.mjs [freeform 'passed' print]
+    - no PASS print path (no 'PASS <name>' literal)
+  test-foundation-scene-history.mjs [freeform 'passed' print]
+    - no PASS print path (no 'PASS <name>' literal)
+  test-foundation-scene-input.mjs [freeform 'passed' print]
+    - no PASS print path (no 'PASS <name>' literal)
+  test-foundation-scene-selection.mjs [freeform 'passed' print]
+    - no PASS print path (no 'PASS <name>' literal)
+  test-foundation-scene-xform-equipment.mjs [freeform 'passed' print]
+    - no PASS print path (no 'PASS <name>' literal)
+  test-foundation-support-summary-ui.mjs [freeform 'passed' print]
+    - no PASS print path (no 'PASS <name>' literal)
+  test-foundation-support-summary.mjs [freeform 'passed' print]
+    - no PASS print path (no 'PASS <name>' literal)
+  test-foundation-template.mjs [globalThis dom-shim]
+    - DOM global refs in node-run file: window×3 (window@L372, window@L378, window@L391)
+  test-foundation-totals-summary.mjs [freeform 'passed' print]
+    - no PASS print path (no 'PASS <name>' literal)
+  test-foundation-wall-calc.mjs [freeform 'passed' print]
+    - no PASS print path (no 'PASS <name>' literal)
+  test-foundation-wallcap-calc.mjs [freeform 'passed' print]
+    - no PASS print path (no 'PASS <name>' literal)
+  test-job-intake-ai.mjs [node:test runner]
+    - no PASS print path (no console.*/stdout print call)
+  test-job-intake-browser.mjs [browser-harness]
+    - DOM global refs in node-run file: window×25 (window@L156, window@L179, window@L199, window@L201,…)
+  test-job-intake-ui.mjs [node:test runner]
+    - no PASS print path (no console.*/stdout print call)
+  test-laser-new-item.mjs
+    - DOM global refs in node-run file: document×1 (document@L21)
+  test-materials-shortage.mjs [node:test runner]
+    - no PASS print path (no console.*/stdout print call)
+  test-mmm-board-browser.mjs [browser-harness]
+    - DOM global refs in node-run file: document×1 (document@L339)
+  test-module-accuracy.mjs [node:test runner]
+    - no PASS print path (no console.*/stdout print call)
+  test-parity-items.mjs
+    - no PASS print path (no 'PASS <name>' literal)
+  test-part-evidence-recovery.mjs [node:test runner]
+    - no PASS print path (no console.*/stdout print call)
+  test-part-request-notifications.mjs [node:test runner]
+    - no PASS print path (no console.*/stdout print call)
+  test-part-request.mjs [node:test runner]
+    - no PASS print path (no console.*/stdout print call)
+  test-permitting-address-canonical-profile.mjs [node:test runner]
+    - no PASS print path (no console.*/stdout print call)
+  test-permitting-approved-evidence-search.mjs [globalThis dom-shim | freeform 'passed' print]
+    - no PASS print path (no 'PASS <name>' literal)
+  test-permitting-authority-verification.mjs [node:test runner]
+    - no PASS print path (no console.*/stdout print call)
+  test-permitting-catalog-office-link.mjs [node:test runner]
+    - no PASS print path (no console.*/stdout print call)
+  test-permitting-county-choices.mjs [freeform 'passed' print]
+    - no PASS print path (no 'PASS <name>' literal)
+  test-permitting-coverage-reader.mjs [freeform 'passed' print]
+    - no PASS print path (no 'PASS <name>' literal)
+  test-permitting-coverage-sdk-adapter.mjs [globalThis dom-shim | freeform 'passed' print]
+    - no PASS print path (no 'PASS <name>' literal)
+  test-permitting-documents-browser.mjs [browser-harness]
+    - DOM global refs in node-run file: document×29 window×30 (document@L38, document@L39, window@L48, document@L50,…)
+  test-permitting-draft-follow-up-browser.mjs [browser-harness]
+    - DOM global refs in node-run file: window×16 document×5 (window@L26, window@L28, window@L30, window@L32,…)
+  test-permitting-draft-library-browser.mjs [browser-harness]
+    - DOM global refs in node-run file: window×9 document×2 (window@L26, window@L27, window@L27, document@L27,…)
+  test-permitting-draft-revision-browser.mjs [browser-harness]
+    - DOM global refs in node-run file: window×30 document×3 (window@L26, window@L27, window@L27, document@L27,…)
+  test-permitting-electrical-identity-browser.mjs [browser-harness | freeform 'passed' print]
+    - no PASS print path (no 'PASS <name>' literal)
+    - DOM global refs in node-run file: document×3 window×4 (document@L48, document@L55, window@L61, window@L62,…)
+  test-permitting-electrical-inquiry-browser.mjs [browser-harness | freeform 'passed' print]
+    - no PASS print path (no 'PASS <name>' literal)
+    - DOM global refs in node-run file: window×5 document×3 (window@L27, window@L27, window@L37, window@L42,…)
+  test-permitting-electrical-source-audit.mjs [node:test runner]
+    - no PASS print path (no console.*/stdout print call)
+  test-permitting-external-referral-browser.mjs [browser-harness]
+    - DOM global refs in node-run file: document×2 window×5 (document@L24, window@L25, window@L25, window@L27,…)
+  test-permitting-government-office-catalog.mjs [node:test runner]
+    - no PASS print path (no console.*/stdout print call)
+  test-permitting-locality-authority-selection.mjs [node:test runner]
+    - no PASS print path (no console.*/stdout print call)
+  test-permitting-locality-evidence.mjs [globalThis dom-shim | freeform 'passed' print]
+    - no PASS print path (no 'PASS <name>' literal)
+  test-permitting-locality-office-evidence.mjs [globalThis dom-shim | freeform 'passed' print]
+    - no PASS print path (no 'PASS <name>' literal)
+  test-permitting-map-browser.mjs [browser-harness]
+    - DOM global refs in node-run file: window×17 document×2 (window@L32, window@L32, window@L32, window@L33,…)
+  test-permitting-metrics-lifecycle.mjs [freeform 'passed' print]
+    - no PASS print path (no 'PASS <name>' literal)
+  test-permitting-office-evidence-reconciliation.mjs [node:test runner]
+    - no PASS print path (no console.*/stdout print call)
+  test-permitting-office-identity-preservation.mjs [node:test runner]
+    - no PASS print path (no console.*/stdout print call)
+  test-permitting-office-identity-preview-browser.mjs [browser-harness]
+    - DOM global refs in node-run file: window×11 document×2 (window@L58, document@L65, window@L66, window@L66,…)
+  test-permitting-office-response-browser.mjs [browser-harness | freeform 'passed' print]
+    - no PASS print path (no 'PASS <name>' literal)
+    - DOM global refs in node-run file: window×12 document×2 (window@L40, document@L41, window@L45, window@L48,…)
+  test-permitting-office-response-handoff-browser.mjs [browser-harness]
+    - DOM global refs in node-run file: document×6 window×7 (document@L72, document@L74, window@L76, window@L89,…)
+  test-permitting-official-inventory.mjs [freeform 'passed' print]
+    - no PASS print path (no 'PASS <name>' literal)
+  test-permitting-pdf-delegation-ui.mjs [globalThis dom-shim | freeform 'passed' print]
+    - no PASS print path (no 'PASS <name>' literal)
+  test-permitting-pdf-keyboard.mjs [node:test runner]
+    - no PASS print path (no console.*/stdout print call)
+  test-permitting-picker-overview-browser.mjs [browser-harness]
+    - DOM global refs in node-run file: window×4 document×1 (window@L32, window@L33, window@L45, document@L46,…)
+  test-permitting-queue-browse.mjs [freeform 'passed' print]
+    - no PASS print path (no 'PASS <name>' literal)
+  test-permitting-recorded-coverage.mjs [globalThis dom-shim | freeform 'passed' print]
+    - no PASS print path (no 'PASS <name>' literal)
+  test-permitting-requirements-browser.mjs [browser-harness]
+    - DOM global refs in node-run file: window×5 document×1 (window@L27, document@L28, window@L29, window@L29,…)
+  test-permitting-retained-electrical-page-check.mjs [node:test runner]
+    - no PASS print path (no console.*/stdout print call)
+  test-permitting-retained-electrical-page-ui.mjs [globalThis dom-shim | freeform 'passed' print]
+    - no PASS print path (no 'PASS <name>' literal)
+  test-permitting-review-event-reconciliation.mjs [node:test runner]
+    - no PASS print path (no console.*/stdout print call)
+  test-permitting-reviewed-office-mirror.mjs [node:test runner]
+    - no PASS print path (no console.*/stdout print call)
+  test-permitting-rule-card-render.mjs [globalThis dom-shim | freeform 'passed' print]
+    - no PASS print path (no 'PASS <name>' literal)
+  test-permitting-saved-profile-links.mjs [node:test runner]
+    - no PASS print path (no console.*/stdout print call)
+  test-permitting-scan-activity-browser.mjs [browser-harness]
+    - DOM global refs in node-run file: document×5 window×6 (document@L20, document@L20, window@L20, document@L20,…)
+  test-permitting-selector-electrical-office-handoff.mjs [node:test runner]
+    - no PASS print path (no console.*/stdout print call)
+  test-permitting-selector-electrical-research-outcome.mjs [node:test runner]
+    - no PASS print path (no console.*/stdout print call)
+  test-permitting-selector-saved-source-review.mjs [node:test runner]
+    - no PASS print path (no console.*/stdout print call)
+    - DOM global refs in node-run file: document×9 (document@L15, document@L33, document@L53, document@L65,…)
+  test-permitting-selector-scan-browser.mjs [browser-harness]
+    - DOM global refs in node-run file: window×85 document×15 (window@L22, document@L22, document@L22, window@L22,…)
+  test-permitting-selector-source-review-refs.mjs [node:test runner]
+    - no PASS print path (no console.*/stdout print call)
+    - DOM global refs in node-run file: document×32 (document@L6, document@L9, document@L35, document@L51,…)
+  test-permitting-selector-source-review-ui.mjs [node:test runner]
+    - no PASS print path (no console.*/stdout print call)
+    - DOM global refs in node-run file: document×8 (document@L22, document@L28, document@L51, document@L55,…)
+  test-permitting-source-navigation-browser.mjs [browser-harness]
+    - DOM global refs in node-run file: document×5 window×4 (document@L61, document@L70, document@L91, document@L96,…)
+  test-permitting-source-pdf-browser.mjs [browser-harness]
+    - DOM global refs in node-run file: document×6 window×2 (document@L73, document@L80, document@L86, document@L91,…)
+  test-permitting-source-review-browser.mjs [browser-harness]
+    - DOM global refs in node-run file: window×7 document×1 (window@L23, window@L26, window@L26, document@L27,…)
+  test-permitting-workflow-draft-browser.mjs [browser-harness]
+    - DOM global refs in node-run file: window×2 document×2 (window@L32, document@L45, document@L53, window@L54)
+  test-permitting-workflow-planning-review-browser.mjs [browser-harness]
+    - DOM global refs in node-run file: window×5 document×2 (window@L66, window@L71, window@L80, window@L88,…)
+  test-permitting-workflow-review-packet-browser.mjs [browser-harness]
+    - DOM global refs in node-run file: document×6 window×7 (document@L52, document@L54, window@L56, window@L68,…)
+  test-permitting-workflow-source-evidence-browser.mjs [browser-harness]
+    - DOM global refs in node-run file: window×4 document×2 (window@L47, document@L55, window@L60, window@L71,…)
+  test-permitting-workspace-browser.mjs [browser-harness]
+    - DOM global refs in node-run file: document×2 window×1 (document@L34, document@L35, window@L45)
+  test-price-evidence-preview.mjs [browser-harness]
+    - DOM global refs in node-run file: window×13 (window@L261, window@L274, window@L278, window@L282,…)
+  test-promote-judge.mjs [freeform 'passed' print]
+    - no PASS print path (no 'PASS <name>' literal)
+  test-quote-crm-loop.mjs [node:test runner]
+    - no PASS print path (no console.*/stdout print call)
+  test-quote-scope-draft.mjs [browser-harness]
+    - DOM global refs in node-run file: window×3 (window@L71, window@L75, window@L76)
+  test-sips-checklist-reload-focus-browser.mjs [browser-harness]
+    - DOM global refs in node-run file: document×6 (document@L83, document@L90, document@L104, document@L187,…)
+  test-sips-clear-revisit-browser.mjs [browser-harness]
+    - DOM global refs in node-run file: document×16 (document@L249, document@L255, document@L347, document@L365,…)
+  test-sips-template-selection-browser.mjs [browser-harness]
+    - DOM global refs in node-run file: document×1 window×7 (document@L36, window@L36, window@L54, window@L59,…)
+  test-sips-template-unsaved-navigation-browser.mjs [browser-harness]
+    - DOM global refs in node-run file: window×55 document×8 (window@L32, window@L35, document@L36, window@L60,…)
+  test-staff-read-gateway.mjs [node:test runner]
+    - no PASS print path (no console.*/stdout print call)
+  test-timeclock-admin-browser.mjs [browser-harness]
+    - DOM global refs in node-run file: document×2 (document@L168, document@L169)
+  test-timeclock-pay-period-browser.mjs [browser-harness]
+    - DOM global refs in node-run file: document×1 (document@L199)
+  test-timeclock-quickclock-browser.mjs [browser-harness]
+    - DOM global refs in node-run file: window×1 (window@L309)
+  test-verify-login-lockout.mjs [node:test runner]
+    - no PASS print path (no console.*/stdout print call)
+    - DOM global refs in node-run file: window×2 (window@L25, window@L26)
+FAIL suite-conventions
+

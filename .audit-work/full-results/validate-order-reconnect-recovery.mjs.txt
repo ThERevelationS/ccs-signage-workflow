@@ -1,0 +1,7 @@
+PASS reload/reopen derives the Retry Sync queue only from durable active Order markers
+PASS reopened Order Form visibly reports durable rows still waiting for Smartsheet
+PASS reconnect/focus/visibility and active durable-pending polling refresh authoritative Order markers promptly
+PASS a browser/network read failure shows reconnecting state and cannot falsely offer stale-run recovery
+PASS reopened tabs can reconstruct the authoritative running/completed/review outcome from persisted backend status
+PASS lost-response recovery still re-reads durable markers before asking the user to Retry Sync
+

@@ -1,0 +1,25 @@
+ok P1 a cut piece prices at FULL stock price regardless of cut length
+ok P2 multiple cuts price full stock each — never a shared-stock deduction
+ok P3 the offcut is reported informationally — never priced or deducted
+ok P4 a full-length cut reports a zero offcut
+ok V1 a cut longer than stock holds the cap with cut_exceeds_stock
+ok V2 missing/zero/negative cuts hold with cut_length_invalid
+ok V3 an explicitly cleared length does NOT fall back to the legacy cut field
+ok G1 unassigned/unavailable/ambiguous catalog rows hold with the right code
+ok G2 a non-wall-cap material is a type mismatch hold
+ok G3 inactive/deleted catalog rows hold with lifecycle codes
+ok G4 a missing stock price holds — never silently zero
+ok G5 a missing/invalid stock length holds
+ok A1 unsupported profile/slope/end_treatment ADVISE but never hold the price
+ok A2 supported profile/slope/end_treatment values pass clean
+ok X1 supplies + cut labor add to the full-stock price exactly once
+ok X2 absent extras are $0 — a cap may have none
+ok X3 a malformed extras value holds WITH an explaining issue
+ok X4 a negative extras value holds WITH an explaining issue
+ok T1 total sums across inventory groups with per-material breakdown
+ok T2 any unpriced row makes the total honestly unavailable — never a misleading partial
+ok S1 with a saved snapshot the held row keeps the saved cost/name/stock length
+ok S2 without an explicit snapshot the persisted row IS its own acknowledged history
+ok S3 with an explicit snapshot that lacks the row, preview fields strip
+foundation-wallcap-calc passed=23 failed=0
+

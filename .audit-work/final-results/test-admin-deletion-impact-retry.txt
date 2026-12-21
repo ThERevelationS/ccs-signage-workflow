@@ -1,0 +1,75 @@
+✖ Impact scan accepts only the currently verified version and fences late results (0.9264ms)
+✖ Closing an in-progress scan cancels its UI ownership and clears confidential results (0.1802ms)
+✖ Impact scan failure uses a generic alert with a read-only retry and no raw backend error (0.1418ms)
+ℹ tests 3
+ℹ suites 0
+ℹ pass 0
+ℹ fail 3
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 4.275
+
+✖ failing tests:
+
+test at scripts\test-admin-deletion-impact-retry.mjs:9:1
+✖ Impact scan accepts only the currently verified version and fences late results (0.9264ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /deletionRequests\.find\(item =>\s*item\.id === request\?\.id && item\.updated_date === request\?\.updated_date\)/. Input:
+  
+  ''
+  
+      at TestContext.<anonymous> (file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-admin-deletion-impact-retry.mjs:10:10)
+      at Test.runInAsyncScope (node:internal/test_runner/test:896:14)
+      at Test.run (node:internal/test_runner/test:1446:25)
+      at Test.start (node:internal/test_runner/test:1306:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:363:17) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: '',
+    expected: /deletionRequests\.find\(item =>\s*item\.id === request\?\.id && item\.updated_date === request\?\.updated_date\)/,
+    operator: 'match',
+    diff: 'simple'
+  }
+
+test at scripts\test-admin-deletion-impact-retry.mjs:18:1
+✖ Closing an in-progress scan cancels its UI ownership and clears confidential results (0.1802ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /const closeDeletionImpact = \(\) => \{\s*\+\+deletionImpactSequence\.current/. Input:
+  
+  ''
+  
+      at TestContext.<anonymous> (file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-admin-deletion-impact-retry.mjs:19:10)
+      at Test.runInAsyncScope (node:internal/test_runner/test:896:14)
+      at Test.run (node:internal/test_runner/test:1446:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:1018:18)
+      at Test.postRun (node:internal/test_runner/test:1588:19)
+      at Test.run (node:internal/test_runner/test:1511:12)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:363:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: '',
+    expected: /const closeDeletionImpact = \(\) => \{\s*\+\+deletionImpactSequence\.current/,
+    operator: 'match',
+    diff: 'simple'
+  }
+
+test at scripts\test-admin-deletion-impact-retry.mjs:26:1
+✖ Impact scan failure uses a generic alert with a read-only retry and no raw backend error (0.1418ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /catch \(error\) \{\s*if \(requestSequence === deletionImpactSequence\.current\)/. Input:
+  
+  ''
+  
+      at TestContext.<anonymous> (file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-admin-deletion-impact-retry.mjs:27:10)
+      at Test.runInAsyncScope (node:internal/test_runner/test:896:14)
+      at Test.run (node:internal/test_runner/test:1446:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:1018:18)
+      at Test.postRun (node:internal/test_runner/test:1588:19)
+      at Test.run (node:internal/test_runner/test:1511:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1018:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: '',
+    expected: /catch \(error\) \{\s*if \(requestSequence === deletionImpactSequence\.current\)/,
+    operator: 'match',
+    diff: 'simple'
+  }
+

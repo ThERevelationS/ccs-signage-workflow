@@ -1,0 +1,2 @@
+Sales custom date range filter regressions: 68/68 PASS (source/logic only; browser and live records not tested).
+

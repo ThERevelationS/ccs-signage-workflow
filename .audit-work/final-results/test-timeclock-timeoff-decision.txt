@@ -1,0 +1,170 @@
+PASS badge actors are rejected from both new actions in source
+
+FAIL admin scope lists pending and approved, excludes archived and decided synthetic-time-clock-handler.js:1
+var import_entityRateLimitRetry = require("../../shared/entityRateLimitRetry.ts");
+                                  ^
+
+ReferenceError: require is not defined
+    at synthetic-time-clock-handler.js:1:35
+    at Script.runInContext (node:vm:150:12)
+    at Object.runInContext (node:vm:302:6)
+    at setup (file:///D:/DevinProjects/ccs-deploy-tip/scripts/validate-timeclock-pay-period-recovery.mjs:137:6)
+    at setup (file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-timeclock-timeoff-decision.mjs:36:13)
+    at file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-timeclock-timeoff-decision.mjs:64:13
+    at file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-timeclock-timeoff-decision.mjs:294:17
+FAIL employee scope lists only own requests and excludes archived synthetic-time-clock-handler.js:1
+var import_entityRateLimitRetry = require("../../shared/entityRateLimitRetry.ts");
+                                  ^
+
+ReferenceError: require is not defined
+    at synthetic-time-clock-handler.js:1:35
+    at Script.runInContext (node:vm:150:12)
+    at Object.runInContext (node:vm:302:6)
+    at setup (file:///D:/DevinProjects/ccs-deploy-tip/scripts/validate-timeclock-pay-period-recovery.mjs:137:6)
+    at setup (file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-timeclock-timeoff-decision.mjs:36:13)
+    at file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-timeclock-timeoff-decision.mjs:80:13
+    at file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-timeclock-timeoff-decision.mjs:294:17
+FAIL admin approval sets status, metadata, confirmed audit, and emits once synthetic-time-clock-handler.js:1
+var import_entityRateLimitRetry = require("../../shared/entityRateLimitRetry.ts");
+                                  ^
+
+ReferenceError: require is not defined
+    at synthetic-time-clock-handler.js:1:35
+    at Script.runInContext (node:vm:150:12)
+    at Object.runInContext (node:vm:302:6)
+    at setup (file:///D:/DevinProjects/ccs-deploy-tip/scripts/validate-timeclock-pay-period-recovery.mjs:137:6)
+    at setup (file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-timeclock-timeoff-decision.mjs:36:13)
+    at file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-timeclock-timeoff-decision.mjs:93:13
+    at file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-timeclock-timeoff-decision.mjs:294:17
+FAIL admin denial emits time_off_denied exactly once synthetic-time-clock-handler.js:1
+var import_entityRateLimitRetry = require("../../shared/entityRateLimitRetry.ts");
+                                  ^
+
+ReferenceError: require is not defined
+    at synthetic-time-clock-handler.js:1:35
+    at Script.runInContext (node:vm:150:12)
+    at Object.runInContext (node:vm:302:6)
+    at setup (file:///D:/DevinProjects/ccs-deploy-tip/scripts/validate-timeclock-pay-period-recovery.mjs:137:6)
+    at setup (file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-timeclock-timeoff-decision.mjs:36:13)
+    at file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-timeclock-timeoff-decision.mjs:113:13
+    at file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-timeclock-timeoff-decision.mjs:294:17
+FAIL employee can cancel their own pending request synthetic-time-clock-handler.js:1
+var import_entityRateLimitRetry = require("../../shared/entityRateLimitRetry.ts");
+                                  ^
+
+ReferenceError: require is not defined
+    at synthetic-time-clock-handler.js:1:35
+    at Script.runInContext (node:vm:150:12)
+    at Object.runInContext (node:vm:302:6)
+    at setup (file:///D:/DevinProjects/ccs-deploy-tip/scripts/validate-timeclock-pay-period-recovery.mjs:137:6)
+    at setup (file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-timeclock-timeoff-decision.mjs:36:13)
+    at file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-timeclock-timeoff-decision.mjs:126:13
+    at file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-timeclock-timeoff-decision.mjs:294:17
+FAIL employee can cancel their own approved request synthetic-time-clock-handler.js:1
+var import_entityRateLimitRetry = require("../../shared/entityRateLimitRetry.ts");
+                                  ^
+
+ReferenceError: require is not defined
+    at synthetic-time-clock-handler.js:1:35
+    at Script.runInContext (node:vm:150:12)
+    at Object.runInContext (node:vm:302:6)
+    at setup (file:///D:/DevinProjects/ccs-deploy-tip/scripts/validate-timeclock-pay-period-recovery.mjs:137:6)
+    at setup (file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-timeclock-timeoff-decision.mjs:36:13)
+    at file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-timeclock-timeoff-decision.mjs:140:13
+    at file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-timeclock-timeoff-decision.mjs:294:17
+FAIL employee cannot approve or deny any request synthetic-time-clock-handler.js:1
+var import_entityRateLimitRetry = require("../../shared/entityRateLimitRetry.ts");
+                                  ^
+
+ReferenceError: require is not defined
+    at synthetic-time-clock-handler.js:1:35
+    at Script.runInContext (node:vm:150:12)
+    at Object.runInContext (node:vm:302:6)
+    at setup (file:///D:/DevinProjects/ccs-deploy-tip/scripts/validate-timeclock-pay-period-recovery.mjs:137:6)
+    at setup (file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-timeclock-timeoff-decision.mjs:36:13)
+    at file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-timeclock-timeoff-decision.mjs:154:13
+    at file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-timeclock-timeoff-decision.mjs:294:17
+FAIL employee cannot cancel another employee request synthetic-time-clock-handler.js:1
+var import_entityRateLimitRetry = require("../../shared/entityRateLimitRetry.ts");
+                                  ^
+
+ReferenceError: require is not defined
+    at synthetic-time-clock-handler.js:1:35
+    at Script.runInContext (node:vm:150:12)
+    at Object.runInContext (node:vm:302:6)
+    at setup (file:///D:/DevinProjects/ccs-deploy-tip/scripts/validate-timeclock-pay-period-recovery.mjs:137:6)
+    at setup (file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-timeclock-timeoff-decision.mjs:36:13)
+    at file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-timeclock-timeoff-decision.mjs:168:13
+    at file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-timeclock-timeoff-decision.mjs:294:17
+FAIL missing identifiers and invalid decisions are rejected synthetic-time-clock-handler.js:1
+var import_entityRateLimitRetry = require("../../shared/entityRateLimitRetry.ts");
+                                  ^
+
+ReferenceError: require is not defined
+    at synthetic-time-clock-handler.js:1:35
+    at Script.runInContext (node:vm:150:12)
+    at Object.runInContext (node:vm:302:6)
+    at setup (file:///D:/DevinProjects/ccs-deploy-tip/scripts/validate-timeclock-pay-period-recovery.mjs:137:6)
+    at setup (file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-timeclock-timeoff-decision.mjs:36:13)
+    at file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-timeclock-timeoff-decision.mjs:182:13
+    at file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-timeclock-timeoff-decision.mjs:294:17
+FAIL archived test requests cannot be decided synthetic-time-clock-handler.js:1
+var import_entityRateLimitRetry = require("../../shared/entityRateLimitRetry.ts");
+                                  ^
+
+ReferenceError: require is not defined
+    at synthetic-time-clock-handler.js:1:35
+    at Script.runInContext (node:vm:150:12)
+    at Object.runInContext (node:vm:302:6)
+    at setup (file:///D:/DevinProjects/ccs-deploy-tip/scripts/validate-timeclock-pay-period-recovery.mjs:137:6)
+    at setup (file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-timeclock-timeoff-decision.mjs:36:13)
+    at file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-timeclock-timeoff-decision.mjs:207:13
+    at file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-timeclock-timeoff-decision.mjs:294:17
+FAIL stale expected_updated_date fails closed without emitting synthetic-time-clock-handler.js:1
+var import_entityRateLimitRetry = require("../../shared/entityRateLimitRetry.ts");
+                                  ^
+
+ReferenceError: require is not defined
+    at synthetic-time-clock-handler.js:1:35
+    at Script.runInContext (node:vm:150:12)
+    at Object.runInContext (node:vm:302:6)
+    at setup (file:///D:/DevinProjects/ccs-deploy-tip/scripts/validate-timeclock-pay-period-recovery.mjs:137:6)
+    at setup (file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-timeclock-timeoff-decision.mjs:36:13)
+    at file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-timeclock-timeoff-decision.mjs:219:13
+    at file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-timeclock-timeoff-decision.mjs:294:17
+FAIL deciding an already-decided request fails closed synthetic-time-clock-handler.js:1
+var import_entityRateLimitRetry = require("../../shared/entityRateLimitRetry.ts");
+                                  ^
+
+ReferenceError: require is not defined
+    at synthetic-time-clock-handler.js:1:35
+    at Script.runInContext (node:vm:150:12)
+    at Object.runInContext (node:vm:302:6)
+    at setup (file:///D:/DevinProjects/ccs-deploy-tip/scripts/validate-timeclock-pay-period-recovery.mjs:137:6)
+    at setup (file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-timeclock-timeoff-decision.mjs:36:13)
+    at file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-timeclock-timeoff-decision.mjs:233:13
+    at file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-timeclock-timeoff-decision.mjs:294:17
+FAIL replayed identical decision reuses the confirmed audit without re-emitting synthetic-time-clock-handler.js:1
+var import_entityRateLimitRetry = require("../../shared/entityRateLimitRetry.ts");
+                                  ^
+
+ReferenceError: require is not defined
+    at synthetic-time-clock-handler.js:1:35
+    at Script.runInContext (node:vm:150:12)
+    at Object.runInContext (node:vm:302:6)
+    at setup (file:///D:/DevinProjects/ccs-deploy-tip/scripts/validate-timeclock-pay-period-recovery.mjs:137:6)
+    at setup (file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-timeclock-timeoff-decision.mjs:36:13)
+    at file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-timeclock-timeoff-decision.mjs:249:13
+    at file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-timeclock-timeoff-decision.mjs:294:17
+FAIL same request_id with different payload fails closed synthetic-time-clock-handler.js:1
+var import_entityRateLimitRetry = require("../../shared/entityRateLimitRetry.ts");
+                                  ^
+
+ReferenceError: require is not defined
+    at synthetic-time-clock-handler.js:1:35
+    at Script.runInContext (node:vm:150:12)
+    at Object.runInContext (node:vm:302:6)
+    at setup (file:///D:/DevinProjects/ccs-deploy-tip/scripts/validate-timeclock-pay-period-recovery.mjs:137:6)
+    at setup (file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-timeclock-timeoff-decision.mjs:36:13)
+    at file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-timeclock-timeoff-decision.mjs:273:13
+    at file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-timeclock-timeoff-decision.mjs:294:17

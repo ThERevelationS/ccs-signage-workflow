@@ -1,0 +1,14 @@
+✔ AuthorizedEmail carries admin-read lockout state (0.9126ms)
+✔ verifyLogin refuses locked accounts before checking the password (0.2503ms)
+✔ verifyLogin counts failures with a CAS-guarded write and locks at threshold (0.1819ms)
+✔ verifyLogin resets the counter on successful sign-in (0.078ms)
+✔ credential changes clear the lockout (0.0686ms)
+✔ existing hardening stays in place (0.0485ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 6
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 8.3476

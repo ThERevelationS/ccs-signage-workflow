@@ -1,0 +1,211 @@
+✔ mutation status revalidates the live Start/Save grant before receipt reads (0.7252ms)
+✔ mutation status denies removed Start or Save permission before reading receipts (0.17ms)
+✖ every mutation-status work-order payload rereads the latest Fleet row and rechecks its scope (0.4284ms)
+✖ idempotent Start/Save retry and recovery reads revalidate before returning work-order state (0.1128ms)
+✖ primary Start/Save success acknowledgements revalidate after durable receipt application (0.0968ms)
+✖ every Start/Save response helper projects a newly loaded Fleet row and checks that row's scope (0.0941ms)
+✖ repair-estimate writes reread Fleet version and equipment around the live grant check (5.4018ms)
+✖ uncertain estimate writes preserve the existing CAS and require read-only recovery (0.1338ms)
+✖ repair-estimate Save/Submit revalidate fresh work order and estimate ownership after commit (0.1303ms)
+✖ post-commit authorization failures warn against blind replay (2.478ms)
+✖ bootstrap publishes live Start/Save/estimate capabilities from the current grant (0.2081ms)
+ℹ tests 11
+ℹ suites 0
+ℹ pass 2
+ℹ fail 9
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 13.4203
+
+✖ failing tests:
+
+test at scripts\test-fleet-mechanic-status-authorization.mjs:36:1
+✖ every mutation-status work-order payload rereads the latest Fleet row and rechecks its scope (0.4284ms)
+  AssertionError [ERR_ASSERTION]: missing source boundary: 
+  
+      let mechanicMutation
+      at between (file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-fleet-mechanic-status-authorization.mjs:14:10)
+      at TestContext.<anonymous> (file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-fleet-mechanic-status-authorization.mjs:39:17)
+      at Test.runInAsyncScope (node:internal/test_runner/test:896:14)
+      at Test.run (node:internal/test_runner/test:1446:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:1018:18)
+      at Test.postRun (node:internal/test_runner/test:1588:19)
+      at Test.run (node:internal/test_runner/test:1511:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1018:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at scripts\test-fleet-mechanic-status-authorization.mjs:48:1
+✖ idempotent Start/Save retry and recovery reads revalidate before returning work-order state (0.1128ms)
+  AssertionError [ERR_ASSERTION]: missing source boundary: 
+  
+      if (!ACTIVE.has(current.status))
+      at between (file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-fleet-mechanic-status-authorization.mjs:14:10)
+      at TestContext.<anonymous> (file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-fleet-mechanic-status-authorization.mjs:49:22)
+      at Test.runInAsyncScope (node:internal/test_runner/test:896:14)
+      at Test.run (node:internal/test_runner/test:1446:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:1018:18)
+      at Test.postRun (node:internal/test_runner/test:1588:19)
+      at Test.run (node:internal/test_runner/test:1511:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1018:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at scripts\test-fleet-mechanic-status-authorization.mjs:63:1
+✖ primary Start/Save success acknowledgements revalidate after durable receipt application (0.0968ms)
+  AssertionError [ERR_ASSERTION]: missing source boundary: 
+  
+      if (action === 'save') {
+      at between (file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-fleet-mechanic-status-authorization.mjs:14:10)
+      at TestContext.<anonymous> (file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-fleet-mechanic-status-authorization.mjs:64:22)
+      at Test.runInAsyncScope (node:internal/test_runner/test:896:14)
+      at Test.run (node:internal/test_runner/test:1446:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:1018:18)
+      at Test.postRun (node:internal/test_runner/test:1588:19)
+      at Test.run (node:internal/test_runner/test:1511:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1018:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at scripts\test-fleet-mechanic-status-authorization.mjs:72:1
+✖ every Start/Save response helper projects a newly loaded Fleet row and checks that row's scope (0.0941ms)
+  AssertionError [ERR_ASSERTION]: missing source boundary: 
+  
+  async function mechanicCommittedEstimateResponse
+      at between (file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-fleet-mechanic-status-authorization.mjs:14:10)
+      at TestContext.<anonymous> (file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-fleet-mechanic-status-authorization.mjs:73:19)
+      at Test.runInAsyncScope (node:internal/test_runner/test:896:14)
+      at Test.run (node:internal/test_runner/test:1446:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:1018:18)
+      at Test.postRun (node:internal/test_runner/test:1588:19)
+      at Test.run (node:internal/test_runner/test:1511:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1018:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at scripts\test-fleet-mechanic-status-authorization.mjs:83:1
+✖ repair-estimate writes reread Fleet version and equipment around the live grant check (5.4018ms)
+  AssertionError [ERR_ASSERTION]: missing source boundary: 
+  
+  async function mechanicCommittedEstimateResponse
+      at between (file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-fleet-mechanic-status-authorization.mjs:14:10)
+      at TestContext.<anonymous> (file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-fleet-mechanic-status-authorization.mjs:84:18)
+      at Test.runInAsyncScope (node:internal/test_runner/test:896:14)
+      at Test.run (node:internal/test_runner/test:1446:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:1018:18)
+      at Test.postRun (node:internal/test_runner/test:1588:19)
+      at Test.run (node:internal/test_runner/test:1511:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1018:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at scripts\test-fleet-mechanic-status-authorization.mjs:97:1
+✖ uncertain estimate writes preserve the existing CAS and require read-only recovery (0.1338ms)
+  AssertionError [ERR_ASSERTION]: missing source boundary: 
+  
+  async function mechanicCommittedEstimateResponse
+      at between (file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-fleet-mechanic-status-authorization.mjs:14:10)
+      at TestContext.<anonymous> (file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-fleet-mechanic-status-authorization.mjs:98:18)
+      at Test.runInAsyncScope (node:internal/test_runner/test:896:14)
+      at Test.run (node:internal/test_runner/test:1446:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:1018:18)
+      at Test.postRun (node:internal/test_runner/test:1588:19)
+      at Test.run (node:internal/test_runner/test:1511:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1018:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at scripts\test-fleet-mechanic-status-authorization.mjs:110:1
+✖ repair-estimate Save/Submit revalidate fresh work order and estimate ownership after commit (0.1303ms)
+  AssertionError [ERR_ASSERTION]: missing source boundary: 
+  
+      if (action === 'start') {
+      at between (file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-fleet-mechanic-status-authorization.mjs:14:10)
+      at TestContext.<anonymous> (file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-fleet-mechanic-status-authorization.mjs:111:25)
+      at Test.runInAsyncScope (node:internal/test_runner/test:896:14)
+      at Test.run (node:internal/test_runner/test:1446:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:1018:18)
+      at Test.postRun (node:internal/test_runner/test:1588:19)
+      at Test.run (node:internal/test_runner/test:1511:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1018:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at scripts\test-fleet-mechanic-status-authorization.mjs:127:1
+✖ post-commit authorization failures warn against blind replay (2.478ms)
+  AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value:
+  
+    assert.ok(helperStart >= 0 && helperEnd > helperStart)
+  
+      at TestContext.<anonymous> (file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-fleet-mechanic-status-authorization.mjs:130:10)
+      at Test.runInAsyncScope (node:internal/test_runner/test:896:14)
+      at Test.run (node:internal/test_runner/test:1446:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:1018:18)
+      at Test.postRun (node:internal/test_runner/test:1588:19)
+      at Test.run (node:internal/test_runner/test:1511:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1018:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at scripts\test-fleet-mechanic-status-authorization.mjs:137:1
+✖ bootstrap publishes live Start/Save/estimate capabilities from the current grant (0.2081ms)
+  AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value:
+  
+    assert.ok(payloadStart >= 0 && payloadEnd > payloadStart)
+  
+      at TestContext.<anonymous> (file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-fleet-mechanic-status-authorization.mjs:140:10)
+      at Test.runInAsyncScope (node:internal/test_runner/test:896:14)
+      at Test.run (node:internal/test_runner/test:1446:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:1018:18)
+      at Test.postRun (node:internal/test_runner/test:1588:19)
+      at Test.run (node:internal/test_runner/test:1511:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1018:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+

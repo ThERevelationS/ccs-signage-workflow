@@ -1,0 +1,1 @@
+Office evidence component acceptance passed: manual read, single-flight, quote/source display, coverage boundaries, revoked proof exclusion, versioned pagination, failed refresh and stale-scope rejection. No live API calls.

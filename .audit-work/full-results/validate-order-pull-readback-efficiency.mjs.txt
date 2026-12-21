@@ -1,0 +1,4 @@
+PASS small Order verification reads only exact IDs; larger batches preserve the complete paginated scan
+PASS missing IDs, mismatched reads, and Base44 errors fail closed without promoting snapshots
+PASS both Order read-back passes use exact-ID optimization; Sales path and verification gates remain unchanged
+

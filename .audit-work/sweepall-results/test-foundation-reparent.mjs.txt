@@ -1,0 +1,23 @@
+ok RP1 a pole reparent patches exactly the canon ref and index mirror
+ok RP2 detaching a pole clears the canon ref and drops the mirror
+ok RP3 a cabinet moving pole→item swaps mount flavor and ref pairs exactly
+ok RP4 detaching a cabinet keeps its authored mount flavor with both refs empty
+ok RP5 a cap moving wall→wall-segment carries both the wall and segment refs
+ok RP6 a cap moving to a bare wall clears the segment refs
+ok RP7 read-only refuses before any resolution
+ok RP8 a locked child refuses without mutation
+ok RP9 items and walls are not reparentable children — structured refusal, never a fabricated link
+ok RP10 invalid target kinds refuse per the child matrix
+ok RP11 self-parenting is a cycle refusal
+ok RP12 unknown targets refuse as target-not-found
+ok RP13 mounting where the child already is is a noop, not a patch
+ok RP14 multi-selection applies valid children and reports per-child skips
+ok RP15 a structurally missing target rejects the whole multi op before any child
+ok RP16 an all-already-mounted selection is a noop
+ok RP17 keep:world never touches plan geometry — identical stored coords, identical world pose
+ok RP18 keep:local rewrites the pole plan point into the new parent frame
+ok RP19 detach always resolves world even when local is requested
+ok RP20 reparentTargetsFor lists valid parents with the current mount flagged
+ok RP21 mountLinkDescriptors emits anchor pairs for live mounts only
+foundation-reparent passed=21 failed=0
+

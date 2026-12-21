@@ -1,0 +1,34 @@
+✔ Permitting previews distinct name pairs without an edit or catalog IDs (0.8917ms)
+✔ Custom Items imports only counted scope, leaving pricing to staff (0.3049ms)
+✔ Brick & Stone maps only explicit masonry counts and holds pricing without a catalog material (0.8824ms)
+✔ Brick & Stone can replace only untouched draft geometry (0.1688ms)
+✔ Metal captures fabrication scope only — labor, inventory links and prices stay with the estimator (1.339ms)
+✔ Metal accepts a single group flattened onto the draft root — the live planner shape (0.1451ms)
+✔ Metal rejects unknown types, bad quantities and stock length guesses, and protects existing drafts (0.2823ms)
+✔ Laser passes measured geometry to the existing deriver, not AI-supplied machine inputs (0.7123ms)
+✔ Laser rejects unsupported operations, material and thickness, and protects existing drafts (0.2851ms)
+✔ CNC ignores fabricated fabrication settings and holds pricing until a cut speed is supplied (0.7307ms)
+✔ Planner length_inches/width_inches shape validates for CNC, Laser and Painting (0.3366ms)
+✔ CNC requires confirmed perimeter cuts and only applies to the empty draft (0.1493ms)
+✔ Painting maps confirmed panel geometry into the existing face-and-edge calculation (0.4108ms)
+✔ Painting requires supported panel scope and cannot overwrite existing work (0.1871ms)
+✔ Maintenance maps measured scope without accepting AI pricing, materials or defaults (0.3216ms)
+✔ Maintenance blocks incompatible bands, unsupported work, and applying to nonblank or stale products (0.1792ms)
+✔ explicit Q&A excludes unanswered turns and does not ask answered questions again (0.345ms)
+✔ bounded payloads reject excess rather than silently dropping answers (0.1911ms)
+✔ Foundation hands only validated design fields to the existing proposal mapper (0.3901ms)
+✔ Foundation blocks incomplete dimensions, unsupported types and unresolved pole mounts (0.1155ms)
+✔ Vinyl maps finished geometry only, with visible conservative defaults (0.2124ms)
+✔ Vinyl rejects unsafe quantities and cannot apply to a stale or populated builder (0.173ms)
+✔ Channel Letters validates an install-only interview and maps only supported builder inputs (0.7465ms)
+✔ Channel Letters holds incomplete and conflicting facts rather than filling a priced default (0.3517ms)
+✔ Blocking adapter issues become answerable intake questions, prefixed and deduplicated (0.2605ms)
+ℹ tests 25
+ℹ suites 0
+ℹ pass 25
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 40.2023
+

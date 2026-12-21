@@ -1,0 +1,10 @@
+PASS previous employee status cannot overwrite new Work Pause session
+PASS overlapping Work Pause refreshes accept only latest authoritative state
+PASS foreign employee pause event cannot dismiss authoritative paused guard
+PASS previous session Resume Work acknowledgement cannot update another employee
+PASS lost Resume Work acknowledgement retries same request and normal success clears guard
+PASS old employee paused status cannot reopen guard for newly signed-in working employee
+PASS same-employee event during Resume only invalidates; settled request re-verifies status
+PASS unverified paused event payload cannot fabricate the guard
+PASS 8/8 Work Pause overlay session/refresh/event scenarios
+

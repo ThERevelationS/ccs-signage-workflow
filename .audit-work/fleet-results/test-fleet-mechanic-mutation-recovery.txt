@@ -1,0 +1,20 @@
+✔ complete stranded Save Progress can recover without re-uploading photos (1.0833ms)
+✔ recovery patch never duplicates already attached photo URLs or note text (0.1323ms)
+✔ partial uploaded-photo evidence fails closed instead of inventing or re-uploading (0.0792ms)
+✔ changed work-order version prevents automatic replay (0.0443ms)
+✔ Start Work receipt contains enough plan data to recover once (0.0748ms)
+✔ identical retry reuses the longest failed upload prefix only (0.1739ms)
+✔ malformed stored URLs are never reused (0.0585ms)
+✔ live mechanic bootstrap authorization can be checked without requiring an equipment id (0.1196ms)
+✔ live mechanic authorization rejects revoked and expired grants (0.0998ms)
+✔ live mechanic authorization enforces current action and equipment scope (0.1105ms)
+✔ live mechanic estimate authorization fails closed after permission or equipment scope removal (0.0881ms)
+ℹ tests 11
+ℹ suites 0
+ℹ pass 11
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 5.8871
+

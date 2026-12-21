@@ -1,0 +1,2 @@
+Sales table-header filter visibility and clear behavior: 13/13 PASS.
+

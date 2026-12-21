@@ -1,0 +1,12 @@
+ok SI1 vertex beats edge beats face within one object
+ok SI2 tolerances honor the documented defaults
+ok SI3 poles win over overlapping item footprints — the paint-order contract
+ok SI4 within a collection the later row wins — reverse paint order
+ok SI5 wall hits distinguish vertices from segments
+ok SI6 rotation is accounted in hit geometry
+ok SI7 plan classification distinguishes inside/outside/invalid exactly
+ok SI8 hit labels are human-honest and null-safe
+ok SI9 pointer events normalize across mouse/touch/pen shapes
+ok SI10 malformed scenes and points never throw
+foundation-scene-input passed=10 failed=0
+

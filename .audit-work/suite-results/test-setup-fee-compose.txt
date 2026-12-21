@@ -1,0 +1,1 @@
+PASS setup-fee-compose (97 asserts: applyMinimum/largest-wins/additive fees/inclusive+exclusive floor scope/qty thresholds/evaluateMinimums gating+aliasing/NaN+negative+empty guards/ties/idempotency)

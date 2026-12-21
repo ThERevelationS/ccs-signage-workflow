@@ -1,0 +1,1 @@
+PASS modifier pricing (127 asserts: normalize/pricing-gate+order/option+rate resolution/var names/waste/rate kinds/min+setup flags/env compose/formula eval/flag semantics)

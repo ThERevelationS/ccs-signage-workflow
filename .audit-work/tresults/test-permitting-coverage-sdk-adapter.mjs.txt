@@ -1,0 +1,2 @@
+SDK adapter acceptance passed: OH/KY scope, projected identity fields, cursor handoff/repeated-identity rejection, cancellation before next entity and failure propagation. Mocked SDK only.
+

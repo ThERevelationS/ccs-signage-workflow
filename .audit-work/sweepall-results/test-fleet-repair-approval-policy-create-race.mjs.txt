@@ -1,0 +1,17 @@
+✔ simultaneous same-key creates serialize to exactly one policy (56.3063ms)
+✔ same creation identity with different payload never creates a second threshold (45.997ms)
+✔ different creation identities are serialized without collapsing valid policies (63.0601ms)
+✔ identical crash leftovers converge to one canonical policy with versioned deletes (7.946ms)
+✔ different crash leftovers fail closed and preserve both records (0.4485ms)
+✔ duplicate changed during cleanup is never deleted (0.2347ms)
+✔ missing coordinator blocks creation before any policy write (0.1029ms)
+✔ duplicate coordinators block creation before any policy write (0.0941ms)
+ℹ tests 8
+ℹ suites 0
+ℹ pass 8
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 177.2278
+

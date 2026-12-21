@@ -1,0 +1,16 @@
+✔ slower earlier Fleet Inspections load cannot replace newer template, inspection, or equipment rows (1.2834ms)
+✔ earlier Fleet Inspections load cannot clear loading while a newer refresh is still pending (0.1278ms)
+✔ earlier Fleet Inspections load failure cannot surface an error over a newer pending refresh (0.1209ms)
+✔ inspection start failure rejects so the start dialog can display it (0.3361ms)
+✔ inspection start success opens the runner and refreshes (0.0906ms)
+✔ template save failure rejects so the template dialog can display it (0.1299ms)
+✔ template save success closes the dialog and refreshes (0.0713ms)
+ℹ tests 7
+ℹ suites 0
+ℹ pass 7
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 5.1241
+

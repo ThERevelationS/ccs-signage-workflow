@@ -1,0 +1,22 @@
+✔ an out-of-scope recovery remains visible, checkable, and blocks new work without revealing identity (0.8003ms)
+✔ start: late applied status after scope-loss and same-job reopen cannot project into the new editor (0.7495ms)
+✔ start: late not-applied status after scope-loss and same-job reopen refreshes without stale projection (0.6565ms)
+✔ start: late applied status after switching jobs cannot update the selected job or cancel its refresh (0.1595ms)
+✔ start: late denied status after switching jobs preserves recovery without leaking an error (0.18ms)
+✔ start: denied recovery after scope loss remains actionable without exposing the job identifier (0.1116ms)
+✔ start: denied recovery while the old job is still open refreshes scope without leaking server detail (0.1447ms)
+✔ save: late applied status after scope-loss and same-job reopen cannot project into the new editor (0.065ms)
+✔ save: late not-applied status after scope-loss and same-job reopen refreshes without stale projection (0.0739ms)
+✔ save: late applied status after switching jobs cannot update the selected job or cancel its refresh (0.0953ms)
+✔ save: late denied status after switching jobs preserves recovery without leaking an error (0.0895ms)
+✔ save: denied recovery after scope loss remains actionable without exposing the job identifier (0.0755ms)
+✔ save: denied recovery while the old job is still open refreshes scope without leaking server detail (0.0676ms)
+ℹ tests 13
+ℹ suites 0
+ℹ pass 13
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 7.0448
+

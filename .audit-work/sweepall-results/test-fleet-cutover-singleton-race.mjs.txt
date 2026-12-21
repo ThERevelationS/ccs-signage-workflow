@@ -1,0 +1,13 @@
+✔ fleetCutoverControl: a concurrent first-call loser retires its duplicate row and returns the canonical state (8.8207ms)
+✔ fleetCutoverControl: an existing row short-circuits without creating or deleting (0.1205ms)
+✔ fleetCutoverControl: a missing row stays missing when creation is not requested (0.0744ms)
+✔ fleetCutoverControl: multiple pre-existing duplicates resolve to the lowest id deterministically (0.0783ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 11.2259
+

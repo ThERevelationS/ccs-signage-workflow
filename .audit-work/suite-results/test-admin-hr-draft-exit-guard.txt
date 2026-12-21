@@ -1,0 +1,51 @@
+✔ Draft comparison preserves semantic equality and detects edits to confidential nested fields (1.1596ms)
+✔ Dirty HR status matches exact employee and session, not an old editor (0.4138ms)
+✔ Cancel with unsaved draft opens a confirmation and retains the editor (0.4411ms)
+✔ Declining the discard confirmation preserves the HR draft and editor (0.0976ms)
+✔ Confirmed discard closes current editor without changing any employee record (0.1872ms)
+✔ Clean HR editor closes without presenting a discard dialog (0.0854ms)
+✔ Switching employees with unsaved HR edits requires confirmation (0.1259ms)
+✔ Switching employees with clean HR data works without prompt (0.0716ms)
+✔ Reopening the same employee does not wipe its unsaved HR draft (0.0863ms)
+✔ Stale discard confirmation cannot dismiss the HR draft: retired-session (0.1365ms)
+✔ Stale discard confirmation cannot dismiss the HR draft: changed-editor (0.0582ms)
+✔ Stale discard confirmation cannot dismiss the HR draft: new-target-version (0.3909ms)
+✔ Stale discard confirmation cannot dismiss the HR draft: loading (0.042ms)
+✔ Stale discard confirmation cannot dismiss the HR draft: update-active (0.03ms)
+✔ Stale discard confirmation cannot dismiss the HR draft: reload-active (0.0271ms)
+✔ Cancel cannot hide the dialog during an authorized in-flight HR mutation (0.0933ms)
+✖ Scoped child draft notifications publish no HR field values (2.5352ms)
+✔ Force-mounted HR tab survives Account tab switching and is reset for a new employee (0.2697ms)
+✔ Account save cannot close an editor with unsaved HR changes (0.391ms)
+✔ Session changes revoke draft ownership and pending destructive confirmation (0.1698ms)
+ℹ tests 20
+ℹ suites 0
+ℹ pass 19
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 10.392
+
+✖ failing tests:
+
+test at scripts\test-admin-hr-draft-exit-guard.mjs:200:1
+✖ Scoped child draft notifications publish no HR field values (2.5352ms)
+  AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value:
+  
+    assert.ok(start>=0&&end>start)
+  
+      at TestContext.<anonymous> (file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-admin-hr-draft-exit-guard.mjs:203:9)
+      at Test.runInAsyncScope (node:internal/test_runner/test:896:14)
+      at Test.run (node:internal/test_runner/test:1446:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:1018:18)
+      at Test.postRun (node:internal/test_runner/test:1588:19)
+      at Test.run (node:internal/test_runner/test:1511:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1018:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }

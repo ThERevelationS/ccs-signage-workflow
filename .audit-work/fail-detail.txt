@@ -1,0 +1,99 @@
+test-admin-account-changed-fields :: ASSERT: The expression evaluated to a falsy value:
+test-admin-account-draft-exit-guard :: ASSERT: Expected values to be strictly deep-equal:
+test-admin-account-password-partial-recovery :: ASSERT: stopUnverifiedAccountPasswordRetry shipping handler located
+test-admin-automation-loading :: ASSERT: The input did not match the regular expression /!isLoading && !automationLoadError && <div
+test-admin-automation-pre-dispatch :: ASSERT: Expected values to be strictly equal:
+test-admin-automation-recovered-list :: ASSERT: The input was expected to not match the regular expression /await loadAutomations\(/. Inpu
+test-admin-automation-uncertain-save :: ASSERT: The input did not match the regular expression /disabled=\{!!automationUncertain \|\| auto
+test-admin-category-keyboard :: ASSERT: Expected values to be strictly equal:
+test-admin-credential-request-session-fencing :: ASSERT: The input did not match the regular expression /passwordResetOwner\.current = null;\s*pass
+test-admin-deletion-impact-bounded-progress :: ASSERT: The input did not match the regular expression /role="status" aria-label="Account impact s
+test-admin-deletion-impact-retry :: ASSERT: The input did not match the regular expression /deletionRequests\.find\(item =>\s*item\.id
+test-admin-deletion-impact-retry-coordination :: ASSERT: Expected values to be strictly equal:
+test-admin-deletion-impact-timeout :: ASSERT: Expected values to be strictly equal:
+test-admin-deletion-request-loading :: ASSERT: The input did not match the regular expression /requestSequence = \+\+deletionRequestLoadS
+test-admin-deletion-resolution-session-fencing :: ASSERT: The input did not match the regular expression /deletionResolutionOwner\.current = null;\s
+test-admin-deletion-resolution-concurrency :: ERROR: Unexpected module ../../shared/entityRateLimitRetry.ts
+test-admin-email-group-loading :: ASSERT: The input did not match the regular expression /disabled=\{!!automationUncertain \|\| auto
+test-admin-hr-draft-exit-guard :: ASSERT: The expression evaluated to a falsy value:
+test-admin-hr-session-fencing :: ASSERT: The expression evaluated to a falsy value:
+test-admin-invitation-session-fencing :: ASSERT: The input did not match the regular expression /const inviteInFlight = useRef\(false\);\s*
+test-admin-navigation-persistence :: ASSERT: The input did not match the regular expression /readAdminNavigation\(browserStorage, navig
+test-admin-panel-boundary :: ASSERT: Expected values to be strictly equal:
+test-admin-settings-conflict-reload :: ASSERT: src/components/admin/TaskAssignmentRules.jsx save catch must await load() so the next save
+test-admin-settings-search :: ASSERT: Expected values to be strictly equal:
+test-admin-tab-navigation :: ASSERT: Expected values to be strictly equal:
+test-admin-navigation-browser :: MODULE-NOT-FOUND: D:\tmp\fleet-browser-check\node_modules\playwright\index.mjs
+test-admin-user-deletion-session-fencing :: ASSERT: The input did not match the regular expression /deletionOwner\.current = null;\s*deletionI
+test-admin-user-directory-loading :: ASSERT: The input did not match the regular expression /return \(\) => \{\s*hrReloadOwner\.current
+test-admin-user-update-session-fencing :: ASSERT: The input did not match the regular expression /userUpdateOwner\.current = null;\s*userUpd
+test-admin-write-authorization :: ASSERT: CustomerSummary.update must carry a user_condition role rule — an absent rule is an open w
+test-face-scan-browser :: MODULE-NOT-FOUND: E:\Temp\timeclock-browser-check\node_modules\playwright\inde
+test-fleet-entity-loader-resilience :: ASSERT: Expected values to be strictly equal:
+test-fleet-mechanic-status-authorization :: ASSERT: missing source boundary: 
+test-fleet-mechanic-repair-estimate-browser :: MODULE-NOT-FOUND: D:\tmp\fleet-browser-check\node_modules\playwright\index.mjs
+test-fleet-mechanic-work-recovery-browser :: MODULE-NOT-FOUND: D:\tmp\fleet-browser-check\node_modules\playwright\index.mjs
+test-fleet-part-lookup-browser :: MODULE-NOT-FOUND: D:\tmp\fleet-browser-check\node_modules\playwright\index.mjs
+test-fleet-repair-approval-policies-browser :: MODULE-NOT-FOUND: D:\tmp\fleet-browser-check\node_modules\playwright\index.mjs
+test-fleet-repair-estimate-browser :: MODULE-NOT-FOUND: D:\tmp\fleet-browser-check\node_modules\playwright\index.mjs
+test-fleet-requests-browser :: MODULE-NOT-FOUND: D:\tmp\fleet-browser-check\node_modules\playwright\index.mjs
+test-fleet-tracking-trip-race-browser :: MODULE-NOT-FOUND: D:\tmp\fleet-browser-check\node_modules\playwright\index.mjs
+test-fleet-work-order-browser :: MODULE-NOT-FOUND: D:\tmp\fleet-browser-check\node_modules\playwright\index.mjs
+test-focus-layout-browser :: MODULE-NOT-FOUND: D:\tmp\sips-browser-check\node_modules\playwright\index.mjs
+test-focus-timer-browser :: MODULE-NOT-FOUND: D:\tmp\sips-browser-check\node_modules\playwright\index.mjs
+test-automation-builder-browser :: TIMEOUT
+test-job-intake-browser :: MODULE-NOT-FOUND: playwright-core
+test-mmm-board-browser :: MODULE-NOT-FOUND: D:\tmp\sips-browser-check\node_modules\playwright\index.mjs
+test-permitting-address-canonical-profile :: ASSERT: The input did not match the regular expression /does not establish that every legally requ
+test-permitting-catalog-office-link :: ASSERT: Expected values to be strictly deep-equal:
+test-permitting-coverage-sdk-adapter :: ERROR: Build failed with 3 errors:
+test-permitting-documents-browser :: MODULE-NOT-FOUND: D:\tmp\permitting-browser-check\node_modules\playwright\inde
+test-permitting-draft-follow-up-browser :: MODULE-NOT-FOUND: D:\tmp\permitting-browser-check\node_modules\playwright\inde
+test-permitting-draft-library-browser :: MODULE-NOT-FOUND: D:\tmp\permitting-browser-check\node_modules\playwright\inde
+test-permitting-electrical-identity-browser :: MODULE-NOT-FOUND: D:\tmp\sips-browser-check\node_modules\playwright\index.mjs
+test-permitting-draft-revision-browser :: MODULE-NOT-FOUND: D:\tmp\permitting-browser-check\node_modules\playwright\inde
+test-permitting-electrical-inquiry-browser :: MODULE-NOT-FOUND: D:\tmp\permitting-inquiry-browser\node_modules\playwright\in
+test-permitting-locality-authority-selection :: ASSERT: The input did not match the regular expression /Only these roles are confirmed authority r
+test-permitting-external-referral-browser :: MODULE-NOT-FOUND: D:\tmp\permitting-browser-check\node_modules\playwright\inde
+test-permitting-metrics-lifecycle :: ERROR: Build failed with 3 errors:
+test-permitting-map-browser :: MODULE-NOT-FOUND: D:\tmp\permitting-browser-check\node_modules\playwright\inde
+test-permitting-official-inventory :: ASSERT: Expected values to be strictly equal:
+test-permitting-office-identity-preview-browser :: MODULE-NOT-FOUND: D:\tmp\permitting-browser-check\node_modules\playwright\inde
+test-permitting-pdf-keyboard :: ASSERT: live PDF resolution is missing
+test-permitting-office-response-browser :: MODULE-NOT-FOUND: D:\tmp\permitting-inquiry-browser\node_modules\playwright\in
+test-permitting-office-response-handoff-browser :: MODULE-NOT-FOUND: D:\tmp\permitting-inquiry-browser\node_modules\playwright\in
+test-permitting-queue-browse :: 
+test-permitting-recorded-coverage :: ERROR: Build failed with 3 errors:
+test-permitting-picker-overview-browser :: MODULE-NOT-FOUND: D:\tmp\permitting-browser-check\node_modules\playwright\inde
+test-permitting-retained-electrical-page-ui :: 
+test-permitting-requirements-browser :: MODULE-NOT-FOUND: D:\tmp\permitting-browser-check\node_modules\playwright\inde
+test-permitting-selector-electrical-office-handoff :: 
+test-permitting-scan-activity-browser :: MODULE-NOT-FOUND: D:\tmp\permitting-browser-check\node_modules\playwright\inde
+test-permitting-selector-saved-source-review :: 
+test-permitting-selector-scan-browser :: MODULE-NOT-FOUND: D:\tmp\permitting-browser-check\node_modules\playwright\inde
+test-permitting-selector-source-review-ui :: 
+test-permitting-source-navigation-browser :: MODULE-NOT-FOUND: D:\tmp\permitting-browser-check\node_modules\playwright\inde
+test-permitting-source-pdf-browser :: MODULE-NOT-FOUND: D:\tmp\permitting-browser-check\node_modules\playwright\inde
+test-permitting-source-review-browser :: MODULE-NOT-FOUND: D:\tmp\permitting-browser-check\node_modules\playwright\inde
+test-permitting-workflow-draft-browser :: MODULE-NOT-FOUND: D:\tmp\permitting-browser-check\node_modules\playwright\inde
+test-permitting-workflow-planning-review-browser :: MODULE-NOT-FOUND: D:\tmp\permitting-browser-check\node_modules\playwright\inde
+test-permitting-workflow-review-packet-browser :: MODULE-NOT-FOUND: D:\tmp\permitting-browser-check\node_modules\playwright\inde
+test-permitting-workflow-source-evidence-browser :: MODULE-NOT-FOUND: D:\tmp\permitting-browser-check\node_modules\playwright\inde
+test-portal-invoice-permit-lines :: ASSERT: function end found
+test-permitting-workspace-browser :: MODULE-NOT-FOUND: D:\tmp\permitting-browser-check\node_modules\playwright\inde
+test-recheck :: 
+test-sips-checklist-reload-focus-browser :: MODULE-NOT-FOUND: D:\tmp\sips-browser-check\node_modules\playwright\index.mjs
+test-sips-clear-revisit-browser :: MODULE-NOT-FOUND: D:\tmp\sips-browser-check\node_modules\playwright\index.mjs
+test-sips-template-selection-browser :: MODULE-NOT-FOUND: D:\tmp\sips-browser-check\node_modules\playwright\index.mjs
+test-sips-template-unsaved-navigation-browser :: MODULE-NOT-FOUND: D:\tmp\sips-browser-check\node_modules\playwright\index.mjs
+test-sop-module :: ERROR: Unexpected dependency: ../../shared/invokeMemo.ts
+test-timeclock-admin-browser :: MODULE-NOT-FOUND: E:\Temp\timeclock-browser-check\node_modules\playwright\inde
+test-timeclock-pay-period-browser :: MODULE-NOT-FOUND: E:\Temp\timeclock-browser-check\node_modules\playwright\inde
+test-timeclock-subtabs-browser :: MODULE-NOT-FOUND: E:\Temp\timeclock-browser-check\node_modules\playwright\inde
+test-timeclock-quickclock-browser :: MODULE-NOT-FOUND: E:\Temp\timeclock-browser-check\node_modules\playwright\inde
+test-timeclock-timeoff-decision :: ERROR: require is not defined
+test-training-module :: ERROR: Unexpected dependency: ../../shared/invokeMemo.ts
+test-timeclock-timeoff-browser :: MODULE-NOT-FOUND: E:\Temp\timeclock-browser-check\node_modules\playwright\inde
+test-suite-conventions :: 
+test-stable-hook-defaults :: 
+test-write-swallow-audit :: 

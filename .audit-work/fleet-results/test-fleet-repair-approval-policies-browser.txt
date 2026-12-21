@@ -1,0 +1,11 @@
+PASS Desktop: editor traps focus, Escape closes, and opener regains focus
+PASS Desktop: lost create acknowledgment reconciles by stable creation identity
+PASS Desktop: uncommitted update unlocks only after a read-only status check
+PASS Desktop: committed update with lost acknowledgment is never replayed
+PASS Mobile: lost toggle acknowledgment blocks all writes until reconciled
+PASS Desktop: lost delete acknowledgment reconciles absence without a second delete
+PASS Desktop: stale delete confirmation cannot remove a concurrently changed threshold
+PASS Desktop: confirmed update plus list-refresh failure exposes retry, not resave
+REPAIR_APPROVAL_POLICY_BROWSER_PASS=8
+
+[baseline-browser-mapping] The data in this module is over two months old.  To ensure accurate Baseline data, please update: `npm i baseline-browser-mapping@latest -D`

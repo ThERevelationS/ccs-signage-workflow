@@ -1,0 +1,21 @@
+ok snapshot: full design roundtrip, excludes identity/receipt/pricing
+ok snapshot JSON roundtrip preserves structure
+ok patch: fresh IDs, remapped refs, external refs dangling, immutability
+ok patch: partial fields retain target arrays (no fabricated empties)
+ok future version / non-record rejected without mutation
+ok null assembly version is accepted as legacy for snapshots and patches
+ok allowlist is shared and exact
+ok dialog: save builds full snapshot data + single flight
+ok dialog: lost-reply retry same key+data; name change => new key
+ok dialog: load failure visible + retry; failed delete keeps row
+ok dialog: O-094 assembly presets listed; apply rides onApply with the exact preset template data
+ok dialog: save is blocked with the page-supplied reason while pricing is unavailable
+ok dialog: apply rejection stays open; apply success closes
+ok dialog: genuinely deferred old load cannot overwrite reopened project context
+ok dialog: two pending retries resolve backwards; only latest rows survive
+ok dialog: delayed save after project-context switch does not close; stale handler zero calls
+ok dialog: stale same-context draft handlers do not save an older name or project
+ok dialog: source edit during save keeps newer draft open and retryable
+ok dialog: stale apply/delete callbacks after close or unmount have no effects
+ok service delete: 404 absent ok, 500 propagates, wrong-id throws, normal CAS delete
+PASS template passed=20 failed=0

@@ -1,0 +1,8 @@
+PASS permanent-delete safety preserves every known Smartsheet identity/create-history form
+PASS deleted linked Orders reserve only row IDs without an active owner; historical deleted duplicates defer to the active permanent link
+PASS ordinary Order date pull/edit logic never reopens a locally cancelled Order
+PASS Order pull preserves deleted-row tombstones before create logic and has no Smartsheet DELETE transport
+PASS single permanent delete and Order System Reset both protect Smartsheet relationship tombstones
+PASS soft-deleting an Order immediately removes it from the in-memory Retry Sync queue without erasing durable link evidence
+PASS Order Trash explains and enforces permanent-ID preservation for linked Orders
+

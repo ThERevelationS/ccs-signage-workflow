@@ -1,0 +1,12 @@
+PASS new Order Requestor appended once by email; historical first-name translation labels and contacts preserved
+PASS shared Order contact is one cell with raw email and display name
+PASS inbound Order contact separates email from display name
+PASS Order raw text fallback, ISO date priority and no email-as-name; Sales translation unchanged
+PASS mixed Order date columns preserve text options and translate zero-prefixed three-digit years
+PASS mixed Smartsheet Date Received cells preserve In Stock/custom text separately from ISO dates
+PASS name-only contact never overwrites Base44 email with a name
+PASS invalid stored email leaves existing Smartsheet contact untouched
+PASS distinct column mappings retain their previous behavior
+PASS push payload and conflict guard use Order contact semantics
+PASS unrelated Sales field mapping remains unchanged
+

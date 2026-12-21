@@ -1,0 +1,1 @@
+PASS custom-items-pricing-wire (197 asserts)

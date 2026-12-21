@@ -1,0 +1,2 @@
+PASS maintenance-pricing-wire (224 asserts)
+

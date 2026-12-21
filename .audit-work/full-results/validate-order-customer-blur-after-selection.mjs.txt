@@ -1,0 +1,4 @@
+PASS delayed blur cannot corrupt a verified customer/work-order association
+PASS post-save stale blur blocked; deliberate typing and unrelated rows retain normal handling
+PASS source writes verified pair first, ignores old blur, preserves newer edits and cleans up deleted rows
+

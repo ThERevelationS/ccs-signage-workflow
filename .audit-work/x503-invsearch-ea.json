@@ -1,0 +1,45 @@
+{
+ "full": {
+  "success": true,
+  "action": "search_inventory",
+  "evidence": [
+   {
+    "source_type": "inventory_record",
+    "inventory_entity": "SignHardwareInventory",
+    "inventory_part_id": "6a95a497288857efe38cb0a7",
+    "item_description": "U Bracket (Center or Corner)",
+    "spec_text": "Aluminum Satin Anodized   1 per box",
+    "vendor_name": "Vended",
+    "url": "/MasterInventory?src=sign_hardware&q=U+Bracket+%28Center+or+Corner%29",
+    "quoted_text": "U Bracket (Center or Corner): $1.44 per ea",
+    "unit_cost_cents": 144,
+    "unit_label": "ea",
+    "currency": "USD",
+    "checked_at": "2026-12-21T21:47:15.662Z",
+    "source_updated_at": "2026-08-31T15:58:15.920000",
+    "verification_status": "verified",
+    "match_score": 1,
+    "requires_match_confirmation": true
+   },
+   {
+    "source_type": "inventory_record",
+    "inventory_entity": "SignHardwareInventory",
+    "inventory_part_id": "6b170afc8dc9a08581234994",
+    "item_description": "ZZ X7-07 Hardware Bracket",
+    "spec_text": "1 per box",
+    "vendor_name": "",
+    "url": "/MasterInventory?src=sign_hardware&q=ZZ+X7-07+Hardware+Bracket",
+    "quoted_text": "ZZ X7-07 Hardware Bracket: $1.25 per ea",
+    "unit_cost_cents": 125,
+    "unit_label": "ea",
+    "currency": "USD",
+    "checked_at": "2026-12-21T21:47:15.662Z",
+    "source_updated_at": "2026-12-07T19:37:32.219000",
+    "verification_status": "verified",
+    "match_score": 1,
+    "requires_match_confirmation": true
+   }
+  ],
+  "incomplete_sources": []
+ }
+}

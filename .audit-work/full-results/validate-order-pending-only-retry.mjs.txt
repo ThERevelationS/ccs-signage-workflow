@@ -1,0 +1,6 @@
+PASS mocked Retry Sync includes only durable pending Orders and omits the already-linked created Order
+PASS completed-only Retry Sync yields zero outbound row IDs
+PASS create reservation remains pending: unknown POST outcome is not auto-retried; known permanent ID is recoverable without POST
+PASS inconsistent create markers, missing IDs, and read failures fail closed rather than replaying writes
+PASS UI and backend preserve permanent-ID pending-only retry and protected Smartsheet create path
+

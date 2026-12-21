@@ -1,0 +1,3 @@
+PASS actual manual Smartsheet pull rejects focused customer drafts and active job verification before any remote request
+PASS desktop/mobile toolbar holds Sync during focused drafts; blur returns to the correct queued or pull-only mode
+

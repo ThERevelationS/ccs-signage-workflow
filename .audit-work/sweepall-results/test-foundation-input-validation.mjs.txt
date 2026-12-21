@@ -1,0 +1,20 @@
+ok IV1 a well-formed spread item is clean
+ok IV2 unknown types and malformed dimensions are held, never silently priced
+ok IV3 field applicability is per-type — pillar fields never gate a spread
+ok IV4 quantity must be a positive whole number
+ok IV5 a recorded bogus excavation method is held — absent is fine
+ok IV6 negative or malformed overrides are held — never free material
+ok IV7 explicit zero overrides are legitimate — absent skips the check
+ok IV8 unsupported reinforcement versions are held rather than silently recalculated
+ok IV9 legacy rebar fields validate only when rebar is enabled
+ok IV10 pillar hoop diameter cannot exceed the foundation diameter
+ok IV11 v2 items report their own design errors, not legacy field checks
+ok IV12 a stored zero cabinet quantity is held — never silently repriced to one
+ok IV13 fractional positive quantities bill at face value — never silently repriced
+ok IV14 a missing unit cost is never a free cabinet — explicit zero is
+ok IV15 an invalid project default excavation method propagates to inheriting items only
+ok IV16 a malformed landscape record is unavailable — never a silent $0
+ok IV17 non-array items throw — never silently enumerate garbage
+ok IV18 issues carry stable structured identity for downstream surfacing
+foundation-input-validation passed=18 failed=0
+

@@ -1,0 +1,3 @@
+PASS pull write-evidence release ignores review items but stays locked on any write failure
+PASS entry.ts releases the Order pull evidence gate on verified writes only
+

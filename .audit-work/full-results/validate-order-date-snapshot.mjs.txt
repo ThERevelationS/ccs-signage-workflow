@@ -1,0 +1,4 @@
+PASS Order pull snapshots keep real DATE values instead of recording every date as blank
+PASS a date differing from a legacy-blank baseline is held for review, not silently overwritten
+PASS stale Order snapshots heal via capped metadata-only writes outside batch evidence
+

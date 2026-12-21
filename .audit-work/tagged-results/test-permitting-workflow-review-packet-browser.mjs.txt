@@ -1,0 +1,38 @@
+
+Error: [31m  Failed to scan for dependencies from entries:
+  E:/Temp/permitting-review-packet-xgfWdD/index.html
+
+  [39m[31mX [41;31m[[41;97mERROR[41;31m][0m [1mNo matching export in "E:/Temp/permitting-review-packet-xgfWdD/api.js" for import "isRetryableFunction"[0m
+
+    src/components/fleet/fleetInvoke.js:1:17:
+[37m      1 │ import { base44, [32misRetryableFunction[37m } from "@/api/base44Client";
+        ╵                  [32m~~~~~~~~~~~~~~~~~~~[0m
+
+
+    at failureErrorWithLog (D:\DevinProjects\ccs-deploy-tip\node_modules\esbuild\lib\main.js:1467:15)
+    at D:\DevinProjects\ccs-deploy-tip\node_modules\esbuild\lib\main.js:926:25
+    at runOnEndCallbacks (D:\DevinProjects\ccs-deploy-tip\node_modules\esbuild\lib\main.js:1307:45)
+    at buildResponseToResult (D:\DevinProjects\ccs-deploy-tip\node_modules\esbuild\lib\main.js:924:7)
+    at D:\DevinProjects\ccs-deploy-tip\node_modules\esbuild\lib\main.js:936:9
+    at new Promise (<anonymous>)
+    at requestCallbacks.on-end (D:\DevinProjects\ccs-deploy-tip\node_modules\esbuild\lib\main.js:935:54)
+    at handleRequest (D:\DevinProjects\ccs-deploy-tip\node_modules\esbuild\lib\main.js:628:17)
+    at handleIncomingPacket (D:\DevinProjects\ccs-deploy-tip\node_modules\esbuild\lib\main.js:653:7)
+    at Socket.readFromStdout (D:\DevinProjects\ccs-deploy-tip\node_modules\esbuild\lib\main.js:581:7)
+[baseline-browser-mapping] The data in this module is over two months old.  To ensure accurate Baseline data, please update: `npm i baseline-browser-mapping@latest -D`
+node:internal/modules/run_main:111
+    triggerUncaughtException(
+    ^
+
+locator.waitFor: Timeout 30000ms exceeded.
+Call log:
+[2m  - waiting for getByRole('heading', { name: 'Opened packet fixture', exact: true }) to be visible[22m
+
+    at D:\DevinProjects\ccs-deploy-tip\scripts\test-permitting-workflow-review-packet-browser.mjs:41:76 {
+  log: [
+    "  - waiting for getByRole('heading', { name: 'Opened packet fixture', exact: true }) to be visible"
+  ],
+  name: 'TimeoutError'
+}
+
+Node.js v26.15.1

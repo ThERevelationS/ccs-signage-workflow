@@ -1,0 +1,12 @@
+PASS ambiguous existing matches across jobs do not update, create, or queue either Order
+PASS a unique match inside the selected job updates atomically and preserves permanent identities
+PASS unique unchanged import preserves its marker and leaves Order Trash untouched
+PASS all repeated workbook identities are held before their first write while unrelated unique rows import
+PASS blank and explicit Other item types cannot bypass repeated-source protection
+PASS case and surrounding whitespace cannot hide multiple existing matches
+PASS delimiter text in customer names and descriptions cannot collide into one import target
+PASS an unambiguous new Order still creates with its durable pending marker
+PASS a unique concurrent create match retains the guarded update and durable queue behavior
+PASS multiple matches discovered during create preflight do not create or overwrite a record
+PASS Order import permission remains enforced before entity reads or writes
+

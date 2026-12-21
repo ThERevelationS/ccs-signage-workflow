@@ -1,0 +1,29 @@
+✔ Two consecutive HR saves use each verified prior version and retain the same editor (1.4014ms)
+✔ Equivalent nested HR objects with reordered keys verify successfully (0.1408ms)
+✔ Invalid HR receipt (wrong identity) blocks another write until directory reload (0.3535ms)
+✔ Invalid HR receipt (missing version) blocks another write until directory reload (0.0857ms)
+✔ Invalid HR receipt (mismatched HR data) blocks another write until directory reload (0.1381ms)
+✔ Invalid HR receipt (array order changed) blocks another write until directory reload (0.1188ms)
+✔ Pre-existing newer directory row is not overwritten by the old HR response (0.1517ms)
+✔ Admin HR record refresh preserves the draft while other shared form consumers still sync (0.4735ms)
+✔ Admin session transition revokes HR writes and prevents account saves while HR write runs (0.3873ms)
+✔ Form owns requests with employee+session identity and discards old timers (0.2384ms)
+✔ Admin double submit starts one authorized HR write (0.16ms)
+✔ Admin old HR success cannot release new lock or authorize new-session form update (0.1207ms)
+✔ Admin old HR failure cannot release new lock or authorize new-session form update (0.0619ms)
+✔ Admin refuses unverified employee, session, and overlapping writes (0.2221ms)
+✔ Current Admin HR error releases owner and permits retry (0.09ms)
+✔ Shared HR form old success cannot change new employee progress, toast, or refresh (0.3349ms)
+✔ Shared HR form old failure cannot change new employee progress, toast, or refresh (0.0424ms)
+✔ Current HR form save succeeds and refreshes exactly once (0.1098ms)
+✔ Current HR form error reports safely, releases lock and does not refresh (0.0651ms)
+✔ Admin returning false suppresses success and refresh without leaving form blocked (0.0463ms)
+ℹ tests 20
+ℹ suites 0
+ℹ pass 20
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 8.2222
+

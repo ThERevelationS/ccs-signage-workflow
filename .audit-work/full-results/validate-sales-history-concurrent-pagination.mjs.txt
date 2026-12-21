@@ -1,0 +1,2 @@
+Sales Phase 6G concurrent history-version fencing: 28/28 PASS.
+

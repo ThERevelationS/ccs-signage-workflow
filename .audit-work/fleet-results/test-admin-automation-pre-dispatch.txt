@@ -1,0 +1,17 @@
+✔ Pre-dispatch validation failures are marked before any server request (0.9495ms)
+✔ Post-dispatch failures never carry the pre-dispatch marker (1.6394ms)
+✔ AdminSettings dispatches writes with the current stored capability, not the mount-time snapshot (0.1842ms)
+✔ Pre-dispatch save failures surface the real error and never fence the draft (0.0837ms)
+✔ Pre-dispatch operation failures release the write lock without an uncertain review (0.2479ms)
+✔ An expired capability re-locks Admin Settings before any lock acquisition or dispatch (0.3758ms)
+✔ A mounted expiry timer re-locks the panel when the stored capability expires (0.4209ms)
+✔ The unlocked panel surfaces the stored capability expiry as a static label (0.2538ms)
+ℹ tests 8
+ℹ suites 0
+ℹ pass 8
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 6.9461
+

@@ -1,0 +1,3 @@
+Calling POST /api/apps/68dfcc5e57bbbc35387da97c/deploy
+Called POST /api/apps/68dfcc5e57bbbc35387da97c/deploy
+{"app_id":"68dfcc5e57bbbc35387da97c","checkpoint_id":"6b26fd9b989865faffeb91c6","git_commit_hash":"2315872de05f1e7dd29dca582bae6c7e84086cdd","deployed_at":"2026-12-19T21:58:12.978126Z","app_url":"https://clay-flow-signage-suite-387da97c.base44.app","share_url":"https://ccshub.app","checkout_update":null}

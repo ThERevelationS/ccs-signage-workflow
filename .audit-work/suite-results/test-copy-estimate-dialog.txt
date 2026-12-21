@@ -1,0 +1,1 @@
+PASS copy estimate dialog: search, sections, partial failure, BOM target and preset

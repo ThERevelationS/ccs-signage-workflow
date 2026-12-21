@@ -1,0 +1,8 @@
+PASS 3/4 stage progress becomes granular fractional Order progress instead of staying at 75%
+PASS manual Order pull progress increases across matching, applying, Base44 verification and snapshot confirmation
+PASS Order-only pull progress distinguishes downloaded rows from confirmed Order updates
+PASS a still-running sync never claims 100% before coordinator completion
+PASS Order Form applies the five-minute heartbeat timeout only to Order progress, not long-running Sales stages
+PASS combined Order sync pushes only durable local edits, emits row-level heartbeat data, and stops safely before platform timeout
+PASS Order Form polls every second, emits fail-closed backend stages and preserves existing push detail
+

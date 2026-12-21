@@ -1,0 +1,11 @@
+PASS complete 1,675-row Order Request download across nine pages
+PASS verified empty sheet
+PASS missing row-count metadata blocks import
+PASS sheet version bump during pagination is tolerated when the row set is unchanged
+PASS sheet row-count change during pagination blocks import
+PASS repeated row ID after sorting or movement blocks import
+PASS prematurely empty page blocks import
+PASS pagination hard cap cannot silently truncate rows
+PASS short final page with missing rows blocks import
+PASS malformed row page blocks import
+

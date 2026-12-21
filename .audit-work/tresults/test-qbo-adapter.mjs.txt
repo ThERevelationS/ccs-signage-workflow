@@ -1,0 +1,2 @@
+PASS qbo-adapter (314 assertions)
+

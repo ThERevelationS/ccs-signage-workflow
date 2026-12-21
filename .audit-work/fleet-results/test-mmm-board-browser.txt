@@ -1,0 +1,14 @@
+PASS Desktop: board mounts with WIP + MMM-assigned rows and meeting columns
+PASS Mobile: board mounts inside the viewport without document overflow
+PASS Desktop: marking a job discussed parks it in the bottom section
+PASS Desktop: returning a parked job restores it to To Discuss
+PASS Desktop: snooze to Next Monday parks the row with a returns chip
+PASS Desktop: add an inline meeting task, then completing it removes it
+PASS Desktop: recording a meeting update appends an author-stamped note
+PASS Desktop: search filters the board and Clear restores it
+PASS Two browsers: discussed on one device + task add on another both persist
+PASS Desktop: job-task chip opens details and its refresh reloads the board
+PASS Desktop: row-number focus applies the orange zoom styling
+11/11 MMM board browser scenarios passed
+
+[baseline-browser-mapping] The data in this module is over two months old.  To ensure accurate Baseline data, please update: `npm i baseline-browser-mapping@latest -D`

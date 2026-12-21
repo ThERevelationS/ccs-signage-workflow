@@ -1,0 +1,28 @@
+  IncomeAccount.jsonc: 7 added field(s) OK
+  COGSAccount.jsonc: 7 added field(s) OK
+  BuilderPart.jsonc: 16 added field(s) OK
+  PartTemplate.jsonc: 16 added field(s) OK
+  PricingTemplate.jsonc: 7 added field(s) OK
+  CatalogPartGroup.jsonc: 6 added field(s) OK
+  PricingModifier.jsonc: 13 added field(s) OK
+  ModifierOption.jsonc: 7 added field(s) OK
+  GlobalPricingTier.jsonc: 4 added field(s) OK
+  Machine.jsonc: 13 added field(s) OK
+  TaxAgency.jsonc: 6 added field(s) OK
+  TaxGroup.jsonc: 1 added field(s) OK
+  Customer.jsonc: 11 added field(s) OK
+  CustomerContact.jsonc: 3 added field(s) OK
+  CrmEventType.jsonc: 5 added field(s) OK
+  OpportunityActivity.jsonc: 2 added field(s) OK
+  Vendor.jsonc: 12 added field(s) OK
+  PurchaseOrder.jsonc: 1 added field(s) OK
+  Payment.jsonc: 3 added field(s) OK
+  Invoice.jsonc: 5 added field(s) OK
+  WorkOrder.jsonc: 7 added field(s) OK
+  AllInOneEstimate.jsonc: 7 added field(s) OK
+  FeatureReport.jsonc: 8 added field(s) OK
+  SavedQueueView.jsonc: 13 added field(s) OK
+  GlobalSettings.jsonc: 5 added field(s) OK
+  259 entities parsed, 259 required[] arrays scanned, 185 added fields asserted
+PASS schema-additions
+

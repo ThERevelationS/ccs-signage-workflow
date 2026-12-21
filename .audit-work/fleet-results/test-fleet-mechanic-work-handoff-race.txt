@@ -1,0 +1,11 @@
+✔ start: late success after scope loss and opening another job preserves A receipt lock (1.216ms)
+✔ save: late success after scope loss and opening another job preserves A receipt lock (0.2344ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 4.3434
+

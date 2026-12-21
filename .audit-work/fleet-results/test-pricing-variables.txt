@@ -1,0 +1,2 @@
+PASS pricing variables (146 asserts: builtins/normalize/dedupe/reserved/env precedence/case-normalization/engine/entity)
+

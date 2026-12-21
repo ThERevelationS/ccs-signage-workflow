@@ -1,0 +1,5 @@
+PASS new Date Needed supersedes an older queued date and text option while preserving unrelated edits
+PASS edits made during an immediate save survive unless identical to the verified saved value
+PASS unrelated immediate Order saves retain their prior pending-field behavior
+PASS Date Needed selection/clear use one concurrency-checked pair write, preserve history and block overlapping autosave
+

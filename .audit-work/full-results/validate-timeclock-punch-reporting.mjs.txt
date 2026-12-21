@@ -1,0 +1,5 @@
+PASS punch report distinguishes scheduled detection and routes pending missed-punch cases directly to correction review
+PASS empty punch report renders a clear no-record state
+PASS Needs Attention and Punch Reports converge on correction review or final shift approval as appropriate
+PASS 3/3 Time Clock punch exception reporting scenarios
+

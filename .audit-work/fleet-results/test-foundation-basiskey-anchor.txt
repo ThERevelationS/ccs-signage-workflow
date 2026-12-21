@@ -1,0 +1,12 @@
+ok BK1 key order never changes the encoding — staleness is value equality
+ok BK2 any value difference — however small — changes the encoding
+ok BK3 arrays are order-sensitive; nested structures encode exactly
+ok BK4 unencodable inputs throw — never a collision-prone fallback
+ok LA1 an unconfirmed anchor never computes geometry — no invented tie
+ok LA2 confirmed anchors transform exactly at rotation zero
+ok LA3 cardinal rotations transform exactly and round-trip
+ok LA4 malformed inputs null honestly — never NaN geometry downstream
+ok LA5 rotation snaps to the nearest cardinal — anything else unconfirms nothing
+ok LA6 confirmation metadata survives sanitization verbatim
+foundation-basiskey-anchor passed=10 failed=0
+

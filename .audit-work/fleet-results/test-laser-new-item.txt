@@ -1,0 +1,2 @@
+PASS Laser addItem default and shared derivation (13 assertions)
+

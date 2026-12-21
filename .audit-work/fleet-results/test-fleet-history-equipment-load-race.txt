@@ -1,0 +1,18 @@
+✔ FleetHistory: slower earlier load cannot replace newer report or log rows (21.0343ms)
+✔ FleetHistory: earlier load cannot clear loading while a newer refresh is pending (30.6432ms)
+✔ FleetHistory: earlier load failure cannot surface an error over a newer pending refresh (30.7819ms)
+✔ FleetHistory: a full reload drops a pending load-more append (32.0092ms)
+✔ FleetHistory: overlapping load-more calls cannot append the same page twice (14.0671ms)
+✔ FleetHistory: a superseded load-more failure cannot surface an error (15.8638ms)
+✔ FleetEquipment: slower earlier load cannot replace newer equipment, work-order, or tracking rows (0.6027ms)
+✔ FleetEquipment: earlier load cannot clear loading while a newer refresh is pending (0.1368ms)
+✔ FleetEquipment: earlier load failure cannot surface an error over a newer pending refresh (0.2439ms)
+ℹ tests 9
+ℹ suites 0
+ℹ pass 9
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 150.2099
+

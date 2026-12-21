@@ -1,0 +1,22 @@
+✔ legacy catalog office gains stable canonical identity and explicit contact metadata (0.9897ms)
+✔ contact edits mirror into canonical metadata without coupling workflow templates (0.1815ms)
+✔ locality copy reads canonical metadata but owns independent workflow ids (0.1899ms)
+✔ existing explicit canonical identity survives catalog normalization (0.0527ms)
+✔ staff verification records independent office source provenance (0.2284ms)
+✔ revoking office verification preserves provenance notes but clears reviewer claim (0.1132ms)
+✔ editing any verified identity/contact field invalidates office verification but preserves sources (0.3011ms)
+✔ workflow changes, formatting-only contact edits, and verification notes do not revoke office identity verification (0.1499ms)
+✔ changing a verified official source requires re-verification but preserves the new provenance (0.1077ms)
+✔ formatting-only source edits and note edits keep a verified source claim (0.1571ms)
+✔ changing source while explicitly re-verifying records the new review (0.1013ms)
+✔ official source links allow only absolute credential-free HTTPS URLs (0.1642ms)
+✔ editing an unverified legacy office does not fabricate verification (0.0615ms)
+ℹ tests 13
+ℹ suites 0
+ℹ pass 13
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 7.1265
+

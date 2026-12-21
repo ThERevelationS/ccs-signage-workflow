@@ -1,0 +1,2 @@
+Retained page manual UI acceptance passed: explicit one-at-a-time click, duplicate guard, session remount, read error, and no automatic authority.
+

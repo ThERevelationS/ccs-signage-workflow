@@ -1,0 +1,2 @@
+[schema] products[].notes declared in WorkOrder.jsonc
+PASS notes-override

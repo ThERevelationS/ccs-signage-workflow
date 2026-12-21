@@ -1,0 +1,10 @@
+PASS concurrent bars, literal findings and independent completion 320
+PASS concurrent bars, literal findings and independent completion 390
+PASS concurrent bars, literal findings and independent completion 1280
+PASS known rejection remains failed 390
+PASS lost response continues polling to completion 390
+PASS reload restores status without replaying the action 390
+PASS source and office buttons send saved identities concurrently 390
+7 Chromium checks passed
+
+[baseline-browser-mapping] The data in this module is over two months old.  To ensure accurate Baseline data, please update: `npm i baseline-browser-mapping@latest -D`

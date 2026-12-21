@@ -1,0 +1,24 @@
+✔ registry declares job_brief as module-agnostic with file urls, no web (0.8105ms)
+✔ registry declares job_plan with neither files nor web (0.1723ms)
+✔ both actions are in the action-name type union (0.0889ms)
+✔ job_plan response schema satisfies structured-output required-field rules (0.1574ms)
+✔ job_brief requires text or photos — empty input is invalid (0.0982ms)
+✔ job_brief caps questions at 8 (0.1576ms)
+✔ job_plan requires the brief object (0.0839ms)
+✔ answers are bounded: 20 entries, 2000 chars each, empties dropped (0.1577ms)
+✔ phantom module keys are rejected loudly, never aliased in (0.2003ms)
+✔ every surviving draft is parsed from bounded JSON and passes through the D3 price stripper (0.1863ms)
+✔ stripPriceFields removes price-shaped keys recursively (0.6951ms)
+✔ stripPriceFields keeps measurement fields ending in feet — fee(?!t) boundary (0.1274ms)
+✔ stripPriceFields leaves scalars and arrays of scalars alone (0.0646ms)
+✔ the plan prompt pins the canonical module keys, uses draft_json, and bans prices (0.0585ms)
+✔ the brief prompt bans invention and prices (0.0969ms)
+ℹ tests 15
+ℹ suites 0
+ℹ pass 15
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 8.8371
+

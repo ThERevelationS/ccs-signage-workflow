@@ -1,0 +1,30 @@
+{
+ "scripts/validate-timeclock-session-load-fencing.mjs": {
+  "status": "fail",
+  "passes": 0,
+  "fails": 0,
+  "err": "Error: Cannot find module '@/lib/loadAllEntityRows'\r"
+ },
+ "scripts/validate-timeclock-session-security.mjs": {
+  "status": "fail",
+  "passes": 2,
+  "fails": 0,
+  "err": "AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value:\r"
+ },
+ "scripts/validate-timeclock-tracker.mjs": {
+  "status": "fail",
+  "passes": 19,
+  "fails": 0,
+  "err": "AssertionError [ERR_ASSERTION]: The input did not match the regular expression /display_style: \\['ring', 'bar', 'minimal', 'flip', 'roll', 'donut', 'a"
+ },
+ "scripts/validate-timeclock-unresolved-routing.mjs": {
+  "status": "pass",
+  "passes": 5
+ },
+ "scripts/validate-timeclock-work-pause-overlay-ui.mjs": {
+  "status": "fail",
+  "passes": 0,
+  "fails": 0,
+  "err": "Error: Cannot find module '@/components/fleet/fleetInvoke'\r"
+ }
+}

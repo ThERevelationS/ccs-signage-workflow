@@ -1,0 +1,27 @@
+[
+  {
+    "suite": "test-permitting-source-review-browser.mjs",
+    "ms": 32867,
+    "ok": false,
+    "err": "Command failed: node scripts/test-permitting-source-review-browser.mjs\n[baseline-browser-mapping] The data in this modul",
+    "tail": "\r | Node.js v26.15.1",
+    "failLine": "",
+    "at": "Timeout 30000ms exceeded"
+  },
+  {
+    "suite": "test-permitting-office-identity-preview-browser.mjs",
+    "ms": 70317,
+    "ok": false,
+    "err": "Command failed: node scripts/test-permitting-office-identity-preview-browser.mjs\n[baseline-browser-mapping] The data in ",
+    "tail": "      at async loadAndTransform (file:///D:/DevinProjects/ccs-deploy-tip/node_modules/vite/dist/node/chunks/dep-CkSfqg8D.js:36053:27) |       at async viteTransformMiddleware (file",
+    "failLine": "",
+    "at": "Timeout 5000ms exceeded"
+  },
+  {
+    "suite": "test-permitting-external-referral-browser.mjs",
+    "ms": 9819,
+    "ok": true,
+    "tail": "8 Chromium checks passed | [baseline-browser-mapping] The data in this module is over two months old.  To ensure accurate Baseline data, please update: `npm i baseline-browser-mapp",
+    "failLine": ""
+  }
+]

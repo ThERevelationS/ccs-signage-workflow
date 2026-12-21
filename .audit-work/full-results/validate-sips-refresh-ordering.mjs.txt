@@ -1,0 +1,47 @@
+PASS first successful load shows initial spinner, then preserves mounted board on full reload
+PASS failed Work Order Details full reload preserves mounted board and draft container
+PASS board refresh does not replace checklist identity or bypass unsaved-edit protection
+PASS newer board refresh wins even if older request finishes last
+PASS rapid manual Refresh/Retry taps issue one fetch and unlock on completion
+PASS failed manual refresh releases synchronous lock and retains error until retry
+PASS 60-second refresh skips pending save and in-flight board fetch
+PASS mandatory recovery refresh can supersede a pending routine refresh
+PASS refresh finishing during pending quick edit cannot undo optimistic queue
+PASS refresh begun before save cannot replace persisted result after save finishes
+PASS fresh refresh after local save still accepts newer server changes
+PASS stale refresh failure does not replace newer successful board state
+PASS failed Retry preserves board and checklist warnings until a current refresh succeeds
+PASS checklist rules warning survives a failed retry, then resolves on successful rules load
+PASS Reload latest retains a quick-edit conflict until successful current data arrives
+PASS superseded Reload latest cannot dismiss a conflict after unrelated refresh wins
+PASS identical refresh data keeps memo input identities; only changed data resets them
+PASS conflicted quick edit releases save lock and refreshes latest state
+PASS background refresh cannot resurrect completed WIP after reopen
+PASS background refresh cannot restore Revisit after confirmed clear
+PASS out-of-order quick-edit save responses preserve both local fields
+PASS late WIP reopen response does not undo concurrent saved note
+PASS late confirmed clear response does not undo concurrent saved note
+PASS conflict refresh is deferred until another field finishes saving
+PASS non-Revisit quick edit locks only its own field and releases after saving
+PASS conflicted non-Revisit edit remains busy through reload, then unlocks
+PASS all six desktop non-Revisit quick editors expose per-field busy UI
+PASS Revisit quick edit shows pending state until save completes
+PASS duplicate Revisit selections keep one pending save without duplicate writes
+PASS failed Revisit save stays pending through latest-data reload, then clears state
+PASS a different field remains editable while Revisit shows pending
+PASS rapid same-session completed WIP reopening has one pending write
+PASS superseded WIP conflict read verifies the new Active state once without another write
+PASS superseded WIP recovery cannot clear errors or focus when latest Revisit diverges
+PASS unsuperseded failed WIP recovery read never loops, clears conflict or redirects focus
+PASS conflicted WIP reopening stays busy through reload and then allows retry
+PASS other fields remain editable while completed WIP is reopening
+PASS incomplete WIP opens checklist without starting reopening save
+PASS mobile completed WIP Reopen shows busy state and blocks repeat taps
+PASS desktop completed WIP checkbox disables and announces pending reopen
+PASS Revisit change cannot race a pending completed-WIP reopen on the same job
+PASS completed WIP cannot reopen while the same job Revisit change is saving
+PASS confirmed Revisit clear cannot overlap a pending WIP reopen
+PASS pending confirmed clear blocks reopening without interrupting its original save
+PASS pending confirmed clear blocks competing date changes but allows independent fields
+45/45 SIPS board refresh-ordering checks passed
+

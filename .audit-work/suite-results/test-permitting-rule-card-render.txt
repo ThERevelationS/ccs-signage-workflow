@@ -1,0 +1,2 @@
+Conflict form interaction acceptance passed: acknowledgement and rationale gates, local callback, busy controls, version reset. No browser or API calls.
+Conflict card render acceptance passed: disabled approval/resolution, rationale and acknowledgement, both citations, busy and historical safeguards. No browser interaction or API calls.

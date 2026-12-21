@@ -1,0 +1,10 @@
+PASS actual Save & Sync refuses focused customer edits or in-flight job selection without saving or posting remotely
+PASS rejected save preparation releases lock without clearing durable pending queue or sending remote writes
+PASS initial status-update exception releases sync lock before any save or remote call
+PASS partial or blocked Base44 save retains queued Orders and releases lock
+PASS pending-ID/version preparation exception safely releases lock
+PASS same-tick double-click blocked while awaiting initial save and lock released on clean completion
+PASS exception entering sync spinner still runs both lock cleanup paths
+PASS failed pending-ID readback releases lock and spinner but never clears pending Orders
+PASS unexpected initial save UI exception releases save lock and preserves the unsaved draft
+

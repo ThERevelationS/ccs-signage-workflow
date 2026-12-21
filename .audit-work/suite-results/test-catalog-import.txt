@@ -1,0 +1,1 @@
+PASS catalog-import (155 asserts)

@@ -1,0 +1,5 @@
+PASS async Order refresh cannot apply if an edit, save, or newer load occurred in the meantime
+PASS delayed Base44 response cannot roll back a new name even after its pending field has been saved
+PASS timer, focus, explicit retry, and load-error branches share the Order edit-generation fence
+PASS customer-name typing remains save-on-blur but blocks stale refresh, and saved edits invalidate older reads
+

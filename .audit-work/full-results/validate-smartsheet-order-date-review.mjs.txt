@@ -1,0 +1,5 @@
+PASS strict mixed date and text translation rejects impossible dates
+PASS permanent-ID date parity classifies missing dates, invalid values and text receipt choices
+PASS stale text options are reported for matching dates and blank source cells without automatic clearing
+PASS admin-only UI and full-sheet verified backend review have no write path
+

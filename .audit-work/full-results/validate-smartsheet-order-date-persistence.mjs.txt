@@ -1,0 +1,9 @@
+PASS only changed mapped Order dates are checked, including clearing stale date for text receipt
+PASS every date/text pair detects new dates and stale text options without touching unrelated fields
+PASS dates retained by bulkUpdate require no second write
+PASS dropped dates and stale date clear are repaired and re-read by permanent Order ID
+PASS dropped text options and paired date clears are repaired and re-read by permanent ID
+PASS falsely successful individual update cannot qualify for snapshot or sync timestamp
+PASS concurrent date/option edits, unexpected blanking and unmapped fields fail closed
+PASS Order date sync timestamp and snapshot still follow date read-back verification
+

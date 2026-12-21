@@ -1,0 +1,5 @@
+PASS real field planner accepts newer Smartsheet vendor while preserving independent saved Base44 quantity edit for PUT
+PASS stale Smartsheet changes, stale local revisions and missing permanent rows block planned PUT
+PASS one stale row does not block a different verified Order; duplicate row identity fails closed
+PASS Order-only fresh source guard is upstream of Smartsheet PUT and prevents metadata advancement for held rows
+

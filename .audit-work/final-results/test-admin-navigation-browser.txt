@@ -1,0 +1,24 @@
+
+[baseline-browser-mapping] The data in this module is over two months old.  To ensure accurate Baseline data, please update: `npm i baseline-browser-mapping@latest -D`
+node:internal/modules/run_main:111
+    triggerUncaughtException(
+    ^
+
+AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
++ actual - expected
+
++ 'integrations'
+- 'smartsheet'
+
+    at file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-admin-navigation-browser.mjs:324:12
+    at async check (file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-admin-navigation-browser.mjs:76:5)
+    at async file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-admin-navigation-browser.mjs:322:3 {
+  generatedMessage: true,
+  code: 'ERR_ASSERTION',
+  actual: 'integrations',
+  expected: 'smartsheet',
+  operator: 'strictEqual',
+  diff: 'simple'
+}
+
+Node.js v26.15.1

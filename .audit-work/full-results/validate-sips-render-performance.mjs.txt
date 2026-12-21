@@ -1,0 +1,14 @@
+PASS progress matches the documented completion semantics
+PASS repeat calls for the same Work Order object reuse the cached result
+PASS a refreshed Work Order object is recomputed, not served stale data
+PASS in-place Object.assign of a new checklist array invalidates cached progress
+PASS a changed condition list invalidates cached progress
+PASS progress never scans the condition list item-by-item
+PASS the dirty check recomputes only when checklist or products change
+PASS raw stringification only happens inside the memoized diff
+PASS every board section derivation is memoized on its inputs
+PASS WIP classification uses a Set lookup, not a per-row includes scan
+PASS role pick lists are built once, not filtered inside every row
+PASS deadline bucketing keeps its day-boundary semantics inside useCallback
+12/12 SIPS render-performance checks passed
+

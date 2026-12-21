@@ -1,0 +1,2 @@
+PASS inventory sources (10 sources)
+

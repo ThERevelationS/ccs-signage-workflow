@@ -1,0 +1,92 @@
+{
+ "at": "2026-12-21T22:24:28.609Z",
+ "report": [
+  {
+   "surface": "SalesHome",
+   "ok": true,
+   "title": "Sales Home - Workflow Manager",
+   "h1": [
+    "Sign Shop",
+    "MY WORK"
+   ],
+   "bodyLen": 71841,
+   "alerts": [],
+   "spinners": 0,
+   "errors": [],
+   "serverFails": [
+    "500 inventoryPartRequestAction"
+   ]
+  },
+  {
+   "surface": "EstimateDetail-EST00010",
+   "ok": true,
+   "title": "Estimate Detail - Workflow Manager",
+   "h1": [
+    "Sign Shop"
+   ],
+   "bodyLen": 68131,
+   "alerts": [],
+   "spinners": 0,
+   "errors": [],
+   "serverFails": []
+  },
+  {
+   "surface": "Invoices",
+   "ok": true,
+   "title": "Invoices - Workflow Manager",
+   "h1": [
+    "Sign Shop",
+    "Invoices"
+   ],
+   "bodyLen": 409560,
+   "alerts": [],
+   "spinners": 0,
+   "errors": [],
+   "serverFails": []
+  },
+  {
+   "surface": "MasterInventory",
+   "ok": true,
+   "title": "Master Inventory - Workflow Manager",
+   "h1": [
+    "Sign Shop",
+    "Master Inventory"
+   ],
+   "bodyLen": 97470,
+   "alerts": [],
+   "spinners": 0,
+   "errors": [],
+   "serverFails": []
+  },
+  {
+   "surface": "EstimatorProducts",
+   "ok": true,
+   "title": "Estimator Products - Workflow Manager",
+   "h1": [
+    "Sign Shop",
+    "Products",
+    "Product Builders"
+   ],
+   "bodyLen": 84768,
+   "alerts": [],
+   "spinners": 0,
+   "errors": [],
+   "serverFails": []
+  },
+  {
+   "surface": "EstimatorParts",
+   "ok": true,
+   "title": "Estimator Parts - Workflow Manager",
+   "h1": [
+    "Sign Shop",
+    "Parts",
+    "Part Library"
+   ],
+   "bodyLen": 77695,
+   "alerts": [],
+   "spinners": 0,
+   "errors": [],
+   "serverFails": []
+  }
+ ]
+}

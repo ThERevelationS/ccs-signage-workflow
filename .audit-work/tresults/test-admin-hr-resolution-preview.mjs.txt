@@ -1,0 +1,19 @@
+✔ Default safe preview distinguishes newest values, my edits, conflicts, and agreement (1.8949ms)
+✔ Choosing latest previews discarding local-only edits without mutating the draft (0.8983ms)
+✔ Explicit overwrite preview identifies precisely which newer fields would be replaced (0.2119ms)
+✔ Preview outcome is consistent with actual merge for every field (0.5515ms)
+✔ Ambiguous contact list is previewed atomically rather than misrepresenting its fields (0.2219ms)
+✔ Remote-only nested edits show as latest kept even when draft is unchanged (0.2563ms)
+✔ Additions, removals, and no-difference scenarios are previewed coherently (0.156ms)
+✔ Invalid choices or malformed envelopes fail closed (0.326ms)
+✔ Preview is read-only and contains no draft or newer HR field values (0.3875ms)
+✔ UI presents a preview before local draft application, with guarded overwrite (0.5256ms)
+ℹ tests 10
+ℹ suites 0
+ℹ pass 10
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 9.977
+

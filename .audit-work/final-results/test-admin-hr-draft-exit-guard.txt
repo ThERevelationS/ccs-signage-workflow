@@ -1,0 +1,29 @@
+✔ Draft comparison preserves semantic equality and detects edits to confidential nested fields (1.0742ms)
+✔ Dirty HR status matches exact employee and session, not an old editor (0.4559ms)
+✔ Cancel with unsaved draft opens a confirmation and retains the editor (0.4776ms)
+✔ Declining the discard confirmation preserves the HR draft and editor (0.0928ms)
+✔ Confirmed discard closes current editor without changing any employee record (0.1717ms)
+✔ Clean HR editor closes without presenting a discard dialog (0.0731ms)
+✔ Switching employees with unsaved HR edits requires confirmation (0.1258ms)
+✔ Switching employees with clean HR data works without prompt (0.0633ms)
+✔ Reopening the same employee does not wipe its unsaved HR draft (0.0768ms)
+✔ Stale discard confirmation cannot dismiss the HR draft: retired-session (0.1305ms)
+✔ Stale discard confirmation cannot dismiss the HR draft: changed-editor (0.0496ms)
+✔ Stale discard confirmation cannot dismiss the HR draft: new-target-version (0.0464ms)
+✔ Stale discard confirmation cannot dismiss the HR draft: loading (0.0328ms)
+✔ Stale discard confirmation cannot dismiss the HR draft: update-active (0.0264ms)
+✔ Stale discard confirmation cannot dismiss the HR draft: reload-active (0.0254ms)
+✔ Cancel cannot hide the dialog during an authorized in-flight HR mutation (0.0816ms)
+✔ Scoped child draft notifications publish no HR field values (0.1853ms)
+✔ Force-mounted HR tab survives Account tab switching and is reset for a new employee (0.2632ms)
+✔ Account save cannot close an editor with unsaved HR changes (0.3954ms)
+✔ Session changes revoke draft ownership and pending destructive confirmation (0.1636ms)
+ℹ tests 20
+ℹ suites 0
+ℹ pass 20
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 7.1837
+

@@ -1,5 +1,5 @@
 {
-  "tested_at": "2026-12-21T16:13:26.872Z",
+  "tested_at": "2026-12-21T21:01:59.575Z",
   "mode": "isolated Chromium; actual component and production CSS; mock API only",
   "production_writes": 0,
   "checks": [

@@ -1,0 +1,6 @@
+PASS accurate permanent-ID diagnostics and review-first recovery text for mixed remote changes or failed readback
+PASS malformed, spoofed, duplicate, mismatched or unverified error evidence is rejected
+PASS bounded diagnostics cap displayed permanent IDs without inventing unknown row identities
+PASS production result summarizer emits precise failure message without weakening successful-sync proof
+PASS Order backend response, Save & Sync UI failure branch, durable pending reload, and no-auto-retry guards remain wired
+

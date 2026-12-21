@@ -1,0 +1,31 @@
+{
+  "pages": {
+    "estimateDetail-foundation": {
+      "ok": true,
+      "newErrors": 0
+    },
+    "estimates-list": {
+      "ok": true,
+      "newErrors": 0
+    },
+    "estimator-queues": {
+      "ok": true,
+      "newErrors": 0
+    },
+    "estimateDetail-reload": {
+      "ok": true,
+      "newErrors": 0
+    }
+  },
+  "totals": {
+    "errors": 0,
+    "failedRequests": 1,
+    "r429": 0,
+    "r5xx": 0
+  },
+  "statusCounts": {},
+  "errorSample": [],
+  "failedSample": [
+    "fail https://base44.app/api/apps/68dfcc5e57bbbc35387da97c/functions/queueFeed net::ERR_ABORTED"
+  ]
+}

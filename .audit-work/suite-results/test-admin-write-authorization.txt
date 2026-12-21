@@ -1,0 +1,38 @@
+✔ Every persistence helper payload carries a server-verified credential (2.5417ms)
+✖ Entities written through the SDK by Admin paths are server-gated (50.4105ms)
+✔ Only the audited helpers perform direct entity writes inside admin components (55.0747ms)
+✔ Inline function invokes inside admin components are credentialed or platform-audited (281.1567ms)
+✔ UserManagement fences in-flight writes against session-token changes (1.0721ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 4
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 394.579
+
+✖ failing tests:
+
+test at scripts\test-admin-write-authorization.mjs:45:1
+✖ Entities written through the SDK by Admin paths are server-gated (50.4105ms)
+  AssertionError [ERR_ASSERTION]: CustomerSummary.update must carry a user_condition role rule — an absent rule is an open write
+  + actual - expected
+  
+  + 'undefined'
+  - 'string'
+  
+      at TestContext.<anonymous> (file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-admin-write-authorization.mjs:74:14)
+      at Test.runInAsyncScope (node:internal/test_runner/test:896:14)
+      at Test.run (node:internal/test_runner/test:1446:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:1018:18)
+      at Test.postRun (node:internal/test_runner/test:1588:19)
+      at Test.run (node:internal/test_runner/test:1511:12)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:363:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 'undefined',
+    expected: 'string',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

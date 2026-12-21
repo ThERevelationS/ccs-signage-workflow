@@ -1,0 +1,1 @@
+PASS module registry (22 assertions)

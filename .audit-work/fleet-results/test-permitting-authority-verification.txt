@@ -1,0 +1,30 @@
+✔ role changes invalidate prior staff verification without changing office identity (1.8386ms)
+✔ role assignment rejects new unsupported roles while preserving legacy values until explicit removal (0.3708ms)
+✔ role assignment accepts every canonical schema role (0.2121ms)
+✔ staff verification requires an explicit role and records actor/time (1.2949ms)
+✔ staff verification fails closed for unsupported roles and does not mutate the source office (0.1257ms)
+✔ staff verification deduplicates supported roles without changing their order (0.0672ms)
+✔ revocation preserves roles and notes but removes verified state (0.0741ms)
+✔ UI exposes every schema authority role and verification controls (0.7305ms)
+✔ staff can remove an existing legacy role but cannot newly assign unsupported roles (0.1723ms)
+✔ locality editor exposes legacy roles only as removable review items (0.3197ms)
+✔ canonical reference is not mistaken for locality authority (0.1439ms)
+✔ proposed roles remain unverified until staff confirms this locality (0.0929ms)
+✔ staff-verified roles are distinct from standalone office identity (0.0754ms)
+✔ unsupported or empty roles cannot display staff-verified authority (0.0646ms)
+✔ locality office summary remains visible outside the expandable editor (0.2332ms)
+✔ verified locality authority is revoked after material identity/contact edits, preserving provenance (0.2171ms)
+✔ changing a canonical office relationship revokes locality authority verification without losing review evidence (0.0885ms)
+✔ unchanged or whitespace-only canonical relationship IDs preserve verified authority (0.0448ms)
+✔ formatting-only edits and workflow, office-type or note edits preserve verified authority (0.0554ms)
+✔ unverified legacy office edits do not manufacture review status or change office links (0.042ms)
+✔ locality editor routes direct identity/contact edits through verification invalidation (0.2363ms)
+ℹ tests 21
+ℹ suites 0
+ℹ pass 21
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 11.7084
+

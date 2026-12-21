@@ -1,0 +1,5 @@
+PASS targeted Order push skips only rows already proven synchronized and never skips a durable local-pending marker
+PASS Order Save & Sync ignores disabled background push/create flags but keeps global safety gates and exact pending-Order scope
+PASS explicit Save & Sync can create only durable pending new Orders while background creation still follows the OFF/ON profile setting
+PASS Order Form durable marker survives reload, protects local edits from pull, and clears only after confirmed Save & Sync paths
+

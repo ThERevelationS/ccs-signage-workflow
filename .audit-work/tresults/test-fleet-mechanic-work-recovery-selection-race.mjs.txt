@@ -1,0 +1,15 @@
+✔ start: late applied mutation-status result after scope loss cannot project into another job (1.268ms)
+✔ save: late applied mutation-status result after scope loss cannot project into another job (0.1442ms)
+✔ save: confirmed not-applied recovery after switching to B leaves B's editor untouched (0.19ms)
+✔ start: late applied recovery after switching to B does not apply A's snapshot to B (0.1814ms)
+✔ start: inconclusive recovery after switching to B preserves A's durable lock (0.2037ms)
+✔ close and reopen A during recovery triggers a fresh scoped bootstrap instead of applying its old editor snapshot (0.809ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 6
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 6.0252
+

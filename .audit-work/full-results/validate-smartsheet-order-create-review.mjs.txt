@@ -1,0 +1,8 @@
+PASS create-attempt review distinguishes safe Retry Sync recovery from manual permanent-ID investigation
+PASS invalid identifiers, duplicate remote rows, and missing required inputs fail closed
+PASS empty-marker review and 100-card preview caps preserve full counts
+PASS incomplete and moving-sheet evidence cannot justify a missing-row classification
+PASS each evidence page requires the exact configured permanent sheet ID
+PASS admin review explains exactly when Retry Sync recovery is eligible and when manual investigation is required
+PASS review backend remains admin-gated by existing router and performs no writes
+

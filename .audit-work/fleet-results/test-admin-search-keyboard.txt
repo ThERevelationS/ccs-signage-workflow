@@ -1,0 +1,14 @@
+✔ Up/Down selects first/last and cycles through visible search results (0.5027ms)
+✔ No-result and unrelated keys do not capture normal search input behavior (0.09ms)
+✔ Search keeps input focus, changes selection visually, and announces current result (0.1732ms)
+✔ Selection resets on query edits, Escape, clear button and activation (0.098ms)
+✔ Search input explicitly identifies its active option using combobox semantics (0.0812ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 3.8343
+

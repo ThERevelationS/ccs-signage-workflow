@@ -1,0 +1,9 @@
+PASS unchanged sub-template save clears dirty flag only after success
+PASS edits during sub-template save remain unsaved after earlier save
+PASS rapid duplicate save submits only one request
+PASS different checklist save cannot overlap an existing save
+PASS edits during product checklist save remain unsaved
+PASS failed save keeps edits dirty and releases lock for retry
+PASS stale selection never clears newer editor dirty flag
+7/7 SIPS async checklist-save checks passed
+

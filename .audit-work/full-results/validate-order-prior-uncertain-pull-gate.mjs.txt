@@ -1,0 +1,3 @@
+PASS uncertain prior Order pull blocks new Order pulls while preserving prior status, completed runs and Sales-only claims
+PASS Order pull and combined Order-containing runs are preflight-guarded before CAS claim; Sales-only flows preserved
+

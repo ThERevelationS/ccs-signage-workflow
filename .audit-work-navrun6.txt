@@ -1,0 +1,94 @@
+[baseline-browser-mapping] The data in this module is over two months old.  To ensure accurate Baseline data, please update: `npm i baseline-browser-mapping@latest -D`
+PASS Desktop group switching and selected-panel behavior
+PASS Deep links to nested Time Clock and Backend settings
+PASS Keyboard Enter opens first result and Escape clears query
+PASS Browser Back/Forward restores selected category and panel
+PASS No Admin nav overflow at 320px
+PASS No Admin nav overflow at 375px
+PASS No Admin nav overflow at 768px
+PASS No Admin nav overflow at 1440px
+PASS Phone category strip scrolls to deep-linked System without widening Admin
+PASS Phone grids retain every Backend and Time Clock subtab without clipping
+PASS Wide Admin panel scrolls internally and does not widen 320px page
+PASS Short mobile viewport restores the active Backend subtab without stealing focus
+PASS Nested keyboard arrows retain focus and selected tab during mobile switches
+PASS History restores nested selection and keeps focus on the active nested tab
+PASS Search-selected nested settings preserve search focus at mobile width
+PASS History reveal scrolls only the constrained Admin viewport to nested active tab
+PASS Orientation resize keeps the active category and nested Backend tab visible
+PASS Dynamic Admin navigation height reveals an active nested tab without moving focus
+PASS Scrolling into a long Admin panel prevents layout observer snap-back
+PASS Focused Admin search is not displaced by dynamic navigation layout
+PASS Non-admin excludes restricted sections from search and category bar
+PASS Keyboard arrows move category focus without changing the selected page
+PASS Non-admin category keyboard wraps only through accessible buttons
+PASS Clicking a search result retains focus on the search control
+PASS Search arrows highlight and Enter opens the selected result without losing input focus
+PASS Search reverse arrows wrap; editing and Escape reset the highlighted result
+PASS Screen reader combobox points to the highlighted option and retains input focus
+PASS Screen reader search attributes reset after no matches or Escape
+PASS Returning to Admin restores the most recent nested tab and direct links win
+PASS Saved Admin navigation never crosses user identities
+PASS Role downgrade hides and clears previously saved restricted destinations
+PASS Nested Backend panel render failure is isolated, retryable and does not reveal exception
+PASS Failed Users panel does not block access to other main Admin categories
+PASS Failed automation read shows retry, not an empty rule list or editable controls
+PASS Successful automation retry distinguishes actual rules from a failed read
+PASS Email Groups read failure blocks edits, explains error and recovers only after verified retry
+PASS Automations group choices fail independently and retry without enabling unverified editing
+FAIL Automation draft resumes after a panel crash and retry without any save
+PASS Automation new/edit never overwrite a parked unsaved draft
+PASS Automation concurrent double Save dispatches one synthetic update
+PASS Delayed confirmed Automation create receipt dispatches only one write
+PASS Recovered delayed create receipt retains draft until matching read-only review
+PASS Existing-name create collision is never treated as a confirmed new rule
+PASS Concurrent canonical create winner is flagged for read-only review
+PASS Missing create receipt version blocks save despite a found rule
+PASS Lost create receipt with empty verification remains blocked and preserves draft
+FAIL Late create receipt cannot close or overwrite a replacement Admin session
+PASS Uncertain Automation update has read-only matching review and no duplicate save
+PASS Failed or absent read leaves uncertain Automation save fenced until explicit discard
+PASS Changed Automation version blocks stale acknowledgment without losing the draft
+PASS New duplicate Automation blocks stale create acknowledgment
+PASS Failed acknowledgment read requires fresh review and never resends Automation
+PASS Post-review Automation draft edits cannot be discarded by stale acknowledgment
+PASS Late acknowledgment read cannot discard next Admin session draft
+PASS Timed-out Automation verification unlocks a fresh read and ignores the late old result
+PASS Timed-out Automation acknowledgment requires new verification and rejects the late response
+PASS Repeated Automation read failures retain draft, restore retry focus, and allow safe Admin navigation
+PASS Recovery focus does not steal typing focus on late failed Automation read
+PASS Late uncertain-save verification cannot affect a replacement Admin session
+PASS Stale Automation update completion cannot change the next Admin session
+PASS Automation acknowledgment adopts complete verified list and rejects older pending list result
+PASS Acknowledgment of twice-verified missing Automation displays true empty state only
+PASS Failed read after Automation acknowledgment hides earlier verified list and recovers safely
+PASS User directory read failure is explicit and cannot authorize account changes
+PASS User directory verified-empty state is distinct from an unsuccessful read
+PASS Invite session switch stops old create follow-ups and keeps new success
+PASS Late old onboarding failure cannot change new invitation or call old Smartsheet
+PASS Late old Smartsheet response leaves no trace in a reopened invitation dialog
+PASS Old Account update cannot begin password follow-up or overwrite new Admin editor
+PASS Old password-save failure cannot alert or clear new session draft
+PASS Ordinary user edit still saves once and invokes its own password step
+PASS Ordinary toggle fences synchronous duplicates and preserves parked draft through read-only recovery
+PASS Interrupted delete requires fresh read-only acknowledgment; changed and failed reads retain fence
+PASS Timed-out toggle stays fenced through late receipt and invalidates in-flight recovery evidence
+PASS Operation read timeout and late completion cannot replace a newer recovery read
+PASS Late ordinary toggle cannot mutate the next Admin session
+PASS Late ordinary delete cannot mutate the next Admin session
+PASS Pre-dispatch toggle validation releases the operation lock without uncertain review
+PASS Pre-dispatch save validation keeps the editor draft without uncertain review
+FAIL Expired Admin capability re-locks instead of dispatching a stale credential
+FAIL Expired Admin capability re-locks an editor save without dispatching
+FAIL Admin re-locks itself at the moment the stored capability expires
+PASS Admin shows the stored capability expiry time while unlocked
+PASS Email Groups forwards the current stored capability at write time
+PASS Email Groups capability expiring mid-draft fails before dispatch and keeps the draft
+Admin real-page synthetic Chromium acceptance: 80/85 PASS
+FAILURES:
+  Automation draft resumes after a panel crash and retry without any save :: Expected values to be strictly equal:
+  Late create receipt cannot close or overwrite a replacement Admin session :: Expected values to be strictly equal:
+  Expired Admin capability re-locks instead of dispatching a stale credential :: locator.waitFor: Timeout 30000ms exceeded.
+  Expired Admin capability re-locks an editor save without dispatching :: locator.waitFor: Timeout 30000ms exceeded.
+  Admin re-locks itself at the moment the stored capability expires :: locator.waitFor: Timeout 30000ms exceeded.
+exit: 1

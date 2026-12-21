@@ -1,0 +1,551 @@
+##### await check('manual selection exposes sc
+await check('manual selection exposes scan without address lookup',width,async page=>{await page.getByRole('combobox').selectOption('l1');
+const scan=page.getByRole('button',{name:'Scan website',exact:true});
+await scan.waitFor();
+assert.ok(await scan.isEnabled());
+assert.equal(await page.evaluate(()=>window.fixture.calls.length),0);
+assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+await page.waitForFunction(()=>Array.from(document.querySelectorAll('button')).some(button=>button.textContent==='Scan website'&&button.getBoundingClientRect().height>=44));
+assert.ok((await scan.boundingBox()).height>=44);
+await scan.click();
+assert.equal(await page.getByRole('dialog').getByRole('progressbar').count(),1);
+const calls=await page.evaluate(()=>window.fixture.calls);
+assert.equal(calls[0].body.jurisdiction_id,'p1');
+assert.equal(calls[0].body.rescan_source_url,'https://county.gov/forms');
+assert.equal(calls[0].body.discovery_only,true);
+assert.equal(await page.evaluate(()=>window.fixture.applies.length),0);
+});
+
+ 
+
+##### await check('address lookup selects cand
+await check('address lookup selects candidate and exposes scans in dialog',390,async page=>{await page.getByPlaceholder('e.g. 4900 Parkway Dr, Mason, OH 45040').fill('123 Main St, County, OH');
+await page.getByRole('button',{name:'Find my office',exact:true}).click();
+assert.equal(await page.getByRole('dialog').getByRole('progressbar').count(),1);
+await page.evaluate(()=>window.fixture.finish[0]());
+await page.getByRole('button',{name:'Scan website',exact:true}).waitFor();
+assert.equal(await page.getByRole('combobox').inputValue(),'l1');
+assert.equal(await page.evaluate(()=>window.fixture.applies.length),0);
+});
+
+ 
+
+##### await check('changed address ignores sta
+await check('changed address ignores stale lookup',390,async page=>{const input=page.getByPlaceholder('e.g. 4900 Parkway Dr, Mason, OH 45040');
+await input.fill('old address');
+await page.getByRole('button',{name:'Find my office',exact:true}).click();
+await input.fill('new address');
+await page.evaluate(()=>window.fixture.finish[0]());
+await page.waitForFunction(()=>document.querySelector('progress')?.value===3);
+assert.equal(await page.getByRole('combobox').inputValue(),'');
+assert.equal(await page.getByRole('button',{name:'Scan website',exact:true}).count(),0);
+});
+
+ 
+
+##### await check('concurrent office and sourc
+await check('concurrent office and source scans remain visible and never change selection',390,async page=>{await page.getByRole('combobox').selectOption('l1');
+await page.getByRole('button',{name:'Scan website',exact:true}).click();
+await page.getByText('Check individual offices',{exact:true}).click();
+await page.getByRole('button',{name:'Rescan saved office website',exact:true}).click();
+assert.equal(await page.getByRole('dialog').getByRole('progressbar').count(),2);
+await page.getByRole('combobox').selectOption('l2');
+await page.evaluate(()=>window.fixture.finish[0]());
+await page.waitForFunction(()=>document.querySelector('progress')?.value===3);
+assert.equal(await page.getByRole('combobox').inputValue(),'l2');
+assert.equal(await page.evaluate(()=>window.fixture.applies.length),0);
+});
+
+ 
+
+##### await check('missing research starts onl
+await check('missing research starts only on explicit request and does not apply the job',390,async page=>{await page.getByRole('combobox').selectOption('l1');
+assert.equal(await page.evaluate(()=>window.fixture.calls.length),0);
+await page.getByRole('button',{name:'Find information for County',exact:true}).click();
+await page.waitForFunction(()=>window.fixture.calls.length===1);
+const call=await page.evaluate(()=>window.fixture.calls[0]);
+assert.equal(call.name,'refreshJurisdiction');
+assert.equal(call.body.jurisdiction_id,'new-profile');
+assert.equal(call.body.discovery_only,undefined);
+assert.equal(await page.evaluate(()=>window.fixture.applies.length),0);
+},'empty');
+
+ 
+
+##### await check('reader sees controls with p
+await check('reader sees controls with preserved permissions',390,async page=>{await page.getByRole('combobox').selectOption('l1');
+assert.ok(await page.getByRole('button',{name:'Scan website',exact:true}).isDisabled());
+assert.ok(await page.getByRole('button',{name:'Use this jurisdiction',exact:true}).isDisabled());
+await page.getByText('Enter the job address above so we can check its location before you use this jurisdiction.').waitFor();
+},'reader');
+
+ 
+
+##### await check('duplicate profiles cannot s
+await check('duplicate profiles cannot start a scan',390,async page=>{await page.getByRole('combobox').selectOption('l1');
+assert.ok(await page.getByRole('button',{name:'Scan website',exact:true}).isDisabled());
+},'duplicate');
+
+ 
+
+##### await check('broken canonical link does 
+await check('broken canonical link does not borrow a same-name profile',390,async page=>{await page.getByRole('combobox').selectOption('l1');
+await page.getByText(/saved information link is missing/).waitFor();
+assert.equal(await page.getByRole('button',{name:'Scan website',exact:true}).count(),0);
+assert.equal(await page.getByRole('button',{name:'Find information for County',exact:true}).count(),0);
+},'broken');
+
+ 
+
+##### await check('uncertain address cannot be
+await check('uncertain address cannot be manually overridden or applied',390,async page=>{await page.getByPlaceholder('e.g. 4900 Parkway Dr, Mason, OH 45040').fill('123 Main St, County, OH');
+await page.getByRole('button',{name:'Find my office',exact:true}).click();
+await page.evaluate(()=>window.fixture.finish[0]());
+await page.getByRole('heading',{name:'What we checked'}).waitFor();
+assert.ok(await page.getByRole('combobox').isDisabled());
+assert.ok(await page.getByRole('button',{name:'Use this jurisdiction',exact:true}).isDisabled());
+assert.equal(await page.evaluate(()=>window.fixture.calls.filter(c=>c.name==='findLocalityByAddress').length),1);
+assert.equal(await page.evaluate(()=>window.fixture.applies.length),0);
+},'unresolved');
+
+ for(const width of [320,1280])
+
+##### await check('automatic findings expose p
+await check('automatic findings expose portals, pending pages and failures without pretending files are saved',width,async page=>{await page.getByPlaceholder('e.g. 4900 Parkway Dr, Mason, OH 45040').fill('123 Main St, County, OH');
+await page.getByRole('button',{name:'Find my office',exact:true}).click();
+await page.evaluate(()=>window.fixture.finish[0]());
+const results=page.getByRole('region',{name:'Automatic address scan results'});
+await results.getByText('County: 1 source links;
+ 2 outside links',{exact:true}).click();
+await results.getByText('Reference — not downloaded or saved',{exact:true}).waitFor();
+assert.equal(await results.getByRole('link',{name:'Apply online',exact:true}).getAttribute('href'),'https://portal.example.gov/apply');
+assert.equal(await results.getByRole('link',{name:/Unsafe destination/}).count(),0);
+await results.getByText('Pages still waiting (1)',{exact:true}).click();
+await results.getByRole('link',{name:'https://county.gov/electrical',exact:true}).waitFor();
+await results.getByText('Problems to review (1)',{exact:true}).click();
+await results.getByText('Page could not be read: HTTP 503',{exact:true}).waitFor();
+assert.ok(await page.getByRole('button',{name:'Use this jurisdiction',exact:true}).isDisabled());
+assert.equal(await page.evaluate(()=>window.fixture.applies.length),0);
+assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+},'unresolved');
+
+ 
+
+##### await check('owner research files expose
+await check('owner research files expose verified originals, manual save progress and uncertain-upload protection',390,async page=>{await page.getByPlaceholder('e.g. 4900 Parkway Dr, Mason, OH 45040').fill('123 Main St, County, OH');
+await page.getByRole('button',{name:'Find my office',exact:true}).click();
+await page.evaluate(()=>window.fixture.finish[0]());
+const results=page.getByRole('region',{name:'Automatic address scan results'});
+await results.getByText('Original files (3)',{exact:true}).click();
+assert.equal(await results.getByRole('link',{name:'Open saved original',exact:true}).getAttribute('href'),'https://stored.example.gov/sign.pdf');
+const buttons=results.getByRole('button',{name:'Save original',exact:true});
+assert.equal(await buttons.count(),2);
+assert.ok(await buttons.nth(1).isDisabled());
+await buttons.first().click();
+const calls=await page.evaluate(()=>window.fixture.calls);
+assert.equal(calls.at(-1).name,'archiveAddressResearchFile');
+assert.equal(calls.at(-1).body.collection_id,'collection-one');
+assert.equal(calls.at(-1).body.document_id,'pending');
+await page.getByRole('button',{name:'Saving…',exact:true}).waitFor();
+await page.evaluate(()=>window.fixture.finish[1]());
+await results.getByText('Original files (1)',{exact:true}).waitFor();
+assert.equal(await results.getByRole('link',{name:'Open saved original',exact:true}).getAttribute('href'),'https://stored.example.gov/electrical.pdf');
+assert.ok(await page.getByRole('button',{name:'Use this jurisdiction',exact:true}).isDisabled());
+assert.equal(await page.evaluate(()=>window.fixture.applies.length),0);
+},'unresolved');
+
+ 
+
+##### await check('checking saved files adopts
+await check('checking saved files adopts a background download and refreshes verified original status',390,async page=>{await page.getByPlaceholder('e.g. 4900 Parkway Dr, Mason, OH 45040').fill('123 Main St, County, OH');
+await page.getByRole('button',{name:'Find my office',exact:true}).click();
+await page.evaluate(()=>window.fixture.finish[0]());
+const results=page.getByRole('region',{name:'Automatic address scan results'});
+await results.getByText('Original files (3)',{exact:true}).click();
+await page.evaluate(()=>{const f=window.fixture,id='bbbbbbbb-bbbb-4bbb-bbbb-bbbbbbbbbbbb';
+const run={action_token:id,label:'Automatic original download — Electrical form',status:'running',stage:'Downloading original',processed:0,total:3,indeterminate:false,target_id:'collection-one',events:[{kind:'download',url:'https://county.gov/electrical.pdf',detail:'Downloading Electrical form.'}]};
+f.backgroundActions=[run];
+f.runs[id]=run;
+});
+await results.getByRole('button',{name:'Check saved files',exact:true}).click();
+await page.getByText('Automatic original download — Electrical form',{exact:true}).waitFor();
+await page.getByRole('region',{name:'Automatic original download — Electrical form',exact:true}).getByText('Activity and findings (1)',{exact:true}).click();
+await page.getByText('Downloading Electrical form.',{exact:true}).waitFor();
+await page.evaluate(()=>{const f=window.fixture;
+f.addressArchives.collections[0].documents[1]={...f.addressArchives.collections[0].documents[1],file_url:'https://stored.example.gov/electrical.pdf',source_sha256:'a'.repeat(64),stored_sha256:'a'.repeat(64),source_bytes:15,stored_bytes:15,archive_state:{status:'complete'}};
+f.backgroundActions[0].status='complete';
+f.backgroundActions[0].processed=3;
+f.backgroundActions[0].stage='Complete';
+});
+await results.getByRole('button',{name:'Check saved files',exact:true}).click();
+assert.equal(await results.getByRole('link',{name:'Open saved original',exact:true}).count(),2);
+assert.ok(await page.getByRole('button',{name:'Use this jurisdiction',exact:true}).isDisabled());
+},'unresolved');
+
+ 
+
+##### await check('employee address action has
+await check('employee address action has inline progress and confirmed apply',390,async page=>{await page.getByPlaceholder('e.g. 4900 Parkway Dr, Mason, OH 45040').fill('123 Main St, County, OH');
+await page.getByRole('button',{name:'Find my office',exact:true}).click();
+assert.equal(await page.getByRole('dialog').getByRole('progressbar').count(),1);
+await page.evaluate(()=>window.fixture.finish[0]());
+await page.getByRole('button',{name:'Use this jurisdiction',exact:true}).waitFor();
+assert.ok(await page.getByRole('button',{name:'Use this jurisdiction',exact:true}).isEnabled());
+await page.getByRole('button',{name:'Use this jurisdiction',exact:true}).click();
+assert.equal(await page.evaluate(()=>window.fixture.applies.length),1);
+},'reader');
+
+ for(const width of [320,1280])
+
+##### await check('saved research returns earl
+await check('saved research returns earlier originals without another address scan',width,async page=>{await page.evaluate(()=>{window.fixture.savedPage={collections:[{id:'old',target:{name:'Earlier County'},documents:[{id:'saved',title:'Earlier sign form',url:'https://county.gov/old.pdf',file_url:'https://stored.example.gov/old.pdf',source_sha256:'a'.repeat(64),stored_sha256:'a'.repeat(64),source_bytes:15,stored_bytes:15,archive_state:{status:'complete'}}]}],actions:[],next_cursor:'old'};
+});
+await page.getByText('My saved research',{exact:true}).click();
+await page.getByRole('button',{name:'Show my research',exact:true}).click();
+await page.getByRole('heading',{name:'Saved research files'}).waitFor();
+await page.getByText('Original files (1)',{exact:true}).click();
+assert.equal(await page.getByRole('link',{name:'Open saved original',exact:true}).getAttribute('href'),'https://stored.example.gov/old.pdf');
+assert.equal(await page.evaluate(()=>window.fixture.calls.length),0);
+assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+await page.getByRole('button',{name:'Show older research',exact:true}).click();
+await page.getByText('No saved research found.',{exact:true}).waitFor();
+assert.equal(await page.evaluate(()=>window.fixture.browseCalls[1].cursor),'old');
+assert.equal(await page.getByRole('button',{name:'Show older research',exact:true}).count(),0);
+},'reader');
+
+ for(const width of [320,1280])
+
+##### await check('administrator inspects empl
+await check('administrator inspects employee originals with provenance and no approval or save controls',width,async page=>{await page.evaluate(()=>{window.fixture.savedPage={review_mode:true,collections:[{id:'employee-collection',owner_email:'employee@example.com',location_verified:true,source_url:'https://county.gov/forms',target:{name:'Employee County',state:'OH',county:'Example County'},documents:[{id:'pending',title:'Pending original',url:'https://county.gov/pending.pdf',archive_state:{status:'pending'}},{id:'saved',title:'Verified form',url:'https://county.gov/old.pdf',file_url:'https://stored.example.gov/old.pdf',source_sha256:'a'.repeat(64),stored_sha256:'a'.repeat(64),source_bytes:15,stored_bytes:15,archive_state:{status:'complete'}}]}],actions:[],next_cursor:null};
+});
+await page.getByText('Employee research to review',{exact:true}).click();
+await page.getByRole('button',{name:'Show employee research',exact:true}).click();
+await page.getByText('Original files (2)',{exact:true}).click();
+await page.getByText(/Collected by: employee@example.com/).waitFor();
+await page.getByText(/Location verified at collection time/).waitFor();
+assert.equal(await page.getByRole('link',{name:'Open saved original',exact:true}).getAttribute('href'),'https://stored.example.gov/old.pdf');
+assert.equal(await page.getByRole('button',{name:'Save original',exact:true}).count(),0);
+assert.equal(await page.getByRole('button',{name:'Use this jurisdiction',exact:true}).count(),0);
+assert.equal(await page.evaluate(()=>window.fixture.browseCalls[0].review),true);
+assert.equal(await page.evaluate(()=>window.fixture.calls.length),0);
+assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+await page.getByRole('button',{name:'Preview jurisdiction link',exact:true}).click();
+await page.getByText('Link Verified form to Employee County, OH?',{exact:true}).waitFor();
+assert.equal(await page.evaluate(()=>window.fixture.calls.length),0);
+await page.getByRole('button',{name:'Cancel',exact:true}).click();
+assert.equal(await page.getByRole('button',{name:'I reviewed it — link original',exact:true}).count(),0);
+await page.getByRole('button',{name:'Preview jurisdiction link',exact:true}).click();
+await page.getByRole('button',{name:'I reviewed it — link original',exact:true}).click();
+const call=await page.evaluate(()=>window.fixture.calls.at(-1));
+assert.equal(call.name,'linkAddressResearchDocument');
+assert.equal(call.body.confirmed,true);
+assert.equal(call.body.expected_evidence_digest,'digest');
+assert.equal(call.body.collection_id,'employee-collection');
+await page.getByRole('region',{name:'Link reviewed original — Verified form',exact:true}).getByRole('progressbar').waitFor();
+await page.evaluate(()=>window.fixture.finish[0]());
+await page.getByText('Original linked to the jurisdiction repository. Rules and office authority still need their own review.',{exact:true}).waitFor();
+},'review');
+
+ for(const width of [320,1280])
+
+##### await check('retained outside original h
+await check('retained outside original has individual save progress and referring-page provenance',width,async page=>{await page.evaluate(()=>{window.fixture.savedPage={collections:[{id:'outside-collection',target:{name:'County'},documents:[],external_referrals:[{title:'Outside sign form',url:'https://cdn.example.gov/sign.pdf',source_page_url:'https://county.gov/forms'}]}],actions:[],next_cursor:null};
+});
+await page.getByText('My saved research',{exact:true}).click();
+await page.getByRole('button',{name:'Show my research',exact:true}).click();
+await page.getByText('Original files (1)',{exact:true}).click();
+await page.getByRole('button',{name:'Save linked original',exact:true}).click();
+const call=await page.evaluate(()=>window.fixture.calls.at(-1));
+assert.equal(call.name,'archiveAddressResearchFile');
+assert.equal(call.body.collection_id,'outside-collection');
+assert.equal(call.body.referral_url,'https://cdn.example.gov/sign.pdf');
+assert.equal(call.body.source_page_url,'https://county.gov/forms');
+assert.equal(call.body.document_id,undefined);
+await page.getByRole('region',{name:'Save original — Outside sign form',exact:true}).getByRole('progressbar').waitFor();
+await page.evaluate(()=>window.fixture.finish[0]());
+assert.equal(await page.getByRole('link',{name:'Open saved original',exact:true}).getAttribute('href'),'https://stored.example.gov/outside.pdf');
+await page.getByText(/Direct file only;
+ outside website not crawled/).waitFor();
+assert.equal(await page.getByRole('button',{name:'Save linked original',exact:true}).count(),0);
+assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+assert.equal(await page.evaluate(()=>window.fixture.applies.length),0);
+},'reader');
+
+ for(const width of [320,1280])
+
+##### await check('manual save-all stops after
+await check('manual save-all stops after current file and keeps per-file progress',width,async page=>{
+  await page.evaluate(()=>{window.fixture.savedPage={collections:[{id:'collection-one',target:{name:'County'},documents:[{id:'pending',title:'Electrical original',url:'https://county.gov/electrical.pdf'},{id:'next',title:'Next form',url:'https://county.gov/next.pdf'},{id:'uncertain',title:'Uncertain original',url:'https://county.gov/uncertain.pdf',archive_state:{status:'upload_uncertain'}}]}],actions:[],next_cursor:null};
+});
+
+  await page.getByText('My saved research',{exact:true}).click();
+await page.getByRole('button',{name:'Show my research',exact:true}).click();
+await page.getByText('Original files (3)',{exact:true}).click();
+
+  await page.getByRole('button',{name:'Save all remaining originals',exact:true}).click();
+
+  await page.getByRole('progressbar',{name:'Save all originals',exact:true}).waitFor();
+
+  assert.equal(await page.evaluate(()=>window.fixture.calls.length),1);
+
+  await page.getByRole('region',{name:'Save original — Electrical original',exact:true}).waitFor();
+
+  await page.getByRole('button',{name:'Stop after current file',exact:true}).click();
+
+  await page.evaluate(()=>window.fixture.finish[0]());
+
+  await page.getByText('Stopped after current file: 1 of 2 checked · 1 saved · 0 need review.',{exact:true}).waitFor();
+
+  assert.equal(await page.evaluate(()=>window.fixture.calls.length),1);
+
+  assert.equal(await page.getByRole('link',{name:'Open saved original',exact:true}).count(),1);
+
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+
+  assert.equal(await page.evaluate(()=>window.fixture.applies.length),0);
+
+ },'reader');
+
+ for(const width of [320,1280])
+
+##### await check('manual save-all completes s
+await check('manual save-all completes same-host and linked originals sequentially',width,async page=>{
+  await page.evaluate(()=>{const collection={id:'batch',target:{name:'County'},documents:[{id:'pending',title:'First form',url:'https://county.gov/first.pdf'}],external_referrals:[{title:'Outside form',url:'https://cdn.example.gov/second.pdf',source_page_url:'https://county.gov/forms'}]};
+window.fixture.batchCollection=collection;
+window.fixture.savedPage={collections:[collection],actions:[],next_cursor:null};
+});
+
+  await page.getByText('My saved research',{exact:true}).click();
+await page.getByRole('button',{name:'Show my research',exact:true}).click();
+await page.getByText('Original files (2)',{exact:true}).click();
+
+  await page.getByRole('button',{name:'Save all remaining originals',exact:true}).click();
+
+  await page.getByRole('region',{name:'Save original — First form',exact:true}).waitFor();
+
+  assert.equal(await page.evaluate(()=>window.fixture.calls.length),1);
+
+  await page.evaluate(()=>window.fixture.finish[0]());
+
+  await page.getByRole('region',{name:'Save original — Outside form',exact:true}).waitFor();
+
+  assert.equal(await page.evaluate(()=>window.fixture.calls.length),2);
+
+  assert.equal(await page.evaluate(()=>window.fixture.calls[1].body.referral_url),'https://cdn.example.gov/second.pdf');
+
+  await page.evaluate(()=>window.fixture.finish[1]());
+
+  await page.getByText('File pass finished: 2 of 2 checked · 2 saved · 0 need review.',{exact:true}).waitFor();
+
+  assert.equal(await page.getByRole('link',{name:'Open saved original',exact:true}).count(),2);
+
+  assert.ok(await page.getByRole('button',{name:'Save all remaining originals',exact:true}).isDisabled());
+
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+
+  assert.equal(await page.evaluate(()=>window.fixture.applies.length),0);
+
+ },'reader');
+
+ for(const width of [320,1280])
+
+##### await check('file status shows waiting, 
+await check('file status shows waiting, verification, review and retry details honestly',width,async page=>{
+  await page.evaluate(()=>{window.fixture.savedPage={collections:[{id:'status',auto_refresh:false,target:{name:'County'},documents:[{id:'waiting',title:'Waiting form',url:'https://county.gov/wait.pdf',archive_state:{status:'failed',retry_after:'2099-01-01T00:00:00Z'}},{id:'verify',title:'Uploaded form',url:'https://county.gov/verify.pdf',archive_state:{status:'uploaded',file_url:'https://stored.gov/verify.pdf'}},{id:'uncertain',title:'Uncertain form',url:'https://county.gov/uncertain.pdf',archive_state:{status:'upload_uncertain'}},{id:'bad',title:'Incomplete receipt',url:'https://county.gov/bad.pdf',archive_state:{status:'complete'}},{id:'working',title:'Active upload',url:'https://county.gov/working.pdf',archive_state:{status:'uploading',lease_expires_at:'2099-01-01T00:00:00Z'}}]}],actions:[],next_cursor:null};
+});
+
+  await page.getByText('My saved research',{exact:true}).click();
+await page.getByRole('button',{name:'Show my research',exact:true}).click();
+await page.getByText('Original files (5)',{exact:true}).click();
+
+  await page.getByText('0 saved · 1 waiting · 1 working · 1 need verification · 2 need review',{exact:true}).waitFor();
+
+  assert.equal(await page.getByRole('progressbar',{name:'Verified saved originals',exact:true}).getAttribute('value'),'0');
+
+  await page.getByText(/Automatic downloads are paused for this collection/).waitFor();
+
+  await page.getByText('File uploaded;
+ verification still needed.',{exact:true}).waitFor();
+
+  await page.getByText('Saving file to storage.',{exact:true}).waitFor();
+
+  assert.ok(await page.getByRole('button',{name:'Working…',exact:true}).isDisabled());
+
+  await page.getByText('Upload outcome needs review;
+ automatic re-upload blocked.',{exact:true}).waitFor();
+
+  assert.equal(await page.locator('time').getAttribute('datetime'),'2099-01-01T00:00:00.000Z');
+
+  assert.equal(await page.getByRole('link',{name:'Open saved original',exact:true}).count(),0);
+
+  assert.equal(await page.evaluate(()=>window.fixture.calls.length),0);
+
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+
+ },'reader');
+
+ for(const width of [320,1280])
+
+##### await check('saved waiting pages continu
+await check('saved waiting pages continue with individual progress and stop after current page',width,async page=>{
+  await page.evaluate(()=>{const collection={id:'pages',target:{name:'County'},documents:[],discovery:{pending_pages:[{url:'https://county.gov/sign'},{url:'https://county.gov/electrical'}],gaps:[],last_pages:[],last_resources:[],outside_links:[],visited_count:1}};
+window.fixture.pageCollection=collection;
+window.fixture.savedPage={collections:[collection],actions:[],next_cursor:null};
+});
+
+  await page.getByText('My saved research',{exact:true}).click();
+await page.getByRole('button',{name:'Show my research',exact:true}).click();
+
+  await page.getByText('Website pages for County: 2 waiting · 0 problems',{exact:true}).click();
+
+  await page.getByRole('button',{name:'Scan remaining pages',exact:true}).click();
+
+  await page.getByRole('region',{name:'Scan research page — County',exact:true}).getByRole('progressbar').waitFor();
+
+  await page.getByText('Checking: https://county.gov/sign',{exact:true}).waitFor();
+
+  assert.equal(await page.evaluate(()=>window.fixture.calls.length),1);
+
+  assert.equal(await page.evaluate(()=>window.fixture.calls[0].name),'continueAddressResearchDiscovery');
+
+  assert.equal(await page.evaluate(()=>window.fixture.calls[0].body.collection_id),'pages');
+
+  await page.getByRole('button',{name:'Stop after this page',exact:true}).click();
+await page.evaluate(()=>window.fixture.finish[0]());
+
+  await page.getByText('Stopped after this page: 1 checked · 0 failed.',{exact:true}).waitFor();
+
+  assert.equal(await page.evaluate(()=>window.fixture.calls.length),1);
+
+  await page.getByText('Website pages for County: 1 waiting · 0 problems',{exact:true}).waitFor();
+
+  await page.getByText('Latest page checked',{exact:true}).click();
+await page.getByText('Page scanned.',{exact:true}).waitFor();
+
+  await page.getByText('Original files (1)',{exact:true}).click();
+await page.getByRole('button',{name:'Save original',exact:true}).waitFor();
+
+  assert.equal(await page.getByRole('link',{name:'Open saved original',exact:true}).count(),0);
+
+  assert.equal(await page.evaluate(()=>window.fixture.applies.length),0);
+
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+
+ },'reader');
+
+ for(const width of [320,1280])
+
+##### await check('page continuation drains th
+await check('page continuation drains the saved frontier sequentially and reveals new files',width,async page=>{
+  await page.evaluate(()=>{const collection={id:'pages',target:{name:'County'},documents:[],discovery:{pending_pages:[{url:'https://county.gov/sign'},{url:'https://county.gov/electrical'}],gaps:[],last_pages:[],last_resources:[],outside_links:[],visited_count:1}};
+window.fixture.pageCollection=collection;
+window.fixture.savedPage={collections:[collection],actions:[],next_cursor:null};
+});
+
+  await page.getByText('My saved research',{exact:true}).click();
+await page.getByRole('button',{name:'Show my research',exact:true}).click();
+await page.getByText('Website pages for County: 2 waiting · 0 problems',{exact:true}).click();
+await page.getByRole('button',{name:'Scan remaining pages',exact:true}).click();
+
+  assert.equal(await page.evaluate(()=>window.fixture.calls.length),1);
+await page.evaluate(()=>window.fixture.finish[0]());
+
+  await page.waitForFunction(()=>window.fixture.calls.length===2);
+await page.getByText('Checking: https://county.gov/electrical',{exact:true}).waitFor();
+await page.evaluate(()=>window.fixture.finish[1]());
+
+  await page.getByText('Remaining-page scan finished: 2 checked · 0 failed.',{exact:true}).waitFor();
+await page.getByText('Website pages for County: 0 waiting · 0 problems',{exact:true}).waitFor();
+
+  assert.ok(await page.getByRole('button',{name:'Scan remaining pages',exact:true}).isDisabled());
+
+  assert.equal(await page.evaluate(()=>window.fixture.calls.length),2);
+
+  await page.getByText('Original files (2)',{exact:true}).click();
+assert.equal(await page.getByRole('button',{name:'Save original',exact:true}).count(),2);
+
+  assert.equal(await page.getByRole('link',{name:'Open saved original',exact:true}).count(),0);
+
+  assert.equal(await page.evaluate(()=>window.fixture.applies.length),0);
+
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+
+ },'reader');
+
+
+ for(const width of [320,1280])
+
+##### await check('failed-page retry targets o
+await check('failed-page retry targets one retained gap with exact activity and preserves waiting pages',width,async page=>{
+  await page.evaluate(()=>{const collection={id:'retry',target:{name:'County'},documents:[],discovery:{pending_pages:[{url:'https://county.gov/waiting'}],gaps:[{url:'https://county.gov/broken',reason:'page_fetch_failed',detail:'HTTP 503'}],last_pages:[],last_resources:[],visited_count:1}};
+window.fixture.pageCollection=collection;
+window.fixture.savedPage={collections:[collection],actions:[],next_cursor:null};
+});
+
+  await page.getByText('My saved research',{exact:true}).click();
+await page.getByRole('button',{name:'Show my research',exact:true}).click();
+await page.getByText('Website pages for County: 1 waiting · 1 problems',{exact:true}).click();
+await page.getByText('Saved page problems (1)',{exact:true}).click();
+await page.getByRole('button',{name:'Retry this page',exact:true}).click();
+
+  await page.getByText('Checking: https://county.gov/broken',{exact:true}).waitFor();
+assert.equal(await page.evaluate(()=>window.fixture.calls[0].body.retry_page_url),'https://county.gov/broken');
+await page.getByRole('region',{name:'Retry research page — County',exact:true}).getByRole('progressbar').waitFor();
+assert.ok(await page.getByRole('button',{name:'Scan remaining pages',exact:true}).isDisabled());
+await page.evaluate(()=>window.fixture.finish[0]());
+
+  await page.getByText('Page retry finished: 1 checked · 0 failed.',{exact:true}).waitFor();
+await page.getByText('Website pages for County: 1 waiting · 0 problems',{exact:true}).waitFor();
+assert.equal(await page.evaluate(()=>window.fixture.calls.length),1);
+assert.equal(await page.getByRole('button',{name:'Retry this page',exact:true}).count(),0);
+assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+assert.equal(await page.evaluate(()=>window.fixture.applies.length),0);
+
+ },'reader');
+
+
+ for(const width of [320,1280])for(const stop of [true,false])
+
+##### await check('failed-page batch '+(stop?'
+await check('failed-page batch '+(stop?'stops after current page':'finishes once per saved failure'),width,async page=>{
+  await page.evaluate(()=>{const collection={id:'retry-batch',target:{name:'County'},documents:[],discovery:{pending_pages:[{url:'https://county.gov/waiting'}],gaps:[{url:'https://county.gov/first',reason:'page_fetch_failed'},{url:'https://county.gov/second',reason:'page_fetch_failed'}],last_pages:[],last_resources:[],visited_count:1}};
+window.fixture.pageCollection=collection;
+window.fixture.savedPage={collections:[collection],actions:[],next_cursor:null};
+});
+
+  await page.getByText('My saved research',{exact:true}).click();
+await page.getByRole('button',{name:'Show my research',exact:true}).click();
+await page.getByText('Website pages for County: 1 waiting · 2 problems',{exact:true}).click();
+await page.getByRole('button',{name:'Retry failed pages',exact:true}).click();
+await page.getByRole('progressbar',{name:'Retry failed pages',exact:true}).waitFor();
+await page.getByText('Checking: https://county.gov/first',{exact:true}).waitFor();
+
+  if(stop)await page.getByRole('button',{name:'Stop after this page',exact:true}).click();
+await page.evaluate(()=>window.fixture.finish[0]());
+
+  if(stop){await page.getByText('Stopped after this page: 1 checked · 0 failed.',{exact:true}).waitFor();
+assert.equal(await page.evaluate(()=>window.fixture.calls.length),1);
+}else{await page.waitForFunction(()=>window.fixture.calls.length===2);
+await page.getByText('Checking: https://county.gov/second',{exact:true}).waitFor();
+await page.evaluate(()=>window.fixture.finish[1]());
+await page.getByText('Failed-page retry pass finished: 2 checked · 0 failed.',{exact:true}).waitFor();
+assert.equal(await page.evaluate(()=>window.fixture.calls.length),2);
+}
+  assert.equal(await page.getByRole('progressbar',{name:'Retry failed pages',exact:true}).getAttribute('value'),stop?'1':'2');
+assert.equal(await page.evaluate(()=>window.fixture.pageCollection.discovery.pending_pages.length),1);
+assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+assert.equal(await page.evaluate(()=>window.fixture.applies.length),0);
+
+ },'reader');
+
+ await writeFile(path.join(root,'docs/permitting-selector-scan-browser-verification-2026-10-11.json'),JSON.stringify({tested_at:new Date().toISOString(),mode:'isolated Chromium;
+ actual component and production CSS;
+ mock API only',production_writes:0,checks:results},null,2)+'\n');
+console.log(results.length+' Chromium checks passed');
+
+}finally{await browser?.close();
+await vite?.close();
+await rm(scratch,{recursive:true,force:true});
+}
+
+

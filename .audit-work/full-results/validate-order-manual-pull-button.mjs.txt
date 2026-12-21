@@ -1,0 +1,5 @@
+PASS Order button swaps modes based on unsaved or durable pending changes; pull guards in-flight data
+PASS old refresh discarded, manual Sync reload accepted, and concurrent timer refresh blocked
+PASS authorized manual Order pull uses existing permanent-ID pull and cannot trigger Sales or Order push
+PASS pull vs push states and remaining durable pending queue are distinct
+

@@ -1,0 +1,3 @@
+Coverage reader passed: 6000 rows without total cap, repeated cursor/malformed page rejection, stale read cancellation, ambiguous/duplicate/incomplete identities and county isolation. No live calls.
+Repeated identities rejected within a page and across pages, including changed electrical authority snapshots.
+

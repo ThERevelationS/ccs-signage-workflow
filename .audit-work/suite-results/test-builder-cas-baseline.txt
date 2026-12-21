@@ -1,0 +1,5 @@
+ok CB1 every builderService estimate-CAS call aligns baseline keys with nextFields keys
+ok CB2 the aligned construction round-trips — baseline covers every nextFields key
+ok CB3 the BROKEN construction really does throw — pinning what the defect did
+ok CB4 every replaceEstimateFieldsIfUnchanged call in src/ is baseline-aligned
+builder-cas-baseline passed=4 failed=0

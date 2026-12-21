@@ -1,0 +1,15 @@
+✔ staffDataRead authenticates the EmailGate session before entity access (0.6681ms)
+✔ staffDataRead whitelists every staff-facing gated entity (0.178ms)
+✔ staffDataRead redacts credential and session fields (0.6482ms)
+✔ staffDataRead bounds all inputs (0.0975ms)
+✔ the shim exposes only read methods and attaches the session (0.1032ms)
+✔ no staff-facing file reads a role-gated entity directly (1261.8052ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 6
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1266.6897
+

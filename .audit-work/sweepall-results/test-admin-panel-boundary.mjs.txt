@@ -1,0 +1,13 @@
+✔ All 17 Admin pages and 15 nested panels plus integration/scheduled-jobs panels retain their TabsContent semantics through error boundaries (0.8823ms)
+✔ Active Admin tab content bounds wide panel data to internal horizontal scrolling (0.1039ms)
+✔ Retry focus is owned by the exact selected tab and never an unrelated input (0.1913ms)
+✔ Panel boundary offers an accessible manual-only retry without exposing raw errors (0.0986ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 4.6592
+

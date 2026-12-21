@@ -1,0 +1,8 @@
+PASS Desktop start, pause, reload recovery and reset
+PASS Narrow mobile: visual countdown stays within viewport
+PASS End of focus opens completion dialog once; break is manual
+PASS Second account cannot see first account's task or timer
+PASS Two tabs share focus state without overwriting one another
+PASS 5/5 isolated Focus Timer Chromium scenarios
+
+[baseline-browser-mapping] The data in this module is over two months old.  To ensure accurate Baseline data, please update: `npm i baseline-browser-mapping@latest -D`

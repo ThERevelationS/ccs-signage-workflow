@@ -1,0 +1,8 @@
+PASS queue policy distinguishes coordinator contention from rate limits and stale-run review
+PASS Order write does not retry before a Retry-After longer than its bounded safe wait
+PASS short definitive 429 backoff stays inside one serialized backend invocation
+PASS concurrent users cannot reclaim an active Order coordinator during 429 backoff
+PASS Order transport bounds individual 429 waits without changing legacy defaults
+PASS same-browser clicks serialize before awaiting, unverified reads block sync, Order actions do not replay wholesale after 429, and coordinator-busy retries remain patient
+PASS each explicit Order Save & Sync owns one backend coordinator through its write lifecycle
+

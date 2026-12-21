@@ -1,0 +1,17 @@
+ok DM1 duplicating an item remaps its pole to the CLONE, never the original
+ok DM2 dependent cabinets ride the cloned pole through two remapping hops
+ok DM3 duplicating a wall remaps its cap and never geometry-writes the cap
+ok DM4 duplication translates geometry by the offset exactly
+ok DM5 wall points translate, preserving segment lengths exactly
+ok DM6 include_dependents:false clones only the selected rows
+ok DM7 the source project is never mutated
+ok DM8 mirror-copy reflects an item about the line by footprint center
+ok DM9 reflection flips rotation sign — orientation reverses
+ok DM10 poles reflect as points
+ok DM11 wall points reflect coordinate-wise with lengths preserved
+ok DM12 in_place mode preserves ids so existing references keep working
+ok DM13 edge-anchored mirroring resolves the item edge line
+ok DM14 malformed mirror specs throw honestly, never guess a line
+ok DM15 cloned ids never collide with existing component ids
+foundation-duplicate-mirror passed=15 failed=0
+

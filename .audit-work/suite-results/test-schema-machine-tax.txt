@@ -1,0 +1,1 @@
+PASS machine + tax schema (Machine 13 fields + profiles shape, TaxAgency 6 fields, TaxGroup.agency_id, backend-only RLS, VinylMachine/MachineRate untouched)

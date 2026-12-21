@@ -1,0 +1,6 @@
+PASS untouched minute-only controls preserve exact original seconds and milliseconds
+PASS all editable Time Clock wall-clock fields avoid device-timezone Date parsing
+PASS prepopulated correction editors preserve exact authoritative punch instants when unchanged
+PASS all 8 current Time Clock datetime controls are covered by the hardened surfaces
+PASS 4/4 Time Clock company-time input hardening scenarios
+

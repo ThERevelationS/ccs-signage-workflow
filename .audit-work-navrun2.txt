@@ -1,0 +1,194 @@
+[baseline-browser-mapping] The data in this module is over two months old.  To ensure accurate Baseline data, please update: `npm i baseline-browser-mapping@latest -D`
+Error: [31m  Failed to scan for dependencies from entries:
+  E:/Temp/ccs-admin-nav-BfOT7m/index.html
+
+  [39m[31mX [41;31m[[41;97mERROR[41;31m][0m [1mNo matching export in "E:/Temp/ccs-admin-nav-BfOT7m/mockEntityList.js" for import "withRateLimitRetry"[0m
+
+    src/components/shared/globalSettingsPersistence.js:2:9:
+[37m      2 │ import { [32mwithRateLimitRetry[37m } from "@/lib/loadAllEntityRows";
+        ╵          [32m~~~~~~~~~~~~~~~~~~[0m
+
+
+    at failureErrorWithLog (D:\DevinProjects\ccs-deploy-tip\node_modules\esbuild\lib\main.js:1467:15)
+    at D:\DevinProjects\ccs-deploy-tip\node_modules\esbuild\lib\main.js:926:25
+    at runOnEndCallbacks (D:\DevinProjects\ccs-deploy-tip\node_modules\esbuild\lib\main.js:1307:45)
+    at buildResponseToResult (D:\DevinProjects\ccs-deploy-tip\node_modules\esbuild\lib\main.js:924:7)
+    at D:\DevinProjects\ccs-deploy-tip\node_modules\esbuild\lib\main.js:936:9
+    at new Promise (<anonymous>)
+    at requestCallbacks.on-end (D:\DevinProjects\ccs-deploy-tip\node_modules\esbuild\lib\main.js:935:54)
+    at handleRequest (D:\DevinProjects\ccs-deploy-tip\node_modules\esbuild\lib\main.js:628:17)
+    at handleIncomingPacket (D:\DevinProjects\ccs-deploy-tip\node_modules\esbuild\lib\main.js:653:7)
+    at Socket.readFromStdout (D:\DevinProjects\ccs-deploy-tip\node_modules\esbuild\lib\main.js:581:7)
+FAIL Desktop group switching and selected-panel behavior
+FAIL Deep links to nested Time Clock and Backend settings
+FAIL Keyboard Enter opens first result and Escape clears query
+FAIL Browser Back/Forward restores selected category and panel
+FAIL No Admin nav overflow at 320px
+FAIL No Admin nav overflow at 375px
+FAIL No Admin nav overflow at 768px
+FAIL No Admin nav overflow at 1440px
+FAIL Phone category strip scrolls to deep-linked System without widening Admin
+FAIL Phone grids retain every Backend and Time Clock subtab without clipping
+FAIL Wide Admin panel scrolls internally and does not widen 320px page
+FAIL Short mobile viewport restores the active Backend subtab without stealing focus
+FAIL Nested keyboard arrows retain focus and selected tab during mobile switches
+FAIL History restores nested selection and keeps focus on the active nested tab
+FAIL Search-selected nested settings preserve search focus at mobile width
+FAIL History reveal scrolls only the constrained Admin viewport to nested active tab
+FAIL Orientation resize keeps the active category and nested Backend tab visible
+FAIL Dynamic Admin navigation height reveals an active nested tab without moving focus
+FAIL Scrolling into a long Admin panel prevents layout observer snap-back
+FAIL Focused Admin search is not displaced by dynamic navigation layout
+FAIL Non-admin excludes restricted sections from search and category bar
+FAIL Keyboard arrows move category focus without changing the selected page
+FAIL Non-admin category keyboard wraps only through accessible buttons
+FAIL Clicking a search result retains focus on the search control
+FAIL Search arrows highlight and Enter opens the selected result without losing input focus
+FAIL Search reverse arrows wrap; editing and Escape reset the highlighted result
+FAIL Screen reader combobox points to the highlighted option and retains input focus
+FAIL Screen reader search attributes reset after no matches or Escape
+FAIL Returning to Admin restores the most recent nested tab and direct links win
+FAIL Saved Admin navigation never crosses user identities
+FAIL Role downgrade hides and clears previously saved restricted destinations
+FAIL Nested Backend panel render failure is isolated, retryable and does not reveal exception
+FAIL Failed Users panel does not block access to other main Admin categories
+FAIL Failed automation read shows retry, not an empty rule list or editable controls
+FAIL Successful automation retry distinguishes actual rules from a failed read
+FAIL Email Groups read failure blocks edits, explains error and recovers only after verified retry
+FAIL Automations group choices fail independently and retry without enabling unverified editing
+FAIL Automation draft resumes after a panel crash and retry without any save
+FAIL Automation new/edit never overwrite a parked unsaved draft
+FAIL Automation concurrent double Save dispatches one synthetic update
+FAIL Delayed confirmed Automation create receipt dispatches only one write
+FAIL Recovered delayed create receipt retains draft until matching read-only review
+FAIL Existing-name create collision is never treated as a confirmed new rule
+FAIL Concurrent canonical create winner is flagged for read-only review
+FAIL Missing create receipt version blocks save despite a found rule
+FAIL Lost create receipt with empty verification remains blocked and preserves draft
+FAIL Late create receipt cannot close or overwrite a replacement Admin session
+FAIL Uncertain Automation update has read-only matching review and no duplicate save
+FAIL Failed or absent read leaves uncertain Automation save fenced until explicit discard
+FAIL Changed Automation version blocks stale acknowledgment without losing the draft
+FAIL New duplicate Automation blocks stale create acknowledgment
+FAIL Failed acknowledgment read requires fresh review and never resends Automation
+FAIL Post-review Automation draft edits cannot be discarded by stale acknowledgment
+FAIL Late acknowledgment read cannot discard next Admin session draft
+FAIL Timed-out Automation verification unlocks a fresh read and ignores the late old result
+FAIL Timed-out Automation acknowledgment requires new verification and rejects the late response
+FAIL Repeated Automation read failures retain draft, restore retry focus, and allow safe Admin navigation
+FAIL Recovery focus does not steal typing focus on late failed Automation read
+FAIL Late uncertain-save verification cannot affect a replacement Admin session
+FAIL Stale Automation update completion cannot change the next Admin session
+FAIL Automation acknowledgment adopts complete verified list and rejects older pending list result
+FAIL Acknowledgment of twice-verified missing Automation displays true empty state only
+FAIL Failed read after Automation acknowledgment hides earlier verified list and recovers safely
+FAIL User directory read failure is explicit and cannot authorize account changes
+FAIL User directory verified-empty state is distinct from an unsuccessful read
+FAIL Invite session switch stops old create follow-ups and keeps new success
+FAIL Late old onboarding failure cannot change new invitation or call old Smartsheet
+FAIL Late old Smartsheet response cannot erase the current invitation form draft
+FAIL Old Account update cannot begin password follow-up or overwrite new Admin editor
+FAIL Old password-save failure cannot alert or clear new session draft
+FAIL Ordinary user edit still saves once and invokes its own password step
+FAIL Ordinary toggle fences synchronous duplicates and preserves parked draft through read-only recovery
+FAIL Interrupted delete requires fresh read-only acknowledgment; changed and failed reads retain fence
+FAIL Timed-out toggle stays fenced through late receipt and invalidates in-flight recovery evidence
+FAIL Operation read timeout and late completion cannot replace a newer recovery read
+FAIL Late ordinary toggle cannot mutate the next Admin session
+FAIL Late ordinary delete cannot mutate the next Admin session
+FAIL Pre-dispatch toggle validation releases the operation lock without uncertain review
+FAIL Pre-dispatch save validation keeps the editor draft without uncertain review
+FAIL Expired Admin capability re-locks instead of dispatching a stale credential
+FAIL Expired Admin capability re-locks an editor save without dispatching
+FAIL Admin re-locks itself at the moment the stored capability expires
+FAIL Admin shows the stored capability expiry time while unlocked
+FAIL Email Groups forwards the current stored capability at write time
+FAIL Email Groups capability expiring mid-draft fails before dispatch and keeps the draft
+Admin real-page synthetic Chromium acceptance: 0/85 PASS
+FAILURES:
+  Desktop group switching and selected-panel behavior :: page.goto: Timeout 30000ms exceeded.
+  Deep links to nested Time Clock and Backend settings :: locator.waitFor: Timeout 30000ms exceeded.
+  Keyboard Enter opens first result and Escape clears query :: locator.waitFor: Timeout 30000ms exceeded.
+  Browser Back/Forward restores selected category and panel :: locator.waitFor: Timeout 30000ms exceeded.
+  No Admin nav overflow at 320px :: locator.waitFor: Timeout 30000ms exceeded.
+  No Admin nav overflow at 375px :: locator.waitFor: Timeout 30000ms exceeded.
+  No Admin nav overflow at 768px :: locator.waitFor: Timeout 30000ms exceeded.
+  No Admin nav overflow at 1440px :: locator.waitFor: Timeout 30000ms exceeded.
+  Phone category strip scrolls to deep-linked System without widening Admin :: locator.waitFor: Timeout 30000ms exceeded.
+  Phone grids retain every Backend and Time Clock subtab without clipping :: locator.waitFor: Timeout 30000ms exceeded.
+  Wide Admin panel scrolls internally and does not widen 320px page :: locator.waitFor: Timeout 30000ms exceeded.
+  Short mobile viewport restores the active Backend subtab without stealing focus :: locator.waitFor: Timeout 30000ms exceeded.
+  Nested keyboard arrows retain focus and selected tab during mobile switches :: locator.waitFor: Timeout 30000ms exceeded.
+  History restores nested selection and keeps focus on the active nested tab :: locator.waitFor: Timeout 30000ms exceeded.
+  Search-selected nested settings preserve search focus at mobile width :: locator.waitFor: Timeout 30000ms exceeded.
+  History reveal scrolls only the constrained Admin viewport to nested active tab :: locator.waitFor: Timeout 30000ms exceeded.
+  Orientation resize keeps the active category and nested Backend tab visible :: locator.waitFor: Timeout 30000ms exceeded.
+  Dynamic Admin navigation height reveals an active nested tab without moving focus :: locator.waitFor: Timeout 30000ms exceeded.
+  Scrolling into a long Admin panel prevents layout observer snap-back :: locator.waitFor: Timeout 30000ms exceeded.
+  Focused Admin search is not displaced by dynamic navigation layout :: locator.waitFor: Timeout 30000ms exceeded.
+  Non-admin excludes restricted sections from search and category bar :: locator.waitFor: Timeout 30000ms exceeded.
+  Keyboard arrows move category focus without changing the selected page :: locator.waitFor: Timeout 30000ms exceeded.
+  Non-admin category keyboard wraps only through accessible buttons :: locator.waitFor: Timeout 30000ms exceeded.
+  Clicking a search result retains focus on the search control :: locator.waitFor: Timeout 30000ms exceeded.
+  Search arrows highlight and Enter opens the selected result without losing input focus :: locator.waitFor: Timeout 30000ms exceeded.
+  Search reverse arrows wrap; editing and Escape reset the highlighted result :: locator.waitFor: Timeout 30000ms exceeded.
+  Screen reader combobox points to the highlighted option and retains input focus :: locator.waitFor: Timeout 30000ms exceeded.
+  Screen reader search attributes reset after no matches or Escape :: locator.waitFor: Timeout 30000ms exceeded.
+  Returning to Admin restores the most recent nested tab and direct links win :: locator.waitFor: Timeout 30000ms exceeded.
+  Saved Admin navigation never crosses user identities :: locator.waitFor: Timeout 30000ms exceeded.
+  Role downgrade hides and clears previously saved restricted destinations :: locator.waitFor: Timeout 30000ms exceeded.
+  Nested Backend panel render failure is isolated, retryable and does not reveal exception :: locator.waitFor: Timeout 30000ms exceeded.
+  Failed Users panel does not block access to other main Admin categories :: locator.waitFor: Timeout 30000ms exceeded.
+  Failed automation read shows retry, not an empty rule list or editable controls :: locator.waitFor: Timeout 30000ms exceeded.
+  Successful automation retry distinguishes actual rules from a failed read :: locator.waitFor: Timeout 30000ms exceeded.
+  Email Groups read failure blocks edits, explains error and recovers only after verified retry :: locator.waitFor: Timeout 30000ms exceeded.
+  Automations group choices fail independently and retry without enabling unverified editing :: locator.waitFor: Timeout 30000ms exceeded.
+  Automation draft resumes after a panel crash and retry without any save :: locator.waitFor: Timeout 30000ms exceeded.
+  Automation new/edit never overwrite a parked unsaved draft :: locator.waitFor: Timeout 30000ms exceeded.
+  Automation concurrent double Save dispatches one synthetic update :: locator.waitFor: Timeout 30000ms exceeded.
+  Delayed confirmed Automation create receipt dispatches only one write :: locator.waitFor: Timeout 30000ms exceeded.
+  Recovered delayed create receipt retains draft until matching read-only review :: locator.waitFor: Timeout 30000ms exceeded.
+  Existing-name create collision is never treated as a confirmed new rule :: locator.waitFor: Timeout 30000ms exceeded.
+  Concurrent canonical create winner is flagged for read-only review :: locator.waitFor: Timeout 30000ms exceeded.
+  Missing create receipt version blocks save despite a found rule :: locator.waitFor: Timeout 30000ms exceeded.
+  Lost create receipt with empty verification remains blocked and preserves draft :: locator.waitFor: Timeout 30000ms exceeded.
+  Late create receipt cannot close or overwrite a replacement Admin session :: locator.waitFor: Timeout 30000ms exceeded.
+  Uncertain Automation update has read-only matching review and no duplicate save :: locator.waitFor: Timeout 30000ms exceeded.
+  Failed or absent read leaves uncertain Automation save fenced until explicit discard :: locator.waitFor: Timeout 30000ms exceeded.
+  Changed Automation version blocks stale acknowledgment without losing the draft :: locator.waitFor: Timeout 30000ms exceeded.
+  New duplicate Automation blocks stale create acknowledgment :: locator.waitFor: Timeout 30000ms exceeded.
+  Failed acknowledgment read requires fresh review and never resends Automation :: locator.waitFor: Timeout 30000ms exceeded.
+  Post-review Automation draft edits cannot be discarded by stale acknowledgment :: locator.waitFor: Timeout 30000ms exceeded.
+  Late acknowledgment read cannot discard next Admin session draft :: locator.waitFor: Timeout 30000ms exceeded.
+  Timed-out Automation verification unlocks a fresh read and ignores the late old result :: locator.waitFor: Timeout 30000ms exceeded.
+  Timed-out Automation acknowledgment requires new verification and rejects the late response :: locator.waitFor: Timeout 30000ms exceeded.
+  Repeated Automation read failures retain draft, restore retry focus, and allow safe Admin navigation :: locator.waitFor: Timeout 30000ms exceeded.
+  Recovery focus does not steal typing focus on late failed Automation read :: locator.waitFor: Timeout 30000ms exceeded.
+  Late uncertain-save verification cannot affect a replacement Admin session :: locator.waitFor: Timeout 30000ms exceeded.
+  Stale Automation update completion cannot change the next Admin session :: locator.waitFor: Timeout 30000ms exceeded.
+  Automation acknowledgment adopts complete verified list and rejects older pending list result :: locator.waitFor: Timeout 30000ms exceeded.
+  Acknowledgment of twice-verified missing Automation displays true empty state only :: locator.waitFor: Timeout 30000ms exceeded.
+  Failed read after Automation acknowledgment hides earlier verified list and recovers safely :: locator.waitFor: Timeout 30000ms exceeded.
+  User directory read failure is explicit and cannot authorize account changes :: locator.waitFor: Timeout 30000ms exceeded.
+  User directory verified-empty state is distinct from an unsuccessful read :: locator.waitFor: Timeout 30000ms exceeded.
+  Invite session switch stops old create follow-ups and keeps new success :: locator.waitFor: Timeout 30000ms exceeded.
+  Late old onboarding failure cannot change new invitation or call old Smartsheet :: locator.waitFor: Timeout 30000ms exceeded.
+  Late old Smartsheet response cannot erase the current invitation form draft :: locator.waitFor: Timeout 30000ms exceeded.
+  Old Account update cannot begin password follow-up or overwrite new Admin editor :: locator.waitFor: Timeout 30000ms exceeded.
+  Old password-save failure cannot alert or clear new session draft :: locator.waitFor: Timeout 30000ms exceeded.
+  Ordinary user edit still saves once and invokes its own password step :: locator.waitFor: Timeout 30000ms exceeded.
+  Ordinary toggle fences synchronous duplicates and preserves parked draft through read-only recovery :: locator.waitFor: Timeout 30000ms exceeded.
+  Interrupted delete requires fresh read-only acknowledgment; changed and failed reads retain fence :: locator.waitFor: Timeout 30000ms exceeded.
+  Timed-out toggle stays fenced through late receipt and invalidates in-flight recovery evidence :: locator.waitFor: Timeout 30000ms exceeded.
+  Operation read timeout and late completion cannot replace a newer recovery read :: locator.waitFor: Timeout 30000ms exceeded.
+  Late ordinary toggle cannot mutate the next Admin session :: locator.waitFor: Timeout 30000ms exceeded.
+  Late ordinary delete cannot mutate the next Admin session :: locator.waitFor: Timeout 30000ms exceeded.
+  Pre-dispatch toggle validation releases the operation lock without uncertain review :: locator.waitFor: Timeout 30000ms exceeded.
+  Pre-dispatch save validation keeps the editor draft without uncertain review :: locator.waitFor: Timeout 30000ms exceeded.
+  Expired Admin capability re-locks instead of dispatching a stale credential :: locator.waitFor: Timeout 30000ms exceeded.
+  Expired Admin capability re-locks an editor save without dispatching :: locator.waitFor: Timeout 30000ms exceeded.
+  Admin re-locks itself at the moment the stored capability expires :: locator.waitFor: Timeout 30000ms exceeded.
+  Admin shows the stored capability expiry time while unlocked :: locator.waitFor: Timeout 30000ms exceeded.
+  Email Groups forwards the current stored capability at write time :: locator.waitFor: Timeout 30000ms exceeded.
+  Email Groups capability expiring mid-draft fails before dispatch and keeps the draft :: locator.waitFor: Timeout 30000ms exceeded.
+exit: 1

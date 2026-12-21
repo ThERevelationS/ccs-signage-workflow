@@ -1,0 +1,39 @@
+✔ Backend deadline rejects an indefinitely stalled read and prevents new checks from starting (59.5347ms)
+✔ Backend deadline caps parallel stalled reads and never returns a partial array (45.122ms)
+✔ Normal and failed reads retain prior behavior ahead of deadline (0.2651ms)
+✔ Invalid backend deadlines fail before any check starts (0.1543ms)
+✔ Client deadline rejects a hung function response but doesn't display its late success (44.3259ms)
+✔ Client deadline accepts verified fast responses and propagates real failures (0.3558ms)
+✖ Only deletion-impact invocation receives client deadline, without changing admin writes (20.6547ms)
+ℹ tests 7
+ℹ suites 0
+ℹ pass 6
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 173.2821
+
+✖ failing tests:
+
+test at scripts\test-admin-deletion-impact-timeout.mjs:91:1
+✖ Only deletion-impact invocation receives client deadline, without changing admin writes (20.6547ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  2 !== 1
+  
+      at TestContext.<anonymous> (file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-admin-deletion-impact-timeout.mjs:97:10)
+      at Test.runInAsyncScope (node:internal/test_runner/test:896:14)
+      at Test.run (node:internal/test_runner/test:1446:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:1018:18)
+      at Test.postRun (node:internal/test_runner/test:1588:19)
+      at Test.run (node:internal/test_runner/test:1511:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1018:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 2,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+

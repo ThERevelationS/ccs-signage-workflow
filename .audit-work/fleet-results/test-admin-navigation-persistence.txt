@@ -1,0 +1,14 @@
+✔ Saved Admin tabs are isolated to a real user identity (1.0977ms)
+✔ Explicit Admin URLs override saved tab and nested subtab (0.1565ms)
+✔ Revoked or unknown Admin sections never restore after role change (0.6658ms)
+✔ Storage denial, malformed entries and missing identity fail open to safe default (0.1533ms)
+✔ Admin portal persists only after unlock and uses saved nested destination (0.6993ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 5.2267
+

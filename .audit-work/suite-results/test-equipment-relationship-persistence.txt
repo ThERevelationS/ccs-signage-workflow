@@ -1,0 +1,1 @@
+PASS equipment relationship persistence (5 cases)

@@ -1,0 +1,17 @@
+
+node:fs:1469
+  binding.ftruncate(fd, len < 0 ? 0 : len);
+          ^
+
+Error: ENOSPC: no space left on device, ftruncate
+    at Object.ftruncateSync (node:fs:1469:11)
+    at file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-outbox-maintenance.mjs:25:6
+    at ModuleJobSync.run (node:internal/modules/esm/module_job:679:46)
+    at node:internal/modules/run_main:199:19
+    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:105:5) {
+  errno: -4055,
+  code: 'ENOSPC',
+  syscall: 'ftruncate'
+}
+
+Node.js v26.15.1

@@ -1,0 +1,69 @@
+PASS typed child hierarchy is memoized with the checklist
+PASS main checklist rendering reuses memoized typed task and detail arrays
+PASS checklist-option rendering reuses the same memoized row metadata
+PASS subtask render paths no longer filter parent children on every render
+PASS task and detail render setup no longer filters the same item children
+PASS status condition options are indexed instead of scanning all conditions per row
+PASS indexed condition options preserve configured global condition order
+PASS completed section reuses indexed status options
+PASS completed section memoizes visible groups and count in one pass
+PASS collapse-all state is memoized across unrelated checklist renders
+PASS search and Needs Input navigation use direct rendered-row lookup first
+PASS row display hierarchy metadata is memoized instead of rebuilt per render
+PASS attention badges use one memoized row lookup
+PASS Needs Input navigation reuses memoized active/completed membership
+PASS active search index is built during active/completed classification
+PASS nested checklist indentation preserves phone width
+PASS inline nested add controls use reduced phone indentation
+PASS inline add task and detail forms reserve a full phone input row
+PASS inline editors reserve a full phone row for text and actions
+PASS task assignment actions use a dedicated phone row
+PASS main and detail quick-add actions use a dedicated phone row
+PASS standalone destructive actions use an intentional phone row
+PASS deep sub-template detail tasks can wrap on phones
+PASS Needs Input navigation moves keyboard focus to the revealed row
+PASS search navigation focuses every rendered result row without adding tab stops
+PASS clearing search returns keyboard focus to the search field
+PASS Escape from a focused search result returns to search without hijacking child controls
+PASS Escape from a Needs Input target returns to the Needs Input summary
+PASS navigation highlights clear when interaction leaves the highlighted row
+PASS status transitions safely release Active/Completed navigation focus
+PASS reclassified or resolved navigation results do not retain stale highlights
+PASS confirmed checklist deletion clears stale Search and Needs Input navigation
+PASS delete confirmation restores focus after unmount, while Cancel keeps native restoration
+PASS collapsing products, details, or Completed clears only hidden navigation results
+PASS collapsing does not steal focus from visible controls and recovers stranded focus
+PASS delayed focus callbacks cancel on dialog close or Template Builder switch
+PASS Save and Revisit opens focus-safe confirmation without bypassing date selection
+PASS cancelled Revisit confirmation returns focus to Save & Revisit without saving
+PASS warning dialogs restore keyboard focus to editing after dismissal
+PASS rejected custom-status entries retain draft and popup selection
+PASS custom-status Cancel, Escape and close preserve per-row drafts and restore focus
+PASS Other status transitions defer focus until popup close, including Completed rows
+PASS successful Other application clears draft and requests post-close focus
+PASS Other popup closure skips collapsed rows and uses visible fallback controls
+PASS rapid successive status warnings preserve popup draft and focus until each warning closes
+PASS Work Order switch and reload cancel stale warning focus and drafts
+PASS overlapping Work Order reloads ignore stale results and missing records recover on retry
+PASS failed initial read cannot impersonate empty checklist; retry loads valid empty data
+PASS deleted, completed, rider and moved-task Work Orders refuse stale reload; SIPs and WIP-configured tasks remain eligible
+PASS fresh SIP completion status governs whether Complete stays available after reload
+PASS failed-load focus waits for dialogs and prioritizes the current loading error
+PASS verified reload focuses the current checklist heading only after modal cleanup
+PASS failed-load UI separates errors, offers retry and blocks stale saves
+PASS confirmed reload preserves all inline and status drafts on failure, then clears them only on verified success
+PASS Reload latest confirms unsaved edits and preserves them when cancelled
+PASS unfinished inline text blocks Save & Revisit and Complete before any write
+PASS unfinished edit warning returns focus to the exact draft, reopening nested rows
+PASS same-tick SIPS saves, Cancel and Reload serialize with retry-safe guards
+PASS checklist editor and custom status controls are inert during saving or failed reload
+PASS checklist builder and Add Item actions cannot start during loading or saving
+PASS save feedback is announced and Save & Revisit label recovers after save
+PASS read-only interrupted save verifier requires matching checklist, products, Revisit, completion and workflow
+PASS lost checklist-save and completion responses reconcile without duplicate writes; uncertain outcomes block retry and retain Revisit
+63/63 SIPS checklist hierarchy performance checks passed
+
+Error loading data: Error: Work Order no longer available. Close and reopen the checklist.
+    at loadData (eval at <anonymous> (file:///D:/DevinProjects/ccs-deploy-tip/scripts/validate-sips-checklist-performance.mjs:980:20), <anonymous>:33:29)
+    at async file:///D:/DevinProjects/ccs-deploy-tip/scripts/validate-sips-checklist-performance.mjs:1036:3
+    at async file:///D:/DevinProjects/ccs-deploy-tip/scripts/validate-sips-checklist-performance.mjs:974:1

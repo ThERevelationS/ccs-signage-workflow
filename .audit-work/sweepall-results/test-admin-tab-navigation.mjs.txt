@@ -1,0 +1,15 @@
+✔ Five categorized groups preserve all 17 Admin pages and their panels (1.9598ms)
+✔ Non-admin navigation omits restricted pages and empty categories (0.23ms)
+✔ Category navigation stays synchronized to the selected URL tab (0.2577ms)
+✔ Nested active tabs are scrolled into the Admin viewport without stealing search focus (0.2076ms)
+✔ Resize observers keep responsive Admin tabs visible without overriding user focus (0.1708ms)
+✔ Category scroll and responsive grid tabs remain bounded on phones and desktop (0.3ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 6
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 6.1871
+

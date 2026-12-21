@@ -1,0 +1,31 @@
+✔ Clothing sizes edited on different keys merge without a conflict (1.5249ms)
+✔ Same clothing-size key modified differently conflicts by exact field (0.171ms)
+✔ Deleting one clothing field keeps unrelated newly added latest field (0.0893ms)
+✔ Adding a clothing size on both sides safely merges distinct keys (0.0564ms)
+✔ Deleting whole clothing object while another admin changes it is atomic (0.0676ms)
+✔ Contacts with unchanged unique identities merge different fields of same person (0.1507ms)
+✔ Contacts with unchanged identity merge changes to different people (0.1039ms)
+✔ Same contact field changed twice produces a precise conflict (0.1168ms)
+✔ Identical new value on both sides is not a conflict (0.0991ms)
+✔ Unsafe contact identity/list change (reordered entries) stays atomic (0.1398ms)
+✔ Unsafe contact identity/list change (admin appended contact) stays atomic (0.0669ms)
+✔ Unsafe contact identity/list change (admin removed contact) stays atomic (0.0582ms)
+✔ Unsafe contact identity/list change (user appended contact) stays atomic (0.4434ms)
+✔ Unsafe contact identity/list change (user renamed contact) stays atomic (0.0825ms)
+✔ Unsafe contact identity/list change (admin changed relationship) stays atomic (0.0378ms)
+✔ Unsafe contact identity/list change (ambiguous duplicate) stays atomic (0.0468ms)
+✔ Unsafe contact identity/list change (missing stable name) stays atomic (0.0317ms)
+✔ Contact-array deletion is safe only if latest is unchanged (0.0572ms)
+✔ Top-level HR fields remain backward-compatible and atomic (0.0402ms)
+✔ Conflict field names in UI are precise and do not expose field values (0.3354ms)
+✔ Special JSON property names cannot mutate the draft merge prototype (0.0784ms)
+✔ Malformed envelopes fail closed, and input records remain unchanged (0.2753ms)
+ℹ tests 22
+ℹ suites 0
+ℹ pass 22
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 7.4124
+

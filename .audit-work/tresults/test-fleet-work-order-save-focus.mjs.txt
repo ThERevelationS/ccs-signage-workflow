@@ -1,0 +1,18 @@
+✔ created work order: refreshed list focuses newly created row (1.0396ms)
+✔ edited work order: refreshed list focuses existing row (0.0868ms)
+✔ board: skips hidden desktop card and focuses visible mobile card (0.1031ms)
+✔ board: skips hidden mobile card and focuses visible desktop card (0.0517ms)
+✔ editing to a status excluded by current filters focuses status filter (0.1584ms)
+✔ creating under a filter that hides the result focuses status filter (0.1323ms)
+✔ visible row without its control gives a safe filter fallback (0.0752ms)
+✔ board: hidden-only card cannot capture focus (0.0654ms)
+✔ stale save identity cannot focus an unrelated row (0.1039ms)
+ℹ tests 9
+ℹ suites 0
+ℹ pass 9
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 5.5181
+

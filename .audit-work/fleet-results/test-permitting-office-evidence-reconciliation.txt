@@ -1,0 +1,32 @@
+✔ well-formed saved office and profile IDs remain references, not proof of authority (1.4122ms)
+✔ unlinked saved locality leaves verified office flagged for profile relationship review (0.2308ms)
+✔ explicitly linked but unavailable profile ID cannot become verified via names (0.1148ms)
+✔ state and name conflict flag office link review without replacing saved IDs (0.1345ms)
+✔ legacy broad electrical role does not establish issuer or inspector assignments (0.0955ms)
+✔ same office can have two explicitly assigned electrical roles but no automatic approval (0.0968ms)
+✔ unverified configured offices are not promoted to staff verified (0.0947ms)
+✔ staff-verified role missing reviewer, time or notes produces inspectable review flags (8.1292ms)
+✔ canonical office ID is provenance only; missing canonical ID is explicit normalization review (0.223ms)
+✔ pending issuer and inspector assignments expose missing canonical identity without promotion (0.3402ms)
+✔ padded or nonstring canonical identity is malformed for historical and pending roles (0.7111ms)
+✔ unassigned legacy categories do not become electrical assignments through identity flags (0.0796ms)
+✔ duplicates, missing scoped office ID and missing name remain review items (0.0888ms)
+✔ unsupported or missing reviewed roles do not silently pass (0.0488ms)
+✔ Ohio evidence reviews before Kentucky; scope ignores other states (0.1017ms)
+✔ no saved offices never means permitting authority complete (0.0331ms)
+✔ six thousand saved offices have no total cap and remain read-only (38.8618ms)
+✔ distinct local copy IDs sharing exact canonical issuer identity become review items (0.4223ms)
+✔ shared canonical provider across distinct roles or localities is never grouped as a duplicate (0.1462ms)
+✔ duplicate role entries do not count a single copy twice; pending copies still need identity review (0.1894ms)
+✔ only exact nonempty canonical IDs establish duplicate-copy candidates (0.0959ms)
+✔ thousands of copies for both roles retain bounded per-copy counts without mutation (27.5842ms)
+✔ malformed collections or locality identity fail safely (0.636ms)
+ℹ tests 23
+ℹ suites 0
+ℹ pass 23
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 87.4714
+

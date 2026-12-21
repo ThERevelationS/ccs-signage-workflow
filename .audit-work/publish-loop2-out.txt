@@ -1,0 +1,6 @@
+attempt 1 final: Calling POST /api/apps/68dfcc5e57bbbc35387da97c/deploy
+Error: Request failed
+Error: Error calling POST /api/apps/68dfcc5e57bbbc35387da97c/deploy: HTTP 422
+  Response body: {"detail":[{"type":"json_invalid","loc":["body",0],"msg":"JSON decode error"}]}
+  Request ID: 22218f0a-8721-459e-a12c-36cf0b726535
+  Hint: The request was rejected due to a validation error. Check the error message above for det

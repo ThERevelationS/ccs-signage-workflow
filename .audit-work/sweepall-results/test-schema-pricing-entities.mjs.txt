@@ -1,0 +1,2 @@
+PASS pricing entity schemas (PricingTemplate: 7 fields; GlobalPricingTier: 4 fields; backend-only RLS)
+

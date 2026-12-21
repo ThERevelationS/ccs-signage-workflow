@@ -1,0 +1,23 @@
+✔ Three-way merge keeps unrelated latest changes and never writes a record (1.0154ms)
+✔ Nested objects compare structurally, arrays preserve order and deletions are explicit (0.3364ms)
+✔ Parent reload verifies session, identity and clears stale reads (0.303ms)
+✔ Parent duplicate reload blocked while first is pending (0.1403ms)
+✔ Parent stale reload success cannot update next session (0.1204ms)
+✔ Parent stale reload error cannot update next session (0.0576ms)
+✔ Unverified parent reload cannot replace the employee record (0.0925ms)
+✔ Form reload preserves draft and requires a separate review decision (0.2862ms)
+✔ Form late reload never resurrects recovery after session change (0.1055ms)
+✔ Form unverified reload leaves draft and retry option intact (0.1657ms)
+✔ Keep non-conflicting changes preserves newer values in overlapping fields (0.164ms)
+✔ Overwriting conflicting fields needs an explicit acknowledgement (0.0912ms)
+✔ Choosing latest discards draft only after a deliberate action (0.0533ms)
+✔ Shipping form blocks Save until reconciliation and no direct write in reload path (0.2144ms)
+ℹ tests 14
+ℹ suites 0
+ℹ pass 14
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 6.8376
+

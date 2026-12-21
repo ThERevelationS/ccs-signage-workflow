@@ -1,0 +1,23 @@
+PASS Desktop: create under Completed filter restores focus to status
+PASS Desktop: older work-order list refresh cannot overwrite a newer snapshot
+PASS Desktop: edit to Cancelled under Active filter keeps a safe focus
+
+[baseline-browser-mapping] The data in this module is over two months old.  To ensure accurate Baseline data, please update: `npm i baseline-browser-mapping@latest -D`
+node:internal/modules/run_main:111
+    triggerUncaughtException(
+    ^
+
+locator.click: Timeout 30000ms exceeded.
+Call log:
+[2m  - waiting for getByRole('dialog', { name: 'Start Work' }).getByRole('button', { name: 'Start Work', exact: true })[22m
+
+    at D:\DevinProjects\ccs-deploy-tip\scripts\test-fleet-work-order-browser.mjs:167:79
+    at async caseRun (D:\DevinProjects\ccs-deploy-tip\scripts\test-fleet-work-order-browser.mjs:82:7)
+    at async file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-fleet-work-order-browser.mjs:162:5 {
+  log: [
+    "  - waiting for getByRole('dialog', { name: 'Start Work' }).getByRole('button', { name: 'Start Work', exact: true })"
+  ],
+  name: 'TimeoutError'
+}
+
+Node.js v26.15.1

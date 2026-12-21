@@ -1,0 +1,69 @@
+
+Error: [31m  Failed to scan for dependencies from entries:
+  E:/Temp/permitting-map-browser-tlKsXJ/index.html
+
+  [39m[31mX [41;31m[[41;97mERROR[41;31m][0m [1mENOENT: no such file or directory, open 'D:\app\src\components\permitting\GoogleMapView.jsx'[0m [1m[35m[plugin vite:dep-scan][0m
+
+    node_modules/esbuild/lib/main.js:1267:21:
+[37m      1267 │         let result = [32m[37mawait callback({
+           ╵                      [32m^[0m
+
+    at Object.readFile (node:internal/fs/promises:2332:7)
+    at async file:///D:/DevinProjects/ccs-deploy-tip/node_modules/vite/dist/node/chunks/dep-CkSfqg8D.js:14553:24
+    at async requestCallbacks.on-load (D:\DevinProjects\ccs-deploy-tip\node_modules\esbuild\lib\main.js:1267:22)
+    at async handleRequest (D:\DevinProjects\ccs-deploy-tip\node_modules\esbuild\lib\main.js:628:11)
+
+  This error came from the "onLoad" callback registered here:
+
+    node_modules/esbuild/lib/main.js:1141:20:
+[37m      1141 │       let promise = [32m[37msetup({
+           ╵                     [32m^[0m
+
+    at setup (file:///D:/DevinProjects/ccs-deploy-tip/node_modules/vite/dist/node/chunks/dep-CkSfqg8D.js:14549:13)
+    at handlePlugins (D:\DevinProjects\ccs-deploy-tip\node_modules\esbuild\lib\main.js:1141:21)
+    at buildOrContextImpl (D:\DevinProjects\ccs-deploy-tip\node_modules\esbuild\lib\main.js:854:5)
+    at Object.buildOrContext (D:\DevinProjects\ccs-deploy-tip\node_modules\esbuild\lib\main.js:680:5)
+    at D:\DevinProjects\ccs-deploy-tip\node_modules\esbuild\lib\main.js:2035:68
+    at new Promise (<anonymous>)
+    at Object.context (D:\DevinProjects\ccs-deploy-tip\node_modules\esbuild\lib\main.js:2035:27)
+    at Object.context (D:\DevinProjects\ccs-deploy-tip\node_modules\esbuild\lib\main.js:1877:58)
+    at prepareEsbuildScanner (file:///D:/DevinProjects/ccs-deploy-tip/node_modules/vite/dist/node/chunks/dep-CkSfqg8D.js:14266:24)
+
+  The plugin "vite:dep-scan" was triggered by this import
+
+    E:/Temp/permitting-map-browser-tlKsXJ/main.jsx:1:97:
+[37m      1 │ ...t Map from [32m'/@fs/app/src/components/permitting/GoogleMapView.jsx[37m...
+        ╵               [32m~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~[0m
+
+
+    at failureErrorWithLog (D:\DevinProjects\ccs-deploy-tip\node_modules\esbuild\lib\main.js:1467:15)
+    at D:\DevinProjects\ccs-deploy-tip\node_modules\esbuild\lib\main.js:926:25
+    at runOnEndCallbacks (D:\DevinProjects\ccs-deploy-tip\node_modules\esbuild\lib\main.js:1307:45)
+    at buildResponseToResult (D:\DevinProjects\ccs-deploy-tip\node_modules\esbuild\lib\main.js:924:7)
+    at D:\DevinProjects\ccs-deploy-tip\node_modules\esbuild\lib\main.js:936:9
+    at new Promise (<anonymous>)
+    at requestCallbacks.on-end (D:\DevinProjects\ccs-deploy-tip\node_modules\esbuild\lib\main.js:935:54)
+    at handleRequest (D:\DevinProjects\ccs-deploy-tip\node_modules\esbuild\lib\main.js:628:17)
+    at handleIncomingPacket (D:\DevinProjects\ccs-deploy-tip\node_modules\esbuild\lib\main.js:653:7)
+    at Socket.readFromStdout (D:\DevinProjects\ccs-deploy-tip\node_modules\esbuild\lib\main.js:581:7)
+[baseline-browser-mapping] The data in this module is over two months old.  To ensure accurate Baseline data, please update: `npm i baseline-browser-mapping@latest -D`
+[2m5:22:55 PM[22m [31m[1m[vite][22m[39m [31m[2m(client)[22m[39m Pre-transform error: Failed to load url /app/src/components/permitting/GoogleMapView.jsx (resolved id: /app/src/components/permitting/GoogleMapView.jsx) in E:/Temp/permitting-map-browser-tlKsXJ/main.jsx. Does the file exist?
+[2m5:22:56 PM[22m [31m[1m[vite][22m[39m [31m[2m(client)[22m[39m Pre-transform error: Failed to load url /app/src/components/permitting/GoogleMapView.jsx (resolved id: /app/src/components/permitting/GoogleMapView.jsx) in E:/Temp/permitting-map-browser-tlKsXJ/main.jsx. Does the file exist?
+node:internal/modules/run_main:111
+    triggerUncaughtException(
+    ^
+
+locator.boundingBox: Timeout 30000ms exceeded.
+Call log:
+[2m  - waiting for getByLabel('Interactive map')[22m
+
+    at D:\DevinProjects\ccs-deploy-tip\scripts\test-permitting-map-browser.mjs:32:180
+    at check (D:\DevinProjects\ccs-deploy-tip\scripts\test-permitting-map-browser.mjs:30:932)
+    at async file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-permitting-map-browser.mjs:32:36 {
+  log: [ "  - waiting for getByLabel('Interactive map')" ],
+  name: 'TimeoutError'
+}
+
+Node.js v26.15.1
+
+exit=1

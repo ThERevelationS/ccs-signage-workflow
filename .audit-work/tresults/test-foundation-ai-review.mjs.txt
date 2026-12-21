@@ -1,0 +1,12 @@
+ok AI1 a well-formed project prepares bounded structured context
+ok AI2 the unverified-information disclosure is always present and honest
+ok AI3 pricing snapshots and unapplied proposals never reach the model
+ok AI4 the active v2 design is included but stripped to structural fields only
+ok AI5 empty projects refuse — never a review of nothing
+ok AI6 malformed inputs throw — never coerced into review context
+ok AI7 oversized designs refuse with an honest size bound
+ok AI8 a well-formed response patches with engineering approval hardcoded false
+ok AI9 unexpected response fields reject the WHOLE patch — no partial application
+ok AI10 malformed responses never apply — missing key, bad dates, empty markdown
+foundation-ai-review passed=10 failed=0
+

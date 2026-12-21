@@ -1,0 +1,20 @@
+PASS Desktop: Escape closes confirmation, returns heading focus and writes nothing
+PASS Mobile: Clear confirmation stays in viewport and moves item to Active
+PASS Desktop stale-clear versus mobile reschedule: no newer date cleared; review then retry succeeds
+PASS Mobile stale-clear versus desktop reschedule: no newer date cleared; review then retry succeeds
+PASS Mobile: reopening legacy future-dated WIP atomically returns it to Active
+PASS Two browsers: concurrent completed-WIP reopen writes once and returns both boards to Active
+PASS Mobile superseded recovery read: matching external reopen restores Active focus
+PASS Mobile superseded recovery read: different external Revisit retains conflict and leaves focus alone
+PASS Mobile superseded WIP recovery: failed verification retains errors and does not retry forever
+PASS Mobile repeated supersession: second stale read never creates an unbounded retry or steals focus
+PASS Mobile: stale undated WIP reopen cannot erase a different session's future Revisit
+PASS Mobile: when filters hide a reopened WIP, focus falls back to the board heading
+PASS Mobile: reopening does not steal focus from another control used during the save
+PASS 320px phone: Revisit calendar, Clear dialog and keyboard stay inside the viewport
+PASS 320px short phone: long Clear failure remains scrollable, keyboard-safe and write-free
+PASS 320px phone: pending Clear blocks Escape and duplicate submission until saved
+PASS 16 isolated Chromium SIPS browser scenarios
+Synthetic conditional Work Order fixture only; authenticated nonproduction QA still required.
+
+[baseline-browser-mapping] The data in this module is over two months old.  To ensure accurate Baseline data, please update: `npm i baseline-browser-mapping@latest -D`

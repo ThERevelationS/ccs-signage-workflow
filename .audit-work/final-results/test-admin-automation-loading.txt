@@ -1,0 +1,216 @@
+✔ Automation reads track loading, error and latest-request ownership (0.6292ms)
+✖ Failed automation reads hide unverified rule counts and disable editing (1.1264ms)
+✔ A failed refresh cannot silently dismiss an earlier save error (0.0737ms)
+ℹ tests 3
+ℹ suites 0
+ℹ pass 2
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 4.4934
+
+✖ failing tests:
+
+test at scripts\test-admin-automation-loading.mjs:22:1
+✖ Failed automation reads hide unverified rule counts and disable editing (1.1264ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /!isLoading && !automationLoadError && <div className="grid grid-cols-3/. Input:
+  
+  'import { useState, useEffect, useMemo, useRef } from "react";\n' +
+    'import { useSearchParams } from "react-router-dom";\n' +
+    'import { AUTOMATION_PRESETS, draftFromPreset, recordFilterFields, destinationWorkOrderId, draftProblems } from "@/components/admin/automationBuilderModel.mjs";\n' +
+    'import DataExportPanel from "@/components/admin/DataExportPanel";\n' +
+    'import AssetMigrationPanel from "@/components/admin/AssetMigrationPanel";\n' +
+    'import { base44 } from "@/api/base44Client";\n' +
+    'import { Button } from "@/components/ui/button";\n' +
+    'import { Input } from "@/components/ui/input";\n' +
+    'import { Label } from "@/components/ui/label";\n' +
+    'import { Textarea } from "@/components/ui/textarea";\n' +
+    'import { Switch } from "@/components/ui/switch";\n' +
+    'import { Badge } from "@/components/ui/badge";\n' +
+    'import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";\n' +
+    'import AdminPanelContent from "@/components/admin/AdminPanelContent";\n' +
+    'import {\n' +
+    '  Select,\n' +
+    '  SelectContent,\n' +
+    '  SelectItem,\n' +
+    '  SelectTrigger,\n' +
+    '  SelectValue\n' +
+    '} from "@/components/ui/select";\n' +
+    'import {\n' +
+    '  Dialog,\n' +
+    '  DialogContent,\n' +
+    '  DialogHeader,\n' +
+    '  DialogTitle\n' +
+    '} from "@/components/ui/dialog";\n' +
+    'import {\n' +
+    '  AlertDialog,\n' +
+    '  AlertDialogAction,\n' +
+    '  AlertDialogCancel,\n' +
+    '  AlertDialogContent,\n' +
+    '  AlertDialogDescription,\n' +
+    '  AlertDialogFooter,\n' +
+    '  AlertDialogHeader,\n' +
+    '  AlertDialogTitle\n' +
+    '} from "@/components/ui/alert-dialog";\n' +
+    'import {\n' +
+    '  Plus,\n' +
+    '  Trash2,\n' +
+    '  Edit,\n' +
+    '  Mail,\n' +
+    '  Settings,\n' +
+    '  Copy,\n' +
+    '  Zap,\n' +
+    '  CheckCircle2,\n' +
+    '  AlertTriangle,\n' +
+    '  Users,\n' +
+    '  ArrowDown,\n' +
+    '  ArrowRight,\n' +
+    '  Calendar,\n' +
+    '  User,\n' +
+    '  Flag,\n' +
+    '  FileText,\n' +
+    '  GitBranch,\n' +
+    '  Sparkles,\n' +
+    '  Loader2,\n' +
+    '  RotateCcw,\n' +
+    '  SortAsc,\n' +
+    '  Clock,\n' +
+    '  Activity,\n' +
+    '  Bot,\n' +
+    '  UserCheck,\n' +
+    '  CalendarDays,\n' +
+    '  ClipboardCheck,\n' +
+    '  Scale,\n' +
+    '  FlaskConical,\n' +
+    '  BookOpen,\n' +
+    '  Truck,\n' +
+    '  Braces,\n' +
+    '} from "lucide-react";\n' +
+    'import FaceRecognition from "@/components/timeclock/FaceRecognition";\n' +
+    'import EmailGroupsManager from "../components/admin/EmailGroupsManager";\n' +
+    'import GmailConnector from "../components/admin/GmailConnector";\n' +
+    'import UserManagement from "../components/admin/UserManagement";\n' +
+    'import ProjectTrash from "../components/admin/ProjectTrash";\n' +
+    'import OrderTrash from "../components/admin/OrderTrash";\n' +
+    'import TimeClockAdmin from "../components/timeclock/TimeClockAdmin";\n' +
+    'import FleetSettings from "@/pages/FleetSettings";\n' +
+    'import TimeClockReportsDashboard from "../components/timeclock/TimeClockReportsDashboard";\n' +
+    'import ActivityFeed from "../components/admin/ActivityFeed";\n' +
+    'import PTOManagement from "../components/admin/PTOManagement";\n' +
+    'import BackupManager from "../components/admin/BackupManager";\n' +
+    'import OvertimeRulesManager from "../components/admin/OvertimeRulesManager";\n' +
+    'import SalesPipelineDefaultSort from "@/components/admin/SalesPipelineDefaultSort";\n' +
+    'import ResourceAllocationView from "@/components/workflow/ResourceAllocationView";\n' +
+    'import CorebridgeApiSettings from "@/components/admin/CorebridgeApiSettings";\n' +
+    'import SmartsheetSyncSettings from "@/components/admin/SmartsheetSyncSettings";\n' +
+    "import SyncConflictReview from '@/components/admin/SyncConflictReview';\n" +
+    'import OpportunityBridgeReview from "@/components/admin/OpportunityBridgeReview";\n' +
+    'import TaskAssignmentRules from "@/components/admin/TaskAssignmentRules";\n' +
+    'import WipImporter from "@/components/admin/WipImporter";\n' +
+    'import PermittingRepositoryAdmin from "@/components/permitting/PermittingRepositoryAdmin.jsx";\n' +
+    'import PermittingCompletenessDashboard from "@/components/permitting/PermittingCompletenessDashboard.jsx";\n' +
+    'import PermittingRulesReview from "@/components/admin/PermittingRulesReview";\n' +
+    'import PermittingTestSuite from "@/components/permitting/PermittingTestSuite";\n' +
+    'import JurisdictionMonitoringSettings from "@/components/admin/JurisdictionMonitoringSettings";\n' +
+    'import WorkflowSchedulesPanel from "@/components/admin/WorkflowSchedulesPanel";\n' +
+    'import AdminCalendarSettings from "@/components/admin/AdminCalendarSettings";\n' +
+    'import IntegrationsPanel from "@/components/admin/IntegrationsPanel"; import KioskAccessSettings from "@/components/admin/KioskAccessSettings";\n' +
+    'import {\n' +
+    '  getStoredAdminSettingsCapability,\n' +
+    '  getStoredAdminSettingsCapabilityExpiry,\n' +
+    '  hasStoredAdminSettingsAuthorization,\n' +
+    '  storeAdminSettingsAuthorization,\n' +
+    '  useAuth,\n' +
+    '} from "@/components/auth/EmailGate";\n' +
+    'import { IDENTIFY_CAMERA_BLURB } from "@/components/timeclock/timeClockIdentifyCopy";\n' +
+    'import {\n' +
+    '  createAutomationRuleIfAbsent,\n' +
+    '  deleteAutomationRuleIfUnchanged,\n' +
+    '  updateAutomationRuleIfUnchanged,\n' +
+    '} from "@/components/admin/automationRulePersistence";\n' +
+    'import { loadAllEntityRows } from "@/lib/loadAllEntityRows";\n' +
+    'import { getAccessibleAdminGroups, getAccessibleAdminSubtab, getAccessibleAdminTab, getAdminCategoryKeyboardTarget, getAdminGroupForTab } from "@/components/admin/adminTabNavigation";\n' +
+    'import AdminSettingsSearch from "@/components/admin/AdminSettingsSearch";\n' +
+    'import { createFeatureReportWithRecovery } from "@/components/reports/featureReportPersistence";\n' +
+    'import { classifyAutomationCreateReceipt, reviewUncertainAutomationSave, snapshotUncertainAutomationReview, reviewedAutomationSnapshotIsCurrent } from "@/components/admin/automationSaveReconciliation";\n' +
+    'import { AutomationReadTimeoutError, withAutomationReadDeadline } from "@/components/admin/automationReadDeadline";\n' +
+    'import { reviewAutomationOperation } from "@/components/admin/automationOperationReconciliation";\n' +
+    'import { getAdminNavigationStorageKey, readAdminNavigation, resolveAdminNavigation, storeAdminNavigation } from "@/components/admin/adminNavigationPersistence";\n' +
+    'import { staffEntities } from "@/components/staff/staffEntities";\n' +
+    'import { loadSingleGlobalSetting, saveGlobalSettingValueIfUnchanged } from "@/components/shared/globalSettingsPersistence";\n' +
+    'import { CcsTimeField } from "@/components/ui/ccs-date-field";\n' +
+    'import { sendStaffEmail } from "@/components/comms/sendStaffEmail";\n' +
+    '\n' +
+    'const AutomationRule = base44.entities.AutomationRule;\n' +
+    'const EmailGroup = base44.entities.EmailGroup;\n' +
+    '\n' +
+    '\n' +
+    '\n' +
+    'const TRIGGER_TYPES = [\n' +
+    '  // -- Work Orders --\n' +
+    '  { value: "work_order_created", label: "Work Order Created", category: "Work Orders" },\n' +
+    '  { value: "work_order_updated", label: "Work Order Updated (Any Field)", category: "Work Orders" },\n' +
+    '  { value: "work_order_completed", label: "Work Order Completed", category: "Work Orders" },\n' +
+    '  { value: "work_order_deleted", label: "Work Order Deleted / Trashed", category: "Work Orders" },\n' +
+    '  { value: "work_order_restored", label: "Work Order Restored from Trash", category: "Work Orders" },\n' +
+    '  { value: "work_order_client_changed", label: "Client Name Changed", category: "Work Orders" },\n' +
+    '  { value: "work_order_description_changed", label: "Description Changed", category: "Work Orders" },\n' +
+    '  { value: "work_order_title_changed", label: "Title Changed", category: "Work Orders" },\n' +
+    '  { value: "work_order_estimate_changed", label: "Estimate Amount Changed", category: "Work Orders" },\n' +
+    '  { value: "work_order_contact_changed", label: "Contact Info Changed", category: "Work Orders" },\n' +
+    '  { value: "work_order_install_location_changed", label: "Install Location Changed", category: "Work Orders" },\n' +
+    '  { value: "work_order_permit_number_set", label: "Permit Number Set", category: "Work Orders" },\n' +
+    '  { value: "work_order_permit_approved", label: "Permit Approved Date Set", category: "Work Orders" },\n' +
+    '  { value: "work_order_permit_submitted", label: "Permit Submitted Date Set", category: "Work Orders" },\n' +
+    '  { value: "work_order_est_inv_set", label: "Est/Inv Number Set", category: "Work Orders" },\n' +
+    '  { value: "work_order_install_date_set", label: "Install Date Set", category: "Work Orders" },\n' +
+    '  { value: "work_order_install_date_approaching", label: "Install Date Approaching", category: "Work Orders" },\n' +
+    '  { value: "work_order_install_date_passed", label: "Install Date Passed", category: "Work Orders" },\n' +
+    '  { value: "work_order_project_health_changed", label: "Project Health Changed", category: "Work Orders" },\n' +
+    '  { value: "work_order_production_type_changed", label: "Production Type Changed (In-house/Outsource)", category: "Work Orders" },\n' +
+    '  { value: "work_order_file_uploaded", label: "File Uploaded to Work Order", category: "Work Orders" },\n' +
+    '\n' +
+    '  // -- Riders --\n' +
+    '  { value: "rider_created", label: "Rider Created", category: "Riders" },\n' +
+    '  { value: "rider_completed", label: "Rider Completed", category: "Riders" },\n' +
+    '  { value: "rider_deleted", label: "Rider Deleted", category: "Riders" },\n' +
+    '  { value: "rider_all_tasks_completed", label: "Rider - All Tasks Completed", category: "Riders" },\n' +
+    '  { value: "rider_stage_changed", label: "Rider Stage Changed", category: "Riders" },\n' +
+    '  { value: "rider_assigned_to_changed", label: "Rider Assignment Changed", category: "Riders" },\n' +
+    '\n' +
+    '  // -- Stage Movement --\n' +
+    '  { value: "stage_changed", label: "Stage Changed (Any)", category: "Stage Movement" },\n' +
+    '  { value: "stage_entered", label: "Stage Entered (Specific)", category: "Stage Movement" },\n' +
+    '  { value: "stage_exited", label: "Stage Exited (Specific)", category: "Stage Movement" },\n' +
+    '  { value: "stage_estimating_entered", label: "Entered Estimating Stage", category: "Stage Movement" },\n' +
+    '  { value: "stage_sales_entered", label: "Entered Sales Stage", category: "Stage Movement" },\n' +
+    '  { value: "stage_permitting_entered", label: "Entered Permitting Stage", category: "Stage Movement" },\n' +
+    '  { value: "stage_design_entered", label: "Entered Design Stage", category: "Stage Movement" },\n' +
+    '  { value: "stage_production_entered", label: "Entered Production Stage", category: "Stage Movement" },\n' +
+    '  { value: "stage_fabrication_entered", label: "Entered Fabrication Stage", category: "Stage Movement" },\n' +
+    '  { value: "stage_installation_entered", label: "Entered Installation Stage", category: "Stage Movement" },\n' +
+    '  { value: "stage_completed_entered", label: "Entered Completed Stage", category: "Stage Movement" },\n' +
+    '\n' +
+    '  // -- Tasks --\n' +
+    '  { value: "task_added", label: "Task Added", category: "Tasks" },\n' +
+    '  { value: "task_completed", label: "Task Completed", category: "Tasks" },\n' +
+    '  { value: "task_uncompleted", label: "Task Marked Incomplete", category: "Tasks" },\n' +
+    '  { value: "task_edited", label: "Task Text Edited", category: "Tasks" },\n' +
+    '  { value: "task_deleted"'... 196834 more characters
+  
+      at TestContext.<anonymous> (file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-admin-automation-loading.mjs:23:10)
+      at Test.runInAsyncScope (node:internal/test_runner/test:896:14)
+      at Test.run (node:internal/test_runner/test:1446:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:1018:18)
+      at Test.postRun (node:internal/test_runner/test:1588:19)
+      at Test.run (node:internal/test_runner/test:1511:12)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:363:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'import { useState, useEffect, useMemo, useRef } from "react";\nimport { useSearchParams } from "react-router-dom";\nimport { AUTOMATION_PRESETS, draftFromPreset, recordFilterFields, destinationWorkOrderId, draftProblems } from "@/components/admin/automationBuilderModel.mjs";\nimport DataExportPanel from "@/components/admin/DataExportPanel";\nimport AssetMigrationPanel from "@/components/admin/AssetMigrationPanel";\nimport { base44 } from "@/api/base44Client";\nimport { Button } from "@/components/ui/button";\nimport { Input } from "@/components/ui/input";\nimport { Label } from "@/components/ui/label";\nimport { Textarea } from "@/components/ui/textarea";\n...',
+    expected: /!isLoading && !automationLoadError && <div className="grid grid-cols-3/,
+    operator: 'match',
+    diff: 'simple'
+  }
+

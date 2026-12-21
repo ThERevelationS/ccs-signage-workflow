@@ -1,0 +1,2 @@
+PASS recent customer history (15 assertions)
+

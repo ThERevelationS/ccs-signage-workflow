@@ -1,0 +1,27 @@
+ok F0 fixtures reference real catalog entries
+ok C1 painted cells price area x rate with the cell-size squared
+ok C2 dirt and empty cells bill nothing
+ok C3 waste scales the billed cell area
+ok C4 a missing cell size holds the line amounts — never a guessed 12in
+ok C5 a configured override unit_price governs over the catalog rate
+ok O1 count-priced objects bill qty x unit cost
+ok O2 a malformed object row holds its line and the total — never silent $0
+ok O3 zero objects is a legitimate $0 — not a hold
+ok O4 grouped objects summarize count+cost by group while billing individually
+ok B1 borders bill linear feet x rate
+ok B2 a malformed border row holds — never silent $0
+ok D1 named beds bill authored sqft x the material rate
+ok D2 a malformed bed row holds — never silent $0
+ok V1 bed volume converts depth-inches correctly into cubic yards
+ok V2 cell-line volumes in cubic feet use the same conversion
+ok V3 bed volume holds when depth is missing or a bed sqft malformed
+ok L1 an authored labor lump sum adds to the total exactly once
+ok L2 absent labor contributes 0 — the operator may price labor elsewhere
+ok L3 malformed labor holds the whole total
+ok P1 visual object cells count as plants but bill nothing
+ok I1 painted cells with no cell size surface landscape_cell_size_unavailable
+ok I2 unknown material keys surface landscape_material_unavailable
+ok I3 an empty grid is never an issue — nothing to price
+ok I4 a malformed cells record surfaces landscape_cells_unavailable
+ok I5 unknown visual object keys surface landscape_visual_unavailable
+foundation-landscape passed=26 failed=0

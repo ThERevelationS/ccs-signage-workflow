@@ -1,0 +1,14 @@
+✔ canonicalCutoverRow: elects the lowest-id row even when duplicates exist (8.2197ms)
+✔ canonicalCutoverRow: returns null for an empty table and never mutates input order (0.1041ms)
+✔ getCanonicalCutoverState: filters the primary state_key and elects canonically (0.4086ms)
+✔ every FleetCutoverState reader routes through the shared canonical helper (1.5729ms)
+✔ fleetCutoverControl elects canonically via the shared helper for reads and create contention (0.2615ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 13.0597
+

@@ -1,0 +1,11 @@
+PASS Desktop: saved checklist and already-applied option stay locked
+PASS Desktop: pending option can be selected and deselected without deleting saved answers
+PASS Desktop: new checklist add and deselect preserves saved setup
+PASS 320px phone: saved checklist and already-applied option stay locked
+PASS 320px phone: pending option can be selected and deselected without deleting saved answers
+PASS 320px phone: new checklist add and deselect preserves saved setup
+PASS Desktop: Apply emits only additions without rewriting saved answers
+PASS 320px phone: Apply emits only additions without rewriting saved answers
+PASS 8 isolated Chromium Template Builder selection scenarios (read-only)
+
+[baseline-browser-mapping] The data in this module is over two months old.  To ensure accurate Baseline data, please update: `npm i baseline-browser-mapping@latest -D`

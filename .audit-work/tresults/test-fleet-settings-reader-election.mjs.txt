@@ -1,0 +1,14 @@
+✔ canonicalFleetSettingsRow: elects the newest-updated row — the row the admin UI shows (0.7397ms)
+✔ canonicalFleetSettingsRow: id tiebreaks equal timestamps; null on empty; no input mutation (8.3074ms)
+✔ getCanonicalFleetSettings: filters setting_type general and elects canonically (0.5648ms)
+✔ every FleetSettings reader routes through the shared canonical helper (0.9696ms)
+✔ fleetCutoverControl uses the shared helper for both FleetSettings reads (0.812ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 14.3561
+

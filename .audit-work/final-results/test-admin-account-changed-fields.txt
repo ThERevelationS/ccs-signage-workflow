@@ -1,0 +1,386 @@
+✖ Confirmed Account receipt with unrelated remote role and permissions does not create phantom local edits (2.3426ms)
+✖ Remote-only changes in a confirmed receipt are rebased while later local edits stay unsaved (0.3311ms)
+✖ Confirmed receipt is adopted before an uncertain password result, without losing password draft (0.2153ms)
+✔ Confirmed receipt rebases remote-only changes before checking a password-only save (0.3776ms)
+✖ Receipt rebasing keeps a new password typed after Save rather than resending it (0.1996ms)
+✖ Post-save newer-version field review treats receipt-only changes as confirmed baseline (0.2198ms)
+✔ Sales-role semantic ordering in successful receipt creates no extra Account draft (0.211ms)
+✔ Remote permission change after a confirmed no-op Account save is reviewed, not sent as a local write (0.2219ms)
+✔ Post-save refresh newer roles opens field review without another write (0.4184ms)
+✔ Field choices can retain a later local edit while adopting unrelated remote changes (0.5384ms)
+✔ Explicit Keep my draft on a role conflict stays local and never escalates remotely (0.2351ms)
+✔ Post-save approval checks fresh identity/version/permissions and keeps original draft on mismatch (0.9765ms)
+✔ Post-save read-only retry finds newer version and requires new review (0.2913ms)
+✔ Post-save approval preserves a newer password and refuses mid-read local edits (0.2145ms)
+✔ Post-save review cannot approve without acknowledgment or with wrong session (0.1492ms)
+✔ Version-only change still requires an explicit post-save review (0.2218ms)
+✔ Same-version change to role or permission cannot bypass post-save review (0.2211ms)
+✔ Successful post-save field approval preserves a new unsent password (0.1588ms)
+✔ Duplicate and stale-session post-save approvals cannot adopt the preview (0.1475ms)
+✔ Post-save review UI stays scoped, explicit and write-free (0.2313ms)
+✔ Late Account edits during final directory read stay in the editor (0.169ms)
+✔ Late password edits made during directory refresh are never silently discarded (0.1288ms)
+✔ Late HR draft while directory refresh is pending cannot be silently closed (0.1319ms)
+✔ Confirmed Account saves keep the editor on missing response refresh (0.1729ms)
+✔ Confirmed Account saves keep the editor on empty response refresh (0.0959ms)
+✔ Confirmed Account saves keep the editor on duplicate matches refresh (0.0681ms)
+✔ Confirmed Account saves keep the editor on unversioned match refresh (0.0849ms)
+✔ Confirmed Account saves keep the editor on different employee refresh (0.0664ms)
+✔ Unexpected directory read exception also preserves verified Account baseline (0.124ms)
+✔ Read-only retry clears refresh recovery without repeating writes (0.3688ms)
+✔ Failed read-only retry preserves recovery and never resubmits Account writes (0.1148ms)
+✔ Read-only retry cannot adopt a stale employee or session (0.0925ms)
+✔ Read-only refresh retries are fenced against duplicate clicks (0.0938ms)
+✔ Directory refresh failure after a confirmed password clears only the sent password (0.0947ms)
+✔ Later unsent password edits survive a failed directory read (0.0879ms)
+✔ Two Account input changes before a React render retain both edits (0.147ms)
+✖ Shipping input callbacks synchronously update Account draft reference (1.1284ms)
+✔ Exactly one edited detail is in the Account patch and password is excluded (0.1238ms)
+✔ No Account changes and no password skip all writes (0.0795ms)
+✔ Password-only change never writes Account and closes on confirmed password (0.0772ms)
+✔ Password-only uncertain result retains draft with accurate recovery label (0.1214ms)
+✔ Two reordered or duplicated Sales roles are semantically unchanged (0.0899ms)
+✔ One changed Sales assignment is sent without modifying unrelated permissions (0.1021ms)
+✔ Only selected changed permissions are sent, preserving concurrent unrelated edits (0.0965ms)
+✔ Conflicting changed field is still rejected by server CAS and draft is protected (0.2866ms)
+✔ Admin promotion carries only actual role/resources changes; server remains final authority (0.0878ms)
+✔ Demotion includes changed role/export permission for server final-admin checks (0.0841ms)
+✔ Pure helper excludes unknown fields, IDs, HR and password and refuses incomplete record (0.2396ms)
+✔ Patch arrays are isolated from the draft and do not mutate saved roles (0.0548ms)
+✔ Account-save controls keep server-side role restrictions and field-scoped expectations (0.1422ms)
+✔ Role-bound permissions keep the role as a conditional guard, not a write field (0.1403ms)
+✔ Synthetic conditional permission update refuses role changed before read (0.256ms)
+✔ Synthetic role switch between read and write cannot grant Order Form export (0.094ms)
+✔ Synthetic authorized admin export grant writes only the permission with verified role (0.0897ms)
+✔ Concurrent late local edit during password-only request remains in editor (0.0924ms)
+✔ Concurrent local edit during Account write remains in editor (0.0814ms)
+ℹ tests 56
+ℹ suites 0
+ℹ pass 50
+ℹ fail 6
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 18.8983
+
+✖ failing tests:
+
+test at scripts\test-admin-account-changed-fields.mjs:137:1
+✖ Confirmed Account receipt with unrelated remote role and permissions does not create phantom local edits (2.3426ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  true !== false
+  
+      at TestContext.<anonymous> (file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-admin-account-changed-fields.mjs:144:9)
+      at async Test.run (node:internal/test_runner/test:1453:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:363:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: true,
+    expected: false,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at scripts\test-admin-account-changed-fields.mjs:153:1
+✖ Remote-only changes in a confirmed receipt are rebased while later local edits stay unsaved (0.3311ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  'user' !== 'admin'
+  
+      at TestContext.<anonymous> (file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-admin-account-changed-fields.mjs:165:9)
+      at async Test.run (node:internal/test_runner/test:1453:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1018:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'user',
+    expected: 'admin',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at scripts\test-admin-account-changed-fields.mjs:177:1
+✖ Confirmed receipt is adopted before an uncertain password result, without losing password draft (0.2153ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  'user' !== 'admin'
+  
+      at TestContext.<anonymous> (file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-admin-account-changed-fields.mjs:185:9)
+      at async Test.run (node:internal/test_runner/test:1453:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1018:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'user',
+    expected: 'admin',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at scripts\test-admin-account-changed-fields.mjs:206:1
+✖ Receipt rebasing keeps a new password typed after Save rather than resending it (0.1996ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  'user' !== 'admin'
+  
+      at TestContext.<anonymous> (file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-admin-account-changed-fields.mjs:215:9)
+      at async Test.run (node:internal/test_runner/test:1453:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1018:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'user',
+    expected: 'admin',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at scripts\test-admin-account-changed-fields.mjs:222:1
+✖ Post-save newer-version field review treats receipt-only changes as confirmed baseline (0.2198ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + undefined
+  - 'review'
+  
+      at TestContext.<anonymous> (file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-admin-account-changed-fields.mjs:231:9)
+      at async Test.run (node:internal/test_runner/test:1453:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1018:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: 'review',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at scripts\test-admin-account-changed-fields.mjs:652:1
+✖ Shipping input callbacks synchronously update Account draft reference (1.1284ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /changeAccountDraft\(\{[\s\S]*?role:/. Input:
+  
+  'import { useState, useEffect, useRef, useCallback } from "react";\n' +
+    'import { base44 } from "@/api/base44Client";\n' +
+    'import { setPassword as setPasswordFn } from "@/functions/setPassword";\n' +
+    'import { useAuth } from "@/components/auth/EmailGate";\n' +
+    'import { staffEntities } from "@/components/staff/staffEntities";\n' +
+    'import { loadSingleGlobalSetting, saveGlobalSettingValueIfUnchanged } from "@/components/shared/globalSettingsPersistence";\n' +
+    'import { Button } from "@/components/ui/button";\n' +
+    'import { Input } from "@/components/ui/input";\n' +
+    'import { Label } from "@/components/ui/label";\n' +
+    'import { Badge } from "@/components/ui/badge";\n' +
+    'import {\n' +
+    '  Select,\n' +
+    '  SelectContent,\n' +
+    '  SelectItem,\n' +
+    '  SelectTrigger,\n' +
+    '  SelectValue\n' +
+    '} from "@/components/ui/select";\n' +
+    'import {\n' +
+    '  Dialog,\n' +
+    '  DialogContent,\n' +
+    '  DialogHeader,\n' +
+    '  DialogTitle\n' +
+    '} from "@/components/ui/dialog";\n' +
+    'import {\n' +
+    '  AlertDialog,\n' +
+    '  AlertDialogAction,\n' +
+    '  AlertDialogCancel,\n' +
+    '  AlertDialogContent,\n' +
+    '  AlertDialogDescription,\n' +
+    '  AlertDialogFooter,\n' +
+    '  AlertDialogHeader,\n' +
+    '  AlertDialogTitle\n' +
+    '} from "@/components/ui/alert-dialog";\n' +
+    'import {\n' +
+    '  Users,\n' +
+    '  User as UserIcon,\n' +
+    '  UserPlus,\n' +
+    '  Crown,\n' +
+    '  Loader2,\n' +
+    '  ShieldCheck,\n' +
+    '  Clock\n' +
+    '} from "lucide-react";\n' +
+    'import { Checkbox } from "@/components/ui/checkbox";\n' +
+    'import FaceEnrollmentDialog from "@/components/timeclock/FaceEnrollmentDialog";\n' +
+    'import AdminAccessDialog from "@/components/admin/AdminAccessDialog";\n' +
+    'import { getAdminAccessSummary, getAccessibleAdminTab, ADMIN_TAB_GROUPS } from "@/components/admin/adminTabNavigation";\n' +
+    'import UserHRDataForm from "@/components/user/UserHRDataForm";\n' +
+    'import { createAdminAccountDraft, getChangedAdminAccountFields, hasUnsavedAdminAccountDraft } from "./adminAccountDraft.js";\n' +
+    'import { compareUnverifiedAccountSave, rebaseAppliedAccountDraft, isSameVerifiedAccountSnapshot } from "./unverifiedAccountSave.js";\n' +
+    'import { planAccountFieldResolution } from "./accountFieldResolution.js";\n' +
+    'import { rejectedAdminAccountField } from "./accountSaveConflict.js";\n' +
+    'import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";\n' +
+    'import {\n' +
+    '  createAuthorizedUserAdmin,\n' +
+    '  deleteAuthorizedUserAdmin,\n' +
+    '  getUserDeletionImpactAdmin,\n' +
+    '  listAuthorizedUsersAdmin,\n' +
+    '  updateAuthorizedUserAdmin,\n' +
+    '  updateAuthorizedUserHrAdmin,\n' +
+    '} from "@/components/admin/authorizedUserAdminPersistence";\n' +
+    'import { triggerNotification } from "@/components/workflow/NotificationService";\n' +
+    'import InviteUserDialog from "@/components/admin/users/InviteUserDialog";\n' +
+    'import UserDirectoryRow from "@/components/admin/users/UserDirectoryRow";\n' +
+    '\n' +
+    'export default function UserManagement() {\n' +
+    '  const { sessionToken, currentUser } = useAuth();\n' +
+    '  const selfEmail = (currentUser?.email || "").toLowerCase();\n' +
+    '  const [accessReviewRow, setAccessReviewRow] = useState(null);\n' +
+    '  const [accessReviewBusy, setAccessReviewBusy] = useState(false);\n' +
+    '  useEffect(() => {\n' +
+    '    let alive = true;\n' +
+    '    loadSingleGlobalSetting({ entity: staffEntities.GlobalSettings, settingKey: "lastAccessReview", label: "Access review" })\n' +
+    '      .then((r) => { if (alive) setAccessReviewRow(r); }).catch(() => null);\n' +
+    '    return () => { alive = false; };\n' +
+    '  }, []);\n' +
+    '  const markAccessReviewed = async () => {\n' +
+    '    if (accessReviewBusy) return;\n' +
+    '    setAccessReviewBusy(true);\n' +
+    '    try {\n' +
+    '      const saved = await saveGlobalSettingValueIfUnchanged({\n' +
+    '        entity: staffEntities.GlobalSettings, loadedRecord: accessReviewRow,\n' +
+    '        settingKey: "lastAccessReview", nextValue: { reviewed_at: new Date().toISOString(), reviewed_by: selfEmail },\n' +
+    '        label: "Access review",\n' +
+    '      });\n' +
+    '      setAccessReviewRow(saved);\n' +
+    '    } catch { /* keep prior */ } finally { setAccessReviewBusy(false); }\n' +
+    '  };\n' +
+    '  const reviewAge = (() => {\n' +
+    '    const at = accessReviewRow?.setting_value?.reviewed_at;\n' +
+    '    if (!at) return null;\n' +
+    '    return Math.floor((Date.now() - new Date(at).getTime()) / 86400000);\n' +
+    '  })();\n' +
+    '  // Track the identity on render, before effects run, to fence late responses.\n' +
+    '  const activeSessionToken = useRef(sessionToken);\n' +
+    '  activeSessionToken.current = sessionToken;\n' +
+    '  const [users, setUsers] = useState([]);\n' +
+    '  const [isLoading, setIsLoading] = useState(true);\n' +
+    '  const [userDirectoryError, setUserDirectoryError] = useState(false);\n' +
+    '  const userLoadSequence = useRef(0);\n' +
+    '  const [isDialogOpen, setIsDialogOpen] = useState(false);\n' +
+    '  const [editingUser, setEditingUser] = useState(null);\n' +
+    '  const [deleteConfirm, setDeleteConfirm] = useState(null);\n' +
+    '  const [deleteImpact, setDeleteImpact] = useState(null);\n' +
+    '  const [deleteImpactError, setDeleteImpactError] = useState("");\n' +
+    '  const [importRows, setImportRows] = useState(null);\n' +
+    '  const [importBusy, setImportBusy] = useState(false);\n' +
+    '  const [importMsg, setImportMsg] = useState("");\n' +
+    '  const [lastDeletedUser, setLastDeletedUser] = useState(null);\n' +
+    '  const [restoreBusy, setRestoreBusy] = useState(false);\n' +
+    '  const [restoreError, setRestoreError] = useState("");\n' +
+    '  const [deletionSaving, setDeletionSaving] = useState(false);\n' +
+    '  const deletionInFlight = useRef(false);\n' +
+    '  const deletionOwner = useRef(null);\n' +
+    '  const [inviteOpen, setInviteOpen] = useState(false);\n' +
+    '\n' +
+    '  const [formData, setFormData] = useState({\n' +
+    '    full_name: "",\n' +
+    '    username: "",\n' +
+    '    password_hash: "",\n' +
+    '    role: "user",\n' +
+    '    sales_roles: ["Task Assigned"],\n' +
+    '    can_import_export: false,\n' +
+    '    can_order_export: false,\n' +
+    '    can_view_resources: false,\n' +
+    '    employment_type: "hourly",\n' +
+    '    can_work_pause: false,\n' +
+    '    can_self_approve_shifts: false,\n' +
+    '    is_owner: false\n' +
+    '  });\n' +
+    '  const activeAccountDraft = useRef(formData);\n' +
+    '  activeAccountDraft.current = formData;\n' +
+    '  // Keep an immediate draft reference for Account editor events. State renders\n' +
+    '  // may be batched while a successful Save is awaiting its final directory read.\n' +
+    '  const changeAccountDraft = changes => {\n' +
+    '    const next = { ...activeAccountDraft.current, ...changes };\n' +
+    '    activeAccountDraft.current = next;\n' +
+    '    setFormData(next);\n' +
+    '  };\n' +
+    '  const [sendingPasswordReset, setSendingPasswordReset] = useState(null);\n' +
+    '  const passwordResetInFlight = useRef(false);\n' +
+    '  const passwordResetOwner = useRef(null);\n' +
+    '  const [sendingOnboardingEmail, setSendingOnboardingEmail] = useState(null);\n' +
+    '  const onboardingResendInFlight = useRef(false);\n' +
+    '  const onboardingResendOwner = useRef(null);\n' +
+    '  const [faceEnrollUser, setFaceEnrollUser] = useState(null);\n' +
+    '  const [accessUser, setAccessUser] = useState(null);\n' +
+    '  const [previewUserId, setPreviewUserId] = useState(null);\n' +
+    '  const [sessionsByUser, setSessionsByUser] = useState({});\n' +
+    '  const loadSessions = async (user) => {\n' +
+    '    if (!sessionToken) return;\n' +
+    '    setSessionsByUser((cur) => ({ ...cur, [user.id]: { loading: true, rows: [] } }));\n' +
+    '    try {\n' +
+    '      const r = await base44.functions.invoke("sessionAdminAction", { session_token: sessionToken, action: "list", target_email: user.email });\n' +
+    '      setSessionsByUser((cur) => ({ ...cur, [user.id]: { loading: false, rows: r?.data?.sessions || [] } }));\n' +
+    '    } catch {\n' +
+    '      setSessionsByUser((cur) => ({ ...cur, [user.id]: { loading: false, rows: [], error: true } }));\n' +
+    '    }\n' +
+    '  };\n' +
+    '  const revokeSession = async (user, sessionId) => {\n' +
+    '    if (!sessionToken) return;\n' +
+    '    try {\n' +
+    '      const r = await base44.functions.invoke("sessionAdminAction", { session_token: sessionToken, action: "revoke", session_id: sessionId });\n' +
+    '      if (r?.data?.success) loadSessions(user);\n' +
+    '    } catch { /* leave row retryable */ }\n' +
+    '  };\n' +
+    '  const [userSearch, setUserSearch] = useState("");\n' +
+    '  const [userFilter, setUserFilter] = useState("all"); // all | admin | user | full_admin | inactive\n' +
+    '  const [userSort, setUserSort] = useState("name"); // name | name_desc | email | role\n' +
+    '  const [selectedUserIds, setSelectedUserIds] = useState(() => new Set());\n' +
+    '  const [bulkRoleBusy, setBulkRoleBusy] = useState(false);\n' +
+    '  const [bulkRoleError, setBulkRoleError] = useState("");\n' +
+    '  const [userMutationError, setUserMutationError] = useState("");\n' +
+    '  const [userMutationSaving, setUserMutationSaving] = useState(false);\n' +
+    '  const [accountSaveRecovery, setAccountSaveRecovery] = useState(null);\n' +
+    '  const [accountWriteRecovery, setAccountWriteRecovery] = useState(null);\n' +
+    '  const [confirmAccountReconciliation, setConfirmAccountReconciliation] = useState(false);\n' +
+    '  const [accountFieldChoices, setAccountFieldChoices] = useState({});\n' +
+    '  const [passwordRetryConfirmed, setPasswordRetryConfirmed] = useState(false);\n' +
+    '  const [accountSaveNotice, setAccountSaveNotice] = useState("");\n' +
+    '  const [postSaveRefreshPending, setPostSaveRefreshPending] = useState(null);\n' +
+    '  const userUpdateInFlight = useRef(false);\n' +
+    '  const userUpdateOwner = useRef(null);\n' +
+    '  const hrSaveInFlight = useRef(false);\n' +
+    '  const hrSaveOwner = useRef(null);\n' +
+    '  const [hrMutationSaving, setHrMutationSaving] = useState(false);\n' +
+    '  const hrReloadOwner = useRef(null);\n' +
+    '  const hrReloadInFlight = useRef(false);\n' +
+    '  const [hrReloadLoading, setHrReloadLoading] = useState(false);\n' +
+    '  const [hasUnsavedHrData, setHasUnsavedHrData] = useState(false);\n' +
+    '  const hrDraftStatus = useRef(null);\n' +
+    '  // Exit confirmation guards both confidential HR and Account-tab drafts.\n' +
+    '  const [pendingHrExit, setPendingHrExit] = useState(null);\n' +
+    '  const accountDraftBaseline = useRef(null);\n' +
+    '  const activeEditingUser = useRef(editingUser);\n' +
+    '  activeEditingUser.current = editingUser;\n' +
+    '  const recordHrDraftStatus = useCallback(status => {\n' +
+    '    const current = activeEditingUser.current;\n' +
+    '    if (!status || activeSessionToken.current !== status.saveScope ||\n' +
+    '        current?.id !== status.id || current?.email !== status.email) return;\n' +
+    '    hrDraftStatus.current = { id: status.id, email: status.email,\n' +
+    '      sessionToken: status.saveScope, dirty: status.dirty === true };\n' +
+    '    setHasUnsavedHrData(previous => previous === status.dirty ? previous : status.dirty === true);\n' +
+    '  }, []);\n' +
+    '  const [accessRequests, setAccessRequests] = useState([]);\n' +
+    '  const loadAccessRequests = async () => {\n' +
+    '    if (!sessionToken) return;\n' +
+    '    try {\n' +
+    '      const r = await base44.functions.invoke("accessRequestAction", { session_token: sessionToken, action: "list" });\n' +
+    '      setAccessRequests(r?.data?.requests || []);\n' +
+    '    } catch { setAccessRequests([]); }\n' +
+    '  };\n' +
+    '  const decideAccessRequest = asy'... 113742 more characters
+  
+      at TestContext.<anonymous> (file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-admin-account-changed-fields.mjs:658:10)
+      at Test.runInAsyncScope (node:internal/test_runner/test:896:14)
+      at Test.run (node:internal/test_runner/test:1446:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:1018:18)
+      at Test.postRun (node:internal/test_runner/test:1588:19)
+      at Test.run (node:internal/test_runner/test:1511:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1018:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'import { useState, useEffect, useRef, useCallback } from "react";\nimport { base44 } from "@/api/base44Client";\nimport { setPassword as setPasswordFn } from "@/functions/setPassword";\nimport { useAuth } from "@/components/auth/EmailGate";\nimport { staffEntities } from "@/components/staff/staffEntities";\nimport { loadSingleGlobalSetting, saveGlobalSettingValueIfUnchanged } from "@/components/shared/globalSettingsPersistence";\nimport { Button } from "@/components/ui/button";\nimport { Input } from "@/components/ui/input";\nimport { Label } from "@/components/ui/label";\nimport { Badge } from "@/components/ui/badge";\n...',
+    expected: /changeAccountDraft\(\{[\s\S]*?role:/,
+    operator: 'match',
+    diff: 'simple'
+  }
+

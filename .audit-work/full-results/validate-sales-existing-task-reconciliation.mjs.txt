@@ -1,0 +1,2 @@
+Explicit existing-task Sales status reconciliation (synthetic): 63/63 PASS.
+

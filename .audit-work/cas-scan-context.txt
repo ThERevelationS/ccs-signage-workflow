@@ -1,0 +1,121 @@
+--- src/components/estimator/estimateRevisionService.js @8065:
+nt values. edit_reason is cleared so
+  // the restored row doesn't look like a pending manual revision.
+  const nextFields = { ...snapshot, edit_reason: "" };
+  const saved = await replaceEstimateFieldsIfUnchanged({
+    entity,
+    estimateId: id,
+    expectedFields: expectedEstimateFields(estimate, nextFields),
+    guardFields: { updated_date: estimate.updated_date },
+    nextFields,
+    label: `Estimate revert to revision ${revision.revision_number || revId}`,
+  });
+
+  const revisionRow = await ensureEstimateLifecycleRevision({
+    // Anchored on the pre-write version: a retry after a partial commit
+    // re-reads the estimate (new updated_date → new key → a new audit row
+    // is recorded rather than silently skipped).
+    idempotencyKey: `revert:${revId}:${estimate.updated_date}`,
+  
+
+--- src/components/estimator/products/productRemovalService.js @12639:
+moval_line_id: pending.estimate_line_id,
+    last_product_removal_at: nowIso(),
+  };
+  await replaceEstimateFieldsIfUnchanged({
+    entity: staffEntities.AllInOneEstimate,
+    estimateId,
+    expectedFields: expectedEstimateFields(estimate, nextFields),
+    nextFields,
+    label: "Product removal Estimate completion",
+  });
+  return { removed: true, lineId: pending.estimate_line_id };
+}
+
+export async function removeProductFromEstimate({ estimateId, line, expectedEstimateUpdatedAt = "" }) {
+  if (!estimateId || !line) throw new Error("Estimate and Product are required for removal.");
+  const estimate = await staffEntities.AllInOneEstimate.get(estimateId);
+  if (!estimate) throw new Error("Estimate could not be loaded.");
+  const currentLine = findMatchingLine(estimate, line);
+  const identi
+
+--- src/components/estimator/workspace/useEstimateWorkspace.js @9763:
+rsionConflict(
+    serverUpdatedAtRef.current,
+    current?.updated_date
+  );
+
+  const saveEstimateFieldsSafely = ({ baseline, nextFields, label, guardWholeVersion = false }) =>
+    replaceEstimateFieldsIfUnchanged({
+      entity: staffEntities.AllInOneEstimate,
+      estimateId: estimate.id,
+      expectedFields: expectedEstimateFields(baseline, nextFields),
+      guardFields: guardWholeVersion ? { updated_date: baseline?.updated_date } : {},
+      nextFields,
+      label,
+    });
+
+  const loadCurrentProductMutationEstimate = async () => {
+    const current = await staffEntities.AllInOneEstimate.get(estimate.id);
+    if (!current) throw new Error("This estimate no longer exists.");
+    await assertEstimateProductMutationAllowed(current, { expectedUpdatedAt: serverUpdatedAtRef.current });
+
+
+--- src/pages/EstimateDetail.jsx @23226:
+InOneEstimate, estimateId,
+            expectedFields: expectedEstimateFields(current, nextFields),
+            guardFields: { status: current.status, deleted: current.deleted },
+            nextFields, maxAttempts: 1, label: "Estimate number",
+          });
+        },
+      });
+      numberAttemptsRef.current.set(estimateId, attempt);
+    }
+    let active = true;
+    const applyRecord = (record) => {
+      if (!active || !record?.id) return;
+      const update = (previous) => previous?.id === estimateId && !String(previous.estimate_number || "").trim()
+        ? {
+            ...previous,
+            estimate_number: record.estimate_number,
+            ...(previous.updated_date === baselineVersion ? { updated_date: record.updated_date } : {}),
+            ...(record.deleted === true ? { d
+
+--- src/pages/EstimatorQueues.jsx @21311:
+estimateId: e.id,
+        expectedFields: expectedEstimateFields(fullEstimate, nextFields),
+        guardFields: { updated_date: fullEstimate.updated_date },
+        nextFields,
+        label: "Estimate archive",
+      });
+      setEstimates((prev) => prev.map((row) => (row.id === e.id ? { ...e, ...saved } : row)));
+      // Best-effort lifecycle audit row — same shape the merge path records,
+      // never blocks the archive itself.
+      try {
+        await ensureEstimateLifecycleRevision({
+          idempotencyKey: `queue_archive:${e.id}:${e.updated_date || "unknown"}`,
+          sessionToken: queueSessionToken(),
+          estimateBefore: fullEstimate,
+          estimateAfter: { ...fullEstimate, ...(saved || {}), ...nextFields },
+          reason: "Archived from estimate queue",
+      
+
+--- src/pages/EstimateDetail.jsx @20447:
+replaceEstimateFieldsIfUnchanged({
+          entity: staffEntities.AllInOneEstimate,
+          estimateId: secondary.id,
+          expectedFields: expectedEstimateFields(secondary, mergeArchiveFields),
+          guardFields: { updated_date: secondary.updated_date },
+          nextFields: mergeArchiveFields,
+          label: "Estimate merge archive",
+        });
+        await ensureEstimateLifecycleRevision({
+          idempotencyKey: `estimate_merge:${secondary.id}:${estimate.id}:${picked.length}`,
+          sessionToken,
+          estimateBefore: secondary,
+          estimateAfter: secondaryAfter,
+          reason: `Merged into ${primaryLabel}`,
+          revisionType: "status_transition",
+          quoteTotalBefore: secondary.quote_total,
+          quoteTotalAfter: secondary.quote_total,
+

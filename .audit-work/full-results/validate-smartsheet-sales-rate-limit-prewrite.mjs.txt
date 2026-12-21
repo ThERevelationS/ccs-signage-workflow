@@ -1,0 +1,4 @@
+Sales post-429 rate-limit revalidation: 40/40 PASS.
+
+[read-budget] Sales push permanent row ownership prewrite verification: 1 page(s), 2 rows, 1ms
+[read-budget] Sales push permanent row ownership prewrite verification: 1 page(s), 101 rows, 0ms

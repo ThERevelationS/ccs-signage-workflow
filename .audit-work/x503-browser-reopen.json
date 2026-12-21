@@ -1,0 +1,24 @@
+{
+ "steps": [
+  {
+   "name": "products-step",
+   "data": {
+    "bagged": 1
+   }
+  },
+  {
+   "name": "parts-expanded",
+   "data": {
+    "baggedVisible": 1
+   }
+  },
+  {
+   "name": "edit-buttons",
+   "data": {
+    "count": 0
+   }
+  }
+ ],
+ "failure": "no Edit Part button visible",
+ "errors": []
+}

@@ -1,0 +1,5 @@
+viewport 1366: errorCards=0 invokes=15
+viewport 390: errorCards=0 invokes=30
+PASS 2/2 viewports — TimeClockAdmin mounted, loaded, and refreshed
+
+[baseline-browser-mapping] The data in this module is over two months old.  To ensure accurate Baseline data, please update: `npm i baseline-browser-mapping@latest -D`

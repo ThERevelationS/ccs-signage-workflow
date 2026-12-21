@@ -1,0 +1,17 @@
+✔ renders identity, tier, terms, credit limit and open balance (19.4681ms)
+✔ renders tax-exempt state and warning flags (0.7508ms)
+✔ renders PO requirement with note (0.6063ms)
+✔ renders contacts with roles normalized (0.5324ms)
+✔ renders estimate and work order links (0.5097ms)
+✔ expired certificate surfaces the expiry badge (0.4763ms)
+✔ no balance hides the open-balance chip (0.8702ms)
+✔ empty customer still renders without crashing (0.1815ms)
+ℹ tests 8
+ℹ suites 0
+ℹ pass 8
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 26.7291
+

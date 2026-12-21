@@ -1,0 +1,54 @@
+✔ record actions use verified source filters and explicit destinations (197.3859ms)
+✔ replayed record task and note events do not append duplicates (89.6851ms)
+✔ missing, trashed, and unspecified targets never write (318.4651ms)
+✔ conditional-write conflicts preserve other work and surface an action error (96.7661ms)
+✔ disabled/malformed rules skip, AND/OR filters work, lower priorities run first (208.1504ms)
+✔ action failure is contained and template variables are HTML-escaped (73.5121ms)
+✔ presets start disabled, remain independent, and draft validation explains omissions (0.3801ms)
+✔ record policy excludes Time Clock and scheduled reminders (0.5859ms)
+✔ public endpoint rejects manufactured backend/account events before record access (198.7477ms)
+✔ Admin rule creation rejects mismatched same-name records, but recovers exact lost receipts (175.3318ms)
+✔ Admin authentication, malformed drafts, stale versions and missing destinations fail closed (73.922ms)
+✔ Admin email-group same-name saves cannot acknowledge different recipients (195.3637ms)
+✔ due-date actions honor zero-day and before/after choices (263.9512ms)
+ℹ tests 13
+ℹ suites 0
+ℹ pass 13
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1903.7188
+
+[read-budget] Enabled workflow automation rules: 1 page(s), 1 rows, 0ms
+[read-budget] Enabled workflow automation rules: 1 page(s), 1 rows, 0ms
+[read-budget] Enabled workflow automation rules: 1 page(s), 1 rows, 0ms
+[read-budget] Enabled workflow automation rules: 1 page(s), 1 rows, 0ms
+Action error for rule Review: Destination Work Order is missing or in Project Trash.
+[read-budget] Enabled workflow automation rules: 1 page(s), 1 rows, 0ms
+Action error for rule Review: Destination Work Order is missing or in Project Trash.
+[read-budget] Enabled workflow automation rules: 1 page(s), 1 rows, 0ms
+Action error for rule Review: Workflow automation task addition changed repeatedly while saving. No newer Work Order fields were overwritten.
+[read-budget] Enabled workflow automation rules: 1 page(s), 5 rows, 0ms
+[read-budget] Enabled workflow automation rules: 1 page(s), 1 rows, 0ms
+[read-budget] Enabled workflow automation rules: 1 page(s), 1 rows, 0ms
+Action error for rule Review: Destination Work Order is missing or in Project Trash.
+Error processing workflow triggers: This automation event requires a verified backend write.
+Error processing workflow triggers: This automation event requires a verified backend write.
+Error processing workflow triggers: This automation event requires a verified backend write.
+Error processing workflow triggers: An administrator is required for account automation events.
+Error processing workflow triggers: An administrator is required for account automation events.
+[read-budget] Automation Rules: 1 page(s), 1 rows, 0ms
+manageAutomationConfig error: An automation with this name already exists with different settings. Open that rule or choose another name.
+[read-budget] Automation Rules: 1 page(s), 1 rows, 0ms
+[read-budget] Automation Rules: 1 page(s), 0 rows, 0ms
+[read-budget] Automation Rules: 1 page(s), 1 rows, 0ms
+manageAutomationConfig error: Admin authorization required
+manageAutomationConfig error: Choose between 1 and 100 events and actions.
+manageAutomationConfig error: The destination Work Order is missing or in Project Trash. Choose a live Work Order.
+manageAutomationConfig error: Automation Rule changed in another session. Reload before saving.
+[read-budget] Email Groups: 1 page(s), 1 rows, 0ms
+manageAutomationConfig error: An email group with this name already exists with different values.
+[read-budget] Enabled workflow automation rules: 1 page(s), 1 rows, 0ms
+[read-budget] Enabled workflow automation rules: 1 page(s), 1 rows, 0ms
+[read-budget] Enabled workflow automation rules: 1 page(s), 1 rows, 0ms

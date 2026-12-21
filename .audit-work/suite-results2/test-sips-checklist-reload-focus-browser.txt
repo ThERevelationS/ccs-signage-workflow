@@ -1,0 +1,49 @@
+
+[baseline-browser-mapping] The data in this module is over two months old.  To ensure accurate Baseline data, please update: `npm i baseline-browser-mapping@latest -D`
+[2m5:32:44 PM[22m [31m[1m[vite][22m[39m Pre-transform error: Failed to resolve import "/@fsD:DevinProjectsccs-deploy-tipsrccomponentssipsProductChecklistDialog.jsx" from "E:/Temp/sips-checklist-focus-eZf1EI/main.jsx". Does the file exist?
+  Plugin: [35mvite:import-analysis[39m
+  File: [36mE:/Temp/sips-checklist-focus-eZf1EI/main.jsx[39m:2:35
+[33m  18 |  import React from "react";
+  19 |  import { createRoot } from "react-dom/client";
+  20 |  import ProductChecklistDialog from "/@fsD:DevinProjectsccs-deploy-tipsrccomponentssipsProductChecklistDialog.jsx";
+     |                                      ^
+  21 |  const workOrder = { id: "synthetic-checklist-work-order", client_name: "Synthetic Checklist Focus", description: "Local read-only browser test" };
+  22 |  function Fixture() {[39m
+[2m5:32:44 PM[22m [31m[1m[vite][22m[39m [31mInternal server error: Failed to resolve import "/@fsD:DevinProjectsccs-deploy-tipsrccomponentssipsProductChecklistDialog.jsx" from "E:/Temp/sips-checklist-focus-eZf1EI/main.jsx". Does the file exist?[39m
+  Plugin: [35mvite:import-analysis[39m
+  File: [36mE:/Temp/sips-checklist-focus-eZf1EI/main.jsx[39m:2:35
+[33m  18 |  import React from "react";
+  19 |  import { createRoot } from "react-dom/client";
+  20 |  import ProductChecklistDialog from "/@fsD:DevinProjectsccs-deploy-tipsrccomponentssipsProductChecklistDialog.jsx";
+     |                                      ^
+  21 |  const workOrder = { id: "synthetic-checklist-work-order", client_name: "Synthetic Checklist Focus", description: "Local read-only browser test" };
+  22 |  function Fixture() {[39m
+      at TransformPluginContext._formatLog (file:///D:/DevinProjects/ccs-deploy-tip/node_modules/vite/dist/node/chunks/dep-CkSfqg8D.js:42846:41)
+      at TransformPluginContext.error (file:///D:/DevinProjects/ccs-deploy-tip/node_modules/vite/dist/node/chunks/dep-CkSfqg8D.js:42843:16)
+      at normalizeUrl (file:///D:/DevinProjects/ccs-deploy-tip/node_modules/vite/dist/node/chunks/dep-CkSfqg8D.js:40820:23)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async file:///D:/DevinProjects/ccs-deploy-tip/node_modules/vite/dist/node/chunks/dep-CkSfqg8D.js:40939:37
+      at async Promise.all (index 5)
+      at async TransformPluginContext.transform (file:///D:/DevinProjects/ccs-deploy-tip/node_modules/vite/dist/node/chunks/dep-CkSfqg8D.js:40866:7)
+      at async EnvironmentPluginContainer.transform (file:///D:/DevinProjects/ccs-deploy-tip/node_modules/vite/dist/node/chunks/dep-CkSfqg8D.js:42641:18)
+      at async loadAndTransform (file:///D:/DevinProjects/ccs-deploy-tip/node_modules/vite/dist/node/chunks/dep-CkSfqg8D.js:36053:27)
+      at async viteTransformMiddleware (file:///D:/DevinProjects/ccs-deploy-tip/node_modules/vite/dist/node/chunks/dep-CkSfqg8D.js:37550:24)
+node:internal/modules/run_main:111
+    triggerUncaughtException(
+    ^
+
+locator.waitFor: Timeout 30000ms exceeded.
+Call log:
+[2m  - waiting for getByRole('heading', { name: /Synthetic Checklist Focus/ }) to be visible[22m
+
+    at scenario (D:\DevinProjects\ccs-deploy-tip\scripts\test-sips-checklist-reload-focus-browser.mjs:118:19)
+    at async file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-sips-checklist-reload-focus-browser.mjs:185:5 {
+  log: [
+    "  - waiting for getByRole('heading', { name: /Synthetic Checklist Focus/ }) to be visible"
+  ],
+  name: 'TimeoutError'
+}
+
+Node.js v26.15.1
+
+exit=1

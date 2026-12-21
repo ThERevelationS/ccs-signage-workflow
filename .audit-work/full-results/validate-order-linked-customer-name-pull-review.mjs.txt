@@ -1,0 +1,4 @@
+PASS linked customer mismatch/blank held, casing and whitespace accepted, unrelated/unlinked/unbound rows unaffected
+PASS mixed pull holds only conflicting Order and pending local changes while unrelated Orders can proceed; review required
+PASS backend guard precedes all Order pull writes/snapshot advancement; exact review IDs and Order Form feedback wired
+

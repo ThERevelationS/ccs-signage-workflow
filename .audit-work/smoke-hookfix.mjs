@@ -1,0 +1,13 @@
+import { chromium } from 'playwright';
+const browser = await chromium.launch();
+const page = await browser.newPage();
+const errors = [];
+page.on('pageerror', e => errors.push('pageerror: ' + e.message));
+page.on('console', m => { if (m.type() === 'error') errors.push('console: ' + m.text().slice(0, 120)); });
+await page.goto('https://clay-flow-signage-suite-387da97c.base44.app', { waitUntil: 'networkidle', timeout: 45000 }).catch(e => errors.push('nav: ' + e.message));
+await page.waitForTimeout(4000);
+const nav = await page.locator('nav, [role=navigation], header').count();
+console.log('nav-elements:', nav, 'errors:', errors.length);
+errors.slice(0, 4).forEach(e => console.log(' ', e));
+console.log(errors.length === 0 && nav > 0 ? 'SMOKE PASS' : 'SMOKE CHECK-NEEDED');
+await browser.close();

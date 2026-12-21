@@ -1,0 +1,8 @@
+PASS timeout-disabled write policy never reissues an ambiguous call
+PASS existing read/legacy timeout retry behavior remains available
+PASS definitive 429 responses can still retry even when timeout retries are disabled
+PASS non-rate-limit write failures are not blindly retried
+PASS transport keeps timeout and explicit-rate-limit retry semantics separate
+PASS Order and Sales POST/PUT avoid replaying timed-out mutations
+PASS Order POST timeout is held for review and Order PUT timeout recovers by read-back instead of resend
+

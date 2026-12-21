@@ -1,0 +1,8 @@
+PASS both face surfaces mount and begin scanning without console errors
+PASS shared session confirms the identity through the voter and fires onRecognized
+PASS enrollment continuous capture collects deduped descriptors
+
+FACE SCAN BROWSER: 3 pass, 0 fail
+PASS 3/3 face-scan browser checks
+
+[baseline-browser-mapping] The data in this module is over two months old.  To ensure accurate Baseline data, please update: `npm i baseline-browser-mapping@latest -D`

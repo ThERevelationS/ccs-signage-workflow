@@ -1,0 +1,13 @@
+✔ User directory tracks latest request and preserves verified data on errors (0.5816ms)
+✔ Session changes revoke the previous directory's pending reads (0.3303ms)
+✔ Failed directory reads cannot appear as zero users or permit invites (0.4353ms)
+✔ User writes and HR changes require a verified directory (0.6153ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 4.8907
+

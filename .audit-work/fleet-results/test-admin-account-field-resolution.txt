@@ -1,0 +1,23 @@
+✔ Defaults to latest for attempted fields, including conflicts and roles (1.1109ms)
+✔ Single field Keep my draft never overwrites other remote fields (0.1624ms)
+✔ Roles array compares as a set and never mutates original arrays (0.1503ms)
+✔ Changes made after interrupted save are preserved by default (0.0845ms)
+✔ Can explicitly reject post-click edits and choose latest (0.0625ms)
+✔ Remote-only changes are included in the field review, default latest (0.06ms)
+✔ An explicit permission choice is independently applied in memory (0.0582ms)
+✔ Demoting an administrator always revokes Order Form export (0.1306ms)
+✔ Admin role preserves automatic Resources access even if draft chooses false (0.1366ms)
+✔ Changing a role in the local draft requires deliberate selection and does not grant export implicitly (0.1465ms)
+✔ Unrecognized choice or malformed draft is rejected without implicit granting (0.3414ms)
+✔ Summary cannot expose account values, passwords or employee emails (0.1279ms)
+✔ Field-choice UI is scoped, accessible and explicitly local-only (0.3735ms)
+✔ Resolve handler retains a separate Account save and backend validation (0.1998ms)
+ℹ tests 14
+ℹ suites 0
+ℹ pass 14
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 7.3058
+

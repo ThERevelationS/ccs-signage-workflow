@@ -1,0 +1,22 @@
+ok EO1 move patches exact translated corners with undo-exact before fields
+ok EO2 a zero delta is a noop, never a patch
+ok EO3 locked rows skip, never silently edit
+ok EO4 read-only rejects before any computation
+ok EO5 non-finite deltas reject rather than write NaN geometry
+ok EO6 an east-handle resize rewrites length exactly from the grab point
+ok EO7 a west-handle resize moves the corner and preserves the east edge
+ok EO8 resize clamps at the minimum size — never zero or negative dimensions
+ok EO9 rotate-by writes exact normalized degrees
+ok EO10 rotate-to absolute writes the exact angle
+ok EO11 typed entry accepts friendly keys and writes exact canonical fields
+ok EO12 typed entry rejects unknown fields, non-positive dimensions, and pillar mismatches
+ok EO13 typed pole patches accept x/z only
+ok EO14 align-left moves every selected row to the minimum x edge
+ok EO15 distribute spaces row edges evenly along the axis
+ok EO16 sceneWithOpPatches applies and reverts exactly — the undo round-trip
+ok EO17 beforeFieldsOf picks exactly the patched fields from the live row
+ok EO18 delete plans whole-row removals with a confirm gate, skipping sub-objects
+ok EO19 delete of an empty or unresolvable selection rejects structurally
+ok EO20 duplicate plans carry fresh-id clones with the standard offset
+foundation-edit-ops passed=20 failed=0
+

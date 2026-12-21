@@ -1,0 +1,4 @@
+PASS both explicit choices are read-only; malformed/revisionless captured evidence fails closed
+PASS changed local, linked job, permanent IDs, duplicate claims and remote revision/name block verification
+PASS authenticated exact-revision read-only endpoint and admin-only desktop/mobile controls are wired with no write path
+

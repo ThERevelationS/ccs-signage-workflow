@@ -1,0 +1,12 @@
+✔ Toggle review distinguishes requested state, different state, and absence (0.5418ms)
+✔ Delete review requires a complete valid list and never treats a present rule as deleted (0.2336ms)
+✔ Acknowledgment evidence detects version, content, identity and presence changes (0.1939ms)
+ℹ tests 3
+ℹ suites 0
+ℹ pass 3
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 4.2762
+

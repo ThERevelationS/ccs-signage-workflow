@@ -1,0 +1,70 @@
+✖ Account baseline matches every editable Account-tab field and excludes historical password (2.0465ms)
+✔ Account full_name edit requires confirmation before closing (0.5237ms)
+✔ Account username edit requires confirmation before closing (0.1014ms)
+✔ Account role edit requires confirmation before closing (0.0772ms)
+✔ Account sales_roles edit requires confirmation before closing (0.1465ms)
+✔ Account can_import_export edit requires confirmation before closing (0.0884ms)
+✔ Account can_order_export edit requires confirmation before closing (0.0564ms)
+✔ Account can_view_resources edit requires confirmation before closing (0.0635ms)
+✔ Account employment_type edit requires confirmation before closing (0.0657ms)
+✔ Account can_work_pause edit requires confirmation before closing (0.0995ms)
+✔ Account password_hash edit requires confirmation before closing (0.427ms)
+✔ Restored value and erased new password return to a clean Account draft (0.152ms)
+✔ Declining discard keeps Account state including unsaved role and password (0.0567ms)
+✔ Explicit confirmed discard closes editor and purges Account baseline (0.0816ms)
+✔ Confirmed discard clears a typed Time Clock password from editor state (0.0491ms)
+✔ Switching user with unsaved Account details is confirmation-gated (0.0893ms)
+✔ Switching user with a clean Account draft resets the baseline (0.0559ms)
+✔ HR and Account simultaneous changes share one safe discard confirmation (0.0641ms)
+✔ Session and employee identity fence the Account dirty-check (0.0655ms)
+✔ Confirmation cannot cross sessions or save operations (0.1519ms)
+✔ Same employee selection cannot silently reset an Account draft (0.0447ms)
+✔ Account draft reset on current-session save and session change is explicit (0.3321ms)
+✔ Account draft protection doesn't block legitimate Account saves (0.1589ms)
+ℹ tests 23
+ℹ suites 0
+ℹ pass 22
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 8.5708
+
+✖ failing tests:
+
+test at scripts\test-admin-account-draft-exit-guard.mjs:87:1
+✖ Account baseline matches every editable Account-tab field and excludes historical password (2.0465ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+    [
+      'can_import_export',
+      'can_order_export',
+  +   'can_self_approve_shifts',
+      'can_view_resources',
+      'can_work_pause',
+      'employment_type',
+  +   'force_password_reset',
+      'full_name',
+  +   'is_deactivated',
+  +   'is_owner',
+  +   'notification_prefs',
+      'password_hash',
+      'role',
+      'sales_roles',
+      'username'
+    ]
+  
+      at TestContext.<anonymous> (file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-admin-account-draft-exit-guard.mjs:89:9)
+      at Test.runInAsyncScope (node:internal/test_runner/test:896:14)
+      at Test.run (node:internal/test_runner/test:1446:25)
+      at Test.start (node:internal/test_runner/test:1306:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:363:17) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [Array],
+    expected: [Array],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+

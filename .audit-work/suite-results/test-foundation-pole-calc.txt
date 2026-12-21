@@ -1,0 +1,33 @@
+ok H1 required length is height above grade plus embedment
+ok H2 legacy y_offset spelling resolves as the same embedment quantity
+ok H3 both spellings agreeing is unambiguous; differing is held as a conflict
+ok H4 base offset never contributes to required material length
+ok H5 explicit total stock length overrides the derived requirement
+ok H6 a total shorter than height+embedment is a physical conflict
+ok H7 missing height or depth each surface their own problem
+ok H8 authored shape wins over catalog; unknown strings carry verbatim unvalidated
+ok H9 a non-string shape recording is malformed authored data
+ok L1 per-LF pricing bills required/12 times the catalog rate
+ok L2 a custom cost-per-unit override wins over the catalog rate
+ok L3 missing price holds with pole_price_unavailable — never silently zero
+ok S1 stock pricing bills whole pieces — ceil(required/stock length)
+ok S2 a pole longer than one stick bills multiple whole pieces
+ok S3 an exact multiple bills exactly — no phantom extra piece
+ok P1 painting prices the WHOLE billed stick at cost+labor x size multiplier
+ok P2 width selects the correct size multiplier band
+ok P3 settings override the default painting rates
+ok G1 unassigned/unavailable/ambiguous/type-mismatch all hold
+ok G2 inactive/deleted catalog rows hold with lifecycle codes
+ok E1 a legacy-item-origin row never prices — migrate or remove
+ok N1 sign costs sum exactly once into the pole total
+ok N2 a display_only linked sign is excluded from charges but still renders
+ok N3 several signs sum all their components
+ok X1 a sign with a missing unit_cost holds the whole pole with a diagnostic
+ok X2 a sign with a malformed component holds the whole pole with a diagnostic
+ok X3 a sign with a negative cost component holds the whole pole with a diagnostic
+ok X4 a valid pole with NO signs prices normally — the gate is not overzealous
+ok W1 with an explicit snapshot the held pole keeps the saved money fields
+ok F1 feasible dims follow the documented embedment domain — height/3, ceiled
+ok F2 shaft diameter clears twice the pole diameter when known
+ok F3 no positive height means no suggestion — never a fabricated dimension
+foundation-pole-calc passed=32 failed=0

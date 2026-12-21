@@ -1,0 +1,2 @@
+PASS sop-module (155 assertions)
+

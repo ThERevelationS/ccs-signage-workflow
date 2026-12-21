@@ -1,0 +1,5 @@
+PASS elapsed-time boundary fails closed before writes, including invalid timing
+PASS Order-only time guard is after full matching and before every write; skipped run requires review
+PASS post-write cutoff stops safely and explicitly treats earlier writes as uncertain
+PASS Order-only continuation gates precede large reads and writes; coordinator catches aborted partial pulls
+

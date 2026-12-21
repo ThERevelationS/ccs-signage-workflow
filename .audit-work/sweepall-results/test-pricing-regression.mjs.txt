@@ -1,0 +1,75 @@
+pricing-regression: shared engine vs legacy frontend modules (tolerance < $0.005)
+  ok a1 no-config passthrough qty=1 cost=10 [pricingEngine.js] engine=10.0000 legacy=10.0000 Δ=0.0000
+  ok a2 no-config passthrough qty=3 cost=12.5 [pricingEngine.js] engine=37.5000 legacy=37.5000 Δ=0.0000
+  ok a3 no-config passthrough qty=12 cost=33.33 [pricingEngine.js] engine=399.9600 legacy=399.9600 Δ=0.0000
+  ok a4 no-config passthrough qty=250 cost=0.4 [pricingEngine.js] engine=100.0000 legacy=100.0000 Δ=0.0000
+  ok a5 no-config passthrough qty=7 cost=0 [pricingEngine.js] engine=0.0000 legacy=0.0000 Δ=0.0000
+  ok a6 no-config passthrough qty=1000 cost=1.99 [pricingEngine.js] engine=1990.0000 legacy=1990.0000 Δ=0.0000
+  ok a7 no-config default markup 50% [pricingEngine.js] engine=60.0000 legacy=60.0000 Δ=0.0000
+  ok a8 no-config default markup 25% (round4 unit) [pricingEngine.js] engine=291.6400 legacy=291.6400 Δ=0.0000
+  ok a9 absent-config == empty-config == legacy [pricingEngine.js] engine=60.0000 legacy=60.0000 Δ=0.0000
+  ok a10 non-finite inputs -> 0 both [pricingEngine.js] engine=0.0000 legacy=0.0000 Δ=0.0000
+  ok a11 zero qty: minimum never fires [pricingEngine.js] engine=0.0000 legacy=0.0000 Δ=0.0000
+  ok a12 empty quote -> 0 [aioPricing.js] engine=0.0000 legacy=0.0000 Δ=0.0000
+  ok b1 category row markup 35% [pricingEngine.js] engine=54.0000 legacy=54.0000 Δ=0.0000
+  ok b2 cat+tier row beats cat row [pricingEngine.js] engine=48.0000 legacy=48.0000 Δ=0.0000
+  ok b3 tier-only row beats blank row [pricingEngine.js] engine=29.0000 legacy=29.0000 Δ=0.0000
+  ok b4 blank row = global default markup [pricingEngine.js] engine=46.0000 legacy=46.0000 Δ=0.0000
+  ok b5 no matching row -> defaultMarkupPct [pricingEngine.js] engine=102.0000 legacy=102.0000 Δ=0.0000
+  ok b6 qty/cost input aliases [pricingEngine.js] engine=60.0000 legacy=60.0000 Δ=0.0000
+  ok b7 priceLines vs priceQuote linesSubtotal (no-config) [pricingEngine.js] engine=52.5000 legacy=52.5000 Δ=0.0000
+  ok c1 below first bracket -> markup fallback [pricingEngine.js] engine=144.0000 legacy=144.0000 Δ=0.0000
+  ok c2 exact first bracket [pricingEngine.js] engine=80.0000 legacy=80.0000 Δ=0.0000
+  ok c3 mid chart -> highest qualifying bracket [pricingEngine.js] engine=450.0000 legacy=450.0000 Δ=0.0000
+  ok c4 top bracket [pricingEngine.js] engine=750.0000 legacy=750.0000 Δ=0.0000
+  ok c5 break chart ignored when tier row unmatched [pricingEngine.js] engine=135.0000 legacy=135.0000 Δ=0.0000
+  ok c6 part.per_unit_breaks == row.per_unit_breaks [pricingEngine.js] engine=360.0000 legacy=360.0000 Δ=0.0000
+  ok c7 pickUnitBreak identical picks (7 qtys) [pricingEngine.js] engine=1.0000 legacy=1.0000 Δ=0.0000
+  ok d1 row minimum floors extension in both [pricingEngine.js] engine=30.0000 legacy=30.0000 Δ=0.0000
+  ok d2 extension above minimum -> no fire [pricingEngine.js] engine=64.0000 legacy=64.0000 Δ=0.0000
+  ok d3 caller minimumCharge == row minimum_charge [pricingEngine.js] engine=100.0000 legacy=100.0000 Δ=0.0000
+  ok d4 higher of two floors wins [pricingEngine.js] engine=100.0000 legacy=100.0000 Δ=0.0000
+  ok d5 market extension floored by minimum [pricingEngine.js] engine=60.0000 legacy=60.0000 Δ=0.0000
+  ok e1 market unit = retail x (1-disc) [pricingEngine.js] engine=88.0000 legacy=88.0000 Δ=0.0000
+  ok e2 break undercuts market -> wins [pricingEngine.js] engine=400.0000 legacy=400.0000 Δ=0.0000
+  ok e3 break above market -> loses [pricingEngine.js] engine=220.0000 legacy=220.0000 Δ=0.0000
+  ok e4 untiered market row (category layer) [pricingEngine.js] engine=88.0000 legacy=88.0000 Δ=0.0000
+  ok e5 market row w/o retail -> markup fallback [pricingEngine.js] engine=26.0000 legacy=26.0000 Δ=0.0000
+  ok e6 market discount 0 -> full retail [pricingEngine.js] engine=100.0000 legacy=100.0000 Δ=0.0000
+  ok f1 single line + 6% tax [aioPricing.js] engine=39.7500 legacy=39.7500 Δ=0.0000
+  ok f2 full aio waterfall -> engine modifier chain [aioPricing.js] engine=478.1800 legacy=478.1830 Δ=0.0030
+  ok f3 line adj + category adj = additive add_pct [aioPricing.js] engine=184.0000 legacy=184.0000 Δ=0.0000
+  ok f4 tax-exempt line == no tax_percent [aioPricing.js] engine=100.0000 legacy=100.0000 Δ=0.0000
+  ok f5 setupFee inside taxable base [aioPricing.js] engine=54.0000 legacy=54.0000 Δ=0.0000
+  ok g1 tier multipliers -> markup_pct per line [markupEngine.jsx] engine=250.0000 legacy=250.0000 Δ=0.0000
+  ok g2 volume discount bracket -> mul modifier [markupEngine.jsx] engine=235.0000 legacy=235.0000 Δ=0.0000
+  ok g3 unconfigured category -> passthrough [markupEngine.jsx] engine=75.0000 legacy=75.0000 Δ=0.0000
+  ok g4 cost-plus single line [markupEngine.jsx] engine=198.0000 legacy=198.0000 Δ=0.0000
+  ok g5 cost-plus + labor burden per line [markupEngine.jsx] engine=280.5000 legacy=280.5000 Δ=0.0000
+  ok g6 target margin 25% (irrational price) [markupEngine.jsx] engine=106.6700 legacy=106.6667 Δ=0.0033
+  ok g7 target margin 40% (exact) [markupEngine.jsx] engine=200.0000 legacy=200.0000 Δ=0.0000
+  ok h1 foundation markup_pct [customerPricing.js] engine=1000.0000 legacy=1000.0000 Δ=0.0000
+  ok h2 foundation price override -> fixed_price [customerPricing.js] engine=1234.0000 legacy=1234.0000 Δ=0.0000
+  ok h3 vinyl implied markup_pct [customerPricing.js] engine=900.0000 legacy=900.0000 Δ=0.0000
+  ok h4 channel_letters implied markup_pct [customerPricing.js] engine=1000.0000 legacy=1000.0000 Δ=0.0000
+  ok h5 total_snapshot fallback -> fixed price [customerPricing.js] engine=165.0000 legacy=165.0000 Δ=0.0000
+  ok h6 live-picked snapshot -> fixed price [customerPricing.js] engine=40.0000 legacy=40.0000 Δ=0.0000
+  ok i1 PricingTemplate chart -> mid bracket [template shape-map] engine=725.0000 legacy=725.0000 Δ=0.0000
+  ok i2 PricingTemplate chart -> base bracket [template shape-map] engine=160.0000 legacy=160.0000 Δ=0.0000
+  ok i3 PricingTemplate chart -> top bracket (Silver) [template shape-map] engine=2800.0000 legacy=2800.0000 Δ=0.0000
+  ok i4a GlobalPricingTier rule -> Gold [globaltier shape-map] engine=62.0000 legacy=62.0000 Δ=0.0000
+  ok i4b GlobalPricingTier rule -> Silver [globaltier shape-map] engine=70.0000 legacy=70.0000 Δ=0.0000
+  ok i5 market_based tier rule w/o retail [globaltier shape-map] engine=33.0000 legacy=33.0000 Δ=0.0000
+  ok i6a priceLines == priceQuote linesSubtotal [pricingEngine.js] engine=40.2500 legacy=40.2500 Δ=0.0000
+  ok i6b labor+machine adders commute [pricingEngine.js] engine=261.7500 legacy=261.7500 Δ=0.0000
+  ok j1 modifier-free == empty-modifier == base [pricingEngine.js] engine=46.0000 legacy=46.0000 Δ=0.0000
+  ok j2 modifier chain parity [pricingEngine.js] engine=65.0000 legacy=65.0000 Δ=0.0000
+  ok j3 row modifiers before caller modifiers [pricingEngine.js] engine=24.0000 legacy=24.0000 Δ=0.0000
+  ok j4 modifier on qty_break price [pricingEngine.js] engine=85.0000 legacy=85.0000 Δ=0.0000
+  ok k1 category row beats tier-only row (legacy specificity) [pricingEngine.js] engine=27.0000 legacy=27.0000 Δ=0.0000
+  ok k2 market_retail=0 -> markup fallback both engines [pricingEngine.js] engine=26.0000 legacy=26.0000 Δ=0.0000
+  ok k3 negative qty -> negative extension both engines [pricingEngine.js] engine=-57.5000 legacy=-57.5000 Δ=0.0000
+
+70 cases run, max parity delta = 0.0033
+PASS pricing-regression (70 cases, 0 flagged divergences)
+

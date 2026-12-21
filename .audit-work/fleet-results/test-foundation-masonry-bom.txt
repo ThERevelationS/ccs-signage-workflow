@@ -1,0 +1,19 @@
+ok X1 a cap with authored profile/slope/end_treatment surfaces them on the group row
+ok X2 supplies/cut-labor extras surface on the group row for the BOM extras note
+ok X3 multi-row groups aggregate distinct provenance values honestly
+ok X4 extras sum across grouped rows so any-extra detection works
+ok P1 unauthored provenance stays absent — no invented values
+ok P2 grouping/qty/cost invariants unchanged
+ok P3 malformed provenance values do not crash the aggregation
+ok P4 zero extras do not trigger the extras note
+ok P5 rows without assigned inventory never group
+ok W1 a fresh priced wall rows material with name, count and cost
+ok W2 poured-concrete walls label the quantity CY, never units
+ok W3 corrupt stored costs on a healthy wall never render NaN — the row simply does not emit
+ok W4 a saved wall rows material as saved state with the acknowledged figures
+ok W5 zero-cost mortar emits no row
+ok W6 internal fill rows only when used, labeled internal with its own units
+ok W7 an unconfigured wall never vanishes — it rows as saved with no invented figures
+ok W8 a wall with pricing issues rows as saved even without explicit flags
+foundation-masonry-bom passed=17 failed=0
+

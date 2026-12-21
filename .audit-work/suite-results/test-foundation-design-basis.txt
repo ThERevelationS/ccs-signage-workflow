@@ -1,0 +1,25 @@
+ok entity jsonc parses and is purely additive
+ok first capture stamps version/source/captured_at/updated_at
+ok empty write on absent basis is a no-op (no minted defaults)
+ok identical re-write is a true no-op (no timestamp churn)
+ok post-capture edition change preserves superseded edition + re-marks manual
+ok prior edition walks forward on successive changes (A->B->C)
+ok same-edition rewrite and non-edition edits do not touch prior
+ok clearing edition records prior then absent (not silent)
+ok reserved 'api' source is re-marked manual with an issue
+ok explicit official_report source is honored
+ok lock-only write preserves recorded source
+ok locked basis rejects content edits and unlock until confirmed
+ok lock on a contentless block is stripped with an issue
+ok clearing all content reduces to store-null (explicit clear)
+ok malformed current block tolerated (treated as absent)
+ok hazard: coords/units/risk/exposure/assumption stamp provenance + ts
+ok hazard: empty coord commits explicit null, never zero
+ok hazard: out-of-range/non-finite coords rejected, prior value kept
+ok hazard: out-of-enum values rejected, valid values recorded
+ok hazard: reserved 'api' entry_method re-marked manual; official_report honored
+ok hazard: clearing all content reduces to store-null
+ok hazard: non-object current tolerated
+ok panel + rates panel candidates compile (esbuild jsx)
+ok render smoke: binds round-trip on empty + populated + locked projects
+PASS foundation-design-basis (24 groups)

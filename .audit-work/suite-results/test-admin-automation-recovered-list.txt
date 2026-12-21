@@ -1,0 +1,195 @@
+✖ Confirmed acknowledgment adopts exactly the complete owned verification read (1.7993ms)
+✔ A later failed list reload is not empty or verified and cannot use older request completion (0.3416ms)
+✔ New Admin session invalidates prior list ownership and initiates fresh read (0.2772ms)
+✔ Refreshing the list is read-only and never retries a draft (0.149ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 3
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 6.2339
+
+✖ failing tests:
+
+test at scripts\test-admin-automation-recovered-list.mjs:11:1
+✖ Confirmed acknowledgment adopts exactly the complete owned verification read (1.7993ms)
+  AssertionError [ERR_ASSERTION]: The input was expected to not match the regular expression /await loadAutomations\(/. Input:
+  
+  '  const abandonUncertainAutomationAttempt = async () => {\r\n' +
+    '    // Acknowledgment is a second, read-only check against the exact snapshot\r\n' +
+    '    // previously reviewed. It never retries, rolls back or mutates a rule.\r\n' +
+    '    const evidence = automationReviewSnapshotRef.current;\r\n' +
+    '    const pending = automationUncertainRef.current;\r\n' +
+    '    if (automationSaveInFlight.current || automationReviewInFlight.current ||\r\n' +
+    '        automationAckInFlight.current || !pending || evidence?.pending !== pending ||\r\n' +
+    '        !["matching", "different", "not_found", "ambiguous"].includes(automationReviewStatus)) return;\r\n' +
+    '    if (automationDraftFingerprintRef.current !== evidence.draftFingerprint) {\r\n' +
+    '      automationReviewSnapshotRef.current = null;\r\n' +
+    '      setAutomationReviewStatus("stale_draft");\r\n' +
+    '      return;\r\n' +
+    '    }\r\n' +
+    '    automationAckInFlight.current = true;\r\n' +
+    '    automationRecoveryFocusRequested.current = false;\r\n' +
+    '    const ownerEpoch = automationSessionEpoch.current;\r\n' +
+    '    const reviewId = ++automationReviewOwner.current;\r\n' +
+    '    setAutomationAckLoading(true);\r\n' +
+    '    try {\r\n' +
+    '      const rows = await withAutomationReadDeadline(() => loadAllEntityRows({\r\n' +
+    '        entity: AutomationRule, sort: "-created_date",\r\n' +
+    '        label: "Admin Settings uncertain Automation acknowledgment",\r\n' +
+    '      }));\r\n' +
+    '      if (ownerEpoch !== automationSessionEpoch.current ||\r\n' +
+    '          reviewId !== automationReviewOwner.current ||\r\n' +
+    '          automationUncertainRef.current !== pending ||\r\n' +
+    '          automationReviewSnapshotRef.current !== evidence) return;\r\n' +
+    '      const draftChanged = automationDraftFingerprintRef.current !== evidence.draftFingerprint;\r\n' +
+    '      if (draftChanged || !reviewedAutomationSnapshotIsCurrent(evidence.review, { ...pending, rows })) {\r\n' +
+    '        automationReviewSnapshotRef.current = null;\r\n' +
+    '        setAutomationReviewStatus(draftChanged ? "stale_draft" : "stale");\r\n' +
+    '        return;\r\n' +
+    '      }\r\n' +
+    "      // The acknowledgment's complete, fresh list read is authoritative for\r\n" +
+    '      // this instant. Adopt it directly instead of issuing a third read that\r\n' +
+    '      // could fail, and fence older in-flight list requests from replacing it.\r\n' +
+    '      automationLoadSequence.current += 1;\r\n' +
+    '      setAutomations(rows);\r\n' +
+    '      setAutomationLoadError(false);\r\n' +
+    '      setIsLoading(false);\r\n' +
+    '      setAutomationRecoveryListVerified(true);\r\n' +
+    '      automationReviewSnapshotRef.current = null;\r\n' +
+    '      automationRecoveryFocusRequested.current = false;\r\n' +
+    '      setAutomationRecoveryFailures(0);\r\n' +
+    '      setAutomationRecoveryFailedStep(null);\r\n' +
+    '      automationUncertainRef.current = null;\r\n' +
+    '      setAutomationUncertain(null);\r\n' +
+    '      setAutomationReviewStatus(null);\r\n' +
+    '      automationEditorBaseline.current = null;\r\n' +
+    '      setAutomationDraftParked(false);\r\n' +
+    '      setIsDialogOpen(false);\r\n' +
+    '      setEditingRule(null);\r\n' +
+    '      setAutomationSaveError("");\r\n' +
+    '    } catch (error) {\r\n' +
+    '      if (ownerEpoch === automationSessionEpoch.current &&\r\n' +
+    '          reviewId === automationReviewOwner.current &&\r\n' +
+    '          automationUncertainRef.current === pending) {\r\n' +
+    '        automationReviewSnapshotRef.current = null;\r\n' +
+    '        setAutomationReviewStatus(error instanceof AutomationReadTimeoutError ? "timed_out" : "read_failed");\r\n' +
+    '        setAutomationRecoveryFailures(count => Math.min(count + 1, 99));\r\n' +
+    '        setAutomationRecoveryFailedStep("acknowledgment");\r\n' +
+    '        automationRecoveryFocusRequested.current = true;\r\n' +
+    '      }\r\n' +
+    '    } finally {\r\n' +
+    '      if (ownerEpoch === automationSessionEpoch.current &&\r\n' +
+    '          reviewId === automationReviewOwner.current) {\r\n' +
+    '        automationAckInFlight.current = false;\r\n' +
+    '        setAutomationAckLoading(false);\r\n' +
+    '      }\r\n' +
+    '    }\r\n' +
+    '  };\r\n' +
+    '  useEffect(() => {\r\n' +
+    '    if (!automationRecoveryFocusRequested.current || automationReviewLoading || automationAckLoading ||\r\n' +
+    '        !["timed_out", "read_failed"].includes(automationReviewStatus)) return;\r\n' +
+    '    const button = automationRetryButtonRef.current;\r\n' +
+    '    const active = document.activeElement;\r\n' +
+    '    // Restore focus only for the recovery action; never take it from an\r\n' +
+    '    // unsent editor field, search input or other navigation control.\r\n' +
+    '    if (!button?.isConnected || button.disabled ||\r\n' +
+    '        (active !== document.body && active !== button &&\r\n' +
+    "          !active?.closest?.('[data-automation-recovery-controls]'))) return;\r\n" +
+    '    automationRecoveryFocusRequested.current = false;\r\n' +
+    '    button.focus({ preventScroll: true });\r\n' +
+    '  }, [automationReviewStatus, automationRecoveryFailures, automationReviewLoading, automationAckLoading, isDialogOpen]);\r\n' +
+    '\r\n' +
+    '  const uncertainAutomationReview = automationUncertain ? (\r\n' +
+    '    <div role="alert" aria-label="Automation save outcome requires review"\r\n' +
+    '      className="mb-4 rounded-lg border border-amber-400 bg-amber-50 p-3 text-sm text-amber-950">\r\n' +
+    '      <p className="font-semibold">Automation save result is uncertain</p>\r\n' +
+    '      <p className="mt-1">The request might have succeeded. Your draft remains here, but saving it again is blocked. Checking status reads records only.</p>\r\n' +
+    '      {automationUncertain?.kind === "create" &&\r\n' +
+    '        ["existing", "recovered", "concurrent_duplicate_discarded"].includes(automationUncertain.receiptStatus) && (\r\n' +
+    '        <p className="mt-2">\r\n' +
+    '          {automationUncertain.receiptStatus === "existing"\r\n' +
+    '            ? "A rule already used this name before the create could be confirmed."\r\n' +
+    '            : automationUncertain.receiptStatus === "recovered"\r\n' +
+    '              ? "The server located a rule after processing the request, but ownership of that result is uncertain."\r\n' +
+    '              : "Concurrent creation left a different rule as the canonical record. Review it before proceeding."}\r\n' +
+    '        </p>\r\n' +
+    '      )}\r\n' +
+    '      {automationReviewStatus && (\r\n' +
+    '        <p className="mt-2" role="status">\r\n' +
+    '          {automationReviewStatus === "matching"\r\n' +
+    '            ? "A current rule matches the attempted values. This does not prove which request wrote it; do not resubmit."\r\n' +
+    '            : automationReviewStatus === "timed_out"\r\n' +
+    '              ? "The read-only check timed out. No result was verified; your draft is preserved. Verify again to start a fresh read."\r\n' +
+    '              : automationReviewStatus === "stale"\r\n' +
+    '                ? "The reviewed rule changed before acknowledgment. Your draft is preserved; verify again to review the latest state."\r\n' +
+    '              : automationReviewStatus === "stale_draft"\r\n' +
+    '                ? "The draft changed during review. Your edits are preserved; verify again before acknowledgment."\r\n' +
+    '                : automationReviewStatus === "read_failed" || automationReviewStatus === "unverified"\r\n' +
+    '                  ? "The rule list could not be verified. No new write is allowed."\r\n' +
+    '              : automationReviewStatus === "not_found"\r\n' +
+    '                ? "No matching rule was found. A delayed write is still possible; do not resubmit this attempt."\r\n' +
+    '                : automationReviewStatus === "ambiguous"\r\n' +
+    '                  ? "Multiple possible matches exist. No new write is allowed."\r\n' +
+    '                  : "A rule exists but its values differ from the attempted save. Review the latest record before making changes."}\r\n' +
+    '        </p>\r\n' +
+    '      )}\r\n' +
+    '      {automationRecoveryFailures >= 2 && (\r\n' +
+    '        <div role="status" aria-label="Repeated Automation verification failures" className="mt-3 rounded-md border border-amber-300 bg-white p-2">\r\n' +
+    '          <p className="font-semibold">{automationRecoveryFailures} consecutive read-only checks failed or timed out.</p>\r\n' +
+    '          <p className="mt-1">Last affected step: {automationRecoveryFailedStep === "acknowledgment" ? "acknowledgment recheck" : "save verification"}. Your draft has not been discarded, and no Automation save was retried. You can verify again or close the editor and return to Automations; this draft remains available in this Admin session.</p>\r\n' +
+    '        </div>\r\n' +
+    '      )}\r\n' +
+    '      <div className="mt-3 flex flex-wrap gap-2" data-automation-recovery-controls>\r\n' +
+    '        <Button ref={automationRetryButtonRef} type="button" size="sm" variant="outline"\r\n' +
+    '          disabled={automationReviewLoading || automationAckLoading || automationSaving}\r\n' +
+    '          onClick={() => { void verifyUncertainAutomationSave(); }}>\r\n' +
+    '          {automationReviewLoading ? "Checking rules..." : "Verify save status (read-only)"}\r\n' +
+    '        </Button>\r\n' +
+    '        {isDialogOpen && (\r\n' +
+    '          <Button type="button" size="sm" variant="outline"\r\n' +
+    '            disabled={automationReviewLoading || automationAckLoading || automationSaving}\r\n' +
+    '            onClick={() => closeAutomationEditor(false)}>\r\n' +
+    '            Return to Automations (keep draft)\r\n' +
+    '          </Button>\r\n' +
+    '        )}\r\n' +
+    '        {["matching", "different", "not_found", "ambiguous"].includes(automationReviewStatus) && (\r\n' +
+    '          <Button type="button" size="sm" variant="outline"\r\n' +
+    '            disabled={automationReviewLoading || automationAckLoading || automationSaving}\r\n' +
+    '            onClick={() => { void abandonUncertainAutomationAttempt(); }}>\r\n' +
+    '            {automationAckLoading ? "Rechecking reviewed rule..." : "Acknowledge and discard this draft"}\r\n' +
+    '          </Button>\r\n' +
+    '        )}\r\n' +
+    '      </div>\r\n' +
+    '      <p className="mt-2 text-xs">Acknowledgment rechecks the reviewed rule and draft before discarding local changes. This is a point-in-time read, not a server-side cancellation or proof of who saved the rule.</p>\r\n' +
+    '    </div>\r\n' +
+    '  ) : null;\r\n' +
+    '\r\n' +
+    '  const runAutomationOperation = async (kind, rule) => {\r\n' +
+    '    if (!rule?.id || automationOperationRef.current || automationSaveInFlight.current ||\r\n' +
+    '        automationUncertainRef.current || isLoading || automationLoadError) return;\r\n' +
+    '    // Check stored authorization before acquiring the operation lock: an\r\n' +
+    '    // expired capability must re-lock, never fence the panel behind an\r\n' +
+    '    // unverifiable write that was never dispatched.\r\n' +
+    '    if (currentUser?.admin_permissions?.read_only === true) {\r\n' +
+    '      setAutomationSaveError("Read-only admin — saves are disabled for this account.");\r\n' +
+    '      return;\r\n' +
+    '    }\r\n' +
+    '    const writeCapability = getStoredAdminSettingsCapability();\r\n' +
+    '    if (!writeCapability) {\r\n' +
+    '      setPasswordError("Your Admin Settings au'... 122467 more characters
+  
+      at TestContext.<anonymous> (file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-admin-automation-recovered-list.mjs:14:10)
+      at Test.runInAsyncScope (node:internal/test_runner/test:896:14)
+      at Test.run (node:internal/test_runner/test:1446:25)
+      at Test.start (node:internal/test_runner/test:1306:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:363:17) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: '  const abandonUncertainAutomationAttempt = async () => {\r\n    // Acknowledgment is a second, read-only check against the exact snapshot\r\n    // previously reviewed. It never retries, rolls back or mutates a rule.\r\n    const evidence = automationReviewSnapshotRef.current;\r\n    const pending = automationUncertainRef.current;\r\n    if (automationSaveInFlight.current || automationReviewInFlight.current ||\r\n        automationAckInFlight.current || !pending || evidence?.pending !== pending ||\r\n        !["matching", "different", "not_found", "ambiguous"].includes(automationReviewStatus)) return;\r\n    if (automationDraftFingerprintRef.current !== evidence.draftFingerprint) {\r\n      automationReviewSnapshotRef.current = null;\r\n...',
+    expected: /await loadAutomations\(/,
+    operator: 'doesNotMatch',
+    diff: 'simple'
+  }

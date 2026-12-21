@@ -1,0 +1,2 @@
+PASS legacy Invoice customer display compatibility (8 assertions)
+

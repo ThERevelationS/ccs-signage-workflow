@@ -1,0 +1,12 @@
+ok RC1 a malformed model can never price
+ok RC2 a valid clean model prices exactly — hand-verified arithmetic
+ok RC3 missing rates error per-field — explicit zero is legal
+ok RC4 the pricing unit must be per-foot — anything else refuses
+ok RC5 cut-schedule reconciliation: mismatched groups never price
+ok RC6 bar-diameter mismatch between geometry and priced material is caught
+ok RC7 a clean off-model prices to honest zero — priced steel in one is invalid
+ok RC8 a quantity override re-prices exactly and discloses the difference
+ok RC9 unknown weight is a warning — never a silent zero — and gates application
+ok RC10 fully-resolved inputs allow application; unresolved supports block it
+foundation-reinforcement-cost passed=10 failed=0
+

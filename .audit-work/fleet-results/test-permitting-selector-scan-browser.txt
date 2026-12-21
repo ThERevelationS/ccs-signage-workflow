@@ -1,0 +1,41 @@
+PASS manual selection exposes scan without address lookup 320
+PASS manual selection exposes scan without address lookup 390
+PASS manual selection exposes scan without address lookup 1280
+PASS address lookup selects candidate and exposes scans in dialog 390
+PASS changed address ignores stale lookup 390
+PASS concurrent office and source scans remain visible and never change selection 390
+PASS missing research starts only on explicit request and does not apply the job 390
+PASS reader sees controls with preserved permissions 390
+PASS duplicate profiles cannot start a scan 390
+PASS broken canonical link does not borrow a same-name profile 390
+PASS uncertain address cannot be manually overridden or applied 390
+PASS automatic findings expose portals, pending pages and failures without pretending files are saved 320
+PASS automatic findings expose portals, pending pages and failures without pretending files are saved 1280
+PASS owner research files expose verified originals, manual save progress and uncertain-upload protection 390
+PASS checking saved files adopts a background download and refreshes verified original status 390
+PASS employee address action has inline progress and confirmed apply 390
+PASS saved research returns earlier originals without another address scan 320
+PASS saved research returns earlier originals without another address scan 1280
+PASS administrator inspects employee originals with provenance and no approval or save controls 320
+PASS administrator inspects employee originals with provenance and no approval or save controls 1280
+PASS retained outside original has individual save progress and referring-page provenance 320
+PASS retained outside original has individual save progress and referring-page provenance 1280
+PASS manual save-all stops after current file and keeps per-file progress 320
+PASS manual save-all stops after current file and keeps per-file progress 1280
+PASS manual save-all completes same-host and linked originals sequentially 320
+PASS manual save-all completes same-host and linked originals sequentially 1280
+PASS file status shows waiting, verification, review and retry details honestly 320
+PASS file status shows waiting, verification, review and retry details honestly 1280
+PASS saved waiting pages continue with individual progress and stop after current page 320
+PASS saved waiting pages continue with individual progress and stop after current page 1280
+PASS page continuation drains the saved frontier sequentially and reveals new files 320
+PASS page continuation drains the saved frontier sequentially and reveals new files 1280
+PASS failed-page retry targets one retained gap with exact activity and preserves waiting pages 320
+PASS failed-page retry targets one retained gap with exact activity and preserves waiting pages 1280
+PASS failed-page batch stops after current page 320
+PASS failed-page batch finishes once per saved failure 320
+PASS failed-page batch stops after current page 1280
+PASS failed-page batch finishes once per saved failure 1280
+38 Chromium checks passed
+
+[baseline-browser-mapping] The data in this module is over two months old.  To ensure accurate Baseline data, please update: `npm i baseline-browser-mapping@latest -D`

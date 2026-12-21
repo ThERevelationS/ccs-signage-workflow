@@ -1,0 +1,2 @@
+PASS brick-pricing-wire (211 asserts: line projection, detection truth table, verbatim passthrough incl. float-identity, fixed/markup/market/break/tier/machine/min/setup/modifier pricing, context-block engagement, template/dangling/inactive paths, zero-qty, skipped-no-cost, engine-vs-legacy precedence, sourceProjectEconomics end-to-end)
+

@@ -1,0 +1,2 @@
+PASS training-module (122 assertions)
+

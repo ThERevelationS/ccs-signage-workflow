@@ -1,0 +1,7 @@
+PASS only nonterminal active main jobs appear; historical closed and lost states excluded without hiding active won jobs
+PASS Sunrise live-shaped examples leave one WIP job; fabricated Smartsheet IDs cannot display as project titles
+PASS New Cincy automatic rider shadow is suppressed while the one active root job remains
+PASS automatic-rider compatibility rule does not hide legitimate distinct, unsynced, other-sheet, or orphaned active jobs
+PASS permanent-ID selection revalidates active status and fails closed on stale, missing, mismatched and failed reads
+PASS picker opens on focus, stays open for internal pointer/focus, and closes on outside/Escape/selection without a blur timer
+

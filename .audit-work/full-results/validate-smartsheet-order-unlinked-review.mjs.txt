@@ -1,0 +1,4 @@
+PASS unlinked Smartsheet rows use permanent IDs, exclude deleted/other-sheet matches, and cap review samples
+PASS unlinked Order rows require review without mistaking them for Base44 records examined
+PASS Order pull and admin UI flag unmatched row identities without creating or deleting data
+

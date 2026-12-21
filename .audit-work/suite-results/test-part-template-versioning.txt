@@ -1,0 +1,1 @@
+PASS part-template versioning contract (16 assertions)

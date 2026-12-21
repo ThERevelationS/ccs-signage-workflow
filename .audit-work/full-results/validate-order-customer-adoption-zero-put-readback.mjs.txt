@@ -1,0 +1,5 @@
+PASS actual field planner reconciles adopted customer with no redundant Smartsheet PUT or Work Order relinking
+PASS metadata-only CAS completion preserves customer, cleared job, permanent IDs, and classifies unverified pending as unresolved
+PASS remote customer changes and omitted customer cells are detectable at fresh row readback
+PASS backend only clears durable pending markers after fresh exact-row readback and guarded Base44 version CAS
+

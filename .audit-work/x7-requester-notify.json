@@ -1,0 +1,26 @@
+{
+ "steps": [
+  {
+   "name": "login-retry",
+   "gotToken": true
+  },
+  {
+   "name": "qa-submit",
+   "ok": true,
+   "reqId": "ed44f1"
+  },
+  {
+   "name": "admin-reject",
+   "status": 200,
+   "reqStatus": "rejected",
+   "reviewer": "permitbot@cincisigns.com"
+  },
+  {
+   "name": "requester-inbox",
+   "count": 0,
+   "decisionNotices": 0,
+   "titles": []
+  }
+ ],
+ "inboxSample": []
+}

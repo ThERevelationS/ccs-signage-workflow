@@ -1,0 +1,6 @@
+PASS only a provably stale running Order stage is recoverable
+PASS recovery preserves prior results and records the stalled push as unverified rather than successful
+PASS stalled Order pull retains exact permanent IDs and uncertain batches; missing or changed evidence invalidates recovery
+PASS backend recovery is admin-only, exact-run checked, stale-checked, CAS-protected and read-back verified
+PASS Order Form exposes recovery only to an authenticated admin and reloads authoritative status afterward
+

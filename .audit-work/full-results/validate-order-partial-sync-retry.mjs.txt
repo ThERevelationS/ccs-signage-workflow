@@ -1,0 +1,5 @@
+PASS Order batch writes require fresh remote read-back and version-CAS Base44 confirmation before completion
+PASS Order partial-sync safety does not alter the shared Sales batch update path
+PASS result counts and conflict resolution include only independently verified Order outcomes
+PASS client reloads durable markers after a partial result and reports only unresolved Orders for Retry Sync
+

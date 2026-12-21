@@ -1,0 +1,46 @@
+{
+ "steps": [
+  {
+   "name": "before",
+   "cost": 6.25,
+   "ext": 12.5,
+   "evi": 3,
+   "inv": null,
+   "unit": "bag"
+  },
+  {
+   "name": "submit",
+   "status": 200,
+   "ok": true,
+   "id": "6b29aa2faf0428f5a8e453eb",
+   "eviInRequest": 3,
+   "proposedName": "Concrete",
+   "proposedUnit": "bag",
+   "proposedCost": 6.25,
+   "target": "concrete_stone"
+  },
+  {
+   "name": "evidence-transfer",
+   "rows": 3,
+   "first": {
+    "type": "inventory_record",
+    "status": "verified",
+    "cents": 720,
+    "unit": "bag"
+   }
+  },
+  {
+   "name": "preview",
+   "status": 400,
+   "keys": [
+    "ok",
+    "error"
+   ],
+   "body": "{\"ok\":false,\"error\":\"Choose a supported item type and pricing unit, with the units per package for boxes and packs.\"}"
+  }
+ ],
+ "previewFull": {
+  "ok": false,
+  "error": "Choose a supported item type and pricing unit, with the units per package for boxes and packs."
+ }
+}

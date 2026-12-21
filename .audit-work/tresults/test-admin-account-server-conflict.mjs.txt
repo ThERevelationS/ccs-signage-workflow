@@ -1,0 +1,29 @@
+✔ Only exact server field precondition failures are classified (0.8581ms)
+✔ Confirmed role precondition rejection immediately opens read-only field review (1.6535ms)
+✔ Confirmed can_import_export precondition rejection immediately opens read-only field review (0.2912ms)
+✔ Confirmed can_order_export precondition rejection immediately opens read-only field review (0.1896ms)
+✔ Confirmed can_view_resources precondition rejection immediately opens read-only field review (0.6832ms)
+✔ Confirmed sales_roles precondition rejection immediately opens read-only field review (0.1765ms)
+✔ Confirmed full_name precondition rejection immediately opens read-only field review (0.1496ms)
+✔ Non-field rejection This username is already in us remains uncertain and never auto-reads (0.1248ms)
+✔ Non-field rejection The final admin account cannot remains uncertain and never auto-reads (0.1081ms)
+✔ Non-field rejection network timeout remains uncertain and never auto-reads (0.1226ms)
+✔ Non-field rejection Authorized user update could n remains uncertain and never auto-reads (0.1068ms)
+✔ Non-field rejection Authorized user changed in ano remains uncertain and never auto-reads (0.082ms)
+✔ Confirmed field rejection with invalid latest directory null blocks review (0.2588ms)
+✔ Confirmed field rejection with invalid latest directory  blocks review (0.0833ms)
+✔ Confirmed field rejection with invalid latest directory [object Object blocks review (0.0754ms)
+✔ Confirmed field rejection with invalid latest directory [object Object blocks review (0.0674ms)
+✔ Read-only lookup failure preserves typed draft and permits manual verification (0.1157ms)
+✔ Rapid duplicate Save sends one write while the field conflict read is pending (0.1197ms)
+✔ Retired session during conflict lookup cannot present another admin's review (0.1045ms)
+✔ No plaintext, passwords, or account values appear in review banner (0.1526ms)
+ℹ tests 20
+ℹ suites 0
+ℹ pass 20
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 10.2172
+

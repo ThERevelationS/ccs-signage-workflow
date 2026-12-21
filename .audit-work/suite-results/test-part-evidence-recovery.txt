@@ -1,0 +1,20 @@
+✔ lost marker response preserves one price and evidence through handoff (71.8446ms)
+✔ lost part response preserves one price and evidence through handoff (59.4961ms)
+✔ lost revision response preserves one price and evidence through handoff (61.7798ms)
+✔ lost product response preserves one price and evidence through handoff (61.7505ms)
+✔ lost completion response preserves one price and evidence through handoff (63.3383ms)
+✔ a different draft cannot be acknowledged by completing a previous save (0.7101ms)
+✔ a partial Part write is not a completed inventory request source (61.564ms)
+✔ another Product does not block submission; an existing request remains recoverable (62.8036ms)
+✔ same price but different evidence cannot pass as the recovered edit (0.9021ms)
+✔ a prior switch cannot confirm a different catalog selection (1.393ms)
+✔ a pending edit blocks approval even after an earlier successful preview (58.2575ms)
+✔ concurrent Part change stops recovery before revision or Product write (0.4237ms)
+ℹ tests 12
+ℹ suites 0
+ℹ pass 12
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 541.9188

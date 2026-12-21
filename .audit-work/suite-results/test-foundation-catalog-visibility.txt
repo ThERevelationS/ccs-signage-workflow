@@ -1,0 +1,6 @@
+ok poles: options=[] keeps authored rows + selectors + saved cost; add disabled
+ok poles: reassign parent keeps pole_id and cost unchanged
+ok caps: options=[] keeps rows; missing cap id visible + warning; wall reassign clears segment
+ok populated catalog missing selected id -> same warning; catalog restore resolves label, no onChange from render
+ok walls: outer + internal missing material -> disabled option + warning; honest empty state
+PASS catalog-visibility passed=5 failed=0

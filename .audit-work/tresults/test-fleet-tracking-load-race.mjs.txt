@@ -1,0 +1,16 @@
+✔ FleetTracking: a superseded vehicle refresh cannot overwrite a newer vehicle snapshot (1.4243ms)
+✔ FleetTracking: an older vehicle refresh cannot clear a newer loading indicator (0.2116ms)
+✔ FleetTracking: an older vehicle refresh cannot project its failure over a pending refresh (0.1822ms)
+✔ FleetTracking: an older status check cannot overwrite a newer status (0.2102ms)
+✔ FleetTracking: a superseded status check still returns its fetched data for OAuth-poll decisions (0.1404ms)
+✔ FleetTracking: a superseded notification refresh cannot overwrite a newer notification list (0.2406ms)
+✔ FleetTracking: a superseded notification failure stays silent like the current failure (0.2336ms)
+ℹ tests 7
+ℹ suites 0
+ℹ pass 7
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 7.3858
+

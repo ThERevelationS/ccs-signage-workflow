@@ -1,0 +1,3 @@
+PASS blank Order cells preserve Base44 fields while the remote snapshot records the actual blank
+PASS exact Order pulls skip business-field writes only with a verified nonempty snapshot and sync timestamp
+

@@ -1,0 +1,15 @@
+✔ Backend parity: historical payroll, estimator ownership, assignments and blockers (652.2485ms)
+✔ Backend parity: missing authorized match and duplicate Base44 identities (258.7078ms)
+✔ Backend parity: no Base44 identities skips ownership reads, retaining zero rows (400.4173ms)
+✔ Backend parity: truly empty data has no blockers and never invents records (241.7031ms)
+✔ Backend parity: many synthetic records and varying read completion order (417.301ms)
+✔ Backend parity: partial entity read failures cannot produce a report (1609.8244ms)
+✔ Backend parity: overlapping isolated scans never mix identities or blockers (540.5783ms)
+ℹ tests 7
+ℹ suites 0
+ℹ pass 7
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 4123.8164

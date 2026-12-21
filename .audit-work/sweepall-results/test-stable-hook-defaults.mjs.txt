@@ -1,0 +1,9 @@
+stable-hook-defaults — audited 1333 files under src/
+hits: 9693  violations: 0  uncertain: 2  stable: 9691
+
+UNCERTAIN pages/AdminSettings.jsx:728 var=activeAdminGroupId kind=fallback-decl default="getAdminGroupForTab(selectedAdminTab, is" — default 'getAdminGroupForTab(selectedAdminTab, is' (call) unproven; feeds useEffect@733
+UNCERTAIN pages/FoundationEstimator.jsx:368 var=pricingBlocked kind=fallback-decl default="inputBlocked" — default 'inputBlocked' local binding; feeds useEffect@440
+(9691 stable hits omitted; STABLE_HOOK_VERBOSE=1 to print)
+PASS stable-hook-defaults
+
+  … scanned 150/1333  … scanned 300/1333  … scanned 450/1333  … scanned 600/1333  … scanned 750/1333  … scanned 900/1333  … scanned 1050/1333  … scanned 1200/1333                                        

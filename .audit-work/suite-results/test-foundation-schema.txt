@@ -1,0 +1,1 @@
+PASS foundation schema (52 assertions)

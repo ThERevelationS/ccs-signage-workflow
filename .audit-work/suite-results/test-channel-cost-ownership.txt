@@ -1,0 +1,1 @@
+PASS channel-cost-ownership (30 asserts: key uniqueness, deterministic order, split-replaces-base, fab_config conservation, labor XOR, fee aggregation, sparse-family silence, qty-once extension, rollup exact-once, zero-qty validity)

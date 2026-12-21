@@ -1,0 +1,6 @@
+PASS actual Order pull translator ignores even a rogue Work Order ID binding and does not infer links from customer text
+PASS synthetic manual pull leaves unlinked and reassigned Base44 Work Order IDs unchanged, even as mapped customer text pulls
+PASS pending local reassignment is treated as an Order pull conflict needing review, not a silent overwrite
+PASS no-op pull preserves a deliberate unlink without unnecessary Base44 updates
+PASS source contracts use permanent row IDs, omit job relations in pull patches, and block pending local Save & Sync changes
+

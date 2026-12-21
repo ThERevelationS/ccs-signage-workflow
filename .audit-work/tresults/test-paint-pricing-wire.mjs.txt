@@ -1,0 +1,2 @@
+PASS paint-pricing-wire (214 asserts)
+

@@ -1,0 +1,2 @@
+PASS integrations-status (249 assertions)
+

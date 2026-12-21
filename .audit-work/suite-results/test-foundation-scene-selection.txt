@@ -1,0 +1,11 @@
+ok SS1 full enclosure selects; empty space selects nothing
+ok SS2 grazing an edge counts as intersecting — rubber-band convention
+ok SS3 contain mode requires full enclosure; intersect mode any overlap
+ok SS4 wall segments test crossings — a crossed wall selects, a parallel miss does not
+ok SS5 rotated items intersect truthfully — the SAT sees through rotation
+ok SS6 poles select as points; malformed regions yield nothing
+ok SS7 emission follows tree DFS order — the canonical scene ordering
+ok SS8 node ids round-trip through the parser exactly
+ok SS9 resolveSceneNode resolves real nodes and nulls unknown ones
+ok SS10 the store holds ordered selection with a primary node
+foundation-scene-selection passed=10 failed=0

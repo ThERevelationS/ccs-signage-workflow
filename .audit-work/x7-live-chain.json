@@ -1,0 +1,87 @@
+{
+ "steps": [
+  {
+   "name": "submit",
+   "status": 200,
+   "ok": true,
+   "reused": false,
+   "reqId": "11ebcc",
+   "reqStatus": "pending",
+   "evidenceRows": 3,
+   "hints": 2
+  },
+  {
+   "name": "evidence-copy",
+   "rows": 3,
+   "amounts": [
+    null,
+    null,
+    null
+   ],
+   "kinds": [
+    "",
+    "",
+    ""
+   ],
+   "firstKeys": [
+    "source_type",
+    "url",
+    "quoted_text",
+    "checked_at",
+    "unit_cost_cents",
+    "unit_label",
+    "currency",
+    "verification_status",
+    "inventory_entity",
+    "inventory_part_id"
+   ]
+  },
+  {
+   "name": "replay-idempotent",
+   "status": 200,
+   "reused": true,
+   "sameId": true
+  },
+  {
+   "name": "preview-approval",
+   "status": 400,
+   "ok": false,
+   "keys": [
+    "error"
+   ],
+   "error": "Choose a supported item type and pricing unit, with the units per package for boxes and packs."
+  },
+  {
+   "name": "list-pending",
+   "status": 200,
+   "count": 1,
+   "contains": true
+  },
+  {
+   "name": "list-mine-filtered",
+   "count": 1,
+   "contains": true
+  },
+  {
+   "name": "neg-reject-no-note",
+   "status": 400,
+   "error": "A rejection reason is required."
+  },
+  {
+   "name": "neg-bad-action",
+   "status": 400,
+   "error": "Unsupported inventory request action."
+  },
+  {
+   "name": "withdraw",
+   "status": 200,
+   "reqStatus": "withdrawn",
+   "reviewer": "permitbot@cincisigns.com"
+  },
+  {
+   "name": "neg-double-withdraw",
+   "status": 409,
+   "error": "Only pending requests without an approval in progress can be changed."
+  }
+ ]
+}

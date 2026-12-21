@@ -1,0 +1,9 @@
+PASS changed imported Order atomically saves imported fields plus durable pending marker without touching permanent identities
+PASS no-op reimport does not queue an unnecessary Smartsheet write
+PASS repeated import preserves one pending marker and performs no duplicate update
+PASS newer concurrent business changes are not overwritten or falsely queued
+PASS lost CAS acknowledgment is reconciled only when both business fields and pending marker persisted
+PASS missing durable pending marker cannot be falsely acknowledged as a completed import update
+PASS missing durable pending marker cannot be falsely acknowledged as a completed import update
+PASS backend create payload and concurrent-reuse update paths enter durable Save & Sync queue; readback proves atomic marker
+

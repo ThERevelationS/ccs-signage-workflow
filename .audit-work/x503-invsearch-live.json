@@ -1,0 +1,81 @@
+{
+ "full": {
+  "success": true,
+  "action": "search_inventory",
+  "evidence": [
+   {
+    "source_type": "inventory_record",
+    "inventory_entity": "FoundationInventory",
+    "inventory_part_id": "6a95a935128dbd1ef4b6d4c2",
+    "item_description": "#50 Fast-Setting Quikrete",
+    "spec_text": "bagged_concrete",
+    "vendor_name": "Home Depot",
+    "url": "/MasterInventory?src=concrete_stone&q=%2350+Fast-Setting+Quikrete",
+    "quoted_text": "#50 Fast-Setting Quikrete: $7.20 per bag",
+    "unit_cost_cents": 720,
+    "unit_label": "bag",
+    "currency": "USD",
+    "checked_at": "2026-12-21T21:44:19.207Z",
+    "source_updated_at": "2026-08-31T16:17:57.800000",
+    "verification_status": "verified",
+    "match_score": 1,
+    "requires_match_confirmation": true
+   },
+   {
+    "source_type": "inventory_record",
+    "inventory_entity": "FoundationInventory",
+    "inventory_part_id": "6a95a935128dbd1ef4b6d4c0",
+    "item_description": "#60 High Strength Quikrete",
+    "spec_text": "bagged_concrete",
+    "vendor_name": "Home Depot",
+    "url": "/MasterInventory?src=concrete_stone&q=%2360+High+Strength+Quikrete",
+    "quoted_text": "#60 High Strength Quikrete: $4.50 per bag",
+    "unit_cost_cents": 450,
+    "unit_label": "bag",
+    "currency": "USD",
+    "checked_at": "2026-12-21T21:44:19.207Z",
+    "source_updated_at": "2026-08-31T16:17:57.800000",
+    "verification_status": "verified",
+    "match_score": 1,
+    "requires_match_confirmation": true
+   },
+   {
+    "source_type": "inventory_record",
+    "inventory_entity": "FoundationInventory",
+    "inventory_part_id": "6a95a935128dbd1ef4b6d4c1",
+    "item_description": "#80 High Strength Quikrete",
+    "spec_text": "bagged_concrete",
+    "vendor_name": "Home Depot",
+    "url": "/MasterInventory?src=concrete_stone&q=%2380+High+Strength+Quikrete",
+    "quoted_text": "#80 High Strength Quikrete: $6.25 per bag",
+    "unit_cost_cents": 625,
+    "unit_label": "bag",
+    "currency": "USD",
+    "checked_at": "2026-12-21T21:44:19.207Z",
+    "source_updated_at": "2026-08-31T16:17:57.800000",
+    "verification_status": "verified",
+    "match_score": 1,
+    "requires_match_confirmation": true
+   },
+   {
+    "source_type": "inventory_record",
+    "inventory_entity": "FoundationInventory",
+    "inventory_part_id": "6b295b0e755a897f6dd42161",
+    "item_description": "ZZ X7 QA Bagged Concrete (do not use)",
+    "spec_text": "bagged_concrete",
+    "vendor_name": "",
+    "url": "/MasterInventory?src=concrete_stone&q=ZZ+X7+QA+Bagged+Concrete+%28do+not+use%29",
+    "quoted_text": "ZZ X7 QA Bagged Concrete (do not use): $6.25 per bag",
+    "unit_cost_cents": 625,
+    "unit_label": "bag",
+    "currency": "USD",
+    "checked_at": "2026-12-21T21:44:19.207Z",
+    "source_updated_at": "2026-12-21T16:59:58.373000",
+    "verification_status": "verified",
+    "match_score": 1,
+    "requires_match_confirmation": true
+   }
+  ],
+  "incomplete_sources": []
+ }
+}

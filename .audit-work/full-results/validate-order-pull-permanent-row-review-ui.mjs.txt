@@ -1,0 +1,2 @@
+PASS Order pull missing-permanent-row sync results are explicit, review-only, and mobile-wrap safe
+

@@ -1,0 +1,1 @@
+PASS quote recipient contact handoff (10 assertions)

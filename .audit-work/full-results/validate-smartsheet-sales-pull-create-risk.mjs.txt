@@ -1,0 +1,19 @@
+Sales pull/create and Phase 5V/5W late push ownership: 96/96 PASS.
+
+[read-budget] Sales pull durable Smartsheet create attempt review: 2 page(s), 2105 rows, 2ms
+[read-budget] Sales pull durable Smartsheet create attempt review: 1 page(s), 0 rows, 0ms
+[read-budget] Sales pull durable Smartsheet create attempt review: 1 page(s), 0 rows, 0ms
+[read-budget] Sales pull permanent row ownership pre-import verification: 2 page(s), 2101 rows, 1ms
+[read-budget] Sales pull permanent row ownership pre-import verification: 1 page(s), 0 rows, 0ms
+[read-budget] Sales pull permanent row ownership pre-import verification: 1 page(s), 0 rows, 0ms
+[read-budget] Sales push permanent row ownership prewrite verification: 2 page(s), 2102 rows, 2ms
+[read-budget] Sales push permanent row ownership prewrite verification: 1 page(s), 250 rows, 0ms
+[read-budget] Sales push permanent row ownership prewrite verification: 1 page(s), 0 rows, 0ms
+[read-budget] Sales push permanent row ownership prewrite verification: 1 page(s), 0 rows, 0ms
+[read-budget] Sales push permanent row ownership prewrite verification: 1 page(s), 1 rows, 0ms
+[read-budget] Sales push permanent row ownership prewrite verification: 1 page(s), 2 rows, 0ms
+[read-budget] Sales push permanent row ownership prewrite verification: 1 page(s), 2 rows, 0ms
+[read-budget] Sales push permanent row ownership prewrite verification: 1 page(s), 1 rows, 0ms
+[read-budget] Sales push permanent row ownership prewrite verification: 1 page(s), 1 rows, 0ms
+[read-budget] Sales push permanent row ownership prewrite verification: 1 page(s), 0 rows, 0ms
+[read-budget] Sales push permanent row ownership prewrite verification: 1 page(s), 0 rows, 0ms

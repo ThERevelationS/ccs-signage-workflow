@@ -1,0 +1,12 @@
+✔ submission targets active distinct admins and uses the same record key on retry (1.0577ms)
+✔ only verified approval and rejection target the stored requester with a scoped link (0.166ms)
+✔ a failed recipient does not prevent attempts for other admins (0.3306ms)
+ℹ tests 3
+ℹ suites 0
+ℹ pass 3
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 4.3624
+

@@ -1,0 +1,14 @@
+✔ FleetSettings: slower earlier server check cannot replace newer health state (31.2292ms)
+✔ FleetSettings: earlier server check cannot clear checking while a newer check is pending (29.695ms)
+✔ FleetSettings: a superseded check still rejects to its own caller without touching newer state (15.1726ms)
+✔ FleetSettings: slower earlier integrity audit cannot replace the newer audit (0.2374ms)
+✔ FleetSettings: earlier integrity audit cannot clear busy while a newer audit is pending (0.0967ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 79.2553
+

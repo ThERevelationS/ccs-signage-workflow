@@ -1,0 +1,210 @@
+✔ Google long-form OH/KY state names match tracker abbreviation without conflating states (0.5614ms)
+✔ unknown or missing geocoder states are not guessed as OH/KY (0.0657ms)
+✔ township geocoder components cannot select same-named municipal tracker rows (0.2691ms)
+✔ municipality and postal components cannot establish township identity (0.0939ms)
+✔ unmatched or unconfigured geographic identity does not assert verified authority (0.5209ms)
+✔ address authority review reports only explicitly staff-verified roles on selected locality (0.0907ms)
+✔ unsupported or empty staff-labeled authority roles never become verified evidence (0.0615ms)
+✔ all configured roles reviewed does not imply all required jurisdictions covered (0.069ms)
+✖ address UI distinguishes partial review from all configured roles reviewed (1.4867ms)
+✔ address authority vocabulary matches the locality office schema (13.7011ms)
+✔ canonical tracker link wins over ambiguous repository name/state matches (0.1685ms)
+✔ broken canonical link fails closed instead of falling back by name (0.0398ms)
+✔ legacy unlinked tracker result retains name/state compatibility (0.1424ms)
+ℹ tests 13
+ℹ suites 0
+ℹ pass 12
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 20.9683
+
+✖ failing tests:
+
+test at scripts\test-permitting-address-canonical-profile.mjs:108:1
+✖ address UI distinguishes partial review from all configured roles reviewed (1.4867ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /does not establish that every legally required authority is represented/. Input:
+  
+  "import AddressSearchSummary from './AddressSearchSummary';\r\n" +
+    "import {runPickerDraftAction,requireReviewedRepositoryProfile} from './pickerDraftAction.mjs';\r\n" +
+    "import SavedAddressResearch from './SavedAddressResearch';\r\n" +
+    "import AutomaticAddressScanResults from './AutomaticAddressScanResults';\r\n" +
+    "import SelectorScanActions from './SelectorScanActions';\r\n" +
+    "import ResearchProgressBar from './ResearchProgressBar';\r\n" +
+    "import ElectricalAuthorityCoverage from './ElectricalAuthorityCoverage';\r\n" +
+    'import { useState, useEffect, useRef } from "react";\r\n' +
+    'import { base44 } from "@/api/base44Client";\r\n' +
+    'import { staffEntities } from "@/components/staff/staffEntities";\r\n' +
+    'import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";\r\n' +
+    'import {\r\n' +
+    '  AlertDialog,\r\n' +
+    '  AlertDialogAction,\r\n' +
+    '  AlertDialogCancel,\r\n' +
+    '  AlertDialogContent,\r\n' +
+    '  AlertDialogDescription,\r\n' +
+    '  AlertDialogFooter,\r\n' +
+    '  AlertDialogHeader,\r\n' +
+    '  AlertDialogTitle,\r\n' +
+    '} from "@/components/ui/alert-dialog";\r\n' +
+    'import { Button } from "@/components/ui/button";\r\n' +
+    'import { Input } from "@/components/ui/input";\r\n' +
+    'import { Label } from "@/components/ui/label";\r\n' +
+    'import { Search, Loader2, MapPin, AlertTriangle, CheckCircle2, Zap, ZapOff, X, Save , Mic} from "lucide-react";\r\n' +
+    'import GoogleMapView from "./GoogleMapView";\r\n' +
+    'import { useAuth } from "@/components/auth/EmailGate";\r\n' +
+    'import { loadAllEntityRows } from "@/lib/loadAllEntityRows";\r\n' +
+    'import { createPermitLocalityIfAbsent } from "./permitLocalityPersistence";\r\n' +
+    'import {\r\n' +
+    '  findRepositoryJurisdictionMatches,\r\n' +
+    '  hasDuplicateRepositoryIdentity,\r\n' +
+    '  jurisdictionToDraftPermitLocality,\r\n' +
+    '  normalizePermitJurisdictionName,\r\n' +
+    '  normalizeState,\r\n' +
+    '} from "./jurisdictionPermitBridge";\r\n' +
+    'import { assessJurisdictionTrust } from "./jurisdictionTrust";\r\n' +
+    'import { summarizeMatchedLocalityAuthority, officeResearchStatusLine } from "@/shared/permittingAddressLocality.js";\r\n' +
+    '\r\n' +
+    'const AUTHORITY_ROLE_LABELS = {\r\n' +
+    '  sign_permit: "Sign permit",\r\n' +
+    '  zoning: "Zoning",\r\n' +
+    '  building: "Building",\r\n' +
+    '  electrical: "Electrical (old combined role)",\r\n' +
+    '  electrical_permit: "Issues the electrical permit",\r\n' +
+    '  electrical_inspection: "Inspects the electrical work",\r\n' +
+    '  right_of_way: "Roads / sidewalks",\r\n' +
+    '  historic_review: "Historic review",\r\n' +
+    '  planning: "Planning",\r\n' +
+    '  transportation: "Transportation",\r\n' +
+    '  other: "Other",\r\n' +
+    '};\r\n' +
+    '\r\n' +
+    'function verifiedAuthoritySummary(locality) {\r\n' +
+    '  const review = summarizeMatchedLocalityAuthority(locality);\r\n' +
+    '  return {\r\n' +
+    '    ...review,\r\n' +
+    '    officeCount: review.verified_office_count,\r\n' +
+    '    labels: review.verified_roles.map(role => AUTHORITY_ROLE_LABELS[role] || role),\r\n' +
+    '    reviewLabels: review.roles_needing_review.map(role => AUTHORITY_ROLE_LABELS[role] || role),\r\n' +
+    '  };\r\n' +
+    '}\r\n' +
+    '\r\n' +
+    'const normalizeAddress=(raw)=>{let a=String(raw||"").replace(/\\s+/g," ").trim();a=a.replace(/\\b(unit|suite|ste|apt|apartment|#)\\s*[A-Za-z0-9-]+\\b/ig,"");a=a.replace(/,\\s*(USA|United States|US)\\.?$/i,"");a=a.replace(/\\b([0-9]{5})-[0-9]{4}\\b/g,"$1");a=a.replace(/[ \\t]+,/g,",").replace(/,(?=\\S)/g,", ").replace(/,\\s*,+/g,",").replace(/\\s+/g," ").trim().replace(/^,+|,+$/g,"");return a||String(raw||"").trim();};\r\n' +
+    'const RECENT_ADDR_KEY="permitting_recent_addresses";\r\n' +
+    'const loadRecentAddresses=()=>{try{return JSON.parse(localStorage.getItem(RECENT_ADDR_KEY)||"[]");}catch{return[];}};\r\n' +
+    'const rememberAddress=(addr)=>{const a=String(addr||"").trim();if(!a)return;try{const list=loadRecentAddresses().filter(x=>x!==a);list.unshift(a);localStorage.setItem(RECENT_ADDR_KEY,JSON.stringify(list.slice(0,5)));}catch{}};\r\n' +
+    '// Browser-side geocode → census_hint payload for the resolver. Shared by the\r\n' +
+    '// geocoding-issue resubmit and the total-failure last try.\r\n' +
+    'async function geocodeInBrowser(address){\r\n' +
+    '  const q=encodeURIComponent(normalizeAddress(address));\r\n' +
+    '  const r=await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=us&addressdetails=1&q=${q}`);\r\n' +
+    '  const hit=(await r.json())?.[0];\r\n' +
+    "  const st=hit?.address?.state||hit?.address?.state_district||'';\r\n" +
+    '  if(!hit?.lat||!hit?.lon||!/ohio|kentucky/i.test(st))return null;\r\n' +
+    "  return {lat:Number(hit.lat),lng:Number(hit.lon),matched_address:hit.display_name,address_parts:{state:st,city:hit.address?.city||hit.address?.town||hit.address?.village||'',zip:hit.address?.postcode||''}};\r\n" +
+    '}\r\n' +
+    '// When staff resolves a flagged address, mint a PermitResolutionRule so the\r\n' +
+    '// decision becomes reusable logic for every future lookup — reviews kill the\r\n' +
+    '// flag class instead of fixing one address. Best-effort: a failed write must\r\n' +
+    '// never break the apply the staff member just did. Default scope is this\r\n' +
+    '// parcel only (safe); the city checkbox broadens it to the postal-city pattern.\r\n' +
+    'const ruleNameNorm=(v)=>String(v||"").trim().toLowerCase().replace(/\\s+(city|village|town|county|township)$/,"").replace(/\\s+/g," ");\r\n' +
+    'function mintResolutionRule({address, resolution, pickedName, pickedType, forCity}){\r\n' +
+    "  if(!address||!pickedName||resolution?.status!=='needs_review')return;\r\n" +
+    "  const state=String(resolution?.state||'').toUpperCase();\r\n" +
+    '  if(!state)return;\r\n' +
+    '  const parts=String(address).split(",").map(s=>s.trim());\r\n' +
+    '  const enteredCity=parts.length>1?parts[1]:"";\r\n' +
+    '  const county=String(resolution?.target?.county||resolution?.candidates?.[0]?.county||"");\r\n' +
+    '  const data={\r\n' +
+    '    rule_type: forCity&&enteredCity ? "postal_name_map" : "address_override",\r\n' +
+    '    entered_name: forCity&&enteredCity ? ruleNameNorm(enteredCity) : "",\r\n' +
+    '    address_key: forCity&&enteredCity ? "" : ruleNameNorm(parts[0]),\r\n' +
+    '    state, county: ruleNameNorm(county),\r\n' +
+    '    jurisdiction_name: ruleNameNorm(pickedName),\r\n' +
+    '    jurisdiction_type: /township|twp/i.test(String(pickedType)) ? "township" : /county/i.test(String(pickedType)) ? "county" : /village/i.test(String(pickedType)) ? "village" : "municipality",\r\n' +
+    '    source: "staff_review",\r\n' +
+    '    evidence: `Staff resolved flagged address "${address}" -> ${pickedName}. ${String(resolution?.reason||\'\').slice(0,400)}`,\r\n' +
+    '    created_from_address: String(address).slice(0,300),\r\n' +
+    '    active: true,\r\n' +
+    '  };\r\n' +
+    '  staffEntities.PermitResolutionRule.create(data).catch((e)=>console.warn("PermitResolutionRule mint failed (apply still succeeded):", e?.message||e));\r\n' +
+    '}\r\n' +
+    'export default function LocalityPickerDialog(props) {\r\n' +
+    '  const {sessionToken,currentUser}=useAuth();\r\n' +
+    '  if(!sessionToken||!(currentUser?.id||currentUser?.email))return null;\r\n' +
+    '  const scope=JSON.stringify([currentUser.id || currentUser.email,currentUser.role,sessionToken]);\r\n' +
+    '  return <LocalityPickerSession key={scope} {...props} />;\r\n' +
+    '}\r\n' +
+    'function LocalityPickerSession({\r\n' +
+    '  isOpen,\r\n' +
+    '  onClose,\r\n' +
+    '  localities,\r\n' +
+    '  onApply,  // (localityId, { excludeElectrical, locality }) => void\r\n' +
+    '  onPendingApply, // (localityId, { excludeElectrical, locality }) => void — apply once offices verify\r\n' +
+    '  initialAddress = "",\r\n' +
+    '}) {\r\n' +
+    '  const { sessionToken,currentUser } = useAuth();\r\n' +
+    '\r\n' +
+    '  const searchVersion=useRef(0);\r\n' +
+    '  const serviceFails=useRef(0);\r\n' +
+    '  const pendingSearch=useRef(null),pendingDraft=useRef(null);\r\n' +
+    '  const openRef=useRef(isOpen);openRef.current=isOpen;\r\n' +
+    '  useEffect(()=>()=>{openRef.current=false;searchVersion.current++;},[]);\r\n' +
+    '  const [address, setAddressRaw] = useState("");\r\n' +
+    '  const [searching, setSearching] = useState(false);\r\n' +
+    '  const [recentAddresses, setRecentAddresses] = useState(() => loadRecentAddresses());\r\n' +
+    '  const [slowSearch, setSlowSearch] = useState(false);\r\n' +
+    '\r\n' +
+    '  const [firstRun, setFirstRun] = useState(() => { try { return localStorage.getItem("permitting_first_run_done") !== "1"; } catch { return true; } });\r\n' +
+    '  const [showOptions, setShowOptions] = useState(() => { try { return localStorage.getItem("permitting_show_options") === "1"; } catch { return false; } });\r\n' +
+    '  const [advanced, setAdvanced] = useState(() => { try { return localStorage.getItem("permitting_advanced_view") === "1"; } catch { return false; } });\r\n' +
+    '  const [result, setResult] = useState(null); // address location and reference research\r\n' +
+    '  const [error, setError] = useState("");\r\n' +
+    '  const [excludeElectrical, setExcludeElectrical] = useState(() => { try { return localStorage.getItem("permitting_exclude_electrical") === "1"; } catch { return false; } });\r\n' +
+    '  const [selectedLocalityId, setSelectedLocalityId] = useState("");\r\n' +
+    '  const [repositoryJurisdictions, setRepositoryJurisdictions] = useState([]);\r\n' +
+    '  const [repositoryLoading, setRepositoryLoading] = useState(false);\r\n' +
+    '  const [repositoryError, setRepositoryError] = useState("");\r\n' +
+    '  const [repositoryRetry, setRepositoryRetry] = useState(0);\r\n' +
+    '  const [draftCandidate, setDraftCandidate] = useState(null);\r\n' +
+    '  // When official boundary sources disagree, the resolver returns candidates\r\n' +
+    '  // instead of a target — the user picks one, which then behaves exactly like\r\n' +
+    '  // a detected target for office matching and admin drafts.\r\n' +
+    '  const [pickedCandidate, setPickedCandidate] = useState(null);\r\n' +
+    '  const [rememberForCity, setRememberForCity] = useState(false);\r\n' +
+    '  useEffect(() => { setPickedCandidate(null); }, [result]);\r\n' +
+    '  const [repositoryDraftId,setRepositoryDraftId]=useState("");\r\n' +
+    '  const [draftCreateError, setDraftCreateError] = useState("");\r\n' +
+    '  const [creatingDraft, setCreatingDraft] = useState(false);\r\n' +
+    '  const [multiMode, setMultiMode] = useState(false);\r\n' +
+    '  const [multiResults, setMultiResults] = useState([]);\r\n' +
+    '  const [autoSearchNonce, setAutoSearchNonce] = useState(0);\r\n' +
+    '  const [multiRunning, setMultiRunning] = useState(false);\r\n' +
+    '  const [gpsCoords, setGpsCoords] = useState(null);\r\n' +
+    '  // A new or edited address invalidates an earlier "Use my location" fix — the >500ft warning must never compare fresh coordinates against a stale pin.\r\n' +
+    '  const setAddress = (v) => { setAddressRaw(v); setGpsCoords(null); };\r\n' +
+    '  const [suggestions, setSuggestions] = useState([]);\r\n' +
+    '  const suggestionReq = useRef(0);\r\n' +
+    '  // Styled confirms replace window.confirm/alert — a pending ask renders an\r\n' +
+    "  // AlertDialog and resolves with the picked action's value ('cancel' on dismiss).\r\n" +
+    '  const [confirmUi, setConfirmUi] = useState(null);\r\n' +
+    '  const confirmResolve = useRef(null);\r\n' +
+    '  const askConfirm = (ui) => {\r\n' +
+    '    try { if (loc'... 83670 more characters
+  
+      at TestContext.<anonymous> (file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-permitting-address-canonical-profile.mjs:113:10)
+      at Test.runInAsyncScope (node:internal/test_runner/test:896:14)
+      at Test.run (node:internal/test_runner/test:1446:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:1018:18)
+      at Test.postRun (node:internal/test_runner/test:1588:19)
+      at Test.run (node:internal/test_runner/test:1511:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1018:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: `import AddressSearchSummary from './AddressSearchSummary';\r\nimport {runPickerDraftAction,requireReviewedRepositoryProfile} from './pickerDraftAction.mjs';\r\nimport SavedAddressResearch from './SavedAddressResearch';\r\nimport AutomaticAddressScanResults from './AutomaticAddressScanResults';\r\nimport SelectorScanActions from './SelectorScanActions';\r\nimport ResearchProgressBar from './ResearchProgressBar';\r\nimport ElectricalAuthorityCoverage from './ElectricalAuthorityCoverage';\r\nimport { useState, useEffect, useRef } from "react";\r\nimport { base44 } from "@/api/base44Client";\r\nimport { staffEntities } from "@/components/staff/staffEntities";\r\n...`,
+    expected: /does not establish that every legally required authority is represented/,
+    operator: 'match',
+    diff: 'simple'
+  }
+

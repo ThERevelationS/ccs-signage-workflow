@@ -1,0 +1,7 @@
+PASS Admin approves a pending request with notes; audit and event confirm once
+PASS Admin denies a pending request; it leaves the review list
+PASS Admin cancels an approved request through the review dialog
+PASS Interrupted decision locks the dialog; retry replays the same request id once
+PASS 4/4 isolated Time-Off decision Chromium scenarios
+
+[baseline-browser-mapping] The data in this module is over two months old.  To ensure accurate Baseline data, please update: `npm i baseline-browser-mapping@latest -D`

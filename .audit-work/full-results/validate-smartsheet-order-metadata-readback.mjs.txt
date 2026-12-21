@@ -1,0 +1,5 @@
+PASS exact Order metadata survives read-back regardless of object key order
+PASS silently dropped snapshot or timestamp fields are reported separately
+PASS missing permanent Order IDs/records fail closed
+PASS Order metadata verification stays read-only after the metadata write and fails the run closed
+

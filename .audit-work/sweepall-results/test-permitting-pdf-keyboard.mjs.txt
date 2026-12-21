@@ -1,0 +1,21 @@
+✔ PDF Open and Back remain native keyboard-activatable buttons (25.9845ms)
+✔ opening PDF viewer focuses its Back button once without scrolling (0.6044ms)
+✔ failed PDF preview announces the fallback and focuses its safe open action (0.4112ms)
+✔ missing or unsafe PDF links offer Back instead of a disabled or unsafe open action (0.2099ms)
+✔ opening a PDF stores only its document and jurisdiction identity (0.0911ms)
+✔ manual Back queues focus for the original document and closes the viewer (0.0993ms)
+✔ returning from Back focuses and scrolls to the original Open button exactly once (0.1444ms)
+✔ collapsed or missing Open button falls back through header, search and heading (0.0932ms)
+✔ active viewer and stale jurisdiction must never steal focus (0.1575ms)
+✔ active PDF resolves replacements from current document data, never a stale snapshot (0.1364ms)
+✔ removed, inaccessible or non-PDF documents cannot remain open (0.0763ms)
+✔ invalidated viewer closes and restores keyboard focus to a surviving control (0.1448ms)
+ℹ tests 12
+ℹ suites 0
+ℹ pass 12
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 32.7769
+

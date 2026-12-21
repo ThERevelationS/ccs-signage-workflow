@@ -1,0 +1,29 @@
+PASS email placeholders expand once and preserve unknown placeholders
+PASS email subjects stay on one line
+PASS email template totals handle zero and non-finite input
+PASS email body and signature escape HTML
+PASS copy services preserve caller creation keys across retry
+PASS split blocks repeat clicks, retains failed selections, and clears on success
+PASS split invalidates selection after source changes and hides read-only controls
+PASS split retains hidden selections when filtering products
+PASS new estimate number is read-only and assigned automatically
+PASS recent customer chips reapply the customer and record the selection
+(node:3184) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+PASS customer-location persistence requires an explicit Step 1 opt-in
+PASS new estimate screen wires a bounded local recent-customer preference
+PASS customer standard tax default keeps group and rate consistent
+PASS customer tax-exempt tax default keeps group and rate consistent
+PASS customer missing tax default keeps group and rate consistent
+PASS customer invalid tax default keeps group and rate consistent
+PASS detail copy guards and email live-total wiring stay present
+PASS reprice-all-products action is guarded and wired to refreshProducts
+PASS builder parts panel search filters visible parts
+PASS detached-override audit shows who detached and when
+PASS manual part cost override captures a reason
+PASS stale pending builder mutations surface on the product row
+PASS part picker warns when requested quantity exceeds on-hand stock
+PASS bulk delete removes only independent parts in selection mode
+PASS bulk detach detaches only Builder-linked parts in selection mode
+PASS product row cost trend sparkline loads revisions lazily on hover
+PASS estimator workflow batch (26 regression groups)

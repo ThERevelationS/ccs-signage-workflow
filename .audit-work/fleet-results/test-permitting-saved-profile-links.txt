@@ -1,0 +1,18 @@
+✔ only an explicit exact saved ID is treated as linked; no name fallback (1.1703ms)
+✔ targets absent from permission-scoped/non-atomic read remain explicit and not considered deleted (0.1259ms)
+✔ shared saved profile ID is flagged for each locality without merging identity (7.9292ms)
+✔ state discrepancy and different labels require review even with exact ID (16.2363ms)
+✔ review flags overlap rather than hiding other issues (0.1547ms)
+✔ Ohio review is prioritized, unsupported states excluded but not treated as OH/KY (0.0949ms)
+✔ malformed links remain review items; never coerce or trim into a target (0.0951ms)
+✔ large read-only locality inventory is uncapped (14.1987ms)
+✔ missing or duplicate identities fail closed (0.6154ms)
+ℹ tests 9
+ℹ suites 0
+ℹ pass 9
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 43.9938
+

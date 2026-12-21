@@ -1,0 +1,14 @@
+✔ Session transition revokes user-update owner and clears sensitive editor state (0.6237ms)
+✔ Existing-user save fences duplicate clicks and captures immutable session ownership (0.1586ms)
+✔ Old role update cannot start password write, reload directory or dismiss current editor (0.402ms)
+✔ Late password completion suppresses stale success/failure messages (0.1659ms)
+✔ Late directory results and errors from old session are ignored (0.1273ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 4.2879
+

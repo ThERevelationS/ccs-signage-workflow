@@ -1,0 +1,35 @@
+PASS Desktop: option editor switch preserves drafts on cancel, discards only after confirmation
+PASS Desktop: product editor switch safeguards new checklist rows
+PASS Desktop: tab changes require confirmation for unfinished checklist text
+PASS Desktop: closing with an unfinished name is cancelable and requires discard confirmation
+PASS Desktop: pending option save blocks editor, tab, close and duplicate submits
+PASS Desktop: edits during option save stay dirty after older save settles
+PASS Desktop: reload after conflicted option save requires explicit discard and refreshes current editor
+PASS Desktop: failed confirmed reload keeps unfinished product draft and conflict visible
+PASS Desktop: held reload traps keyboard, protects drafts and restores heading on success
+PASS Desktop: failed held reload retains draft and restores focus to retry
+PASS Desktop: failed old opening load is ignored after close and does not poison reopen
+PASS Desktop: old opening success cannot overwrite newer reopened template catalog
+PASS Desktop: old authorized-user success cannot replace reopened suggestions
+PASS Desktop: old authorized-user failure cannot disrupt reopened suggestions
+PASS Desktop: reopening clears prior directory suggestions until current read resolves
+PASS Desktop: failed product save releases lock and safely allows retry
+PASS 320px phone: option editor switch preserves drafts on cancel, discards only after confirmation
+PASS 320px phone: product editor switch safeguards new checklist rows
+PASS 320px phone: tab changes require confirmation for unfinished checklist text
+PASS 320px phone: closing with an unfinished name is cancelable and requires discard confirmation
+PASS 320px phone: pending option save blocks editor, tab, close and duplicate submits
+PASS 320px phone: edits during option save stay dirty after older save settles
+PASS 320px phone: reload after conflicted option save requires explicit discard and refreshes current editor
+PASS 320px phone: failed confirmed reload keeps unfinished product draft and conflict visible
+PASS 320px phone: held reload traps keyboard, protects drafts and restores heading on success
+PASS 320px phone: failed held reload retains draft and restores focus to retry
+PASS 320px phone: failed old opening load is ignored after close and does not poison reopen
+PASS 320px phone: old opening success cannot overwrite newer reopened template catalog
+PASS 320px phone: old authorized-user success cannot replace reopened suggestions
+PASS 320px phone: old authorized-user failure cannot disrupt reopened suggestions
+PASS 320px phone: reopening clears prior directory suggestions until current read resolves
+PASS 320px phone: failed product save releases lock and safely allows retry
+PASS 32 isolated Chromium SIPS Template Builder unsaved-navigation scenarios (synthetic save only)
+
+[baseline-browser-mapping] The data in this module is over two months old.  To ensure accurate Baseline data, please update: `npm i baseline-browser-mapping@latest -D`

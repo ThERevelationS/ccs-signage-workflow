@@ -1,0 +1,33 @@
+ok rebar off: status off, supports not_required, zero steel
+ok unconfigured mode unchanged: warning, no derivation
+ok off mode still requires the explanation
+ok off_explained unchanged: count zero, warning, no requirements
+ok auto mode derives a modeled requirement for the single mat
+ok auto positions form a steel-region grid inclusive of both edges
+ok auto without authored spacing uses the strictest applicable individual ceiling
+ok authored spacing tighter than ceiling derives no excess advisory
+ok authored spacing beyond the ceiling keeps the existing advisory
+ok two mats derive one requirement each with bottom-resting heights
+ok manual mode with authored spacing derives the grid at that spacing
+ok manual mode without spacing or placements is an error, never a silent default
+ok manual spacing of zero or negative is invalid
+ok explicit placements are used verbatim and counted once
+ok exact duplicate placements dedupe with a warning, counted once
+ok placement outside the concrete footprint is an error
+ok placement for an unknown mat is an error
+ok authored per-mat count rows without placements warn as unsupported in this version
+ok pillar with auto supports reports unmodeled honestly, never invents a grid
+ok quantity instances do not multiply per-instance requirement counts
+ok end-to-end: modeled requirement + compatible catalog resolves exact pack/labor math
+ok S05: no catalog row at the required height is an honest no_compatible, never a fictitious fit
+ok footprint exceeding the placement clearance is incompatible
+ok bar size outside the compatible list is incompatible
+ok unpriced compatible support resolves quantities but never a silent zero cost
+ok projection: fully-resolved chain prices exact steel and applies cleanly
+ok projection: aggregate quantity override reprices steel exactly
+ok projection: unresolved supports hold the item back from apply
+ok projection: unconfigured supports hold apply but still price steel-only honestly
+ok projection: zero catalog steel rate without override never confirms as free
+ok projection: cut schedule holds cuts provably longer than every stock
+foundation-reinforcement-supports passed=31 failed=0
+

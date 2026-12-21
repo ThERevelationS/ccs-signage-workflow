@@ -1,0 +1,6 @@
+PASS authoritative session restore re-opens unresolved punch confirmation after login/focus
+PASS Needs Attention collapses unresolved shift + pending correction into one actionable manager item
+PASS manager attention action routes to the exact authoritative correction-review dialog
+PASS unrelated integrity exceptions retain direct shift-review routing
+PASS 4/4 Time Clock unresolved-punch return/routing scenarios
+

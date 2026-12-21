@@ -1,0 +1,2 @@
+Sales Filter editor responsive source regressions: 26/26 PASS. Authenticated mobile/browser acceptance remains blocked.
+

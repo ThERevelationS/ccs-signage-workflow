@@ -1,0 +1,290 @@
+✔ locality office retains canonical catalog provenance with independent workflow IDs (0.5858ms)
+✔ same catalog office can serve multiple localities without sharing editable IDs (0.091ms)
+✔ legacy catalog entries without IDs still copy without inventing a link (0.2978ms)
+✖ optional provenance field coexists with existing locality and workflow schema (1.4444ms)
+✔ staff-verified catalog identity and official source resolve for locality review (0.1208ms)
+✔ legacy catalog and ID-only links resolve but never fabricate verification (0.0625ms)
+✔ stale, contradictory or duplicate canonical catalog links fail closed (0.0586ms)
+✖ locality selection and linked office review display provenance without legal-authority claims (0.9732ms)
+ℹ tests 8
+ℹ suites 0
+ℹ pass 6
+ℹ fail 2
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 6.47
+
+✖ failing tests:
+
+test at scripts\test-permitting-catalog-office-link.mjs:51:1
+✖ optional provenance field coexists with existing locality and workflow schema (1.4444ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+    [
+      'sign_permit',
+      'zoning',
+      'building',
+      'electrical',
+  +   'electrical_permit',
+  +   'electrical_inspection',
+      'right_of_way',
+      'historic_review',
+      'planning',
+      'transportation',
+      'other'
+  
+      at TestContext.<anonymous> (file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-permitting-catalog-office-link.mjs:58:10)
+      at Test.runInAsyncScope (node:internal/test_runner/test:896:14)
+      at Test.run (node:internal/test_runner/test:1446:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:1018:18)
+      at Test.postRun (node:internal/test_runner/test:1588:19)
+      at Test.run (node:internal/test_runner/test:1511:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1018:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [Array],
+    expected: [Array],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at scripts\test-permitting-catalog-office-link.mjs:100:1
+✖ locality selection and linked office review display provenance without legal-authority claims (0.9732ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /Locality authority must be verified separately/. Input:
+  
+  'import { useState, useEffect, useMemo, useRef } from "react";\r\n' +
+    'import { base44 } from "@/api/base44Client";\r\n' +
+    'import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";\r\n' +
+    'import {\r\n' +
+    '  AlertDialog,\r\n' +
+    '  AlertDialogAction,\r\n' +
+    '  AlertDialogCancel,\r\n' +
+    '  AlertDialogContent,\r\n' +
+    '  AlertDialogDescription,\r\n' +
+    '  AlertDialogFooter,\r\n' +
+    '  AlertDialogHeader,\r\n' +
+    '  AlertDialogTitle\r\n' +
+    '} from "@/components/ui/alert-dialog";\r\n' +
+    'import { Button } from "@/components/ui/button";\r\n' +
+    'import { Input } from "@/components/ui/input";\r\n' +
+    'import { Label } from "@/components/ui/label";\r\n' +
+    'import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";\r\n' +
+    'import { Plus, Trash2, Save, X, Search, LogOut, AlertTriangle } from "lucide-react";\r\n' +
+    'import LocalityOfficeEditor from "./LocalityOfficeEditor";\r\n' +
+    'import LocalityProfileLinkEditor from "./LocalityProfileLinkEditor";\r\n' +
+    'import OfficeCatalogEditor from "./OfficeCatalogEditor";\r\n' +
+    'import { deleteEntityIfUnchanged, expectedEntityFields, replaceEntityFieldsIfUnchanged } from "@/components/estimator/builder/builderEntityPersistence";\r\n' +
+    'import { loadSingleGlobalSetting, saveGlobalSettingValueIfUnchanged } from "./permitGlobalSettingsPersistence";\r\n' +
+    'import { createPermitLocalityIfAbsent } from "./permitLocalityPersistence";\r\n' +
+    'import { copyCatalogOfficeToLocality, resolveCatalogOfficeProvenance } from "./localityOfficeCatalogBridge";\r\n' +
+    'import { loadAllEntityRows } from "@/lib/loadAllEntityRows";\r\n' +
+    'import { useAuth } from "@/components/auth/EmailGate";\r\n' +
+    '\r\n' +
+    'const PermitLocality = base44.entities.PermitLocality;\r\n' +
+    'const GlobalSettings = base44.entities.GlobalSettings;\r\n' +
+    '\r\n' +
+    "// Catalog office verification is distinct from an office's legal authority for a locality.\r\n" +
+    'function OfficeSourceStatus({ provenance }) {\r\n' +
+    '  const metadata = provenance?.metadata;\r\n' +
+    '  const verified = metadata?.verification_status === "staff_verified";\r\n' +
+    '  return (\r\n' +
+    '    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] text-gray-600" role="note">\r\n' +
+    '      <span className={verified ? "font-semibold text-emerald-700" : "font-medium text-amber-700"}>\r\n' +
+    '        {!provenance ? "Catalog identity unlinked or ambiguous" : verified ? "Shared office identity: staff verified" : "Shared office identity: needs verification"}\r\n' +
+    '      </span>\r\n' +
+    '      <span className="min-w-0 max-w-full truncate" title={metadata?.source_url || ""}>\r\n' +
+    '        {metadata?.source_url ? `Official source: ${metadata.source_url}` : "Official source not recorded"}\r\n' +
+    '      </span>\r\n' +
+    '      <span className="text-gray-500">Each office still needs its own check.</span>\r\n' +
+    '    </div>\r\n' +
+    '  );\r\n' +
+    '}\r\n' +
+    '\r\n' +
+    "export default function PermitSettingsDialog({ isOpen, onClose, localities: initialLocalities, officeTypes: initialOfficeTypes, initialSelectedLocalityId = '', onLocalitySaved, onLocalityDeleted }) {\r\n" +
+    '  const { currentUser } = useAuth();\r\n' +
+    '  const verificationActor = currentUser?.full_name || currentUser?.email || "CCS Staff";\r\n' +
+    '  const initialReviewSelectionHandled = useRef(false);\r\n' +
+    '  const [activeTab, setActiveTab] = useState("localities");\r\n' +
+    '  const [localities, setLocalities] = useState(initialLocalities || []);\r\n' +
+    '  const [officeTypes, setOfficeTypes] = useState(initialOfficeTypes || []);\r\n' +
+    '  const [officeCatalog, setOfficeCatalog] = useState([]);\r\n' +
+    '  const catalogSettingRecordRef = useRef(null);\r\n' +
+    '  const officeTypesSettingRecordRef = useRef(null);\r\n' +
+    '  const permitSettingSaveQueuesRef = useRef({ catalog: Promise.resolve(true), types: Promise.resolve(true) });\r\n' +
+    '  const permitSettingSaveEpochRef = useRef({ catalog: 0, types: 0 });\r\n' +
+    '  const permitSettingPendingRef = useRef({ catalog: 0, types: 0 });\r\n' +
+    '  const permitSettingSaveBlockedRef = useRef({ catalog: false, types: false });\r\n' +
+    '  const [selectedLocality, setSelectedLocality] = useState(null);\r\n' +
+    '  const [editingLocality, setEditingLocality] = useState(null);\r\n' +
+    '  const [newOfficeType, setNewOfficeType] = useState("");\r\n' +
+    '  const [catalogSearch, setCatalogSearch] = useState("");\r\n' +
+    '  const [localitySaveError, setLocalitySaveError] = useState("");\r\n' +
+    '  const localitySaveInFlightRef = useRef(false);\r\n' +
+    '  const localityDeleteInFlightRef = useRef(new Set());\r\n' +
+    '\r\n' +
+    '  // Load the exact GlobalSettings rows that become the concurrency baselines for\r\n' +
+    '  // Office Catalog and Office Type saves in this dialog.\r\n' +
+    '  useEffect(() => {\r\n' +
+    '    const load = async () => {\r\n' +
+    '      try {\r\n' +
+    '        const [catalogSetting, typesSetting] = await Promise.all([\r\n' +
+    "          loadSingleGlobalSetting({ entity: GlobalSettings, settingKey: 'permitOfficeCatalog', label: 'Permit Office Catalog' }),\r\n" +
+    "          loadSingleGlobalSetting({ entity: GlobalSettings, settingKey: 'permitOfficeTypes', label: 'Permit Office Types' }),\r\n" +
+    '        ]);\r\n' +
+    '        catalogSettingRecordRef.current = catalogSetting;\r\n' +
+    '        officeTypesSettingRecordRef.current = typesSetting;\r\n' +
+    '        if (catalogSetting?.id) setOfficeCatalog(catalogSetting.setting_value?.items || []);\r\n' +
+    '        if (typesSetting?.id) setOfficeTypes(typesSetting.setting_value?.items || []);\r\n' +
+    '      } catch (error) {\r\n' +
+    '        console.error("Could not load Permitting GlobalSettings safely:", error);\r\n' +
+    '        setLocalitySaveError(error?.message || "Permitting settings could not be loaded safely. Close and reopen before editing them.");\r\n' +
+    '      }\r\n' +
+    '    };\r\n' +
+    '    load();\r\n' +
+    '  }, []);\r\n' +
+    '\r\n' +
+    '  const [form, setForm] = useState({\r\n' +
+    '    name: "", state: "", zip: "",\r\n' +
+    '    offices: []\r\n' +
+    '  });\r\n' +
+    '\r\n' +
+    '  // Permanent office types that cannot be edited or deleted\r\n' +
+    '  const PERMANENT_OFFICE_TYPES = ["Zoning", "Building", "Electrical Inspectors"];\r\n' +
+    '\r\n' +
+    '  // Unsaved-changes tracking\r\n' +
+    '  const [isDirty, setIsDirty] = useState(false);\r\n' +
+    '  const [showUnsavedConfirm, setShowUnsavedConfirm] = useState(false);\r\n' +
+    '  const [pendingConfirm, setPendingConfirm] = useState(null);\r\n' +
+    '  // Snapshot of the form at the last "clean" point (load or save)\r\n' +
+    '  const cleanSnapshot = useRef(null);\r\n' +
+    '  // Office Catalog and Office Types autosave; these flags mean a serialized save is still in flight.\r\n' +
+    '  const [catalogSaving, setCatalogSaving] = useState(false);\r\n' +
+    '  const [typesSaving, setTypesSaving] = useState(false);\r\n' +
+    '\r\n' +
+    '  // Compare current form against last snapshot\r\n' +
+    '  useEffect(() => {\r\n' +
+    '    if (!editingLocality || !cleanSnapshot.current) {\r\n' +
+    '      setIsDirty(false);\r\n' +
+    '      return;\r\n' +
+    '    }\r\n' +
+    '    setIsDirty(JSON.stringify(form) !== cleanSnapshot.current);\r\n' +
+    '  }, [form, editingLocality]);\r\n' +
+    '\r\n' +
+    '  const anyDirty = isDirty;\r\n' +
+    '  const settingsSaving = catalogSaving || typesSaving;\r\n' +
+    '  const hasPendingPermitSettingSaves = () =>\r\n' +
+    '    permitSettingPendingRef.current.catalog > 0 || permitSettingPendingRef.current.types > 0;\r\n' +
+    '\r\n' +
+    '  const migrateLocality = (loc) => {\r\n' +
+    '    return loc.offices && loc.offices.length > 0\r\n' +
+    '      ? loc.offices\r\n' +
+    '      : (loc.workflow_steps && loc.workflow_steps.length > 0)\r\n' +
+    '        ? [{\r\n' +
+    '            id: `migrated-${loc.id}`,\r\n' +
+    '            name: loc.office_type || "Default Office",\r\n' +
+    '            office_type: loc.office_type || "",\r\n' +
+    '            workflow_steps: loc.workflow_steps,\r\n' +
+    '            order: 0\r\n' +
+    '          }]\r\n' +
+    '        : [];\r\n' +
+    '  };\r\n' +
+    '\r\n' +
+    '  const loadFormFromLocality = (loc) => {\r\n' +
+    '    const next = {\r\n' +
+    '      name: loc.name || "",\r\n' +
+    '      state: loc.state || "",\r\n' +
+    '      zip: loc.zip || "",\r\n' +
+    '      ...(Object.prototype.hasOwnProperty.call(loc, "jurisdiction_profile_id") ? { jurisdiction_profile_id: loc.jurisdiction_profile_id } : {}),\r\n' +
+    '      offices: migrateLocality(loc)\r\n' +
+    '    };\r\n' +
+    '    setForm(next);\r\n' +
+    '    cleanSnapshot.current = JSON.stringify(next);\r\n' +
+    '    setIsDirty(false);\r\n' +
+    '  };\r\n' +
+    '\r\n' +
+    '  const applyNavigation = (action) => {\r\n' +
+    '    if (!action) return;\r\n' +
+    '    if (action.type === "select_locality") {\r\n' +
+    '      const loc = localities.find((row) => row.id === action.id);\r\n' +
+    '      if (!loc) return;\r\n' +
+    '      setSelectedLocality(loc.id);\r\n' +
+    '      setEditingLocality(loc.id);\r\n' +
+    '      loadFormFromLocality(loc);\r\n' +
+    '      setCatalogSearch("");\r\n' +
+    '      return;\r\n' +
+    '    }\r\n' +
+    '    if (action.type === "new_locality") {\r\n' +
+    '      setSelectedLocality(null);\r\n' +
+    '      setEditingLocality("new");\r\n' +
+    '      const blank = { name: "", state: "", zip: "", offices: [] };\r\n' +
+    '      setForm(blank);\r\n' +
+    '      cleanSnapshot.current = JSON.stringify(blank);\r\n' +
+    '      setIsDirty(false);\r\n' +
+    '      setCatalogSearch("");\r\n' +
+    '      return;\r\n' +
+    '    }\r\n' +
+    '    if (action.type === "tab") setActiveTab(action.value);\r\n' +
+    '  };\r\n' +
+    '\r\n' +
+    '  const requestNavigation = (action) => {\r\n' +
+    '    if (isDirty) {\r\n' +
+    '      setPendingConfirm({ kind: "discard_changes", action });\r\n' +
+    '      return;\r\n' +
+    '    }\r\n' +
+    '    applyNavigation(action);\r\n' +
+    '  };\r\n' +
+    '\r\n' +
+    '  const selectLocality = (loc) => requestNavigation({ type: "select_locality", id: loc.id });\r\n' +
+    '\r\n' +
+    '  const newLocality = () => requestNavigation({ type: "new_locality" });\r\n' +
+    '\r\n' +
+    '  useEffect(() => {\r\n' +
+    '    if (initialReviewSelectionHandled.current) return;\r\n' +
+    '    initialReviewSelectionHandled.current = true;\r\n' +
+    '    if (!initialSelectedLocalityId) return;\r\n' +
+    '    const matches = localities.filter(row => row.id === initialSelectedLocalityId);\r\n' +
+    '    if (matches.length !== 1) {\r\n' +
+    "      setLocalitySaveError('The requested saved locality is unavailable or ambiguous. Close and refresh coverage before reviewing it.');\r\n" +
+    '      return;\r\n' +
+    '    }\r\n' +
+    "    applyNavigation({ type: 'select_locality', id: initialSelectedLocalityId });\r\n" +
+    '  }, [initialSelectedLocalityId, localities, applyNavigation]);\r\n' +
+    '\r\n' +
+    '  const saveLocality = async () => {\r\n' +
+    '    if (!form.name.trim() || localitySaveInFlightRef.current) return false;\r\n' +
+    '    localitySaveInFlightRef.current = true;\r\n' +
+    '    setLocalitySaveError("");\r\n' +
+    '    const payload = { ...form };\r\n' +
+    '    let savedLocalityId;\r\n' +
+    '\r\n' +
+    '    try {\r\n' +
+    '      if (editingLocality === "new") {\r\n' +
+    '        const normalizedName = form.name.trim().toLowerCase();\r\n' +
+    '        const normalizedState = (form.state || "").trim().toLowerCase();\r\n' +
+    '        const existing = localities.find(loc =>\r\n' +
+    '          (loc.name || "").trim().toLowerCase() === normalizedName &&\r\n' +
+    '          (loc.state || "").trim().toLowerCase() === normalizedState\r\n' +
+    '        );\r\n' +
+    '        if (existing) {\r\n' +
+    '          setSelectedLocality(existing.id);\r\n' +
+    '          setEditingLocality(existing.id);\r\n' +
+    '          loadFormFromLocality(existing);\r\n' +
+    '          setLocalitySaveError("A locality with this nam'... 31315 more characters
+  
+      at TestContext.<anonymous> (file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-permitting-catalog-office-link.mjs:106:10)
+      at Test.runInAsyncScope (node:internal/test_runner/test:896:14)
+      at Test.run (node:internal/test_runner/test:1446:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:1018:18)
+      at Test.postRun (node:internal/test_runner/test:1588:19)
+      at Test.run (node:internal/test_runner/test:1511:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1018:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'import { useState, useEffect, useMemo, useRef } from "react";\r\nimport { base44 } from "@/api/base44Client";\r\nimport { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";\r\nimport {\r\n  AlertDialog,\r\n  AlertDialogAction,\r\n  AlertDialogCancel,\r\n  AlertDialogContent,\r\n  AlertDialogDescription,\r\n  AlertDialogFooter,\r\n...',
+    expected: /Locality authority must be verified separately/,
+    operator: 'match',
+    diff: 'simple'
+  }
+

@@ -1,0 +1,9 @@
+PASS permanent-link audit classifies active Base44 and remote row identity problems without mutating data
+PASS unlinked remote rows expose identifying evidence while permanent IDs remain the only match key
+PASS incomplete/ambiguous remote identity evidence fails closed
+PASS matching names never create or imply a permanent link
+PASS likely historical test artifacts are review hints only and remain explicit unlinked issues
+PASS remote orphan evidence distinguishes placeholder, sparse, duplicate-looking and populated rows without establishing links
+PASS backend link-integrity endpoint uses a complete verified sheet read and has no write path
+PASS admin diagnostics expose a read-only link review without adding link controls to the everyday Order Form
+

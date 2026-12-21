@@ -1,0 +1,5 @@
+PASS library follow-up navigation 320
+PASS library follow-up navigation 390
+PASS library follow-up navigation 1280
+
+[baseline-browser-mapping] The data in this module is over two months old.  To ensure accurate Baseline data, please update: `npm i baseline-browser-mapping@latest -D`

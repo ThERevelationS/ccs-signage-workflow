@@ -1,0 +1,1 @@
+Approved evidence panel acceptance passed: quotes/links, uncertainty, loaded-page search, pagination, single-flight, stale scope, failed refresh and disabled controls. No live API or browser calls.

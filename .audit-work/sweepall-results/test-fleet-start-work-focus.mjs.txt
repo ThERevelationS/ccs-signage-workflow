@@ -1,0 +1,14 @@
+✔ start work: updated list row gets keyboard focus (0.8433ms)
+✔ start work: mobile board focuses visible card in new column (0.1044ms)
+✔ start work: desktop board skips hidden mobile duplicate (0.0575ms)
+✔ start work: updated projected date filtered out directs focus to filter (0.1237ms)
+✔ start work: visible row without a visible card directs focus to filter (0.0689ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 4.2789
+

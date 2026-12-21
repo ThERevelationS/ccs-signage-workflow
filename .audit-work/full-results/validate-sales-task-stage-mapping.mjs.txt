@@ -1,0 +1,2 @@
+Sales task-to-status mapping and transition safety: 78/78 PASS.
+

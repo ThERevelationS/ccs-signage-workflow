@@ -1,0 +1,15 @@
+PASS Smartsheet result array/object parsed only when exactly one safe ID is confirmed
+PASS explicit new-Order create durably records the permanent row ID before verified CAS link finalization
+PASS overlapping create calls in one runtime send only one POST
+PASS uncertain Smartsheet POST is never automatically retried
+PASS successful HTTP response without usable row ID remains held for review
+PASS failed final Base44 link recovers from the durable permanent row ID without a second POST
+PASS recovery refuses to link when the exact permanent Smartsheet row does not verify
+PASS recovery links the permanent row but preserves newer local edits for the next Retry Sync
+PASS existing links, incomplete links, prior attempts and deleted Orders cannot be recreated
+PASS competing or unverified reservation stops before POST
+PASS pre-POST backup change releases only verified reservation, preserves pending edits and permits one later fresh create
+PASS concurrent edits prevent reservation release and prevent any blind second POST
+PASS a post-transport backup guard failure never releases the create reservation
+PASS pull/background paths still block unresolved creates while explicit Order Save & Sync may recover only a durable permanent-row marker
+

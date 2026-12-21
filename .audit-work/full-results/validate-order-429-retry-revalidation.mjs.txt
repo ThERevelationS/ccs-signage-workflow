@@ -1,0 +1,6 @@
+PASS actual production Order retry guard re-reads local revision, configured Smartsheet row and run ownership
+PASS changed/missing/duplicated/unowned Base44 and Smartsheet evidence fail closed during actual Order pre-retry callback
+PASS real retry transport verifies after 429 wait and before second PUT when source records are unchanged
+PASS real retry transport does NOT send a second PUT after unsafe 429 pre-retry verification
+PASS source contracts preserve durable pending markers after definitive 429 or cancelled revalidation
+

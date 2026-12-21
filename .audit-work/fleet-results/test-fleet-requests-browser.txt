@@ -1,0 +1,5 @@
+PASS Desktop: create a Fleet-only parts request
+PASS Mobile: order then confirm receipt into the exact linked Fleet part
+BROWSER_ACCEPTANCE_PASS=2
+
+[baseline-browser-mapping] The data in this module is over two months old.  To ensure accurate Baseline data, please update: `npm i baseline-browser-mapping@latest -D`

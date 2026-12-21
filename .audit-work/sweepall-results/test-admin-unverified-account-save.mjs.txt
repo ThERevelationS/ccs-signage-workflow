@@ -1,0 +1,43 @@
+✔ Field reconciliation classifies exact match, unchanged, partial and different records (1.0384ms)
+✔ Stable Sales Pipeline role order is not a phantom conflict (0.1412ms)
+✔ Already-matching no-op Account fields can be adopted without claiming a receipt (0.0556ms)
+✔ Applied read rebase preserves new local edits and remote-only changes (0.1036ms)
+✔ Missing or malformed comparison data cannot be treated as success (0.2876ms)
+✔ Unverified Account rejected preserves draft and blocks duplicate Account and password writes (1.3664ms)
+✔ Unverified Account invalid-receipt preserves draft and blocks duplicate Account and password writes (0.2005ms)
+✔ Read-only verification observes applied Account and never resends the update (1.002ms)
+✔ Read matches requested edits but preserves post-click local changes (0.2113ms)
+✔ Read-only unchanged comparison requires acknowledgment and keeps draft (0.5324ms)
+✔ Read-only mixed comparison requires acknowledgment and keeps draft (0.1997ms)
+✔ Field review keeps individual latest/mine choices without rewriting the Account (0.2227ms)
+✔ One chosen conflicting personal-detail field leaves other latest Account data alone (0.1711ms)
+✔ Read failure, missing target, duplicate target, or missing version cannot authorize resubmission (0.3036ms)
+✔ Repeated read can recover after a prior failed read without writing (0.1404ms)
+✔ Duplicate verification clicks share one owned read and stale completions do not reconcile (0.1246ms)
+✔ Review cannot adopt another employee identity or run while a write is in flight (0.1323ms)
+✔ Snapshot comparison rejects version changes and sensitive permission changes even with same version (0.098ms)
+✔ Concurrent version between preview and approval requires new review without applying choices (0.2527ms)
+✔ Concurrent privilege promotion between preview and approval requires new review without applying choices (0.1566ms)
+✔ Concurrent role demotion between preview and approval requires new review without applying choices (0.1567ms)
+✔ Concurrent Order Form export revocation between preview and approval requires new review without applying choices (0.1804ms)
+✔ Concurrent Resources permission between preview and approval requires new review without applying choices (0.1737ms)
+✔ Concurrent Import/export permission between preview and approval requires new review without applying choices (0.1718ms)
+✔ Concurrent Sales Pipeline roles between preview and approval requires new review without applying choices (0.1771ms)
+✔ Concurrent unchanged version but different username between preview and approval requires new review without applying choices (0.167ms)
+✔ Approval refuses missing, duplicate, misidentified and unversioned fresh records (0.7487ms)
+✔ Approval failure preserves password, role, permissions and chosen draft, requiring another review (0.1799ms)
+✔ Duplicate approval clicks cause exactly one authorized read and no writes (0.1504ms)
+✔ Replaced session during approval cannot adopt an old Account or dismiss review (0.1275ms)
+✔ Changes typed after approval begins cannot be silently overwritten (0.1178ms)
+✔ Approval succeeds when a fresh Account read semantically matches with new array order (0.103ms)
+✔ Failed approval can reverify and make newly reviewed choices later (0.1296ms)
+✔ Synthetic Account recovery UI discloses field names but no values or automatic writes (0.2272ms)
+ℹ tests 34
+ℹ suites 0
+ℹ pass 34
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 14.6949
+

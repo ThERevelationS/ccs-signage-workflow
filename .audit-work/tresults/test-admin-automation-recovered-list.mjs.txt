@@ -1,0 +1,13 @@
+✔ Confirmed acknowledgment adopts exactly the complete owned verification read (0.8411ms)
+✔ A later failed list reload is not empty or verified and cannot use older request completion (0.3509ms)
+✔ New Admin session invalidates prior list ownership and initiates fresh read (0.3331ms)
+✔ Refreshing the list is read-only and never retries a draft (0.1931ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 4.8261
+

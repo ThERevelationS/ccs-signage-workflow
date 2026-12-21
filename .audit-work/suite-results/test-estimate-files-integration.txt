@@ -1,0 +1,11 @@
+✔ no customer renders nothing (1.7091ms)
+✔ collapsed drawer shows the header but never mounts the panel (1.2522ms)
+✔ quote send files the archived PDF via queue_upload with provenance (35.6449ms)
+ℹ tests 3
+ℹ suites 0
+ℹ pass 3
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 41.5899

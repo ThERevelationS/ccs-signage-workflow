@@ -1,0 +1,6 @@
+PASS customer typing during an active or same-tick Smartsheet pull never edits the Order, draft latch, or work-order association
+PASS customer focus during a same-tick pull cannot activate an unsafe draft
+PASS customer input click during pull cannot reopen the active-job picker
+PASS customer input and job options are disabled during pull with a second in-handler early guard
+PASS actual active-job click handler refuses pull-time selections before beginning verification or changing the customer draft
+

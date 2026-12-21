@@ -1,0 +1,10 @@
+PASS both face surfaces mount and begin scanning without console errors
+FAIL shared session confirms the identity through the voter and fires onRecognized :: page.waitForSelector: Timeout 15000ms exceeded.
+Call log:
+[2m  - waiting for locator('#recognized:not(:empty)') to be visible[22m
+
+PASS enrollment continuous capture collects deduped descriptors
+
+FACE SCAN BROWSER: 2 pass, 1 fail
+
+[baseline-browser-mapping] The data in this module is over two months old.  To ensure accurate Baseline data, please update: `npm i baseline-browser-mapping@latest -D`

@@ -1,0 +1,129 @@
+CAS KEY-PARITY AUDIT — *IfUnchanged helpers
+
+Helpers (discovered in base44/shared + function-local extras):
+  linkWorkOrderIfUnchanged                       [other]  1 call site(s)  — (function-local/adapter)
+  replaceAuthorizedEmailCredentialFieldsIfUnchanged [derived]  19 call site(s)  — base44/shared/authorizedEmailCredentialPersistence.mjs
+  replaceEstimatingRequestFieldsIfUnchanged      [explicit (delegated)]  3 call site(s)  — base44/shared/opportunityFoundationPersistence.mjs
+  replaceFoundationFieldsIfUnchanged             [explicit]  46 call site(s)  — base44/shared/opportunityFoundationPersistence.mjs
+  replaceImportedOrderFieldsIfUnchanged          [derived]  2 call site(s)  — base44/shared/orderImportPersistence.mjs
+  replaceJurisdictionFieldsIfUnchanged           [derived]  13 call site(s)  — base44/shared/jurisdictionPersistence.mjs
+  replaceRegulationAlertFieldsIfUnchanged        [derived]  0 call site(s)  — base44/shared/regulationAlertPersistence.mjs
+  replaceWorkOrderFieldsIfUnchanged              [explicit]  15 call site(s)  — base44/shared/workOrderFieldPersistence.mjs
+  saveSyncConfigIfUnchanged                      [other]  1 call site(s)  — (function-local/adapter)
+  setFleetInventoryQuantityIfUnchanged           [other]  4 call site(s)  — base44/shared/fleetInventoryQuantity.ts
+  updateCustomerFieldsIfUnchanged                [derived]  6 call site(s)  — (function-local/adapter)
+
+Call sites:
+  OK        base44/functions/batchUpdateJurisdictions/entry.ts:98  replaceJurisdictionFieldsIfUnchanged — baseline derived inside helper from the loaded record over nextFields keys (parity by construction)
+  OK        base44/functions/changeOrderAction/entry.ts:239  replaceFoundationFieldsIfUnchanged — expected var built by expectedFoundationFields(…, desired) — identical key source
+  OK        base44/functions/changeOrderAction/entry.ts:252  replaceFoundationFieldsIfUnchanged — expected var built by expectedFoundationFields(…, desired) — identical key source
+  OK        base44/functions/changeOrderAction/entry.ts:270  replaceFoundationFieldsIfUnchanged — expected var built by expectedFoundationFields(…, desired) — identical key source
+  OK        base44/functions/changeOrderAction/entry.ts:287  replaceFoundationFieldsIfUnchanged — expected var built by expectedFoundationFields(…, desired) — identical key source
+  OK        base44/functions/changeOrderAction/entry.ts:302  replaceFoundationFieldsIfUnchanged — expected var built by expectedFoundationFields(…, desired) — identical key source
+  OK        base44/functions/checkDeadlineReminders/entry.ts:483  replaceWorkOrderFieldsIfUnchanged — expected built by expectedWorkOrderFields(…, nextFields) — identical key source
+  OK        base44/functions/checkDeadlineReminders/entry.ts:515  replaceWorkOrderFieldsIfUnchanged — expected built by expectedWorkOrderFields(…, nextFields) — identical key source
+  OK        base44/functions/checkDeadlineReminders/entry.ts:540  replaceWorkOrderFieldsIfUnchanged — expected built by expectedWorkOrderFields(…, nextFields) — identical key source
+  OK        base44/functions/checkDeadlineReminders/entry.ts:566  replaceWorkOrderFieldsIfUnchanged — expected built by expectedWorkOrderFields(…, nextFields) — identical key source
+  OK        base44/functions/customerPortalAction/entry.ts:95  replaceFoundationFieldsIfUnchanged — resolved key sets equal (2 field(s))
+  OK        base44/functions/customerPortalAction/entry.ts:284  replaceFoundationFieldsIfUnchanged — expected built by expectedFoundationFields(…, { read_by_customer: true }) — identical key source
+  OK        base44/functions/customerPortalAction/entry.ts:413  replaceFoundationFieldsIfUnchanged — expected built by expectedFoundationFields(…, { read_by_customer: true }) — identical key source
+  OK        base44/functions/customerPortalAction/entry.ts:976  replaceFoundationFieldsIfUnchanged — expected built by expectedFoundationFields(…, { status: "approved" }) — identical key source
+  OK        base44/functions/customerPortalAction/entry.ts:1058  replaceFoundationFieldsIfUnchanged — expected built by expectedFoundationFields(…, { status: "cancelled" }) — identical key source
+  OK        base44/functions/customerPortalAction/entry.ts:1546  replaceFoundationFieldsIfUnchanged — expected built by expectedFoundationFields(…, { read_by_staff: true }) — identical key source
+  OK        base44/functions/customerPortalAction/entry.ts:1630  replaceFoundationFieldsIfUnchanged — resolved key sets equal (2 field(s))
+  OK        base44/functions/customerPortalAction/entry.ts:1678  replaceFoundationFieldsIfUnchanged — expected built by expectedFoundationFields(…, { read_by_staff: true }) — identical key source
+  OK        base44/functions/enrollFaceAction/entry.ts:49  replaceAuthorizedEmailCredentialFieldsIfUnchanged — baseline derived inside helper from the loaded record over nextFields keys (parity by construction)
+  OK        base44/functions/ensureEstimateCustomer/entry.ts:183  updateCustomerFieldsIfUnchanged — (derived) no field-pair contract
+  OK        base44/functions/ensureEstimateCustomer/entry.ts:212  updateCustomerFieldsIfUnchanged — (derived) no field-pair contract
+  OK        base44/functions/ensureEstimateCustomer/entry.ts:296  updateCustomerFieldsIfUnchanged — (derived) no field-pair contract
+  OK        base44/functions/ensureEstimateCustomerV2/entry.ts:183  updateCustomerFieldsIfUnchanged — (derived) no field-pair contract
+  OK        base44/functions/ensureEstimateCustomerV2/entry.ts:212  updateCustomerFieldsIfUnchanged — (derived) no field-pair contract
+  OK        base44/functions/ensureEstimateCustomerV2/entry.ts:296  updateCustomerFieldsIfUnchanged — (derived) no field-pair contract
+  OK        base44/functions/fleetInventoryAction/entry.ts:396  setFleetInventoryQuantityIfUnchanged — (other) no expectedFields/nextFields pair contract
+  OK        base44/functions/fleetRequestAction/entry.ts:628  setFleetInventoryQuantityIfUnchanged — (other) no expectedFields/nextFields pair contract
+  OK        base44/functions/fleetRequestAction/entry.ts:703  setFleetInventoryQuantityIfUnchanged — (other) no expectedFields/nextFields pair contract
+  OK        base44/functions/fleetWorkOrderAction/entry.ts:306  setFleetInventoryQuantityIfUnchanged — (other) no expectedFields/nextFields pair contract
+  OK        base44/functions/importOrders/entry.ts:167  replaceImportedOrderFieldsIfUnchanged — baseline derived inside helper from the loaded record over nextFields keys (parity by construction)
+  OK        base44/functions/importOrders/entry.ts:245  replaceImportedOrderFieldsIfUnchanged — baseline derived inside helper from the loaded record over nextFields keys (parity by construction)
+  OK        base44/functions/importSalesPipeline/entry.ts:598  replaceWorkOrderFieldsIfUnchanged — expected built by expectedWorkOrderFields(…, plan.nextFields) — identical key source
+  OK        base44/functions/importSalesPipeline/entry.ts:622  replaceWorkOrderFieldsIfUnchanged — expected built by expectedWorkOrderFields(…, plan.nextFields) — identical key source
+  WARN      base44/functions/importWipSheet/entry.ts:409  replaceWorkOrderFieldsIfUnchanged — unverifiable — expectedFields member expression 'item.expectedFields'; nextFields member expression 'item.data'
+  OK        base44/functions/inventoryAction/entry.ts:62  replaceFoundationFieldsIfUnchanged — expected var built by expectedFoundationFields(…, desired) — identical key source
+  OK        base44/functions/invoicingAction/entry.ts:314  replaceFoundationFieldsIfUnchanged — expected var built by expectedFoundationFields(…, desired) — identical key source
+  OK        base44/functions/invoicingAction/entry.ts:869  replaceFoundationFieldsIfUnchanged — expected var built by expectedFoundationFields(…, desired) — identical key source
+  OK        base44/functions/invoicingAction/entry.ts:891  replaceFoundationFieldsIfUnchanged — expected var built by expectedFoundationFields(…, desired) — identical key source
+  OK        base44/functions/invoicingAction/entry.ts:1127  replaceFoundationFieldsIfUnchanged — expected var built by expectedFoundationFields(…, desired) — identical key source
+  OK        base44/functions/invoicingAction/entry.ts:1198  replaceFoundationFieldsIfUnchanged — expected var built by expectedFoundationFields(…, desired) — identical key source
+  OK        base44/functions/invoicingAction/entry.ts:1213  replaceFoundationFieldsIfUnchanged — expected var built by expectedFoundationFields(…, origDesired) — identical key source
+  OK        base44/functions/invoicingAction/entry.ts:1304  replaceFoundationFieldsIfUnchanged — expected var built by expectedFoundationFields(…, row.customer_patch) — identical key source
+  OK        base44/functions/invoicingAction/entry.ts:1426  replaceFoundationFieldsIfUnchanged — expected var built by expectedFoundationFields(…, origDesired) — identical key source
+  OK        base44/functions/invoicingAction/entry.ts:1449  replaceFoundationFieldsIfUnchanged — expected var built by expectedFoundationFields(…, { quantity_on_hand: next }) — identical key source
+  OK        base44/functions/issuePasswordReset/entry.ts:87  replaceAuthorizedEmailCredentialFieldsIfUnchanged — baseline derived inside helper from the loaded record over nextFields keys (parity by construction)
+  OK        base44/functions/manageAuthorizedUsers/entry.ts:688  replaceAuthorizedEmailCredentialFieldsIfUnchanged — baseline derived inside helper from the loaded record over nextFields keys (parity by construction)
+  OK        base44/functions/manageAuthorizedUsers/entry.ts:722  replaceAuthorizedEmailCredentialFieldsIfUnchanged — baseline derived inside helper from the loaded record over nextFields keys (parity by construction)
+  OK        base44/functions/manageOwnProfile/entry.ts:75  replaceAuthorizedEmailCredentialFieldsIfUnchanged — baseline derived inside helper from the loaded record over nextFields keys (parity by construction)
+  OK        base44/functions/manageOwnProfile/entry.ts:91  replaceAuthorizedEmailCredentialFieldsIfUnchanged — baseline derived inside helper from the loaded record over nextFields keys (parity by construction)
+  OK        base44/functions/manageOwnProfile/entry.ts:114  replaceAuthorizedEmailCredentialFieldsIfUnchanged — baseline derived inside helper from the loaded record over nextFields keys (parity by construction)
+  OK        base44/functions/manageReconciliation/entry.ts:325  replaceFoundationFieldsIfUnchanged — expected var built by expectedFoundationFields(…, desired) — identical key source
+  OK        base44/functions/manageReconciliation/entry.ts:591  replaceFoundationFieldsIfUnchanged — expected built by expectedFoundationFields(…, desired) — identical key source
+  OK        base44/functions/manageReconciliation/entry.ts:646  replaceFoundationFieldsIfUnchanged — expected built by expectedFoundationFields(…, desired) — identical key source
+  OK        base44/functions/migrateCredentials/entry.ts:48  replaceAuthorizedEmailCredentialFieldsIfUnchanged — baseline derived inside helper from the loaded record over nextFields keys (parity by construction)
+  OK        base44/functions/monitorJurisdictionChanges/entry.ts:173  replaceJurisdictionFieldsIfUnchanged — baseline derived inside helper from the loaded record over nextFields keys (parity by construction)
+  OK        base44/functions/onboardingAccountAction/entry.ts:107  replaceAuthorizedEmailCredentialFieldsIfUnchanged — baseline derived inside helper from the loaded record over nextFields keys (parity by construction)
+  OK        base44/functions/onboardingAccountAction/entry.ts:186  replaceAuthorizedEmailCredentialFieldsIfUnchanged — baseline derived inside helper from the loaded record over nextFields keys (parity by construction)
+  OK        base44/functions/onboardingAccountAction/entry.ts:199  replaceAuthorizedEmailCredentialFieldsIfUnchanged — baseline derived inside helper from the loaded record over nextFields keys (parity by construction)
+  OK        base44/functions/onboardingAccountAction/entry.ts:210  replaceAuthorizedEmailCredentialFieldsIfUnchanged — baseline derived inside helper from the loaded record over nextFields keys (parity by construction)
+  OK        base44/functions/onboardingAccountActionV2/entry.ts:108  replaceAuthorizedEmailCredentialFieldsIfUnchanged — baseline derived inside helper from the loaded record over nextFields keys (parity by construction)
+  OK        base44/functions/onboardingAccountActionV2/entry.ts:201  replaceAuthorizedEmailCredentialFieldsIfUnchanged — baseline derived inside helper from the loaded record over nextFields keys (parity by construction)
+  OK        base44/functions/onboardingAccountActionV2/entry.ts:214  replaceAuthorizedEmailCredentialFieldsIfUnchanged — baseline derived inside helper from the loaded record over nextFields keys (parity by construction)
+  OK        base44/functions/onboardingAccountActionV2/entry.ts:225  replaceAuthorizedEmailCredentialFieldsIfUnchanged — baseline derived inside helper from the loaded record over nextFields keys (parity by construction)
+  OK        base44/functions/opportunityWorkspaceAction/entry.ts:150  replaceEstimatingRequestFieldsIfUnchanged — expected built by expectedFoundationFields(…, desired) — identical key source
+  OK        base44/functions/opportunityWorkspaceAction/entry.ts:183  replaceFoundationFieldsIfUnchanged — expected built by expectedFoundationFields(…, desired) — identical key source
+  OK        base44/functions/opportunityWorkspaceAction/entry.ts:203  replaceFoundationFieldsIfUnchanged — expected built by expectedFoundationFields(…, desired) — identical key source
+  OK        base44/functions/opportunityWorkspaceAction/entry.ts:1478  replaceFoundationFieldsIfUnchanged — expected built by expectedFor(…, desired) — identical key source
+  OK        base44/functions/opportunityWorkspaceAction/entry.ts:1672  replaceEstimatingRequestFieldsIfUnchanged — expected var built by expectedFoundationFields(…, desired) — identical key source
+  OK        base44/functions/opportunityWorkspaceAction/entry.ts:1818  replaceFoundationFieldsIfUnchanged — resolved key sets equal (1 field(s))
+  OK        base44/functions/opportunityWorkspaceAction/entry.ts:1915  replaceFoundationFieldsIfUnchanged — expected var built by expectedFor(…, desired) — identical key source
+  OK        base44/functions/opportunityWorkspaceAction/entry.ts:1980  replaceFoundationFieldsIfUnchanged — expected built by expectedFor(…, desired) — identical key source
+  OK        base44/functions/opportunityWorkspaceAction/entry.ts:2017  replaceFoundationFieldsIfUnchanged — expected built by expectedFor(…, woDesired) — identical key source
+  OK        base44/functions/opportunityWorkspaceAction/entry.ts:2028  replaceFoundationFieldsIfUnchanged — resolved key sets equal (2 field(s))
+  OK        base44/functions/opportunityWorkspaceAction/entry.ts:2083  replaceFoundationFieldsIfUnchanged — expected built by expectedFoundationFields(…, desired) — identical key source
+  OK        base44/functions/opportunityWorkspaceAction/entry.ts:2215  replaceEstimatingRequestFieldsIfUnchanged — resolved key sets equal (2 field(s))
+  OK        base44/functions/opportunityWorkspaceAction/entry.ts:2233  replaceFoundationFieldsIfUnchanged — expected built by expectedFoundationFields(…, opportunityDesired) — identical key source
+  OK        base44/functions/purchaseOrderAction/entry.ts:104  replaceFoundationFieldsIfUnchanged — expected var built by expectedFoundationFields(…, desired) — identical key source
+  OK        base44/functions/purchaseOrderAction/entry.ts:265  replaceFoundationFieldsIfUnchanged — expected var built by expectedFoundationFields(…, desired) — identical key source
+  OK        base44/functions/purchaseOrderAction/entry.ts:283  replaceFoundationFieldsIfUnchanged — expected var built by expectedFoundationFields(…, desired) — identical key source
+  OK        base44/functions/purchaseOrderAction/entry.ts:319  replaceFoundationFieldsIfUnchanged — expected var built by expectedFoundationFields(…, desired) — identical key source
+  OK        base44/functions/purchaseOrderAction/entry.ts:361  replaceFoundationFieldsIfUnchanged — expected var built by expectedFoundationFields(…, desired) — identical key source
+  OK        base44/functions/purchaseOrderAction/entry.ts:382  replaceFoundationFieldsIfUnchanged — expected var built by expectedFoundationFields(…, desired) — identical key source
+  OK        base44/functions/purchaseOrderAction/entry.ts:397  replaceFoundationFieldsIfUnchanged — expected var built by expectedFoundationFields(…, desired) — identical key source
+  OK        base44/functions/refreshJurisdiction/entry.ts:273  replaceJurisdictionFieldsIfUnchanged — baseline derived inside helper from the loaded record over nextFields keys (parity by construction)
+  OK        base44/functions/setPassword/entry.ts:114  replaceAuthorizedEmailCredentialFieldsIfUnchanged — baseline derived inside helper from the loaded record over nextFields keys (parity by construction)
+  OK        base44/functions/smartsheetSyncAction/entry.ts:4585  saveSyncConfigIfUnchanged — (other) no field-pair contract
+  OK        base44/functions/verifyLogin/entry.ts:20  replaceAuthorizedEmailCredentialFieldsIfUnchanged — baseline derived inside helper from the loaded record over nextFields keys (parity by construction)
+  OK        base44/functions/verifyLogin/entry.ts:118  replaceAuthorizedEmailCredentialFieldsIfUnchanged — baseline derived inside helper from the loaded record over nextFields keys (parity by construction)
+  OK        base44/shared/inventoryPartRequest.mjs:335  replaceFoundationFieldsIfUnchanged — expected built by expectedFoundationFields(…, patch) — identical key source
+  OK        base44/shared/inventoryPartRequest.mjs:512  replaceFoundationFieldsIfUnchanged — expected built by expectedFoundationFields(…, patch) — identical key source
+  OK        base44/shared/jurisdictionExternalReferralArchive.mjs:67  replaceJurisdictionFieldsIfUnchanged — baseline derived inside helper from the loaded record over nextFields keys (parity by construction)
+  OK        base44/shared/opportunityBridgeApplyEngine.mjs:262  linkWorkOrderIfUnchanged — (other) no expectedFields/nextFields pair contract
+  WARN      base44/shared/opportunityFoundationPersistence.mjs:232  replaceFoundationFieldsIfUnchanged — arguments forwarded via spread args — parity decided at upstream call sites
+  OK        base44/shared/permittingAddressDiscoveryContinuation.mjs:53  replaceJurisdictionFieldsIfUnchanged — baseline derived inside helper from the loaded record over nextFields keys (parity by construction)
+  OK        base44/shared/permittingAddressDiscoveryContinuation.mjs:58  replaceJurisdictionFieldsIfUnchanged — baseline derived inside helper from the loaded record over nextFields keys (parity by construction)
+  OK        base44/shared/permittingDiscoveryContinuation.mjs:24  replaceJurisdictionFieldsIfUnchanged — baseline derived inside helper from the loaded record over nextFields keys (parity by construction)
+  OK        base44/shared/permittingDiscoveryContinuation.mjs:33  replaceJurisdictionFieldsIfUnchanged — baseline derived inside helper from the loaded record over nextFields keys (parity by construction)
+  OK        base44/shared/permittingDocumentArchiveBacklog.mjs:39  replaceJurisdictionFieldsIfUnchanged — baseline derived inside helper from the loaded record over nextFields keys (parity by construction)
+  OK        base44/shared/permittingHtmlEvidence.mjs:177  replaceJurisdictionFieldsIfUnchanged — baseline derived inside helper from the loaded record over nextFields keys (parity by construction)
+  OK        base44/shared/permittingOfficeAuthority.mjs:82  replaceJurisdictionFieldsIfUnchanged — baseline derived inside helper from the loaded record over nextFields keys (parity by construction)
+  OK        base44/shared/permittingSavedDocumentDiscovery.mjs:63  replaceJurisdictionFieldsIfUnchanged — baseline derived inside helper from the loaded record over nextFields keys (parity by construction)
+  OK        base44/shared/permittingSourceAuthorityReview.mjs:10  replaceJurisdictionFieldsIfUnchanged — baseline derived inside helper from the loaded record over nextFields keys (parity by construction)
+  OK        base44/shared/workflowTriggerEngine.ts:576  replaceWorkOrderFieldsIfUnchanged — expected built by expectedWorkOrderFields(…, nextFields) — identical key source
+  OK        base44/shared/workflowTriggerEngine.ts:583  replaceWorkOrderFieldsIfUnchanged — expected built by expectedWorkOrderFields(…, nextFields) — identical key source
+  OK        base44/shared/workflowTriggerEngine.ts:590  replaceWorkOrderFieldsIfUnchanged — expected built by expectedWorkOrderFields(…, nextFields) — identical key source
+  OK        base44/shared/workflowTriggerEngine.ts:602  replaceWorkOrderFieldsIfUnchanged — expected built by expectedWorkOrderFields(…, nextFields) — identical key source
+  OK        base44/shared/workflowTriggerEngine.ts:614  replaceWorkOrderFieldsIfUnchanged — expected built by expectedWorkOrderFields(…, nextFields) — identical key source
+  OK        base44/shared/workflowTriggerEngine.ts:626  replaceWorkOrderFieldsIfUnchanged — expected built by expectedWorkOrderFields(…, nextFields) — identical key source
+  OK        base44/shared/workflowTriggerEngine.ts:633  replaceWorkOrderFieldsIfUnchanged — expected built by expectedWorkOrderFields(…, nextFields) — identical key source
+  OK        base44/shared/workflowTriggerEngine.ts:641  replaceWorkOrderFieldsIfUnchanged — expected built by expectedWorkOrderFields(…, nextFields) — identical key source
+
+Summary: 110 call sites — 108 OK, 2 WARN, 0 VIOLATION
+PASS cas-key-parity

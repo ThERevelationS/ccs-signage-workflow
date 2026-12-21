@@ -1,0 +1,1 @@
+PASS vinyl-pricing-wire (155 asserts)

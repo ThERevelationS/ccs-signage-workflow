@@ -1,0 +1,7 @@
+PASS company display/input formatting is pinned to America/New_York
+PASS company-local edited punches convert to the correct EDT/EST UTC instants
+PASS DST gap and repeated-hour inputs fail closed instead of guessing
+PASS duration preview matches backend minute-floor/lunch safety semantics
+PASS review UI distinguishes reported vs edited actions and avoids device-timezone parsing
+PASS 5/5 Time Clock correction review UI scenarios
+

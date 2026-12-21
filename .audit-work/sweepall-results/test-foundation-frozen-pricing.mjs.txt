@@ -1,0 +1,11 @@
+ok FP1 a well-formed part captures a recorded frame with full provenance
+ok FP2 rounded money is detected — exact IEEE reconciliation
+ok FP3 quantity/rate/amount mutations are each detected
+ok FP4 snapshot tampering is detected across every reconciliation dimension
+ok FP5 malformed inputs fail loudly with the handoff-invalid code
+ok FP6 an unfrozen part preserves as honestly unrecorded
+ok FP7 a recorded frozen frame round-trips through preservation
+ok FP8 presentation never displays a fabricated rate for an invalid basis
+ok FP9 non-reinforcement parts present as null — the generic path owns them
+foundation-frozen-pricing passed=9 failed=0
+

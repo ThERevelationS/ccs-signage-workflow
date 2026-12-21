@@ -1,0 +1,13 @@
+✔ live trigger sets match real emitters (3.8498ms)
+✔ supported action sets match real executors (0.298ms)
+✔ dead options are excluded from new choices and preserved in saved rules (0.5385ms)
+✔ every advertised trigger resolves to a status (0.359ms)
+✔ automation rules execute server-side through the engine endpoint (0.0999ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 7.9126

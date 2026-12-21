@@ -1,0 +1,5 @@
+PASS changing an associated Order name immediately unlinks its old job in the UI; unchanged names preserve links
+PASS blur stages customer name and permanent association removal atomically; other Order edits remain intact
+PASS verified active-job selection can relink, and delayed customer blur cannot restore an old name
+PASS Order Form typing, context-menu Clear, and verified job selection keep the customer/job association consistent
+

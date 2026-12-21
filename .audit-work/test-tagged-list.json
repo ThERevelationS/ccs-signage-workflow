@@ -1,0 +1,176 @@
+{
+ "test-admin-navigation-browser.mjs": [
+  "playwright"
+ ],
+ "test-dashboard-bounded-status.mjs": [
+  "spawn"
+ ],
+ "test-dashboard-research-funnel.mjs": [
+  "spawn"
+ ],
+ "test-deep-links.mjs": [
+  "live_http"
+ ],
+ "test-estimate-number-explanation.mjs": [
+  "playwright"
+ ],
+ "test-estimate-scope-review.mjs": [
+  "playwright"
+ ],
+ "test-estimator-guided-browser.mjs": [
+  "playwright"
+ ],
+ "test-estimator-help-qa.mjs": [
+  "playwright"
+ ],
+ "test-estimator-unattended.mjs": [
+  "spawn"
+ ],
+ "test-face-scan-browser.mjs": [
+  "playwright"
+ ],
+ "test-fleet-mechanic-repair-estimate-browser.mjs": [
+  "playwright"
+ ],
+ "test-fleet-mechanic-work-recovery-browser.mjs": [
+  "playwright"
+ ],
+ "test-fleet-part-lookup-browser.mjs": [
+  "playwright"
+ ],
+ "test-fleet-repair-approval-policies-browser.mjs": [
+  "playwright"
+ ],
+ "test-fleet-repair-estimate-browser.mjs": [
+  "playwright"
+ ],
+ "test-fleet-requests-browser.mjs": [
+  "playwright"
+ ],
+ "test-fleet-tracking-trip-race-browser.mjs": [
+  "playwright"
+ ],
+ "test-fleet-work-order-browser.mjs": [
+  "playwright"
+ ],
+ "test-focus-layout-browser.mjs": [
+  "playwright"
+ ],
+ "test-focus-timer-browser.mjs": [
+  "playwright"
+ ],
+ "test-job-intake-browser.mjs": [
+  "playwright"
+ ],
+ "test-mmm-board-browser.mjs": [
+  "playwright"
+ ],
+ "test-permitting-documents-browser.mjs": [
+  "playwright"
+ ],
+ "test-permitting-draft-follow-up-browser.mjs": [
+  "playwright"
+ ],
+ "test-permitting-draft-library-browser.mjs": [
+  "playwright"
+ ],
+ "test-permitting-draft-revision-browser.mjs": [
+  "playwright"
+ ],
+ "test-permitting-electrical-identity-browser.mjs": [
+  "playwright"
+ ],
+ "test-permitting-electrical-inquiry-browser.mjs": [
+  "playwright"
+ ],
+ "test-permitting-external-referral-browser.mjs": [
+  "playwright"
+ ],
+ "test-permitting-map-browser.mjs": [
+  "playwright"
+ ],
+ "test-permitting-office-identity-preview-browser.mjs": [
+  "playwright"
+ ],
+ "test-permitting-office-response-browser.mjs": [
+  "playwright"
+ ],
+ "test-permitting-office-response-handoff-browser.mjs": [
+  "playwright"
+ ],
+ "test-permitting-picker-overview-browser.mjs": [
+  "playwright"
+ ],
+ "test-permitting-requirements-browser.mjs": [
+  "playwright"
+ ],
+ "test-permitting-scan-activity-browser.mjs": [
+  "playwright"
+ ],
+ "test-permitting-selector-scan-browser.mjs": [
+  "playwright"
+ ],
+ "test-permitting-source-navigation-browser.mjs": [
+  "playwright"
+ ],
+ "test-permitting-source-pdf-browser.mjs": [
+  "playwright"
+ ],
+ "test-permitting-source-review-browser.mjs": [
+  "playwright"
+ ],
+ "test-permitting-workflow-draft-browser.mjs": [
+  "playwright"
+ ],
+ "test-permitting-workflow-planning-review-browser.mjs": [
+  "playwright"
+ ],
+ "test-permitting-workflow-review-packet-browser.mjs": [
+  "playwright"
+ ],
+ "test-permitting-workflow-source-evidence-browser.mjs": [
+  "playwright"
+ ],
+ "test-permitting-workspace-browser.mjs": [
+  "playwright"
+ ],
+ "test-price-evidence-preview.mjs": [
+  "playwright"
+ ],
+ "test-quote-scope-draft.mjs": [
+  "playwright"
+ ],
+ "test-research-claims.mjs": [
+  "spawn"
+ ],
+ "test-sips-checklist-reload-focus-browser.mjs": [
+  "playwright"
+ ],
+ "test-sips-clear-revisit-browser.mjs": [
+  "playwright"
+ ],
+ "test-sips-template-selection-browser.mjs": [
+  "playwright"
+ ],
+ "test-sips-template-unsaved-navigation-browser.mjs": [
+  "playwright"
+ ],
+ "test-suite-conventions.mjs": [
+  "playwright"
+ ],
+ "test-timeclock-admin-browser.mjs": [
+  "playwright"
+ ],
+ "test-timeclock-pay-period-browser.mjs": [
+  "playwright"
+ ],
+ "test-timeclock-quickclock-browser.mjs": [
+  "playwright"
+ ],
+ "test-timeclock-subtabs-browser.mjs": [
+  "playwright"
+ ],
+ "test-timeclock-timeoff-browser.mjs": [
+  "playwright"
+ ]
+}

@@ -1,0 +1,16 @@
+PASS Desktop: lost first-save acknowledgement reloads server draft before retry
+PASS Desktop: admin ownership conflict refreshes and permanently hides mechanic mutations
+PASS Mobile: failed ownership refresh locks quote until explicit server check
+PASS Desktop: lost submit acknowledgement reconciles committed submitted status without replay
+PASS Desktop: concurrent draft change before submit reloads authoritative mechanic version
+PASS Desktop: ownership transfer between draft save and submit becomes read-only after verification
+PASS Mobile: status change between draft save and submit reloads approved server state
+PASS Desktop: older global refresh cannot overwrite newer ownership recovery
+PASS Mobile: late recovery for closed job cannot clobber newly opened estimate form
+PASS Desktop: post-commit Save Draft 403 locks estimate editing and never replays the save
+PASS Mobile: post-commit Submit 403 keeps submitted server state and never resubmits
+PASS Desktop: successful scope narrowing closes estimate modal and preserves uncertain recovery for later reauthorization
+PASS Desktop: estimate permission removal purges cached dollars and restoration reseeds the authoritative server draft
+Fleet mechanic repair-estimate browser acceptance: 13/13 PASS
+
+[baseline-browser-mapping] The data in this module is over two months old.  To ensure accurate Baseline data, please update: `npm i baseline-browser-mapping@latest -D`

@@ -1,0 +1,8 @@
+PASS coordinator diagnostics render ready, claimed, setup errors and safe evidence
+PASS coordinator investigation steps and shift/audit navigation remain strictly read-only
+PASS manager panel wired into Time Clock without client-side coordinator writes
+PASS verified healthy coordinator status is shown only after server confirmation
+PASS refresh/error states fail closed without displaying stale health
+PASS session switches invalidate old pending diagnostic responses
+PASS 4/4 Time Clock coordinator UI regression groups
+

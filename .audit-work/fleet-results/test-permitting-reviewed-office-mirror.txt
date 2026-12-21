@@ -1,0 +1,27 @@
+✔ an exact mirror is only a saved reference and never verified authority (0.914ms)
+✔ review exists without a saved tracker locality, and does not create one (0.0977ms)
+✔ exact profile link exists but canonical office copy does not (0.0734ms)
+✔ duplicate canonical office copies do not count as a unique mirrored relationship (0.4276ms)
+✔ roles cannot be inferred from office name, type, broad electrical or opposite electrical responsibility (0.1864ms)
+✔ matching office and role with unreviewed saved link stays pending (0.0693ms)
+✔ shared exact profile IDs remain ambiguous, even when one office copy matches (0.0686ms)
+✔ saved locality in wrong state does not become an office match (0.0514ms)
+✔ revocation supersedes prior verification and never creates a missing-copy task (0.0695ms)
+✔ superseded verify is not separately treated as a missing-copy task (0.1034ms)
+✔ independent covered areas retain distinct relation histories (7.5439ms)
+✔ uncertain reservation and future event sequences are never treated as committed (0.1585ms)
+✔ conflicting equal-sequence current events must be reviewed, not resolved automatically (0.0463ms)
+✔ unrecognized roles or conflicting profile/office proof cannot certify even a saved-copy reference (0.1058ms)
+✔ missing readable profile reports bounded uncertainty instead of guessing same-name link (0.0342ms)
+✔ Ohio-first list and ignored out-of-scope events (0.0686ms)
+✔ invalid or duplicate identities and malformed office collections stop the audit (0.3057ms)
+✔ 6,000 distinct verified review references remain uncapped and inputs unchanged (60.7953ms)
+ℹ tests 18
+ℹ suites 0
+ℹ pass 18
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 77.8921
+

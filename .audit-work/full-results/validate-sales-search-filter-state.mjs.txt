@@ -1,0 +1,2 @@
+Sales search/filter clear-state behavior: 9/9 PASS.
+

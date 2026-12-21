@@ -1,0 +1,4 @@
+PASS in-flight response cannot clear newer saved versions or still-unsaved browser edits
+PASS mocked second-browser edit, missing read-back, and timeout cannot be acknowledged as fully synced
+PASS UI postflight precedes completion and backend Order CAS still fences concurrent revisions
+

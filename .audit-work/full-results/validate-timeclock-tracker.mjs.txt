@@ -1,0 +1,33 @@
+PASS location hidden gate
+PASS location pref matching with bar fallback
+PASS only-when-clocked-in gate
+PASS unfocused-hide gate
+PASS timeclock-page-only gate
+PASS device-scope gate
+PASS snapshot read is scope-fenced
+PASS pause/visibility events force refresh
+PASS save-refresh event listener
+PASS layout-aware zoom scaling (not transform)
+PASS animation targeting per element
+PASS element toggles gated
+PASS progressive colors opt-out
+PASS show_seconds switches formatter
+PASS custom label override
+PASS goal celebrate class
+PASS roll digits display style
+PASS animation css classes exist
+PASS alert_minutes reminder effect
+PASS backend accepts new enums
+PASS backend editable keys include new prefs
+PASS backend bool normalize preserves defaults
+PASS backend scale clamp up to 200%
+PASS backend custom_label + alert_minutes normalized
+PASS settings defaults mirror backend
+PASS settings expose all new controls
+PASS live preview driven by draft prefs
+PASS scale slider max 200
+PASS no hooks after render-level early return
+PASS bar-availability props on mounts
+
+PASS 30/30 Time Tracker contract groups
+

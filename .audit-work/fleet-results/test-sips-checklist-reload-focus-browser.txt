@@ -1,0 +1,8 @@
+PASS Desktop: verified Reload latest restores focus only after loading
+PASS 320px mobile: verified Reload latest restores focus only after loading
+PASS Desktop: failed reload focuses its error; retry success focuses heading
+PASS 320px mobile: cancel discard preserves edit, confirm reload restores heading
+PASS 4 isolated Chromium checklist focus scenarios (no writes)
+Authenticated nonproduction two-browser acceptance remains outstanding.
+
+[baseline-browser-mapping] The data in this module is over two months old.  To ensure accurate Baseline data, please update: `npm i baseline-browser-mapping@latest -D`

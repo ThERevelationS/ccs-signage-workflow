@@ -1,0 +1,11 @@
+[baseline-browser-mapping] The data in this module is over two months old.  To ensure accurate Baseline data, please update: `npm i baseline-browser-mapping@latest -D`
+PASS Desktop: typing a stocked part number surfaces it before any AI call
+PASS Desktop: multi-candidate result renders a picker that repopulates the form
+PASS Desktop: per-field confidence badges and research links render in verify
+PASS Desktop: duplicate card shows location and raises a linked request
+PASS Mobile: cross-reference chip starts a fresh session with the number loaded
+PASS Desktop: two photos are both uploaded and sent to the model
+PASS Desktop: resume strip reloads an open inbox session into verify
+PASS Mobile: barcode Enter triggers a barcode-mode identification
+PASS Desktop: fitment check returns per-equipment verdicts without changing selections
+PART_LOOKUP_BROWSER_PASS=9

@@ -1,0 +1,212 @@
+{
+ "validate-opportunity-bridge-operator-review.mjs": {
+  "name": "validate-opportunity-bridge-operator-review.mjs",
+  "pass": true,
+  "sig": "PASS"
+ },
+ "validate-frontend-shared-mirrors.mjs": {
+  "name": "validate-frontend-shared-mirrors.mjs",
+  "pass": true,
+  "sig": "PASS"
+ },
+ "validate-order-add-delete-import-pull-fence.mjs": {
+  "name": "validate-order-add-delete-import-pull-fence.mjs",
+  "pass": true,
+  "sig": "PASS"
+ },
+ "validate-order-background-sync-policy.mjs": {
+  "name": "validate-order-background-sync-policy.mjs",
+  "pass": true,
+  "sig": "PASS"
+ },
+ "validate-order-customer-edit-during-pull.mjs": {
+  "name": "validate-order-customer-edit-during-pull.mjs",
+  "pass": true,
+  "sig": "PASS"
+ },
+ "validate-order-import-refresh-isolation.mjs": {
+  "name": "validate-order-import-refresh-isolation.mjs",
+  "pass": true,
+  "sig": "PASS"
+ },
+ "validate-order-independent-pull-evidence.mjs": {
+  "name": "validate-order-independent-pull-evidence.mjs",
+  "pass": true,
+  "sig": "PASS"
+ },
+ "validate-order-independent-pull-evidence-ui.mjs": {
+  "name": "validate-order-independent-pull-evidence-ui.mjs",
+  "pass": true,
+  "sig": "PASS"
+ },
+ "validate-order-mobile-date-safety.mjs": {
+  "name": "validate-order-mobile-date-safety.mjs",
+  "pass": true,
+  "sig": "PASS"
+ },
+ "validate-order-pending-filter-read-failure.mjs": {
+  "name": "validate-order-pending-filter-read-failure.mjs",
+  "pass": true,
+  "sig": "PASS"
+ },
+ "validate-order-prior-uncertain-pull-gate.mjs": {
+  "name": "validate-order-prior-uncertain-pull-gate.mjs",
+  "pass": true,
+  "sig": "PASS"
+ },
+ "validate-order-pull-prewrite-budget.mjs": {
+  "name": "validate-order-pull-prewrite-budget.mjs",
+  "pass": true,
+  "sig": "PASS"
+ },
+ "validate-order-read-load-throttle.mjs": {
+  "name": "validate-order-read-load-throttle.mjs",
+  "pass": true,
+  "sig": "PASS"
+ },
+ "validate-order-requestor-user-sync.mjs": {
+  "name": "validate-order-requestor-user-sync.mjs",
+  "pass": true,
+  "sig": "PASS"
+ },
+ "validate-order-save-recovery-ui.mjs": {
+  "name": "validate-order-save-recovery-ui.mjs",
+  "pass": true,
+  "sig": "PASS"
+ },
+ "validate-order-sync-widget-relevance.mjs": {
+  "name": "validate-order-sync-widget-relevance.mjs",
+  "pass": true,
+  "sig": "PASS"
+ },
+ "validate-order-sync-live-progress.mjs": {
+  "name": "validate-order-sync-live-progress.mjs",
+  "pass": true,
+  "sig": "PASS"
+ },
+ "validate-order-toolbar-export-scroll.mjs": {
+  "name": "validate-order-toolbar-export-scroll.mjs",
+  "pass": true,
+  "sig": "PASS"
+ },
+ "validate-sales-filter-save-lock.mjs": {
+  "name": "validate-sales-filter-save-lock.mjs",
+  "pass": true,
+  "sig": "PASS"
+ },
+ "validate-sales-filter-selection-lock.mjs": {
+  "name": "validate-sales-filter-selection-lock.mjs",
+  "pass": true,
+  "sig": "PASS"
+ },
+ "validate-sales-live-edit-view.mjs": {
+  "name": "validate-sales-live-edit-view.mjs",
+  "pass": true,
+  "sig": "PASS"
+ },
+ "validate-sales-import-export-permission.mjs": {
+  "name": "validate-sales-import-export-permission.mjs",
+  "pass": true,
+  "sig": "PASS"
+ },
+ "validate-sales-published-roster-access.mjs": {
+  "name": "validate-sales-published-roster-access.mjs",
+  "pass": true,
+  "sig": "PASS"
+ },
+ "validate-sales-same-task-save-ack.mjs": {
+  "name": "validate-sales-same-task-save-ack.mjs",
+  "pass": true,
+  "sig": "PASS"
+ },
+ "validate-sales-saved-filter-live-reconciliation.mjs": {
+  "name": "validate-sales-saved-filter-live-reconciliation.mjs",
+  "pass": true,
+  "sig": "PASS"
+ },
+ "validate-sales-saved-filter-reload.mjs": {
+  "name": "validate-sales-saved-filter-reload.mjs",
+  "pass": true,
+  "sig": "PASS"
+ },
+ "validate-sales-workorder-form-edit-sync-identity.mjs": {
+  "name": "validate-sales-workorder-form-edit-sync-identity.mjs",
+  "pass": true,
+  "sig": "PASS"
+ },
+ "validate-sept22-workorder-backup.mjs": {
+  "name": "validate-sept22-workorder-backup.mjs",
+  "pass": true,
+  "sig": "PASS"
+ },
+ "validate-sales-unknown-shell-display.mjs": {
+  "name": "validate-sales-unknown-shell-display.mjs",
+  "pass": true,
+  "sig": "PASS"
+ },
+ "validate-sips-refresh-ordering.mjs": {
+  "name": "validate-sips-refresh-ordering.mjs",
+  "pass": true,
+  "sig": "PASS"
+ },
+ "validate-sips-task-configuration-save.mjs": {
+  "name": "validate-sips-task-configuration-save.mjs",
+  "pass": true,
+  "sig": "PASS"
+ },
+ "validate-smartsheet-dataset-coordinators.mjs": {
+  "name": "validate-smartsheet-dataset-coordinators.mjs",
+  "pass": true,
+  "sig": "PASS"
+ },
+ "validate-smartsheet-creation-proposals.mjs": {
+  "name": "validate-smartsheet-creation-proposals.mjs",
+  "pass": true,
+  "sig": "PASS"
+ },
+ "validate-smartsheet-order-contact.mjs": {
+  "name": "validate-smartsheet-order-contact.mjs",
+  "pass": true,
+  "sig": "PASS"
+ },
+ "validate-smartsheet-sales-approval-version-guard.mjs": {
+  "name": "validate-smartsheet-sales-approval-version-guard.mjs",
+  "pass": true,
+  "sig": "PASS"
+ },
+ "validate-smartsheet-sales-create-recovery.mjs": {
+  "name": "validate-smartsheet-sales-create-recovery.mjs",
+  "pass": true,
+  "sig": "PASS"
+ },
+ "validate-smartsheet-sales-pull-create-risk.mjs": {
+  "name": "validate-smartsheet-sales-pull-create-risk.mjs",
+  "pass": true,
+  "sig": "PASS"
+ },
+ "validate-smartsheet-sales-stage-cas.mjs": {
+  "name": "validate-smartsheet-sales-stage-cas.mjs",
+  "pass": true,
+  "sig": "PASS"
+ },
+ "validate-smartsheet-sales-timestamp-arbitration.mjs": {
+  "name": "validate-smartsheet-sales-timestamp-arbitration.mjs",
+  "pass": true,
+  "sig": "PASS"
+ },
+ "validate-smartsheet-settings-persistence.mjs": {
+  "name": "validate-smartsheet-settings-persistence.mjs",
+  "pass": true,
+  "sig": "PASS"
+ },
+ "validate-smartsheet-sales-rate-limit-prewrite.mjs": {
+  "name": "validate-smartsheet-sales-rate-limit-prewrite.mjs",
+  "pass": true,
+  "sig": "PASS"
+ },
+ "validate-smartsheet-workflow-auth.mjs": {
+  "name": "validate-smartsheet-workflow-auth.mjs",
+  "pass": true,
+  "sig": "PASS"
+ }
+}

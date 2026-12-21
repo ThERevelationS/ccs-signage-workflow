@@ -1,0 +1,2 @@
+PASS accounting-suite (474 assertions)
+

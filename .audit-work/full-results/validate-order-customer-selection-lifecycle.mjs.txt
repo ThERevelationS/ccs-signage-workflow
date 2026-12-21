@@ -1,0 +1,4 @@
+PASS verified job selection releases its draft latch only after both association fields are queued; refresh resumes after save
+PASS newer typing and inactive job results retain the draft without overwriting a name or saving a stale Work Order ID
+PASS source guards async association, queues both fields before releasing only its own draft, and leaves blur-based edit protection intact
+

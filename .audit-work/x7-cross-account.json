@@ -1,0 +1,75 @@
+{
+ "steps": [
+  {
+   "name": "create-user",
+   "status": 200,
+   "result": "created",
+   "role": "user"
+  },
+  {
+   "name": "set-username",
+   "status": 400,
+   "ok": true,
+   "error": "User identity is required.",
+   "resp": "{\"error\":\"User identity is required.\"}"
+  },
+  {
+   "name": "set-password",
+   "status": 200,
+   "success": true
+  },
+  {
+   "name": "login",
+   "status": 200,
+   "success": true,
+   "gotToken": true,
+   "role": "user",
+   "keys": [
+    "success",
+    "token",
+    "user"
+   ]
+  },
+  {
+   "name": "neg-nonowner-withdraw",
+   "status": 404,
+   "error": "Record not found."
+  },
+  {
+   "name": "neg-nonadmin-listpending",
+   "status": 403,
+   "error": "Admin access required."
+  },
+  {
+   "name": "neg-nonadmin-reject",
+   "status": 403,
+   "error": "Admin access required."
+  },
+  {
+   "name": "neg-nonadmin-approve",
+   "status": 403,
+   "error": "Admin access required."
+  },
+  {
+   "name": "neg-nonadmin-review",
+   "status": 403,
+   "error": "Admin access required."
+  },
+  {
+   "name": "requester-scope",
+   "count": 0,
+   "leaks": 0
+  },
+  {
+   "name": "own-submit",
+   "status": 200,
+   "ok": true,
+   "reqId": "e2e9da"
+  },
+  {
+   "name": "own-withdraw",
+   "status": 200,
+   "reqStatus": "withdrawn"
+  }
+ ]
+}

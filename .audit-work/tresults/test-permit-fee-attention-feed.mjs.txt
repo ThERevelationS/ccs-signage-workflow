@@ -1,0 +1,8 @@
+  ok - voided invoice contributes nothing
+  ok - row count excludes fully-billed, waived, and TBD lines
+  ok - unbilled line reports full fee
+  ok - partially billed line reports remainder
+  ok - reduced fee reports negative (credit owed)
+  ok - dollar/cent round-trip is exact to the penny
+PASS test-permit-fee-attention-feed (6 checks)
+

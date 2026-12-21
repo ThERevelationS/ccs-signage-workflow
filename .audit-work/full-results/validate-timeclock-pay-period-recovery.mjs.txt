@@ -1,0 +1,131 @@
+PASS two initial idle snapshots cannot both claim the pay-period CAS gate
+PASS simultaneous overlapping creates serialize on the shared backend gate
+PASS missing or duplicate pay-period coordinator fails closed without writing records
+PASS unclean idle coordinator blocks creation without overwriting unresolved metadata
+PASS a mismatched confirmed audit cannot turn an exact retry into success
+PASS corrupt confirmed audit leaves a held coordinator locked for investigation
+PASS interrupted pay-period audit finalization retains the gate until exact-request recovery
+PASS a completed create with lost lock-release acknowledgement can be safely reclaimed
+PASS ordinary pay-period create is audited and exact retry reuses one period
+PASS adjacent pay periods remain allowed; inclusive overlap is blocked
+PASS malformed historical period fails closed without creating or rewriting records
+PASS pending create audit is blocked on invalid existing dates and cannot be reused
+PASS ordinary finalization, audit, and exact-request reuse
+PASS finalized payroll snapshot binds exact locked entry and approval evidence
+PASS partial entry writes recover using exactly the original lock marker
+PASS conflicting finalization and reopen cannot overtake a staged request
+PASS an unresolved correction rolls back earlier staged locks before blocking
+PASS committed period with interrupted audit confirms on exact retry
+PASS reopen interruption recovers and later finalization locks survive old retries
+PASS reopen retires the prior payroll snapshot and re-finalize replaces it authoritatively
+PASS snapshot chain detects altered historical payroll provenance before reopen
+PASS a broken committed lock snapshot refuses exact-request audit confirmation
+PASS a losing period claim blocks its own orphan audit before any entry locks
+PASS pending reopen audit prevents a new finalization from overtaking unlock recovery
+PASS a losing concurrent reopen leaves no pending audit and does not unlock
+PASS finalization gate wins and a concurrent Clock In cannot create a shift
+PASS finalization gate wins and a concurrent direct admin correction cannot mutate the shift
+PASS direct admin correction gate wins and finalization retries into an unapproved-shift block
+PASS finalized pay-period lock blocks direct admin correction before audit or mutation gate creation
+PASS pay-period reopen holds mutation gates until payroll snapshot invalidation exists
+PASS cross-pay-period direct correction requires both finalized periods reopened and preserves removed/added generation provenance
+PASS cross-pay-period employee correction approval requires destination reopen and preserves payroll provenance
+PASS approve_modified cross-period correction uses manager-edited destination and freezes employee-versus-manager provenance
+PASS destination finalization gate wins over a simultaneous employee correction review
+PASS Clock In gate wins and finalization retries into an active-shift block
+PASS post-gate resnapshot catches a newly completed unapproved shift
+PASS completed Clock In releases stranded gate only with its confirmed audit
+PASS missing Clock In audit retains gate and blocks unrelated finalization until recovered
+PASS pending or mismatched Clock In audit cannot release completed gate
+PASS archived historical active rows remain untouched and do not block finalization
+PASS archived historical active entry does not block a new Clock In
+PASS genuine unarchived orphaned active shift blocks period finalization
+PASS malformed or absent live active clock-in blocks finalization with audit evidence
+PASS post-gate snapshot catches newly arriving active shift with invalid clock-in
+PASS an overnight active shift still blocks finalizing its original company-local day
+PASS Clock In on a finalized company-local date is denied before creating any shift
+PASS audited reopen permits a retried Clock In and then active-shift readiness blocks re-finalization
+PASS Eastern Time midnight boundary honors the company date, not UTC
+PASS Clock In checks every finalized period, including a consecutive closed period
+PASS malformed finalized boundaries fail closed before employee state or shift changes
+PASS interrupted Clock In preserves its original trusted punch after closed-period rejection and reopen
+PASS scheduled stale-shift monitor rejects ordinary authenticated calls without its workflow capability
+PASS scheduled stale-shift monitor creates one audited open case without changing the punch and is idempotent
+PASS scheduled stale-shift monitor preserves ordinary overnight and freshly acknowledged long shifts
+PASS scheduled stale-shift monitor serializes against employee missed-punch recovery without duplicate cases
+PASS scheduled stale-shift monitor recovers a persisted case with stranded exact monitor gate and missing audit
+PASS long cross-date shift prompts without mutating the active punch
+PASS ordinary overnight shift under 18 hours is preserved without a missed-punch prompt
+PASS Worked Through preserves the original continuous shift with an exact audit
+PASS active Current Work blocks self-service missed Clock Out but still reports the stale shift
+PASS missed Clock Out detaches old shift without fabricating time and permits a fresh Clock In
+PASS missed Clock Out rejects impossible times before creating recovery records
+PASS manager approval completes the unresolved shift while rejection leaves it unresolved
+PASS v26 missed Clock Out payroll provenance binds Punch Exception and employee punch-response evidence
+PASS missed Clock Out review fails closed before mutation when correction and Punch Exception linkage disagree
+PASS exact approval retry repairs Punch Exception finalization interrupted after the TimeEntry and review were saved
+PASS exact rejection retry repairs Punch Exception finalization interrupted after the review was saved
+PASS terminal correction review fails closed if final TimeEntry convergence is lost before success
+PASS stale applied review recovery preserves exact retry audit binding
+PASS late-day clock action intent prompts for a possible missed Clock In without inventing a shift
+PASS late-day missed Clock In recovery reconstructs one auditable Needs Review shift and exact retry is idempotent
+PASS late-day missed Clock In recovery rejects early-day use, old dates, future times, and existing active work
+PASS reconstructed missed Clock In remains Needs Review through Clock Out until manager approval resolves its exception
+PASS reconstructed missed Clock In status fails closed when its Punch Exception linkage is inconsistent
+PASS v27 late-day missed Clock In payroll provenance binds employee attestation and manager approval
+PASS v27 late-day missed Clock In payroll provenance binds employee attestation and manager approval after audited manager correction
+PASS v27 late-day missed Clock In payroll provenance binds employee attestation and manager approval after two audited manager corrections
+PASS v27 missed Clock In correction lineage survives approve and reopen between manager corrections
+PASS v27 missed Clock In lineage preserves retired B and current C across payroll reopen and refinalize
+PASS v27 missed Clock In lineage survives three payroll generations B C D
+PASS v27 mixed employee correction review then direct admin correction preserves both mechanisms
+PASS v27 reverse mixed direct admin correction then employee correction review preserves both mechanisms
+PASS v27 two employee correction reviews across payroll generations preserve both review branches
+PASS v27 employee correction approve then approve_modified preserve distinct requested and payroll lineage
+PASS v27 rejected employee correction stays audit-only before later approved payroll correction
+PASS v28 rejected post-reopen employee correction cannot disturb prior finalized payroll lineage
+PASS v28 rejected employee request cannot contaminate later direct correction in same reopened generation
+PASS v28 later rejected employee request cannot displace prior direct correction in same reopened generation
+PASS v28 later employee approve_modified supersedes prior direct correction in same reopened generation
+PASS v28 mixed employee and manager corrections across three generations preserve retired approval evidence
+PASS v28 mixed multi-generation corrections with indistinguishable timestamps remain fail-closed
+PASS v28 later employee approve exact supersedes prior direct correction in same reopened generation
+PASS v28 two direct corrections before later employee approve_modified preserve unique semantic suffix
+PASS v28 two complete semantic suffixes fail closed after correction returns to baseline
+PASS v28 direct-terminal payroll delta cannot bypass dual semantic suffix rejection
+PASS v28 uniquely reconstructable multi-direct manager correction finalizes with auditable semantic suffix
+PASS v28 three generations preserve and verify retired direct-manager semantic suffix evidence
+PASS v28 manager-only return-to-baseline correction cannot bypass missed-punch provenance finalization gate
+PASS v28 manager-only ambiguous semantic suffix blocks payroll finalization for a normal server shift
+PASS v28 direct correction ordering uses server time, never opaque IDs, and equal-time reversal fails closed
+PASS v28 duplicate or conflicting confirmed correction audits with same request and timestamp fail closed
+PASS v28 manager correction request IDs cannot be reused across shifts or employees
+PASS v29 company coordinator permits only one simultaneous cross-employee correction request owner
+PASS v28 first-generation payroll history rejects later cross-employee reuse of a frozen manager request
+PASS v29 manager correction coordinator fails closed when missing, duplicated, or uncertain
+PASS v29 abandoned settled correction coordinator recovers from authoritative evidence
+PASS v29 independent employees can retry distinct manager corrections after company CAS contention
+PASS v29 abandoned company coordinator does not trust missing or mismatched settled audits
+PASS v29 rejected entry CAS preserves correction audit binding and releases coordinator
+PASS v29 reviewed employee correction refuses a manager audit request ID already owned by another shift
+PASS v29 concurrent cross-employee review IDs have exactly one authoritative winner
+PASS v29 manager review company coordinator blocks missing, duplicated, and held setup
+PASS v29 completed manager review recovers a lost company coordinator release
+PASS v30 manager correction coordinator diagnostics remain read-only and session-admin-only
+PASS late-day missed Clock In recovery cannot reconstruct time inside a finalized pay period
+PASS needs_resolution remains a pay-period finalization blocker
+PASS v4 payroll snapshot preserves approving manager and approval server time
+PASS pay-period finalization requires audit evidence for request-marked approvals
+PASS simultaneous shift approvals serialize to one winner and exact retry reuses one audit
+PASS fresh duplicate approve and reopen requests are rejected after review state changes
+PASS direct admin correction and shift approval serialize on the same employee mutation gate
+PASS exact direct admin correction retry releases a stranded shared mutation gate after saved correction
+PASS direct admin correction remains Needs Review and final approval is bound to its confirmed correction audit
+PASS direct admin correction with mismatched audit evidence fails closed before final shift approval
+PASS final corrected-shift approval is bound to terminal correction evidence
+PASS employee-reported missed Clock In works before the late-day cutoff, flags manager review, and retries idempotently
+PASS employee-reported missed Clock In rejects future times, wrong-day claims, and active shifts
+PASS missed Work Pause report records one completed employee-attested pause and retries idempotently
+PASS missed Work Pause report rejects invalid windows, wrong actors, and inactive shifts
+PASS 129/129 Time Clock synthetic recovery scenarios
+

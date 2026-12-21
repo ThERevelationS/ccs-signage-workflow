@@ -1,0 +1,4 @@
+PASS classifications include active/deleted duplicates, queued, aligned, missing remote, no owner, and missing IDs without exposing cell values
+PASS audit batches reject empty, oversized, duplicate, and malformed row ID lists
+PASS endpoint and Order review UI expose only bounded admin read-only reconciliation
+

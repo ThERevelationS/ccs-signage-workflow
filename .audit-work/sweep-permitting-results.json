@@ -1,0 +1,29 @@
+[
+  {
+    "suite": "test-permitting-draft-follow-up-browser.mjs",
+    "ms": 32877,
+    "ok": false,
+    "err": "locator.waitFor: Timeout 30000ms exceeded.",
+    "at": "at D:\\DevinProjects\\ccs-deploy-tip\\scripts\\test-permitting-draft-follow-up-browser.mjs:22:131 {"
+  },
+  {
+    "suite": "test-permitting-picker-overview-browser.mjs",
+    "ms": 32714,
+    "ok": false,
+    "err": "locator.waitFor: Timeout 30000ms exceeded.",
+    "at": "at check (D:\\DevinProjects\\ccs-deploy-tip\\scripts\\test-permitting-picker-overview-browser.mjs:22:595)"
+  },
+  {
+    "suite": "test-permitting-external-referral-browser.mjs",
+    "ms": 9503,
+    "ok": true,
+    "tail": "PASS pagination retains later resources 320 | 8 Chromium checks passed"
+  },
+  {
+    "suite": "test-permitting-office-identity-preview-browser.mjs",
+    "ms": 69850,
+    "ok": false,
+    "err": "FAIL layout and tap target 320: locator.waitFor: Timeout 5000ms exceeded.",
+    "at": ""
+  }
+]

@@ -1,0 +1,3 @@
+PASS only populated_unlinked_order rows are eligible for auto-create
+PASS Order pull auto-create is toggle-gated, classify-gated, capped, rechecked and verified
+

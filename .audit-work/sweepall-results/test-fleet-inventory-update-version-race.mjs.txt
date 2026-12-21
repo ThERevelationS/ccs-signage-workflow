@@ -1,0 +1,13 @@
+✔ inventory update requires the version from the opened Fleet record (0.569ms)
+✔ delayed Fleet inventory edit conflicts after another save wins (0.3804ms)
+✔ matching Fleet inventory version saves normally (0.1027ms)
+✔ missing client version fails before any Fleet write (0.0935ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 3.7491
+

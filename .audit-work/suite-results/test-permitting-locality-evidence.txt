@@ -1,0 +1,1 @@
+Locality evidence acceptance passed: manual-only retrieval, scoped authenticated request, locality reset, collapse cancellation, admin-loss quote removal, forms/contact scope, unsafe URL rejection and verified-archive-only links. No live API calls.

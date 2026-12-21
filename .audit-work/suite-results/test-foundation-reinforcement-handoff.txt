@@ -1,0 +1,17 @@
+ok chain consistency proof: real committed item passes the strictest validator
+ok part set: per-mat steel + rebar labor + support material + support labor
+ok exact part economics: feet, hours, purchased units, costs
+ok per-mat steel feet reconcile exactly to geometry feet across buckets
+ok basis snapshot carries the reinforcement frame consumers read
+ok quantity override produces the aggregate steel part, never an invented per-mat split
+ok builder_data is the committed item without the live proposal key
+ok rejects non-v2 items
+ok rejects a tampered steel amount (snapshot mismatch)
+ok rejects a tampered support amount
+ok rejects support data without a resolved snapshot
+ok rejects a support selection whose pack math is inconsistent
+ok rejects rebar-labor hours that do not multiply out
+ok rejects catalog inventory drift between snapshot and authored material
+ok itemIndex flows into part keys
+ok legacy committed item without supports snapshot emits steel+labor only, no invented support parts
+foundation-reinforcement-handoff passed=16 failed=0

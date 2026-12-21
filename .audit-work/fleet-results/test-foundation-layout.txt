@@ -1,0 +1,28 @@
+ok point: rect(100,50,480x320) point(340,210) -> 240,160
+ok point: zoom2 rect(960x640) point(580,370) -> 240,160
+ok point: zoom.5 rect(240x160) point(220,130) -> 240,160
+ok point: negative scroll rects + invalid rects -> null, never NaN
+ok footprint: 48x36 and pillar 24x24 scale equally; invalid -> null
+ok position: null/undefined -> 0; invalid -> invalid flag, no fabricate
+ok drag zoom1: grab world(144,98) -> target(240,160) => corner 216,142
+ok drag zoom2: grab world(144,98) -> target(240,160) => corner 216,142
+ok drag zoom0.5: grab world(144,98) -> target(240,160) => corner 216,142
+ok cancel + wrong pointer + repeated up -> no/exactly-once commit
+ok reorder resolves new index by canonical id; delete cancels
+ok authoritative mid-drag change cancels commit
+ok keyboard: arrows 1in, Shift 12in, one commit each; readonly/invalid safe
+ok no drag without move -> no callback; props immutability
+ok id-less legacy index drag works; count change cancels
+ok canonical id 'idx-custom' and numeric legacy id 42 resolve
+ok wrong-pointer cancel/lostcapture ignored; second down ignored; primary continues
+ok callback removed mid-gesture: no throw, no write
+ok release point used for final corner; stationary no commit
+ok authoritative invalid-coords + type change cancel (fingerprint)
+ok stale handler after unmount cannot commit
+ok capture throw handled safely (no crash, no commit)
+ok style: 48x36 -> 10%/11.25%; pillar 24 -> 5%/7.5%
+ok fingerprint valid-bit: valid(0,0) -> invalid(bad,0) cancels
+ok sub-inch wiggle rounding to same corner: zero callbacks
+ok stale keyboard handler after unmount: zero callbacks
+PASS layout passed=26 failed=0
+

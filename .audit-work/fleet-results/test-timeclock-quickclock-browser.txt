@@ -1,0 +1,14 @@
+PASS Delayed Sign Shop Work Pause status cannot cross employee sessions
+PASS Foreign Work Pause events cannot replace signed employee status
+PASS Clock Out persists one shift, clears recovery storage, and remains closed after refresh
+PASS Interrupted Clock Out reload restores exact body and replays original request ID
+PASS Committed Clock Out with lost acknowledgement clears recovery on refresh without resubmission
+PASS Same-tab employee switch isolates pending notes and preserves the original employee retry
+PASS Independent employee browser contexts never share pending tab storage
+PASS Denied pending recovery storage blocks Clock Out before any backend punch
+PASS Paid break and unpaid lunch start/end reconcile exact server minutes and block conflicting actions
+PASS Work Pause closes active Current Work and Resume restores working status
+PASS Current Work can start, change activity, and stop without leaving an active segment
+PASS 11/11 isolated Time Clock Chromium scenarios
+
+[baseline-browser-mapping] The data in this module is over two months old.  To ensure accurate Baseline data, please update: `npm i baseline-browser-mapping@latest -D`

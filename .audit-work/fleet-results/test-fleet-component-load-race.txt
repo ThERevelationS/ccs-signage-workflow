@@ -1,0 +1,17 @@
+✔ FleetLifecyclePanel: stale earlier asset load cannot overwrite the newer asset's profile (0.9247ms)
+✔ FleetLifecyclePanel: earlier asset load cannot clear loading while the newer load is pending (0.15ms)
+✔ FleetLifecyclePanel: a superseded asset load failure cannot surface over the newer load (0.1442ms)
+✔ FleetEquipmentDocuments: stale earlier asset load cannot overwrite the newer asset's documents (0.2283ms)
+✔ FleetEquipmentDocuments: earlier load cannot clear loading while a newer refresh is pending (0.5022ms)
+✔ FleetRepairApprovalPolicies: stale earlier load cannot overwrite the refreshed policy list (0.2349ms)
+✔ FleetRepairApprovalPolicies: earlier load cannot clear loading while a newer refresh is pending (0.1053ms)
+✔ FleetRepairApprovalPolicies: a post-mutation refresh wins over an in-flight load (0.1241ms)
+ℹ tests 8
+ℹ suites 0
+ℹ pass 8
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 7.001
+

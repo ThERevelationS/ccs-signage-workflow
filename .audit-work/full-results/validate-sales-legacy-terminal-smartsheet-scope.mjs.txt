@@ -1,0 +1,2 @@
+Sales legacy terminal Smartsheet scope: 53/53 PASS.
+

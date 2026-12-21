@@ -1,0 +1,5 @@
+PASS old and overlapping Order reads cannot replace import data or clear pending markers; import-owned verified reload can commit
+PASS invalidated pre-import request failures cannot overwrite the latest read/error state
+PASS import-owned reload still protects active local edits and leaves durable pending queue untouched
+PASS import reload exception is narrow and cannot bypass edit-generation or read-order fencing
+

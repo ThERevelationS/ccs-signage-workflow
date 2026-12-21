@@ -1,0 +1,20 @@
+ok SH1 a recorded edit undoes once and redoes once, in order
+ok SH2 undo on empty history is honest empty, never a fabricated patch
+ok SH3 a refused consumer commit leaves the stacks untouched
+ok SH4 undo with a mismatched live anchor refuses as anchor-mismatch
+ok SH5 an external write detaches the chain — stale entries never resurrect
+ok SH6 edits recorded after a detach chain freshly from the new base
+ok SH7 unanchored edits are refused once the store is anchored
+ok SH8 a provably-empty edit is never history
+ok SH9 same-key edits inside the window merge into one command
+ok SH10 different keys or a lapsed window never merge
+ok SH11 a burst returning to its start self-cancels — no no-op command
+ok SH12 a multi-commit stroke records as one command with all sub-edits
+ok SH13 a stroke that lands nothing cancels empty — never a command
+ok SH14 traversal during an open stroke is honestly busy
+ok SH15 a new stroke never orphans a prior one — it commits first
+ok SH16 the store bounds memory at capacity
+ok SH17 redo is dropped when a new edit lands — no alternate timelines
+ok SH18 subscribers hear state transitions and listener faults never break the store
+ok SH19 sceneLayoutAnchor changes on geometry writes and ignores component-id minting
+foundation-scene-history passed=19 failed=0

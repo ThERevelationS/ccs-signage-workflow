@@ -1,0 +1,32 @@
+✔ every Admin conditional-save panel routes writes through the conflict-safe helper (95.5559ms)
+✖ auto-reload panels refresh the stored record baseline inside the save catch (47.5402ms)
+✔ reload-button panels expose an actionable reload inside the settings error UI (0.9077ms)
+✔ the shared helper never silently overwrites a concurrently changed setting (0.29ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 3
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 147.0965
+
+✖ failing tests:
+
+test at scripts\test-admin-settings-conflict-reload.mjs:34:1
+✖ auto-reload panels refresh the stored record baseline inside the save catch (47.5402ms)
+  AssertionError [ERR_ASSERTION]: src/components/admin/TaskAssignmentRules.jsx save catch must await load() so the next save sees fresh server state
+      at TestContext.<anonymous> (file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-admin-settings-conflict-reload.mjs:42:12)
+      at Test.runInAsyncScope (node:internal/test_runner/test:896:14)
+      at Test.run (node:internal/test_runner/test:1446:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:1018:18)
+      at Test.postRun (node:internal/test_runner/test:1588:19)
+      at Test.run (node:internal/test_runner/test:1511:12)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:363:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 'catch (e) {\n      setEscalationMsg(e?.message || "Save blocked - reload before saving.");\n    } finally { setEscalationSaving(false); }\n  };\n\n  const persist = async (updatedRules) => {\n    setSaving(true);\n    setSettingsError("");\n    try {\n      const saved = await saveGlobalSettingValueIfUnchanged({\n...',
+    expected: /await load\(\)/,
+    operator: 'match',
+    diff: 'simple'
+  }

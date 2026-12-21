@@ -1,0 +1,19 @@
+✔ manifest groups estimated cost and item quantities per module (0.5469ms)
+✔ missing module_key rows land in the unknown bucket (0.0641ms)
+✔ committed cost splits proportionally when modules share an item (0.1203ms)
+✔ items the estimate never planned are unplanned, not vanished (0.0571ms)
+✔ lines with zero cost contribute nothing (0.0956ms)
+✔ aggregate rolls jobs into per-module rows with variance and accuracy (0.676ms)
+✔ jobs without a manifest are excluded entirely (0.0599ms)
+✔ accuracy is symmetric — overbuying and underbuying degrade equally (0.1051ms)
+✔ backend action wires the real model and skips cancelled POs (0.3142ms)
+✔ backend output is documented as reporting-only per D3 (0.2612ms)
+ℹ tests 10
+ℹ suites 0
+ℹ pass 10
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 5.0599
+

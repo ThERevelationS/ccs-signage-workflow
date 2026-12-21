@@ -1,0 +1,7 @@
+  ok - permit lines tagged, ordinary lines untagged
+  ok - empty permit_fee_section_ids does not tag
+  ok - missing line items render empty
+  ok - X1 product names lead the estimate section label
+  ok - X3 permit fee notice flag present
+PASS portal-invoice-permit-lines (5 checks)
+

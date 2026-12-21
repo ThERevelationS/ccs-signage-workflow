@@ -1,0 +1,4 @@
+PASS both Order entry points use one shared admin-managed item-type list instead of browser-only storage
+PASS Order item-type save uses permanent Smartsheet IDs, verified PICKLIST update and CAS shared setting
+PASS arbitrary nonblank Order item types remain valid through Smartsheet mapping and review
+

@@ -1,0 +1,16 @@
+ok version-1 items produce no rows at all
+ok rebar-off v2 items produce an empty list, never steel rows
+ok committed item yields steel material + labor + support material + support labor rows
+ok support material row carries pack-rounded purchase quantity and exact cost
+ok support install labor row carries exact hours and cost
+ok steel rows carry the exact committed split, never an invented derivation
+ok every row carries the engineering/purchasing review disclosure
+ok support row discloses stand height and mat assignment
+ok saved item predating support modeling surfaces the gap instead of implying zero
+ok unresolved support economics never invent a catalog breakdown
+ok zero required supports produce no support rows
+ok missing steel split retains the combined amount without an invented breakdown
+ok split mismatch against the combined total is surfaced, not laundered
+ok rows never carry NaN or undefined costs for the committed happy path
+foundation-reinforcement-bom passed=14 failed=0
+

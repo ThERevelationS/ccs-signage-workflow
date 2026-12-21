@@ -1,0 +1,12 @@
+ok SD1 overlapping footprints clash at error severity with both nodes cited
+ok SD2 clearly-separated and exactly-touching footprints never clash
+ok SD3 rotation is accounted in overlap math
+ok SD4 out-of-bounds fires with the half-inch tolerance
+ok SD5 dimensionless items surface as unplaced — never silently zero-area
+ok SD6 photo dimension claims contradicting authored dims advise — within tolerance stays silent
+ok SD7 photo type/material/quantity contradictions each surface on their own channel
+ok SD8 findings carry the fix-hint contract — never a fabricated fix
+ok SD9 a pole mounted to a nonexistent foundation is an error — remount or detach
+ok SD10 empty and malformed scenes never crash the scan
+ok SD11 a clean truthful scene produces zero findings
+foundation-scene-diagnostics passed=11 failed=0

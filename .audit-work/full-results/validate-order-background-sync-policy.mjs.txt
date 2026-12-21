@@ -1,0 +1,4 @@
+PASS retired Order background lock is gone; scheduled Order push honors push_enabled via pending markers only
+PASS Admin settings exposes Order push/create toggles and counts them as automatic-sync directions
+PASS scheduled Order workflow metadata describes pull/push, not pull-only
+

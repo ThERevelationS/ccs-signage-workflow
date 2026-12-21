@@ -1,0 +1,1 @@
+PDF delegation UI acceptance passed: explicit mode payloads, scoped roles/target, separate identities, preview invalidation, frozen recovery/replay, context reset, legacy PDF and HTML routing. Mock API only.

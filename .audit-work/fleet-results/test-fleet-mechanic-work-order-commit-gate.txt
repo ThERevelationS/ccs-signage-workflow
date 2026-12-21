@@ -1,0 +1,25 @@
+✔ ordinary CCS work-order edits do not require mechanic receipts (1.0215ms)
+✔ valid Fleet mechanic Start and Save plans pass the service-edge gate (0.5433ms)
+✔ revoked, expired, disallowed, and out-of-scope grants stop a dispatched mechanic update (0.8139ms)
+✔ cancelled, failed, applied, duplicate and missing receipts block work writes (0.2358ms)
+✔ immutable identities, equipment status and stale version are verified (0.3509ms)
+✔ service boundary rejects altered work, forged marker fields, and incomplete photo evidence (0.3079ms)
+✔ reused-photo source reservation remains bound to exact operation and URL prefix (0.3821ms)
+✔ photo source receipt must belong to the same grant, work order, and saved version (0.2805ms)
+✔ photo source receipt identity changed during grant check blocks final receiving dispatch (0.3372ms)
+✔ admin cancellation during receiving-service grant read stops the pending work write (0.2753ms)
+✔ revocation during receipt reread is rejected by the final grant read (0.2744ms)
+✔ changed receipt plan after initial verification cannot be committed (0.2055ms)
+✔ photo-retry reservation identity cannot disappear after the initial service check (0.2293ms)
+✔ reused-photo owner changed during grant authorization blocks receipt reconciliation (0.1544ms)
+✔ a grant revoked after the final read cannot be made atomic with WorkOrder CAS (14.7424ms)
+✔ record version CAS is still required after service-edge authorization (4.9299ms)
+ℹ tests 16
+ℹ suites 0
+ℹ pass 16
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 28.822
+

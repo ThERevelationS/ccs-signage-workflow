@@ -1,0 +1,2 @@
+PASS foundation-pricing-wire (253 asserts: split-total projection + walls breakdown, detection truth table, verbatim passthrough incl. float identity + flat override, fixed/markup/market/break/tier/machine/min/setup/modifier pricing, generic-vs-specific wall carriers, context-block engagement, template/dangling/inactive paths, zero-qty, skipped-no-cost, engine-vs-legacy precedence, sourceProjectEconomics end-to-end)
+

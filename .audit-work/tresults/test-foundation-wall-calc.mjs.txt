@@ -1,0 +1,33 @@
+ok A1 plain brick rectangle — exact unit count from corner-reduced geometry
+ok A2 mortar bags cover both faces at 30sqft/bag, rounded up
+ok A3 labor prices single-face area at the settings rate
+ok A4 open polyline deducts corners only at interior vertices
+ok A5 a single straight run has NO corner deduction
+ok B1 openings deduct their proportional unit count, ceiled
+ok B2 a malformed opening row holds the WHOLE deduction — never partial
+ok B3 openings never drive the count negative
+ok C1 half-bond stagger adds one partial unit per staggered course per segment
+ok C2 bond of 0, 1, or malformed adds nothing
+ok C3 waste scales the unit count and the mortar/labor surface basis
+ok D1 poured concrete prices placed volume in CY — no courses, mortar, or hours
+ok D2 openings deduct the void volume on the concrete basis
+ok D3 waste scales CY fractionally — never ceiled to whole yards
+ok F1 labor never prices below the minimum charge
+ok F2 settings rates override the defaults
+ok G1 custom outer quantity/cost overrides win over geometry and catalog
+ok G2 custom mortar and labor overrides win
+ok N1 null/degenerate inputs return null — never a priced wall from nothing
+ok E1 internal fill counts units on the double-reduced length
+ok E2 internal mortar and labor price the internal face area
+ok E3 internal concrete fill prices placed CY — no mortar or hours
+ok E4 internal fill is entirely opt-in — absent without the flag or material
+ok E5 custom internal overrides win over geometry
+ok X1 openings deduct the internal fill unit count — the hole passes through the assembly
+ok X2 openings deduct the internal face area — mortar and labor follow
+ok X3 openings deduct internal concrete fill volume
+ok X4 waste scales the internal fill unit count
+ok X5 waste scales the internal mortar/labor surface basis
+ok X6 waste scales internal concrete volume fractionally
+ok X7 malformed openings hold the internal deduction too — no partial subtraction
+foundation-wall-calc passed=31 failed=0
+

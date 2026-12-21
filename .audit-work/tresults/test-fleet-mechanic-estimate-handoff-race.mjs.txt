@@ -1,0 +1,40 @@
+✔ manual Refresh removes inaccessible work order and displays generic access-change notice (1.6132ms)
+✔ Check Current Server State on revoked work order must not recreate inaccessible recovery (0.3808ms)
+✔ in-flight recovery for A cannot apply stale scope after mechanic opens B (0.1961ms)
+✔ failed in-flight recovery for A cannot replace B's pending recovery marker (0.1373ms)
+✔ close and reopen same work order fences stale earlier recovery response (0.1198ms)
+✔ late recovery for inaccessible A cannot clear B's active recovery lock (0.0736ms)
+✔ reordered refresh cannot restore revoked work order from a stale response (0.1378ms)
+✔ manual Refresh detects newer CCS estimate and preserves unsaved draft behind recovery guard (0.1435ms)
+✔ manual Refresh detects status changes even with a contradictory unchanged version (0.1231ms)
+✔ manual Refresh detects changed financial inputs even when provider version is unchanged (0.1479ms)
+✔ out-of-order manual Refresh results cannot roll back a newer CCS decision (0.1344ms)
+✔ a second unchanged manual Refresh must not remove an outstanding review lock (0.1007ms)
+✔ manual Refresh with same server estimate preserves editable draft without false conflict (0.0599ms)
+✔ Check Current Server State after manual conflict accepts newest version, clears old banner (0.2797ms)
+✔ Check Current Server State cannot leave a previous automatic-approval banner (0.0919ms)
+✔ switching from A to B during delayed Save Draft must not submit A or project A into B (0.6224ms)
+✔ a newer portal refresh during delayed Save Draft must fence Submit's second write (0.1119ms)
+✔ switching work orders during delayed Submit must not project stale A status into B (0.1328ms)
+✔ a newer portal refresh while Submit is in flight cannot overwrite refreshed form state (0.1093ms)
+✔ Save confirmed concurrent CCS edit halts Submit and provides a precise read-only recovery reason (0.1232ms)
+✔ newer CCS changes-requested decision on final reload clears earlier auto-approval banner (0.2271ms)
+✔ newer CCS approval on final reload clears stale waiting-for-approval banner (0.1335ms)
+✔ a newer CCS revision to Save Draft clears the draft-saved confirmation (0.142ms)
+✔ unchanged server revision preserves legitimate automatic approval confirmation (0.1437ms)
+✔ automatic approval is never displayed while the final reload is pending (0.1993ms)
+✔ same-version decision conflict also suppresses the success banner (0.0786ms)
+✔ explicit read-only recovery retains its existing latest-status explanation (0.0847ms)
+✔ unavailable final reload hides unverified automatic approval banner and retains recovery lock (0.1188ms)
+✔ missing or transferred estimate on final reload cannot leave a successful approval banner (0.1915ms)
+✔ unchanged Save and Submit remains a valid two-write flow (0.0933ms)
+✔ ordinary Save Draft still completes without an extra Submit (0.0621ms)
+ℹ tests 31
+ℹ suites 0
+ℹ pass 31
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 12
+

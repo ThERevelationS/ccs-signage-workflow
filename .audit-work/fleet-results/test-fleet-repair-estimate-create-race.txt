@@ -1,0 +1,21 @@
+✔ simultaneous identical CCS admin first saves create exactly one estimate (60.4581ms)
+✔ simultaneous identical same-mechanic first saves create exactly one estimate (60.8738ms)
+✔ CCS admin versus mechanic on the same work order can never create two estimates (47.5449ms)
+✔ two different mechanic grants on the same work order can never share ownership (31.1761ms)
+✔ same owner with different first-save details is rejected rather than merged (31.8449ms)
+✔ different work orders serialize through the singleton without collapsing either estimate (63.9208ms)
+✔ lost create acknowledgment is idempotently recovered by the same owner and payload (0.5312ms)
+✔ pre-create authorization guard can block a mechanic after gate acquisition without creating an estimate (0.1893ms)
+✔ a bypassing foreign writer causes only this helper's unchanged losing row to be removed (0.3423ms)
+✔ this helper never deletes its losing row if that row changed before cleanup (0.3583ms)
+✔ pre-existing duplicate estimates fail closed without deleting history (0.1783ms)
+✔ missing or duplicate coordinators block all estimate writes (0.1239ms)
+ℹ tests 12
+ℹ suites 0
+ℹ pass 12
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 301.4338
+

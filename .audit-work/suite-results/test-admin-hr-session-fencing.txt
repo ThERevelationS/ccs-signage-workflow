@@ -1,0 +1,72 @@
+✔ Two consecutive HR saves use each verified prior version and retain the same editor (2.1187ms)
+✔ Equivalent nested HR objects with reordered keys verify successfully (0.1771ms)
+✔ Invalid HR receipt (wrong identity) blocks another write until directory reload (0.4816ms)
+✔ Invalid HR receipt (missing version) blocks another write until directory reload (0.1233ms)
+✔ Invalid HR receipt (mismatched HR data) blocks another write until directory reload (0.1397ms)
+✔ Invalid HR receipt (array order changed) blocks another write until directory reload (0.1182ms)
+✔ Pre-existing newer directory row is not overwritten by the old HR response (0.1422ms)
+✖ Admin HR record refresh preserves the draft while other shared form consumers still sync (3.2661ms)
+✖ Admin session transition revokes HR writes and prevents account saves while HR write runs (0.3444ms)
+✔ Form owns requests with employee+session identity and discards old timers (0.2651ms)
+✔ Admin double submit starts one authorized HR write (0.4558ms)
+✔ Admin old HR success cannot release new lock or authorize new-session form update (0.1385ms)
+✔ Admin old HR failure cannot release new lock or authorize new-session form update (0.0694ms)
+✔ Admin refuses unverified employee, session, and overlapping writes (0.209ms)
+✔ Current Admin HR error releases owner and permits retry (0.0912ms)
+✔ Shared HR form old success cannot change new employee progress, toast, or refresh (0.3493ms)
+✔ Shared HR form old failure cannot change new employee progress, toast, or refresh (0.0446ms)
+✔ Current HR form save succeeds and refreshes exactly once (0.1236ms)
+✔ Current HR form error reports safely, releases lock and does not refresh (0.0691ms)
+✔ Admin returning false suppresses success and refresh without leaving form blocked (0.0582ms)
+ℹ tests 20
+ℹ suites 0
+ℹ pass 18
+ℹ fail 2
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 13.1765
+
+✖ failing tests:
+
+test at scripts\test-admin-hr-session-fencing.mjs:174:1
+✖ Admin HR record refresh preserves the draft while other shared form consumers still sync (3.2661ms)
+  AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value:
+  
+    assert.ok(start>=0 && end>start)
+  
+      at TestContext.<anonymous> (file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-admin-hr-session-fencing.mjs:177:10)
+      at Test.runInAsyncScope (node:internal/test_runner/test:896:14)
+      at Test.run (node:internal/test_runner/test:1446:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:1018:18)
+      at Test.postRun (node:internal/test_runner/test:1588:19)
+      at Test.run (node:internal/test_runner/test:1511:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1018:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at scripts\test-admin-hr-session-fencing.mjs:192:1
+✖ Admin session transition revokes HR writes and prevents account saves while HR write runs (0.3444ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /hrSaveOwner\.current = null;\s*hrSaveInFlight\.current = false;\s*setHrMutationSaving\(false\)/. Input:
+  
+  ''
+  
+      at TestContext.<anonymous> (file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-admin-hr-session-fencing.mjs:194:10)
+      at Test.runInAsyncScope (node:internal/test_runner/test:896:14)
+      at Test.run (node:internal/test_runner/test:1446:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:1018:18)
+      at Test.postRun (node:internal/test_runner/test:1588:19)
+      at Test.run (node:internal/test_runner/test:1511:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1018:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: '',
+    expected: /hrSaveOwner\.current = null;\s*hrSaveInFlight\.current = false;\s*setHrMutationSaving\(false\)/,
+    operator: 'match',
+    diff: 'simple'
+  }

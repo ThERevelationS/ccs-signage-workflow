@@ -1,0 +1,13 @@
+ok DR1 a fresh draft for a non-v2 item authors the empty v2 skeleton
+ok DR2 a v2 item draft clones its recorded design — never shares mutable state
+ok DR3 overrides carry the authored custom money fields verbatim
+ok DR4 numeric text prepares to numbers; malformed input rides as NaN for diagnostics
+ok DR5 malformed draft structures refuse honestly
+ok DR6 non-record rows inside lists are named, never silently dropped
+ok IP1 the total composes as common + steel + supports exactly — hand-verified
+ok IP2 rebar never double-counts — the common cost computes with steel off
+ok IP3 modeled supports without resolved economics yield NO total — never a silent omission
+ok IP4 malformed inputs are unavailable — never a fabricated composition
+ok IP5 duplicated catalog ids hold the projection — ambiguous money never resolves
+ok IP6 the off-design composition carries exact zeros for the steel family
+foundation-draft-itemproj passed=12 failed=0

@@ -1,0 +1,254 @@
+
+node:internal/modules/run_main:111
+    triggerUncaughtException(
+    ^
+
+AssertionError [ERR_ASSERTION]: Layout exposes the tiny Compact View control
+    at file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-focus-layout-browser.mjs:80:10 {
+  generatedMessage: false,
+  code: 'ERR_ASSERTION',
+  actual: 'import { useState, useEffect, useMemo, useCallback, createContext, useContext, useRef, Fragment } from "react";\r\n' +
+    'import { AnimatePresence, motion, useReducedMotion } from "framer-motion";\r\n' +
+    'import { Link, useLocation, useNavigate } from "react-router-dom";\r\n' +
+    'import { createPageUrl } from "@/utils";\r\n' +
+    'import { \r\n' +
+    '  ClipboardCheck, \r\n' +
+    '  Pencil, \r\n' +
+    '  Hammer, \r\n' +
+    '  Wrench, \r\n' +
+    '  Truck, \r\n' +
+    '  BarChart3,\r\n' +
+    '  Home,\r\n' +
+    '  Calculator,\r\n' +
+    '  DollarSign,\r\n' +
+    '  Settings,\r\n' +
+    '  LogOut,\r\n' +
+    '  User,\r\n' +
+    '  Lightbulb,\r\n' +
+    '  ClipboardList,\r\n' +
+    '  Menu,\r\n' +
+    '  X,\r\n' +
+    '  ChevronDown,\r\n' +
+    '  Navigation as NavigationIcon,\r\n' +
+    '  Calendar,\r\n' +
+    '  Maximize2,\r\n' +
+    '  PanelLeft,\r\n' +
+    '  PanelTop,\r\n' +
+    '  Columns,\r\n' +
+    '  ChevronLeft,\r\n' +
+    '  Clock,\r\n' +
+    '  Megaphone,\r\n' +
+    '  LogIn,\r\n' +
+    '  GitBranch,\r\n' +
+    '  Receipt,\r\n' +
+    '  FileDiff,\r\n' +
+    '  FileText,\r\n' +
+    '  Scale,\r\n' +
+    '  Package,\r\n' +
+    '  BookOpen,\r\n' +
+    '  Minimize2,\r\n' +
+    '  ChevronsLeft,\r\n' +
+    '  ChevronsRight,\r\n' +
+    '  ChevronsUp,\r\n' +
+    '  ChevronsDown,\r\n' +
+    '  HardDrive,\r\n' +
+    '  FolderPlus,\r\n' +
+    '  PencilLine,\r\n' +
+    '  Trash2,\r\n' +
+    '} from "lucide-react";\r\n' +
+    'import { DarkModeSwitch } from "react-toggle-dark-mode";\r\n' +
+    'import { AuthProvider, useAuth } from "@/components/auth/EmailGate";\r\n' +
+    'import LoginGate from "@/components/auth/LoginGate";\r\n' +
+    'import GlobalSearch from "@/components/workflow/GlobalSearch";\r\n' +
+    'import AttentionBell from "@/components/workflow/AttentionBell";\r\n' +
+    'import AddTaskDialog from "@/components/workflow/AddTaskDialog";\r\n' +
+    'import { MultiPageContainer, useMultiPageView } from "@/components/layout/MultiPageView";\r\n' +
+    'import { ImportProgressProvider } from "@/components/shared/ImportProgressContext";\r\n' +
+    'import { ResearchProgressProvider } from "@/components/permitting/ResearchProgressContext";\r\n' +
+    'import { MultiImportProvider } from "@/components/shared/MultiImportContext";\r\n' +
+    'import ResearchProgressBar from "@/components/permitting/ResearchProgressBar";\r\n' +
+    'import AnnouncementManager from "@/components/announcements/AnnouncementManager";\r\n' +
+    'import { AnnouncementProvider } from "@/components/announcements/AnnouncementContext";\r\n' +
+    'import AnnouncementBanner from "@/components/announcements/AnnouncementBanner";\r\n' +
+    'import WorkPauseOverlay from "@/components/timeclock/WorkPauseOverlay";\r\n' +
+    'import { TimeClockStatusProvider } from "@/components/timeclock/TimeClockStatusContext";\r\n' +
+    'import FocusPausePair from "@/components/timeclock/FocusPausePair";\r\n' +
+    'import TimeTracker from "@/components/timeclock/TimeTracker";\r\n' +
+    'import SmartsheetSyncWidget from "@/components/admin/SmartsheetSyncWidget";\r\n' +
+    "import SyncConflictAlert from '@/components/admin/SyncConflictAlert';\r\n" +
+    'import { DragDropContext, Droppable, Draggable } from "@hello-pangea/dnd";\r\n' +
+    'import NavPageLink from "@/components/layout/NavPageLink";\r\n' +
+    'import ShellViewControls from "@/components/layout/ShellViewControls";\r\n' +
+    'import { SHELL_DARK_CSS } from "@/components/layout/shellDarkCss";\r\n' +
+    'import { useKiosk } from "@/components/kiosk/KioskContext";\r\n' +
+    'import NavFlyoutMenu from "@/components/layout/NavFlyoutMenu";\r\n' +
+    'import SidebarNavGroup from "@/components/layout/SidebarNavGroup";\r\n' +
+    'import NavContextMenu from "@/components/layout/NavContextMenu";\r\n' +
+    'import NavItemEditor, { folderIconFor } from "@/components/layout/NavItemEditor";\r\n' +
+    'import {\r\n' +
+    '  createFolder as navCreateFolder,\r\n' +
+    '  deleteFolder as navDeleteFolder,\r\n' +
+    '  entriesToOrder,\r\n' +
+    '  folderToken,\r\n' +
+    '  isFolderToken,\r\n' +
+    '  movePageToFolder,\r\n' +
+    '  movePageToTop,\r\n' +
+    '  newFolderId,\r\n' +
+    '  patchFolder as navPatchFolder,\r\n' +
+    '  removeUrlEverywhere,\r\n' +
+    '  resolveTopLevel,\r\n' +
+    '  sanitizeFolders,\r\n' +
+    '  sanitizePageStyles,\r\n' +
+    '  tokenFolderId,\r\n' +
+    '} from "@/components/layout/navCustomization";\r\n' +
+    'import {\r\n' +
+    '  applyNavOrder,\r\n' +
+    '  hexToRgbTuple,\r\n' +
+    '  loadCollapsedGroups,\r\n' +
+    '  loadNavOrder,\r\n' +
+    '  saveCollapsedGroups,\r\n' +
+    '  saveNavOrder,\r\n' +
+    '} from "@/components/layout/navPreferences";\r\n' +
+    'import { useWorkspacePreferences, WorkspacePreferencesProvider } from "@/components/layout/WorkspacePreferencesProvider";\r\n' +
+    '\n' +
+    'const EMPTY_ARRAY = [];\n' +
+    '\r\n' +
+    '// Context for multi-page view\r\n' +
+    'const MultiPageContext = createContext(null);\r\n' +
+    'export const useMultiPage = () => useContext(MultiPageContext);\r\n' +
+    '\r\n' +
+    'const navigationItems = [\r\n' +
+    '  { title: "My Workflow", url: createPageUrl("MyWorkflow"), icon: User, accent: "#A78BFA" },\r\n' +
+    '  { title: "Main Workflow", url: createPageUrl("MainWorkflow"), icon: BarChart3, accent: "#38BDF8" },\r\n' +
+    '  { title: "Sales Pipeline", url: createPageUrl("SalesPipeline"), icon: DollarSign, accent: "#2DD4BF" },\r\n' +
+    '  { title: "Opportunities", url: createPageUrl("Opportunities"), icon: GitBranch, accent: "#A855F7" },\r\n' +
+    '  { title: "Estimating", url: createPageUrl("Estimating"), icon: Calculator, accent: "#FBBF24" },\r\n' +
+    '  { title: "Permitting", url: createPageUrl("Permitting"), icon: ClipboardCheck, accent: "#FB7185" },\r\n' +
+    '  { title: "Design", url: createPageUrl("Design"), icon: Pencil, accent: "#60A5FA" },\r\n' +
+    '  { title: "Production", url: createPageUrl("Production"), icon: Hammer, accent: "#4ADE80" },\r\n' +
+    '  { title: "Fabrication", url: createPageUrl("Fabrication"), icon: Wrench, accent: "#C084FC" },\r\n' +
+    '  { title: "Installation/Delivery", url: createPageUrl("InstallationDeliver"), icon: Truck, accent: "#FB923C" },\r\n' +
+    '  { title: "SOP", url: createPageUrl("SOP"), icon: BookOpen, accent: "#F472B6" },\r\n' +
+    '  { title: "Server Files", url: createPageUrl("ServerFiles"), icon: HardDrive, accent: "#94A3B8" },\r\n' +
+    '  { title: "Order Form", url: createPageUrl("OrderForm"), icon: ClipboardList, accent: "#34D399" },\r\n' +
+    '  { title: "Estimator", url: createPageUrl("Estimator"), icon: Calculator, accent: "#F87171" },\r\n' +
+    '  { title: "Fleet", url: createPageUrl("FleetOverview"), icon: NavigationIcon, accent: "#22D3EE" },\r\n' +
+    '];\r\n' +
+    '\r\n' +
+    'const meetingsNavItems = [\r\n' +
+    '  { title: "SIPs", url: createPageUrl("SIPs"), icon: ClipboardList, accent: "#FACC15" },\r\n' +
+    '  { title: "Monday Meeting", url: createPageUrl("MondayMorningMeeting"), icon: ClipboardList, accent: "#A3E635" },\r\n' +
+    '];\r\n' +
+    '\r\n' +
+    'const reportsNavItems = [\r\n' +
+    '  { title: "Financials", url: createPageUrl("Financials"), icon: DollarSign, accent: "#3B82F6" },\r\n' +
+    '  { title: "Invoices", url: createPageUrl("Invoices"), icon: Receipt, accent: "#10B981" },\r\n' +
+    '  { title: "Change Orders", url: createPageUrl("ChangeOrders"), icon: FileDiff, accent: "#F97316" },\r\n' +
+    '  { title: "Purchase Orders", url: createPageUrl("PurchaseOrders"), icon: Package, accent: "#0EA5E9" },\r\n' +
+    '  { title: "Job Costing", url: createPageUrl("JobCosting"), icon: BarChart3, accent: "#8B5CF6" },\r\n' +
+    '  { title: "Inventory", url: createPageUrl("Inventory"), icon: Package, accent: "#84CC16" },\r\n' +
+    '  { title: "Ops Reports", url: createPageUrl("OpsReports"), icon: BarChart3, accent: "#22D3EE" },\r\n' +
+    '  { title: "Statements", url: createPageUrl("CustomerStatements"), icon: FileText, accent: "#F59E0B" },\r\n' +
+    '  { title: "Reconciliation", url: createPageUrl("Reconciliation"), icon: Scale, accent: "#34D399" },\r\n' +
+    '];\r\n' +
+    '\r\n' +
+    '// Every routable nav page, keyed by url — folder contents resolve through this.\r\n' +
+    'const ALL_NAV_PAGES = new Map(\r\n' +
+    '  [...navigationItems, ...meetingsNavItems, ...reportsNavItems].map((item) => [item.url, item])\r\n' +
+    ');\r\n' +
+    '\r\n' +
+    '// Built-in folders are the seed for prefs.navigation.folders — editable like\r\n' +
+    '// user folders (rename/recolor/restyle/move pages/delete) once customized.\r\n' +
+    'const BUILTIN_NAV_FOLDERS = [\r\n' +
+    '  { id: "meetings", name: "Meetings", icon: "Calendar", color: "#FACC15", style: "glass", items: meetingsNavItems.map((i) => i.url) },\r\n' +
+    '  { id: "reports", name: "Reports", icon: "BarChart3", color: "#8B5CF6", style: "glass", items: reportsNavItems.map((i) => i.url) },\r\n' +
+    '];\r\n' +
+    '\r\n' +
+    '// Extract the page url out of a draggable id. Page draggables end in the url\r\n' +
+    '// (which always starts with "/"); folder pill draggables are "folder:<id>".\r\n' +
+    'const pageUrlFromDraggable = (draggableId) => {\r\n' +
+    '  const slash = String(draggableId || "").indexOf("/");\r\n' +
+    '  return slash >= 0 ? draggableId.slice(slash) : null;\r\n' +
+    '};\r\n' +
+    '\r\n' +
+    '\r\n' +
+    '\r\n' +
+    'const isUserAdmin = (user) => {\r\n' +
+    '  return user?.role === "admin";\r\n' +
+    '};\r\n' +
+    '\r\n' +
+    'const SHELL_SPRING = {\r\n' +
+    '  type: "spring",\r\n' +
+    '  stiffness: 210,\r\n' +
+    '  damping: 30,\r\n' +
+    '  mass: 0.82,\r\n' +
+    '};\r\n' +
+    '\r\n' +
+    'const getFullscreenStyles = (isFullscreen) => `\r\n' +
+    '  html, body, #root {\r\n' +
+    '    height: 100%;\r\n' +
+    '    overflow: hidden;\r\n' +
+    '  }\r\n' +
+    '  ${isFullscreen ? `\r\n' +
+    '    .main-scroll-container {\r\n' +
+    '      scrollbar-width: none;\r\n' +
+    '      -ms-overflow-style: none;\r\n' +
+    '    }\r\n' +
+    '    .main-scroll-container::-webkit-scrollbar {\r\n' +
+    '      display: none;\r\n' +
+    '    }\r\n' +
+    '    .main-scroll-container:hover {\r\n' +
+    '      scrollbar-width: thin;\r\n' +
+    '    }\r\n' +
+    '    .main-scroll-container:hover::-webkit-scrollbar {\r\n' +
+    '      display: block;\r\n' +
+    '      width: 8px;\r\n' +
+    '    }\r\n' +
+    '    .main-scroll-container:hover::-webkit-scrollbar-thumb {\r\n' +
+    '      background: rgba(0,0,0,0.2);\r\n' +
+    '      border-radius: 4px;\r\n' +
+    '    }\r\n' +
+    "  ` : ''}\r\n" +
+    '`;\r\n' +
+    '\r\n' +
+    '\r\n' +
+    '\r\n' +
+    'const ROOT_ROUTES = [\r\n' +
+    '  createPageUrl("MainWorkflow"),\r\n' +
+    '  createPageUrl("MyWorkflow"),\r\n' +
+    '  createPageUrl("SalesPipeline"),\r\n' +
+    '  createPageUrl("Opportunities"),\r\n' +
+    '  createPageUrl("Invoices"),\r\n' +
+    '  createPageUrl("ChangeOrders"),\r\n' +
+    '  createPageUrl("PurchaseOrders"),\r\n' +
+    '  createPageUrl("JobCosting"),\r\n' +
+    '  createPageUrl("Inventory"),\r\n' +
+    '  createPageUrl("OrderForm"),\r\n' +
+    '  createPageUrl("TimeClock"),\r\n' +
+    '  createPageUrl("AdminSettings"),\r\n' +
+    '  createPageUrl("UserSettings"),\r\n' +
+    '  "/",\r\n' +
+    '];\r\n' +
+    '\r\n' +
+    'function LayoutContent({ children }) {\r\n' +
+    '  const location = useLocation();\r\n' +
+    '  const navigate = useNavigate();\r\n' +
+    '  const reduceMotion = useReducedMotion();\r\n' +
+    '  const [isFullscreen, setIsFullscreen] = useState(false);\r\n' +
+    '  const [navCollapsed, setNavCollapsed] = useState(() => localStorage.getItem("ccsShellCollapsed") === "true");\r\n' +
+    '  const [compactView, setCompactView] = useState(() => localStorage.getItem("ccsShellCompact") === "true");\r\n' +
+    '  const [isHovered, setIsHovered] = useState(false);\r\n' +
+    '  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);\r\n' +
+    '  const [showAddTaskDialog, setShowAddTaskDialog] = useState(false);\r\n' +
+    '  const [showAnnouncementManager, setShowAnnouncementManager] = useState(false);\r\n' +
+    '  const { currentUser, sessionToken, isRegistered, logout, getUserFirstName, showLoginDialog } = useAuth();\r\n' +
+    '  // Kiosk devices run on a revocable device key, not a person. They see only\r\n' +
+    '  // the screens their policy allows; the backend refuses everything else.\r\n' +
+    '  const { isKiosk, pages: kioskPages, canOp: kioskCanOp } = useKiosk();\r\n' +
+    '  const { prefs: workspacePrefs, reportNavOrder, updatePrefs: updateWorkspacePrefs, l'... 109159 more characters,
+  expected: /data-shell-compact-toggle/,
+  operator: 'match',
+  diff: 'simple'
+}
+
+Node.js v26.15.1

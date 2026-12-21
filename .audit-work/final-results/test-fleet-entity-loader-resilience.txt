@@ -1,0 +1,149 @@
+10/10 fleet entity-loader resilience checks passed
+✖ loads route through fleetDataRead with entity names and paging params (112.6492ms)
+✔ identical concurrent loads share one in-flight request chain (44.8437ms)
+✖ different entities/sorts/queries do not dedupe against each other (30.3439ms)
+✖ settled loads are never cached — a later load refetches (75.242ms)
+✖ a mutation between identical loads prevents consuming a pre-mutation snapshot (0.2574ms)
+✖ paginates through multi-page results (30.3943ms)
+✖ a transient 429 is retried after the server-provided delay and succeeds (32.4295ms)
+✖ non-rate-limit errors are not retried (31.7616ms)
+✖ a persistent 429 gives up after the bounded attempt budget (4728.112ms)
+✔ the heavy pages merge same-entity status filters into $in queries (40.5556ms)
+ℹ tests 10
+ℹ suites 0
+ℹ pass 2
+ℹ fail 8
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 5131.0596
+
+✖ failing tests:
+
+test at scripts\test-fleet-entity-loader-resilience.mjs:16:1
+✖ loads route through fleetDataRead with entity names and paging params (112.6492ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + undefined
+  - 'FleetEquipment'
+  
+      at TestContext.<anonymous> (file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-fleet-entity-loader-resilience.mjs:27:10)
+      at async Test.run (node:internal/test_runner/test:1453:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:363:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: 'FleetEquipment',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at scripts\test-fleet-entity-loader-resilience.mjs:46:1
+✖ different entities/sorts/queries do not dedupe against each other (30.3439ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  4 !== 5
+  
+      at TestContext.<anonymous> (file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-fleet-entity-loader-resilience.mjs:56:10)
+      at async Test.run (node:internal/test_runner/test:1453:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1018:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 4,
+    expected: 5,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at scripts\test-fleet-entity-loader-resilience.mjs:59:1
+✖ settled loads are never cached — a later load refetches (75.242ms)
+  TypeError: Cannot read properties of undefined (reading 'id')
+      at TestContext.<anonymous> (file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-fleet-entity-loader-resilience.mjs:66:26)
+      at async Test.run (node:internal/test_runner/test:1453:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1018:7)
+
+test at scripts\test-fleet-entity-loader-resilience.mjs:69:1
+✖ a mutation between identical loads prevents consuming a pre-mutation snapshot (0.2574ms)
+  AssertionError [ERR_ASSERTION]: the post-mutation read must issue its own fetch, not share the stale one
+  
+  0 !== 2
+  
+      at TestContext.<anonymous> (file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-fleet-entity-loader-resilience.mjs:83:10)
+      at async Test.run (node:internal/test_runner/test:1453:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1018:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 2,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at scripts\test-fleet-entity-loader-resilience.mjs:90:1
+✖ paginates through multi-page results (30.3943ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  0 !== 501
+  
+      at TestContext.<anonymous> (file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-fleet-entity-loader-resilience.mjs:99:10)
+      at async Test.run (node:internal/test_runner/test:1453:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1018:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 501,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at scripts\test-fleet-entity-loader-resilience.mjs:103:1
+✖ a transient 429 is retried after the server-provided delay and succeeds (32.4295ms)
+  AssertionError [ERR_ASSERTION]: the retry must wait rather than hammer the quota
+      at TestContext.<anonymous> (file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-fleet-entity-loader-resilience.mjs:114:10)
+      at async Test.run (node:internal/test_runner/test:1453:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1018:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at scripts\test-fleet-entity-loader-resilience.mjs:117:1
+✖ non-rate-limit errors are not retried (31.7616ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  2 !== 1
+  
+      at TestContext.<anonymous> (file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-fleet-entity-loader-resilience.mjs:121:10)
+      at async Test.run (node:internal/test_runner/test:1453:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1018:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 2,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at scripts\test-fleet-entity-loader-resilience.mjs:124:1
+✖ a persistent 429 gives up after the bounded attempt budget (4728.112ms)
+  AssertionError [ERR_ASSERTION]: expected 1 initial + 4 retries, got 10
+  
+  10 !== 5
+  
+      at TestContext.<anonymous> (file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-fleet-entity-loader-resilience.mjs:128:10)
+      at async Test.run (node:internal/test_runner/test:1453:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1018:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 10,
+    expected: 5,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+(node:21188) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)

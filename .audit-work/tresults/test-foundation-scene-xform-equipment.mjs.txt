@@ -1,0 +1,16 @@
+ok TX1 screen→plan→screen round-trips exactly
+ok TX2 malformed viewports and rects null honestly — never a fabricated transform
+ok TX3 contain-fit never distorts — uniform scale in both axes
+ok TX4 zoom clamps at the documented range
+ok TX5 frame local→plan→local round-trips at arbitrary rotations
+ok TX6 rotation math is exact at right angles — center preservation
+ok TX7 unrotated frame corners are the exact rect corners
+ok TX8 malformed frames and sizes null honestly
+ok TX9 plan↔world round-trips at the exact 12:1 inch-foot scale
+ok EQ1 storage precedence is exactly normalized → counts → legacy ids
+ok EQ2 a recorded zero attachment count is preserved — never repriced to one
+ok EQ3 resolved-but-deleted/inactive catalog rows are held, never silently priced
+ok EQ4 missing equipment rows surface as unresolved, never as zero-cost equipment
+ok EQ5 setFoundationEquipmentCount writes the authored storage shape
+foundation-scene-xform-equipment passed=14 failed=0
+

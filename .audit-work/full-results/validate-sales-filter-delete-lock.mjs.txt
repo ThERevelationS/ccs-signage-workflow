@@ -1,0 +1,2 @@
+Sales delete single-flight guard: 13/13 PASS.
+

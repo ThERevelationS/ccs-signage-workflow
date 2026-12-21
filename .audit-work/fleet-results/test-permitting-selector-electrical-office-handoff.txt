@@ -1,0 +1,22 @@
+✔ unlinked or wrong-state locality cannot borrow office roles by name (5.7002ms)
+✔ malformed locality, profile and link IDs cannot borrow historical electrical office references (4.4486ms)
+✔ exact IDs allow changed labels as references; state and unrelated IDs remain unassessed (0.4111ms)
+✔ exact linked issuer and inspector are separate review items with preserved office IDs and official source links (0.5888ms)
+✔ legacy broad electrical role is not issuer or inspector (0.2522ms)
+✔ absent and duplicate office IDs, plus multi-office service areas fail closed (0.3757ms)
+✔ canonical identity gaps stay separate from preserved historical review flags (1.5041ms)
+✔ duplicate canonical copies for one role are exposed without merging them (0.2291ms)
+✔ same canonical office can retain distinct issuer and inspector evidence (0.2449ms)
+✔ malformed saved office ID is never silently repaired by trimming (0.0993ms)
+✔ malicious or credential URL cannot be an office link, but the original source link remains (0.4574ms)
+✔ thousands of offices are retained as ambiguous evidence; inputs stay unchanged and no requests are made (7.5523ms)
+✔ source review is wired only for nonduplicate profiles and cannot start scans or mutate offices (0.4808ms)
+ℹ tests 13
+ℹ suites 0
+ℹ pass 13
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 27.0362
+

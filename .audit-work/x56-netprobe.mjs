@@ -1,0 +1,25 @@
+import { readFileSync } from 'node:fs';
+const { chromium } = await import("/tmp/sips-browser-check/node_modules/playwright/index.mjs");
+const token = readFileSync('D:/DevinProjects/ccs-signage-workflow-clean/.permit-token.txt', 'utf8').trim().split('\n')[0].trim();
+const BASE = 'https://clay-flow-signage-suite-387da97c.base44.app';
+const browser = await chromium.launch();
+const page = await (await browser.newContext({ viewport: { width: 1366, height: 900 } })).newPage();
+const bad = [];
+const pending = new Map();
+page.on('request', r => { if (r.url().includes('/api/')) pending.set(r.url().slice(-80), Date.now()); });
+page.on('response', r => {
+  pending.delete(r.url().slice(-80));
+  if (r.status() >= 400 && r.url().includes('/api/')) bad.push(`${r.status()} ${r.url().split('/functions/')[1]?.slice(0, 50) || r.url().slice(-50)}`);
+});
+page.on('requestfailed', r => { pending.delete(r.url().slice(-80)); bad.push('FAILED ' + r.url().slice(-60)); });
+page.on('pageerror', e => console.log('PAGEERR', String(e.message).slice(0, 90)));
+page.on('console', m => { if (m.type() === 'error') console.log('CONSERR', m.text().slice(0, 110)); });
+await page.goto(BASE + '/', { waitUntil: 'domcontentloaded', timeout: 45000 });
+await page.evaluate(t => localStorage.setItem('sss_session_token', t), token);
+await page.goto(BASE + '/EstimateDetail?id=6b1915b53b1155b450cda9d0', { waitUntil: 'domcontentloaded', timeout: 45000 });
+await page.waitForTimeout(12000);
+console.log('bad responses:', JSON.stringify(bad.slice(0, 8)));
+console.log('still pending:', JSON.stringify([...pending.keys()].slice(0, 5)));
+const url = page.url();
+console.log('final url:', url.slice(-70));
+await browser.close();

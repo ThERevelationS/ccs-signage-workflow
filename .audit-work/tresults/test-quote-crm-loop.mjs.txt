@@ -1,0 +1,19 @@
+✔ follow_up_date = issue date + quote1 days from settings (45.8973ms)
+✔ follow_up_date defaults to +3 days with no settings row (0.1692ms)
+✔ month rollover is correct (0.0694ms)
+✔ missing issue date yields no stamp (0.0357ms)
+✔ send event is a completed E-Mail: Estimate contact record (0.1643ms)
+✔ send event notes carry number, recipient and project (0.1618ms)
+✔ manual events stay open — passthrough does not leak (0.0976ms)
+✔ brief renders notes, requirements, priority and install date (3.2326ms)
+✔ unknown and na requirements are hidden (0.3321ms)
+✔ empty notes say so honestly (0.3853ms)
+ℹ tests 10
+ℹ suites 0
+ℹ pass 10
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 355.193
+

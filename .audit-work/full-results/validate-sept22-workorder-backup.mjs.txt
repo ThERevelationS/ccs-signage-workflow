@@ -1,0 +1,2 @@
+Historical Excel comparison: synthetic and static safety checks PASS
+

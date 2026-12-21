@@ -1,0 +1,4 @@
+PASS only one exact pair from the unresolved recorded run is reviewable; duplicate or changed identities fail closed
+PASS field differences, stale snapshots, local edits, deleted/incorrect permanent IDs never imply reconciliation
+PASS authenticated single-row read-only endpoint and Order-only UI do not perform reconciliation writes
+

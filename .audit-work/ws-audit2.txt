@@ -1,0 +1,423 @@
+WRITE-SWALLOW AUDIT — L-02 silent-catch sweep on write paths
+files scanned: 545 (parse warnings: 0)
+total .catch(()=>…) hits: 1941
+  read-load (acceptable): 1236
+  write-swallow: 26  (violations: 0, justified: 26)
+  side-effect swallows (info): 30
+  handled catches (info): 325
+  non-entity swallows (info): 324
+
+== WRITE-SWALLOW HITS ==
+  base44/functions/customerPortalAction/entry.ts:101  justified:comment: // justified: best-effort open-tracking telemetry — callers fire-and-forget  action=bumpOpen  via=replaceFoundationFieldsIfUnchanged  res=null
+  base44/functions/customerPortalAction/entry.ts:254  justified:comment: // justified: auxiliary activity log — every call site fire-and-forgets  action=logPortalOpportunityActivity  via=createFoundationRecordWithRecovery  res=null
+  base44/functions/customerPortalAction/entry.ts:815  justified:warning-field(response-field)  action=post_message  via=create  res=empty-block
+  base44/functions/ensureNewEstimate/entry.ts:192  justified:error-return(null-check→error-return(claim))  action=cloneProject  via=updateMany  res=null
+  base44/functions/fileBridgeIngest/entry.ts:397  justified:error-return(null-check→error-return(r))  action=index_batch  via=update  res=null
+  base44/functions/findLocalityByAddress/entry.ts:1120  justified:generated-copy(source base44/functions/findLocalityByAddress/handler.ts:152 comment)  action=places_autocomplete  via=createScanReporter  res=fallback:silentScanReporter
+  base44/functions/findLocalityByAddress/handler.ts:152  justified:comment: // telemetry setup must never kill the lookup — degrade to silent on entity-cap pressure  action=places_autocomplete  via=createScanReporter  res=fallback:silentScanReporter
+  base44/functions/findLocalityByAddress/main.ts:1120  justified:generated-copy(source base44/functions/findLocalityByAddress/handler.ts:152 comment)  action=places_autocomplete  via=createScanReporter  res=fallback:silentScanReporter
+  base44/functions/fleetPublicIssueReport/entry.ts:289  justified:warning-field(response-field)  action=list  via=delete  res=null
+  base44/functions/kioskAction/entry.ts:90  justified:comment: // Best-effort liveness stamp; never blocks or fails the answer.  action=validate  via=update  res=empty-block
+  base44/functions/manageCustomerLifecycle/entry.ts:463  justified:comment: // winnerWarning surface the outcome to the caller, never silently.  action=merge_customers  via=updateMany  res=null
+  base44/functions/manageCustomerLifecycle/entry.ts:507  justified:comment: // deliberate: dedupe read — empty = "no prior audit row"; creation_request_key still guard  action=merge_customers  via=mergeAuditRequestKey  res=[]
+  base44/functions/manageMigration/entry.ts:607  justified:comment: // skipped_dup rows are deliberately retained for the audit trail.  action=unimport_batch  via=delete  res=null
+  base44/functions/manageMigration/entry.ts:612  justified:comment: // skipped_dup rows are deliberately retained for the audit trail.  action=unimport_batch  via=delete  res=null
+  base44/functions/manageReconciliation/entry.ts:142  justified:comment: // simply left unreconciled rather than silently double-counted.  action=(arrow in map)  via=updateMany  res=null
+  base44/functions/manageReconciliation/entry.ts:161  justified:comment: // the caller rather than silently dropping it.  action=(arrow in map)  via=updateMany  res=null
+  base44/functions/resolvePermittingAddressV2/entry.ts:1120  justified:generated-copy(source base44/functions/findLocalityByAddress/handler.ts:152 comment)  action=places_autocomplete  via=createScanReporter  res=fallback:silentScanReporter
+  base44/functions/resolvePermittingAddressV3/entry.ts:1120  justified:generated-copy(source base44/functions/findLocalityByAddress/handler.ts:152 comment)  action=places_autocomplete  via=createScanReporter  res=fallback:silentScanReporter
+  base44/functions/resolvePermittingAddress/entry.ts:1120  justified:generated-copy(source base44/functions/findLocalityByAddress/handler.ts:152 comment)  action=places_autocomplete  via=createScanReporter  res=fallback:silentScanReporter
+  base44/functions/resolvePermittingAddress/main.ts:1120  justified:generated-copy(source base44/functions/findLocalityByAddress/handler.ts:152 comment)  action=places_autocomplete  via=createScanReporter  res=fallback:silentScanReporter
+  base44/functions/timeClockActionV2/entry.ts:3447  justified:error-return(null-check→error-return(created))  action=register_device  via=create  res=null
+  base44/functions/timeClockActionV2/entry.ts:5456  justified:error-return(null-check→error-return(released))  action=acquireReopenMutationGates  via=~releaseCorrectionCreateLock  res=false
+  base44/functions/timeClockActionV2/entry.ts:8742  justified:comment: // Best-effort: if it loses the race the employee just sees one prompt.  action=ungroup_work_day  via=updateMany  res=null
+  base44/functions/timeClockAction/entry.ts:3443  justified:error-return(null-check→error-return(created))  action=register_device  via=create  res=null
+  base44/functions/timeClockAction/entry.ts:5401  justified:error-return(null-check→error-return(released))  action=acquireReopenMutationGates  via=~releaseCorrectionCreateLock  res=false
+  base44/functions/timeClockAction/entry.ts:8687  justified:comment: // Best-effort: if it loses the race the employee just sees one prompt.  action=ungroup_work_day  via=updateMany  res=null
+
+== VIOLATIONS (write-swallow with no warning field and no justification) ==
+  (none)
+
+== SIDE-EFFECT SWALLOWS (send/notify/log/dispatch/invoke — review, non-fatal) ==
+  base44/functions/fleetInventoryAction/entry.ts:466  action=record_usage  via=invoke:fleetNotificationDispatcher  res=null
+  base44/functions/fleetNotificationDispatcher/entry.ts:137  action=(arrow in serve)  via=invoke:fleetNotificationWorker  res=null
+  base44/functions/fleetPublicIssueReport/entry.ts:257  action=list  via=invoke:fleetNotificationDispatcher  res=null
+  base44/functions/fleetPublicIssueReport/entry.ts:297  action=list  via=invoke:fleetNotificationDispatcher  res=null
+  base44/functions/fleetPublicIssueReport/entry.ts:315  action=list  via=invoke:fleetNotificationDispatcher  res=null
+  base44/functions/fleetRequestAction/entry.ts:223  action=create  via=invoke:fleetNotificationDispatcher  res=null
+  base44/functions/fleetRequestAction/entry.ts:245  action=create  via=invoke:fleetNotificationDispatcher  res=null
+  base44/functions/fleetRequestAction/entry.ts:255  action=create  via=invoke:fleetNotificationDispatcher  res=null
+  base44/functions/fleetRequestAction/entry.ts:369  action=receive  via=invoke:fleetNotificationDispatcher  res=null
+  base44/functions/fleetRequestAction/entry.ts:585  action=receive  via=invoke:fleetNotificationDispatcher  res=null
+  base44/functions/fleetRequestAction/entry.ts:592  action=receive  via=invoke:fleetNotificationDispatcher  res=null
+  base44/functions/fleetRequestAction/entry.ts:763  action=receive  via=invoke:fleetNotificationDispatcher  res=null
+  base44/functions/fleetScheduledMaintenanceGeneration/entry.ts:323  action=(arrow in serve)  via=invoke:fleetNotificationDispatcher  res=null
+  base44/functions/fleetScheduledReminders/entry.ts:69  action=(arrow in serve)  via=invoke:fleetNotificationWorker  res=null
+  base44/functions/fleetSystemReportAction/entry.ts:78  action=create  via=invoke:fleetNotificationDispatcher  res=null
+  base44/functions/fleetSystemReportAction/entry.ts:93  action=create  via=invoke:fleetNotificationDispatcher  res=null
+  base44/functions/fleetSystemReportAction/entry.ts:100  action=create  via=invoke:fleetNotificationDispatcher  res=null
+  base44/functions/fleetWorkOrderAction/entry.ts:760  action=create  via=invoke:fleetNotificationDispatcher  res=null
+  base44/functions/fleetWorkOrderAction/entry.ts:820  action=create  via=invoke:fleetNotificationDispatcher  res=null
+  base44/functions/fleetWorkOrderAction/entry.ts:999  action=complete  via=invoke:fleetNotificationDispatcher  res=null
+  base44/functions/fleetWorkOrderAction/entry.ts:1114  action=recurring  via=invoke:fleetNotificationDispatcher  res=null
+  base44/functions/fleetWorkOrderAction/entry.ts:1254  action=recurring  via=invoke:fleetNotificationDispatcher  res=null
+  base44/functions/fleetWorkOrderAction/entry.ts:1312  action=recurring  via=invoke:fleetNotificationDispatcher  res=null
+  base44/functions/fleetWorkOrderAction/entry.ts:1326  action=recurring  via=invoke:fleetNotificationDispatcher  res=null
+  base44/functions/inventoryPartRequestAction/entry.ts:21  action=(arrow in serve)  via=invoke:notificationAction  res=fallback:console.warn("Inventory request saved; n
+  base44/functions/opportunityWorkspaceAction/entry.ts:379  action=send_digest  via=invoke:sendGmail  res=null
+  base44/functions/smartsheetSyncAction/entry.ts:1803  action=orders  via=~checkAndSendSyncAlert  res=empty-block
+  base44/functions/timeClockActionV2/entry.ts:3664  action=(arrow in memo)  via=~asEmail  res=null
+  base44/functions/timeClockAction/entry.ts:3609  action=(arrow in memo)  via=~asEmail  res=null
+  base44/shared/bouncie.ts:154  action=queueReconnectAlert  via=invoke:fleetNotificationWorker  res=null
+
+== READ-LOAD COUNTS (info only — acceptable `.catch(() => [])` family) ==
+  225	base44/functions/timeClockActionV2/entry.ts
+  224	base44/functions/timeClockAction/entry.ts
+  96	base44/functions/opportunityWorkspaceAction/entry.ts
+  53	base44/functions/customerPortalAction/entry.ts
+  42	base44/functions/fleetMechanicPortal/entry.ts
+  36	base44/functions/invoicingAction/entry.ts
+  18	base44/functions/manageCustomerLifecycle/entry.ts
+  17	base44/functions/fileBridgeAction/entry.ts
+  16	base44/functions/notificationAction/entry.ts
+  15	base44/functions/fileBridgeMaintenance/entry.ts
+  15	base44/functions/manageSops/entry.ts
+  14	base44/functions/fleetWorkOrderAction/entry.ts
+  13	base44/functions/changeOrderAction/entry.ts
+  13	base44/functions/ensureNewEstimate/entry.ts
+  13	base44/functions/managePTOConfig/entry.ts
+  13	base44/functions/manageTraining/entry.ts
+  12	base44/functions/purchaseOrderAction/entry.ts
+  12	base44/functions/smartsheetSyncAction/entry.ts
+  11	base44/functions/manageReconciliation/entry.ts
+  10	base44/functions/fileBridgeIngest/entry.ts
+  9	base44/functions/findLocalityByAddress/entry.ts
+  9	base44/functions/findLocalityByAddress/main.ts
+  9	base44/functions/recordEstimateQuoteDelivery/entry.ts
+  9	base44/functions/resolvePermittingAddressV2/entry.ts
+  9	base44/functions/resolvePermittingAddressV3/entry.ts
+  9	base44/functions/resolvePermittingAddress/entry.ts
+  9	base44/functions/resolvePermittingAddress/main.ts
+  8	base44/functions/fleetScheduledMaintenanceGeneration/entry.ts
+  8	base44/functions/manageAnnouncements/entry.ts
+  8	base44/functions/manageAutomationConfig/entry.ts
+  8	base44/functions/manageSalesFilters/entry.ts
+  8	base44/functions/recordEstimateAcceptance/entry.ts
+  7	base44/functions/customerMergeV2/entry.ts
+  7	base44/functions/fleetRequestAction/entry.ts
+  7	base44/functions/followUpSweepAction/entry.ts
+  7	base44/functions/manageAuthorizedUsers/entry.ts
+  6	base44/functions/fleetInspectionAction/entry.ts
+  6	base44/functions/fleetMeterMaintenanceAction/entry.ts
+  6	base44/functions/inventoryAction/entry.ts
+  6	base44/functions/permitFeeAction/entry.ts
+  5	base44/functions/ensureEstimateCustomerV2/entry.ts
+  5	base44/functions/ensureEstimateCustomer/entry.ts
+  5	base44/functions/fleetReservationAction/entry.ts
+  5	base44/functions/manageFeatureReports/entry.ts
+  5	base44/functions/updateEstimateRevisionAudit/entry.ts
+  5	base44/functions/weeklyAdminDigest/entry.ts
+  5	base44/shared/fleetMechanicWorkOrderCommitGate.ts
+  5	base44/shared/regulationAlertPersistence.mjs
+  4	base44/functions/ensureBuilderPriceRevisionV2/entry.ts
+  4	base44/functions/ensureBuilderPriceRevision/entry.ts
+  4	base44/functions/findLocalityByAddress/handler.ts
+  4	base44/functions/fleetFuelAction/entry.ts
+  4	base44/functions/fleetPartLookupAction/entry.ts
+  4	base44/functions/manageCalendarEvents/entry.ts
+  4	base44/functions/opportunityBridgeProductionApply/entry.ts
+  4	base44/functions/workOrderTraveler/entry.ts
+  4	base44/shared/bouncie.ts
+  4	base44/shared/opportunityBridgeApplyEngine.mjs
+  3	base44/functions/appBootstrap/entry.ts
+  3	base44/functions/deleteCreatedDuplicateWorkOrder/entry.ts
+  3	base44/functions/ensureEstimateLifecycleRevisionV2/entry.ts
+  3	base44/functions/ensureEstimateLifecycleRevision/entry.ts
+  3	base44/functions/ensureOpenEstimateRevisionV2/entry.ts
+  3	base44/functions/ensureOpenEstimateRevision/entry.ts
+  3	base44/functions/fleetInventoryAction/entry.ts
+  3	base44/functions/fleetNotificationWorker/entry.ts
+  3	base44/functions/fleetWarrantyAction/entry.ts
+  3	base44/functions/googleDriveOperations/entry.ts
+  3	base44/functions/staffEntityWrite/entry.ts
+  3	base44/shared/jurisdictionArchiveContinuation.mjs
+  3	base44/shared/opportunityFoundationPersistence.mjs
+  3	base44/shared/pendingImportCreatePersistence.mjs
+  3	base44/shared/permittingLookupIndex.mjs
+  3	base44/shared/timeClockStatusLite.ts
+  2	base44/functions/dailyAnomalyDigest/entry.ts
+  2	base44/functions/ensureNewCustomer/entry.ts
+  2	base44/functions/estimatorPriceEvidenceAction/entry.ts
+  2	base44/functions/fleetEquipmentDocumentAction/entry.ts
+  2	base44/functions/fleetNotificationDispatcher/entry.ts
+  2	base44/functions/fleetPublicIssueReport/entry.ts
+  2	base44/functions/fleetRepairEstimateAction/entry.ts
+  2	base44/functions/fleetSearch/entry.ts
+  2	base44/functions/issueTimeClockBadge/entry.ts
+  2	base44/functions/manageBroadcasts/entry.ts
+  2	base44/functions/permittingResearchBacklogDispatch/entry.ts
+  2	base44/functions/quickbooksExport/entry.ts
+  2	base44/functions/staffEntityBulkWrite/entry.ts
+  2	base44/shared/authorizedEmailCredentialPersistence.mjs
+  2	base44/shared/fleetRepairApprovalPolicyCreate.ts
+  2	base44/shared/fleetRepairEstimateCreate.ts
+  2	base44/shared/jurisdictionPersistence.mjs
+  2	base44/shared/permittingOfficeCandidate.mjs
+  2	base44/shared/permittingRuleEvidenceRun.mjs
+  2	base44/shared/permittingScanReporter.mjs
+  2	base44/shared/workOrderCreatePersistence.mjs
+  1	base44/functions/accessRequestAction/entry.ts
+  1	base44/functions/bouncieSyncNotifications/entry.ts
+  1	base44/functions/checkDeadlineReminders/entry.ts
+  1	base44/functions/enrollFaceAction/entry.ts
+  1	base44/functions/estimatorDesignAction/entry.ts
+  1	base44/functions/estimatorProjectWrite/entry.ts
+  1	base44/functions/fleetBouncieNotificationAction/entry.ts
+  1	base44/functions/fleetBulkMaintenancePlan/entry.ts
+  1	base44/functions/fleetCutoverControl/entry.ts
+  1	base44/functions/fleetDataRead/entry.ts
+  1	base44/functions/fleetIntegrityAudit/entry.ts
+  1	base44/functions/fleetLifecycleAction/entry.ts
+  1	base44/functions/fleetSystemReportAction/entry.ts
+  1	base44/functions/issueAdminSettingsAccess/entry.ts
+  1	base44/functions/jobCostingAction/entry.ts
+  1	base44/functions/manageMigration/entry.ts
+  1	base44/functions/manageUserCalendarSettings/entry.ts
+  1	base44/functions/manageUserCapacity/entry.ts
+  1	base44/functions/opportunityBridgePilotVerification/entry.ts
+  1	base44/functions/permittingRuleReview/entry.ts
+  1	base44/functions/processWorkflowTriggers/entry.ts
+  1	base44/functions/sessionAdminAction/entry.ts
+  1	base44/functions/shiftSwapAction/entry.ts
+  1	base44/functions/sourceMonitorScan/entry.ts
+  1	base44/functions/staffPermittingDocWrite/entry.ts
+  1	base44/functions/verifyLogin/entry.ts
+  1	base44/shared/fleetInventoryQuantity.ts
+  1	base44/shared/fleetMechanicCommittedResponse.ts
+  1	base44/shared/fleetRecordPersistence.ts
+  1	base44/shared/globalSettingSingleton.ts
+  1	base44/shared/jurisdictionArchiveCatalog.mjs
+  1	base44/shared/jurisdictionIdentityCorrection.mjs
+  1	base44/shared/jurisdictionSourceTextContinuation.mjs
+  1	base44/shared/permittingAddressDocumentLink.mjs
+  1	base44/shared/permittingCollectionCycle.mjs
+  1	base44/shared/permittingHtmlEvidence.mjs
+  1	base44/shared/permittingOfficeAuthority.mjs
+  1	base44/shared/permittingSourceAuthorityReview.mjs
+  1	base44/shared/permittingSourceOcrEvidence.mjs
+  1	base44/shared/permittingSourceRuleInvalidation.mjs
+  1	base44/shared/permittingVisualTranscription.mjs
+  1	base44/shared/signShopSession.ts
+  1	base44/shared/workflowScheduleManager.ts
+
+== NON-ENTITY/HANDLED COUNTS (info only) ==
+  34	base44/functions/fileBridgeIngest/entry.ts
+  29	base44/functions/timeClockActionV2/entry.ts
+  29	base44/functions/timeClockAction/entry.ts
+  25	base44/functions/fileBridgeAction/entry.ts
+  22	base44/functions/fleetWorkOrderAction/entry.ts
+  20	base44/functions/fleetMechanicPortal/entry.ts
+  19	base44/functions/fileBridgeMaintenance/entry.ts
+  15	base44/functions/opportunityWorkspaceAction/entry.ts
+  11	base44/functions/fleetRequestAction/entry.ts
+  10	base44/functions/customerPortalAction/entry.ts
+  10	base44/functions/fleetScheduledMaintenanceGeneration/entry.ts
+  10	base44/functions/googleDriveOperations/entry.ts
+  8	base44/functions/fleetInventoryAction/entry.ts
+  7	base44/functions/bouncieSyncNotifications/entry.ts
+  6	base44/functions/findLocalityByAddress/entry.ts
+  6	base44/functions/findLocalityByAddress/main.ts
+  6	base44/functions/resolvePermittingAddressV2/entry.ts
+  6	base44/functions/resolvePermittingAddressV3/entry.ts
+  6	base44/functions/resolvePermittingAddress/entry.ts
+  6	base44/functions/resolvePermittingAddress/main.ts
+  6	base44/functions/smartsheetSyncAction/entry.ts
+  5	base44/functions/calculateTravelMiles/entry.ts
+  5	base44/functions/fleetEquipmentAction/entry.ts
+  5	base44/functions/fleetSystemReportAction/entry.ts
+  5	base44/functions/notificationAction/entry.ts
+  5	base44/functions/verifyLogin/entry.ts
+  4	base44/functions/backupPermittingRepository/entry.ts
+  4	base44/functions/checkDeadlineReminders/entry.ts
+  4	base44/functions/customerMergeV2/entry.ts
+  4	base44/functions/fleetBulkMaintenancePlan/entry.ts
+  4	base44/functions/fleetEquipmentDocumentAction/entry.ts
+  4	base44/functions/fleetFuelAction/entry.ts
+  4	base44/functions/fleetInspectionAction/entry.ts
+  4	base44/functions/fleetMaintenanceAction/entry.ts
+  4	base44/functions/fleetMeterMaintenanceGeneration/entry.ts
+  4	base44/functions/fleetNotificationWorker/entry.ts
+  4	base44/functions/fleetPartLookupAction/entry.ts
+  4	base44/functions/fleetPublicIssueReport/entry.ts
+  4	base44/functions/fleetReservationAction/entry.ts
+  4	base44/functions/importSalesPipeline/entry.ts
+  4	base44/functions/invoicingAction/entry.ts
+  4	base44/functions/manageAnnouncements/entry.ts
+  4	base44/functions/manageSops/entry.ts
+  4	base44/functions/placesAutocomplete/entry.ts
+  4	base44/functions/streetViewPreview/entry.ts
+  4	base44/shared/vendorPriceVerification.ts
+  3	base44/functions/bouncieWebhook/entry.ts
+  3	base44/functions/ensureCustomerSummary/entry.ts
+  3	base44/functions/ensureNewEstimate/entry.ts
+  3	base44/functions/fleetAlertSettingsAction/entry.ts
+  3	base44/functions/fleetCutoverControl/entry.ts
+  3	base44/functions/fleetDashboardPreferenceAction/entry.ts
+  3	base44/functions/fleetMeterMaintenanceAction/entry.ts
+  3	base44/functions/fleetScheduledReminders/entry.ts
+  3	base44/functions/fleetSettingsAction/entry.ts
+  3	base44/functions/fleetWarrantyAction/entry.ts
+  3	base44/functions/manageCustomerLifecycle/entry.ts
+  3	base44/functions/recordEstimateQuoteDelivery/entry.ts
+  3	base44/shared/bouncie.ts
+  3	base44/shared/permittingLookupIndex.mjs
+  2	base44/functions/auditJurisdictionAccuracy/entry.ts
+  2	base44/functions/checkPermitFollowupReminders/entry.ts
+  2	base44/functions/continueJurisdictionArchives/entry.ts
+  2	base44/functions/continuePermittingSourceText/entry.ts
+  2	base44/functions/customerHistoryFeed/entry.ts
+  2	base44/functions/dailyAnomalyDigest/entry.ts
+  2	base44/functions/deleteCreatedDuplicateWorkOrder/entry.ts
+  2	base44/functions/detectSalesDuplicates/entry.ts
+  2	base44/functions/downloadPermitPDF/entry.ts
+  2	base44/functions/ensureBuilderPriceRevisionV2/entry.ts
+  2	base44/functions/ensureBuilderPriceRevision/entry.ts
+  2	base44/functions/ensureEstimateLifecycleRevisionV2/entry.ts
+  2	base44/functions/ensureEstimateLifecycleRevision/entry.ts
+  2	base44/functions/ensureOpenEstimateRevisionV2/entry.ts
+  2	base44/functions/ensureOpenEstimateRevision/entry.ts
+  2	base44/functions/estimatorDesignAction/entry.ts
+  2	base44/functions/estimatorPriceEvidenceAction/entry.ts
+  2	base44/functions/estimatorProjectWrite/entry.ts
+  2	base44/functions/findLocalityByAddress/handler.ts
+  2	base44/functions/fixtureBusinessSearch/entry.ts
+  2	base44/functions/fleetBouncieNotificationAction/entry.ts
+  2	base44/functions/fleetDataRead/entry.ts
+  2	base44/functions/fleetLifecycleAction/entry.ts
+  2	base44/functions/fleetNotificationDispatcher/entry.ts
+  2	base44/functions/fleetRepairEstimateAction/entry.ts
+  2	base44/functions/fleetSearch/entry.ts
+  2	base44/functions/getPermittingSourceTextPages/entry.ts
+  2	base44/functions/hostedAssetManifest/entry.ts
+  2	base44/functions/importWipSheet/entry.ts
+  2	base44/functions/inventoryPartRequestAction/entry.ts
+  2	base44/functions/kioskAction/entry.ts
+  2	base44/functions/manageAccountDeletionRequest/entry.ts
+  2	base44/functions/manageAuthorizedUsers/entry.ts
+  2	base44/functions/manageBroadcasts/entry.ts
+  2	base44/functions/manageCalendarEvents/entry.ts
+  2	base44/functions/manageFeatureReports/entry.ts
+  2	base44/functions/migrateCredentials/entry.ts
+  2	base44/functions/opportunityBridgePilotVerification/entry.ts
+  2	base44/functions/opportunityBridgeProductionApply/entry.ts
+  2	base44/functions/opportunityBridgeSimulation/entry.ts
+  2	base44/functions/permittingHealth/entry.ts
+  2	base44/functions/permittingHtmlEvidence/entry.ts
+  2	base44/functions/permittingOfficeAuthorityReview/entry.ts
+  2	base44/functions/permittingOfficeCandidate/entry.ts
+  2	base44/functions/permittingOperationalAlerts/entry.ts
+  2	base44/functions/permittingResearchBacklogDispatch/entry.ts
+  2	base44/functions/permittingRuleExtraction/entry.ts
+  2	base44/functions/permittingRuleInvalidate/entry.ts
+  2	base44/functions/permittingRuleReview/entry.ts
+  2	base44/functions/permittingSourceAuthorityReview/entry.ts
+  2	base44/functions/searchExternalClients/entry.ts
+  2	base44/functions/sendGmail/entry.ts
+  2	base44/functions/sendStaffEmail/entry.ts
+  2	base44/functions/smartsheetMetadataAdminAction/entry.ts
+  2	base44/functions/sourceMonitorScan/entry.ts
+  2	base44/functions/sourceMonitorSeed/entry.ts
+  2	base44/functions/staffDataRead/entry.ts
+  2	base44/functions/updateEstimateRevisionAudit/entry.ts
+  2	base44/functions/updateJurisdictionRewriteAuthority/entry.ts
+  2	base44/functions/weeklyAdminDigest/entry.ts
+  2	base44/shared/jurisdictionSourcePdfText.mjs
+  2	base44/shared/smartsheetTraceLifecycle.ts
+  2	base44/shared/workflowScheduleManager.ts
+  1	base44/functions/accessRequestAction/entry.ts
+  1	base44/functions/accountingAdminAction/entry.ts
+  1	base44/functions/analyzeDocument/entry.ts
+  1	base44/functions/appBootstrap/entry.ts
+  1	base44/functions/backupToGoogleDrive/entry.ts
+  1	base44/functions/boardFeed/entry.ts
+  1	base44/functions/bouncieApi/entry.ts
+  1	base44/functions/bouncieAuthInitiate/entry.ts
+  1	base44/functions/bouncieRepairWebhook/entry.ts
+  1	base44/functions/bouncieStatus/entry.ts
+  1	base44/functions/cagisSearch/entry.ts
+  1	base44/functions/callJurisdictionAgent/entry.ts
+  1	base44/functions/changeOrderAction/entry.ts
+  1	base44/functions/checkGmailConnection/entry.ts
+  1	base44/functions/corebridgeApiAction/entry.ts
+  1	base44/functions/corebridgeHistoryImport/entry.ts
+  1	base44/functions/corebridgeSyncLock/entry.ts
+  1	base44/functions/dataIntegrityAction/entry.ts
+  1	base44/functions/enrollFaceAction/entry.ts
+  1	base44/functions/ensureEstimateCustomerV2/entry.ts
+  1	base44/functions/ensureEstimateCustomer/entry.ts
+  1	base44/functions/ensureNewCustomer/entry.ts
+  1	base44/functions/estimatorAiSettingsAction/entry.ts
+  1	base44/functions/fleetIntegrityAudit/entry.ts
+  1	base44/functions/followUpSweepAction/entry.ts
+  1	base44/functions/generateDocNumber/entry.ts
+  1	base44/functions/getGoogleMapsKey/entry.ts
+  1	base44/functions/googleDriveCustomCallback/entry.ts
+  1	base44/functions/importOrders/entry.ts
+  1	base44/functions/inventoryAction/entry.ts
+  1	base44/functions/issueAdminSettingsAccess/entry.ts
+  1	base44/functions/issuePasswordReset/entry.ts
+  1	base44/functions/issueTimeClockBadge/entry.ts
+  1	base44/functions/jobCostingAction/entry.ts
+  1	base44/functions/jurisdiction_research/entry.ts
+  1	base44/functions/listAuthorizedUserDirectory/entry.ts
+  1	base44/functions/manageAutomationConfig/entry.ts
+  1	base44/functions/manageMigration/entry.ts
+  1	base44/functions/manageOwnProfile/entry.ts
+  1	base44/functions/managePTOConfig/entry.ts
+  1	base44/functions/manageQuoteApprovalSettings/entry.ts
+  1	base44/functions/manageReconciliation/entry.ts
+  1	base44/functions/manageSalesFilters/entry.ts
+  1	base44/functions/manageTraining/entry.ts
+  1	base44/functions/manageUserCalendarSettings/entry.ts
+  1	base44/functions/manageUserCapacity/entry.ts
+  1	base44/functions/manageWorkflowSchedules/entry.ts
+  1	base44/functions/manualLocalityResearch/entry.ts
+  1	base44/functions/monitorJurisdictionChanges/entry.ts
+  1	base44/functions/onboardingAccountActionV2/entry.ts
+  1	base44/functions/onboardingAccountAction/entry.ts
+  1	base44/functions/permitFeeAction/entry.ts
+  1	base44/functions/permittingProxy/entry.ts
+  1	base44/functions/permittingScanStatus/entry.ts
+  1	base44/functions/permittingSourceOcrEvidence/entry.ts
+  1	base44/functions/processWorkflowTriggers/entry.ts
+  1	base44/functions/purchaseOrderAction/entry.ts
+  1	base44/functions/queueFeed/entry.ts
+  1	base44/functions/quickbooksExport/entry.ts
+  1	base44/functions/recordEstimateAcceptance/entry.ts
+  1	base44/functions/refreshJurisdiction/entry.ts
+  1	base44/functions/scanPermittingOffice/entry.ts
+  1	base44/functions/searchJurisdictions/entry.ts
+  1	base44/functions/seedNotificationTemplates/entry.ts
+  1	base44/functions/sendEmail/entry.ts
+  1	base44/functions/sessionAdminAction/entry.ts
+  1	base44/functions/shiftSwapAction/entry.ts
+  1	base44/functions/staffArchiveFile/entry.ts
+  1	base44/functions/staffEntityBulkWrite/entry.ts
+  1	base44/functions/staffEntityWrite/entry.ts
+  1	base44/functions/staffPermittingDocWrite/entry.ts
+  1	base44/functions/translateSmartsheetNotes/entry.ts
+  1	base44/functions/validateDocumentUrl/entry.ts
+  1	base44/functions/verifySession/entry.ts
+  1	base44/functions/workOrderTraveler/entry.ts
+  1	base44/functions/workspacePrefsAction/entry.ts
+  1	base44/functions/zzCleanupAction/entry.ts
+  1	base44/shared/entityRateLimitRetry.ts
+  1	base44/shared/jurisdictionArchiveContinuation.mjs
+  1	base44/shared/jurisdictionIdentityCorrectionAction.mjs
+  1	base44/shared/kioskAccess.ts
+  1	base44/shared/permittingResourceResponse.mjs
+  1	base44/shared/smartsheetOrderCreateSafety.mjs
+  1	base44/shared/timeClockBadgeVerify.ts
+  1	base44/shared/workflowTriggerEngine.ts
+
+PASS write-swallow-audit

@@ -1,0 +1,7 @@
+PASS Desktop: create persists one audited period and clears the coordinator
+PASS Mobile: create dialog stays within viewport and dates remain editable
+PASS Two isolated administrators: held create blocks competing overlap
+PASS Lost acknowledgement: reload retries the same ID without duplicating a period
+PASS 4/4 isolated Time Clock Chromium scenarios
+
+[baseline-browser-mapping] The data in this module is over two months old.  To ensure accurate Baseline data, please update: `npm i baseline-browser-mapping@latest -D`

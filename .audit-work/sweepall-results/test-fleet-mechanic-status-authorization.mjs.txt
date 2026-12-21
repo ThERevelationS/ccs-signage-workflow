@@ -1,0 +1,20 @@
+✔ mutation status revalidates the live Start/Save grant before receipt reads (0.692ms)
+✔ mutation status denies removed Start or Save permission before reading receipts (0.1659ms)
+✔ every mutation-status work-order payload rereads the latest Fleet row and rechecks its scope (0.201ms)
+✔ idempotent Start/Save retry and recovery reads revalidate before returning work-order state (0.1407ms)
+✔ primary Start/Save success acknowledgements revalidate after durable receipt application (0.2306ms)
+✔ every Start/Save response helper projects a newly loaded Fleet row and checks that row's scope (0.0907ms)
+✔ repair-estimate writes reread Fleet version and equipment around the live grant check (0.2797ms)
+✔ uncertain estimate writes preserve the existing CAS and require read-only recovery (0.1178ms)
+✔ repair-estimate Save/Submit revalidate fresh work order and estimate ownership after commit (0.2109ms)
+✔ post-commit authorization failures warn against blind replay (0.1339ms)
+✔ bootstrap publishes live Start/Save/estimate capabilities from the current grant (0.134ms)
+ℹ tests 11
+ℹ suites 0
+ℹ pass 11
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 6.2244
+

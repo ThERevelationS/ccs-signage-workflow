@@ -1,0 +1,6 @@
+PASS storage-backed request clears are fenced by the expected request ID
+PASS acknowledgement paths clear only the request ID they settled
+PASS uncertain submitted requests cannot be silently replaced by a divergent payload
+PASS manager correction review retries persist and recover the exact frozen request
+PASS 4/4 Time Clock request-ID fencing contract groups
+

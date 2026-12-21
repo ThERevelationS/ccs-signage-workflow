@@ -1,0 +1,2 @@
+PASS poll-registry (93 assertions)
+

@@ -1,0 +1,2 @@
+Sales filter/preset pool accessibility: 21/21 source-level checks PASS; authenticated browser interaction remains untested.
+

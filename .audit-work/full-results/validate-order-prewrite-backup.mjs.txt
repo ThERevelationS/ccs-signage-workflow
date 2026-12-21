@@ -1,0 +1,6 @@
+PASS paginated sheet preserves complete raw row, contact, column and permanent-ID data; Drive readback and final sheet version precede successful log
+PASS Sales uses the same complete paginated, persisted, byte-read-back-verified backup primitive with a distinct recoverable artifact identity
+PASS a transient sheet-version change discards the first backup and restarts complete pagination before one verified artifact/log
+PASS wrong sheet, incomplete/moving sheet, duplicate IDs, malformed columns/cells, failed upload/readback/log and source races all stop before a success log
+PASS the shared Order/Sales backend requires an actual persistent Drive artifact and verified readback before continuing to writes
+

@@ -1,0 +1,2 @@
+PASS template-render (74 asserts: paths/array-index/formatters/money/date/upper/lower/title/default+pipe order/strict+missing/malformed braces/proto-safety/placeholdersIn/validateTemplate/cap)
+

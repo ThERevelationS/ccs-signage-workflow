@@ -1,0 +1,2 @@
+Coverage panel passed: manual only, duplicate-click guard, explicit uncertainty and failed-refresh clearing. No live API calls.
+

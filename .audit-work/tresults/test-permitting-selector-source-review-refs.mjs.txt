@@ -1,0 +1,35 @@
+✔ exact profile document ID maps to exactly one catalog source, then immutable issuer review ID (3.1196ms)
+✔ inspector history is distinct and never inferred from issuer source or role (9.698ms)
+✔ missing or duplicated catalog lineage never borrows an office by URL or name (0.5583ms)
+✔ catalog original URL mismatch does not silently reattach a same-name record (0.1926ms)
+✔ saved document mutations or duplicate saved IDs require fresh review before catalog calls (0.5657ms)
+✔ subsequent revoke retains exact older review and latest revoke IDs, no authority grant (0.8546ms)
+✔ source replacement keeps original source-linked review and identifies changed latest source (0.286ms)
+✔ malformed relationship keys never associate by office names (0.1845ms)
+✔ cross-role relationship key conflict or out-of-scope backend results reject rather than guess (0.339ms)
+✔ a stale session, permission error or duplicate pagination refuses to report recorded authority (0.2469ms)
+✔ no matching electrical review events is an explicit no-visible-review result only (0.273ms)
+✔ original source-linked review follows sequence rather than record ID order (0.3125ms)
+✔ staff explanations preserve uncertainty and conflict ahead of source replacement (0.2291ms)
+✔ replacement remains superseded and later pending event remains uncertain (0.345ms)
+✔ receipt advancement, document removal and manual overrides during history read refuse stale results (0.3616ms)
+✔ final profile permission loss and cancellation never return partial history (0.2106ms)
+✔ equivalent object property order does not invalidate profile consistency (0.1784ms)
+✔ catalog changes, new duplicates and visibility loss during history traversal refuse results (0.5653ms)
+✔ catalog recheck permission errors and stale requests never return historical results (0.1771ms)
+✔ catalog recheck is exact, paginated and accepts equivalent property ordering (0.2318ms)
+✔ same relationship cannot switch canonical office identity even for a later revocation (0.2879ms)
+✔ missing malformed or padded canonical IDs are never repaired by office labels (0.3935ms)
+✔ office label changes keep exact identity, independent relationships keep distinct offices (0.2634ms)
+✔ exact service area cannot switch under one relationship key, including revocations (0.3004ms)
+✔ missing padded or differently cased service areas never silently merge (0.6704ms)
+✔ independent area relationships remain separate and mismatched areas stay evidence gaps (0.2009ms)
+ℹ tests 26
+ℹ suites 0
+ℹ pass 26
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 26.5498
+

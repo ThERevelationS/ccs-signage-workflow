@@ -1,0 +1,4 @@
+PASS actual three-way planner processes the pending association-only Order with no outgoing Smartsheet cells or conflict writes
+PASS synthetic metadata-only completion accounts for one Order and preserves permanent Order-to-job association
+PASS exact-revision CAS, no-PUT branch, durable queue completion and user-visible acknowledgment remain wired to verified Order metadata
+

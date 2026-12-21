@@ -1,0 +1,16 @@
+ok BK1 a concrete swap rewrites only concrete slots plus the project default
+ok BK2 replace mode rewrites only slots matching the from value
+ok BK3 fill_blank writes only empty slots
+ok BK4 component scope limits the rewrite to listed rows
+ok BK5 a pole material swap reaches both pole rows and legacy item slots
+ok BK6 unknown targets and malformed specs fail closed
+ok BK7 the source project is never mutated and no-change writes produce empty patches
+ok BK8 blank-clearing a selection writes the empty string honestly
+ok DF1 a missing saved baseline is honestly unavailable, never an empty diff
+ok DF2 identical projects produce zero diff rows
+ok DF3 added, removed and changed rows classify per collection
+ok DF4 pricing and review-state deltas surface in their own sections
+ok DF5 unsaved values format as honest "not saved", never blank or guessed
+ok DF6 revision snapshot pairs diff counts or report honest identity
+ok DF7 landscape cell-count changes surface as a landscape row
+foundation-bulk-diff passed=15 failed=0

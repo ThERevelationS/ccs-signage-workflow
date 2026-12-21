@@ -1,0 +1,5 @@
+PASS exact-revision proposal atomically adopts customer, unlinks job, queues durable sync without modifying snapshot or other fields
+PASS stale Order, job, row revision, owner, long/truncated remote name and repeat requests fail closed
+PASS admin-only single-attempt audited CAS endpoint and UI reload safeguards are wired with zero Smartsheet writes
+PASS real trackedConditionalSave atomically updates synthetic Order once, audits changes, and rejects stale repeat CAS
+

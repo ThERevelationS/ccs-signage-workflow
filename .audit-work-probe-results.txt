@@ -1,0 +1,75 @@
+Exception in thread Thread-434 (_readerthread):
+Traceback (most recent call last):
+  File "C:\Python314\Lib\threading.py", line 1082, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "C:\Python314\Lib\threading.py", line 1024, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Python314\Lib\subprocess.py", line 1614, in _readerthread
+    buffer.append(fh.read())
+                  ~~~~~~~^^
+  File "C:\Python314\Lib\encodings\cp1252.py", line 23, in decode
+    return codecs.charmap_decode(input,self.errors,decoding_table)[0]
+           ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+UnicodeDecodeError: 'charmap' codec can't decode byte 0x8f in position 5: character maps to <undefined>
+PASSING: 495 FAILING: 59 of 554
+test-admin-account-password-partial-recovery.mjs           pass=0 fail=1
+test-admin-navigation-browser.mjs                          pass=0 fail=1
+test-automation-builder-browser.mjs                        pass=0 fail=1
+test-face-scan-browser.mjs                                 pass=0 fail=1
+test-fleet-entity-loader-resilience.mjs                    pass=2 fail=8
+test-fleet-mechanic-status-authorization.mjs               pass=2 fail=9
+test-fleet-repair-estimate-browser.mjs                     pass=0 fail=1
+test-fleet-requests-browser.mjs                            pass=0 fail=1
+test-fleet-work-order-browser.mjs                          pass=0 fail=1
+test-focus-layout-browser.mjs                              pass=0 fail=1
+test-focus-timer-browser.mjs                               pass=0 fail=1
+test-foundation-catalog-integrity.mjs                      pass=0 fail=-1
+test-mmm-board-browser.mjs                                 pass=0 fail=1
+test-permitting-address-canonical-profile.mjs              pass=12 fail=1
+test-permitting-catalog-office-link.mjs                    pass=6 fail=2
+test-permitting-documents-browser.mjs                      pass=0 fail=1
+test-permitting-draft-follow-up-browser.mjs                pass=0 fail=1
+test-permitting-draft-library-browser.mjs                  pass=0 fail=1
+test-permitting-draft-revision-browser.mjs                 pass=0 fail=1
+test-permitting-electrical-identity-browser.mjs            pass=0 fail=1
+test-permitting-electrical-inquiry-browser.mjs             pass=0 fail=1
+test-permitting-external-referral-browser.mjs              pass=0 fail=1
+test-permitting-locality-authority-selection.mjs           pass=17 fail=8
+test-permitting-map-browser.mjs                            pass=0 fail=1
+test-permitting-metrics-lifecycle.mjs                      pass=0 fail=1
+test-permitting-office-identity-preview-browser.mjs        pass=0 fail=1
+test-permitting-office-response-browser.mjs                pass=0 fail=1
+test-permitting-office-response-handoff-browser.mjs        pass=0 fail=1
+test-permitting-official-inventory.mjs                     pass=0 fail=1
+test-permitting-pdf-keyboard.mjs                           pass=0 fail=1
+test-permitting-picker-overview-browser.mjs                pass=0 fail=1
+test-permitting-recorded-coverage.mjs                      pass=0 fail=1
+test-permitting-requirements-browser.mjs                   pass=0 fail=1
+test-permitting-scan-activity-browser.mjs                  pass=0 fail=1
+test-permitting-selector-electrical-office-handoff.mjs     pass=5 fail=8
+test-permitting-selector-saved-source-review.mjs           pass=2 fail=6
+test-permitting-selector-scan-browser.mjs                  pass=0 fail=1
+test-permitting-source-navigation-browser.mjs              pass=0 fail=1
+test-permitting-source-pdf-browser.mjs                     pass=0 fail=1
+test-permitting-source-review-browser.mjs                  pass=0 fail=1
+test-permitting-workflow-draft-browser.mjs                 pass=0 fail=1
+test-permitting-workflow-planning-review-browser.mjs       pass=0 fail=1
+test-permitting-workflow-review-packet-browser.mjs         pass=0 fail=1
+test-permitting-workflow-source-evidence-browser.mjs       pass=0 fail=1
+test-permitting-workspace-browser.mjs                      pass=0 fail=1
+test-recheck.mjs                                           pass=0 fail=1
+test-sips-checklist-reload-focus-browser.mjs               pass=0 fail=1
+test-sips-clear-revisit-browser.mjs                        pass=0 fail=1
+test-sips-template-selection-browser.mjs                   pass=0 fail=1
+test-sips-template-unsaved-navigation-browser.mjs          pass=0 fail=1
+test-stable-hook-defaults.mjs                              pass=0 fail=1
+test-suite-conventions.mjs                                 pass=0 fail=1
+test-timeclock-admin-browser.mjs                           pass=0 fail=1
+test-timeclock-pay-period-browser.mjs                      pass=0 fail=1
+test-timeclock-quickclock-browser.mjs                      pass=0 fail=1
+test-timeclock-subtabs-browser.mjs                         pass=0 fail=1
+test-timeclock-timeoff-browser.mjs                         pass=0 fail=1
+test-timeclock-timeoff-decision.mjs                        pass=0 fail=1
+test-write-swallow-audit.mjs                               pass=0 fail=1

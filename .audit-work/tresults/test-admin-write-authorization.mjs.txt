@@ -1,0 +1,14 @@
+✔ Every persistence helper payload carries a server-verified credential (81.5077ms)
+✔ Entities written through the SDK by Admin paths are server-gated (3.2386ms)
+✔ Only the audited helpers perform direct entity writes inside admin components (101.2ms)
+✔ Inline function invokes inside admin components are credentialed or platform-audited (9.8666ms)
+✔ UserManagement fences in-flight writes against session-token changes (0.4903ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 199.4125
+

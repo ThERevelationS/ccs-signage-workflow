@@ -1,0 +1,17 @@
+PASS badge actors are rejected from both new actions in source
+PASS admin scope lists pending and approved, excludes archived and decided
+PASS employee scope lists only own requests and excludes archived
+PASS admin approval sets status, metadata, confirmed audit, and emits once
+PASS admin denial emits time_off_denied exactly once
+PASS employee can cancel their own pending request
+PASS employee can cancel their own approved request
+PASS employee cannot approve or deny any request
+PASS employee cannot cancel another employee request
+PASS missing identifiers and invalid decisions are rejected
+PASS archived test requests cannot be decided
+PASS stale expected_updated_date fails closed without emitting
+PASS deciding an already-decided request fails closed
+PASS replayed identical decision reuses the confirmed audit without re-emitting
+PASS same request_id with different payload fails closed
+PASS 15/15 time-off decision scenarios
+

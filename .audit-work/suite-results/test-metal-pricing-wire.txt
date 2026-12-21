@@ -1,0 +1,1 @@
+PASS metal-pricing-wire (214 asserts)

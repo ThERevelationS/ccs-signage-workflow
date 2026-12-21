@@ -1,0 +1,17 @@
+✔ exact profile saved source links and matching fingerprints are visible without office approval (4.0362ms)
+✔ untrusted javascript, data, file and credential-bearing URLs cannot form clickable links (2.4093ms)
+✔ failed archive fingerprints or lacking metadata never advertise a verified PDF (1.1809ms)
+✔ portal, manual and archived-less resources remain accessible and retain provenance (0.3148ms)
+✔ unknown resource categories, missing URLs, duplicate document IDs remain separate review entries (0.2352ms)
+✔ zero sources clearly requests research without claiming no permit exists (0.2672ms)
+✔ only first ten records display initially; show-more is explicit and does not drop older records (14.4968ms)
+✔ no mutation, name-based inferred office, or automatic scan initiation (0.6359ms)
+ℹ tests 8
+ℹ suites 0
+ℹ pass 8
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 27.2773
+

@@ -1,0 +1,12 @@
+ok RB1 a clean catalog row resolves with full provenance
+ok RB2 ambiguous/missing/wrong-type catalog rows never resolve a rate
+ok RB3 non-foot units are never silently converted
+ok RB4 missing diameter/weight metadata is never guessed from #size labels
+ok RB5 a zero catalog price is unpriced-not-free until an override confirms it
+ok RB6 a manual basis requires an explanation — never anonymous money
+ok RB7 no material source at all refuses — never an implicit basis
+ok RB8 labor settings resolve with source provenance — defaults are labeled, not silent
+ok RB9 a malformed explicit setting never falls through to its default
+ok RB10 unavailable labor settings are an error — never inferred
+foundation-reinforcement-basis passed=10 failed=0
+

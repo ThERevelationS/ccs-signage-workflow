@@ -1,0 +1,6 @@
+PASS mobile default displays separate active/history sections and does not render hidden historical cards
+PASS zero-open and zero-history mobile views have meaningful empty states
+PASS unsplit received-only mobile view initially renders at most 100 cards
+PASS mobile cards display translated Date Needed choices and prefer them over stale paired dates
+PASS mobile cards normalize customer names and visibly identify blank or whitespace-only names
+

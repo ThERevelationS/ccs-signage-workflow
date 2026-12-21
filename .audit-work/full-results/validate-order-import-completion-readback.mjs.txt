@@ -1,0 +1,9 @@
+PASS import success is reported only after complete authoritative Order reload
+PASS failed or protected import reload never displays a green completion or suggests blind retry
+PASS thrown reload retains uncertain-import warning and frees import lock
+PASS malformed or unaccounted import counts preserve uncertain completion without claiming success
+PASS verified partial import still requires review of conflicts and failures
+PASS ambiguous matching explains the first three affected import rows after verified reload
+PASS lost backend import acknowledgment is uncertain, not safe-to-resubmit
+PASS pre-request file failure is distinguished from uncertain server-side writes
+

@@ -1,0 +1,36 @@
+✔ Category arrows wrap and Home/End reach boundaries without changing category (0.5522ms)
+✔ Keyboard handling works with both full admin and reduced category counts (0.1924ms)
+✔ Category keyboard movement focuses neighbors; only buttons activate changes (0.3808ms)
+✖ Selected categories and all Admin tab levels show a distinct keyboard focus ring (0.743ms)
+✔ Search result dismissal preserves keyboard focus on the existing input (0.0768ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 4
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 5.4356
+
+✖ failing tests:
+
+test at scripts\test-admin-category-keyboard.mjs:48:1
+✖ Selected categories and all Admin tab levels show a distinct keyboard focus ring (0.743ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  17 !== 12
+  
+      at TestContext.<anonymous> (file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-admin-category-keyboard.mjs:52:10)
+      at Test.runInAsyncScope (node:internal/test_runner/test:896:14)
+      at Test.run (node:internal/test_runner/test:1446:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:1018:18)
+      at Test.postRun (node:internal/test_runner/test:1588:19)
+      at Test.run (node:internal/test_runner/test:1511:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1018:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 17,
+    expected: 12,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

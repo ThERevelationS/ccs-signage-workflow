@@ -1,0 +1,2 @@
+PASS part-group inheritance (65 asserts: both link modes, membership-wins, precedence chain, propagate plan/skip/removed/deep-diff, markOverride dedupe, empty-group edges)
+

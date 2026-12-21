@@ -1,0 +1,11 @@
+PASS layout and source links 320
+PASS layout and source links 390
+PASS layout and source links 1280
+PASS keyboard collection and duplicate fencing 390
+PASS reader and protected receipts 390
+PASS lost acknowledgement reload and retry 390
+PASS locality switch suppresses old response 390
+PASS pagination retains later resources 320
+8 Chromium checks passed
+
+[baseline-browser-mapping] The data in this module is over two months old.  To ensure accurate Baseline data, please update: `npm i baseline-browser-mapping@latest -D`

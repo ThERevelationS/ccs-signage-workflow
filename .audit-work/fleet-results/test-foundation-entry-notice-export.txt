@@ -1,0 +1,20 @@
+ok EN1 bare numbers and inch-marked entries parse as inches
+ok EN2 feet-marked entries multiply by twelve exactly
+ok EN3 feet+inches pair forms sum exactly per the documented examples
+ok EN4 fractions in the inches position parse exactly
+ok EN5 the inches part is never clamped — authored sums stand
+ok EN6 malformed entries reject honestly — never a guessed dimension
+ok EN7 formatting round-trips canonical inches to the display spelling
+ok EN8 the draft boundary stores malformed text verbatim — diagnostics, not coercion
+ok EN9 the canonical wording is byte-identical to the masterplan acceptance text
+ok EN10 ensurePreliminaryNotice prepends once and never double-stamps
+ok EN11 non-string input fails closed — never coerced into a note
+ok EN12 handoff text leads with the notice and carries scope honestly
+ok EN13 an empty project still produces a notice-led handoff
+ok EN14 the plan export produces parseable SVG with scene content
+ok EN15 the elevation export produces parseable SVG
+ok EN16 empty and malformed scenes never crash the exporters
+ok EN17 the BOM export renders supplied lines verbatim, unpriced money as an honest dash
+ok EN16b user text is XML-escaped — no markup injection through project data
+foundation-entry-notice-export passed=18 failed=0
+

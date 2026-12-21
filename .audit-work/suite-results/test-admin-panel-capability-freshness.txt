@@ -1,0 +1,12 @@
+✔ No child panel receives or forwards a mount-time capability snapshot (0.7089ms)
+✔ Each panel resolves the current stored capability inside every write handler (0.8251ms)
+✔ The persistence helpers still reject empty capabilities before dispatch (36.2103ms)
+✔ The browser fixture exercises dispatch-time freshness end to end (0.6627ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 41.861

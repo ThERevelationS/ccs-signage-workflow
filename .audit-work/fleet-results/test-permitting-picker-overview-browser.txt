@@ -1,0 +1,15 @@
+PASS address overview and next action reader 320
+PASS address overview and next action unresolved 320
+PASS address overview and next action denied 320
+PASS address overview and next action office 320
+PASS address overview and next action reader 390
+PASS address overview and next action unresolved 390
+PASS address overview and next action denied 390
+PASS address overview and next action office 390
+PASS address overview and next action reader 1280
+PASS address overview and next action unresolved 1280
+PASS address overview and next action denied 1280
+PASS address overview and next action office 1280
+12 Chromium checks passed
+
+[baseline-browser-mapping] The data in this module is over two months old.  To ensure accurate Baseline data, please update: `npm i baseline-browser-mapping@latest -D`

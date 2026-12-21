@@ -1,0 +1,2 @@
+PASS the bounded batch review uses the same legacy date/text choices, enum, invalid-date and permanent-ID safety as single-row review
+

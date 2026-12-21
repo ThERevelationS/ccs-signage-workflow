@@ -1,0 +1,37 @@
+
+Error: [31m  Failed to scan for dependencies from entries:
+  E:/Temp/timeclock-timeoff-browser-CR9kwd/index.html
+
+  [39m[31mX [41;31m[[41;97mERROR[41;31m][0m [1mNo matching export in "scripts/timeclock-browser-harness/mockBase44.js" for import "isRetryableFunction"[0m
+
+    src/components/fleet/fleetInvoke.js:1:17:
+[37m      1 │ import { base44, [32misRetryableFunction[37m } from "@/api/base44Client";
+        ╵                  [32m~~~~~~~~~~~~~~~~~~~[0m
+
+
+    at failureErrorWithLog (D:\DevinProjects\ccs-deploy-tip\node_modules\esbuild\lib\main.js:1467:15)
+    at D:\DevinProjects\ccs-deploy-tip\node_modules\esbuild\lib\main.js:926:25
+    at runOnEndCallbacks (D:\DevinProjects\ccs-deploy-tip\node_modules\esbuild\lib\main.js:1307:45)
+    at buildResponseToResult (D:\DevinProjects\ccs-deploy-tip\node_modules\esbuild\lib\main.js:924:7)
+    at D:\DevinProjects\ccs-deploy-tip\node_modules\esbuild\lib\main.js:936:9
+    at new Promise (<anonymous>)
+    at requestCallbacks.on-end (D:\DevinProjects\ccs-deploy-tip\node_modules\esbuild\lib\main.js:935:54)
+    at handleRequest (D:\DevinProjects\ccs-deploy-tip\node_modules\esbuild\lib\main.js:628:17)
+    at handleIncomingPacket (D:\DevinProjects\ccs-deploy-tip\node_modules\esbuild\lib\main.js:653:7)
+    at Socket.readFromStdout (D:\DevinProjects\ccs-deploy-tip\node_modules\esbuild\lib\main.js:581:7)
+synthetic-time-clock-handler.js:1
+var import_entityRateLimitRetry = require("../../shared/entityRateLimitRetry.ts");
+                                  ^
+
+ReferenceError: require is not defined
+    at synthetic-time-clock-handler.js:1:35
+    at Script.runInContext (node:vm:150:12)
+    at Object.runInContext (node:vm:302:6)
+    at setup (file:///D:/DevinProjects/ccs-deploy-tip/scripts/validate-timeclock-pay-period-recovery.mjs:137:6)
+    at reset (file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-timeclock-timeoff-browser.mjs:50:13)
+    at caseRun (file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-timeclock-timeoff-browser.mjs:127:3)
+    at file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-timeclock-timeoff-browser.mjs:183:9
+
+Node.js v26.15.1
+
+exit=1

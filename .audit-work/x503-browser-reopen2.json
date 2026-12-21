@@ -1,0 +1,30 @@
+{
+ "steps": [
+  {
+   "name": "row-found",
+   "data": {
+    "count": 1
+   }
+  },
+  {
+   "name": "edit-after-expand",
+   "data": {
+    "count": 1
+   }
+  },
+  {
+   "name": "modal-evidence",
+   "data": {
+    "title": true,
+    "evidenceSection": 1,
+    "quikrete50": true,
+    "quikrete60": true,
+    "quikrete80": true,
+    "verified": 4,
+    "priceShown": true,
+    "costInput625": true
+   }
+  }
+ ],
+ "errors": []
+}

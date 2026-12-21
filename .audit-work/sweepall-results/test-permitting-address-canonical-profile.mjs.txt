@@ -1,0 +1,22 @@
+✔ Google long-form OH/KY state names match tracker abbreviation without conflating states (0.6094ms)
+✔ unknown or missing geocoder states are not guessed as OH/KY (0.0854ms)
+✔ township geocoder components cannot select same-named municipal tracker rows (0.3185ms)
+✔ municipality and postal components cannot establish township identity (0.0995ms)
+✔ unmatched or unconfigured geographic identity does not assert verified authority (0.5372ms)
+✔ address authority review reports only explicitly staff-verified roles on selected locality (0.111ms)
+✔ unsupported or empty staff-labeled authority roles never become verified evidence (0.0692ms)
+✔ all configured roles reviewed does not imply all required jurisdictions covered (0.0714ms)
+✔ address UI distinguishes partial review from all configured roles reviewed (0.5396ms)
+✔ address authority vocabulary matches the locality office schema (0.4605ms)
+✔ canonical tracker link wins over ambiguous repository name/state matches (0.1466ms)
+✔ broken canonical link fails closed instead of falling back by name (0.0397ms)
+✔ legacy unlinked tracker result retains name/state compatibility (0.1572ms)
+ℹ tests 13
+ℹ suites 0
+ℹ pass 13
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 6.9125
+

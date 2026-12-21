@@ -1,0 +1,12 @@
+✔ saveConnection: a concurrent first-connection loser retires its duplicate and both callers get the canonical row (1.8614ms)
+✔ saveConnection: an existing connection is updated, not duplicated (0.1378ms)
+✔ getActiveConnection: picks the most recently updated row deterministically (0.0956ms)
+ℹ tests 3
+ℹ suites 0
+ℹ pass 3
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 4.6675
+

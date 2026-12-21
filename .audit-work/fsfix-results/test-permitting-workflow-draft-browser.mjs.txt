@@ -1,0 +1,16 @@
+
+[baseline-browser-mapping] The data in this module is over two months old.  To ensure accurate Baseline data, please update: `npm i baseline-browser-mapping@latest -D`
+node:internal/modules/run_main:111
+    triggerUncaughtException(
+    ^
+
+locator.fill: Timeout 30000ms exceeded.
+Call log:
+[2m  - waiting for getByLabel('Sign Type(s)', { exact: true })[22m
+
+    at D:\DevinProjects\ccs-deploy-tip\scripts\test-permitting-workflow-draft-browser.mjs:29:53 {
+  log: [ "  - waiting for getByLabel('Sign Type(s)', { exact: true })" ],
+  name: 'TimeoutError'
+}
+
+Node.js v26.15.1

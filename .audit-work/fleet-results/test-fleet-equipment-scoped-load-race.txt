@@ -1,0 +1,18 @@
+✔ FleetWarranties: slower earlier load cannot replace newer equipment-scoped rows (0.7535ms)
+✔ FleetWarranties: earlier load cannot clear loading while a newer refresh is still pending (0.1188ms)
+✔ FleetWarranties: earlier load failure cannot surface an error over a newer pending refresh (0.1718ms)
+✔ FleetReservations: slower earlier load cannot replace newer equipment-scoped rows (0.1556ms)
+✔ FleetReservations: earlier load cannot clear loading while a newer refresh is still pending (0.0786ms)
+✔ FleetReservations: earlier load failure cannot surface an error over a newer pending refresh (0.0545ms)
+✔ FleetFuel: slower earlier load cannot replace newer equipment-scoped rows (46.9537ms)
+✔ FleetFuel: earlier load cannot clear loading while a newer refresh is still pending (62.4347ms)
+✔ FleetFuel: earlier load failure cannot surface an error over a newer pending refresh (63.8027ms)
+ℹ tests 9
+ℹ suites 0
+ℹ pass 9
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 178.113
+

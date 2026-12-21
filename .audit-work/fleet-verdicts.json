@@ -1,0 +1,56 @@
+{
+ "at": "2026-12-21T21:03:56.198Z",
+ "total": 555,
+ "pass": 547,
+ "fail": 8,
+ "fails": [
+  {
+   "name": "test-dashboard-bounded-status",
+   "verdict": "FAIL",
+   "code": 1,
+   "tail": "\r | Node.js v26.15.1"
+  },
+  {
+   "name": "test-fleet-mechanic-estimate-response-race",
+   "verdict": "FAIL",
+   "code": "ERR_CHILD_PROCESS_STDIO_MAXBUFFER",
+   "tail": "fleetMechanicPortal error: Error: Fleet repair estimate Save Draft could not be confirmed. The operation may have committed. Check Current Server State before r"
+  },
+  {
+   "name": "test-fleet-mechanic-started-receipt-race",
+   "verdict": "FAIL",
+   "code": "ERR_CHILD_PROCESS_STDIO_MAXBUFFER",
+   "tail": "fleetMechanicPortal error: Error: This mechanic link is revoked or its version is unavailable. Refresh Fleet Settings before editing. |     at updateMechanicGra"
+  },
+  {
+   "name": "test-job-intake-browser",
+   "verdict": "FAIL",
+   "code": 1,
+   "tail": "\r | Node.js v26.15.1"
+  },
+  {
+   "name": "test-outbox-maintenance",
+   "verdict": "FAIL",
+   "code": 1,
+   "tail": "\r | Node.js v26.15.1"
+  },
+  {
+   "name": "test-stable-hook-defaults",
+   "verdict": "FAIL",
+   "code": "ERR_CHILD_PROCESS_STDIO_MAXBUFFER",
+   "tail": "stable    components/sips/TemplateBuilder.jsx:755 var=snapshot kind=literal-decl default=\"{ |   … scanned 150/1333\r  … scanned 300/1333\r  … scanned 450/1333\r  …"
+  },
+  {
+   "name": "test-suite-conventions",
+   "verdict": "FAIL",
+   "code": 1,
+   "tail": "    - DOM global refs in node-run file: window×2 (window@L25, window@L26) | FAIL suite-conventions"
+  },
+  {
+   "name": "test-write-swallow-audit",
+   "verdict": "FAIL",
+   "code": 1,
+   "tail": " | FAIL write-swallow-audit — 1 write-swallow violation(s)"
+  }
+ ]
+}

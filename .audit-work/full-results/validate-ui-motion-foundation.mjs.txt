@@ -1,0 +1,39 @@
+PASS motion tokens expose a single duration/easing/spring vocabulary
+PASS every motion primitive honors prefers-reduced-motion
+PASS CountUp animates only for motion users and lands on the target otherwise
+PASS buttons get press feedback and hover lift, both gated by motion-safe
+PASS desktop pages get an enter-only fade transition keyed by route
+PASS ambient mesh and status glows exist with reduced-motion fallbacks
+PASS glow-card transforms only paint-safe properties
+PASS motion barrel re-exports the full primitive set
+PASS StatCards adopt stagger, count-up, and status glow
+PASS SalesHome wraps its sections in FadeIn
+PASS TimeClock header has no decorative 3D canvas
+PASS TimeClock mount loading renders a layout skeleton, not a bare spinner
+PASS TableSkeleton primitive renders a shaped table placeholder
+PASS src/pages/Inventory.jsx uses TableSkeleton for its list loader
+PASS src/pages/JobCosting.jsx uses TableSkeleton for its list loader
+PASS src/pages/PurchaseOrders.jsx uses TableSkeleton for its list loader
+PASS Estimating board loading renders a card-list skeleton
+PASS WorkPauseOverlay entrance uses motion with reduced-motion fallback
+PASS TimeClockLoginDialog animates the error banner
+PASS EmployeeTodayCard glows by live clock status
+PASS src/pages/MondayMorningMeeting.jsx renders skeletons during its loading branch
+PASS src/pages/ResourcePlanning.jsx renders skeletons during its loading branch
+PASS CurrentWorkCard glows while a labor segment is tracked
+PASS TimeClock weekly entries list staggers in
+PASS FaceEnrollmentDialog success state animates the check
+PASS src/pages/MyWorkflow.jsx renders a list skeleton while loading
+PASS src/pages/Financials.jsx renders a list skeleton while loading
+PASS src/pages/CompletedReports.jsx renders a list skeleton while loading
+PASS src/pages/FeatureReports.jsx renders a list skeleton while loading
+PASS ReportingDashboard renders a dashboard skeleton while loading
+PASS ChangeOrders loaders use content-shaped skeletons
+PASS TimeClock time-off list staggers in
+PASS PTOBalanceView loading shows a card skeleton
+PASS TimeClock detail dialogs use list skeletons
+PASS fleet pages use content-shaped skeletons
+PASS TimeClock admin surfaces use content-shaped skeletons
+
+MOTION FOUNDATION VALIDATOR: 36 checks PASS
+

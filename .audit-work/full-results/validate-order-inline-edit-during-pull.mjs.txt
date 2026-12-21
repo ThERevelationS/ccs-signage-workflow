@@ -1,0 +1,4 @@
+PASS pull ref and rendered pull state each fence all inline staged edits and immediate date/receipt saves without a Base44 write
+PASS inline edits still stage, and immediate writes still mark Order pending when no manual pull is active
+PASS pull-time UI disables editable controls and protects requestor dropdown in the same tick
+

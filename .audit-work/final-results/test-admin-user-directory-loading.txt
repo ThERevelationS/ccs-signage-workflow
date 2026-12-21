@@ -1,0 +1,711 @@
+✔ User directory tracks latest request and preserves verified data on errors (0.5326ms)
+✖ Session changes revoke the previous directory's pending reads (1.4155ms)
+✖ Failed directory reads cannot appear as zero users or permit invites (0.6716ms)
+✖ User writes and HR changes require a verified directory (0.7326ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 1
+ℹ fail 3
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 6.4515
+
+✖ failing tests:
+
+test at scripts\test-admin-user-directory-loading.mjs:24:1
+✖ Session changes revoke the previous directory's pending reads (1.4155ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /return \(\) => \{\s*hrReloadOwner\.current = null;\s*hrReloadInFlight\.current = false;\s*hrDraftStatus\.current = null;\s*accountDraftBaseline\.current = null;\s*hrSaveOwner\.current = null;\s*hrSaveInFlight\.current = false;\s*deletionOwner\.current = null;\s*deletionInFlight\.current = false;[\s\S]*?\+\+userLoadSequence\.current;\s*\+\+deletionRequestLoadSequence\.current;\s*\+\+deletionImpactSequence\.current;\s*\}/. Input:
+  
+  'import { useState, useEffect, useRef, useCallback } from "react";\n' +
+    'import { base44 } from "@/api/base44Client";\n' +
+    'import { setPassword as setPasswordFn } from "@/functions/setPassword";\n' +
+    'import { useAuth } from "@/components/auth/EmailGate";\n' +
+    'import { staffEntities } from "@/components/staff/staffEntities";\n' +
+    'import { loadSingleGlobalSetting, saveGlobalSettingValueIfUnchanged } from "@/components/shared/globalSettingsPersistence";\n' +
+    'import { Button } from "@/components/ui/button";\n' +
+    'import { Input } from "@/components/ui/input";\n' +
+    'import { Label } from "@/components/ui/label";\n' +
+    'import { Badge } from "@/components/ui/badge";\n' +
+    'import {\n' +
+    '  Select,\n' +
+    '  SelectContent,\n' +
+    '  SelectItem,\n' +
+    '  SelectTrigger,\n' +
+    '  SelectValue\n' +
+    '} from "@/components/ui/select";\n' +
+    'import {\n' +
+    '  Dialog,\n' +
+    '  DialogContent,\n' +
+    '  DialogHeader,\n' +
+    '  DialogTitle\n' +
+    '} from "@/components/ui/dialog";\n' +
+    'import {\n' +
+    '  AlertDialog,\n' +
+    '  AlertDialogAction,\n' +
+    '  AlertDialogCancel,\n' +
+    '  AlertDialogContent,\n' +
+    '  AlertDialogDescription,\n' +
+    '  AlertDialogFooter,\n' +
+    '  AlertDialogHeader,\n' +
+    '  AlertDialogTitle\n' +
+    '} from "@/components/ui/alert-dialog";\n' +
+    'import {\n' +
+    '  Users,\n' +
+    '  User as UserIcon,\n' +
+    '  UserPlus,\n' +
+    '  Crown,\n' +
+    '  Loader2,\n' +
+    '  ShieldCheck,\n' +
+    '  Clock\n' +
+    '} from "lucide-react";\n' +
+    'import { Checkbox } from "@/components/ui/checkbox";\n' +
+    'import FaceEnrollmentDialog from "@/components/timeclock/FaceEnrollmentDialog";\n' +
+    'import AdminAccessDialog from "@/components/admin/AdminAccessDialog";\n' +
+    'import { getAdminAccessSummary, getAccessibleAdminTab, ADMIN_TAB_GROUPS } from "@/components/admin/adminTabNavigation";\n' +
+    'import UserHRDataForm from "@/components/user/UserHRDataForm";\n' +
+    'import { createAdminAccountDraft, getChangedAdminAccountFields, hasUnsavedAdminAccountDraft } from "./adminAccountDraft.js";\n' +
+    'import { compareUnverifiedAccountSave, rebaseAppliedAccountDraft, isSameVerifiedAccountSnapshot } from "./unverifiedAccountSave.js";\n' +
+    'import { planAccountFieldResolution } from "./accountFieldResolution.js";\n' +
+    'import { rejectedAdminAccountField } from "./accountSaveConflict.js";\n' +
+    'import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";\n' +
+    'import {\n' +
+    '  createAuthorizedUserAdmin,\n' +
+    '  deleteAuthorizedUserAdmin,\n' +
+    '  getUserDeletionImpactAdmin,\n' +
+    '  listAuthorizedUsersAdmin,\n' +
+    '  updateAuthorizedUserAdmin,\n' +
+    '  updateAuthorizedUserHrAdmin,\n' +
+    '} from "@/components/admin/authorizedUserAdminPersistence";\n' +
+    'import { triggerNotification } from "@/components/workflow/NotificationService";\n' +
+    'import InviteUserDialog from "@/components/admin/users/InviteUserDialog";\n' +
+    'import UserDirectoryRow from "@/components/admin/users/UserDirectoryRow";\n' +
+    '\n' +
+    'export default function UserManagement() {\n' +
+    '  const { sessionToken, currentUser } = useAuth();\n' +
+    '  const selfEmail = (currentUser?.email || "").toLowerCase();\n' +
+    '  const [accessReviewRow, setAccessReviewRow] = useState(null);\n' +
+    '  const [accessReviewBusy, setAccessReviewBusy] = useState(false);\n' +
+    '  useEffect(() => {\n' +
+    '    let alive = true;\n' +
+    '    loadSingleGlobalSetting({ entity: staffEntities.GlobalSettings, settingKey: "lastAccessReview", label: "Access review" })\n' +
+    '      .then((r) => { if (alive) setAccessReviewRow(r); }).catch(() => null);\n' +
+    '    return () => { alive = false; };\n' +
+    '  }, []);\n' +
+    '  const markAccessReviewed = async () => {\n' +
+    '    if (accessReviewBusy) return;\n' +
+    '    setAccessReviewBusy(true);\n' +
+    '    try {\n' +
+    '      const saved = await saveGlobalSettingValueIfUnchanged({\n' +
+    '        entity: staffEntities.GlobalSettings, loadedRecord: accessReviewRow,\n' +
+    '        settingKey: "lastAccessReview", nextValue: { reviewed_at: new Date().toISOString(), reviewed_by: selfEmail },\n' +
+    '        label: "Access review",\n' +
+    '      });\n' +
+    '      setAccessReviewRow(saved);\n' +
+    '    } catch { /* keep prior */ } finally { setAccessReviewBusy(false); }\n' +
+    '  };\n' +
+    '  const reviewAge = (() => {\n' +
+    '    const at = accessReviewRow?.setting_value?.reviewed_at;\n' +
+    '    if (!at) return null;\n' +
+    '    return Math.floor((Date.now() - new Date(at).getTime()) / 86400000);\n' +
+    '  })();\n' +
+    '  // Track the identity on render, before effects run, to fence late responses.\n' +
+    '  const activeSessionToken = useRef(sessionToken);\n' +
+    '  activeSessionToken.current = sessionToken;\n' +
+    '  const [users, setUsers] = useState([]);\n' +
+    '  const [isLoading, setIsLoading] = useState(true);\n' +
+    '  const [userDirectoryError, setUserDirectoryError] = useState(false);\n' +
+    '  const userLoadSequence = useRef(0);\n' +
+    '  const [isDialogOpen, setIsDialogOpen] = useState(false);\n' +
+    '  const [editingUser, setEditingUser] = useState(null);\n' +
+    '  const [deleteConfirm, setDeleteConfirm] = useState(null);\n' +
+    '  const [deleteImpact, setDeleteImpact] = useState(null);\n' +
+    '  const [deleteImpactError, setDeleteImpactError] = useState("");\n' +
+    '  const [importRows, setImportRows] = useState(null);\n' +
+    '  const [importBusy, setImportBusy] = useState(false);\n' +
+    '  const [importMsg, setImportMsg] = useState("");\n' +
+    '  const [lastDeletedUser, setLastDeletedUser] = useState(null);\n' +
+    '  const [restoreBusy, setRestoreBusy] = useState(false);\n' +
+    '  const [restoreError, setRestoreError] = useState("");\n' +
+    '  const [deletionSaving, setDeletionSaving] = useState(false);\n' +
+    '  const deletionInFlight = useRef(false);\n' +
+    '  const deletionOwner = useRef(null);\n' +
+    '  const [inviteOpen, setInviteOpen] = useState(false);\n' +
+    '\n' +
+    '  const [formData, setFormData] = useState({\n' +
+    '    full_name: "",\n' +
+    '    username: "",\n' +
+    '    password_hash: "",\n' +
+    '    role: "user",\n' +
+    '    sales_roles: ["Task Assigned"],\n' +
+    '    can_import_export: false,\n' +
+    '    can_order_export: false,\n' +
+    '    can_view_resources: false,\n' +
+    '    employment_type: "hourly",\n' +
+    '    can_work_pause: false,\n' +
+    '    can_self_approve_shifts: false,\n' +
+    '    is_owner: false\n' +
+    '  });\n' +
+    '  const activeAccountDraft = useRef(formData);\n' +
+    '  activeAccountDraft.current = formData;\n' +
+    '  // Keep an immediate draft reference for Account editor events. State renders\n' +
+    '  // may be batched while a successful Save is awaiting its final directory read.\n' +
+    '  const changeAccountDraft = changes => {\n' +
+    '    const next = { ...activeAccountDraft.current, ...changes };\n' +
+    '    activeAccountDraft.current = next;\n' +
+    '    setFormData(next);\n' +
+    '  };\n' +
+    '  const [sendingPasswordReset, setSendingPasswordReset] = useState(null);\n' +
+    '  const passwordResetInFlight = useRef(false);\n' +
+    '  const passwordResetOwner = useRef(null);\n' +
+    '  const [sendingOnboardingEmail, setSendingOnboardingEmail] = useState(null);\n' +
+    '  const onboardingResendInFlight = useRef(false);\n' +
+    '  const onboardingResendOwner = useRef(null);\n' +
+    '  const [faceEnrollUser, setFaceEnrollUser] = useState(null);\n' +
+    '  const [accessUser, setAccessUser] = useState(null);\n' +
+    '  const [previewUserId, setPreviewUserId] = useState(null);\n' +
+    '  const [sessionsByUser, setSessionsByUser] = useState({});\n' +
+    '  const loadSessions = async (user) => {\n' +
+    '    if (!sessionToken) return;\n' +
+    '    setSessionsByUser((cur) => ({ ...cur, [user.id]: { loading: true, rows: [] } }));\n' +
+    '    try {\n' +
+    '      const r = await base44.functions.invoke("sessionAdminAction", { session_token: sessionToken, action: "list", target_email: user.email });\n' +
+    '      setSessionsByUser((cur) => ({ ...cur, [user.id]: { loading: false, rows: r?.data?.sessions || [] } }));\n' +
+    '    } catch {\n' +
+    '      setSessionsByUser((cur) => ({ ...cur, [user.id]: { loading: false, rows: [], error: true } }));\n' +
+    '    }\n' +
+    '  };\n' +
+    '  const revokeSession = async (user, sessionId) => {\n' +
+    '    if (!sessionToken) return;\n' +
+    '    try {\n' +
+    '      const r = await base44.functions.invoke("sessionAdminAction", { session_token: sessionToken, action: "revoke", session_id: sessionId });\n' +
+    '      if (r?.data?.success) loadSessions(user);\n' +
+    '    } catch { /* leave row retryable */ }\n' +
+    '  };\n' +
+    '  const [userSearch, setUserSearch] = useState("");\n' +
+    '  const [userFilter, setUserFilter] = useState("all"); // all | admin | user | full_admin | inactive\n' +
+    '  const [userSort, setUserSort] = useState("name"); // name | name_desc | email | role\n' +
+    '  const [selectedUserIds, setSelectedUserIds] = useState(() => new Set());\n' +
+    '  const [bulkRoleBusy, setBulkRoleBusy] = useState(false);\n' +
+    '  const [bulkRoleError, setBulkRoleError] = useState("");\n' +
+    '  const [userMutationError, setUserMutationError] = useState("");\n' +
+    '  const [userMutationSaving, setUserMutationSaving] = useState(false);\n' +
+    '  const [accountSaveRecovery, setAccountSaveRecovery] = useState(null);\n' +
+    '  const [accountWriteRecovery, setAccountWriteRecovery] = useState(null);\n' +
+    '  const [confirmAccountReconciliation, setConfirmAccountReconciliation] = useState(false);\n' +
+    '  const [accountFieldChoices, setAccountFieldChoices] = useState({});\n' +
+    '  const [passwordRetryConfirmed, setPasswordRetryConfirmed] = useState(false);\n' +
+    '  const [accountSaveNotice, setAccountSaveNotice] = useState("");\n' +
+    '  const [postSaveRefreshPending, setPostSaveRefreshPending] = useState(null);\n' +
+    '  const userUpdateInFlight = useRef(false);\n' +
+    '  const userUpdateOwner = useRef(null);\n' +
+    '  const hrSaveInFlight = useRef(false);\n' +
+    '  const hrSaveOwner = useRef(null);\n' +
+    '  const [hrMutationSaving, setHrMutationSaving] = useState(false);\n' +
+    '  const hrReloadOwner = useRef(null);\n' +
+    '  const hrReloadInFlight = useRef(false);\n' +
+    '  const [hrReloadLoading, setHrReloadLoading] = useState(false);\n' +
+    '  const [hasUnsavedHrData, setHasUnsavedHrData] = useState(false);\n' +
+    '  const hrDraftStatus = useRef(null);\n' +
+    '  // Exit confirmation guards both confidential HR and Account-tab drafts.\n' +
+    '  const [pendingHrExit, setPendingHrExit] = useState(null);\n' +
+    '  const accountDraftBaseline = useRef(null);\n' +
+    '  const activeEditingUser = useRef(editingUser);\n' +
+    '  activeEditingUser.current = editingUser;\n' +
+    '  const recordHrDraftStatus = useCallback(status => {\n' +
+    '    const current = activeEditingUser.current;\n' +
+    '    if (!status || activeSessionToken.current !== status.saveScope ||\n' +
+    '        current?.id !== status.id || current?.email !== status.email) return;\n' +
+    '    hrDraftStatus.current = { id: status.id, email: status.email,\n' +
+    '      sessionToken: status.saveScope, dirty: status.dirty === true };\n' +
+    '    setHasUnsavedHrData(previous => previous === status.dirty ? previous : status.dirty === true);\n' +
+    '  }, []);\n' +
+    '  const [accessRequests, setAccessRequests] = useState([]);\n' +
+    '  const loadAccessRequests = async () => {\n' +
+    '    if (!sessionToken) return;\n' +
+    '    try {\n' +
+    '      const r = await base44.functions.invoke("accessRequestAction", { session_token: sessionToken, action: "list" });\n' +
+    '      setAccessRequests(r?.data?.requests || []);\n' +
+    '    } catch { setAccessRequests([]); }\n' +
+    '  };\n' +
+    '  const decideAccessRequest = asy'... 113742 more characters
+  
+      at TestContext.<anonymous> (file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-admin-user-directory-loading.mjs:25:10)
+      at Test.runInAsyncScope (node:internal/test_runner/test:896:14)
+      at Test.run (node:internal/test_runner/test:1446:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:1018:18)
+      at Test.postRun (node:internal/test_runner/test:1588:19)
+      at Test.run (node:internal/test_runner/test:1511:12)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:363:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'import { useState, useEffect, useRef, useCallback } from "react";\nimport { base44 } from "@/api/base44Client";\nimport { setPassword as setPasswordFn } from "@/functions/setPassword";\nimport { useAuth } from "@/components/auth/EmailGate";\nimport { staffEntities } from "@/components/staff/staffEntities";\nimport { loadSingleGlobalSetting, saveGlobalSettingValueIfUnchanged } from "@/components/shared/globalSettingsPersistence";\nimport { Button } from "@/components/ui/button";\nimport { Input } from "@/components/ui/input";\nimport { Label } from "@/components/ui/label";\nimport { Badge } from "@/components/ui/badge";\n...',
+    expected: /return \(\) => \{\s*hrReloadOwner\.current = null;\s*hrReloadInFlight\.current = false;\s*hrDraftStatus\.current = null;\s*accountDraftBaseline\.current = null;\s*hrSaveOwner\.current = null;\s*hrSaveInFlight\.current = false;\s*deletionOwner\.current = null;\s*deletionInFlight\.current = false;[\s\S]*?\+\+userLoadSequence\.current;\s*\+\+deletionRequestLoadSequence\.current;\s*\+\+deletionImpactSequence\.current;\s*\}/,
+    operator: 'match',
+    diff: 'simple'
+  }
+
+test at scripts\test-admin-user-directory-loading.mjs:30:1
+✖ Failed directory reads cannot appear as zero users or permit invites (0.6716ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /userDirectoryError \? "User count unavailable"/. Input:
+  
+  'import { useState, useEffect, useRef, useCallback } from "react";\n' +
+    'import { base44 } from "@/api/base44Client";\n' +
+    'import { setPassword as setPasswordFn } from "@/functions/setPassword";\n' +
+    'import { useAuth } from "@/components/auth/EmailGate";\n' +
+    'import { staffEntities } from "@/components/staff/staffEntities";\n' +
+    'import { loadSingleGlobalSetting, saveGlobalSettingValueIfUnchanged } from "@/components/shared/globalSettingsPersistence";\n' +
+    'import { Button } from "@/components/ui/button";\n' +
+    'import { Input } from "@/components/ui/input";\n' +
+    'import { Label } from "@/components/ui/label";\n' +
+    'import { Badge } from "@/components/ui/badge";\n' +
+    'import {\n' +
+    '  Select,\n' +
+    '  SelectContent,\n' +
+    '  SelectItem,\n' +
+    '  SelectTrigger,\n' +
+    '  SelectValue\n' +
+    '} from "@/components/ui/select";\n' +
+    'import {\n' +
+    '  Dialog,\n' +
+    '  DialogContent,\n' +
+    '  DialogHeader,\n' +
+    '  DialogTitle\n' +
+    '} from "@/components/ui/dialog";\n' +
+    'import {\n' +
+    '  AlertDialog,\n' +
+    '  AlertDialogAction,\n' +
+    '  AlertDialogCancel,\n' +
+    '  AlertDialogContent,\n' +
+    '  AlertDialogDescription,\n' +
+    '  AlertDialogFooter,\n' +
+    '  AlertDialogHeader,\n' +
+    '  AlertDialogTitle\n' +
+    '} from "@/components/ui/alert-dialog";\n' +
+    'import {\n' +
+    '  Users,\n' +
+    '  User as UserIcon,\n' +
+    '  UserPlus,\n' +
+    '  Crown,\n' +
+    '  Loader2,\n' +
+    '  ShieldCheck,\n' +
+    '  Clock\n' +
+    '} from "lucide-react";\n' +
+    'import { Checkbox } from "@/components/ui/checkbox";\n' +
+    'import FaceEnrollmentDialog from "@/components/timeclock/FaceEnrollmentDialog";\n' +
+    'import AdminAccessDialog from "@/components/admin/AdminAccessDialog";\n' +
+    'import { getAdminAccessSummary, getAccessibleAdminTab, ADMIN_TAB_GROUPS } from "@/components/admin/adminTabNavigation";\n' +
+    'import UserHRDataForm from "@/components/user/UserHRDataForm";\n' +
+    'import { createAdminAccountDraft, getChangedAdminAccountFields, hasUnsavedAdminAccountDraft } from "./adminAccountDraft.js";\n' +
+    'import { compareUnverifiedAccountSave, rebaseAppliedAccountDraft, isSameVerifiedAccountSnapshot } from "./unverifiedAccountSave.js";\n' +
+    'import { planAccountFieldResolution } from "./accountFieldResolution.js";\n' +
+    'import { rejectedAdminAccountField } from "./accountSaveConflict.js";\n' +
+    'import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";\n' +
+    'import {\n' +
+    '  createAuthorizedUserAdmin,\n' +
+    '  deleteAuthorizedUserAdmin,\n' +
+    '  getUserDeletionImpactAdmin,\n' +
+    '  listAuthorizedUsersAdmin,\n' +
+    '  updateAuthorizedUserAdmin,\n' +
+    '  updateAuthorizedUserHrAdmin,\n' +
+    '} from "@/components/admin/authorizedUserAdminPersistence";\n' +
+    'import { triggerNotification } from "@/components/workflow/NotificationService";\n' +
+    'import InviteUserDialog from "@/components/admin/users/InviteUserDialog";\n' +
+    'import UserDirectoryRow from "@/components/admin/users/UserDirectoryRow";\n' +
+    '\n' +
+    'export default function UserManagement() {\n' +
+    '  const { sessionToken, currentUser } = useAuth();\n' +
+    '  const selfEmail = (currentUser?.email || "").toLowerCase();\n' +
+    '  const [accessReviewRow, setAccessReviewRow] = useState(null);\n' +
+    '  const [accessReviewBusy, setAccessReviewBusy] = useState(false);\n' +
+    '  useEffect(() => {\n' +
+    '    let alive = true;\n' +
+    '    loadSingleGlobalSetting({ entity: staffEntities.GlobalSettings, settingKey: "lastAccessReview", label: "Access review" })\n' +
+    '      .then((r) => { if (alive) setAccessReviewRow(r); }).catch(() => null);\n' +
+    '    return () => { alive = false; };\n' +
+    '  }, []);\n' +
+    '  const markAccessReviewed = async () => {\n' +
+    '    if (accessReviewBusy) return;\n' +
+    '    setAccessReviewBusy(true);\n' +
+    '    try {\n' +
+    '      const saved = await saveGlobalSettingValueIfUnchanged({\n' +
+    '        entity: staffEntities.GlobalSettings, loadedRecord: accessReviewRow,\n' +
+    '        settingKey: "lastAccessReview", nextValue: { reviewed_at: new Date().toISOString(), reviewed_by: selfEmail },\n' +
+    '        label: "Access review",\n' +
+    '      });\n' +
+    '      setAccessReviewRow(saved);\n' +
+    '    } catch { /* keep prior */ } finally { setAccessReviewBusy(false); }\n' +
+    '  };\n' +
+    '  const reviewAge = (() => {\n' +
+    '    const at = accessReviewRow?.setting_value?.reviewed_at;\n' +
+    '    if (!at) return null;\n' +
+    '    return Math.floor((Date.now() - new Date(at).getTime()) / 86400000);\n' +
+    '  })();\n' +
+    '  // Track the identity on render, before effects run, to fence late responses.\n' +
+    '  const activeSessionToken = useRef(sessionToken);\n' +
+    '  activeSessionToken.current = sessionToken;\n' +
+    '  const [users, setUsers] = useState([]);\n' +
+    '  const [isLoading, setIsLoading] = useState(true);\n' +
+    '  const [userDirectoryError, setUserDirectoryError] = useState(false);\n' +
+    '  const userLoadSequence = useRef(0);\n' +
+    '  const [isDialogOpen, setIsDialogOpen] = useState(false);\n' +
+    '  const [editingUser, setEditingUser] = useState(null);\n' +
+    '  const [deleteConfirm, setDeleteConfirm] = useState(null);\n' +
+    '  const [deleteImpact, setDeleteImpact] = useState(null);\n' +
+    '  const [deleteImpactError, setDeleteImpactError] = useState("");\n' +
+    '  const [importRows, setImportRows] = useState(null);\n' +
+    '  const [importBusy, setImportBusy] = useState(false);\n' +
+    '  const [importMsg, setImportMsg] = useState("");\n' +
+    '  const [lastDeletedUser, setLastDeletedUser] = useState(null);\n' +
+    '  const [restoreBusy, setRestoreBusy] = useState(false);\n' +
+    '  const [restoreError, setRestoreError] = useState("");\n' +
+    '  const [deletionSaving, setDeletionSaving] = useState(false);\n' +
+    '  const deletionInFlight = useRef(false);\n' +
+    '  const deletionOwner = useRef(null);\n' +
+    '  const [inviteOpen, setInviteOpen] = useState(false);\n' +
+    '\n' +
+    '  const [formData, setFormData] = useState({\n' +
+    '    full_name: "",\n' +
+    '    username: "",\n' +
+    '    password_hash: "",\n' +
+    '    role: "user",\n' +
+    '    sales_roles: ["Task Assigned"],\n' +
+    '    can_import_export: false,\n' +
+    '    can_order_export: false,\n' +
+    '    can_view_resources: false,\n' +
+    '    employment_type: "hourly",\n' +
+    '    can_work_pause: false,\n' +
+    '    can_self_approve_shifts: false,\n' +
+    '    is_owner: false\n' +
+    '  });\n' +
+    '  const activeAccountDraft = useRef(formData);\n' +
+    '  activeAccountDraft.current = formData;\n' +
+    '  // Keep an immediate draft reference for Account editor events. State renders\n' +
+    '  // may be batched while a successful Save is awaiting its final directory read.\n' +
+    '  const changeAccountDraft = changes => {\n' +
+    '    const next = { ...activeAccountDraft.current, ...changes };\n' +
+    '    activeAccountDraft.current = next;\n' +
+    '    setFormData(next);\n' +
+    '  };\n' +
+    '  const [sendingPasswordReset, setSendingPasswordReset] = useState(null);\n' +
+    '  const passwordResetInFlight = useRef(false);\n' +
+    '  const passwordResetOwner = useRef(null);\n' +
+    '  const [sendingOnboardingEmail, setSendingOnboardingEmail] = useState(null);\n' +
+    '  const onboardingResendInFlight = useRef(false);\n' +
+    '  const onboardingResendOwner = useRef(null);\n' +
+    '  const [faceEnrollUser, setFaceEnrollUser] = useState(null);\n' +
+    '  const [accessUser, setAccessUser] = useState(null);\n' +
+    '  const [previewUserId, setPreviewUserId] = useState(null);\n' +
+    '  const [sessionsByUser, setSessionsByUser] = useState({});\n' +
+    '  const loadSessions = async (user) => {\n' +
+    '    if (!sessionToken) return;\n' +
+    '    setSessionsByUser((cur) => ({ ...cur, [user.id]: { loading: true, rows: [] } }));\n' +
+    '    try {\n' +
+    '      const r = await base44.functions.invoke("sessionAdminAction", { session_token: sessionToken, action: "list", target_email: user.email });\n' +
+    '      setSessionsByUser((cur) => ({ ...cur, [user.id]: { loading: false, rows: r?.data?.sessions || [] } }));\n' +
+    '    } catch {\n' +
+    '      setSessionsByUser((cur) => ({ ...cur, [user.id]: { loading: false, rows: [], error: true } }));\n' +
+    '    }\n' +
+    '  };\n' +
+    '  const revokeSession = async (user, sessionId) => {\n' +
+    '    if (!sessionToken) return;\n' +
+    '    try {\n' +
+    '      const r = await base44.functions.invoke("sessionAdminAction", { session_token: sessionToken, action: "revoke", session_id: sessionId });\n' +
+    '      if (r?.data?.success) loadSessions(user);\n' +
+    '    } catch { /* leave row retryable */ }\n' +
+    '  };\n' +
+    '  const [userSearch, setUserSearch] = useState("");\n' +
+    '  const [userFilter, setUserFilter] = useState("all"); // all | admin | user | full_admin | inactive\n' +
+    '  const [userSort, setUserSort] = useState("name"); // name | name_desc | email | role\n' +
+    '  const [selectedUserIds, setSelectedUserIds] = useState(() => new Set());\n' +
+    '  const [bulkRoleBusy, setBulkRoleBusy] = useState(false);\n' +
+    '  const [bulkRoleError, setBulkRoleError] = useState("");\n' +
+    '  const [userMutationError, setUserMutationError] = useState("");\n' +
+    '  const [userMutationSaving, setUserMutationSaving] = useState(false);\n' +
+    '  const [accountSaveRecovery, setAccountSaveRecovery] = useState(null);\n' +
+    '  const [accountWriteRecovery, setAccountWriteRecovery] = useState(null);\n' +
+    '  const [confirmAccountReconciliation, setConfirmAccountReconciliation] = useState(false);\n' +
+    '  const [accountFieldChoices, setAccountFieldChoices] = useState({});\n' +
+    '  const [passwordRetryConfirmed, setPasswordRetryConfirmed] = useState(false);\n' +
+    '  const [accountSaveNotice, setAccountSaveNotice] = useState("");\n' +
+    '  const [postSaveRefreshPending, setPostSaveRefreshPending] = useState(null);\n' +
+    '  const userUpdateInFlight = useRef(false);\n' +
+    '  const userUpdateOwner = useRef(null);\n' +
+    '  const hrSaveInFlight = useRef(false);\n' +
+    '  const hrSaveOwner = useRef(null);\n' +
+    '  const [hrMutationSaving, setHrMutationSaving] = useState(false);\n' +
+    '  const hrReloadOwner = useRef(null);\n' +
+    '  const hrReloadInFlight = useRef(false);\n' +
+    '  const [hrReloadLoading, setHrReloadLoading] = useState(false);\n' +
+    '  const [hasUnsavedHrData, setHasUnsavedHrData] = useState(false);\n' +
+    '  const hrDraftStatus = useRef(null);\n' +
+    '  // Exit confirmation guards both confidential HR and Account-tab drafts.\n' +
+    '  const [pendingHrExit, setPendingHrExit] = useState(null);\n' +
+    '  const accountDraftBaseline = useRef(null);\n' +
+    '  const activeEditingUser = useRef(editingUser);\n' +
+    '  activeEditingUser.current = editingUser;\n' +
+    '  const recordHrDraftStatus = useCallback(status => {\n' +
+    '    const current = activeEditingUser.current;\n' +
+    '    if (!status || activeSessionToken.current !== status.saveScope ||\n' +
+    '        current?.id !== status.id || current?.email !== status.email) return;\n' +
+    '    hrDraftStatus.current = { id: status.id, email: status.email,\n' +
+    '      sessionToken: status.saveScope, dirty: status.dirty === true };\n' +
+    '    setHasUnsavedHrData(previous => previous === status.dirty ? previous : status.dirty === true);\n' +
+    '  }, []);\n' +
+    '  const [accessRequests, setAccessRequests] = useState([]);\n' +
+    '  const loadAccessRequests = async () => {\n' +
+    '    if (!sessionToken) return;\n' +
+    '    try {\n' +
+    '      const r = await base44.functions.invoke("accessRequestAction", { session_token: sessionToken, action: "list" });\n' +
+    '      setAccessRequests(r?.data?.requests || []);\n' +
+    '    } catch { setAccessRequests([]); }\n' +
+    '  };\n' +
+    '  const decideAccessRequest = asy'... 113742 more characters
+  
+      at TestContext.<anonymous> (file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-admin-user-directory-loading.mjs:33:10)
+      at Test.runInAsyncScope (node:internal/test_runner/test:896:14)
+      at Test.run (node:internal/test_runner/test:1446:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:1018:18)
+      at Test.postRun (node:internal/test_runner/test:1588:19)
+      at Test.run (node:internal/test_runner/test:1511:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1018:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'import { useState, useEffect, useRef, useCallback } from "react";\nimport { base44 } from "@/api/base44Client";\nimport { setPassword as setPasswordFn } from "@/functions/setPassword";\nimport { useAuth } from "@/components/auth/EmailGate";\nimport { staffEntities } from "@/components/staff/staffEntities";\nimport { loadSingleGlobalSetting, saveGlobalSettingValueIfUnchanged } from "@/components/shared/globalSettingsPersistence";\nimport { Button } from "@/components/ui/button";\nimport { Input } from "@/components/ui/input";\nimport { Label } from "@/components/ui/label";\nimport { Badge } from "@/components/ui/badge";\n...',
+    expected: /userDirectoryError \? "User count unavailable"/,
+    operator: 'match',
+    diff: 'simple'
+  }
+
+test at scripts\test-admin-user-directory-loading.mjs:39:1
+✖ User writes and HR changes require a verified directory (0.7326ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /if \(inviteInFlight\.current \|\| isLoading \|\| userDirectoryError \|\| !sessionToken \|\|\s*activeSessionToken\.current !== sessionToken\) return/. Input:
+  
+  'import { useState, useEffect, useRef, useCallback } from "react";\n' +
+    'import { base44 } from "@/api/base44Client";\n' +
+    'import { setPassword as setPasswordFn } from "@/functions/setPassword";\n' +
+    'import { useAuth } from "@/components/auth/EmailGate";\n' +
+    'import { staffEntities } from "@/components/staff/staffEntities";\n' +
+    'import { loadSingleGlobalSetting, saveGlobalSettingValueIfUnchanged } from "@/components/shared/globalSettingsPersistence";\n' +
+    'import { Button } from "@/components/ui/button";\n' +
+    'import { Input } from "@/components/ui/input";\n' +
+    'import { Label } from "@/components/ui/label";\n' +
+    'import { Badge } from "@/components/ui/badge";\n' +
+    'import {\n' +
+    '  Select,\n' +
+    '  SelectContent,\n' +
+    '  SelectItem,\n' +
+    '  SelectTrigger,\n' +
+    '  SelectValue\n' +
+    '} from "@/components/ui/select";\n' +
+    'import {\n' +
+    '  Dialog,\n' +
+    '  DialogContent,\n' +
+    '  DialogHeader,\n' +
+    '  DialogTitle\n' +
+    '} from "@/components/ui/dialog";\n' +
+    'import {\n' +
+    '  AlertDialog,\n' +
+    '  AlertDialogAction,\n' +
+    '  AlertDialogCancel,\n' +
+    '  AlertDialogContent,\n' +
+    '  AlertDialogDescription,\n' +
+    '  AlertDialogFooter,\n' +
+    '  AlertDialogHeader,\n' +
+    '  AlertDialogTitle\n' +
+    '} from "@/components/ui/alert-dialog";\n' +
+    'import {\n' +
+    '  Users,\n' +
+    '  User as UserIcon,\n' +
+    '  UserPlus,\n' +
+    '  Crown,\n' +
+    '  Loader2,\n' +
+    '  ShieldCheck,\n' +
+    '  Clock\n' +
+    '} from "lucide-react";\n' +
+    'import { Checkbox } from "@/components/ui/checkbox";\n' +
+    'import FaceEnrollmentDialog from "@/components/timeclock/FaceEnrollmentDialog";\n' +
+    'import AdminAccessDialog from "@/components/admin/AdminAccessDialog";\n' +
+    'import { getAdminAccessSummary, getAccessibleAdminTab, ADMIN_TAB_GROUPS } from "@/components/admin/adminTabNavigation";\n' +
+    'import UserHRDataForm from "@/components/user/UserHRDataForm";\n' +
+    'import { createAdminAccountDraft, getChangedAdminAccountFields, hasUnsavedAdminAccountDraft } from "./adminAccountDraft.js";\n' +
+    'import { compareUnverifiedAccountSave, rebaseAppliedAccountDraft, isSameVerifiedAccountSnapshot } from "./unverifiedAccountSave.js";\n' +
+    'import { planAccountFieldResolution } from "./accountFieldResolution.js";\n' +
+    'import { rejectedAdminAccountField } from "./accountSaveConflict.js";\n' +
+    'import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";\n' +
+    'import {\n' +
+    '  createAuthorizedUserAdmin,\n' +
+    '  deleteAuthorizedUserAdmin,\n' +
+    '  getUserDeletionImpactAdmin,\n' +
+    '  listAuthorizedUsersAdmin,\n' +
+    '  updateAuthorizedUserAdmin,\n' +
+    '  updateAuthorizedUserHrAdmin,\n' +
+    '} from "@/components/admin/authorizedUserAdminPersistence";\n' +
+    'import { triggerNotification } from "@/components/workflow/NotificationService";\n' +
+    'import InviteUserDialog from "@/components/admin/users/InviteUserDialog";\n' +
+    'import UserDirectoryRow from "@/components/admin/users/UserDirectoryRow";\n' +
+    '\n' +
+    'export default function UserManagement() {\n' +
+    '  const { sessionToken, currentUser } = useAuth();\n' +
+    '  const selfEmail = (currentUser?.email || "").toLowerCase();\n' +
+    '  const [accessReviewRow, setAccessReviewRow] = useState(null);\n' +
+    '  const [accessReviewBusy, setAccessReviewBusy] = useState(false);\n' +
+    '  useEffect(() => {\n' +
+    '    let alive = true;\n' +
+    '    loadSingleGlobalSetting({ entity: staffEntities.GlobalSettings, settingKey: "lastAccessReview", label: "Access review" })\n' +
+    '      .then((r) => { if (alive) setAccessReviewRow(r); }).catch(() => null);\n' +
+    '    return () => { alive = false; };\n' +
+    '  }, []);\n' +
+    '  const markAccessReviewed = async () => {\n' +
+    '    if (accessReviewBusy) return;\n' +
+    '    setAccessReviewBusy(true);\n' +
+    '    try {\n' +
+    '      const saved = await saveGlobalSettingValueIfUnchanged({\n' +
+    '        entity: staffEntities.GlobalSettings, loadedRecord: accessReviewRow,\n' +
+    '        settingKey: "lastAccessReview", nextValue: { reviewed_at: new Date().toISOString(), reviewed_by: selfEmail },\n' +
+    '        label: "Access review",\n' +
+    '      });\n' +
+    '      setAccessReviewRow(saved);\n' +
+    '    } catch { /* keep prior */ } finally { setAccessReviewBusy(false); }\n' +
+    '  };\n' +
+    '  const reviewAge = (() => {\n' +
+    '    const at = accessReviewRow?.setting_value?.reviewed_at;\n' +
+    '    if (!at) return null;\n' +
+    '    return Math.floor((Date.now() - new Date(at).getTime()) / 86400000);\n' +
+    '  })();\n' +
+    '  // Track the identity on render, before effects run, to fence late responses.\n' +
+    '  const activeSessionToken = useRef(sessionToken);\n' +
+    '  activeSessionToken.current = sessionToken;\n' +
+    '  const [users, setUsers] = useState([]);\n' +
+    '  const [isLoading, setIsLoading] = useState(true);\n' +
+    '  const [userDirectoryError, setUserDirectoryError] = useState(false);\n' +
+    '  const userLoadSequence = useRef(0);\n' +
+    '  const [isDialogOpen, setIsDialogOpen] = useState(false);\n' +
+    '  const [editingUser, setEditingUser] = useState(null);\n' +
+    '  const [deleteConfirm, setDeleteConfirm] = useState(null);\n' +
+    '  const [deleteImpact, setDeleteImpact] = useState(null);\n' +
+    '  const [deleteImpactError, setDeleteImpactError] = useState("");\n' +
+    '  const [importRows, setImportRows] = useState(null);\n' +
+    '  const [importBusy, setImportBusy] = useState(false);\n' +
+    '  const [importMsg, setImportMsg] = useState("");\n' +
+    '  const [lastDeletedUser, setLastDeletedUser] = useState(null);\n' +
+    '  const [restoreBusy, setRestoreBusy] = useState(false);\n' +
+    '  const [restoreError, setRestoreError] = useState("");\n' +
+    '  const [deletionSaving, setDeletionSaving] = useState(false);\n' +
+    '  const deletionInFlight = useRef(false);\n' +
+    '  const deletionOwner = useRef(null);\n' +
+    '  const [inviteOpen, setInviteOpen] = useState(false);\n' +
+    '\n' +
+    '  const [formData, setFormData] = useState({\n' +
+    '    full_name: "",\n' +
+    '    username: "",\n' +
+    '    password_hash: "",\n' +
+    '    role: "user",\n' +
+    '    sales_roles: ["Task Assigned"],\n' +
+    '    can_import_export: false,\n' +
+    '    can_order_export: false,\n' +
+    '    can_view_resources: false,\n' +
+    '    employment_type: "hourly",\n' +
+    '    can_work_pause: false,\n' +
+    '    can_self_approve_shifts: false,\n' +
+    '    is_owner: false\n' +
+    '  });\n' +
+    '  const activeAccountDraft = useRef(formData);\n' +
+    '  activeAccountDraft.current = formData;\n' +
+    '  // Keep an immediate draft reference for Account editor events. State renders\n' +
+    '  // may be batched while a successful Save is awaiting its final directory read.\n' +
+    '  const changeAccountDraft = changes => {\n' +
+    '    const next = { ...activeAccountDraft.current, ...changes };\n' +
+    '    activeAccountDraft.current = next;\n' +
+    '    setFormData(next);\n' +
+    '  };\n' +
+    '  const [sendingPasswordReset, setSendingPasswordReset] = useState(null);\n' +
+    '  const passwordResetInFlight = useRef(false);\n' +
+    '  const passwordResetOwner = useRef(null);\n' +
+    '  const [sendingOnboardingEmail, setSendingOnboardingEmail] = useState(null);\n' +
+    '  const onboardingResendInFlight = useRef(false);\n' +
+    '  const onboardingResendOwner = useRef(null);\n' +
+    '  const [faceEnrollUser, setFaceEnrollUser] = useState(null);\n' +
+    '  const [accessUser, setAccessUser] = useState(null);\n' +
+    '  const [previewUserId, setPreviewUserId] = useState(null);\n' +
+    '  const [sessionsByUser, setSessionsByUser] = useState({});\n' +
+    '  const loadSessions = async (user) => {\n' +
+    '    if (!sessionToken) return;\n' +
+    '    setSessionsByUser((cur) => ({ ...cur, [user.id]: { loading: true, rows: [] } }));\n' +
+    '    try {\n' +
+    '      const r = await base44.functions.invoke("sessionAdminAction", { session_token: sessionToken, action: "list", target_email: user.email });\n' +
+    '      setSessionsByUser((cur) => ({ ...cur, [user.id]: { loading: false, rows: r?.data?.sessions || [] } }));\n' +
+    '    } catch {\n' +
+    '      setSessionsByUser((cur) => ({ ...cur, [user.id]: { loading: false, rows: [], error: true } }));\n' +
+    '    }\n' +
+    '  };\n' +
+    '  const revokeSession = async (user, sessionId) => {\n' +
+    '    if (!sessionToken) return;\n' +
+    '    try {\n' +
+    '      const r = await base44.functions.invoke("sessionAdminAction", { session_token: sessionToken, action: "revoke", session_id: sessionId });\n' +
+    '      if (r?.data?.success) loadSessions(user);\n' +
+    '    } catch { /* leave row retryable */ }\n' +
+    '  };\n' +
+    '  const [userSearch, setUserSearch] = useState("");\n' +
+    '  const [userFilter, setUserFilter] = useState("all"); // all | admin | user | full_admin | inactive\n' +
+    '  const [userSort, setUserSort] = useState("name"); // name | name_desc | email | role\n' +
+    '  const [selectedUserIds, setSelectedUserIds] = useState(() => new Set());\n' +
+    '  const [bulkRoleBusy, setBulkRoleBusy] = useState(false);\n' +
+    '  const [bulkRoleError, setBulkRoleError] = useState("");\n' +
+    '  const [userMutationError, setUserMutationError] = useState("");\n' +
+    '  const [userMutationSaving, setUserMutationSaving] = useState(false);\n' +
+    '  const [accountSaveRecovery, setAccountSaveRecovery] = useState(null);\n' +
+    '  const [accountWriteRecovery, setAccountWriteRecovery] = useState(null);\n' +
+    '  const [confirmAccountReconciliation, setConfirmAccountReconciliation] = useState(false);\n' +
+    '  const [accountFieldChoices, setAccountFieldChoices] = useState({});\n' +
+    '  const [passwordRetryConfirmed, setPasswordRetryConfirmed] = useState(false);\n' +
+    '  const [accountSaveNotice, setAccountSaveNotice] = useState("");\n' +
+    '  const [postSaveRefreshPending, setPostSaveRefreshPending] = useState(null);\n' +
+    '  const userUpdateInFlight = useRef(false);\n' +
+    '  const userUpdateOwner = useRef(null);\n' +
+    '  const hrSaveInFlight = useRef(false);\n' +
+    '  const hrSaveOwner = useRef(null);\n' +
+    '  const [hrMutationSaving, setHrMutationSaving] = useState(false);\n' +
+    '  const hrReloadOwner = useRef(null);\n' +
+    '  const hrReloadInFlight = useRef(false);\n' +
+    '  const [hrReloadLoading, setHrReloadLoading] = useState(false);\n' +
+    '  const [hasUnsavedHrData, setHasUnsavedHrData] = useState(false);\n' +
+    '  const hrDraftStatus = useRef(null);\n' +
+    '  // Exit confirmation guards both confidential HR and Account-tab drafts.\n' +
+    '  const [pendingHrExit, setPendingHrExit] = useState(null);\n' +
+    '  const accountDraftBaseline = useRef(null);\n' +
+    '  const activeEditingUser = useRef(editingUser);\n' +
+    '  activeEditingUser.current = editingUser;\n' +
+    '  const recordHrDraftStatus = useCallback(status => {\n' +
+    '    const current = activeEditingUser.current;\n' +
+    '    if (!status || activeSessionToken.current !== status.saveScope ||\n' +
+    '        current?.id !== status.id || current?.email !== status.email) return;\n' +
+    '    hrDraftStatus.current = { id: status.id, email: status.email,\n' +
+    '      sessionToken: status.saveScope, dirty: status.dirty === true };\n' +
+    '    setHasUnsavedHrData(previous => previous === status.dirty ? previous : status.dirty === true);\n' +
+    '  }, []);\n' +
+    '  const [accessRequests, setAccessRequests] = useState([]);\n' +
+    '  const loadAccessRequests = async () => {\n' +
+    '    if (!sessionToken) return;\n' +
+    '    try {\n' +
+    '      const r = await base44.functions.invoke("accessRequestAction", { session_token: sessionToken, action: "list" });\n' +
+    '      setAccessRequests(r?.data?.requests || []);\n' +
+    '    } catch { setAccessRequests([]); }\n' +
+    '  };\n' +
+    '  const decideAccessRequest = asy'... 113742 more characters
+  
+      at TestContext.<anonymous> (file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-admin-user-directory-loading.mjs:41:10)
+      at Test.runInAsyncScope (node:internal/test_runner/test:896:14)
+      at Test.run (node:internal/test_runner/test:1446:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:1018:18)
+      at Test.postRun (node:internal/test_runner/test:1588:19)
+      at Test.run (node:internal/test_runner/test:1511:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1018:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'import { useState, useEffect, useRef, useCallback } from "react";\nimport { base44 } from "@/api/base44Client";\nimport { setPassword as setPasswordFn } from "@/functions/setPassword";\nimport { useAuth } from "@/components/auth/EmailGate";\nimport { staffEntities } from "@/components/staff/staffEntities";\nimport { loadSingleGlobalSetting, saveGlobalSettingValueIfUnchanged } from "@/components/shared/globalSettingsPersistence";\nimport { Button } from "@/components/ui/button";\nimport { Input } from "@/components/ui/input";\nimport { Label } from "@/components/ui/label";\nimport { Badge } from "@/components/ui/badge";\n...',
+    expected: /if \(inviteInFlight\.current \|\| isLoading \|\| userDirectoryError \|\| !sessionToken \|\|\s*activeSessionToken\.current !== sessionToken\) return/,
+    operator: 'match',
+    diff: 'simple'
+  }
+

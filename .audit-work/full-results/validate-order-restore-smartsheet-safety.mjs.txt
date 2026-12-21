@@ -1,0 +1,6 @@
+PASS restore distinguishes local-only trash from complete and incomplete Smartsheet identities
+PASS restore fails closed when another active Order owns the exact permanent row and ignores unrelated/self rows
+PASS restore reuses and verifies the original permanent row, preserves pending-sync state, and never creates a Smartsheet row
+PASS Order Trash uses exact permanent IDs for restore ownership checks and explains the behavior
+PASS deleted Orders cannot be pushed and restore/delete lifecycle has no destructive remote Smartsheet operation
+

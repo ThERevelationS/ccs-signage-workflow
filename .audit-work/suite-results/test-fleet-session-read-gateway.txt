@@ -1,0 +1,22 @@
+13/13 fleet session read-gateway contract checks passed
+✔ fleetDataRead authenticates the EmailGate session before any entity access (0.6366ms)
+✔ fleetDataRead is whitelisted and enforces the admin tier (0.0881ms)
+✔ fleetDataRead bounds inputs — no arbitrary entity, operator, or page abuse (0.0603ms)
+✔ every entity name the frontend loads is inside the gateway whitelist (207.2032ms)
+✔ no staff-facing fleet file performs direct entity API calls (177.9926ms)
+✔ no staff-facing fleet file resolves identity through base44.auth.me() (511.7363ms)
+✔ every remaining bare functions.invoke in fleet files attaches a session token (197.2092ms)
+✔ all fleet backend functions resolve the staff session while preserving Base44 auth (43.184ms)
+✔ resolveFleetStaffUser delegates to the hardened session authenticator (0.1472ms)
+✔ invokeFleet always attaches the EmailGate session token (0.1083ms)
+✔ invokeFleet advances the mutation epoch so post-mutation reads never consume stale snapshots (0.0536ms)
+✔ EmailGate exposes session identity outside React and keeps it in sync (0.0399ms)
+✔ loaders name entities as strings — SDK objects cannot reach the gateway (0.0791ms)
+ℹ tests 13
+ℹ suites 0
+ℹ pass 13
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1142.949

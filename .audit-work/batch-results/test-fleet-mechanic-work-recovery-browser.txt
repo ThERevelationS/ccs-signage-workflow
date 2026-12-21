@@ -1,0 +1,37 @@
+PASS Desktop: lost Start Work acknowledgement verifies applied state without replay
+PASS Desktop: lost Save Progress acknowledgement clears one applied note and photo without replay
+PASS Mobile: failed Save verification stays locked across global Refresh until explicit status check
+PASS Desktop: stale Save confirmed not applied keeps draft for deliberate retry without auto-save
+PASS Desktop: post-commit Start 403 hides the job when scoped access cannot be verified
+PASS Mobile: post-commit Save 403 hides the job when scoped access cannot be verified
+PASS Desktop: successful narrowed-scope refresh closes the open out-of-scope job
+PASS Desktop: Start and Save capability refreshes immediately govern the open modal
+PASS Desktop: Start recovery stays locked when permission is removed and restored
+PASS Mobile: Save recovery purges stale draft and photos across permission changes
+PASS Mobile: delayed photo conversion cannot restore a draft after Save revocation during recovery
+PASS Desktop: late photo processing cannot repopulate a job removed from equipment scope
+PASS Desktop: older bootstrap snapshot cannot overwrite applied Save recovery
+PASS Mobile: stale bootstrap cannot clear uncertain Start or bypass removed access
+PASS Desktop: delayed successful Start response cannot restore out-of-scope job
+PASS Mobile: delayed successful Save response cannot restore scoped-out note or job
+PASS Desktop: newer authorized refresh keeps late Save acknowledgement locked until receipt verification
+PASS Desktop: delayed failed Start acknowledgement stays scoped out and reconciles after access returns
+PASS Mobile: delayed failed Save acknowledgement never leaks scoped-out note or replays upload
+PASS Desktop: delayed failed Start acknowledgement stays locked across Start permission removal and restoration
+PASS Mobile: delayed failed Save acknowledgement purges draft and stays locked across Save permission changes
+PASS Desktop: delayed successful Start acknowledgement cannot bypass newer revoked Start permission
+PASS Mobile: successful delayed Save stays locked if permission changes twice before acknowledgement
+PASS Desktop: reload during delayed successful Start restores locked receipt check
+PASS Mobile: reload during delayed Save does not duplicate notes or uploads
+PASS Desktop: interrupted Start marker stays isolated across different bearer links
+PASS Desktop: blocked recovery storage prevents dispatch entirely
+PASS Desktop: reload after Start permission removed keeps receipt locked until restored
+PASS Mobile: reload after Save permission removed cannot disclose receipt until restored
+PASS Mobile: reload after equipment scope removal hides job until rescope and receipt check
+PASS Desktop: revoked link reload rejects bootstrap while preserving original receipt marker
+PASS Desktop: fresh tab after unacknowledged Save recognizes identical note and photo
+PASS Mobile: fresh tab permits genuinely new Save after previous Save was applied
+PASS Desktop: fresh tab shows committed Start without replay or inherited marker
+Fleet mechanic work recovery browser acceptance: 34/34 PASS
+
+[baseline-browser-mapping] The data in this module is over two months old.  To ensure accurate Baseline data, please update: `npm i baseline-browser-mapping@latest -D`

@@ -1,0 +1,29 @@
+PASS createSubTemplate clears the submitted name when the input is untouched
+PASS createSubTemplate keeps a newer name typed while the create was in flight
+PASS createProductType keeps a newer name typed while the save was in flight
+PASS createDropdownCondition keeps a newer name typed while the save was in flight
+PASS renameSubTemplate closes the rename editor when its own draft is still open
+PASS renameSubTemplate completion never closes a newer rename session on another template
+PASS renameSubTemplate keeps extra text typed into the same rename draft
+PASS renameSubTemplate failure leaves the open rename draft and reloads
+PASS saveDropdownRename never closes a newer condition rename session
+PASS saveDropdownRename closes its own unchanged rename session
+PASS renameProductType retargets the open editor when it still shows the renamed checklist
+PASS renameProductType does not steal a different checklist opened during the save
+PASS renameProductType keeps a newer rename draft in the same editor
+PASS duplicateProductTypeTemplate picks a unique copy name instead of colliding
+PASS duplicateProductTypeTemplate failure is caught, not an unhandled rejection
+PASS a second create while the first is still in flight is blocked with a notice
+PASS a rename cannot start while another catalog action is in flight
+PASS the catalog lock releases after a failure so the next action can proceed
+PASS a checklist save cannot start while a catalog action is in flight
+PASS a catalog action cannot start while a checklist save is in flight
+PASS a confirmed action does not fire while another catalog action is in flight
+PASS editor switching and closing are blocked while a catalog action is in flight
+PASS the condition reorder/move helper holds the catalog lock until the write settles
+PASS the condition helper releases the lock after a failed write
+PASS the condition helper cannot overlap an in-flight checklist save
+PASS the product-type removal confirm holds the catalog lock during its write
+PASS the condition delete confirm holds the catalog lock during its write
+27/27 SIPS template name-action checks passed
+

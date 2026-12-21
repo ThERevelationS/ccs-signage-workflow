@@ -1,0 +1,5 @@
+PASS a preserved local value cannot silently repopulate a verified remote blank without a newer field edit
+PASS shared/contact columns can use the latest verified edit across mapped local fields
+PASS field reconciliation routes preserved blanks through the existing conflict-review path before any app-wins write
+PASS partial Order reconciliation stays durably queued until every held field is resolved
+

@@ -1,0 +1,4 @@
+PASS side-by-side review compares exact permanent IDs and marks stale/unloaded Base44 records
+PASS missing/malformed/duplicate review identities fail closed and response is bounded to ten samples
+PASS Order pull includes capped names, client validates IDs, and desktop/mobile read-only review wiring exists
+

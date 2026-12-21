@@ -1,0 +1,46 @@
+
+[baseline-browser-mapping] The data in this module is over two months old.  To ensure accurate Baseline data, please update: `npm i baseline-browser-mapping@latest -D`
+[2m5:44:38 PM[22m [31m[1m[vite][22m[39m [31mInternal server error: Failed to resolve import "/@fsD:DevinProjectsccs-deploy-tipsrccomponentssipsTemplateBuilder.jsx" from "E:/Temp/sips-unsaved-navigation-3p7c8t/main.jsx". Does the file exist?[39m
+  Plugin: [35mvite:import-analysis[39m
+  File: [36mE:/Temp/sips-unsaved-navigation-3p7c8t/main.jsx[39m:2:28
+[33m  18 |  import React from "react";
+  19 |  import { createRoot } from "react-dom/client";
+  20 |  import TemplateBuilder from "/@fsD:DevinProjectsccs-deploy-tipsrccomponentssipsTemplateBuilder.jsx";
+     |                               ^
+  21 |  window.__savedRows = [{ id: "saved-1", text: "Completed installation", status: "Completed", approved_by: "Supervisor" }];
+  22 |  window.__writeAttempts = 0;[39m
+      at TransformPluginContext._formatLog (file:///D:/DevinProjects/ccs-deploy-tip/node_modules/vite/dist/node/chunks/dep-CkSfqg8D.js:42846:41)
+      at TransformPluginContext.error (file:///D:/DevinProjects/ccs-deploy-tip/node_modules/vite/dist/node/chunks/dep-CkSfqg8D.js:42843:16)
+      at normalizeUrl (file:///D:/DevinProjects/ccs-deploy-tip/node_modules/vite/dist/node/chunks/dep-CkSfqg8D.js:40820:23)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async file:///D:/DevinProjects/ccs-deploy-tip/node_modules/vite/dist/node/chunks/dep-CkSfqg8D.js:40939:37
+      at async Promise.all (index 5)
+      at async TransformPluginContext.transform (file:///D:/DevinProjects/ccs-deploy-tip/node_modules/vite/dist/node/chunks/dep-CkSfqg8D.js:40866:7)
+      at async EnvironmentPluginContainer.transform (file:///D:/DevinProjects/ccs-deploy-tip/node_modules/vite/dist/node/chunks/dep-CkSfqg8D.js:42641:18)
+      at async loadAndTransform (file:///D:/DevinProjects/ccs-deploy-tip/node_modules/vite/dist/node/chunks/dep-CkSfqg8D.js:36053:27)
+[2m5:44:38 PM[22m [31m[1m[vite][22m[39m Pre-transform error: Failed to resolve import "/@fsD:DevinProjectsccs-deploy-tipsrccomponentssipsTemplateBuilder.jsx" from "E:/Temp/sips-unsaved-navigation-3p7c8t/main.jsx". Does the file exist?
+  Plugin: [35mvite:import-analysis[39m
+  File: [36mE:/Temp/sips-unsaved-navigation-3p7c8t/main.jsx[39m:2:28
+[33m  18 |  import React from "react";
+  19 |  import { createRoot } from "react-dom/client";
+  20 |  import TemplateBuilder from "/@fsD:DevinProjectsccs-deploy-tipsrccomponentssipsTemplateBuilder.jsx";
+     |                               ^
+  21 |  window.__savedRows = [{ id: "saved-1", text: "Completed installation", status: "Completed", approved_by: "Supervisor" }];
+  22 |  window.__writeAttempts = 0;[39m
+node:internal/modules/run_main:111
+    triggerUncaughtException(
+    ^
+
+locator.waitFor: Timeout 30000ms exceeded.
+Call log:
+[2m  - waiting for getByRole('heading', { name: 'Checklist Builder' }) to be visible[22m
+
+    at run (D:\DevinProjects\ccs-deploy-tip\scripts\test-sips-template-unsaved-navigation-browser.mjs:29:63)
+    at async file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-sips-template-unsaved-navigation-browser.mjs:210:3 {
+  log: [
+    "  - waiting for getByRole('heading', { name: 'Checklist Builder' }) to be visible"
+  ],
+  name: 'TimeoutError'
+}
+
+Node.js v26.15.1

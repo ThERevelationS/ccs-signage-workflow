@@ -1,0 +1,2 @@
+Sales custom selection single-flight guard: 14/14 PASS.
+

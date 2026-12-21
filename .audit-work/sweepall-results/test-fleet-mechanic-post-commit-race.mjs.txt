@@ -1,0 +1,13 @@
+✔ Start Work stays durably committed when the mechanic link is revoked before its response (0.9633ms)
+✔ Save Progress stays durably committed when equipment scope is removed before its response (0.622ms)
+✔ Save Draft stays durably committed when estimate permission is removed before financial details return (0.1825ms)
+✔ Submit Estimate stays durably committed when the link expires before its response (0.1349ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 6.8022
+

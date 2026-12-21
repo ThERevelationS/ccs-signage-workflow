@@ -1,0 +1,18 @@
+✔ quantities sum per inventory item across parts (0.6051ms)
+✔ covered-but-below-reorder is advisory, not a shortage (0.0908ms)
+✔ exact coverage is neither shortage nor warning without a reorder point (0.082ms)
+✔ unreadable inventory is reported missing, never zero-stock (0.0541ms)
+✔ vendor groups carry only real shortages with cost and item link (0.4747ms)
+✔ supplier-less shortages group as unassigned rather than vanish (0.0786ms)
+✔ view renders shortage rows, supplier, and the draft-PO gate (2.985ms)
+✔ unapproved estimate explains the gate instead of offering the button (0.3711ms)
+✔ collapsed header summarizes counts (0.1811ms)
+✔ PO creation payload carries the estimate links and idempotency key (73.2861ms)
+ℹ tests 10
+ℹ suites 0
+ℹ pass 10
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 784.1775

@@ -1,0 +1,15 @@
+✔ successful refresh reports success (0.5807ms)
+✔ failed refresh reports failure without propagating a misleading mutation error (0.1161ms)
+✔ a synchronous refresh failure is also isolated (0.0711ms)
+✔ a confirmed mutation is never repeated just because list refresh fails (0.087ms)
+✔ after confirmed save and refresh failure, old visible work order is not focused (0.1156ms)
+✔ after failed refresh, missing retry button falls back to the status filter (0.0749ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 6
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 4.3694
+

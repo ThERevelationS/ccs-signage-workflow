@@ -1,0 +1,3 @@
+PASS a large downloaded Order sheet with a small update set is allowed, while oversized/invalid change sets fail closed
+PASS full Order preflight runs after matching and before any write, preserving Sales sheet guard and pending-Order holds
+

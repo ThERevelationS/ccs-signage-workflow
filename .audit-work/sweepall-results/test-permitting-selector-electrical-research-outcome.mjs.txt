@@ -1,0 +1,16 @@
+✔ zero reported documents does not imply no office, and separate electrical role gaps remain (1.1285ms)
+✔ both missing specific roles remain unestablished even with legacy broad electrical verification (0.1189ms)
+✔ exact saved profile ID AND state required for office comparison; names cannot substitute (0.152ms)
+✔ changed/missing server identity or non-success cannot be displayed as acknowledged research (0.3609ms)
+✔ failed archival or discovery stage, unknown run status and absent counts remain explicit (0.2251ms)
+✔ inputs and current office review fields stay unchanged and no network requests occur (0.0704ms)
+✔ picker shows role-specific research follow-up only after acknowledged response and preserves existing scan controls (1.5946ms)
+ℹ tests 7
+ℹ suites 0
+ℹ pass 7
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 6.7553
+

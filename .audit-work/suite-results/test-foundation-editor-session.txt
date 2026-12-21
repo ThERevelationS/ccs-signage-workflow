@@ -1,0 +1,11 @@
+ok ES1 start authors a draft through the commit path; discard removes it
+ok ES2 preview without a draft refuses honestly — never a phantom calculation
+ok ES3 a full start→preview cycle produces honest before/after money rows
+ok ES4 acceptance with the wrong proposal id refuses — no cross-wired commits
+ok ES5 acceptance after external project drift refuses — money never commits stale
+ok ES6 acceptance without the preliminary acknowledgment is impossible
+ok ES7 a well-formed full cycle accepts exactly once and resets the entry
+ok ES8 scope switching invalidates entries — previews never cross projects
+ok ES9 a blocked or unloaded context disables every mutation path
+ok ES10 malformed acknowledgments never register
+foundation-editor-session passed=10 failed=0

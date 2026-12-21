@@ -1,0 +1,13 @@
+PASS Desktop: create under Completed filter restores focus to status
+PASS Desktop: older work-order list refresh cannot overwrite a newer snapshot
+PASS Desktop: edit to Cancelled under Active filter keeps a safe focus
+PASS Mobile: Start Work board migration restores focus
+PASS Desktop: Start Work board migration restores focus
+PASS Desktop: confirmed save plus refresh failure exposes retry, not resubmit
+PASS Desktop: nested completion Escape stays in dialog; confirmed completion restores filtered focus
+PASS Desktop: reopening a Completed work order restores filtered focus
+PASS Mobile: refresh failure retry stays keyboard-accessible without duplicating edit
+PASS Desktop: dialog keyboard trap and Escape return to opener
+BROWSER_ACCEPTANCE_PASS=10
+
+[baseline-browser-mapping] The data in this module is over two months old.  To ensure accurate Baseline data, please update: `npm i baseline-browser-mapping@latest -D`

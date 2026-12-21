@@ -1,0 +1,38 @@
+[
+  {
+    "suite": "test-permitting-electrical-identity-browser.mjs",
+    "ms": 10449,
+    "ok": false,
+    "err": "Command failed: node scripts/test-permitting-electrical-identity-browser.mjs\n[baseline-browser-mapping] The data in this",
+    "tail": "\r | Node.js v26.15.1",
+    "failLine": "",
+    "at": "Timeout 8000ms exceeded"
+  },
+  {
+    "suite": "test-permitting-electrical-inquiry-browser.mjs",
+    "ms": 10567,
+    "ok": false,
+    "err": "Command failed: node scripts/test-permitting-electrical-inquiry-browser.mjs\n[baseline-browser-mapping] The data in this ",
+    "tail": "\r | Node.js v26.15.1",
+    "failLine": "",
+    "at": "Timeout 8000ms exceeded"
+  },
+  {
+    "suite": "test-permitting-map-browser.mjs",
+    "ms": 32129,
+    "ok": false,
+    "err": "Command failed: node scripts/test-permitting-map-browser.mjs\n[baseline-browser-mapping] The data in this module is over ",
+    "tail": "\r | Node.js v26.15.1",
+    "failLine": "at async file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-permitting-map-browser.mjs:33:279",
+    "at": "Timeout 30000ms exceeded"
+  },
+  {
+    "suite": "test-permitting-office-response-browser.mjs",
+    "ms": 9961,
+    "ok": false,
+    "err": "Command failed: node scripts/test-permitting-office-response-browser.mjs\n[baseline-browser-mapping] The data in this mod",
+    "tail": "\r | Node.js v26.15.1",
+    "failLine": "",
+    "at": "Timeout 8000ms exceeded"
+  }
+]

@@ -1,0 +1,36 @@
+PASS payroll membership evidence producer and verifier import one shared versioned contract
+PASS backend conflict-evidence producer validates the complete shared contract and fails closed before emitting malformed evidence
+PASS invalid backend payroll-membership provenance is distinguished from valid evidence conflicts through Payroll History
+PASS invalid-provenance investigation scopes authoritative Audit Trail without forwarding malformed expected evidence and preserves integrity validation on refresh
+PASS 15/15 canonical payroll-membership fixtures execute the shared backend/frontend implementation
+PASS 5/5 payroll-membership company-date DST boundary fixtures
+PASS 10/10 malformed/non-string payroll-membership inputs fail closed
+PASS stale audit responses cannot replace a newer requested scope
+PASS initial scoped mount chooses one deterministic audit request
+PASS rapid investigation changes request the newest TimeEntry scope
+PASS integrity investigation walks every scoped authoritative audit page without a record/page-count ceiling, treats 5000 only as request batch size, and uses has_more/cursor state for completeness while failing closed on malformed or non-progressing pagination
+PASS pure authoritative pagination validator accepts valid candidate state and directly rejects non-progressing, repeated, out-of-order, and contradictory pages
+PASS pure pagination validator directly covers malformed metadata/rows, TimeEntry scope, timestamp ordering, immutable IDs, missing cursors, and legitimate equal-timestamp boundaries
+PASS integrity investigation identifies malformed authoritative membership rows, explains failed rules, and uses row-local diagnostic identity for every diagnostic row without promoting it to authoritative evidence
+PASS integrity mode preserves every duplicate immutable Audit-ID row as a separate diagnostic and never collapses duplicate identity through an ID-keyed map
+PASS refresh-local opaque locators stay attached through filtering/rendering and prevent fresh response reordering from transferring integrity diagnostics
+PASS mixed valid/malformed duplicate Audit-ID rows keep deterministic row-local provenance classification without cross-row inheritance
+PASS exiting investigation clears filters and reloads recent audit history
+PASS unmount invalidates in-flight audit requests and suppresses late state updates
+PASS exact scoped audit rows are accepted only after TimeEntry integrity validation
+PASS mixed-TimeEntry scoped responses are rejected wholesale with diagnostic audit IDs
+PASS scoped rows missing a TimeEntry ID are treated as integrity failures
+PASS ordinary unscoped recent-history responses bypass scoped TimeEntry rejection
+PASS blank or missing expected conflict audit identities fail closed instead of being filtered away
+PASS expected conflict provenance validation uses one shared payroll-membership evidence contract without local rule duplication
+PASS malformed expected conflict provenance fails closed as an evidence-shape error before authoritative comparison
+PASS duplicate or contradictory expected conflict audit identities fail closed before completeness
+PASS blank or missing returned immutable audit identities fail closed before evidence verification
+PASS duplicate returned immutable audit identities fail closed before set collapse or completeness
+PASS scoped investigation fails closed when any expected conflict audit ID is missing
+PASS conflict evidence completeness is verified before scoped rows are presented
+PASS expected conflict audit IDs must also match immutable evidence content before display
+PASS conflict evidence comparison binds action, request, server time, company date, clock-in, and source
+PASS scoped refresh preserves expected immutable conflict evidence and the active investigation integrity mode
+PASS 17/17 Time Clock Audit Trail lifecycle, integrity, identity, completeness, evidence-content, and contract-version scenarios
+

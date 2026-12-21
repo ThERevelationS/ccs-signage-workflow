@@ -1,0 +1,12 @@
+✔ Automation reads track loading, error and latest-request ownership (0.6661ms)
+✔ Failed automation reads hide unverified rule counts and disable editing (0.4402ms)
+✔ A failed refresh cannot silently dismiss an earlier save error (0.0867ms)
+ℹ tests 3
+ℹ suites 0
+ℹ pass 3
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 3.9284
+

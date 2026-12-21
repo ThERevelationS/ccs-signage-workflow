@@ -1,0 +1,6 @@
+PASS stable-ID match, candidate/review categories, sort independence and no data mutation
+PASS invalid or duplicate Smartsheet IDs fail closed
+PASS report caps ID lists but retains full counts
+PASS audit API is admin-session-only, read-only and full-page-verified
+PASS Order Form admin review dialog is connected and has no write actions
+

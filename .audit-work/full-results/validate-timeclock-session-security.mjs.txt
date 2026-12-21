@@ -1,0 +1,7 @@
+PASS idle-session deadline is deterministic at 15 minutes
+PASS return-login reporting preserves authoritative state categories including unresolved prior punch review
+PASS inactivity lock clears sensitive UI only and contains no backend punch mutation
+PASS return login performs a passive authoritative status report only
+PASS activity, background-return, credential-reset, unresolved-punch, and corrected-shift approval warnings are present
+PASS 6/6 Time Clock personal-session security scenarios
+

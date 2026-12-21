@@ -1,0 +1,4 @@
+PASS Order Form sync widget ignores unrelated running Sales stages and shows Order results/stages only
+PASS Order-only relevance filter preserves concurrent shared Sales recovery logic
+PASS Order widget explains missing permanent row links without suggesting automatic relink or duplicate creation
+

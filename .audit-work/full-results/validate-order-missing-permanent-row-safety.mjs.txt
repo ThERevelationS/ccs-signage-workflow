@@ -1,0 +1,8 @@
+PASS sorting or moving a Smartsheet row cannot break an Order permanent-ID link
+PASS a deleted/recreated lookalike row with a new permanent ID is never treated as the original Order row
+PASS malformed or wrong-sheet identities fail closed
+PASS a missing permanent Order row independently forces needs-review status
+PASS Save & Sync tells the user exactly why the Order stayed queued
+PASS push path holds the original permanent link and does not search for replacement identity by visible values
+PASS admin link review explains movement versus delete/recreate permanent-ID behavior
+

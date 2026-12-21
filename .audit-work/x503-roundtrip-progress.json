@@ -1,0 +1,70 @@
+{
+ "steps": [
+  {
+   "name": "description-set",
+   "value": "u bracket"
+  },
+  {
+   "name": "qty",
+   "qty": "2"
+  },
+  {
+   "name": "search-enabled",
+   "enabled": true
+  },
+  {
+   "name": "search-retry",
+   "attempt": 1,
+   "alert": "",
+   "incomplete": true,
+   "empty": true
+  },
+  {
+   "name": "cards",
+   "attempts": 2,
+   "count": 1,
+   "first": "U Bracket (Center or Corner)Master Inventory: Verified priceAluminum Satin Anodized 1 per boxU Bracket (Center or Corner): $1.44 per eaChecked 2026-12-21Open sourceCompar"
+  },
+  {
+   "name": "median",
+   "boxes": 1,
+   "text": "Suggested unit cost: $1.44 per eaMiddle value of $1.44.Use this price"
+  },
+  {
+   "name": "use-price",
+   "present": 1,
+   "enabled": true
+  },
+  {
+   "name": "staged",
+   "staged": false
+  },
+  {
+   "name": "extended-math",
+   "costAfter": 2.88,
+   "qty": 2,
+   "medianUnit": 1.44,
+   "expected": 2.88,
+   "ok": true
+  },
+  {
+   "name": "save",
+   "writeCompleted": true,
+   "saveError": 0
+  },
+  {
+   "name": "persistence",
+   "reopened": true,
+   "evidenceBlocks": 1,
+   "summary": "Evidence for this line cost (1)",
+   "verifiedMentions": 1,
+   "inventoryMentions": 1,
+   "descAfter": "u bracket",
+   "costAfterReopen": "2.88"
+  },
+  {
+   "name": "VERDICT",
+   "pass": true
+  }
+ ]
+}

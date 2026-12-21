@@ -1,0 +1,2 @@
+PASS notification-templates (183 checks)
+

@@ -1,0 +1,19 @@
+ok rebar-off models are not_required with no cut lines
+ok invalid models are unavailable
+ok missing instance count fails closed
+ok cut lines derive per-instance runs scaled by instance count
+ok piece_count_total reflects the full scaled schedule
+ok FFD: 90in cuts on 240 stock pack two per bin with exact waste
+ok FFD: complementary cuts share a bin (130+100 into 240)
+ok smallest sufficient stock opens, never the longest
+ok first-fit reuses open bins before opening new stock
+ok a cut exceeding every stock length is a hard infeasibility, never silently dropped
+ok no stock metadata: cut lines stand but packing is honestly unresolved
+ok malformed stock entries are ignored with a warning, valid entries still used
+ok comma-separated string stock lengths parse
+ok manual material basis: no catalog stock, honestly unresolved
+ok piece budget exceeding skips packing with a warning, cut lines preserved
+ok different diameters pack in separate bar groups
+ok by_length summary aggregates bins per stock length
+ok malformed runs never enter the schedule
+foundation-reinforcement-cutschedule passed=18 failed=0

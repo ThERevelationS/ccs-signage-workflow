@@ -1,0 +1,45 @@
+{
+ "status": 201,
+ "body": {
+  "success": true,
+  "action": "create",
+  "record": {
+   "evidence_id": "epe_253bc9e8-35be-4e4b-aa5a-b88491e50d59",
+   "module_key": "metal",
+   "item_description": "ZZ Industrial Mounting Bracket galvanized 4in v2",
+   "spec_text": "galvanized steel / 4 inch",
+   "vendor_name": "ZZ Validation Supplies",
+   "source_type": "vendor_page",
+   "inventory_entity": null,
+   "inventory_part_id": null,
+   "unit_cost_cents": 783,
+   "unit_label": "each",
+   "currency": "USD",
+   "url": "https://raw.githubusercontent.com/ThERevelationS/ccs-signage-workflow/main/docs/vendor-fixtures/x207-validation-page.html",
+   "quoted_text": "ZZ Industrial Mounting Bracket, galvanized steel, 4 inch — $7.83 each — in stock.",
+   "captured_at": "2026-12-21T19:31:05.488Z",
+   "verified_at": "2026-12-21T19:31:05.444Z",
+   "verification_status": "unreachable",
+   "verification_detail": "vendor_origin_not_configured",
+   "last_verified_http_status": null,
+   "is_active": true,
+   "retired_at": null,
+   "retired_by_email": "",
+   "created_by_email": "permitbot@cincisigns.com",
+   "updated_by_email": "permitbot@cincisigns.com",
+   "created_at": "2026-12-21T19:31:05.355Z",
+   "updated_at": "2026-12-21T19:31:05.444Z",
+   "id": "6b297e797aea6739f8385226",
+   "created_date": "2026-12-21T19:31:05.408000",
+   "updated_date": "2026-12-21T19:31:05.554000",
+   "created_by_id": "service_5d4754aa-ccfd-4c35-992a-f7a6cf45a828",
+   "created_by": "service+5d4754aa-ccfd-4c35-992a-f7a6cf45a828@no-reply.base44.com",
+   "is_sample": false
+  },
+  "verification": {
+   "status": "unreachable",
+   "detail": "vendor_origin_not_configured",
+   "http_status": null
+  }
+ }
+}

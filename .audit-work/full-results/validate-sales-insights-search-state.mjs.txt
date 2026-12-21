@@ -1,0 +1,2 @@
+Sales Insights/workspace search-state isolation: 10/10 PASS.
+

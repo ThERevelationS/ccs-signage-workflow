@@ -1,0 +1,13 @@
+✔ Email Groups manager never interprets read failure as verified zero groups (0.5823ms)
+✔ Email Groups manager disables CRUD while group data is unverified (0.1099ms)
+✔ Automations recipient-group loading handles initial failure and retries safely (0.1616ms)
+✔ Automation editor opening and saving cannot use stale recipient-group choices (0.3482ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 4.4273
+

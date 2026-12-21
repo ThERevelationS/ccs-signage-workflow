@@ -1,0 +1,95 @@
+
+[baseline-browser-mapping] The data in this module is over two months old.  To ensure accurate Baseline data, please update: `npm i baseline-browser-mapping@latest -D`
+Error: [31m  Failed to scan for dependencies from entries:
+  E:/Temp/ccs-admin-nav-izuhOB/index.html
+
+  [39m[31mX [41;31m[[41;97mERROR[41;31m][0m [1mNo matching export in "E:/Temp/ccs-admin-nav-izuhOB/mockAuthorizedUserPersistence.js" for import "getUserDeletionImpactAdmin"[0m
+
+    src/components/admin/UserManagement.jsx:56:2:
+[37m      56 │   [32mgetUserDeletionImpactAdmin[37m,
+         ╵   [32m~~~~~~~~~~~~~~~~~~~~~~~~~~[0m
+
+
+[31mX [41;31m[[41;97mERROR[41;31m][0m [1mNo matching export in "E:/Temp/ccs-admin-nav-izuhOB/mockAuth.js" for import "getSessionToken"[0m
+
+    src/components/comms/sendStaffEmail.js:2:9:
+[37m      2 │ import { [32mgetSessionToken[37m } from "@/components/auth/EmailGate";
+        ╵          [32m~~~~~~~~~~~~~~~[0m
+
+
+[31mX [41;31m[[41;97mERROR[41;31m][0m [1mNo matching export in "E:/Temp/ccs-admin-nav-izuhOB/mockAuth.js" for import "getSessionUser"[0m
+
+    src/components/fleet/FleetModuleNav.jsx:25:9:
+[37m      25 │ import { [32mgetSessionUser[37m } from "@/components/auth/EmailGate";
+         ╵          [32m~~~~~~~~~~~~~~[0m
+
+
+[31mX [41;31m[[41;97mERROR[41;31m][0m [1mNo matching export in "E:/Temp/ccs-admin-nav-izuhOB/mockData.js" for import "isRetryableFunction"[0m
+
+    src/components/fleet/fleetInvoke.js:1:17:
+[37m      1 │ import { base44, [32misRetryableFunction[37m } from "@/api/base44Client";
+        ╵                  [32m~~~~~~~~~~~~~~~~~~~[0m
+
+
+[31mX [41;31m[[41;97mERROR[41;31m][0m [1mNo matching export in "E:/Temp/ccs-admin-nav-izuhOB/mockAuth.js" for import "getSessionToken"[0m
+
+    src/components/fleet/fleetInvoke.js:2:9:
+[37m      2 │ import { [32mgetSessionToken[37m } from "@/components/auth/EmailGate";
+        ╵          [32m~~~~~~~~~~~~~~~[0m
+
+
+[31mX [41;31m[[41;97mERROR[41;31m][0m [1mNo matching export in "E:/Temp/ccs-admin-nav-izuhOB/mockAuth.js" for import "getSessionToken"[0m
+
+    src/components/staff/staffEntities.js:2:9:
+[37m      2 │ import { [32mgetSessionToken[37m } from "@/components/auth/EmailGate";
+        ╵          [32m~~~~~~~~~~~~~~~[0m
+
+
+[31mX [41;31m[[41;97mERROR[41;31m][0m [1mNo matching export in "E:/Temp/ccs-admin-nav-izuhOB/mockAuth.js" for import "getSessionToken"[0m
+
+    src/components/workflow/NotificationService.jsx:2:9:
+[37m      2 │ import { [32mgetSessionToken[37m } from "@/components/auth/EmailGate";
+        ╵          [32m~~~~~~~~~~~~~~~[0m
+
+
+[31mX [41;31m[[41;97mERROR[41;31m][0m [1mNo matching export in "E:/Temp/ccs-admin-nav-izuhOB/mockAuth.js" for import "getSessionUser"[0m
+
+    src/pages/FleetSettings.jsx:10:18:
+[37m      10 │ import { useAuth, [32mgetSessionUser[37m } from "@/components/auth/EmailGa...
+         ╵                   [32m~~~~~~~~~~~~~~[0m
+
+
+    at failureErrorWithLog (D:\DevinProjects\ccs-deploy-tip\node_modules\esbuild\lib\main.js:1467:15)
+    at D:\DevinProjects\ccs-deploy-tip\node_modules\esbuild\lib\main.js:926:25
+    at runOnEndCallbacks (D:\DevinProjects\ccs-deploy-tip\node_modules\esbuild\lib\main.js:1307:45)
+    at buildResponseToResult (D:\DevinProjects\ccs-deploy-tip\node_modules\esbuild\lib\main.js:924:7)
+    at D:\DevinProjects\ccs-deploy-tip\node_modules\esbuild\lib\main.js:936:9
+    at new Promise (<anonymous>)
+    at requestCallbacks.on-end (D:\DevinProjects\ccs-deploy-tip\node_modules\esbuild\lib\main.js:935:54)
+    at handleRequest (D:\DevinProjects\ccs-deploy-tip\node_modules\esbuild\lib\main.js:628:17)
+    at handleIncomingPacket (D:\DevinProjects\ccs-deploy-tip\node_modules\esbuild\lib\main.js:653:7)
+    at Socket.readFromStdout (D:\DevinProjects\ccs-deploy-tip\node_modules\esbuild\lib\main.js:581:7)
+    at Socket.emit (node:events:514:20)
+    at addChunk (node:internal/streams/readable:618:12)
+    at readableAddChunkPushByteMode (node:internal/streams/readable:569:3)
+    at Socket.push (node:internal/streams/readable:443:5)
+    at Pipe.onStreamRead (node:internal/stream_base_commons:204:23)
+node:internal/modules/run_main:111
+    triggerUncaughtException(
+    ^
+
+locator.waitFor: Timeout 30000ms exceeded.
+Call log:
+[2m  - waiting for getByRole('search', { name: 'Search Admin pages and settings' }) to be visible[22m
+
+    at check (D:\DevinProjects\ccs-deploy-tip\scripts\test-admin-navigation-browser.mjs:75:81)
+    at async file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-admin-navigation-browser.mjs:318:3 {
+  log: [
+    "  - waiting for getByRole('search', { name: 'Search Admin pages and settings' }) to be visible"
+  ],
+  name: 'TimeoutError'
+}
+
+Node.js v26.15.1
+
+exit=1

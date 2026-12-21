@@ -1,0 +1,13 @@
+[
+ {
+  "direction": "request",
+  "url": "https://base44.app/api/apps/68dfcc5e57bbbc35387da97c/functions/estimatorPriceEvidenceAction",
+  "postData": "{\"action\":\"search_inventory\",\"session_token\":\"eyJlbWFpbCI6InBlcm1pdGJvdEBjaW5jaXNpZ25zLmNvbSIsInVzZXJuYW1lIjoicGVybWl0Ym90Iiwicm9sZSI6ImFkbWluIiwiaWF0IjoxNzk2MDU2Mzg5OTA2LCJleHAiOjE3OTg2NDgzODk5MDZ9.UG7FxsXE9yGWSmThL1NGVLOJh5pP1WqTBKgRoJopWq4\",\"item_description\":\"ZZ synthetic bracket kit\",\"unit_labe"
+ },
+ {
+  "direction": "response",
+  "url": "https://base44.app/api/apps/68dfcc5e57bbbc35387da97c/functions/estimatorPriceEvidenceAction",
+  "status": 200,
+  "body": "{\"success\":true,\"action\":\"search_inventory\",\"evidence\":[],\"incomplete_sources\":[]}"
+ }
+]

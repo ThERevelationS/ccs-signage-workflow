@@ -1,0 +1,18 @@
+✔ Changing or leaving Admin revokes delete owner and confirmation (1.1412ms)
+✔ Ordinary deletion succeeds once, closes its confirmation, and refreshes current directory (1.0429ms)
+✔ Late old deletion success cannot dismiss new confirmation or refresh current directory (0.2236ms)
+✔ Late old deletion failure cannot dismiss new confirmation or refresh current directory (0.0934ms)
+✔ Returning to identical session token cannot re-own an old response (0.12ms)
+✔ Current-session backend failure displays error, closes confirmation, refreshes, and releases lock (0.0966ms)
+✔ Stale, missing, or cross-user confirmations never dispatch a deletion (0.1323ms)
+✔ Unauthenticated, updating, or unverified directory cannot dispatch delete (0.2059ms)
+✔ Unmounted deletion completion cannot mutate the page or trigger a refresh (0.1439ms)
+ℹ tests 9
+ℹ suites 0
+ℹ pass 9
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 7.8169
+

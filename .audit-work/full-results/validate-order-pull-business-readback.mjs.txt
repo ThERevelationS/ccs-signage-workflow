@@ -1,0 +1,3 @@
+PASS read-back preserves Order permanent row and full business fields; failed or partial updates require review
+PASS Order business-field read-back occurs after bulk ACK and before snapshot writes, without modifying Sales flow
+

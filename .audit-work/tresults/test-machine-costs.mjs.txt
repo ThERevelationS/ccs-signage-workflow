@@ -1,0 +1,2 @@
+PASS machine costs (70+ asserts: normalize/aliases/clamps/profiles/idempotent, use-cost components, setup_billed, labor rate, inactive/null, weighted multiplier, margin+markup modes, bracket pick, tier_markups, mode precedence, >=100% guard, unresolved chart, chart default, overrides array/map/miss/unknown, step pipeline, second-side rules, fixed price_calc, disposable+account merge, unpriceable, dangling fields)
+

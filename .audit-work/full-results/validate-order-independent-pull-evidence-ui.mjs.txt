@@ -1,0 +1,3 @@
+PASS independent evidence maps permanent ID pairs, hides verified records, and fails closed on missing/duplicate/malformed reads
+PASS only Order Form admins read and display the independent evidence; read-only mobile panel survives Sales coordinator changes without touching shared widgets
+

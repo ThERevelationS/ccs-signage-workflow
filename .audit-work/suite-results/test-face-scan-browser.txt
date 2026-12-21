@@ -1,0 +1,20 @@
+node:internal/modules/esm/resolve:241
+    throw new ERR_MODULE_NOT_FOUND(
+          ^
+
+Error [ERR_MODULE_NOT_FOUND]: Cannot find module 'E:\Temp\timeclock-browser-check\node_modules\playwright\index.mjs' imported from D:\DevinProjects\ccs-deploy-tip\scripts\test-face-scan-browser.mjs
+    at finalizeResolution (node:internal/modules/esm/resolve:241:11)
+    at moduleResolve (node:internal/modules/esm/resolve:846:10)
+    at defaultResolve (node:internal/modules/esm/resolve:973:11)
+    at #cachedDefaultResolve (node:internal/modules/esm/loader:758:20)
+    at #resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:778:38)
+    at ModuleLoader.resolveSync (node:internal/modules/esm/loader:816:56)
+    at ModuleLoader.getOrCreateModuleJob (node:internal/modules/esm/loader:655:27)
+    at node:internal/modules/esm/loader:693:32
+    at TracingChannel.tracePromise (node:diagnostics_channel:582:22)
+    at ModuleLoader.import (node:internal/modules/esm/loader:689:21) {
+  code: 'ERR_MODULE_NOT_FOUND',
+  url: 'file:///E:/Temp/timeclock-browser-check/node_modules/playwright/index.mjs'
+}
+
+Node.js v26.15.1

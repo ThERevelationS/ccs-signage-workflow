@@ -1,0 +1,3 @@
+PASS: initial and repeat refresh, confirmation/loading/view guards, visible and filtered reopen focus.
+PASS: 11 completion focus scenarios, synthetic successful and rejected submissions, plus existing reopening and refresh coverage.
+

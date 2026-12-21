@@ -1,0 +1,11 @@
+PASS browser/server caps agree at 25 and stricter configured limits remain effective
+PASS actual shared push limit changes only targeted pending-Order Save & Sync
+PASS actual backend action rejects oversized batches before claiming a run or invoking the push
+PASS actual client blocks oversized requests locally and accepts lower limits only with verified no-write rejection evidence
+PASS actual form processes 60 Orders over three clicks without clearing or resending untouched batches
+PASS lost acknowledgment reads back only the attempted batch and preserves truthful remaining-queue status
+PASS partial completion preserves failed and unsubmitted Orders and reports the total remaining queue
+PASS a newer revision stays queued alongside untouched batches after a delayed success response
+PASS verified lower server limit is applied on the next user click without automatic replay or lost markers
+PASS same-tick repeated clicks cannot submit a second batch while the first batch is in flight
+

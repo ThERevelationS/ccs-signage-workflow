@@ -1,0 +1,4 @@
+PASS healthy connector/configuration permits a real backup attempt without pretending upload/readback were tested
+PASS only nonempty JSON metadata for this permanent Order sheet counts; filenames never prove recoverability
+PASS admin-gated route and existing Order review UI are read-only with stale-request protection
+

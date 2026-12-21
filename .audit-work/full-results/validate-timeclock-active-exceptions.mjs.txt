@@ -1,0 +1,15 @@
+PASS archived test/admin active rows do not create phantom Needs Attention alerts
+PASS real invalid active shift gets actionable critical alert without invalid date formatting
+PASS existing missed-clock-out and orphaned-live-shift alerts still display
+PASS unresolved missed punch is visible to management without being treated as an active shift
+PASS completed employee-attested missed Clock In routes directly to final shift approval
+PASS active reconstructed missed Clock In cannot be offered final shift approval before Clock Out
+PASS resolved punch exception does not remain in Needs Attention
+PASS missed Clock Out report is deduplicated against its needs_resolution shift alert
+PASS orphaned punch exception becomes a critical management integrity alert
+PASS corrected completed shift stays in Needs Attention until separate shift approval
+PASS scheduled open punch case replaces the duplicate generic old-shift warning
+PASS fresh Worked Through acknowledgement suppresses stale-shift manager warning
+PASS expired Worked Through acknowledgement allows stale-shift warning to return
+PASS 13/13 Time Clock management exception renderer scenarios
+

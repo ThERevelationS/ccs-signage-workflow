@@ -1,0 +1,2 @@
+Sales person alias + Smartsheet first-name translation: 47/47 PASS.
+

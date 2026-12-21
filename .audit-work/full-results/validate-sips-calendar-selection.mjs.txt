@@ -1,0 +1,22 @@
+PASS active mobile: selected day cannot be cleared through a second click
+PASS active mobile: empty calendar selection never writes or closes
+PASS active mobile: selecting a new date only saves the local calendar date
+PASS active mobile: explicit clear still opens confirmation
+PASS active mobile: date trigger shows saving feedback and cannot reopen during save
+PASS active desktop: selected day cannot be cleared through a second click
+PASS active desktop: empty calendar selection never writes or closes
+PASS active desktop: selecting a new date only saves the local calendar date
+PASS active desktop: explicit clear still opens confirmation
+PASS active desktop: date trigger shows saving feedback and cannot reopen during save
+PASS Revisit Later mobile: selected day cannot be cleared through a second click
+PASS Revisit Later mobile: empty calendar selection never writes or closes
+PASS Revisit Later mobile: selecting a new date only saves the local calendar date
+PASS Revisit Later mobile: explicit clear still opens confirmation
+PASS Revisit Later mobile: date trigger shows saving feedback and cannot reopen during save
+PASS Revisit Later desktop: selected day cannot be cleared through a second click
+PASS Revisit Later desktop: empty calendar selection never writes or closes
+PASS Revisit Later desktop: selecting a new date only saves the local calendar date
+PASS Revisit Later desktop: explicit clear still opens confirmation
+PASS Revisit Later desktop: date trigger shows saving feedback and cannot reopen during save
+20/20 SIPS calendar-selection regression checks passed
+

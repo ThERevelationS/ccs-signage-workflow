@@ -1,0 +1,2 @@
+PASS customer quote rows (4 cases)
+PASS pipeline status + quote rows (18 cases)

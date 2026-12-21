@@ -1,0 +1,11 @@
+PASS future revisit clears atomically on completion
+PASS past revisit remains unchanged on completion
+PASS today revisit remains in active queue on completion
+PASS no revisit is guarded even if missing from loaded record
+PASS concurrent future revisit rejects stale no-date completion
+PASS concurrent future revisit change rejects stale future-date completion
+PASS unrelated Work Order updates do not block completion
+PASS Save & Revisit still saves explicit future date without completing
+PASS Save & Revisit can clear date and leave job active
+9/9 SIPS Revisit/completion regression checks passed
+

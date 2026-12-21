@@ -1,0 +1,4 @@
+PASS estimate acceptance function (16 cases)
+
+recordEstimateAcceptance error: Authentication required
+recordEstimateAcceptance error: Authentication required

@@ -1,0 +1,11 @@
+estimatorProjectWrite coerced scalar fields on FoundationProject: project_name
+estimatorProjectWrite coerced scalar fields on ChannelLetterInstallation: project_name
+estimatorProjectWrite coerced scalar fields on VinylProject: project_name
+estimatorProjectWrite coerced scalar fields on CNCProject: project_name
+estimatorProjectWrite coerced scalar fields on LaserProject: project_name
+estimatorProjectWrite coerced scalar fields on MetalProject: project_name
+estimatorProjectWrite coerced scalar fields on BrickStoneProject: project_name
+estimatorProjectWrite coerced scalar fields on MaintenanceProject: project_name
+estimatorProjectWrite coerced scalar fields on Project: project_name
+estimatorProjectWrite coerced scalar fields on CustomItemsProject: project_name
+PASS estimatorProjectWrite authorization, CAS, proxy routing, blank-product recovery and inventory catalog

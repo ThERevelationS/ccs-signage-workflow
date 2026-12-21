@@ -1,0 +1,5 @@
+PASS TimeClock page: in-flight reads for employee A cannot apply after logout or employee switch
+PASS TimeClock page: overlapping refreshes accept only the newest request
+PASS static session-load fencing contracts verified
+PASS 3/3 Time Clock session-load fencing scenarios
+

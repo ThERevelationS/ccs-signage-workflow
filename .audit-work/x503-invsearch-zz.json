@@ -1,0 +1,17 @@
+{
+ "full": {
+  "success": true,
+  "action": "search_inventory",
+  "evidence": [],
+  "incomplete_sources": [
+   "ChannelLetterInstallEquipment",
+   "ChannelLetterInstallInventory",
+   "DimensionalLetterMaterial",
+   "VinylInventory",
+   "SignLightingInventory",
+   "SignHardwareInventory",
+   "LaborServiceInventory",
+   "SignPartsSuppliesInventory"
+  ]
+ }
+}

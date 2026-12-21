@@ -1,0 +1,5 @@
+PASS backup/Smartsheet permanent sheet identity, exact revision, row count, and persisted artifact must all agree
+PASS actual backend guard verifies directly before first write, permits fresh definitive-429 recheck, and skips prior version after confirmed write
+PASS stale, missing, changed, inaccessible or unowned first-write evidence fails closed; backup-off and Sales behavior remain unchanged
+PASS actual Order POST/PUT entry points and 429 retries enforce the captured backup; blocked batch writes retain pending markers
+

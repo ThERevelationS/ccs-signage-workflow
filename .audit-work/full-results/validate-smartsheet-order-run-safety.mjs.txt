@@ -1,0 +1,5 @@
+PASS completed Orders and intentionally disabled datasets do not cause false reviews
+PASS blocked, partial and ambiguous Order sync results always require review
+PASS backend records Order metadata failures and coordinator cannot falsely mark a failed Order run complete
+PASS shared sync surfaces describe both Sales and Order review without misleading completion
+

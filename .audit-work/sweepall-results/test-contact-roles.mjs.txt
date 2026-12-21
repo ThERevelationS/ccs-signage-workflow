@@ -1,0 +1,2 @@
+PASS contact-roles (273 asserts)
+

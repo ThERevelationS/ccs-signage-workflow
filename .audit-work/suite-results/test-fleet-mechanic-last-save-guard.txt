@@ -1,0 +1,17 @@
+✔ reopened tab with new request id recognizes latest unchanged applied Save (0.6152ms)
+✔ different work content remains a distinct Save (0.0568ms)
+✔ stale marker after intervening work-order update never blocks new Save (0.044ms)
+✔ unfinished or failed receipts cannot be described as applied (0.0404ms)
+✔ missing and conflicting receipt marker data fail closed (0.0712ms)
+✔ mechanic grant or equipment work-order crossovers never deduplicate (0.0599ms)
+✔ Start Work and non-Fleet receipts cannot masquerade as saved progress (0.0469ms)
+✔ work order version is required and must equal durable receipt version (0.0444ms)
+✔ backend rechecks live grant before reading matching receipt and checks integrity (81.6445ms)
+ℹ tests 9
+ℹ suites 0
+ℹ pass 9
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 87.4474

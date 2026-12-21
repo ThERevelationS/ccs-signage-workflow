@@ -1,0 +1,26 @@
+PASS multi-candidate schema requests ranked candidates and mirrors top-level fields
+PASS candidate picker populates the verify form from the selected candidate
+PASS AI response falls back to a synthesized single candidate when candidates[] is absent
+PASS per-field confidence grades key fields and renders badges
+PASS multi-photo capture caps at four, uploads all, and sends every URL to the model
+PASS live barcode scan polls BarcodeDetector on a camera stream and always stops tracks
+PASS camera scan is only offered when the platform supports it
+PASS clipboard paste and drag-drop feed the photo pipeline
+PASS recent open identifications are resumable inside the dialog
+PASS research sources and vendor listing render as safe external links
+PASS Ctrl+Enter in the query field triggers identification
+PASS write-safety invariants survive: session key, CAS, busy gating, Escape lock, focus restore
+PASS scanning state is cleared when the dialog closes
+PASS in-dialog request creation posts to fleetRequestAction with a stable creation key
+PASS request edits regenerate the creation key so unchanged retries stay idempotent
+PASS duplicate matches and the done step can raise a linked request
+PASS cross-reference chips start a fresh session without losing the saved review
+PASS a hardware wedge scanner's Enter in the barcode field triggers identification
+PASS duplicate cards surface the existing part's physical location
+PASS live inventory matches surface already-stocked parts before any AI call
+PASS AI fitment check sends selected equipment detail and keeps verdicts review-only
+PASS AI vendor options render as an apply-on-click comparison in Procurement
+PASS fitment verdicts reset on every new analysis, resume, reset, and re-search
+PASS the verified candidate can be requested as a new part without promoting it
+24/24 part-lookup upgrade contract checks passed
+

@@ -1,0 +1,22 @@
+✔ exact committed event is a historical reference, not a verified authority (1.0058ms)
+✔ no event for exact profile/canonical office/role is unresolved, never inferred by names (0.1612ms)
+✔ issuer and inspector require separate exact evidence; broad electrical remains excluded (0.4155ms)
+✔ uncommitted newer verify or revoke cannot be treated as a current review (0.0788ms)
+✔ current revocation overrides earlier verification without deleting history (0.6212ms)
+✔ latest replacement verify represents event history but does not verify current sources (0.0697ms)
+✔ ambiguous current events and scopes fail closed (0.084ms)
+✔ corrupt committed record cannot become a positive reference (0.1336ms)
+✔ official HTML review is possible without a PDF source id, still not freshly verified (0.1049ms)
+✔ creating or uncertain profile reservation is not trusted (0.1305ms)
+✔ missing and malformed identity fail closed without linking to namesakes (0.0761ms)
+✔ non-Ohio/Kentucky records are not assigned inferred roles; Ohio listed first (0.099ms)
+✔ repeat event or profile/locality IDs and malformed office collection halt reconciliation (0.3147ms)
+✔ 6,000 independently linked role assignments remain uncapped and unchanged (39.4675ms)
+ℹ tests 14
+ℹ suites 0
+ℹ pass 14
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 49.5909

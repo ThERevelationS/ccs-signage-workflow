@@ -1,0 +1,34 @@
+✔ locality picker only presents staff-verified explicit authority relationships as confirmed (1.0873ms)
+✔ unverified localities remain usable under existing workflow with a warning (0.0816ms)
+✔ authority display covers the canonical role vocabulary (0.0832ms)
+✔ selection derives authority from the selected configured locality, not AI claims (0.0544ms)
+✔ saved permit locality links retain partial review after Apply and later staff changes (1.7162ms)
+✔ unlinked and duplicate saved locality references fail closed instead of borrowing review (0.1641ms)
+✔ Work Order group recomputes live authority status from saved permit line locality IDs (0.4908ms)
+✔ permit lines identify the exact staff-reviewed office, not other offices in the locality (0.2672ms)
+✔ renamed, duplicate, mismatched-type and missing offices fail closed (0.177ms)
+✔ permit line row shows an accessible office-specific review badge from current configured offices (0.7823ms)
+✔ stable office ID survives office rename and type changes within its locality (0.1524ms)
+✔ missing or duplicate stable office IDs fail closed without legacy name fallback (0.1701ms)
+✔ new permit lines persist locality office IDs and locality changes clear unsafe old IDs (0.4833ms)
+✔ manual locality selection uses the same partial authority coverage language as address resolution (0.0978ms)
+✔ address result visually separates geographic confidence from staff-verified authority (0.0925ms)
+✔ address result authority labels come from backend verified roles, not AI text (0.0513ms)
+✔ address result visually separates geographic confidence from staff-verified authority (0.0766ms)
+✔ address result authority labels come from backend verified roles, not AI text (0.0462ms)
+✔ legacy office linking offers unique IDs only within the selected locality (7.9728ms)
+✔ deleted stable office references allow staff repair, but renamed or duplicate IDs remain protected (0.2559ms)
+✔ repair UI is restricted to available explicit choices and preserves the old ID in concurrency guards (0.5269ms)
+✔ legacy office link dialog restores keyboard focus and keeps failures actionable (0.2389ms)
+✔ legacy link requires explicit staff confirmation and guarded single-line persistence (0.5313ms)
+✔ office repair freshness rejects concurrent deletion, rename, role revocation and duplicate IDs (0.1993ms)
+✔ repair handler checks office snapshot on both sides of CAS; post-save read uncertainty does not imply verified authority (0.4494ms)
+ℹ tests 25
+ℹ suites 0
+ℹ pass 25
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 19.9237
+

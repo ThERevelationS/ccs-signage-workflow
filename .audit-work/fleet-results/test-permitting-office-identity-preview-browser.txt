@@ -1,0 +1,15 @@
+PASS layout and tap target 320
+PASS keyboard preview and readable snapshot 320
+PASS layout and tap target 390
+PASS keyboard preview and readable snapshot 390
+PASS layout and tap target 1280
+PASS keyboard preview and readable snapshot 1280
+PASS unsaved draft refused without invocation 390
+PASS late result and return to old selection stay hidden 390
+PASS explicit conflict failure 390
+PASS explicit digest failure 390
+PASS explicit approved failure 390
+PASS panel closure suppresses late response 390
+12/12 Chromium checks passed
+
+[baseline-browser-mapping] The data in this module is over two months old.  To ensure accurate Baseline data, please update: `npm i baseline-browser-mapping@latest -D`

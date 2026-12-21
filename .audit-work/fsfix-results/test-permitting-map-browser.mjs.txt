@@ -1,0 +1,16 @@
+
+[baseline-browser-mapping] The data in this module is over two months old.  To ensure accurate Baseline data, please update: `npm i baseline-browser-mapping@latest -D`
+node:internal/modules/run_main:111
+    triggerUncaughtException(
+    ^
+
+page.waitForFunction: Timeout 30000ms exceeded.
+    at release (D:\DevinProjects\ccs-deploy-tip\scripts\test-permitting-map-browser.mjs:32:222)
+    at async file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-permitting-map-browser.mjs:33:279
+    at async check (D:\DevinProjects\ccs-deploy-tip\scripts\test-permitting-map-browser.mjs:31:926)
+    at async file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-permitting-map-browser.mjs:33:36 {
+  log: [],
+  name: 'TimeoutError'
+}
+
+Node.js v26.15.1

@@ -1,0 +1,2 @@
+PASS double-sided (125+ asserts: mode vocabulary + freeze, flag aliases incl spec triple, all six modes, scalar shorthand, bare pct-field interop, machine_override precedence + all override shapes, unrecognized-mode skip + warnings, fail-closed missing values, clamps, >100% honored, boolean flag guard, cent-safe rounding, disabled passthrough, rule API precedence, quote qty forwarding + flat line-level + per-unit)
+

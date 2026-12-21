@@ -1,0 +1,14 @@
+✔ Automation read deadline validates bounds and leaves normal results intact (1.1138ms)
+✔ Hung read times out and its late successful result cannot become the winner (21.3855ms)
+✔ Late read rejection after timeout is observed without unhandled rejection (14.6786ms)
+✔ A non-timeout read failure remains a read failure, never a false verified row (0.1932ms)
+✔ Both uncertain Automation reads have timeouts, timeout messaging, ownership and released locks (0.3363ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 40.1534
+

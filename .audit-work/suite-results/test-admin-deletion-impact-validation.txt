@@ -1,0 +1,13 @@
+✔ Complete, identity-bound report returns unchanged, including valid zero counts (0.7207ms)
+✔ Fail closed for missing, stale or cross-identity request/target (0.4121ms)
+✔ Fail closed for incomplete/corrupt scan sections, without invented zero values (0.9707ms)
+✔ Fail closed for malformed root or missing read-only proof (0.1785ms)
+✔ Client proxy validates backend reply before returning impact to UI (0.3126ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 5.7175

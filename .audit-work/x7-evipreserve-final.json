@@ -1,0 +1,39 @@
+{
+ "part": {
+  "cost": 6.25,
+  "ext": 12.5,
+  "qty": 2,
+  "eviCount": 3,
+  "eviRows": [
+   {
+    "cents": 720,
+    "status": "verified",
+    "unit": "bag"
+   },
+   {
+    "cents": 450,
+    "status": "verified",
+    "unit": "bag"
+   },
+   {
+    "cents": 625,
+    "status": "verified",
+    "unit": "bag"
+   }
+  ],
+  "invId": "6b29aa70bb1c36a4bb1674e1",
+  "invEntity": "FoundationInventory",
+  "invName": "ZZ X7 evidence-preserve concrete",
+  "sync": "manual_addon",
+  "override": true
+ },
+ "catalog": {
+  "name": "ZZ X7 evidence-preserve concrete",
+  "type": "bagged_concrete",
+  "unit": "bag",
+  "cost": 6.25,
+  "key": "inventory-part-request:6b29aa2faf0428f5a8e453eb",
+  "supplier": ""
+ },
+ "pass": true
+}

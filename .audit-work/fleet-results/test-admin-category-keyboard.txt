@@ -1,0 +1,14 @@
+✔ Category arrows wrap and Home/End reach boundaries without changing category (0.5813ms)
+✔ Keyboard handling works with both full admin and reduced category counts (0.1882ms)
+✔ Category keyboard movement focuses neighbors; only buttons activate changes (0.3612ms)
+✔ Selected categories and all Admin tab levels show a distinct keyboard focus ring (0.2216ms)
+✔ Search result dismissal preserves keyboard focus on the existing input (0.0638ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 4.3974
+

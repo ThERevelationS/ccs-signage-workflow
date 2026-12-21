@@ -1,0 +1,37 @@
+✔ Account baseline matches every editable Account-tab field and excludes historical password (1.7535ms)
+✔ Account full_name edit requires confirmation before closing (0.5187ms)
+✔ Account username edit requires confirmation before closing (0.1128ms)
+✔ Account role edit requires confirmation before closing (0.0808ms)
+✔ Account sales_roles edit requires confirmation before closing (0.1154ms)
+✔ Account can_import_export edit requires confirmation before closing (0.0964ms)
+✔ Account can_order_export edit requires confirmation before closing (0.0686ms)
+✔ Account can_view_resources edit requires confirmation before closing (0.066ms)
+✔ Account employment_type edit requires confirmation before closing (0.0807ms)
+✔ Account can_work_pause edit requires confirmation before closing (0.108ms)
+✔ Account password_hash edit requires confirmation before closing (0.5777ms)
+✔ Account can_self_approve_shifts edit requires confirmation before closing (0.0678ms)
+✔ Account force_password_reset edit requires confirmation before closing (0.044ms)
+✔ Account is_deactivated edit requires confirmation before closing (0.0419ms)
+✔ Account is_owner edit requires confirmation before closing (0.0348ms)
+✔ Account notification_prefs edit requires confirmation before closing (0.0441ms)
+✔ Restored value and erased new password return to a clean Account draft (0.1471ms)
+✔ Declining discard keeps Account state including unsaved role and password (0.0536ms)
+✔ Explicit confirmed discard closes editor and purges Account baseline (0.0804ms)
+✔ Confirmed discard clears a typed Time Clock password from editor state (0.0497ms)
+✔ Switching user with unsaved Account details is confirmation-gated (0.0927ms)
+✔ Switching user with a clean Account draft resets the baseline (0.0731ms)
+✔ HR and Account simultaneous changes share one safe discard confirmation (0.0832ms)
+✔ Session and employee identity fence the Account dirty-check (0.063ms)
+✔ Confirmation cannot cross sessions or save operations (0.1877ms)
+✔ Same employee selection cannot silently reset an Account draft (0.0595ms)
+✔ Account draft reset on current-session save and session change is explicit (0.3549ms)
+✔ Account draft protection doesn't block legitimate Account saves (0.162ms)
+ℹ tests 28
+ℹ suites 0
+ℹ pass 28
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 9.532
+

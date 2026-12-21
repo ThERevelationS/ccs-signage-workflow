@@ -1,0 +1,2 @@
+PASS samevalue-emptyclass (55 cases)
+

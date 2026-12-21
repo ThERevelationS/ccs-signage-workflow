@@ -1,0 +1,8 @@
+PASS notification record recipient guard — stale-cache fallback verified
+
+[read-budget] Notification staff directory: 1 page(s), 2 rows, 0ms
+[read-budget] Notification staff directory: 1 page(s), 3 rows, 0ms
+[read-budget] Notification staff directory: 1 page(s), 3 rows, 0ms
+notificationAction error: recipient_email is not an active staff account.
+[read-budget] Notification staff directory: 1 page(s), 4 rows, 0ms
+notificationAction error: recipient_email is not an active staff account.

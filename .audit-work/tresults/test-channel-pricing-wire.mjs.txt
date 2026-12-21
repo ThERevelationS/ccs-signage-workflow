@@ -1,0 +1,2 @@
+PASS channel-pricing-wire (160 asserts: config detection, context blocks, cost-line projection parity, verbatim passthrough, line/project sell, tier/fixed/market/break/template/machine pricing, zero-qty, dangling tier_ref, inactive template/row, expired row, engine-vs-legacy precedence, sourceProjectEconomics end-to-end)
+

@@ -1,0 +1,21 @@
+{
+ "status": 200,
+ "body": {
+  "success": true,
+  "action": "verify",
+  "results": [
+   {
+    "id": "6b297e037645b4dfdb958023",
+    "evidence_id": "epe_d7fef19d-e4e9-4d0a-9d11-fa676bc8a653",
+    "ok": false,
+    "error": "verification_rate_limited",
+    "retry_after_seconds": 891
+   }
+  ],
+  "returned": 1,
+  "verified_count": 0,
+  "rate_limited_count": 1,
+  "batch_max": 5,
+  "row_interval_seconds": 900
+ }
+}

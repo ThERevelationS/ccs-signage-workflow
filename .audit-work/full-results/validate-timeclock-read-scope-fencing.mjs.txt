@@ -1,0 +1,8 @@
+PASS PTOBalanceView: in-flight read for employee A cannot apply under employee B
+PASS PTOBalanceView: late A resolution cannot overwrite applied B state
+PASS TimeClockShiftDetail: in-flight detail for entry A cannot apply under entry B
+PASS FaceEnrollmentDialog: captured face data cannot be bound to a different employee record
+PASS FaceEnrollmentDialog: save acknowledgement after close cannot fire completion callbacks
+PASS static fencing contracts verified
+PASS 6/6 Time Clock read-scope fencing scenarios
+

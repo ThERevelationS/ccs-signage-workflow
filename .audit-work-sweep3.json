@@ -1,0 +1,42 @@
+{
+ "scripts/validate-timeclock-employee-today-card.mjs": {
+  "status": "fail",
+  "passes": 1,
+  "fails": 0,
+  "err": "Error: Cannot find module '@/components/fleet/fleetInvoke'\r"
+ },
+ "scripts/validate-timeclock-face-scan.mjs": {
+  "status": "fail",
+  "passes": 0,
+  "fails": 0,
+  "err": "ReferenceError: createFaceMatcher is not defined\r"
+ },
+ "scripts/validate-timeclock-global-pause-event-ui.mjs": {
+  "status": "fail",
+  "passes": 0,
+  "fails": 0,
+  "err": "Error: Cannot find module '@/components/timeclock/timeClockReadCache'\r"
+ },
+ "scripts/validate-timeclock-punch-reporting.mjs": {
+  "status": "fail",
+  "passes": 2,
+  "fails": 0,
+  "err": "AssertionError [ERR_ASSERTION]: The input did not match the regular expression /<TimeClockPunchExceptionReport[\\s\\S]*correctionRequests=\\{correctionRe"
+ },
+ "scripts/validate-timeclock-quickclock-status-ui.mjs": {
+  "status": "fail",
+  "passes": 0,
+  "fails": 0,
+  "err": "Error: Cannot find module '@/components/fleet/fleetInvoke'\r"
+ },
+ "scripts/validate-timeclock-read-scope-fencing.mjs": {
+  "status": "fail",
+  "passes": 0,
+  "fails": 0,
+  "err": "Error: Cannot find module '@/lib/loadAllEntityRows'\r"
+ },
+ "scripts/validate-timeclock-request-fencing.mjs": {
+  "status": "pass",
+  "passes": 5
+ }
+}

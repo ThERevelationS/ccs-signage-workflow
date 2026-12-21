@@ -1,0 +1,14 @@
+✔ Search indexes all 17 Admin pages and 15 real nested settings (6.6104ms)
+✔ Search matches natural terms and prioritizes directly named destinations (1.2398ms)
+✔ Search never exposes restricted parent or nested destinations to non-admins (0.4592ms)
+✔ Nested routing validates available subtabs and defaults to existing panels (0.3225ms)
+✔ Search UI is keyboard-accessible and bounded in the Admin navigation card (0.1236ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 12.3534
+

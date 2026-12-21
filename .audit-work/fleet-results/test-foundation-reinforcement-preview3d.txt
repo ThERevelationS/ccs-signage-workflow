@@ -1,0 +1,11 @@
+ok modeled supports render one marker per derived position
+ok markers are bottom-resting segments rising to the mat bearing elevation
+ok marker positions span the steel-region grid, centered in the footprint
+ok markers carry the mat assignment
+ok unconfigured supports render no markers and no errors
+ok rebar-off items render no markers
+ok legacy version-1 items render no markers and stay legacy
+ok markers are nominal visual hints, never dimensioned objects
+ok hidden reinforcement suppresses markers too
+foundation-reinforcement-preview3d passed=9 failed=0
+

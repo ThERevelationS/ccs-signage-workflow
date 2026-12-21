@@ -1,0 +1,7 @@
+PASS unresolved evidence blocks pulls and rejects a different run identity
+PASS exact run identity flips evidence to verified_complete and unblocks pulls
+PASS concurrent evidence changes fail the conditional write instead of overwriting
+PASS resolution action is admin-gated, identity-checked, link-verified, and never replays writes
+PASS relink action is admin-gated, permanent-ID-only, remote-verified, duplicate-guarded, and write-scoped
+PASS resolution UI requires a completed review of every recorded batch and resets on evidence change
+

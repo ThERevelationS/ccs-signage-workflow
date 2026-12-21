@@ -1,0 +1,3 @@
+PASS Save & Sync status precedence is explicit and non-misleading
+PASS compact toolbar status and reload reconciliation keep pending Smartsheet state accurate
+

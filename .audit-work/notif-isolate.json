@@ -1,0 +1,92 @@
+{
+ "rec": {
+  "success": true,
+  "action": "record",
+  "notification": {
+   "recipient_email": "zzx7qa3@cincisigns.com",
+   "category": "system",
+   "severity": "info",
+   "title": "ZZ isolation probe",
+   "body": "direct record test",
+   "deep_link": "",
+   "source_event": "zz_probe",
+   "source_id": "",
+   "dedupe_key": "zzx7qa3@cincisigns.com:zz-isolate-01",
+   "creation_request_key": "notif:zzx7qa3@cincisigns.com:zz-isolate-01",
+   "meta": {},
+   "read_at": null,
+   "snoozed_until": null,
+   "handled_at": null,
+   "handled_by": null,
+   "created_by": "service+5d4754aa-ccfd-4c35-992a-f7a6cf45a828@no-reply.base44.com",
+   "id": "6b295d5ecf95d6c876192546",
+   "created_date": "2026-12-21T17:09:50.378309Z",
+   "updated_date": "2026-12-21T17:09:50.378311Z",
+   "created_by_id": "service_5d4754aa-ccfd-4c35-992a-f7a6cf45a828",
+   "is_sample": false
+  },
+  "reused": false
+ },
+ "inbox1": {
+  "success": true,
+  "action": "list_mine",
+  "notifications": [
+   {
+    "recipient_email": "zzx7qa3@cincisigns.com",
+    "category": "system",
+    "severity": "info",
+    "title": "ZZ isolation probe",
+    "body": "direct record test",
+    "deep_link": "",
+    "source_event": "zz_probe",
+    "source_id": "",
+    "dedupe_key": "zzx7qa3@cincisigns.com:zz-isolate-01",
+    "creation_request_key": "notif:zzx7qa3@cincisigns.com:zz-isolate-01",
+    "meta": {},
+    "read_at": null,
+    "snoozed_until": null,
+    "handled_at": null,
+    "handled_by": null,
+    "created_by": "service+5d4754aa-ccfd-4c35-992a-f7a6cf45a828@no-reply.base44.com",
+    "id": "6b295d5ecf95d6c876192546",
+    "created_date": "2026-12-21T17:09:50.378000",
+    "updated_date": "2026-12-21T17:09:50.378000",
+    "created_by_id": "service_5d4754aa-ccfd-4c35-992a-f7a6cf45a828",
+    "is_sample": false
+   }
+  ],
+  "unread_count": 1,
+  "total": 1
+ },
+ "inbox2": {
+  "success": true,
+  "action": "list_mine",
+  "notifications": [
+   {
+    "recipient_email": "zzx7qa3@cincisigns.com",
+    "category": "system",
+    "severity": "info",
+    "title": "ZZ isolation probe",
+    "body": "direct record test",
+    "deep_link": "",
+    "source_event": "zz_probe",
+    "source_id": "",
+    "dedupe_key": "zzx7qa3@cincisigns.com:zz-isolate-01",
+    "creation_request_key": "notif:zzx7qa3@cincisigns.com:zz-isolate-01",
+    "meta": {},
+    "read_at": null,
+    "snoozed_until": null,
+    "handled_at": null,
+    "handled_by": null,
+    "created_by": "service+5d4754aa-ccfd-4c35-992a-f7a6cf45a828@no-reply.base44.com",
+    "id": "6b295d5ecf95d6c876192546",
+    "created_date": "2026-12-21T17:09:50.378000",
+    "updated_date": "2026-12-21T17:09:50.378000",
+    "created_by_id": "service_5d4754aa-ccfd-4c35-992a-f7a6cf45a828",
+    "is_sample": false
+   }
+  ],
+  "unread_count": 1,
+  "total": 1
+ }
+}

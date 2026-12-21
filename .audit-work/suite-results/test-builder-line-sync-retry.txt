@@ -1,0 +1,1 @@
+PASS builder line-sync retry: both wrappers, bounded attempts, conflict discrimination and fresh estimate reload

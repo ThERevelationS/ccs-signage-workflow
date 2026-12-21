@@ -1,0 +1,374 @@
+{
+ "validate-opportunity-bridge-operator-review.mjs": {
+  "name": "validate-opportunity-bridge-operator-review.mjs",
+  "sig": "AssertionError",
+  "detail": "Opportunity Bridge deep-link tab must remain admin-gated.",
+  "at": "validate-opportunity-bridge-operator-review.mjs:50:1"
+ },
+ "validate-frontend-shared-mirrors.mjs": {
+  "name": "validate-frontend-shared-mirrors.mjs",
+  "sig": "AssertionError",
+  "detail": "Frontend shared helper drift: historicalSalesOutcomeReconciliation.mjs",
+  "at": "validate-frontend-shared-mirrors.mjs:4:34 {"
+ },
+ "validate-order-add-delete-import-pull-fence.mjs": {
+  "name": "validate-order-add-delete-import-pull-fence.mjs",
+  "sig": "AssertionError",
+  "detail": "Expected isolated Order import-picker action",
+  "at": "validate-order-add-delete-import-pull-fence.mjs:64:8 {"
+ },
+ "validate-order-background-sync-policy.mjs": {
+  "name": "validate-order-background-sync-policy.mjs",
+  "sig": "Error",
+  "detail": "ENOENT: no such file or directory, open 'D:\\DevinProjects\\ccs-deploy-tip\\base44\\functions\\smartsheetSyncAction\\base44\\functions\\sm",
+  "at": "validate-order-background-sync-policy.mjs:19:16"
+ },
+ "validate-order-customer-edit-during-pull.mjs": {
+  "name": "validate-order-customer-edit-during-pull.mjs",
+  "sig": "AssertionError",
+  "detail": "The expression evaluated to a falsy value:",
+  "at": "validate-order-customer-edit-during-pull.mjs:82:8"
+ },
+ "validate-order-import-ambiguous-matching.mjs": {
+  "name": "validate-order-import-ambiguous-matching.mjs",
+  "sig": "ReferenceError",
+  "detail": "withEntityRateLimitRetry is not defined",
+  "at": "validate-order-import-ambiguous-matching.mjs:86:39"
+ },
+ "validate-order-import-refresh-isolation.mjs": {
+  "name": "validate-order-import-refresh-isolation.mjs",
+  "sig": "AssertionError",
+  "detail": "Real guarded Order reload must be isolated",
+  "at": "validate-order-import-refresh-isolation.mjs:9:8"
+ },
+ "validate-order-independent-pull-evidence-ui.mjs": {
+  "name": "validate-order-independent-pull-evidence-ui.mjs",
+  "sig": "AssertionError",
+  "detail": "The input did not match the regular expression /base44\\.entities\\.GlobalSettings\\.filter\\(\\{\\s*setting_key: ORDER_PULL_EVIDENCE_KE",
+  "at": "validate-order-independent-pull-evidence-ui.mjs:63:8"
+ },
+ "validate-order-independent-pull-evidence.mjs": {
+  "name": "validate-order-independent-pull-evidence.mjs",
+  "sig": "AssertionError",
+  "detail": "The expression evaluated to a falsy value:",
+  "at": "validate-order-independent-pull-evidence.mjs:117:8 {"
+ },
+ "validate-order-mobile-date-safety.mjs": {
+  "name": "validate-order-mobile-date-safety.mjs",
+  "sig": "AssertionError",
+  "detail": "each mobile Order card should be a native keyboard-operable button",
+  "at": "validate-order-mobile-date-safety.mjs:30:8"
+ },
+ "validate-order-pending-filter-read-failure.mjs": {
+  "name": "validate-order-pending-filter-read-failure.mjs",
+  "sig": "AssertionError",
+  "detail": "The input did not match the regular expression /query: workOrderFilter\\s*\\? \\{ work_order_id: workOrderFilter, deleted: \\{ \\$ne: t",
+  "at": "validate-order-pending-filter-read-failure.mjs:54:8"
+ },
+ "validate-order-prior-uncertain-pull-gate.mjs": {
+  "name": "validate-order-prior-uncertain-pull-gate.mjs",
+  "sig": "AssertionError",
+  "detail": "The input did not match the regular expression /order_pull_requested: steps\\.some\\(step => step\\.dataset === 'orders' && step\\.dir",
+  "at": "validate-order-prior-uncertain-pull-gate.mjs:73:8"
+ },
+ "validate-order-pull-prewrite-budget.mjs": {
+  "name": "validate-order-pull-prewrite-budget.mjs",
+  "sig": "AssertionError",
+  "detail": "The input did not match the regular expression /orderRunRequiresReview\\(results\\)/. Input:",
+  "at": "validate-order-pull-prewrite-budget.mjs:42:8"
+ },
+ "validate-order-read-load-throttle.mjs": {
+  "name": "validate-order-read-load-throttle.mjs",
+  "sig": "AssertionError",
+  "detail": "WorkOrder paging must be skipped for cached background reloads",
+  "at": "validate-order-read-load-throttle.mjs:29:8"
+ },
+ "validate-order-requestor-user-sync.mjs": {
+  "name": "validate-order-requestor-user-sync.mjs",
+  "sig": "AssertionError",
+  "detail": "The input did not match the regular expression /const inviteResult = await createAuthorizedUserAdmin/. Input:",
+  "at": "validate-order-requestor-user-sync.mjs:56:8"
+ },
+ "validate-order-save-recovery-ui.mjs": {
+  "name": "validate-order-save-recovery-ui.mjs",
+  "sig": "AssertionError",
+  "detail": "Actual mobile-card return is present",
+  "at": "validate-order-save-recovery-ui.mjs:43:8"
+ },
+ "validate-order-save-and-sync.mjs": {
+  "name": "validate-order-save-and-sync.mjs",
+  "sig": "AssertionError",
+  "detail": "The input did not match the regular expression /smartsheet_pending_local_sync: true\\n\\s*\\};/. Input:",
+  "at": "validate-order-save-and-sync.mjs:124:8"
+ },
+ "validate-order-sync-live-progress.mjs": {
+  "name": "validate-order-sync-live-progress.mjs",
+  "sig": "AssertionError",
+  "detail": "The input did not match the regular expression /compactOrderForm && status\\?\\.status === 'running' \\? 1000 : 5000/. Input:",
+  "at": "validate-order-sync-live-progress.mjs:136:8"
+ },
+ "validate-order-sync-widget-relevance.mjs": {
+  "name": "validate-order-sync-widget-relevance.mjs",
+  "sig": "AssertionError",
+  "detail": "The input did not match the regular expression /!r\\.created && !r\\.updated && !r\\.errors &&\\s*!\\(r\\.dataset === 'orders' && Number",
+  "at": "validate-order-sync-widget-relevance.mjs:26:8"
+ },
+ "validate-order-toolbar-export-scroll.mjs": {
+  "name": "validate-order-toolbar-export-scroll.mjs",
+  "sig": "AssertionError",
+  "detail": "The input did not match the regular expression /can_order_export: val === 'admin' \\? activeAccountDraft\\.current\\.can_order_export",
+  "at": "validate-order-toolbar-export-scroll.mjs:25:8"
+ },
+ "validate-sales-admin-pending-audit-review.mjs": {
+  "name": "validate-sales-admin-pending-audit-review.mjs",
+  "sig": "AssertionError",
+  "detail": "Normal Sales user is denied admin audit investigation.",
+  "at": "validate-sales-admin-pending-audit-review.mjs:95:1 {"
+ },
+ "validate-sales-dialog-workspace-isolation.mjs": {
+  "name": "validate-sales-dialog-workspace-isolation.mjs",
+  "sig": "AssertionError",
+  "detail": "Record-scope transition effect exists.",
+  "at": "validate-sales-dialog-workspace-isolation.mjs:10:1"
+ },
+ "validate-sales-archive-offpage-recovery.mjs": {
+  "name": "validate-sales-archive-offpage-recovery.mjs",
+  "sig": "ReferenceError",
+  "detail": "setLoadError is not defined",
+  "at": ""
+ },
+ "validate-sales-estimator-import-activity.mjs": {
+  "name": "validate-sales-estimator-import-activity.mjs",
+  "sig": "AssertionError",
+  "detail": "Approved conversion shares activity criteria while counting changed approved products.",
+  "at": "validate-sales-estimator-import-activity.mjs:93:1"
+ },
+ "validate-sales-filter-detail-isolation.mjs": {
+  "name": "validate-sales-filter-detail-isolation.mjs",
+  "sig": "unknown",
+  "detail": "",
+  "at": ""
+ },
+ "validate-sales-field-history-stage-timing.mjs": {
+  "name": "validate-sales-field-history-stage-timing.mjs",
+  "sig": "AssertionError",
+  "detail": "Actual backend rejects a fabricated timestamp-only stage change.",
+  "at": "validate-sales-field-history-stage-timing.mjs:111:1 {"
+ },
+ "validate-sales-filter-editor-mobile.mjs": {
+  "name": "validate-sales-filter-editor-mobile.mjs",
+  "sig": "AssertionError",
+  "detail": "Missing section boundary: <div key={index} className=\"mt-2 grid",
+  "at": "validate-sales-filter-editor-mobile.mjs:20:13"
+ },
+ "validate-sales-filter-selection-lock.mjs": {
+  "name": "validate-sales-filter-selection-lock.mjs",
+  "sig": "AssertionError",
+  "detail": "Selected custom preset remove control must disable while that record is saving",
+  "at": "validate-sales-filter-selection-lock.mjs:31:1"
+ },
+ "validate-sales-filter-save-lock.mjs": {
+  "name": "validate-sales-filter-save-lock.mjs",
+  "sig": "AssertionError",
+  "detail": "Filter name must be locked during persistence",
+  "at": "validate-sales-filter-save-lock.mjs:26:1"
+ },
+ "validate-sales-follow-up-save-recovery.mjs": {
+  "name": "validate-sales-follow-up-save-recovery.mjs",
+  "sig": "AssertionError",
+  "detail": "Normal ack writes once.",
+  "at": "validate-sales-follow-up-save-recovery.mjs:132:1 {"
+ },
+ "validate-sales-history-concurrent-pagination.mjs": {
+  "name": "validate-sales-history-concurrent-pagination.mjs",
+  "sig": "AssertionError",
+  "detail": "Initial page with stable WorkOrder version is accepted.",
+  "at": "validate-sales-history-concurrent-pagination.mjs:51:1 {"
+ },
+ "validate-sales-follow-up-completion-concurrency.mjs": {
+  "name": "validate-sales-follow-up-completion-concurrency.mjs",
+  "sig": "AssertionError",
+  "detail": "First valid completion is committed through actual fieldHistory handler.",
+  "at": "validate-sales-follow-up-completion-concurrency.mjs:110:1 {"
+ },
+ "validate-sales-import-export-permission.mjs": {
+  "name": "validate-sales-import-export-permission.mjs",
+  "sig": "AssertionError",
+  "detail": "Spreadsheet permission prop must fail closed by default",
+  "at": "validate-sales-import-export-permission.mjs:25:1"
+ },
+ "validate-sales-history-finalization-retry.mjs": {
+  "name": "validate-sales-history-finalization-retry.mjs",
+  "sig": "AssertionError",
+  "detail": "A saved WorkOrder with pending audit can still load older committed Sales history.",
+  "at": "validate-sales-history-finalization-retry.mjs:70:1 {"
+ },
+ "validate-sales-history-long-lived-pending.mjs": {
+  "name": "validate-sales-history-long-lived-pending.mjs",
+  "sig": "AssertionError",
+  "detail": "Authenticated history read succeeds.",
+  "at": ""
+ },
+ "validate-sales-live-edit-view.mjs": {
+  "name": "validate-sales-live-edit-view.mjs",
+  "sig": "AssertionError",
+  "detail": "Sales Pipeline must subscribe to WorkOrder realtime updates.",
+  "at": "validate-sales-live-edit-view.mjs:74:8"
+ },
+ "validate-sales-opportunity-history-pagination.mjs": {
+  "name": "validate-sales-opportunity-history-pagination.mjs",
+  "sig": "AssertionError",
+  "detail": "First history page is available to an authenticated Sales user.",
+  "at": "validate-sales-opportunity-history-pagination.mjs:71:1 {"
+ },
+ "validate-sales-opportunity-committed-history.mjs": {
+  "name": "validate-sales-opportunity-committed-history.mjs",
+  "sig": "AssertionError",
+  "detail": "Authenticated Sales employee can load combined history.",
+  "at": "validate-sales-opportunity-committed-history.mjs:117:1 {"
+ },
+ "validate-sales-published-roster-access.mjs": {
+  "name": "validate-sales-published-roster-access.mjs",
+  "sig": "AssertionError",
+  "detail": "Spreadsheet roster/work-order load must rerun when the custom session token becomes available",
+  "at": "validate-sales-published-roster-access.mjs:42:1"
+ },
+ "validate-sales-same-task-save-ack.mjs": {
+  "name": "validate-sales-same-task-save-ack.mjs",
+  "sig": "AssertionError",
+  "detail": "Production same-task correction does not optimistically overwrite the original review row.",
+  "at": "validate-sales-same-task-save-ack.mjs:98:1"
+ },
+ "validate-sales-saved-filter-live-reconciliation.mjs": {
+  "name": "validate-sales-saved-filter-live-reconciliation.mjs",
+  "sig": "AssertionError",
+  "detail": "Explicit Attention selection dismisses an old reconciliation notice.",
+  "at": "validate-sales-saved-filter-live-reconciliation.mjs:56:1"
+ },
+ "validate-sales-saved-filter-reload.mjs": {
+  "name": "validate-sales-saved-filter-reload.mjs",
+  "sig": "AssertionError",
+  "detail": "Reloading restores a selected custom information filter through the mutually-exclusive restore normalizer.",
+  "at": "validate-sales-saved-filter-reload.mjs:33:1"
+ },
+ "validate-sales-uncertain-reload-fence.mjs": {
+  "name": "validate-sales-uncertain-reload-fence.mjs",
+  "sig": "AssertionError",
+  "detail": "Production loader distinguishes a verified reload from a failed request.",
+  "at": "validate-sales-uncertain-reload-fence.mjs:14:1"
+ },
+ "validate-sales-uncertain-general-save.mjs": {
+  "name": "validate-sales-uncertain-general-save.mjs",
+  "sig": "AssertionError",
+  "detail": "Ordinary Sales save sends one write.",
+  "at": "validate-sales-uncertain-general-save.mjs:89:1 {"
+ },
+ "validate-sales-uncertain-workspace-transition.mjs": {
+  "name": "validate-sales-uncertain-workspace-transition.mjs",
+  "sig": "ReferenceError",
+  "detail": "setLoadError is not defined",
+  "at": "validate-sales-uncertain-workspace-transition.mjs:56:22"
+ },
+ "validate-sales-workorder-form-edit-sync-identity.mjs": {
+  "name": "validate-sales-workorder-form-edit-sync-identity.mjs",
+  "sig": "ReferenceError",
+  "detail": "staffEntities is not defined",
+  "at": "validate-sales-workorder-form-edit-sync-identity.mjs:85:21"
+ },
+ "validate-sales-unknown-shell-display.mjs": {
+  "name": "validate-sales-unknown-shell-display.mjs",
+  "sig": "Error",
+  "detail": "Cannot find package '@/shared' imported from D:\\DevinProjects\\ccs-deploy-tip\\src\\components\\sales\\salesOpportunityIdentity.mjs",
+  "at": ""
+ },
+ "validate-sept22-workorder-backup.mjs": {
+  "name": "validate-sept22-workorder-backup.mjs",
+  "sig": "Error",
+  "detail": "Cannot find package 'xlsx' imported from D:\\DevinProjects\\ccs-deploy-tip\\scripts\\validate-sept22-workorder-backup.mjs",
+  "at": ""
+ },
+ "validate-sips-refresh-ordering.mjs": {
+  "name": "validate-sips-refresh-ordering.mjs",
+  "sig": "AssertionError",
+  "detail": "Before first success the page needs its loading screen",
+  "at": "validate-sips-refresh-ordering.mjs:208:10"
+ },
+ "validate-sips-task-configuration-save.mjs": {
+  "name": "validate-sips-task-configuration-save.mjs",
+  "sig": "AssertionError",
+  "detail": "Expected values to be strictly equal:",
+  "at": "validate-sips-task-configuration-save.mjs:158:10"
+ },
+ "validate-smartsheet-creation-proposals.mjs": {
+  "name": "validate-smartsheet-creation-proposals.mjs",
+  "sig": "AssertionError",
+  "detail": "The expression evaluated to a falsy value:",
+  "at": "validate-smartsheet-creation-proposals.mjs:273:8"
+ },
+ "validate-smartsheet-dataset-coordinators.mjs": {
+  "name": "validate-smartsheet-dataset-coordinators.mjs",
+  "sig": "AssertionError",
+  "detail": "Expected values to be strictly equal:",
+  "at": "validate-smartsheet-dataset-coordinators.mjs:97:8"
+ },
+ "validate-smartsheet-order-contact.mjs": {
+  "name": "validate-smartsheet-order-contact.mjs",
+  "sig": "AssertionError",
+  "detail": "The input did not match the regular expression /const inviteResult = await createAuthorizedUserAdmin/. Input:",
+  "at": "validate-smartsheet-order-contact.mjs:147:10 {"
+ },
+ "validate-smartsheet-sales-approval-version-guard.mjs": {
+  "name": "validate-smartsheet-sales-approval-version-guard.mjs",
+  "sig": "AssertionError",
+  "detail": "Actual production Sales PUT is preceded by a fresh, bounded WorkOrder revision preflight.",
+  "at": "validate-smartsheet-sales-approval-version-guard.mjs:175:1 {"
+ },
+ "validate-smartsheet-sales-create-recovery.mjs": {
+  "name": "validate-smartsheet-sales-create-recovery.mjs",
+  "sig": "AssertionError",
+  "detail": "Running manual recovery cannot be automatically superseded by another sync.",
+  "at": "validate-smartsheet-sales-create-recovery.mjs:220:1 {"
+ },
+ "validate-smartsheet-sales-pull-create-risk.mjs": {
+  "name": "validate-smartsheet-sales-pull-create-risk.mjs",
+  "sig": "AssertionError",
+  "detail": "Production review uses bounded pagination, not an incomplete first 500 rows.",
+  "at": "validate-smartsheet-sales-pull-create-risk.mjs:75:1 {"
+ },
+ "validate-smartsheet-sales-stage-cas.mjs": {
+  "name": "validate-smartsheet-sales-stage-cas.mjs",
+  "sig": "AssertionError",
+  "detail": "Stage verification must gate metadata advancement",
+  "at": "validate-smartsheet-sales-stage-cas.mjs:136:1 {"
+ },
+ "validate-smartsheet-sales-rate-limit-prewrite.mjs": {
+  "name": "validate-smartsheet-sales-rate-limit-prewrite.mjs",
+  "sig": "Error",
+  "detail": "Sales rate-limit retry stopped: fresh local and Smartsheet row evidence could not be verified. Review before retrying.",
+  "at": ""
+ },
+ "validate-smartsheet-sales-timestamp-arbitration.mjs": {
+  "name": "validate-smartsheet-sales-timestamp-arbitration.mjs",
+  "sig": "AssertionError",
+  "detail": "Remote-equal-baseline local edit is a silent local win, not a review.",
+  "at": "validate-smartsheet-sales-timestamp-arbitration.mjs:29:3"
+ },
+ "validate-smartsheet-settings-persistence.mjs": {
+  "name": "validate-smartsheet-settings-persistence.mjs",
+  "sig": "AssertionError",
+  "detail": "GlobalSettings native update RLS must remain admin-only",
+  "at": "validate-smartsheet-settings-persistence.mjs:24:1"
+ },
+ "validate-ui-motion-foundation.mjs": {
+  "name": "validate-ui-motion-foundation.mjs",
+  "sig": "AssertionError",
+  "detail": "The input did not match the regular expression /import \\{ TableSkeleton \\} from \"@\\/components\\/ui\\/table-skeleton\"/. Input:",
+  "at": "validate-ui-motion-foundation.mjs:143:12"
+ },
+ "validate-smartsheet-workflow-auth.mjs": {
+  "name": "validate-smartsheet-workflow-auth.mjs",
+  "sig": "AssertionError",
+  "detail": "Keep current Sales scheduled cadence",
+  "at": "validate-smartsheet-workflow-auth.mjs:26:8"
+ }
+}

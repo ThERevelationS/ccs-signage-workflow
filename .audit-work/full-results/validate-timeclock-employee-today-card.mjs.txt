@@ -1,0 +1,8 @@
+PASS status reads are fenced by request sequence, session/employee scope, and response identity
+PASS an employee switch cannot bleed the previous employee’s in-flight status read
+PASS an older overlapping status read cannot overwrite a newer verified status
+PASS a status response identifying a different employee fails closed
+PASS a superseded status read cannot project its error over a newer read
+PASS a superseded status read cannot release the loading flag owned by a newer read
+PASS 6/6 Employee Today Card status-read fencing scenarios
+

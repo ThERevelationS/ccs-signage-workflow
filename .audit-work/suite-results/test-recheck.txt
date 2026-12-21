@@ -1,0 +1,4 @@
+FAIL: boost class order demote<jurisdiction<contact<recheck
+FAIL: boostClassFor needs_recheck/judge_unclear→recheck
+
+FAIL recheck — 9 passed, 2 failed

@@ -1,0 +1,51 @@
+extract guard:
+  ok  verbatim quote on an in-unit page passes
+  ok  a <20 char quote fails as too short
+  ok  a paraphrase fails (not a substring of the page)
+  ok  a quote checked against the wrong page fails
+  ok  a url outside the unit fails
+  ok  a police office fails the non-permit check
+  ok  a court office fails the non-permit check
+  ok  a >400 char quote fails
+  ok  a quote with no role keyword fails even if verbatim-length
+  ok  a verbatim sentence deeper in full_text passes
+  ok  keywordWindows trims to the cap and keeps the keywords
+  ok  scoreAnswers splits accepted from rejected
+auditor routing:
+  ok  demote rejected when the deterministic check passes
+  ok  demote when the check agrees
+  ok  demote blocked at the hourly cap
+  ok  demote blocked when >5% of verified get flagged
+  ok  junk_name routes through the cleaner (name_cleaned)
+  ok  junk_name discarded when the cleaner returns the same name
+  ok  non_permit_body on a police office retires when the tightened rule agrees
+  ok  non_permit_body on a zoning office → review (rule disagrees)
+  ok  contact_mismatch → researcher boost
+  ok  wrong_county_or_type → researcher boost
+  ok  duplicate_office → researcher boost
+  ok  unhandled types → findings list
+queue round-trip (mocked ACP, subprocess):
+  ok  enqueueUnit writes a queue file
+  ok  outputFor parses a written out-file
+  ok  clearUnit removes queue + out files
+audit boost lane ordering:
+  ok  boost classes map verification work before jurisdiction before contact
+  ok  one boost target per live locality (tombstone dropped, dup merged)
+  ok  demoted verified office leads the lane
+  ok  legacy exists_unproven boost outranks jurisdiction despite stale contact bucket
+  ok  wrong-jurisdiction comes before contact hygiene
+  ok  contact findings come last in the lane
+  ok  boost target carries its tier + finding
+AI session scaling (cull/grow/target):
+  ok  researchers are culled before any AI session
+  ok  extractor sessions cut before auditor sessions
+  ok  auditor sessions are the last resort
+  ok  auto grow adds one session when gates pass
+  ok  grow stops at the 8-session cap
+  ok  grow blocked when free memory is tight
+  ok  grow blocked at the fleet budget
+  ok  grow blocked on high CPU
+  ok  resolveTarget: manual pins 1–8, auto can park at 0
+
+PASS ai-extract-guard — 43 checks, 0 failures
+

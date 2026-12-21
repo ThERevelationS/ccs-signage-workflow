@@ -1,0 +1,14 @@
+✔ FleetAnalytics: fuel effect cleanup drops the superseded year's response (18.4005ms)
+✔ FleetAnalytics: a cleaned-up fuel-year failure cannot blank the newer summary (15.3469ms)
+✔ FleetEquipmentDetail: stale earlier asset load cannot replace the newer asset's page (29.7392ms)
+✔ FleetEquipmentDetail: earlier asset load cannot clear loading while the newer asset load is pending (15.4948ms)
+✔ FleetEquipmentDetail: a stale asset's Bouncie trip fetch cannot land on the newer asset's page (62.6655ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 146.7456
+

@@ -1,0 +1,60 @@
+{
+ "steps": [
+  {
+   "name": "submit",
+   "status": 200,
+   "ok": true,
+   "reused": false,
+   "reqId": "5230fd"
+  },
+  {
+   "name": "review",
+   "status": 200,
+   "unitMode": "per_piece",
+   "optionKeys": 10,
+   "concreteTypes": [
+    "brick_stone",
+    "bagged_concrete"
+   ],
+   "concreteModes": [
+    "per_piece"
+   ],
+   "hintsCount": 2
+  },
+  {
+   "name": "preview",
+   "status": 200,
+   "ok": true,
+   "catalog": "{\"material_name\":\"ZZ X7 QA Bagged Concrete (do not use)\",\"material_type\":\"bagged_concrete\",\"supplier\":\"\",\"image_url\":\"\",\"creation_request_key\":\"inventory-part-request:6b295b0bbedb3908fe5230fd\",\"notes\":\"QA evidence chain probe part\",\"material_description\":\"QA e"
+  },
+  {
+   "name": "approve",
+   "status": 200,
+   "ok": true,
+   "reqStatus": "approved",
+   "createdInventoryId": "d42161",
+   "inventoryRow": "n/a",
+   "keys": [
+    "ok",
+    "request",
+    "duplicate_hints",
+    "duplicate_scan_complete"
+   ]
+  },
+  {
+   "name": "approve-replay",
+   "status": 200,
+   "ok": true,
+   "reqStatus": "approved",
+   "sameInventory": true
+  },
+  {
+   "name": "final-readback",
+   "status": "approved",
+   "reviewer": "permitbot@cincisigns.com",
+   "createdInventory": "d42161",
+   "evidenceRows": 3,
+   "partLink": "22b1a7"
+  }
+ ]
+}

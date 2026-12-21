@@ -1,0 +1,26 @@
+✔ standalone submit validates input, stamps the caller, and recovers a lost create response (58.9034ms)
+✔ linked request round trip preserves estimate pricing and routes scoped notices on retries (125.3198ms)
+✔ linked submit uses the active Part snapshot and reuses pending requests without exposing other requesters (62.6486ms)
+✔ list and decision authorization keep requester and admin scopes distinct (123.986ms)
+✔ rejection loses cleanly to a competing withdrawal (62.082ms)
+✔ admin previews are read-only and stale catalog values cannot be approved (125.1309ms)
+✔ Hardware approval recovers one create, returns duplicate hints, and never reprices the Part (125.3281ms)
+✔ installation catalogs require explicit rental and applicability inputs and write the matching rate (248.4679ms)
+✔ simple services, metal stock and masonry recover lost creates with their native rate fields (368.9328ms)
+✔ concurrent approvals have one create winner; ambiguous absence never triggers another create (247.5821ms)
+✔ Lighting and Sign Parts & Supplies use separate catalog fields, pricing modes, and duplicate scans (248.4527ms)
+✔ Vinyl and Substrates require real geometry and write only their native pricing fields (249.8941ms)
+✔ bagged concrete approves per bag without brick dimensions; brick rows are visible to the Foundation builder (308.1493ms)
+✔ concurrent duplicate submissions are healed deterministically instead of corrupting the queue (153.1584ms)
+✔ duplicate rows needing manual review still fail closed (0.3844ms)
+✔ a create racing a concurrent twin heals through the recovery path (214.7457ms)
+✔ rows already voided by a concurrent resolver never block convergence (153.1019ms)
+ℹ tests 17
+ℹ suites 0
+ℹ pass 17
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2882.4958
+

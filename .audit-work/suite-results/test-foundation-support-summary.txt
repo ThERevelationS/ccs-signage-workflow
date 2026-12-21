@@ -1,0 +1,11 @@
+ok raw string drafts derive the modeled count through the prepared seam
+ok auto without authored spacing reports the ceiling-derived basis
+ok manual with valid spacing derives identically
+ok manual without spacing or placements derives nothing and never fabricates
+ok off and unconfigured modes pass through without computing
+ok incomplete designs report incomplete, never a fabricated count
+ok pillar items never report modeled support counts in this version
+ok multi-mat designs report per-mat breakdown
+ok malformed inputs never throw
+ok explicit placements derive the authored count
+foundation-support-summary passed=10 failed=0

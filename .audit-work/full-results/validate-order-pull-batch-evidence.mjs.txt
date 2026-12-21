@@ -1,0 +1,4 @@
+PASS 8 batches keep bounded recent permanent IDs and aggregate attempted/acknowledged/uncertain counts
+PASS invalid batch evidence fails closed and an incomplete Order run remains reviewable without Sales leakage
+PASS evidence checkpoint precedes Base44 writes, survives final coordinator state, and is admin-only in Order Form
+

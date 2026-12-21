@@ -1,0 +1,339 @@
+✖ Five categorized groups preserve all 15 Admin pages and their panels (1.5698ms)
+✔ Non-admin navigation omits restricted pages and empty categories (0.4207ms)
+✖ Category navigation stays synchronized to the selected URL tab (1.5049ms)
+✔ Nested active tabs are scrolled into the Admin viewport without stealing search focus (0.2693ms)
+✔ Resize observers keep responsive Admin tabs visible without overriding user focus (0.2075ms)
+✖ Category scroll and responsive grid tabs remain bounded on phones and desktop (0.8463ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 3
+ℹ fail 3
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 8.8958
+
+✖ failing tests:
+
+test at scripts\test-admin-tab-navigation.mjs:19:1
+✖ Five categorized groups preserve all 15 Admin pages and their panels (1.5698ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  17 !== 15
+  
+      at TestContext.<anonymous> (file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-admin-tab-navigation.mjs:21:10)
+      at Test.runInAsyncScope (node:internal/test_runner/test:896:14)
+      at Test.run (node:internal/test_runner/test:1446:25)
+      at Test.start (node:internal/test_runner/test:1306:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:363:17) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 17,
+    expected: 15,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at scripts\test-admin-tab-navigation.mjs:44:1
+✖ Category navigation stays synchronized to the selected URL tab (1.5049ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /activeAdminGroup\.tabs\.map\(\(tab\) =>/. Input:
+  
+  '<Tabs value={selectedAdminTab} onValueChange={handleAdminTabChange} className={`w-full min-w-0 max-w-full space-y-6 ${adminSidebar ? "lg:flex lg:items-start lg:gap-4 lg:space-y-0" : ""}`}>\r\n' +
+    '          <div className={`clay-card sticky top-0 z-20 w-full min-w-0 max-w-full rounded-xl border border-red-200/70 p-2 shadow-sm ${adminSidebar ? "lg:w-56 lg:shrink-0" : ""}`} style={{ background: \'#FEE2E2\' }}>\r\n' +
+    '            <div className="flex items-start gap-2">\r\n' +
+    '              <div className="min-w-0 flex-1"><AdminSettingsSearch isAdmin={isAdmin} currentUser={currentUser} onNavigate={handleAdminTabChange} /></div>\r\n' +
+    '              <Button type="button" variant="outline" size="sm" className="shrink-0 gap-1 text-xs"\r\n' +
+    '                onClick={() => { setReportMsg(""); setReportOpen(true); }}\r\n' +
+    '                aria-label="Report an issue or idea">\r\n' +
+    '                <Flag className="h-3.5 w-3.5" aria-hidden="true" /> Report\r\n' +
+    '              </Button>\r\n' +
+    '            </div>\r\n' +
+    '            {capabilityExpiryLabel && (\r\n' +
+    '              <p data-admin-capability-expiry className="px-2 pb-1 text-right text-[11px] font-medium text-red-900/60">\r\n' +
+    '                Admin authorization expires at {capabilityExpiryLabel}\r\n' +
+    '              </p>\r\n' +
+    '            )}\r\n' +
+    '              <Dialog open={reportOpen} onOpenChange={setReportOpen}>\r\n' +
+    '              <DialogContent>\r\n' +
+    '                <DialogHeader><DialogTitle>Report an issue or idea</DialogTitle></DialogHeader>\r\n' +
+    '                <div className="space-y-3 pt-1">\r\n' +
+    '                  <div>\r\n' +
+    '                    <Label className="text-xs">Short title</Label>\r\n' +
+    '                    <Input value={reportDraft.title} onChange={(e) => setReportDraft(d => ({ ...d, title: e.target.value }))} placeholder="What happened or what would help?" className="mt-1" />\r\n' +
+    '                  </div>\r\n' +
+    '                  <div>\r\n' +
+    '                    <Label className="text-xs">Kind</Label>\r\n' +
+    '                    <Select value={reportDraft.type} onValueChange={(v) => setReportDraft(d => ({ ...d, type: v }))}>\r\n' +
+    '                      <SelectTrigger className="mt-1"><SelectValue /></SelectTrigger>\r\n' +
+    '                      <SelectContent>\r\n' +
+    '                        <SelectItem value="bug">Something is broken</SelectItem>\r\n' +
+    '                        <SelectItem value="improvement">Could be better</SelectItem>\r\n' +
+    '                        <SelectItem value="feature">New idea</SelectItem>\r\n' +
+    '                      </SelectContent>\r\n' +
+    '                    </Select>\r\n' +
+    '                  </div>\r\n' +
+    '                  <div>\r\n' +
+    '                    <Label className="text-xs">Details</Label>\r\n' +
+    '                    <Textarea rows={4} value={reportDraft.description} onChange={(e) => setReportDraft(d => ({ ...d, description: e.target.value }))} placeholder="Steps, what you expected, which page you were on…" className="mt-1" />\r\n' +
+    '                  </div>\r\n' +
+    '                  {reportMsg && <p className={`text-xs ${reportMsg.startsWith("Saved") ? "text-emerald-600" : "text-red-600"}`}>{reportMsg}</p>}\r\n' +
+    '                  <div className="flex justify-end gap-2">\r\n' +
+    '                    <Button type="button" variant="outline" size="sm" onClick={() => setReportOpen(false)}>Cancel</Button>\r\n' +
+    '                    <Button type="button" size="sm" disabled={reportBusy || !reportDraft.title.trim() || !sessionToken}\r\n' +
+    '                      onClick={async () => {\r\n' +
+    '                        setReportBusy(true); setReportMsg("");\r\n' +
+    '                        try {\r\n' +
+    '                          await createFeatureReportWithRecovery({\r\n' +
+    '                            data: { title: reportDraft.title.trim(), type: reportDraft.type, description: reportDraft.description.trim() },\r\n' +
+    '                            sessionToken,\r\n' +
+    '                            label: "Admin feedback",\r\n' +
+    '                          });\r\n' +
+    '                          setReportMsg("Saved — thank you.");\r\n' +
+    '                          setReportDraft({ title: "", type: "bug", description: "" });\r\n' +
+    '                        } catch (err) { setReportMsg(err?.message || "Report could not be saved."); }\r\n' +
+    '                        finally { setReportBusy(false); }\r\n' +
+    '                      }}>\r\n' +
+    '                      {reportBusy ? "Saving…" : "Send report"}\r\n' +
+    '                    </Button>\r\n' +
+    '                  </div>\r\n' +
+    '                </div>\r\n' +
+    '              </DialogContent>\r\n' +
+    '            </Dialog>\r\n' +
+    '          <div ref={categoryScrollerRef} role="group" aria-label="Admin navigation categories" className={`flex w-full min-w-0 max-w-full ${adminSidebar ? "flex-col items-stretch gap-1 border-b-0" : "flex-nowrap items-center gap-1.5 overflow-x-auto overscroll-x-contain border-b border-red-200/70"} pb-2 [scrollbar-width:thin]`}>\r\n' +
+    '              <button type="button" onClick={toggleSidebarNav}\r\n' +
+    '                className="hidden lg:inline-flex min-h-8 items-center justify-center rounded-lg border border-transparent bg-white/30 px-2 py-1 text-[11px] font-medium text-gray-600 hover:bg-white/70"\r\n' +
+    '                title="Switch navigation layout">{adminSidebar ? "⇱ Top nav" : "⇲ Sidebar"}</button>\r\n' +
+    '              <button type="button" onClick={() => setMobileNavOpen(true)}\r\n' +
+    '                className="lg:hidden inline-flex min-h-8 items-center justify-center rounded-lg border border-red-200 bg-white px-2 py-1 text-[11px] font-medium text-gray-700"\r\n' +
+    '                aria-label="Open all admin pages">☰ Pages</button>\r\n' +
+    '              {availableAdminGroups.map((group) => (\r\n' +
+    '                <button\r\n' +
+    '                  key={group.id}\r\n' +
+    '                  type="button"\r\n' +
+    '                  data-admin-category={group.id}\r\n' +
+    '                  title={GROUP_HELP[group.id] || group.label}\r\n' +
+    '                  aria-pressed={activeAdminGroup.id === group.id}\r\n' +
+    '                  onClick={() => {\r\n' +
+    '                    if (activeAdminGroup.id !== group.id) handleAdminTabChange(group.tabs[0].value);\r\n' +
+    '                  }}\r\n' +
+    '                  onKeyDown={(event) => {\r\n' +
+    '                    const index = availableAdminGroups.findIndex((entry) => entry.id === group.id);\r\n' +
+    '                    const targetIndex = getAdminCategoryKeyboardTarget(event.key, index, availableAdminGroups.length);\r\n' +
+    '                    if (targetIndex === null) return;\r\n' +
+    '                    event.preventDefault();\r\n' +
+    '                    event.currentTarget.parentElement?.querySelectorAll("[data-admin-category]")[targetIndex]?.focus();\r\n' +
+    '                  }}\r\n' +
+    '                  className={`inline-flex min-h-10 shrink-0 items-center justify-center whitespace-nowrap rounded-lg border px-3 py-1.5 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 ${activeAdminGroup.id === group.id ? "border-red-200 bg-white text-gray-900 shadow-sm" : "border-transparent bg-white/30 text-gray-700 hover:border-red-200 hover:bg-white/70"}`}\r\n' +
+    '                >\r\n' +
+    '                  {group.label}\r\n' +
+    '                </button>\r\n' +
+    '              ))}\r\n' +
+    '            </div>\r\n' +
+    '            <TabsList aria-label={`Admin ${activeAdminGroup.label} pages`} className={`mt-2 grid h-auto min-h-10 w-full min-w-0 max-w-full items-stretch gap-1 bg-transparent p-1 ${adminSidebar ? "grid-cols-1" : "grid-cols-2 sm:grid-cols-3 lg:grid-cols-4"}`}>\r\n' +
+    '              {[...activeAdminGroup.tabs].sort((a, b) => (pinnedTabs.includes(b.value) ? 1 : 0) - (pinnedTabs.includes(a.value) ? 1 : 0)).map((tab) => {\r\n' +
+    '                const TabIcon = ADMIN_TAB_ICONS[tab.value];\r\n' +
+    '                return (\r\n' +
+    '                  <TabsTrigger\r\n' +
+    '                    key={tab.value}\r\n' +
+    '                    value={tab.value}\r\n' +
+    '                    className="min-h-11 min-w-0 max-w-full gap-2 whitespace-normal break-words px-2 py-2 text-center text-xs sm:px-3 sm:text-sm focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 data-[state=active]:bg-white/80"\r\n' +
+    '                  >\r\n' +
+    '                    {TabIcon && <TabIcon className="h-4 w-4 shrink-0" aria-hidden="true" />}\r\n' +
+    '                    <span>{tab.label}</span>\r\n' +
+    '                    <button type="button" aria-label={pinnedTabs.includes(tab.value) ? `Unpin ${tab.label}` : `Pin ${tab.label}`}\r\n' +
+    '                      onClick={(e) => { e.stopPropagation(); togglePin(tab.value); }}\r\n' +
+    '                      className={`ml-0.5 text-[10px] leading-none ${pinnedTabs.includes(tab.value) ? "text-amber-500" : "text-gray-300 hover:text-amber-500"}`}>\r\n' +
+    '                      {pinnedTabs.includes(tab.value) ? "*" : "-"}\r\n' +
+    '                    </button>\r\n' +
+    '                    {tab.value === "timeclock" && openExceptionCount > 0 && (\r\n' +
+    '                      <span className="ml-1 rounded-full bg-red-600 px-1.5 py-0.5 text-[10px] font-bold leading-none text-white"\r\n' +
+    '                        title={`${openExceptionCount} open punch exception${openExceptionCount === 1 ? "" : "s"}`}>\r\n' +
+    '                        {openExceptionCount}\r\n' +
+    '                      </span>\r\n' +
+    '                    )}\r\n' +
+    '                    {tab.value === "sync_conflicts" && openConflictCount > 0 && (\r\n' +
+    '                      <span className="ml-1 rounded-full bg-amber-600 px-1.5 py-0.5 text-[10px] font-bold leading-none text-white"\r\n' +
+    '                        title={`${openConflictCount} unresolved sync conflict${openConflictCount === 1 ? "" : "s"}`}>\r\n' +
+    '                        {openConflictCount}\r\n' +
+    '                      </span>\r\n' +
+    '                    )}\r\n' +
+    '                  </TabsTrigger>\r\n' +
+    '                );\r\n' +
+    '              })}\r\n' +
+    '            </TabsList>\r\n' +
+    '          </div>\r\n' +
+    '\r\n' +
+    '          {mobileNavOpen && (\r\n' +
+    '            <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="Admin pages">\r\n' +
+    '              <div className="absolute inset-0 bg-black/40" onClick={() => setMobileNavOpen(false)} />\r\n' +
+    '              <div className="absolute inset-x-0 bottom-0 max-h-[70vh] overflow-y-auto rounded-t-2xl bg-white p-4 shadow-xl">\r\n' +
+    '                <div className="mb-2 flex items-center justify-between">\r\n' +
+    '                  <p className="text-sm font-semibold text-gray-800">All admin pages</p>\r\n' +
+    '                  <Button type="button" variant="ghost" size="sm" onClick={() => setMobileNavOpen'... 1109 more characters
+  
+      at TestContext.<anonymous> (file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-admin-tab-navigation.mjs:52:10)
+      at Test.runInAsyncScope (node:internal/test_runner/test:896:14)
+      at Test.run (node:internal/test_runner/test:1446:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:1018:18)
+      at Test.postRun (node:internal/test_runner/test:1588:19)
+      at Test.run (node:internal/test_runner/test:1511:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1018:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: '<Tabs value={selectedAdminTab} onValueChange={handleAdminTabChange} className={`w-full min-w-0 max-w-full space-y-6 ${adminSidebar ? "lg:flex lg:items-start lg:gap-4 lg:space-y-0" : ""}`}>\r\n          <div className={`clay-card sticky top-0 z-20 w-full min-w-0 max-w-full rounded-xl border border-red-200/70 p-2 shadow-sm ${adminSidebar ? "lg:w-56 lg:shrink-0" : ""}`} style={{ background: \'#FEE2E2\' }}>\r\n            <div className="flex items-start gap-2">\r\n              <div className="min-w-0 flex-1"><AdminSettingsSearch isAdmin={isAdmin} currentUser={currentUser} onNavigate={handleAdminTabChange} /></div>\r\n              <Button type="button" variant="outline" size="sm" className="shrink-0 gap-1 text-xs"\r\n                onClick={() => { setReportMsg(""); setReportOpen(true); }}\r\n                aria-label="Report an issue or idea">\r\n                <Flag className="h-3.5 w-3.5" aria-hidden="true" /> Report\r\n              </Button>\r\n            </div>\r\n...',
+    expected: /activeAdminGroup\.tabs\.map\(\(tab\) =>/,
+    operator: 'match',
+    diff: 'simple'
+  }
+
+test at scripts\test-admin-tab-navigation.mjs:86:1
+✖ Category scroll and responsive grid tabs remain bounded on phones and desktop (0.8463ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /clay-card w-full min-w-0 max-w-full/. Input:
+  
+  '<Tabs value={selectedAdminTab} onValueChange={handleAdminTabChange} className={`w-full min-w-0 max-w-full space-y-6 ${adminSidebar ? "lg:flex lg:items-start lg:gap-4 lg:space-y-0" : ""}`}>\r\n' +
+    '          <div className={`clay-card sticky top-0 z-20 w-full min-w-0 max-w-full rounded-xl border border-red-200/70 p-2 shadow-sm ${adminSidebar ? "lg:w-56 lg:shrink-0" : ""}`} style={{ background: \'#FEE2E2\' }}>\r\n' +
+    '            <div className="flex items-start gap-2">\r\n' +
+    '              <div className="min-w-0 flex-1"><AdminSettingsSearch isAdmin={isAdmin} currentUser={currentUser} onNavigate={handleAdminTabChange} /></div>\r\n' +
+    '              <Button type="button" variant="outline" size="sm" className="shrink-0 gap-1 text-xs"\r\n' +
+    '                onClick={() => { setReportMsg(""); setReportOpen(true); }}\r\n' +
+    '                aria-label="Report an issue or idea">\r\n' +
+    '                <Flag className="h-3.5 w-3.5" aria-hidden="true" /> Report\r\n' +
+    '              </Button>\r\n' +
+    '            </div>\r\n' +
+    '            {capabilityExpiryLabel && (\r\n' +
+    '              <p data-admin-capability-expiry className="px-2 pb-1 text-right text-[11px] font-medium text-red-900/60">\r\n' +
+    '                Admin authorization expires at {capabilityExpiryLabel}\r\n' +
+    '              </p>\r\n' +
+    '            )}\r\n' +
+    '              <Dialog open={reportOpen} onOpenChange={setReportOpen}>\r\n' +
+    '              <DialogContent>\r\n' +
+    '                <DialogHeader><DialogTitle>Report an issue or idea</DialogTitle></DialogHeader>\r\n' +
+    '                <div className="space-y-3 pt-1">\r\n' +
+    '                  <div>\r\n' +
+    '                    <Label className="text-xs">Short title</Label>\r\n' +
+    '                    <Input value={reportDraft.title} onChange={(e) => setReportDraft(d => ({ ...d, title: e.target.value }))} placeholder="What happened or what would help?" className="mt-1" />\r\n' +
+    '                  </div>\r\n' +
+    '                  <div>\r\n' +
+    '                    <Label className="text-xs">Kind</Label>\r\n' +
+    '                    <Select value={reportDraft.type} onValueChange={(v) => setReportDraft(d => ({ ...d, type: v }))}>\r\n' +
+    '                      <SelectTrigger className="mt-1"><SelectValue /></SelectTrigger>\r\n' +
+    '                      <SelectContent>\r\n' +
+    '                        <SelectItem value="bug">Something is broken</SelectItem>\r\n' +
+    '                        <SelectItem value="improvement">Could be better</SelectItem>\r\n' +
+    '                        <SelectItem value="feature">New idea</SelectItem>\r\n' +
+    '                      </SelectContent>\r\n' +
+    '                    </Select>\r\n' +
+    '                  </div>\r\n' +
+    '                  <div>\r\n' +
+    '                    <Label className="text-xs">Details</Label>\r\n' +
+    '                    <Textarea rows={4} value={reportDraft.description} onChange={(e) => setReportDraft(d => ({ ...d, description: e.target.value }))} placeholder="Steps, what you expected, which page you were on…" className="mt-1" />\r\n' +
+    '                  </div>\r\n' +
+    '                  {reportMsg && <p className={`text-xs ${reportMsg.startsWith("Saved") ? "text-emerald-600" : "text-red-600"}`}>{reportMsg}</p>}\r\n' +
+    '                  <div className="flex justify-end gap-2">\r\n' +
+    '                    <Button type="button" variant="outline" size="sm" onClick={() => setReportOpen(false)}>Cancel</Button>\r\n' +
+    '                    <Button type="button" size="sm" disabled={reportBusy || !reportDraft.title.trim() || !sessionToken}\r\n' +
+    '                      onClick={async () => {\r\n' +
+    '                        setReportBusy(true); setReportMsg("");\r\n' +
+    '                        try {\r\n' +
+    '                          await createFeatureReportWithRecovery({\r\n' +
+    '                            data: { title: reportDraft.title.trim(), type: reportDraft.type, description: reportDraft.description.trim() },\r\n' +
+    '                            sessionToken,\r\n' +
+    '                            label: "Admin feedback",\r\n' +
+    '                          });\r\n' +
+    '                          setReportMsg("Saved — thank you.");\r\n' +
+    '                          setReportDraft({ title: "", type: "bug", description: "" });\r\n' +
+    '                        } catch (err) { setReportMsg(err?.message || "Report could not be saved."); }\r\n' +
+    '                        finally { setReportBusy(false); }\r\n' +
+    '                      }}>\r\n' +
+    '                      {reportBusy ? "Saving…" : "Send report"}\r\n' +
+    '                    </Button>\r\n' +
+    '                  </div>\r\n' +
+    '                </div>\r\n' +
+    '              </DialogContent>\r\n' +
+    '            </Dialog>\r\n' +
+    '          <div ref={categoryScrollerRef} role="group" aria-label="Admin navigation categories" className={`flex w-full min-w-0 max-w-full ${adminSidebar ? "flex-col items-stretch gap-1 border-b-0" : "flex-nowrap items-center gap-1.5 overflow-x-auto overscroll-x-contain border-b border-red-200/70"} pb-2 [scrollbar-width:thin]`}>\r\n' +
+    '              <button type="button" onClick={toggleSidebarNav}\r\n' +
+    '                className="hidden lg:inline-flex min-h-8 items-center justify-center rounded-lg border border-transparent bg-white/30 px-2 py-1 text-[11px] font-medium text-gray-600 hover:bg-white/70"\r\n' +
+    '                title="Switch navigation layout">{adminSidebar ? "⇱ Top nav" : "⇲ Sidebar"}</button>\r\n' +
+    '              <button type="button" onClick={() => setMobileNavOpen(true)}\r\n' +
+    '                className="lg:hidden inline-flex min-h-8 items-center justify-center rounded-lg border border-red-200 bg-white px-2 py-1 text-[11px] font-medium text-gray-700"\r\n' +
+    '                aria-label="Open all admin pages">☰ Pages</button>\r\n' +
+    '              {availableAdminGroups.map((group) => (\r\n' +
+    '                <button\r\n' +
+    '                  key={group.id}\r\n' +
+    '                  type="button"\r\n' +
+    '                  data-admin-category={group.id}\r\n' +
+    '                  title={GROUP_HELP[group.id] || group.label}\r\n' +
+    '                  aria-pressed={activeAdminGroup.id === group.id}\r\n' +
+    '                  onClick={() => {\r\n' +
+    '                    if (activeAdminGroup.id !== group.id) handleAdminTabChange(group.tabs[0].value);\r\n' +
+    '                  }}\r\n' +
+    '                  onKeyDown={(event) => {\r\n' +
+    '                    const index = availableAdminGroups.findIndex((entry) => entry.id === group.id);\r\n' +
+    '                    const targetIndex = getAdminCategoryKeyboardTarget(event.key, index, availableAdminGroups.length);\r\n' +
+    '                    if (targetIndex === null) return;\r\n' +
+    '                    event.preventDefault();\r\n' +
+    '                    event.currentTarget.parentElement?.querySelectorAll("[data-admin-category]")[targetIndex]?.focus();\r\n' +
+    '                  }}\r\n' +
+    '                  className={`inline-flex min-h-10 shrink-0 items-center justify-center whitespace-nowrap rounded-lg border px-3 py-1.5 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 ${activeAdminGroup.id === group.id ? "border-red-200 bg-white text-gray-900 shadow-sm" : "border-transparent bg-white/30 text-gray-700 hover:border-red-200 hover:bg-white/70"}`}\r\n' +
+    '                >\r\n' +
+    '                  {group.label}\r\n' +
+    '                </button>\r\n' +
+    '              ))}\r\n' +
+    '            </div>\r\n' +
+    '            <TabsList aria-label={`Admin ${activeAdminGroup.label} pages`} className={`mt-2 grid h-auto min-h-10 w-full min-w-0 max-w-full items-stretch gap-1 bg-transparent p-1 ${adminSidebar ? "grid-cols-1" : "grid-cols-2 sm:grid-cols-3 lg:grid-cols-4"}`}>\r\n' +
+    '              {[...activeAdminGroup.tabs].sort((a, b) => (pinnedTabs.includes(b.value) ? 1 : 0) - (pinnedTabs.includes(a.value) ? 1 : 0)).map((tab) => {\r\n' +
+    '                const TabIcon = ADMIN_TAB_ICONS[tab.value];\r\n' +
+    '                return (\r\n' +
+    '                  <TabsTrigger\r\n' +
+    '                    key={tab.value}\r\n' +
+    '                    value={tab.value}\r\n' +
+    '                    className="min-h-11 min-w-0 max-w-full gap-2 whitespace-normal break-words px-2 py-2 text-center text-xs sm:px-3 sm:text-sm focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 data-[state=active]:bg-white/80"\r\n' +
+    '                  >\r\n' +
+    '                    {TabIcon && <TabIcon className="h-4 w-4 shrink-0" aria-hidden="true" />}\r\n' +
+    '                    <span>{tab.label}</span>\r\n' +
+    '                    <button type="button" aria-label={pinnedTabs.includes(tab.value) ? `Unpin ${tab.label}` : `Pin ${tab.label}`}\r\n' +
+    '                      onClick={(e) => { e.stopPropagation(); togglePin(tab.value); }}\r\n' +
+    '                      className={`ml-0.5 text-[10px] leading-none ${pinnedTabs.includes(tab.value) ? "text-amber-500" : "text-gray-300 hover:text-amber-500"}`}>\r\n' +
+    '                      {pinnedTabs.includes(tab.value) ? "*" : "-"}\r\n' +
+    '                    </button>\r\n' +
+    '                    {tab.value === "timeclock" && openExceptionCount > 0 && (\r\n' +
+    '                      <span className="ml-1 rounded-full bg-red-600 px-1.5 py-0.5 text-[10px] font-bold leading-none text-white"\r\n' +
+    '                        title={`${openExceptionCount} open punch exception${openExceptionCount === 1 ? "" : "s"}`}>\r\n' +
+    '                        {openExceptionCount}\r\n' +
+    '                      </span>\r\n' +
+    '                    )}\r\n' +
+    '                    {tab.value === "sync_conflicts" && openConflictCount > 0 && (\r\n' +
+    '                      <span className="ml-1 rounded-full bg-amber-600 px-1.5 py-0.5 text-[10px] font-bold leading-none text-white"\r\n' +
+    '                        title={`${openConflictCount} unresolved sync conflict${openConflictCount === 1 ? "" : "s"}`}>\r\n' +
+    '                        {openConflictCount}\r\n' +
+    '                      </span>\r\n' +
+    '                    )}\r\n' +
+    '                  </TabsTrigger>\r\n' +
+    '                );\r\n' +
+    '              })}\r\n' +
+    '            </TabsList>\r\n' +
+    '          </div>\r\n' +
+    '\r\n' +
+    '          {mobileNavOpen && (\r\n' +
+    '            <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="Admin pages">\r\n' +
+    '              <div className="absolute inset-0 bg-black/40" onClick={() => setMobileNavOpen(false)} />\r\n' +
+    '              <div className="absolute inset-x-0 bottom-0 max-h-[70vh] overflow-y-auto rounded-t-2xl bg-white p-4 shadow-xl">\r\n' +
+    '                <div className="mb-2 flex items-center justify-between">\r\n' +
+    '                  <p className="text-sm font-semibold text-gray-800">All admin pages</p>\r\n' +
+    '                  <Button type="button" variant="ghost" size="sm" onClick={() => setMobileNavOpen'... 1109 more characters
+  
+      at TestContext.<anonymous> (file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-admin-tab-navigation.mjs:100:10)
+      at Test.runInAsyncScope (node:internal/test_runner/test:896:14)
+      at Test.run (node:internal/test_runner/test:1446:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:1018:18)
+      at Test.postRun (node:internal/test_runner/test:1588:19)
+      at Test.run (node:internal/test_runner/test:1511:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1018:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: '<Tabs value={selectedAdminTab} onValueChange={handleAdminTabChange} className={`w-full min-w-0 max-w-full space-y-6 ${adminSidebar ? "lg:flex lg:items-start lg:gap-4 lg:space-y-0" : ""}`}>\r\n          <div className={`clay-card sticky top-0 z-20 w-full min-w-0 max-w-full rounded-xl border border-red-200/70 p-2 shadow-sm ${adminSidebar ? "lg:w-56 lg:shrink-0" : ""}`} style={{ background: \'#FEE2E2\' }}>\r\n            <div className="flex items-start gap-2">\r\n              <div className="min-w-0 flex-1"><AdminSettingsSearch isAdmin={isAdmin} currentUser={currentUser} onNavigate={handleAdminTabChange} /></div>\r\n              <Button type="button" variant="outline" size="sm" className="shrink-0 gap-1 text-xs"\r\n                onClick={() => { setReportMsg(""); setReportOpen(true); }}\r\n                aria-label="Report an issue or idea">\r\n                <Flag className="h-3.5 w-3.5" aria-hidden="true" /> Report\r\n              </Button>\r\n            </div>\r\n...',
+    expected: /clay-card w-full min-w-0 max-w-full/,
+    operator: 'match',
+    diff: 'simple'
+  }

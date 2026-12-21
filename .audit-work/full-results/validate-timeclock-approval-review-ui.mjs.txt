@@ -1,0 +1,6 @@
+PASS approval retry persists and reuses the exact original manager-review payload
+PASS interrupted approvals remain recoverable after page reload with frozen editable fields
+PASS confirmed server rejections clear stale retries while uncertain outcomes retain exact recovery
+PASS shift review dialog displays authoritative company timezone instead of manager device timezone
+PASS 4/4 Time Clock manager shift review UI scenarios
+

@@ -1,0 +1,2 @@
+Sales pending quick-edit workspace isolation: 12/12 PASS.
+

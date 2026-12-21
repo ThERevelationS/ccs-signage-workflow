@@ -1,0 +1,1 @@
+PASS pricing-admin (284 asserts: registry/schema-parity/write-ops/enums/validators/drafts/CAS/cells/variables/paging/errors)

@@ -1,0 +1,2 @@
+PASS Order mobile cards render verified dates and options safely and expose each details card as a visible-focus native keyboard control
+

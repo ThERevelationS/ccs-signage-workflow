@@ -1,0 +1,19 @@
+✔ one explicitly selected issuer citation matches cryptographically validated retained physical page, not authority (8.5549ms)
+✔ inspection citation is separate and must match inspection text on its own page (0.7421ms)
+✔ quoted phrase absent from retained page is rejected with no authority finding (0.6494ms)
+✔ changed physical page text checksum fails shared retained-page hash validation (0.4641ms)
+✔ retained page marked truncated or needing OCR remains unavailable for verification (0.7137ms)
+✔ source snapshot changed, uncertain receipt or latest revocation blocks page reads (0.7746ms)
+✔ candidate role, profile, relation or review ID cannot be switched by name (0.7065ms)
+✔ missing or malformed scoped pages and duplicate event identities fail closed (0.5262ms)
+✔ session change before or during a remote read suppresses stale result (0.3366ms)
+✔ committed segmented physical page checks the exact segment registration and page hash (1.1876ms)
+ℹ tests 10
+ℹ suites 0
+ℹ pass 10
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 18.3659
+

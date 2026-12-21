@@ -1,0 +1,30 @@
+PASS clean tab switch
+PASS dirty tab switch prompts
+PASS cancel preserves subtemplate draft
+PASS discard restores saved subtemplate
+PASS cancel close preserves product draft
+PASS discard close restores saved product
+PASS discard restores both editors
+PASS clean close
+PASS unfinished item prompts and cancel retains text
+PASS unfinished item discarded only on confirmation
+PASS new checklist name prompts and clears on discard
+PASS edited product name prompts and cancel retains text
+PASS edited condition name clears on confirmed discard
+PASS unchanged existing name does not prompt
+PASS tab switch waits while checklist save is in progress
+PASS close waits while checklist save is in progress
+PASS saved Work Order checklist safety is explicit when deleting a reusable option
+PASS product checklist removal wording matches retained template behavior
+PASS saved products do not count as pending additions
+PASS new product checklist counts as one pending addition
+PASS valid selected option for saved product counts without reapplying saved base checklist
+PASS new product plus selected option counts two additions
+PASS saved checklists cannot be dragged or deselected through pending selection controls
+PASS pending selection wording distinguishes deselection from saved deletion
+PASS apply is disabled with saved-only selection and announces actual additions
+PASS actual Apply handler does not reapply saved base checklist without additions
+PASS actual Apply handler only adds selected option to saved product
+PASS actual Apply handler creates a new base checklist for new product only
+28/28 SIPS navigation checks passed
+

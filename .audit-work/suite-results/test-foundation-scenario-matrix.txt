@@ -1,0 +1,24 @@
+ok S01 a no-rebar footing carries zero reinforcement cost anywhere
+ok S02 legacy rebar vocab prices exact hand-computed steel consistently
+ok S07 identical footings scale deterministically — volume exact, consumables batch by total volume
+ok S13 a brick wall prices consistently across calc, totals and takeoff
+ok S15 cap money reaches totals and takeoff at full-stock-per-cut
+ok S17 poured concrete walls price by placed volume, brick by unit count
+ok S18 a bagged project carries no ready-mix delivery charge
+ok S19 an unpriced wall material holds the wall visibly rather than pricing free
+ok S20 billable landscape cells price; unplanted cells bill nothing
+ok S36 malformed and extreme inputs never leak NaN into money surfaces
+ok S36b malformed wall/cap/pole rows never crash the projection
+ok S08 single pole and cabinet — exact hand-computed money lands once per surface
+ok S09 a sign spanning two poles charges once; a display_only link bills nothing
+ok S11 several signs on one assembly aggregate distinctly without loss
+ok S12 reordering poles never changes the money — deterministic composition
+ok S30 copying a full assembly retains every money-relevant input exactly
+ok S32b every partition field is persisted by the page payload and declared in the entity schema
+ok S03 a version-2 reinforced footing prices steel+supports consistently through calcProject
+ok S04 a second mat layer prices strictly more steel than one layer, deterministically
+ok S05 an impossible stand height holds the money visibly with no invented support
+ok S06 pillar cage steel prices distinctly — exact hand-computed money, zero mat/tie contamination
+ok S14 a closed irregular wall prices exact corner-adjusted unit and fill geometry
+ok S10 wall/pier mount offsets never change billed material; short stock is a visible conflict
+foundation-scenario-matrix passed=23 failed=0

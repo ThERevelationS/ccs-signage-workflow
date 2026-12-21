@@ -1,0 +1,5 @@
+PASS Late vehicle trip response cannot replace current vehicle or clear its loading state
+PASS Late range response cannot replace the more recent history range
+BROWSER_ACCEPTANCE_PASS=2
+
+[baseline-browser-mapping] The data in this module is over two months old.  To ensure accurate Baseline data, please update: `npm i baseline-browser-mapping@latest -D`

@@ -1,0 +1,15 @@
+PASS prior shift preview cannot overwrite newly restored employee shift
+PASS refreshed suggestions do not overwrite employee-edited allocations
+PASS close and reopen preserves draft, and deliberate Apply uses newest preview
+PASS shift transition clears prior employee drafts and accepts only its fresh preview
+PASS shift change clears drafts when suggestion service is unavailable
+PASS final server reconciliation accepts unchanged manually reviewed allocations
+PASS previous employee final reconciliation cannot submit or replace new shift
+PASS same-tick duplicate and midflight draft edit fail closed with draft preserved
+PASS changed authoritative totals block submission and retain allocations
+PASS uncertain Clock Out blocks edited allocations until original draft restored
+PASS interrupted Clock Out retries identical payload without new preview
+PASS reload dialog restores exact original allocations; changed draft fails closed
+PASS recovery details and button are not visible in another employee shift
+PASS 13/13 Clock Out preview and allocation draft scenarios
+

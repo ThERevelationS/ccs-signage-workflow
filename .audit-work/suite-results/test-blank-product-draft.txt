@@ -1,0 +1,3 @@
+Job intake draft exceeds the persistence cap; the Builder apply will only be offered in this session.
+Job intake draft could not be serialized; the Builder apply will only be offered in this session.
+PASS blank-product-draft

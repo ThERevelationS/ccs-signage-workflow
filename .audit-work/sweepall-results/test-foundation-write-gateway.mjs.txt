@@ -1,0 +1,2 @@
+PASS write-gateway passed=17 failed=0
+

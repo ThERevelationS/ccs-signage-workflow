@@ -1,0 +1,21 @@
+✔ acknowledged estimate: successful async list refresh (0.6313ms)
+✔ acknowledged estimate: false refresh result never replays the mutation (0.0853ms)
+✔ acknowledged estimate: rejected list refresh is isolated (0.1059ms)
+✔ acknowledged estimate: synchronous refresh failure is isolated (0.0495ms)
+✔ standalone estimate dialog without a callback can still save (0.0407ms)
+✔ estimate opener regains focus after successful list refresh (0.278ms)
+✔ hidden estimate action cannot capture focus; use surviving row (0.1363ms)
+✔ filtered-out estimate falls back to status control, not stale opener (0.1409ms)
+✔ visible row with no rendered action uses filter and accurate notice (0.0896ms)
+✔ after failed list refresh, retry receives focus instead of stale row (0.1157ms)
+✔ missing retry button safely falls back to status control (0.0645ms)
+✔ when layout changes to board, prefer its visible card after close (0.0991ms)
+✔ unrelated estimate opener cannot steal focus from the saved work order (0.044ms)
+ℹ tests 13
+ℹ suites 0
+ℹ pass 13
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 6.5881

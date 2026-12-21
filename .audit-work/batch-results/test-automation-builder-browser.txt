@@ -1,0 +1,96 @@
+
+Error: [31m  Failed to scan for dependencies from entries:
+  E:/Temp/ccs-admin-nav-XAdYKc/index.html
+
+  [39m[31mX [41;31m[[41;97mERROR[41;31m][0m [1mMultiple exports with the same name "getSessionToken"[0m
+
+    E:/Temp/ccs-admin-nav-XAdYKc/mockAuth.js:14:16:
+[37m      14 │ export function [32mgetSessionToken[37m(){return "synthetic";}
+         ╵                 [32m~~~~~~~~~~~~~~~[0m
+
+  The name "getSessionToken" was originally exported here:
+
+    E:/Temp/ccs-admin-nav-XAdYKc/mockAuth.js:11:16:
+[37m      11 │ export function [32mgetSessionToken[37m(){return window.__adminSyntheticSe...
+         ╵                 [32m~~~~~~~~~~~~~~~[0m
+
+
+[31mX [41;31m[[41;97mERROR[41;31m][0m [1mThe symbol "getSessionToken" has already been declared[0m
+
+    E:/Temp/ccs-admin-nav-XAdYKc/mockAuth.js:14:16:
+[37m      14 │ export function [32mgetSessionToken[37m(){return "synthetic";}
+         ╵                 [32m~~~~~~~~~~~~~~~[0m
+
+  The symbol "getSessionToken" was originally declared here:
+
+    E:/Temp/ccs-admin-nav-XAdYKc/mockAuth.js:11:16:
+[37m      11 │ export function [32mgetSessionToken[37m(){return window.__adminSyntheticSe...
+         ╵                 [32m~~~~~~~~~~~~~~~[0m
+
+  Duplicate top-level function declarations are not allowed in an ECMAScript module. This file is considered to be an ECMAScript module because of the "export" keyword here:
+
+    E:/Temp/ccs-admin-nav-XAdYKc/mockAuth.js:15:0:
+[37m      15 │ [32mexport[37m function getSessionUser(){return {role:"admin"};}
+         ╵ [32m~~~~~~[0m
+
+
+[31mX [41;31m[[41;97mERROR[41;31m][0m [1mMultiple exports with the same name "getSessionUser"[0m
+
+    E:/Temp/ccs-admin-nav-XAdYKc/mockAuth.js:15:16:
+[37m      15 │ export function [32mgetSessionUser[37m(){return {role:"admin"};}
+         ╵                 [32m~~~~~~~~~~~~~~[0m
+
+  The name "getSessionUser" was originally exported here:
+
+    E:/Temp/ccs-admin-nav-XAdYKc/mockAuth.js:12:16:
+[37m      12 │ export function [32mgetSessionUser[37m(){const params=new URLSearchParams(...
+         ╵                 [32m~~~~~~~~~~~~~~[0m
+
+
+[31mX [41;31m[[41;97mERROR[41;31m][0m [1mThe symbol "getSessionUser" has already been declared[0m
+
+    E:/Temp/ccs-admin-nav-XAdYKc/mockAuth.js:15:16:
+[37m      15 │ export function [32mgetSessionUser[37m(){return {role:"admin"};}
+         ╵                 [32m~~~~~~~~~~~~~~[0m
+
+  The symbol "getSessionUser" was originally declared here:
+
+    E:/Temp/ccs-admin-nav-XAdYKc/mockAuth.js:12:16:
+[37m      12 │ export function [32mgetSessionUser[37m(){const params=new URLSearchParams(...
+         ╵                 [32m~~~~~~~~~~~~~~[0m
+
+  Duplicate top-level function declarations are not allowed in an ECMAScript module. This file is considered to be an ECMAScript module because of the "export" keyword here:
+
+    E:/Temp/ccs-admin-nav-XAdYKc/mockAuth.js:15:0:
+[37m      15 │ [32mexport[37m function getSessionUser(){return {role:"admin"};}
+         ╵ [32m~~~~~~[0m
+
+
+    at failureErrorWithLog (D:\DevinProjects\ccs-deploy-tip\node_modules\esbuild\lib\main.js:1467:15)
+    at D:\DevinProjects\ccs-deploy-tip\node_modules\esbuild\lib\main.js:926:25
+    at runOnEndCallbacks (D:\DevinProjects\ccs-deploy-tip\node_modules\esbuild\lib\main.js:1307:45)
+    at buildResponseToResult (D:\DevinProjects\ccs-deploy-tip\node_modules\esbuild\lib\main.js:924:7)
+    at D:\DevinProjects\ccs-deploy-tip\node_modules\esbuild\lib\main.js:936:9
+    at new Promise (<anonymous>)
+    at requestCallbacks.on-end (D:\DevinProjects\ccs-deploy-tip\node_modules\esbuild\lib\main.js:935:54)
+    at handleRequest (D:\DevinProjects\ccs-deploy-tip\node_modules\esbuild\lib\main.js:628:17)
+    at handleIncomingPacket (D:\DevinProjects\ccs-deploy-tip\node_modules\esbuild\lib\main.js:653:7)
+    at Socket.readFromStdout (D:\DevinProjects\ccs-deploy-tip\node_modules\esbuild\lib\main.js:581:7)
+[baseline-browser-mapping] The data in this module is over two months old.  To ensure accurate Baseline data, please update: `npm i baseline-browser-mapping@latest -D`
+node:internal/modules/run_main:111
+    triggerUncaughtException(
+    ^
+
+locator.waitFor: Timeout 30000ms exceeded.
+Call log:
+[2m  - waiting for getByRole('search', { name: 'Search Admin pages and settings' }) to be visible[22m
+
+    at check (E:\Temp\ccs-automation-browser-t5qbql\runner.mjs:75:81)
+    at async file:///E:/Temp/ccs-automation-browser-t5qbql/runner.mjs:327:5 {
+  log: [
+    "  - waiting for getByRole('search', { name: 'Search Admin pages and settings' }) to be visible"
+  ],
+  name: 'TimeoutError'
+}
+
+Node.js v26.15.1

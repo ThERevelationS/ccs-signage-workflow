@@ -1,0 +1,14 @@
+✔ slower earlier Fleet Maintenance load cannot replace newer schedules, work orders, or inventory rows (1.2074ms)
+✔ earlier Fleet Maintenance load cannot clear loading while a newer refresh is still pending (0.1344ms)
+✔ earlier Fleet Maintenance load failure cannot surface an error over a newer pending refresh (0.1212ms)
+✔ meter rule post-save refresh failure resolves so the successful save is not reported as failed (0.1192ms)
+✔ meter rule post-save refresh success replaces meter rows (0.0632ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 3.9929
+

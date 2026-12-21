@@ -1,0 +1,2 @@
+Sales column catalog, legacy preservation, strict visibility and visible reordering: PASS.
+

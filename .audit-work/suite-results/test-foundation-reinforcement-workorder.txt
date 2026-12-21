@@ -1,0 +1,16 @@
+ok projection: every committed part projects without failure
+ok projection: support material row carries frozen pack economics and the pick identity
+ok projection: support labor row carries frozen hours economics
+ok projection: steel material part carries frozen feet economics and rebar identity
+ok projection: never asserts engineering or procurement approval
+ok projection: rejects non-linked sync state
+ok projection: rejects pending-removal parts
+ok projection: rejects a part whose saved amounts drifted from the definition
+ok projection: rejects non-representable money (fractional cents)
+ok read-back: a projected row validates round-trip
+ok read-back: physical quantities surface separately from frozen pricing
+ok read-back: tampered manifest money is rejected
+ok read-back: asserted engineering approval in metadata is rejected
+ok read-back: definition reference carrying an unapplied proposal is rejected
+ok unrelated parts return null, never throw
+foundation-reinforcement-workorder passed=15 failed=0

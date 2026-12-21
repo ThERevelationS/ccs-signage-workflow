@@ -1,0 +1,6 @@
+NOTE Customer.industry_type already existed as string — spec-compatible, skipped
+NOTE Customer.credit_limit already existed as number — spec-compatible, skipped
+NOTE Customer.tax_exempt_reason already existed as string — spec-compatible, skipped
+NOTE CONFLICT Customer.pricing_tier: spec string vs existing number — left unmodified
+PASS schema-crm-fields
+

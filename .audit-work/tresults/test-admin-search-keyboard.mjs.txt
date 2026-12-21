@@ -1,0 +1,238 @@
+✔ Up/Down selects first/last and cycles through visible search results (0.5562ms)
+✔ No-result and unrelated keys do not capture normal search input behavior (0.1006ms)
+✔ Search keeps input focus, changes selection visually, and announces current result (0.2058ms)
+✖ Selection resets on query edits, Escape, clear button and activation (1.6388ms)
+✔ Search input explicitly identifies its active option using combobox semantics (0.1369ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 4
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 5.687
+
+✖ failing tests:
+
+test at scripts\test-admin-search-keyboard.mjs:43:1
+✖ Selection resets on query edits, Escape, clear button and activation (1.6388ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /searchInputRef\.current\?\.focus\(\)/. Input:
+  
+  'import { useEffect, useId, useRef, useState } from "react";\n' +
+    'import { ArrowRight, Search, X } from "lucide-react";\n' +
+    'import { ADMIN_TAB_GROUPS, getAdminSearchKeyboardIndex, searchAdminSettings } from "@/components/admin/adminTabNavigation";\n' +
+    'import { createPageUrl } from "@/utils";\n' +
+    '\n' +
+    '// Search is deliberately inline rather than an unbounded dropdown overlay:\n' +
+    '// results remain within the Admin navigation card on narrow viewports.\n' +
+    '// Wrap matched query terms in <mark> so users see why a result appeared.\n' +
+    'const highlightTerms = (text, q) => {\n' +
+    '  const terms = String(q || "").trim().split(/\\s+/).filter(Boolean).slice(0, 4);\n' +
+    '  if (!terms.length) return text;\n' +
+    '  const pattern = new RegExp(`(${terms.map((t) => t.replace(/[.*+?^${}()|[\\\\]\\\\]/g, "\\\\$&")).join("|")})`, "ig");\n' +
+    '  const parts = String(text || "").split(pattern);\n' +
+    '  return parts.map((part, i) =>\n' +
+    '    i % 2 === 1 ? <mark key={i} className="rounded bg-amber-200/70 px-0.5 text-inherit">{part}</mark> : part\n' +
+    '  );\n' +
+    '};\n' +
+    '\n' +
+    'export default function AdminSettingsSearch({ isAdmin, currentUser, onNavigate }) {\n' +
+    '    const inputRef = useRef(null);\n' +
+    'const [query, setQuery] = useState("");\n' +
+    '  const [focused, setFocused] = useState(false);\n' +
+    '  const [dense, setDense] = useState(() => { try { return localStorage.getItem("admin_search_dense") === "1"; } catch { return false; } });\n' +
+    '  const [topQueries, setTopQueries] = useState(() => {\n' +
+    '    try { return JSON.parse(localStorage.getItem("admin_search_counts") || "{}"); } catch { return {}; }\n' +
+    '  });\n' +
+    '  const logQuery = (q) => {\n' +
+    '    const key = String(q || "").trim().toLowerCase();\n' +
+    '    if (!key) return;\n' +
+    '    setTopQueries((cur) => {\n' +
+    '      const next = { ...cur, [key]: (cur[key] || 0) + 1 };\n' +
+    '      try { localStorage.setItem("admin_search_counts", JSON.stringify(next)); } catch { /* ignore */ }\n' +
+    '      return next;\n' +
+    '    });\n' +
+    '  };\n' +
+    '  const toggleDense = () => setDense((d) => { const next = !d; try { localStorage.setItem("admin_search_dense", next ? "1" : "0"); } catch { /* ignore */ } return next; });\n' +
+    '  const [recentTabs, setRecentTabs] = useState(() => {\n' +
+    '    try { return JSON.parse(localStorage.getItem("admin_visited_tabs_v1") || "[]"); } catch { return []; }\n' +
+    '  });\n' +
+    '  const tabLabel = (() => {\n' +
+    '    const map = {};\n' +
+    '    ADMIN_TAB_GROUPS.forEach((g) => (g.tabs || []).forEach((t) => { map[t.value] = t.label; }));\n' +
+    '    return map;\n' +
+    '  })();\n' +
+    '  const [activeIndex, setActiveIndex] = useState(-1);\n' +
+    '  const resultsListRef = useRef(null);\n' +
+    '  const searchStatusId = useId();\n' +
+    '  const resultsListId = useId();\n' +
+    '  const results = searchAdminSettings(query, isAdmin, 8, currentUser);\n' +
+    '  const hasQuery = Boolean(query.trim());\n' +
+    '  const selectedResult = activeIndex >= 0 ? results[activeIndex] : null;\n' +
+    '  const hasResults = hasQuery && results.length > 0;\n' +
+    '\n' +
+    '  useEffect(() => {\n' +
+    '    const onKey = (e) => {\n' +
+    '      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {\n' +
+    '        e.preventDefault();\n' +
+    '        inputRef.current?.focus();\n' +
+    '        inputRef.current?.select();\n' +
+    '      }\n' +
+    '    };\n' +
+    '    window.addEventListener("keydown", onKey);\n' +
+    '    return () => window.removeEventListener("keydown", onKey);\n' +
+    '  }, []);\n' +
+    '\n' +
+    '  useEffect(() => {\n' +
+    '    if (selectedResult) {\n' +
+    `      resultsListRef.current?.querySelector('[data-admin-search-active="true"]')\n` +
+    '        ?.scrollIntoView({ block: "nearest", inline: "nearest" });\n' +
+    '    }\n' +
+    '  }, [activeIndex, selectedResult?.id]);\n' +
+    '\n' +
+    '  const openResult = (result) => {\n' +
+    '    logQuery(result.label);\n' +
+    '    if (result.page) {\n' +
+    '      window.location.href = createPageUrl(result.page);\n' +
+    '      return;\n' +
+    '    }\n' +
+    '    onNavigate(result.tab, result.subtab || null);\n' +
+    '    setQuery("");\n' +
+    '    setActiveIndex(-1);\n' +
+    '    // A clicked result disappears after navigation; keep focus in a usable control.\n' +
+    '    inputRef.current?.focus();\n' +
+    '  };\n' +
+    '\n' +
+    '  return (\n' +
+    '    <div className="mb-2 min-w-0 border-b border-red-200/70 pb-2">\n' +
+    '      <form\n' +
+    '        role="search"\n' +
+    '        aria-label="Search Admin pages and settings"\n' +
+    '        onSubmit={(event) => {\n' +
+    '          event.preventDefault();\n' +
+    '          if (results.length) openResult(selectedResult || results[0]);\n' +
+    '        }}\n' +
+    '      >\n' +
+    '        <div className="relative w-full min-w-0">\n' +
+    '          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-500" aria-hidden="true" />\n' +
+    '          <input\n' +
+    '            type="search"\n' +
+    '            role="combobox"\n' +
+    '            aria-label="Find an Admin page or setting"\n' +
+    '            aria-autocomplete="list"\n' +
+    '            aria-haspopup="listbox"\n' +
+    '            aria-expanded={hasResults}\n' +
+    '            aria-controls={hasResults ? resultsListId : undefined}\n' +
+    '            aria-activedescendant={selectedResult ? `${resultsListId}-option-${activeIndex}` : undefined}\n' +
+    '            aria-describedby={hasQuery ? searchStatusId : undefined}\n' +
+    '            placeholder="Find a setting... (Ctrl+K)"\n' +
+    '            maxLength={100}\n' +
+    '            ref={inputRef}\n' +
+    '            onFocus={() => {\n' +
+    '              setFocused(true);\n' +
+    '              try { setRecentTabs(JSON.parse(localStorage.getItem("admin_visited_tabs_v1") || "[]")); } catch { /* ignore */ }\n' +
+    '            }}\n' +
+    '            onBlur={() => setTimeout(() => setFocused(false), 200)}\n' +
+    '            value={query}\n' +
+    '            onChange={(event) => {\n' +
+    '              setQuery(event.target.value);\n' +
+    '              setActiveIndex(-1);\n' +
+    '            }}\n' +
+    '            onKeyDown={(event) => {\n' +
+    '              const nextIndex = getAdminSearchKeyboardIndex(event.key, activeIndex, results.length);\n' +
+    '              if (nextIndex !== null) {\n' +
+    '                event.preventDefault();\n' +
+    '                setActiveIndex(nextIndex);\n' +
+    '                return;\n' +
+    '              }\n' +
+    '              if (event.key === "Escape") {\n' +
+    '                setQuery("");\n' +
+    '                setActiveIndex(-1);\n' +
+    '                event.stopPropagation();\n' +
+    '              }\n' +
+    '            }}\n' +
+    '            className="h-10 w-full min-w-0 rounded-lg border border-red-200 bg-white/85 py-2 pl-9 pr-9 text-sm text-gray-900 placeholder:text-gray-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400"\n' +
+    '          />\n' +
+    '          {hasQuery && (\n' +
+    '            <button type="button"\n' +
+    '              type="button"\n' +
+    '              aria-label="Clear Admin search"\n' +
+    '              title="Clear search"\n' +
+    '              onClick={() => { setQuery(""); setActiveIndex(-1); }}\n' +
+    '              className="absolute right-1 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-md text-gray-500 hover:bg-gray-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400"\n' +
+    '            >\n' +
+    '              <X className="h-4 w-4" aria-hidden="true" />\n' +
+    '            </button>\n' +
+    '          )}\n' +
+    '        </div>\n' +
+    '      </form>\n' +
+    '      {focused && !hasQuery && recentTabs.length > 0 && (\n' +
+    '        <div className="mt-2 flex flex-wrap items-center gap-1 px-1">\n' +
+    '          <span className="text-[10px] font-medium uppercase text-gray-400">Recent:</span>\n' +
+    '          {Object.entries(topQueries).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([q]) => (\n' +
+    '            <button type="button" key={`q-${q}`}\n' +
+    '              className="rounded-full border border-sky-200 bg-sky-50 px-2 py-0.5 text-[11px] text-sky-800 hover:border-sky-400"\n' +
+    '              onMouseDown={(e) => { e.preventDefault(); setQuery(q); inputRef.current?.focus(); }}>\n' +
+    '              {q}\n' +
+    '            </button>\n' +
+    '          ))}\n' +
+    '          {[...recentTabs].slice(-5).reverse().map((v) => (\n' +
+    '            <button type="button" key={v}\n' +
+    '              className="rounded-full border border-gray-200 bg-white px-2 py-0.5 text-[11px] text-gray-700 hover:border-sky-300 hover:text-sky-800"\n' +
+    '              onMouseDown={(e) => { e.preventDefault(); onNavigate(v, null); }}>\n' +
+    '              {tabLabel[v] || v}\n' +
+    '            </button>\n' +
+    '          ))}\n' +
+    '        </div>\n' +
+    '      )}\n' +
+    '      {hasQuery && (\n' +
+    '        <div aria-label="Admin search results" className="mt-2 min-w-0">\n' +
+    '          <p id={searchStatusId} role="status" aria-live="polite" className="mb-1 px-1 text-xs text-gray-600">\n' +
+    '            {results.length\n' +
+    '              ? selectedResult\n' +
+    '                ? `Selected ${selectedResult.label} (${activeIndex + 1} of ${results.length}). Press Enter to open; Up/Down to change.`\n' +
+    '                : "Use Up/Down arrows to highlight a result. Enter opens the first result."\n' +
+    '              : "No matching Admin settings. Try another term."}\n' +
+    '          </p>\n' +
+    '          {results.length > 0 && (\n' +
+    '            <>\n' +
+    '              <div id={resultsListId} ref={resultsListRef} role="listbox" aria-label="Matching Admin settings" className={`grid min-w-0 grid-cols-1 overflow-y-auto sm:grid-cols-2 ${dense ? "max-h-40 gap-0.5" : "max-h-60 gap-1.5"}`}>\n' +
+    '                {results.map((result, index) => (\n' +
+    '                  <button type="button"\n' +
+    '                    id={`${resultsListId}-option-${index}`}\n' +
+    '                    key={result.id}\n' +
+    '                    type="button"\n' +
+    '                    role="option"\n' +
+    '                    aria-selected={index === activeIndex}\n' +
+    '                    data-admin-search-active={index === activeIndex ? "true" : "false"}\n' +
+    '                    onClick={() => openResult(result)}\n' +
+    '                    className={`flex min-h-11 min-w-0 items-center justify-between gap-2 rounded-lg border px-3 py-2 text-left text-sm text-gray-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${index === activeIndex ? "border-blue-500 bg-blue-50 ring-2 ring-blue-300" : "border-red-200/60 bg-white/85 hover:border-red-300 hover:bg-white"}`}\n' +
+    '                  >\n' +
+    '                    <span className="min-w-0">\n' +
+    '                      <span className="block break-words font-medium">{highlightTerms(result.label, query)}</span>\n' +
+    '                      <span className="block break-words text-xs text-gray-600">\n' +
+    '                        {result.group}{result.parentLabel ? ` / ${result.parentLabel}` : ""}\n' +
+    '                      </span>\n' +
+    '                    </span>\n' +
+    '                    <ArrowRight className="h-4 w-4 shrink-0 text-gray-500" aria-hidden="true" />\n' +
+    '                  </button>\n' +
+    '                ))}\n' +
+    '              </div>\n' +
+    '              <div className="px-1 pt-1 text-[10px] text-gray-400">\n' +
+    '                <span className="font-semibold">Up/Down</span> ch'... 403 more characters
+  
+      at TestContext.<anonymous> (file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-admin-search-keyboard.mjs:46:10)
+      at Test.runInAsyncScope (node:internal/test_runner/test:896:14)
+      at Test.run (node:internal/test_runner/test:1446:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:1018:18)
+      at Test.postRun (node:internal/test_runner/test:1588:19)
+      at Test.run (node:internal/test_runner/test:1511:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1018:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'import { useEffect, useId, useRef, useState } from "react";\nimport { ArrowRight, Search, X } from "lucide-react";\nimport { ADMIN_TAB_GROUPS, getAdminSearchKeyboardIndex, searchAdminSettings } from "@/components/admin/adminTabNavigation";\nimport { createPageUrl } from "@/utils";\n\n// Search is deliberately inline rather than an unbounded dropdown overlay:\n// results remain within the Admin navigation card on narrow viewports.\n// Wrap matched query terms in <mark> so users see why a result appeared.\nconst highlightTerms = (text, q) => {\n  const terms = String(q || "").trim().split(/\\s+/).filter(Boolean).slice(0, 4);\n...',
+    expected: /searchInputRef\.current\?\.focus\(\)/,
+    operator: 'match',
+    diff: 'simple'
+  }
+

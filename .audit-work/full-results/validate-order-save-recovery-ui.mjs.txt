@@ -1,0 +1,4 @@
+PASS Order recovery distinguishes remote retry, safe reload and protected drafts without offering a no-op reload
+PASS desktop recovery never advertises a blocked reload and disables recovery during a save or sync
+PASS mobile toolbar displays every Order save/sync error without losing long-text wrapping or disabling normal Save & Sync protections
+

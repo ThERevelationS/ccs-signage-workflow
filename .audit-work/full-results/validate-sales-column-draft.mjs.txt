@@ -1,0 +1,2 @@
+Sales column Undo/Redo, Save & Close and unsaved navigation: 47/47 PASS.
+

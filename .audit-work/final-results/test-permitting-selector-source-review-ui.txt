@@ -1,0 +1,13 @@
+✔ the exact review lookup stays dormant until explicit click and suppresses repeated clicks (7.4796ms)
+✔ failed lookup stays a warning, missing document identity blocks button (0.8849ms)
+✔ switching exact document identity removes previous result and does not auto query (0.7505ms)
+✔ each role displays actionable superseded or conflicted history without extra reads (1.3025ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 14.1613
+

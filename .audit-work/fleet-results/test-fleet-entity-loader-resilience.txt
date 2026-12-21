@@ -1,0 +1,22 @@
+10/10 fleet entity-loader resilience checks passed
+✔ loads route through fleetDataRead with entity names and paging params (122.1709ms)
+✔ identical concurrent loads share one in-flight request chain (44.0147ms)
+✔ different entities/sorts/queries do not dedupe against each other (31.498ms)
+✔ settled loads are never cached — a later load refetches (62.5424ms)
+✔ a mutation between identical loads prevents consuming a pre-mutation snapshot (126.0892ms)
+✔ paginates through multi-page results (62.351ms)
+✔ a transient 429 is retried after the server-provided delay and succeeds (1583.5286ms)
+✔ non-rate-limit errors are not retried (30.3316ms)
+✔ a persistent 429 gives up after the bounded attempt budget (6738.4208ms)
+✔ the heavy pages merge same-entity status filters into $in queries (1.3166ms)
+ℹ tests 10
+ℹ suites 0
+ℹ pass 10
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 8807.5032
+
+(node:121760) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)

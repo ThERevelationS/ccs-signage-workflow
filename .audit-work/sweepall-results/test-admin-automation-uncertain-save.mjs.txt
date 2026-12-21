@@ -1,0 +1,21 @@
+✔ A single exact, versioned rule is a matching snapshot, not proof of authorship (0.7152ms)
+✔ Only a fully matching versioned created receipt confirms this create (0.1311ms)
+✔ Existing-name, recovered, and concurrent-winner create receipts require read-only review (0.219ms)
+✔ Read errors, absent rows and missing version never verify an uncertain mutation (0.0894ms)
+✔ Ambiguous duplicate names or IDs remain blocked (0.068ms)
+✔ Changed fields and wrong record identities cannot certify an attempted update (0.1009ms)
+✔ Acknowledgment snapshot uses stable candidate identities, versions and fields (0.2058ms)
+✔ Concurrent duplicate names invalidate reviewed creation snapshots (7.8866ms)
+✔ Unchanged absence is compared twice; delayed create becomes stale (0.122ms)
+✔ Updated rule snapshot cannot be replaced by equal-looking row under another ID (0.1256ms)
+✔ Acknowledgment runs a fresh owned read and preserves the draft when stale (0.2165ms)
+✔ Only dispatched failed writes become uncertain; same attempt stays fenced (0.2588ms)
+ℹ tests 12
+ℹ suites 0
+ℹ pass 12
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 14.2132
+

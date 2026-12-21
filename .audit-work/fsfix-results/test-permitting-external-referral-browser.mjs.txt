@@ -1,0 +1,120 @@
+
+Error: The following dependencies are imported but could not be resolved:
+
+  [36m@/components/staff/staffEntities[39m [37m[2m(imported by D:/DevinProjects/ccs-deploy-tip/src/components/permitting/ExternalPermittingReferrals.jsx)[22m[39m
+  [36m@/components/fleet/fleetInvoke[39m [37m[2m(imported by D:/DevinProjects/ccs-deploy-tip/src/components/permitting/ResearchProgressContext.jsx)[22m[39m
+
+Are they installed?
+    at file:///D:/DevinProjects/ccs-deploy-tip/node_modules/vite/dist/node/chunks/dep-CkSfqg8D.js:14849:15
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async file:///D:/DevinProjects/ccs-deploy-tip/node_modules/vite/dist/node/chunks/dep-CkSfqg8D.js:47332:28
+[baseline-browser-mapping] The data in this module is over two months old.  To ensure accurate Baseline data, please update: `npm i baseline-browser-mapping@latest -D`
+[2m3:44:00 AM[22m [31m[1m[vite][22m[39m [31m[2m(client)[22m[39m Pre-transform error: Failed to resolve import "@/components/staff/staffEntities" from "src/components/permitting/ExternalPermittingReferrals.jsx". Does the file exist?
+  Plugin: [35mvite:import-analysis[39m
+  File: [36mD:/DevinProjects/ccs-deploy-tip/src/components/permitting/ExternalPermittingReferrals.jsx[39m:4:30
+[33m  19 |  import { useEffect, useRef, useState, useContext } from "react";
+  20 |  import { base44 } from "@/api/base44Client";
+  21 |  import { staffEntities } from "@/components/staff/staffEntities";
+     |                                 ^
+  22 |  const labels = { downloadable_document: "Document", online_form: "Online form", code_publisher: "Code publisher", department_reference: "Department", other_permitting_resource: "Other resource" };
+  23 |  function webLink(value) {[39m
+[2m3:44:00 AM[22m [31m[1m[vite][22m[39m [31m[2m(client)[22m[39m Pre-transform error: Failed to resolve import "@/components/fleet/fleetInvoke" from "src/components/permitting/ResearchProgressContext.jsx". Does the file exist?
+  Plugin: [35mvite:import-analysis[39m
+  File: [36mD:/DevinProjects/ccs-deploy-tip/src/components/permitting/ResearchProgressContext.jsx[39m:3:35
+[33m  18 |  import React, { createContext, useState, useCallback, useRef, useEffect } from "react";
+  19 |  import { base44 } from "@/api/base44Client";
+  20 |  import { isFleetCoolingDown } from "@/components/fleet/fleetInvoke";
+     |                                      ^
+  21 |  export const ResearchProgressContext = createContext(null);
+  22 |  export function ResearchProgressProvider({ children }) {[39m
+[2m3:44:00 AM[22m [31m[1m[vite][22m[39m [31mInternal server error: Failed to resolve import "@/components/staff/staffEntities" from "src/components/permitting/ExternalPermittingReferrals.jsx". Does the file exist?[39m
+  Plugin: [35mvite:import-analysis[39m
+  File: [36mD:/DevinProjects/ccs-deploy-tip/src/components/permitting/ExternalPermittingReferrals.jsx[39m:4:30
+[33m  19 |  import { useEffect, useRef, useState, useContext } from "react";
+  20 |  import { base44 } from "@/api/base44Client";
+  21 |  import { staffEntities } from "@/components/staff/staffEntities";
+     |                                 ^
+  22 |  const labels = { downloadable_document: "Document", online_form: "Online form", code_publisher: "Code publisher", department_reference: "Department", other_permitting_resource: "Other resource" };
+  23 |  function webLink(value) {[39m
+      at TransformPluginContext._formatLog (file:///D:/DevinProjects/ccs-deploy-tip/node_modules/vite/dist/node/chunks/dep-CkSfqg8D.js:42846:41)
+      at TransformPluginContext.error (file:///D:/DevinProjects/ccs-deploy-tip/node_modules/vite/dist/node/chunks/dep-CkSfqg8D.js:42843:16)
+      at normalizeUrl (file:///D:/DevinProjects/ccs-deploy-tip/node_modules/vite/dist/node/chunks/dep-CkSfqg8D.js:40820:23)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async file:///D:/DevinProjects/ccs-deploy-tip/node_modules/vite/dist/node/chunks/dep-CkSfqg8D.js:40939:37
+      at async Promise.all (index 6)
+      at async TransformPluginContext.transform (file:///D:/DevinProjects/ccs-deploy-tip/node_modules/vite/dist/node/chunks/dep-CkSfqg8D.js:40866:7)
+      at async EnvironmentPluginContainer.transform (file:///D:/DevinProjects/ccs-deploy-tip/node_modules/vite/dist/node/chunks/dep-CkSfqg8D.js:42641:18)
+      at async loadAndTransform (file:///D:/DevinProjects/ccs-deploy-tip/node_modules/vite/dist/node/chunks/dep-CkSfqg8D.js:36053:27)
+      at async viteTransformMiddleware (file:///D:/DevinProjects/ccs-deploy-tip/node_modules/vite/dist/node/chunks/dep-CkSfqg8D.js:37550:24)
+[2m3:44:00 AM[22m [31m[1m[vite][22m[39m [31m[2m(client)[22m[39m Pre-transform error: Failed to resolve import "@/components/fleet/fleetInvoke" from "src/components/permitting/ResearchProgressContext.jsx". Does the file exist?
+  Plugin: [35mvite:import-analysis[39m
+  File: [36mD:/DevinProjects/ccs-deploy-tip/src/components/permitting/ResearchProgressContext.jsx[39m:3:35
+[33m  18 |  import React, { createContext, useState, useCallback, useRef, useEffect } from "react";
+  19 |  import { base44 } from "@/api/base44Client";
+  20 |  import { isFleetCoolingDown } from "@/components/fleet/fleetInvoke";
+     |                                      ^
+  21 |  export const ResearchProgressContext = createContext(null);
+  22 |  export function ResearchProgressProvider({ children }) {[39m
+[2m3:44:01 AM[22m [31m[1m[vite][22m[39m [31m[2m(client)[22m[39m Pre-transform error: Failed to resolve import "@/components/staff/staffEntities" from "src/components/permitting/ExternalPermittingReferrals.jsx". Does the file exist?
+  Plugin: [35mvite:import-analysis[39m
+  File: [36mD:/DevinProjects/ccs-deploy-tip/src/components/permitting/ExternalPermittingReferrals.jsx[39m:4:30
+[33m  19 |  import { useEffect, useRef, useState, useContext } from "react";
+  20 |  import { base44 } from "@/api/base44Client";
+  21 |  import { staffEntities } from "@/components/staff/staffEntities";
+     |                                 ^
+  22 |  const labels = { downloadable_document: "Document", online_form: "Online form", code_publisher: "Code publisher", department_reference: "Department", other_permitting_resource: "Other resource" };
+  23 |  function webLink(value) {[39m
+[2m3:44:01 AM[22m [31m[1m[vite][22m[39m [31m[2m(client)[22m[39m Pre-transform error: Failed to resolve import "@/components/fleet/fleetInvoke" from "src/components/permitting/ResearchProgressContext.jsx". Does the file exist?
+  Plugin: [35mvite:import-analysis[39m
+  File: [36mD:/DevinProjects/ccs-deploy-tip/src/components/permitting/ResearchProgressContext.jsx[39m:3:35
+[33m  18 |  import React, { createContext, useState, useCallback, useRef, useEffect } from "react";
+  19 |  import { base44 } from "@/api/base44Client";
+  20 |  import { isFleetCoolingDown } from "@/components/fleet/fleetInvoke";
+     |                                      ^
+  21 |  export const ResearchProgressContext = createContext(null);
+  22 |  export function ResearchProgressProvider({ children }) {[39m
+[2m3:44:01 AM[22m [31m[1m[vite][22m[39m [31mInternal server error: Failed to resolve import "@/components/staff/staffEntities" from "src/components/permitting/ExternalPermittingReferrals.jsx". Does the file exist?[39m
+  Plugin: [35mvite:import-analysis[39m
+  File: [36mD:/DevinProjects/ccs-deploy-tip/src/components/permitting/ExternalPermittingReferrals.jsx[39m:4:30
+[33m  19 |  import { useEffect, useRef, useState, useContext } from "react";
+  20 |  import { base44 } from "@/api/base44Client";
+  21 |  import { staffEntities } from "@/components/staff/staffEntities";
+     |                                 ^
+  22 |  const labels = { downloadable_document: "Document", online_form: "Online form", code_publisher: "Code publisher", department_reference: "Department", other_permitting_resource: "Other resource" };
+  23 |  function webLink(value) {[39m
+      at TransformPluginContext._formatLog (file:///D:/DevinProjects/ccs-deploy-tip/node_modules/vite/dist/node/chunks/dep-CkSfqg8D.js:42846:41)
+      at TransformPluginContext.error (file:///D:/DevinProjects/ccs-deploy-tip/node_modules/vite/dist/node/chunks/dep-CkSfqg8D.js:42843:16)
+      at normalizeUrl (file:///D:/DevinProjects/ccs-deploy-tip/node_modules/vite/dist/node/chunks/dep-CkSfqg8D.js:40820:23)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async file:///D:/DevinProjects/ccs-deploy-tip/node_modules/vite/dist/node/chunks/dep-CkSfqg8D.js:40939:37
+      at async Promise.all (index 6)
+      at async TransformPluginContext.transform (file:///D:/DevinProjects/ccs-deploy-tip/node_modules/vite/dist/node/chunks/dep-CkSfqg8D.js:40866:7)
+      at async EnvironmentPluginContainer.transform (file:///D:/DevinProjects/ccs-deploy-tip/node_modules/vite/dist/node/chunks/dep-CkSfqg8D.js:42641:18)
+      at async loadAndTransform (file:///D:/DevinProjects/ccs-deploy-tip/node_modules/vite/dist/node/chunks/dep-CkSfqg8D.js:36053:27)
+      at async viteTransformMiddleware (file:///D:/DevinProjects/ccs-deploy-tip/node_modules/vite/dist/node/chunks/dep-CkSfqg8D.js:37550:24)
+[2m3:44:01 AM[22m [31m[1m[vite][22m[39m [31m[2m(client)[22m[39m Pre-transform error: Failed to resolve import "@/components/fleet/fleetInvoke" from "src/components/permitting/ResearchProgressContext.jsx". Does the file exist?
+  Plugin: [35mvite:import-analysis[39m
+  File: [36mD:/DevinProjects/ccs-deploy-tip/src/components/permitting/ResearchProgressContext.jsx[39m:3:35
+[33m  18 |  import React, { createContext, useState, useCallback, useRef, useEffect } from "react";
+  19 |  import { base44 } from "@/api/base44Client";
+  20 |  import { isFleetCoolingDown } from "@/components/fleet/fleetInvoke";
+     |                                      ^
+  21 |  export const ResearchProgressContext = createContext(null);
+  22 |  export function ResearchProgressProvider({ children }) {[39m
+node:internal/modules/run_main:111
+    triggerUncaughtException(
+    ^
+
+locator.waitFor: Timeout 30000ms exceeded.
+Call log:
+[2m  - waiting for getByRole('heading', { name: /External resources/ }) to be visible[22m
+
+    at check (D:\DevinProjects\ccs-deploy-tip\scripts\test-permitting-external-referral-browser.mjs:23:468)
+    at async file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-permitting-external-referral-browser.mjs:24:36 {
+  log: [
+    "  - waiting for getByRole('heading', { name: /External resources/ }) to be visible"
+  ],
+  name: 'TimeoutError'
+}
+
+Node.js v26.15.1

@@ -1,0 +1,1 @@
+PASS quote delivery recovery and synthetic finalization

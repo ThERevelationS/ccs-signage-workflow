@@ -1,0 +1,12 @@
+✔ Repeated read failures are counted only for current owned requests (0.7105ms)
+✔ Recovery focus is restricted to retry controls, not unrelated drafts or navigation (0.165ms)
+✔ Recovery navigation preserves the draft and never triggers another Automation write (0.1497ms)
+ℹ tests 3
+ℹ suites 0
+ℹ pass 3
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 4.3517
+

@@ -1,0 +1,31 @@
+✔ exact retained PDF metadata and citation are historical references, not verification (2.6938ms)
+✔ historical scope receipt and named area must match the exact reviewed jurisdiction (0.4472ms)
+✔ issuer and inspector responsibility quotes cannot borrow evidence from the other role (0.6061ms)
+✔ PDF delegation requires the exact named responsible office in the electrical responsibility quote (0.328ms)
+✔ missing source metadata is a permission-scoped visibility flag, not deletion (0.1997ms)
+✔ source ID and claimed snapshot jurisdiction conflict are visible (0.0745ms)
+✔ changed source snapshot flags verification metadata, hash, or source-review changes (0.1292ms)
+✔ PDF with no complete retained archive is never treated as backed by archived bytes (0.6165ms)
+✔ missing PDF page, quote or text checksum stays unverified (0.1687ms)
+✔ electrical inspection is separate from issuer even with identical source ID (8.2054ms)
+✔ official HTML delegated review cannot substitute for specific electrical quote (0.156ms)
+✔ legacy generic electrical, zoning and other roles are not counted as specific responsibilities (0.0661ms)
+✔ revocations and earlier superseded verifications are not shown as missing sources (0.067ms)
+✔ outstanding uncommitted event or uncertain reservation takes precedence (0.106ms)
+✔ ambiguous equal-sequence relationship actions do not promote either source (0.0561ms)
+✔ an official publisher name, type, or same county cannot substitute for exact source identity (0.0447ms)
+✔ invalid event, profile and source identities fail closed without mutating input (0.4087ms)
+✔ Ohio findings before Kentucky for specific roles (0.1208ms)
+✔ metadata loader requests only unique explicit PDF IDs, in chunks of 25, with projected fields (0.4585ms)
+✔ metadata loader rejects returned extraneous/repeated IDs, bad pages, nonadvance and read failures (0.2213ms)
+✔ metadata loader respects stale cancellation before and after remote reads (0.1067ms)
+✔ 6,000 recorded electrical relationships are not capped, mutated or silently verified (39.2758ms)
+ℹ tests 22
+ℹ suites 0
+ℹ pass 22
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 61.8757
+

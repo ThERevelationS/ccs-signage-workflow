@@ -1,0 +1,13 @@
+✔ every Admin conditional-save panel routes writes through the conflict-safe helper (2.4285ms)
+✔ auto-reload panels refresh the stored record baseline inside the save catch (0.5899ms)
+✔ reload-button panels expose an actionable reload inside the settings error UI (0.8412ms)
+✔ the shared helper never silently overwrites a concurrently changed setting (0.2603ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 6.8632
+

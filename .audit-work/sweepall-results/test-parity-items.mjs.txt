@@ -1,0 +1,41 @@
+ok   - GL headers are exactly date/memo/entity_ref/gl_account/debit/credit
+ok   - payment rows export with resolved gl_account
+ok   - payment row shape is the 6-col journal line
+ok   - unmapped rows export with blank gl_account and are counted
+ok   - report rows emit one journal line per money column
+ok   - report debit/credit sides follow column semantics
+ok   - glExport.js ships the entry adapters
+ok   - glExport.js reports the unmapped count
+ok   - loadGlLookup reads the three GL-mapped catalogs
+ok   - glExport resolves catalog GL fields (gl_code/income_account)
+ok   - Reconciliation wires the GL export
+ok   - Reconciliation shows 'Download GL export'
+ok   - Reconciliation surfaces the unmapped count
+ok   - OpsReportView wires the GL export
+ok   - OpsReportView shows 'Download GL export'
+ok   - OpsReportView keeps the normal CSV export
+ok   - Portal builds statements through the shared model
+ok   - Portal has a Statements section
+ok   - Portal offers 'Download statement'
+ok   - Portal lists open invoices
+ok   - Portal shows the open balance total
+ok   - Portal tracks a running balance
+ok   - Portal renders the printable StatementView
+ok   - Portal deposit display is defensive (optional chaining)
+ok   - Portal surfaces proof-approval terms defensively
+ok   - VendorStatement aggregates via derivePoReceipt
+ok   - VendorStatement groups POs by status
+ok   - VendorStatement rolls up expected-vs-received totals
+ok   - VendorStatement is printable
+ok   - PurchaseOrders imports VendorStatement
+ok   - PurchaseOrders has a 'Vendor statement' button
+ok   - WalkInReceipt uses the statement print pattern
+ok   - WalkInReceipt prints via window.print
+ok   - WalkInReceipt shows tender and change
+ok   - WalkInReceipt shows a thank-you footer
+ok   - WalkInSale imports WalkInReceipt
+ok   - WalkInSale offers 'Print receipt' after checkout
+ok   - invoicingAction carries no parity markers (untouched)
+
+PASS parity-items
+

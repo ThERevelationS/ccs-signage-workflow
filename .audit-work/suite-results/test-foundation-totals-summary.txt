@@ -1,0 +1,42 @@
+ok C1 live cost beats saved; saved only when live is unavailable
+ok C2 neither live nor saved cost resolves none — never a zero fabrication
+ok C3 non-finite live cost falls through to saved rather than displaying NaN
+ok S1 engine wins over tier/override/markup when it resolves
+ok S2 tier beats override and markup
+ok S3 override beats markup
+ok S4 markup baseline is exact: cost x (1 + pct/100)
+ok S5 zero markup sells at cost labeled honestly
+ok G1 no project linked — no implicit 0% sell fabrication
+ok G2 held-only cost blocks the markup baseline — never a markup over a saved amount
+ok G3 held cost does not block recorded sells — tier and override still display
+ok G4 the engine seam is gated on a live baseline — held cost means no engine resolution
+ok G5 a throwing engine falls through to the next precedence rather than crashing
+ok G6 a non-finite engine price falls through honestly
+ok G7 override of zero or negative never counts as a price
+ok M1 margin is sell minus cost with pct against sell
+ok M2 margin against the saved cost is labeled saved
+ok M3 no margin when sell exists but cost is entirely unknown
+ok A1 tier with recorded cost exposes the acknowledged pair
+ok A2 matching costs are not flagged as diverging
+ok A3 no acknowledged pair for non-tier sells or missing raw_subtotal
+ok T1 foundation item rows carry quantity basis and exact amount
+ok T2 held items flag held and amountless rows keep null — never $0
+ok T3 wall rows compose units/LF/internal-fill quantity basis
+ok T4 poured walls label CY with fractional precision — a small volume never displays as zero
+ok T5 pole rows derive billed length from required or height+embedment
+ok T6 caps row per-piece when wired, per-material from totals otherwise
+ok T7 unpriced cap rows flag held — including the per-material fallback
+ok T8 delivery row composes yards/trucks/extra-stops from calc or totals
+ok T9 empty inputs produce no groups at all
+ok T9b pole rows disclose sign money in the quantity basis (O-022h)
+ok T9d item rows disclose support money in the quantity basis (O-022i)
+ok T9c the sticky partition exposes sign money as its own bucket
+ok T10 landscape rows flag held when pricing unavailable OR cost non-finite
+ok K1 a fully priced project claims complete only when channels are wired
+ok K2 every non-finite partition field enumerates as a held amount
+ok K3 blocking vs advisory severity partition is exact
+ok K4 duplicate issues dedupe by composite identity
+ok K5 pricing-unavailable delivery enumerates as held
+ok K6 pricing paused with no enumerated reason still renders a catch-all
+ok K7 assembly placement issues are advisory, never blocking
+foundation-totals-summary passed=41 failed=0

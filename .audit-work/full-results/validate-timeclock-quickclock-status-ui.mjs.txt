@@ -1,0 +1,33 @@
+PASS switching employee sessions ignores late status from prior employee
+PASS overlapping status refreshes accept only latest request
+PASS in-flight Clock Out suppresses passive refresh and fences old status replies
+PASS delayed prior punch cleanup preserves newly restored authoritative shift
+PASS ordinary confirmed Clock Out still resets the kiosk when no newer state exists
+PASS previous employee break completion never contaminates new employee state
+PASS storage failure prevents unpaid lunch mutation without a durable retry ID
+PASS interrupted unpaid break retries exact request and preserves active break
+PASS prior employee End Break acknowledgement cannot replace new employee totals
+PASS paid break normal start/end preserves server paid versus unpaid totals
+PASS delayed duplicate break acknowledgement cannot overwrite newer break state or retry ID
+PASS late Current Work acknowledgement cannot revive labor during a break
+PASS interrupted Current Work start retains request identity and confirms one segment
+PASS Current Work change and stop keep authoritative labor summary
+PASS superseded Current Work failure cannot overwrite newer Break Start feedback
+PASS prior employee Current Work acknowledgement cannot replace new session data
+PASS lost Clock Out acknowledgement replays original id and payload exactly
+PASS late prior-employee Clock Out success cannot close new employee dialog
+PASS pending reload recovery stays scoped to its original verified employee and shift
+PASS full reload restores same-employee exact Clock Out request and clears on confirmation
+PASS authoritative completed status clears interrupted Clock Out recovery on reload
+PASS unavailable recovery storage fails closed before any official Clock Out request
+PASS new authoritative shift never inherits previous uncertain Clock Out request ID
+PASS previous session late Clock Out cannot delete newer shift request or recovery data
+PASS confirmed Clock Out removes malformed stale recovery payload
+PASS mismatched break employee/shift acknowledgements fail closed and preserve exact retry IDs
+PASS mismatched Current Work employee/shift/segment acknowledgements fail closed and preserve exact retry IDs
+PASS paused status arms the Work Pause overlay and a verified resume releases it
+PASS punch-resolution acknowledgements are fenced to employee, shift, epoch, and exact request
+PASS chained Clock In after punch resolution fails closed on a mismatched employee
+PASS missed Clock In recovery acknowledgements are fenced to employee, epoch, and exact request
+PASS 31/31 Time Clock Quick Clock async status acceptance cases
+

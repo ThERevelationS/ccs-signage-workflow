@@ -1,0 +1,8 @@
+ok renders the derivation readout with count and stand height for a derivable draft
+ok ceiling-derived spacing carries the disclosure in the readout
+ok unconfigured mode renders no readout
+ok manual without spacing renders no readout (nothing derivable yet)
+ok off mode renders no readout
+ok the readout never prices anything — no cost figures in the markup
+foundation-support-summary-ui passed=6 failed=0
+

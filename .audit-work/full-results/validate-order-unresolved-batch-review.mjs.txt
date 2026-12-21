@@ -1,0 +1,7 @@
+PASS exact unresolved batch identity, safe 20+20+3 paging and duplicate permanent-ID rejection
+PASS exact rowIds-filtered completeness, reordering, omissions, duplicates, unexpected IDs and malformed payloads
+PASS batch summaries aggregate only confirmed matching/differing/investigating rows and never imply reconciliation
+PASS partial, spoofed, misclassified, duplicated, or out-of-order responses fail closed
+PASS Order-only admin read-only bounded batch action, progress UI and stale evidence guard preserve the review lock
+PASS executable numeric column-ID validation is shared by batch and single-row review gates
+

@@ -1,0 +1,2 @@
+Sales workspace KPI versus filtered-row count clarity: 12/12 PASS.
+

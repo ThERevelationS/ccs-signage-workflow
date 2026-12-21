@@ -1,0 +1,281 @@
+✖ Admin session identity is tracked before effects to fence previous-token responses (1.786ms)
+✖ A stale request refresh cannot start or complete after session change (0.1418ms)
+✖ Old resolution completion cannot clear the new session's error, confirmation or loading state (0.0975ms)
+ℹ tests 3
+ℹ suites 0
+ℹ pass 0
+ℹ fail 3
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 5.1806
+
+✖ failing tests:
+
+test at scripts\test-admin-deletion-resolution-session-fencing.mjs:11:1
+✖ Admin session identity is tracked before effects to fence previous-token responses (1.786ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /deletionResolutionOwner\.current = null;\s*deletionResolutionInFlight\.current = false;\s*setDeletionRequestSaving\(false\);\s*setDeletionRequestConfirm\(null\);\s*setUserMutationError\(""\)/. Input:
+  
+  'import { useState, useEffect, useRef, useCallback } from "react";\r\n' +
+    'import { base44 } from "@/api/base44Client";\r\n' +
+    'import { setPassword as setPasswordFn } from "@/functions/setPassword";\r\n' +
+    'import { useAuth } from "@/components/auth/EmailGate";\r\n' +
+    'import { staffEntities } from "@/components/staff/staffEntities";\r\n' +
+    'import { loadSingleGlobalSetting, saveGlobalSettingValueIfUnchanged } from "@/components/shared/globalSettingsPersistence";\r\n' +
+    'import { Button } from "@/components/ui/button";\r\n' +
+    'import { Input } from "@/components/ui/input";\r\n' +
+    'import { Label } from "@/components/ui/label";\r\n' +
+    'import { Badge } from "@/components/ui/badge";\r\n' +
+    'import {\r\n' +
+    '  Select,\r\n' +
+    '  SelectContent,\r\n' +
+    '  SelectItem,\r\n' +
+    '  SelectTrigger,\r\n' +
+    '  SelectValue\r\n' +
+    '} from "@/components/ui/select";\r\n' +
+    'import {\r\n' +
+    '  Dialog,\r\n' +
+    '  DialogContent,\r\n' +
+    '  DialogHeader,\r\n' +
+    '  DialogTitle\r\n' +
+    '} from "@/components/ui/dialog";\r\n' +
+    'import {\r\n' +
+    '  AlertDialog,\r\n' +
+    '  AlertDialogAction,\r\n' +
+    '  AlertDialogCancel,\r\n' +
+    '  AlertDialogContent,\r\n' +
+    '  AlertDialogDescription,\r\n' +
+    '  AlertDialogFooter,\r\n' +
+    '  AlertDialogHeader,\r\n' +
+    '  AlertDialogTitle\r\n' +
+    '} from "@/components/ui/alert-dialog";\r\n' +
+    'import {\r\n' +
+    '  Users,\r\n' +
+    '  User as UserIcon,\r\n' +
+    '  UserPlus,\r\n' +
+    '  Crown,\r\n' +
+    '  Loader2,\r\n' +
+    '  ShieldCheck,\r\n' +
+    '  Clock\r\n' +
+    '} from "lucide-react";\r\n' +
+    'import { Checkbox } from "@/components/ui/checkbox";\r\n' +
+    'import FaceEnrollmentDialog from "@/components/timeclock/FaceEnrollmentDialog";\r\n' +
+    'import AdminAccessDialog from "@/components/admin/AdminAccessDialog";\r\n' +
+    'import { getAdminAccessSummary, getAccessibleAdminTab, ADMIN_TAB_GROUPS } from "@/components/admin/adminTabNavigation";\r\n' +
+    'import UserHRDataForm from "@/components/user/UserHRDataForm";\r\n' +
+    'import { createAdminAccountDraft, getChangedAdminAccountFields, hasUnsavedAdminAccountDraft } from "./adminAccountDraft.js";\r\n' +
+    'import { compareUnverifiedAccountSave, rebaseAppliedAccountDraft, isSameVerifiedAccountSnapshot } from "./unverifiedAccountSave.js";\r\n' +
+    'import { planAccountFieldResolution } from "./accountFieldResolution.js";\r\n' +
+    'import { rejectedAdminAccountField } from "./accountSaveConflict.js";\r\n' +
+    'import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";\r\n' +
+    'import {\r\n' +
+    '  createAuthorizedUserAdmin,\r\n' +
+    '  deleteAuthorizedUserAdmin,\r\n' +
+    '  getUserDeletionImpactAdmin,\r\n' +
+    '  listAuthorizedUsersAdmin,\r\n' +
+    '  updateAuthorizedUserAdmin,\r\n' +
+    '  updateAuthorizedUserHrAdmin,\r\n' +
+    '} from "@/components/admin/authorizedUserAdminPersistence";\r\n' +
+    'import { triggerNotification } from "@/components/workflow/NotificationService";\r\n' +
+    'import InviteUserDialog from "@/components/admin/users/InviteUserDialog";\r\n' +
+    'import UserDirectoryRow from "@/components/admin/users/UserDirectoryRow";\r\n' +
+    '\r\n' +
+    'export default function UserManagement() {\r\n' +
+    '  const { sessionToken, currentUser } = useAuth();\r\n' +
+    '  const selfEmail = (currentUser?.email || "").toLowerCase();\r\n' +
+    '  const [accessReviewRow, setAccessReviewRow] = useState(null);\r\n' +
+    '  const [accessReviewBusy, setAccessReviewBusy] = useState(false);\r\n' +
+    '  useEffect(() => {\r\n' +
+    '    let alive = true;\r\n' +
+    '    loadSingleGlobalSetting({ entity: staffEntities.GlobalSettings, settingKey: "lastAccessReview", label: "Access review" })\r\n' +
+    '      .then((r) => { if (alive) setAccessReviewRow(r); }).catch(() => null);\r\n' +
+    '    return () => { alive = false; };\r\n' +
+    '  }, []);\r\n' +
+    '  const markAccessReviewed = async () => {\r\n' +
+    '    if (accessReviewBusy) return;\r\n' +
+    '    setAccessReviewBusy(true);\r\n' +
+    '    try {\r\n' +
+    '      const saved = await saveGlobalSettingValueIfUnchanged({\r\n' +
+    '        entity: staffEntities.GlobalSettings, loadedRecord: accessReviewRow,\r\n' +
+    '        settingKey: "lastAccessReview", nextValue: { reviewed_at: new Date().toISOString(), reviewed_by: selfEmail },\r\n' +
+    '        label: "Access review",\r\n' +
+    '      });\r\n' +
+    '      setAccessReviewRow(saved);\r\n' +
+    '    } catch { /* keep prior */ } finally { setAccessReviewBusy(false); }\r\n' +
+    '  };\r\n' +
+    '  const reviewAge = (() => {\r\n' +
+    '    const at = accessReviewRow?.setting_value?.reviewed_at;\r\n' +
+    '    if (!at) return null;\r\n' +
+    '    return Math.floor((Date.now() - new Date(at).getTime()) / 86400000);\r\n' +
+    '  })();\r\n' +
+    '  // Track the identity on render, before effects run, to fence late responses.\r\n' +
+    '  const activeSessionToken = useRef(sessionToken);\r\n' +
+    '  activeSessionToken.current = sessionToken;\r\n' +
+    '  const [users, setUsers] = useState([]);\r\n' +
+    '  const [isLoading, setIsLoading] = useState(true);\r\n' +
+    '  const [userDirectoryError, setUserDirectoryError] = useState(false);\r\n' +
+    '  const userLoadSequence = useRef(0);\r\n' +
+    '  const [isDialogOpen, setIsDialogOpen] = useState(false);\r\n' +
+    '  const [editingUser, setEditingUser] = useState(null);\r\n' +
+    '  const [deleteConfirm, setDeleteConfirm] = useState(null);\r\n' +
+    '  const [deleteImpact, setDeleteImpact] = useState(null);\r\n' +
+    '  const [deleteImpactError, setDeleteImpactError] = useState("");\r\n' +
+    '  const [importRows, setImportRows] = useState(null);\r\n' +
+    '  const [importBusy, setImportBusy] = useState(false);\r\n' +
+    '  const [importMsg, setImportMsg] = useState("");\r\n' +
+    '  const [lastDeletedUser, setLastDeletedUser] = useState(null);\r\n' +
+    '  const [restoreBusy, setRestoreBusy] = useState(false);\r\n' +
+    '  const [restoreError, setRestoreError] = useState("");\r\n' +
+    '  const [deletionSaving, setDeletionSaving] = useState(false);\r\n' +
+    '  const deletionInFlight = useRef(false);\r\n' +
+    '  const deletionOwner = useRef(null);\r\n' +
+    '  const [inviteOpen, setInviteOpen] = useState(false);\r\n' +
+    '\r\n' +
+    '  const [formData, setFormData] = useState({\r\n' +
+    '    full_name: "",\r\n' +
+    '    username: "",\r\n' +
+    '    password_hash: "",\r\n' +
+    '    role: "user",\r\n' +
+    '    sales_roles: ["Task Assigned"],\r\n' +
+    '    can_import_export: false,\r\n' +
+    '    can_order_export: false,\r\n' +
+    '    can_view_resources: false,\r\n' +
+    '    employment_type: "hourly",\r\n' +
+    '    can_work_pause: false,\r\n' +
+    '    can_self_approve_shifts: false,\r\n' +
+    '    is_owner: false\r\n' +
+    '  });\r\n' +
+    '  const activeAccountDraft = useRef(formData);\r\n' +
+    '  activeAccountDraft.current = formData;\r\n' +
+    '  // Keep an immediate draft reference for Account editor events. State renders\r\n' +
+    '  // may be batched while a successful Save is awaiting its final directory read.\r\n' +
+    '  const changeAccountDraft = changes => {\r\n' +
+    '    const next = { ...activeAccountDraft.current, ...changes };\r\n' +
+    '    activeAccountDraft.current = next;\r\n' +
+    '    setFormData(next);\r\n' +
+    '  };\r\n' +
+    '  const [sendingPasswordReset, setSendingPasswordReset] = useState(null);\r\n' +
+    '  const passwordResetInFlight = useRef(false);\r\n' +
+    '  const passwordResetOwner = useRef(null);\r\n' +
+    '  const [sendingOnboardingEmail, setSendingOnboardingEmail] = useState(null);\r\n' +
+    '  const onboardingResendInFlight = useRef(false);\r\n' +
+    '  const onboardingResendOwner = useRef(null);\r\n' +
+    '  const [faceEnrollUser, setFaceEnrollUser] = useState(null);\r\n' +
+    '  const [accessUser, setAccessUser] = useState(null);\r\n' +
+    '  const [previewUserId, setPreviewUserId] = useState(null);\r\n' +
+    '  const [sessionsByUser, setSessionsByUser] = useState({});\r\n' +
+    '  const loadSessions = async (user) => {\r\n' +
+    '    if (!sessionToken) return;\r\n' +
+    '    setSessionsByUser((cur) => ({ ...cur, [user.id]: { loading: true, rows: [] } }));\r\n' +
+    '    try {\r\n' +
+    '      const r = await base44.functions.invoke("sessionAdminAction", { session_token: sessionToken, action: "list", target_email: user.email });\r\n' +
+    '      setSessionsByUser((cur) => ({ ...cur, [user.id]: { loading: false, rows: r?.data?.sessions || [] } }));\r\n' +
+    '    } catch {\r\n' +
+    '      setSessionsByUser((cur) => ({ ...cur, [user.id]: { loading: false, rows: [], error: true } }));\r\n' +
+    '    }\r\n' +
+    '  };\r\n' +
+    '  const revokeSession = async (user, sessionId) => {\r\n' +
+    '    if (!sessionToken) return;\r\n' +
+    '    try {\r\n' +
+    '      const r = await base44.functions.invoke("sessionAdminAction", { session_token: sessionToken, action: "revoke", session_id: sessionId });\r\n' +
+    '      if (r?.data?.success) loadSessions(user);\r\n' +
+    '    } catch { /* leave row retryable */ }\r\n' +
+    '  };\r\n' +
+    '  const [userSearch, setUserSearch] = useState("");\r\n' +
+    '  const [userFilter, setUserFilter] = useState("all"); // all | admin | user | full_admin | inactive\r\n' +
+    '  const [userSort, setUserSort] = useState("name"); // name | name_desc | email | role\r\n' +
+    '  const [selectedUserIds, setSelectedUserIds] = useState(() => new Set());\r\n' +
+    '  const [bulkRoleBusy, setBulkRoleBusy] = useState(false);\r\n' +
+    '  const [bulkRoleError, setBulkRoleError] = useState("");\r\n' +
+    '  const [userMutationError, setUserMutationError] = useState("");\r\n' +
+    '  const [userMutationSaving, setUserMutationSaving] = useState(false);\r\n' +
+    '  const [accountSaveRecovery, setAccountSaveRecovery] = useState(null);\r\n' +
+    '  const [accountWriteRecovery, setAccountWriteRecovery] = useState(null);\r\n' +
+    '  const [confirmAccountReconciliation, setConfirmAccountReconciliation] = useState(false);\r\n' +
+    '  const [accountFieldChoices, setAccountFieldChoices] = useState({});\r\n' +
+    '  const [passwordRetryConfirmed, setPasswordRetryConfirmed] = useState(false);\r\n' +
+    '  const [accountSaveNotice, setAccountSaveNotice] = useState("");\r\n' +
+    '  const [postSaveRefreshPending, setPostSaveRefreshPending] = useState(null);\r\n' +
+    '  const userUpdateInFlight = useRef(false);\r\n' +
+    '  const userUpdateOwner = useRef(null);\r\n' +
+    '  const hrSaveInFlight = useRef(false);\r\n' +
+    '  const hrSaveOwner = useRef(null);\r\n' +
+    '  const [hrMutationSaving, setHrMutationSaving] = useState(false);\r\n' +
+    '  const hrReloadOwner = useRef(null);\r\n' +
+    '  const hrReloadInFlight = useRef(false);\r\n' +
+    '  const [hrReloadLoading, setHrReloadLoading] = useState(false);\r\n' +
+    '  const [hasUnsavedHrData, setHasUnsavedHrData] = useState(false);\r\n' +
+    '  const hrDraftStatus = useRef(null);\r\n' +
+    '  // Exit confirmation guards both confidential HR and Account-tab drafts.\r\n' +
+    '  const [pendingHrExit, setPendingHrExit] = useState(null);\r\n' +
+    '  const accountDraftBaseline = useRef(null);\r\n' +
+    '  const activeEditingUser = useRef(editingUser);\r\n' +
+    '  activeEditingUser.current = editingUser;\r\n' +
+    '  const recordHrDraftStatus = useCallback(status => {\r\n' +
+    '    const current = activeEditingUser.current;\r\n' +
+    '    if (!status || activeSessionToken.current !== status.saveScope ||\r\n' +
+    '        current?.id !== status.id || current?.email !== status.email) return;\r\n' +
+    '    hrDraftStatus.current = { id: status.id, email: status.email,\r\n' +
+    '      sessionToken: status.saveScope, dirty: status.dirty === true };\r\n' +
+    '    setHasUnsavedHrData(previous => previous === status.dirty ? previous : status.dirty === true);\r\n' +
+    '  }, []);\r\n' +
+    '  const [accessRequests, setAccessRequests] = useState([]);\r\n' +
+    '  const loadAccessRequests = async () => {\r\n' +
+    '    if (!sessionToken) return;\r\n' +
+    '    try {\r\n' +
+    '      const r = await base44.functions.'... 116176 more characters
+  
+      at TestContext.<anonymous> (file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-admin-deletion-resolution-session-fencing.mjs:13:10)
+      at Test.runInAsyncScope (node:internal/test_runner/test:896:14)
+      at Test.run (node:internal/test_runner/test:1446:25)
+      at Test.start (node:internal/test_runner/test:1306:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:363:17) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'import { useState, useEffect, useRef, useCallback } from "react";\r\nimport { base44 } from "@/api/base44Client";\r\nimport { setPassword as setPasswordFn } from "@/functions/setPassword";\r\nimport { useAuth } from "@/components/auth/EmailGate";\r\nimport { staffEntities } from "@/components/staff/staffEntities";\r\nimport { loadSingleGlobalSetting, saveGlobalSettingValueIfUnchanged } from "@/components/shared/globalSettingsPersistence";\r\nimport { Button } from "@/components/ui/button";\r\nimport { Input } from "@/components/ui/input";\r\nimport { Label } from "@/components/ui/label";\r\nimport { Badge } from "@/components/ui/badge";\r\n...',
+    expected: /deletionResolutionOwner\.current = null;\s*deletionResolutionInFlight\.current = false;\s*setDeletionRequestSaving\(false\);\s*setDeletionRequestConfirm\(null\);\s*setUserMutationError\(""\)/,
+    operator: 'match',
+    diff: 'simple'
+  }
+
+test at scripts\test-admin-deletion-resolution-session-fencing.mjs:16:1
+✖ A stale request refresh cannot start or complete after session change (0.1418ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /if \(activeSessionToken\.current !== sessionToken\) return null/. Input:
+  
+  ''
+  
+      at TestContext.<anonymous> (file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-admin-deletion-resolution-session-fencing.mjs:17:10)
+      at Test.runInAsyncScope (node:internal/test_runner/test:896:14)
+      at Test.run (node:internal/test_runner/test:1446:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:1018:18)
+      at Test.postRun (node:internal/test_runner/test:1588:19)
+      at Test.run (node:internal/test_runner/test:1511:12)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:363:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: '',
+    expected: /if \(activeSessionToken\.current !== sessionToken\) return null/,
+    operator: 'match',
+    diff: 'simple'
+  }
+
+test at scripts\test-admin-deletion-resolution-session-fencing.mjs:25:1
+✖ Old resolution completion cannot clear the new session's error, confirmation or loading state (0.0975ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /const owner = \{ sessionToken \}/. Input:
+  
+  ''
+  
+      at TestContext.<anonymous> (file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-admin-deletion-resolution-session-fencing.mjs:26:10)
+      at Test.runInAsyncScope (node:internal/test_runner/test:896:14)
+      at Test.run (node:internal/test_runner/test:1446:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:1018:18)
+      at Test.postRun (node:internal/test_runner/test:1588:19)
+      at Test.run (node:internal/test_runner/test:1511:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1018:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: '',
+    expected: /const owner = \{ sessionToken \}/,
+    operator: 'match',
+    diff: 'simple'
+  }

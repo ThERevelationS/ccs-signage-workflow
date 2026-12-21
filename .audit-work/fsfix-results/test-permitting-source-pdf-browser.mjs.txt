@@ -1,0 +1,18 @@
+
+[baseline-browser-mapping] The data in this module is over two months old.  To ensure accurate Baseline data, please update: `npm i baseline-browser-mapping@latest -D`
+node:internal/modules/run_main:111
+    triggerUncaughtException(
+    ^
+
+locator.click: Timeout 30000ms exceeded.
+Call log:
+[2m  - waiting for getByRole('navigation', { name: 'Jurisdiction workspace shortcuts' }).getByRole('button', { name: /^Requirements/ })[22m
+
+    at D:\DevinProjects\ccs-deploy-tip\scripts\test-permitting-source-pdf-browser.mjs:64:56 {
+  log: [
+    "  - waiting for getByRole('navigation', { name: 'Jurisdiction workspace shortcuts' }).getByRole('button', { name: /^Requirements/ })"
+  ],
+  name: 'TimeoutError'
+}
+
+Node.js v26.15.1

@@ -1,0 +1,8 @@
+[baseline-browser-mapping] The data in this module is over two months old.  To ensure accurate Baseline data, please update: `npm i baseline-browser-mapping@latest -D`
+PASS Automation starters, relevant filters and disabled save (1440px)
+PASS Record task destinations and new-rule trigger choices (1440px)
+PASS Automation starters, relevant filters and disabled save (390px)
+PASS Record task destinations and new-rule trigger choices (390px)
+PASS Saved unavailable triggers stay visible without being offered for new rows
+Automation builder desktop/mobile acceptance: 5/5 PASS
+exit: 0

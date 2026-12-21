@@ -1,0 +1,6 @@
+PASS reopened and filtered Order Form queues include durable pending received/hidden Orders but exclude deleted and completed Orders
+PASS failed Order reads cannot report clean/ready and successful authoritative reload restores pending state
+PASS prior/stale Order reloads cannot replace a newer authoritative reload
+PASS UI keeps presentation filters separate from authoritative pending-marker retrieval
+PASS read-failure toolbar and internal action guards block Sync, Save & Sync, Add and partial-data Export
+

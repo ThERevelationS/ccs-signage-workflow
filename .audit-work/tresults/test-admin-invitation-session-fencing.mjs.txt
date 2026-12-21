@@ -1,0 +1,13 @@
+✔ Session changes remount the dialog, destroying prior ownership and private form state (0.961ms)
+✔ Invitation submit synchronously prevents duplicates and binds to the initiating session (0.3204ms)
+✔ Old session responses cannot start onboarding or Smartsheet sync (0.2594ms)
+✔ Previous invitation cannot clear current form, report success or refresh old directory (0.1927ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 5.0028
+

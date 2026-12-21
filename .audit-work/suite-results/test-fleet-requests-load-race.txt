@@ -1,0 +1,10 @@
+✔ slower earlier Fleet Requests load cannot replace newer request or inventory rows (15.4353ms)
+✔ earlier Fleet Requests load cannot clear loading while a newer refresh is still pending (30.4757ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 48.5413

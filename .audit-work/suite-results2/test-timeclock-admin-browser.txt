@@ -1,0 +1,16 @@
+
+synthetic-time-clock-handler.js:1
+var import_entityRateLimitRetry = require("../../shared/entityRateLimitRetry.ts");
+                                  ^
+
+ReferenceError: require is not defined
+    at synthetic-time-clock-handler.js:1:35
+    at Script.runInContext (node:vm:150:12)
+    at Object.runInContext (node:vm:302:6)
+    at setup (file:///D:/DevinProjects/ccs-deploy-tip/scripts/validate-timeclock-pay-period-recovery.mjs:137:6)
+    at reset (file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-timeclock-admin-browser.mjs:28:13)
+    at file:///D:/DevinProjects/ccs-deploy-tip/scripts/test-timeclock-admin-browser.mjs:67:9
+
+Node.js v26.15.1
+
+exit=1

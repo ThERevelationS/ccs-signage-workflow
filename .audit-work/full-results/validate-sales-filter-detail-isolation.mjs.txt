@@ -1,0 +1,2 @@
+Sales filtered-detail isolation: 11/11 PASS.
+

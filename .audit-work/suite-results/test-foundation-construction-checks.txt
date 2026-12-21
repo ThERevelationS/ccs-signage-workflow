@@ -1,0 +1,13 @@
+ok CC1 advisory warnings never enter the blocking channels or disturb pricing
+ok CC2 spoil warning fires per method with the priced volume disclosed
+ok CC3 an unrecorded method surfaces the silent hand-dig assumption
+ok CC4 equipment excavation without a rental row is disclosed
+ok CC5 mismatched forming/finishing pairs are each disclosed
+ok CC6 pillar forming discloses the straight-stock assumption
+ok CC7 an unrecorded mix discloses the 4000-AE fallback on active delivery
+ok CC8 calcium chloride with rebar raises the corrosion contradiction
+ok CC9 opposing admixture pairs are each disclosed
+ok CC10 admixtures on an all-bagged project are disclosed as pricing nothing
+ok CC11 a clean authored project raises no admixture/method warnings
+ok CC12 warning records carry the issue shape panels consume
+foundation-construction-checks passed=12 failed=0

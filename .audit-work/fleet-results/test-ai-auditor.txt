@@ -1,0 +1,68 @@
+  ok  pending write overlays offices while preserving unrelated live fields
+  ok  expired pending write overlay falls back to the live read
+routing — demote gate:
+  ok  model says demote, deterministic check passes → discarded, NOT demoted
+  ok  wrong_jurisdiction on verified office → discarded when check passes
+  ok  check agrees → demote
+  ok  role finding on unverified office → logged, never demoted
+routing — cap + breaker:
+  ok  50/hr demote cap blocks the 51st
+  ok  breaker trips over 5% of verified flagged
+  ok  exactly 5% flagged does not trip (strictly greater)
+  ok  breaker needs >20 verified audited before it can trip
+  ok  an already-tripped breaker stays tripped
+  ok  breaker outranks the hourly cap
+routing — cleaner-only renames:
+  ok  junk_name applies the CLEANER output, not the model suggestion
+  ok  cleaner returning the same name discards the finding
+  ok  no cleaner output → discard (model text never applied)
+routing — non-permit + boosts + fallthrough:
+  ok  non_permit_body retires when the tightened rule agrees (police)
+  ok  non_permit_body the rule rejects → human review, never applied
+  ok  contact_mismatch → researcher boost lane (never auto-written)
+  ok  wrong_county_or_type → researcher boost lane (never auto-written)
+  ok  duplicate_office → researcher boost lane (never auto-written)
+  ok  wrong_jurisdiction → researcher boost lane (never auto-written)
+  ok  stale_or_placeholder → findings list
+  ok  other → findings list
+strict-era breaker population + repeat suppression:
+  ok  authority_verified_at after judge go-live is strict-era
+  ok  the strict-era boundary itself counts
+  ok  pre-go-live verification is legacy
+  ok  strict verifier rows stamped with the deployed verified_at field count
+  ok  pre-go-live verified_at remains legacy
+  ok  identical rename inside 7 days is already_applied
+  ok  different before→after rename is not suppressed
+  ok  rename suppression expires after 7 days
+  ok  identical demote transition inside 7 days is already_applied
+  ok  legacy demote rows without a before→after transition do not suppress
+queue order — audit lane:
+  ok  judge units run before audit units, adjudication last
+  ok  an eight-session pool reserves two sessions from the adjudication flood
+  ok  small pools reserve one session while a one-session pool can still drain adjudication
+  ok  finding types map to verification → jurisdiction → contact classes
+  ok  class order is verification-producing first, jurisdiction second, contact hygiene last
+  ok  one boost target per live locality (tombstone dropped, same-loc merged)
+  ok  demoted verified offices lead the lane
+  ok  needs_recheck re-proofs are second
+  ok  legacy exists_unproven rows jump ahead despite their stale contact bucket
+  ok  provider-resolution boosts follow missing-proof boosts
+  ok  judge-unclear boosts finish the verification-producing group
+  ok  jurisdiction/county findings come after verification-producing boosts
+  ok  contact/duplicate hygiene findings are last
+  ok  boost target keeps its untried tier + bid (one-boost-per-finding via markBoostDone)
+  ok  audit lane beats every tier/gap target
+  ok  empty boost list leaves the open list untouched
+cull order — memory pressure:
+  ok  researchers are culled before any AI session
+  ok  extractor sessions are cut once researchers run out
+  ok  auditor sessions are the LAST to be culled
+mocked ACP batch loop (subprocess, real claim/out files):
+  ok  all 3 mocked answers land as out-files and leave the queue
+  ok  unit meta rides inside the out-file for the consumer
+  ok  a cancelled prompt unclaims the unit back to the queue (never lost)
+  ok  judge units batch together lane-isolated while adjudication stays queued
+  ok  runBatch serialises one ACP session before the first await
+
+PASS ai-auditor — 57 checks, 0 failures
+
