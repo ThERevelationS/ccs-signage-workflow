@@ -7,12 +7,14 @@ import {
   startOfMonth, startOfWeek, subMonths,
 } from "date-fns";
 
+const EMPTY_ARRAY = [];
+
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 export default function TimeClockCalendar({
-  timeEntries = [],
-  punchExceptions = [],
-  correctionRequests = [],
+  timeEntries = EMPTY_ARRAY,
+  punchExceptions = EMPTY_ARRAY,
+  correctionRequests = EMPTY_ARRAY,
   currentDate,
   onSelectDate,
 }) {

@@ -58,6 +58,8 @@ import {
   StatusChip,
 } from "@/components/kit";
 
+const EMPTY_ARRAY = [];
+
 const norm = (v) => String(v || "").trim().toLowerCase();
 const usd = (n) => `$${Number(n || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const STATUS_OPTIONS = OPERATIONAL_STATUS_VALUES.filter((s) => s !== "none");
@@ -143,7 +145,7 @@ function WorkOrderPicker({ workOrders, estimateId }) {
 }
 
 export default function JobWorkspace() {
-  const { data: workOrders = [], isFetched } = useAllWorkOrders();
+  const { data: workOrders = EMPTY_ARRAY, isFetched } = useAllWorkOrders();
   const { currentUser, sessionToken } = useAuth();
   const [statusLinkState, setStatusLinkState] = useState("");
   const [driveState, setDriveState] = useState("");

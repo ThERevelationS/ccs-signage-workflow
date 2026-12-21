@@ -3,6 +3,8 @@ import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContaine
 import { Trophy, Medal, Award, TrendingUp } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
+const EMPTY_ARRAY = [];
+
 const PALETTE = ["#F59E0B", "#9CA3AF", "#B45309", "#6366F1", "#22C55E", "#F97316", "#8B5CF6", "#06B6D4"];
 
 const formatCurrency = (v) =>
@@ -15,7 +17,7 @@ const RankIcon = ({ rank }) => {
   return <span className="text-xs font-bold text-gray-500 w-4 text-center">#{rank}</span>;
 };
 
-export default function TeamLeaderboard({ workOrders = [], users = [] }) {
+export default function TeamLeaderboard({ workOrders = EMPTY_ARRAY, users = [] }) {
   const [metric, setMetric] = useState("pipeline_value"); // pipeline_value | won_value | leads | conversion | avg_deal
 
   const leaderboardData = useMemo(() => {

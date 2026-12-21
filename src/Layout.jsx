@@ -102,6 +102,8 @@ import {
 } from "@/components/layout/navPreferences";
 import { useWorkspacePreferences, WorkspacePreferencesProvider } from "@/components/layout/WorkspacePreferencesProvider";
 
+const EMPTY_ARRAY = [];
+
 // Context for multi-page view
 const MultiPageContext = createContext(null);
 export const useMultiPage = () => useContext(MultiPageContext);
@@ -236,7 +238,7 @@ function LayoutContent({ children }) {
   const { isKiosk, pages: kioskPages, canOp: kioskCanOp } = useKiosk();
   const { prefs: workspacePrefs, reportNavOrder, updatePrefs: updateWorkspacePrefs, loaded: workspacePrefsLoaded } = useWorkspacePreferences();
   const navPrefs = workspacePrefs.navigation || {};
-  const navHidden = navPrefs.hidden || [];
+  const navHidden = navPrefs.hidden || EMPTY_ARRAY;
   
   // Multi-page view state
   const { additionalPages, addPage, removePage, clearPages, isInMultiView, orientation, toggleOrientation } = useMultiPageView();

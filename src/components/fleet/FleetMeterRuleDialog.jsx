@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Gauge, Loader2, X } from "lucide-react";
 import { invokeFleet } from "@/components/fleet/fleetInvoke";
 
+const EMPTY_ARRAY = [];
+
 const EMPTY = {
   maintenance_task_id: "",
   meter_type: "odometer_miles",
@@ -15,7 +17,7 @@ const EMPTY = {
   notes: "",
 };
 
-export default function FleetMeterRuleDialog({ open, equipment, tasks = [], rule = null, onClose, onSaved }) {
+export default function FleetMeterRuleDialog({ open, equipment, tasks = EMPTY_ARRAY, rule = null, onClose, onSaved }) {
   const [form, setForm] = useState(EMPTY);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");

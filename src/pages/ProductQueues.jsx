@@ -11,6 +11,8 @@ import {
   urlHasQueueFilterIntent,
 } from "@/components/account/userPrefsModel";
 
+const EMPTY_ARRAY = [];
+
 // CoreBridge-style module queues over the shared product operational model.
 // Each tab is the same component with a different stage/due-date lens.
 const QUEUES = [
@@ -24,7 +26,7 @@ export default function ProductQueues() {
   const [searchParams, setSearchParams] = useSearchParams();
   // M-03 — the composed queueFeed projection serves the tab counts; when the
   // function is unavailable the hook fails open to the shared board feed.
-  const { data: workOrders = [] } = useQueueWorkOrders();
+  const { data: workOrders = EMPTY_ARRAY } = useQueueWorkOrders();
   const { prefs } = useWorkspacePreferences();
   const queuePrefs = useMemo(() => queuePrefsFromWorkspace(prefs), [prefs]);
   const activeParam = searchParams.get("queue");

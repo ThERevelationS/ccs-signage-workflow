@@ -25,6 +25,8 @@ import {
   sortQueue,
 } from "@/components/crm/crmEventQueueModel";
 
+const EMPTY_ARRAY = [];
+
 // Typed CRM event queue panel (G-05). The CrmEventType-backed successor to
 // the legacy CrmEventsQueue list — same kit vocabulary, but rows are the
 // normalized shape from crmEventQueueModel.queueRows().
@@ -244,9 +246,9 @@ function QueueRow({ row, users, busy, error, onComplete, onSnooze, onCreate, act
 // ---------------------------------------------------------------------------
 
 export default function CrmEventQueuePanel({
-  rows = [],
-  eventTypes = [],
-  users = [],
+  rows = EMPTY_ARRAY,
+  eventTypes = EMPTY_ARRAY,
+  users = EMPTY_ARRAY,
   suggestions,
   currentUser = null,
   onComplete,

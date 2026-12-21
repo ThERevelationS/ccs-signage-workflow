@@ -4,9 +4,10 @@ import test from "node:test";
 import { parse } from "@babel/parser";
 
 // Source-linked regressions for the PDF open/Back flow. No browser or live records needed.
-const panel = readFileSync(new URL("../src/components/permitting/JurisdictionDetailPanel.jsx", import.meta.url), "utf8");
-const viewer = readFileSync(new URL("../src/components/permitting/PDFViewer.jsx", import.meta.url), "utf8");
-const button = readFileSync(new URL("../src/components/ui/button.jsx", import.meta.url), "utf8");
+// Sources materialize CRLF on Windows; normalize or multi-line structural regexes never match.
+const panel = readFileSync(new URL("../src/components/permitting/JurisdictionDetailPanel.jsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+const viewer = readFileSync(new URL("../src/components/permitting/PDFViewer.jsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+const button = readFileSync(new URL("../src/components/ui/button.jsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
 
 function sourceBlock(source, expression, description) {
   const match = source.match(expression);
@@ -14,12 +15,14 @@ function sourceBlock(source, expression, description) {
   return match[1];
 }
 
-const openPDF = new Function("e", "setViewingPDF", "doc", "jurisdiction", sourceBlock(
+// Opening a PDF deliberately clears any pending source request too.
+const openPDF = new Function("e", "setViewingPDF", "setSourceRequest", "doc", "jurisdiction", sourceBlock(
   panel,
   /<Button\s+ref=\{pdfOpenButtonRef\}\s+onClick=\{\(e\) => \{([\s\S]*?)\}\}/,
   "PDF Open handler"
 ));
-const backFromPDF = new Function("pendingPDFReturnFocusRef", "viewingPDF", "setViewingPDF", sourceBlock(
+// Back deliberately captures the live document (not the open-time snapshot).
+const backFromPDF = new Function("pendingPDFReturnFocusRef", "viewingPDF", "setViewingPDF", "liveViewingPDF", "jurisdiction", sourceBlock(
   panel,
   /<PDFViewer\b[\s\S]*?\bonBack=\{\(\) => \{([\s\S]*?)\}\}\s*\/>/,
   "PDF Back handler"
@@ -100,15 +103,20 @@ test("failed PDF preview announces the fallback and focuses its safe open action
   focusAfterFailure(false, null, action);
   assert.deepEqual(focusCalls, [{ preventScroll: true }], "Do not focus an unavailable action");
   assert.doesNotThrow(() => focusAfterFailure(false, "https://example.org/sign.pdf", { current: null }));
-  const iframeError = new Function("setShowIframe", sourceBlock(
+  // The handler deliberately gained a load-state machine: error and timeout both
+  // hide the iframe. Extract the full braced body and emulate both setters.
+  const iframeError = new Function("setLoadState", "setShowIframe", sourceBlock(
     viewer,
-    /onError=\{\(\) => ([^}]+)\}/,
+    /onError=\{\(\) => \{([^}]+)\}\}/,
     "PDF iframe error handler"
   ));
   let iframeVisible = true;
-  iframeError(value => { iframeVisible = value; });
+  let loadState = null;
+  iframeError(value => { loadState = value; }, value => { iframeVisible = value; });
   assert.equal(iframeVisible, false, "Iframe failure must show the fallback");
-  assert.match(viewer, /<p role="status"[^>]*>[\s\S]*?safeFileUrl \? "PDF Preview Not Available" : "PDF Link Unavailable"/);
+  assert.equal(loadState, "error", "Iframe failure must be recorded in the load state");
+  // The status copy deliberately gained the timeout branch.
+  assert.match(viewer, /<p role="status"[^>]*>[\s\S]*?safeFileUrl \? loadState === "timeout" \? "PDF preview timed out" : "PDF Preview Not Available" : "PDF Link Unavailable"/);
   assert.match(viewer, /\{safeFileUrl \? \(\s*<Button\s+ref=\{fallbackOpenButtonRef\}/);
 });
 
@@ -124,16 +132,19 @@ test("missing or unsafe PDF links offer Back instead of a disabled or unsafe ope
 test("opening a PDF stores only its document and jurisdiction identity", () => {
   let selected;
   let stopped = false;
+  let sourceRequest = "pending-request";
   openPDF({ stopPropagation: () => { stopped = true; } }, value => { selected = value; },
-    { id: "doc-1" }, { id: "jur-1" });
+    value => { sourceRequest = value; }, { id: "doc-1" }, { id: "jur-1" });
   assert.equal(stopped, true);
   assert.deepEqual(selected, { id: "doc-1", jurisdictionId: "jur-1" });
+  assert.equal(sourceRequest, null, "Opening a PDF must clear any pending source request");
 });
 
 test("manual Back queues focus for the original document and closes the viewer", () => {
   const request = { current: null };
   let nextViewer = { id: "doc-1" };
-  backFromPDF(request, { id: "doc-1", jurisdictionId: "jur-1" }, value => { nextViewer = value; });
+  backFromPDF(request, { id: "doc-1", jurisdictionId: "jur-1" }, value => { nextViewer = value; },
+    { id: "doc-1", jurisdictionId: "jur-1" }, { id: "jur-1" });
   assert.deepEqual(request.current, { id: "doc-1", jurisdictionId: "jur-1" });
   assert.equal(nextViewer, null);
   assert.match(panel, /<PDFViewer\b[\s\S]*?onBack=/);
@@ -196,7 +207,9 @@ test("active PDF resolves replacements from current document data, never a stale
   assert.equal(currentPDF(selection, refreshed, isPDF), updated);
   assert.equal(currentPDF(selection, refreshed, isPDF).file_url, updated.file_url);
   assert.equal(currentPDF(selection, refreshed, isPDF).title, updated.title);
-  assert.match(panel, /<PDFViewer key=\{liveViewingPDF\.file_url\} fileUrl=\{liveViewingPDF\.file_url\} fileName=\{liveViewingPDF\.title\}/);
+  // The remount key deliberately widened to id + URL + last_fetched — a replaced PDF
+  // remounts even when only the fetch timestamp changed. Pin the widened key parts.
+  assert.match(panel, /<PDFViewer key=\{`\$\{liveViewingPDF\.id\}:\$\{liveViewingPDF\.file_url\}:\$\{liveViewingPDF\.last_fetched \|\| ""\}`\} fileUrl=\{liveViewingPDF\.file_url\} fileName=\{liveViewingPDF\.title\}/);
 });
 
 test("removed, inaccessible or non-PDF documents cannot remain open", () => {
@@ -213,7 +226,10 @@ test("removed, inaccessible or non-PDF documents cannot remain open", () => {
 function invalidationScenario({ viewingPDF = { id: "doc-1" }, liveViewingPDF = null,
   header = true, search = true, heading = true } = {}) {
   const events = [];
-  const control = name => ({ focus: options => events.push(["focus", name, options]) });
+  const control = name => ({
+    focus: options => events.push(["focus", name, options]),
+    scrollIntoView: options => events.push(["scroll", name, options]),
+  });
   const documentHeaderRefs = { current: new Map(header ? [["doc-1", control("header")]] : []) };
   const jurisdictionSearchInputRef = { current: search ? control("search") : null };
   const jurisdictionHeadingRef = { current: heading ? control("heading") : null };
@@ -224,12 +240,15 @@ function invalidationScenario({ viewingPDF = { id: "doc-1" }, liveViewingPDF = n
 
 test("invalidated viewer closes and restores keyboard focus to a surviving control", () => {
   const header = invalidationScenario();
-  assert.deepEqual(header, [["close", null], ["focus", "header", { preventScroll: true }]]);
+  assert.deepEqual(header, [["close", null], ["focus", "header", { preventScroll: true }],
+    ["scroll", "header", { block: "nearest", behavior: "auto" }]]);
   assert.deepEqual(invalidationScenario({ header: false }), [
-    ["close", null], ["focus", "search", { preventScroll: true }]
+    ["close", null], ["focus", "search", { preventScroll: true }],
+    ["scroll", "search", { block: "nearest", behavior: "auto" }]
   ]);
   assert.deepEqual(invalidationScenario({ header: false, search: false }), [
-    ["close", null], ["focus", "heading", { preventScroll: true }]
+    ["close", null], ["focus", "heading", { preventScroll: true }],
+    ["scroll", "heading", { block: "nearest", behavior: "auto" }]
   ]);
   assert.deepEqual(invalidationScenario({ header: false, search: false, heading: false }), [
     ["close", null]

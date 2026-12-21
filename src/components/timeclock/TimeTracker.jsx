@@ -20,6 +20,8 @@ import {
   TrendingUp,
 } from "lucide-react";
 
+const EMPTY_ARRAY = [];
+
 // Named accent presets keyed to hex; custom hex colors flow through makeAccent.
 const ACCENT_PRESETS = {
   indigo: "#6366f1", emerald: "#10b981", amber: "#f59e0b", violet: "#8b5cf6",
@@ -573,7 +575,7 @@ export default function TimeTracker({ position = "top", hasTopBar = true, hasSid
     return snapshot.clock_in ? `Clocked in ${formatCompanyDateTime(snapshot.clock_in)}` : null;
   })();
 
-  const weeklyDaily = Array.isArray(snapshot?.weekly_daily_minutes) ? snapshot.weekly_daily_minutes : [];
+  const weeklyDaily = Array.isArray(snapshot?.weekly_daily_minutes) ? snapshot.weekly_daily_minutes : EMPTY_ARRAY;
   const weekGoal = Math.max(60, Number(prefs?.weekly_goal_minutes) || 2400);
   const todayIndex = (() => {
     const day = snapshot?.company_day;

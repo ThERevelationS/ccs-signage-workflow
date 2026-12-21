@@ -12,6 +12,8 @@ import { emptyLetterPurchase, LETTER_TYPE_LABELS, groupPurchasesBySet, newSetId 
 import { channelDraftValue, channelNumber, issuesForField } from "./channelLetterPricingAvailability";
 import { Layers } from "lucide-react";
 
+const EMPTY_ARRAY = [];
+
 // Held/blank values render an em-dash instead of laundering into $0.00.
 const fmt = (v) => (Number.isFinite(v) ? `$${v.toFixed(2)}` : "—");
 
@@ -23,8 +25,8 @@ const QUICK_ADD = [
   { type: "dimensional_letters", label: "+ Dimensional Letters", color: "bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border-emerald-200" },
 ];
 
-export default function LettersPurchaseTab({ project, settings, onUpdateProject, incompleteDimensionalIds = [], issues = [] }) {
-  const purchases = project.letter_purchases || [];
+export default function LettersPurchaseTab({ project, settings, onUpdateProject, incompleteDimensionalIds = EMPTY_ARRAY, issues = [] }) {
+  const purchases = project.letter_purchases || EMPTY_ARRAY;
   const [aiOpen, setAiOpen] = React.useState(false);
   const [feesOpen, setFeesOpen] = React.useState(false);
   const incompleteSet = React.useMemo(() => new Set(incompleteDimensionalIds || []), [incompleteDimensionalIds]);

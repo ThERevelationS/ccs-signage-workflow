@@ -1,12 +1,14 @@
 import { useMemo, useState } from 'react';
 
+const EMPTY_ARRAY = [];
+
 const ROLES = [
   ['electrical_permit', 'Issues the electrical permit'],
   ['electrical_inspection', 'Inspects the electrical work'],
 ];
 const STATES = [['all', 'All states'], ['OH', 'Ohio'], ['KY', 'Kentucky']];
 
-export default function ElectricalOfficeGapList({ gaps = [], canReview = false, openingId = null, recordOpen = false, onReview }) {
+export default function ElectricalOfficeGapList({ gaps = EMPTY_ARRAY, canReview = false, openingId = null, recordOpen = false, onReview }) {
   const [state, setState] = useState('all');
   const [role, setRole] = useState('all');
   const [search, setSearch] = useState('');

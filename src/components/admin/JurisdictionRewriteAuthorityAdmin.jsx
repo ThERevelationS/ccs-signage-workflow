@@ -5,6 +5,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { AlertCircle, CheckCircle, Loader2, ShieldCheck } from "lucide-react";
 
+const EMPTY_ARRAY = [];
+
 const blank = {
   adoptionStatus: "not_verified",
   adoption_evidence_url: "",
@@ -26,7 +28,7 @@ const normalizeDraft = (authority = {}) => ({
   verification_notes: authority.verification_notes || "",
 });
 
-export default function JurisdictionRewriteAuthorityAdmin({ jurisdictions = [], onJurisdictionUpdated }) {
+export default function JurisdictionRewriteAuthorityAdmin({ jurisdictions = EMPTY_ARRAY, onJurisdictionUpdated }) {
   const [selectedId, setSelectedId] = useState("");
   const [draft, setDraft] = useState(blank);
   const [saving, setSaving] = useState(false);

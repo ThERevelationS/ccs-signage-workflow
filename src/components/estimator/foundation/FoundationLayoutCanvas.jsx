@@ -76,6 +76,8 @@ import {
   formatFoundationDimension,
 } from "./foundationFtInEntry";
 
+const EMPTY_ARRAY = [];
+
 const HANDLE_CURSORS = {
   nw: "nwse-resize", se: "nwse-resize",
   ne: "nesw-resize", sw: "nesw-resize",
@@ -277,11 +279,11 @@ const ElevationStrip = ({ items, poles, cabinets = [], selIds, widthIn, onSelect
 };
 
 export default function FoundationLayoutCanvas({
-  items = [],
-  poles = [],
-  walls = [],
-  wallCaps = [],
-  signageCabinets = [],
+  items = EMPTY_ARRAY,
+  poles = EMPTY_ARRAY,
+  walls = EMPTY_ARRAY,
+  wallCaps = EMPTY_ARRAY,
+  signageCabinets = EMPTY_ARRAY,
   onMoveItem,
   sceneHistory = null,
   sceneSelection = null,

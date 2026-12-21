@@ -2,6 +2,8 @@ import {useEffect,useRef,useState} from 'react';
 import {useAuth} from '@/components/auth/EmailGate';
 import {loadGoogleMaps} from './googleMapsLoader';
 import {subscribeGoogleMapsAuthFailure} from './googleMapsAuthFailure';
+
+const EMPTY_ARRAY = [];
 const DEFAULT_CENTER={lat:39.1031,lng:-84.5120};
 // Recursively walk GeoJSON/ArcGIS coordinate arrays into a LatLngBounds.
 function boundaryBounds(features){
@@ -12,7 +14,7 @@ function boundaryBounds(features){
   return any?b:null;
  }catch{return null;}
 }
-export default function GoogleMapView({position,defaultCenter=DEFAULT_CENTER,markerTitle='',boundaries=[],onDragEnd}){
+export default function GoogleMapView({position,defaultCenter=DEFAULT_CENTER,markerTitle='',boundaries = EMPTY_ARRAY,onDragEnd}){
  const {sessionToken}=useAuth(),container=useRef(null),map=useRef(null),marker=useRef(null),line=useRef(null),layers=useRef({}),measure=useRef(false),latest=useRef({position,markerTitle}),boundaryFit=useRef(null),[layerState,setLayerState]=useState({}),[ready,setReady]=useState(false),[error,setError]=useState(''),[attempt,setAttempt]=useState(0),[measuring,setMeasuring]=useState(false),[distance,setDistance]=useState(''),[boundaryVisible,setBoundaryVisible]=useState(true),[preview,setPreview]=useState(false);
  useEffect(()=>setPreview(false),[position?.lat,position?.lng,markerTitle]);
  latest.current={position,markerTitle};

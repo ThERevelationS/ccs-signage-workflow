@@ -4,6 +4,8 @@ import { FLEET_MAINTENANCE_TEMPLATES, prettyMaintenanceFrequency } from "@/compo
 import { AlertTriangle, CalendarClock, CheckCircle2, Loader2, Search, Sparkles, Truck, X } from "lucide-react";
 import { invokeFleet } from "@/components/fleet/fleetInvoke";
 
+const EMPTY_ARRAY = [];
+
 const EMPTY = {
   title: "",
   description: "",
@@ -17,7 +19,7 @@ const EMPTY = {
   assigned_to: "",
 };
 
-export default function FleetBulkMaintenanceDialog({ open, equipment = [], onClose, onCompleted }) {
+export default function FleetBulkMaintenanceDialog({ open, equipment = EMPTY_ARRAY, onClose, onCompleted }) {
   const [operationKey, setOperationKey] = useState("");
   const [form, setForm] = useState(EMPTY);
   const [selectedIds, setSelectedIds] = useState([]);

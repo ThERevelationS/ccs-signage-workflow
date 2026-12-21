@@ -18,6 +18,8 @@ import MoveFileDialog from "@/components/files/MoveFileDialog";
 import UploadToDialog from "@/components/files/UploadToDialog";
 import { useAuth } from "@/components/auth/EmailGate";
 
+const EMPTY_ARRAY = [];
+
 const ICONS = {
   dir: Folder, pdf: FileText, image: FileImage, video: FileVideo, audio: FileAudio,
   doc: FileText, sheet: FileSpreadsheet, design: Palette, archive: Archive,
@@ -284,7 +286,7 @@ export default function ServerFiles() {
     setLinks((ls) => ls.filter((x) => x.id !== l.id));
   };
 
-  const agents = health?.agents || [];
+  const agents = health?.agents || EMPTY_ARRAY;
   const roots = health?.roots || [];
   const crumbs = crumbOf(dir);
   const servedByBackup = useMemo(() => agents.some((a) => a.role === "backup" && a.healthy) && !agents.some((a) => a.role === "primary" && a.healthy), [agents]);

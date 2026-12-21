@@ -22,6 +22,8 @@ import { NotificationTriggers } from "@/components/workflow/NotificationService"
 import { staffEntities } from "@/components/staff/staffEntities";
 import { useEstimateDeepLink } from "@/components/estimator/deepLinks";
 
+const EMPTY_ARRAY = [];
+
 const WorkOrder = staffEntities.WorkOrder;
 
 // C-01 — shared CoreBridge queue filter bar on this board. The bar is
@@ -132,7 +134,7 @@ export default function Estimating() {
     document.title = "Estimating - Workflow Manager";
   }, []);
 
-  const { data: cachedWorkOrders = [], isFetched: workOrdersFetched } = useAllWorkOrders();
+  const { data: cachedWorkOrders = EMPTY_ARRAY, isFetched: workOrdersFetched } = useAllWorkOrders();
 
   useEffect(() => {
     const taskDescriptions = getEstimatingTaskDescriptions();

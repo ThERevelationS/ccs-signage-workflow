@@ -6,6 +6,8 @@ import { format, isSameDay } from "date-fns";
 import { isFleetCoolingDown } from "@/components/fleet/fleetInvoke";
 import { invokeTimeClockAction } from "@/components/timeclock/timeClockReadCache";
 
+const EMPTY_ARRAY = [];
+
 function formatDuration(totalMinutes) {
   const minutes = Math.max(0, Math.floor(Number(totalMinutes) || 0));
   const hours = Math.floor(minutes / 60);
@@ -21,7 +23,7 @@ function safeDate(value) {
 export default function EmployeeTodayCard({
   user,
   sessionToken,
-  timeEntries = [],
+  timeEntries = EMPTY_ARRAY,
   correctionRequests = [],
   onRefresh,
 }) {

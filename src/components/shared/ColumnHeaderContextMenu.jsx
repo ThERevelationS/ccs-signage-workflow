@@ -27,6 +27,8 @@ import {
   updateColumnSortState,
 } from "@/components/shared/columnSortPersistence.mjs";
 
+const EMPTY_ARRAY = [];
+
 // Helper to parse date string as local date
 const parseLocalDate = (dateString) => {
   if (!dateString) return undefined;
@@ -279,7 +281,7 @@ export function ColumnHeaderContextMenu({
   );
 }
 
-function CustomSortDialog({ isOpen, onClose, fieldName, fieldLabel, columnType, onApply, allValues = [], onInteractOutside }) {
+function CustomSortDialog({ isOpen, onClose, fieldName, fieldLabel, columnType, onApply, allValues = EMPTY_ARRAY, onInteractOutside }) {
   const [direction, setDirection] = useState('asc');
   const [filterType, setFilterType] = useState('all'); // all, selected, range
   const [selectedValues, setSelectedValues] = useState([]);

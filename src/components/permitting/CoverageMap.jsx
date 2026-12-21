@@ -1,6 +1,8 @@
 import { useMemo, useState } from "react";
 import countiesGeo from "@/assets/oh-ky-counties.json";
 
+const EMPTY_ARRAY = [];
+
 // MP-12.2 — per-county coverage choropleth (OH + KY). Colors each county by
 // the share of its jurisdiction profiles carrying researched office answers
 // (office_research.roles >= 2). Geometry: Census TIGERweb generalized
@@ -34,7 +36,7 @@ const STOP = (t) => {
 const normCounty = (s) => String(s || "").replace(/ County$/i, "").trim().toLowerCase();
 const FIPS = { OH: "39", KY: "21" };
 
-export default function CoverageMap({ jurisdictions = [] }) {
+export default function CoverageMap({ jurisdictions = EMPTY_ARRAY }) {
   const [hover, setHover] = useState(null);
 
   const { paths, stats, maxN } = useMemo(() => {

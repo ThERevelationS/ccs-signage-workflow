@@ -19,6 +19,8 @@ import {
 } from "./walkInModel";
 import WalkInReceipt from "./WalkInReceipt";
 
+const EMPTY_ARRAY = [];
+
 const usd = (n) => `$${Number(n || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const clean = (v) => String(v ?? "").trim();
 const num = (v, fb = 0) => Number.isFinite(Number(v)) ? Number(v) : fb;
@@ -101,7 +103,7 @@ function CustomerPicker({ customers, selectedId, onSelect, walkIn, onCreateWalkI
   );
 }
 
-export default function WalkInSale({ customers = [], taxGroups = [], quickProducts = [], sessionToken = "", actor = "", onCustomersChanged }) {
+export default function WalkInSale({ customers = EMPTY_ARRAY, taxGroups = [], quickProducts = [], sessionToken = "", actor = "", onCustomersChanged }) {
   const [items, setItems] = useState([newWalkInItem()]);
   const defaultWalkIn = useMemo(() => findWalkInCustomer(customers), [customers]);
   const [customerId, setCustomerId] = useState("");

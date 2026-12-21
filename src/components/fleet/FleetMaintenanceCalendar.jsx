@@ -1,12 +1,14 @@
 import { useMemo, useState } from "react";
 import { CalendarDays, ChevronLeft, ChevronRight, Clock3 } from "lucide-react";
 
+const EMPTY_ARRAY = [];
+
 const todayText = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
 const parseDate = value => new Date(`${value}T12:00:00`);
 const dateText = date => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 const formatDay = value => new Intl.DateTimeFormat("en-US", { weekday: "short", month: "short", day: "numeric" }).format(parseDate(value));
 
-export default function FleetMaintenanceCalendar({ tasks = [], equipment = [], search = "", onOpenSchedule }) {
+export default function FleetMaintenanceCalendar({ tasks = EMPTY_ARRAY, equipment = EMPTY_ARRAY, search = "", onOpenSchedule }) {
   const [forecastDays, setForecastDays] = useState(30);
   const [monthDate, setMonthDate] = useState(() => {
     const now = parseDate(todayText());

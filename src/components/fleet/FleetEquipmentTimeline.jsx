@@ -18,6 +18,8 @@ import {
   Wrench,
 } from "lucide-react";
 
+const EMPTY_ARRAY = [];
+
 const FILTERS = [
   { key: "all", label: "All" },
   { key: "maintenance", label: "Maintenance" },
@@ -228,7 +230,7 @@ function buildEvents({ equipment, workOrders, logs, notifications, requests, ins
   return events.sort((a, b) => dateValue(b.timestamp) - dateValue(a.timestamp));
 }
 
-export default function FleetEquipmentTimeline({ equipment, workOrders = [], logs = [], notifications = [], requests = [], inspections = [] }) {
+export default function FleetEquipmentTimeline({ equipment, workOrders = EMPTY_ARRAY, logs = EMPTY_ARRAY, notifications = EMPTY_ARRAY, requests = EMPTY_ARRAY, inspections = EMPTY_ARRAY }) {
   const [filter, setFilter] = useState("all");
   const [extraActivity, setExtraActivity] = useState({ fuelEntries: [], warranties: [], reservations: [] });
   const [extraLoading, setExtraLoading] = useState(true);

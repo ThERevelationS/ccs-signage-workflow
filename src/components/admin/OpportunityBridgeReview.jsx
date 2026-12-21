@@ -11,6 +11,8 @@ import {
   ShieldCheck,
 } from "lucide-react";
 
+const EMPTY_OBJECT = {};
+
 const STORAGE_KEY = "ccsOpportunityBridgeLastSimulationSummaryV1";
 
 const FILTERS = [
@@ -159,7 +161,7 @@ export default function OpportunityBridgeReview() {
     runSimulation({ preservePrevious:true });
   }, [filter]);
 
-  const summary = result?.summary || {};
+  const summary = result?.summary || EMPTY_OBJECT;
   const readiness = result?.readiness || null;
   const receiptLedger = result?.receipt_ledger || null;
   const pilotReview = result?.pilot_review || null;

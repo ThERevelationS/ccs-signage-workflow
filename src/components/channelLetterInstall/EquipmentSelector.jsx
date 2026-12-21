@@ -20,13 +20,15 @@ import {
 } from "./equipmentSuggester";
 import { channelDraftValue, channelNumber, issuesForField } from "./channelLetterPricingAvailability";
 
+const EMPTY_ARRAY = [];
+
 const fmt = (v) => (Number.isFinite(v) ? `$${v.toFixed(2)}` : "—");
 
 export default function EquipmentSelector({
   selectedEquipment = [],
   onChange,
-  equipmentInventory = [],
-  items = [],
+  equipmentInventory = EMPTY_ARRAY,
+  items = EMPTY_ARRAY,
   projectLaborHours = 0,
   crewSize = 0,
   issues = [],

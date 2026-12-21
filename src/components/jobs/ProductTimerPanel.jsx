@@ -34,6 +34,8 @@ import {
   syncProductTimeFields,
 } from "./productTimerModel";
 
+const EMPTY_ARRAY = [];
+
 const DEPARTMENT_LABELS = {
   design: "Design",
   production: "Production",
@@ -54,7 +56,7 @@ const startedLabel = (iso) => {
 export default function ProductTimerPanel({
   product,
   workOrderId,
-  entries = [],
+  entries = EMPTY_ARRAY,
   currentUser,
   onStart,
   onStop,

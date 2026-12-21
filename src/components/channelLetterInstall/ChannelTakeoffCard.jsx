@@ -10,6 +10,8 @@ import { AlertTriangle, Package } from "lucide-react";
 import { channelSetTakeoff } from "./channelSetTakeoff.js";
 import { validateChannelSet } from "./channelValidationModel.js";
 
+const EMPTY_ARRAY = [];
+
 // install type -> takeoff spec hints (matches LETTER_TYPE_LABELS semantics).
 const specForItem = (it) => ({
   letter_count: it.qty_letters,
@@ -25,9 +27,9 @@ const specForItem = (it) => ({
   electrical_scope: it.installation_type === "halo_lit" ? null : null, // never assumed
 });
 
-export default function ChannelTakeoffCard({ project, inventory = [], equipmentInventory = [] }) {
-  const items = project?.items || [];
-  const equipment = project?.selected_equipment || [];
+export default function ChannelTakeoffCard({ project, inventory = EMPTY_ARRAY, equipmentInventory = EMPTY_ARRAY }) {
+  const items = project?.items || EMPTY_ARRAY;
+  const equipment = project?.selected_equipment || EMPTY_ARRAY;
 
   const perItem = useMemo(() => items.map((it, i) => {
     const spec = specForItem(it);

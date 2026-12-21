@@ -50,6 +50,8 @@ import {
 import { buildAttentionCategories, PREF_SECTION_KEYS } from "./attentionFeedCategories";
 import NotificationHistory from "./NotificationHistory";
 
+const EMPTY_ARRAY = [];
+
 const timeAgo = (isoDate) => {
   const t = Date.parse(String(isoDate || ""));
   if (!Number.isFinite(t)) return "";
@@ -135,7 +137,7 @@ export default function NotificationCenter({ open, onClose, onRefresh }) {
   const feed = latestAttentionFeed();
   // Per-user dismissal overlay: an item this manager already handled or
   // snoozed drops out of their feed only.
-  const dismissedFeedItems = prefs.dismissed_feed_items || [];
+  const dismissedFeedItems = prefs.dismissed_feed_items || EMPTY_ARRAY;
   const feedCategories = useMemo(() => buildAttentionCategories({ feed }).map((c) => ({
     ...c,
     items: filterVisibleFeedItems(c.items, dismissedFeedItems),

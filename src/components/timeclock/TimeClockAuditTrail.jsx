@@ -10,6 +10,8 @@ import { validateAuthoritativeAuditPage } from "@/shared/timeClockAuditPaginatio
 import { staffEntities } from "@/components/staff/staffEntities";
 import { ListSkeleton } from "@/components/ui/list-skeleton";
 
+const EMPTY_ARRAY = [];
+
 const TimeClockAudit = staffEntities.TimeClockAudit;
 
 const ACTION_LABELS = {
@@ -313,7 +315,7 @@ export default function TimeClockAuditTrail({ investigation = null, onExitInvest
   }, [rows, search, actionFilter]);
 
   const actions = useMemo(() => [...new Set(rows.map(({ row }) => row.action).filter(Boolean))].sort(), [rows]);
-  const investigationEvidence = Array.isArray(investigation?.evidence) ? investigation.evidence : [];
+  const investigationEvidence = Array.isArray(investigation?.evidence) ? investigation.evidence : EMPTY_ARRAY;
   const conflictAuditIds = useMemo(() => new Set(investigationEvidence.map((item) => String(item?.audit_id || "")).filter(Boolean)), [investigationEvidence]);
   const investigationActive = Boolean(String(investigation?.time_entry_id || "").trim());
   const integrityInvestigation = investigationActive && investigation?.mode === "integrity";

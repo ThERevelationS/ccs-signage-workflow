@@ -23,6 +23,8 @@ import {
 } from "lucide-react";
 import { invokeFleet } from "@/components/fleet/fleetInvoke";
 
+const EMPTY_ARRAY = [];
+
 const ACTIVE = new Set(["open", "assigned", "in_progress"]);
 const pretty = value => String(value || "—").replaceAll("_", " ");
 const todayText = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
@@ -33,7 +35,7 @@ const formatDate = value => {
   return Number.isNaN(date.getTime()) ? value : new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric" }).format(date);
 };
 
-export default function FleetMaintenanceWorkspace({ equipment, tasks = [], isAdmin, initialTab = "overview", onBack, onEditSchedule, onNewSchedule }) {
+export default function FleetMaintenanceWorkspace({ equipment, tasks = EMPTY_ARRAY, isAdmin, initialTab = "overview", onBack, onEditSchedule, onNewSchedule }) {
   const retired = equipment?.status === "retired";
   const [tab, setTab] = useState(initialTab);
   const [workOrders, setWorkOrders] = useState([]);

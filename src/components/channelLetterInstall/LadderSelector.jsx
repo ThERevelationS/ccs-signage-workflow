@@ -14,6 +14,8 @@ import {
 } from "./equipmentSuggester";
 import { channelDraftValue, channelNumber, issuesForField } from "./channelLetterPricingAvailability";
 
+const EMPTY_ARRAY = [];
+
 // Held/blank values render an em-dash instead of laundering into $0.00.
 const fmt = (v) => (Number.isFinite(v) ? `$${v.toFixed(2)}` : "—");
 
@@ -26,7 +28,7 @@ const fmt = (v) => (Number.isFinite(v) ? `$${v.toFixed(2)}` : "—");
 export default function LadderSelector({
   selectedEquipment = [],
   onChange,
-  equipmentInventory = [],
+  equipmentInventory = EMPTY_ARRAY,
   projectLaborHours = 0,
   crewSize = 0,
   issues = [],

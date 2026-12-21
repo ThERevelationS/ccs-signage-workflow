@@ -4,6 +4,8 @@ import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Legend } from "recharts";
 import { TrendingDown, TrendingUp, Filter } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
+const EMPTY_ARRAY = [];
+
 const FUNNEL_STAGES = [
   { key: "lead", label: "Lead", color: "#3B82F6" },
   { key: "quoted", label: "Quoted", color: "#F59E0B" },
@@ -14,7 +16,7 @@ const FUNNEL_STAGES = [
 const formatCurrency = (v) =>
   new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(v);
 
-export default function SalesFunnelChart({ workOrders = [] }) {
+export default function SalesFunnelChart({ workOrders = EMPTY_ARRAY }) {
   const [metric, setMetric] = useState("count"); // count | value
 
   const funnelData = useMemo(() => {

@@ -26,6 +26,8 @@ import {
 } from "lucide-react";
 import { invokeFleet } from "@/components/fleet/fleetInvoke";
 
+const EMPTY_ARRAY = [];
+
 const MAX_PHOTOS = 4;
 
 const emptyCandidate = () => ({
@@ -96,7 +98,7 @@ const inboxStatusStyle = {
   needs_review: "bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300",
 };
 
-export default function FleetPartLookupDialog({ open, equipment = [], parts = [], identifications = [], isAdmin = false, initialEquipmentId = "", organizeMode = false, resumeIdentification = null, onClose, onChanged }) {
+export default function FleetPartLookupDialog({ open, equipment = EMPTY_ARRAY, parts = EMPTY_ARRAY, identifications = EMPTY_ARRAY, isAdmin = false, initialEquipmentId = "", organizeMode = false, resumeIdentification = null, onClose, onChanged }) {
   const [step, setStep] = useState("identify");
   const [sessionKey, setSessionKey] = useState("");
   const [identification, setIdentification] = useState(null);

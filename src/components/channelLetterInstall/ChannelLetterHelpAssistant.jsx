@@ -5,6 +5,8 @@ import { cn } from '@/lib/utils';
 import { User } from '@/entities/all';
 import { getSessionUser } from "@/components/auth/EmailGate";
 
+const EMPTY_ARRAY = [];
+
 /**
  * Detailed walkthrough for the Channel & Dimensional Letters | Lobby Signs estimator.
  * Pattern matches the foundation HelpAssistant — state is persisted per-user on
@@ -63,7 +65,7 @@ export default function ChannelLetterHelpAssistant({ activeTab, manualTrigger, o
   const [tutorialsSeen, setTutorialsSeen] = useState(null); // null = loading
   const [tutorialsDisabled, setTutorialsDisabled] = useState(false);
 
-  const steps = tourData[activeTab] || [];
+  const steps = tourData[activeTab] || EMPTY_ARRAY;
   const tutorialKey = `channel_letters_${activeTab}`;
 
   // Load seen tutorials from user record

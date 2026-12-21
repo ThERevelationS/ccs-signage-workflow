@@ -1,6 +1,8 @@
 import { useMemo, useState } from "react";
 import { ExternalLink, FileText, ChevronDown, ChevronUp, Sparkles } from "lucide-react";
 
+const EMPTY_ARRAY = [];
+
 // SignageFactsPanel — grouped fact cards for one jurisdiction.
 // Props: facts[] (SignageFact rows), compact (bool), jurisdictionName.
 // Every fact shows its value + evidence quote + source link. No clutter —
@@ -46,7 +48,7 @@ function FactRow({ f }) {
   );
 }
 
-export default function SignageFactsPanel({ facts = [], jurisdictionName, compact = false }) {
+export default function SignageFactsPanel({ facts = EMPTY_ARRAY, jurisdictionName, compact = false }) {
   const [expanded, setExpanded] = useState(false);
   const groups = useMemo(() => {
     const g = {};

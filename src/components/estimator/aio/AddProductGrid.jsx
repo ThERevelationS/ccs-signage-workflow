@@ -23,6 +23,8 @@ import { money } from "@/components/estimator/aioPricing";
 import { useEstimatorMode } from "@/components/estimator/experience/useEstimatorMode";
 import { useWorkspacePreferences } from "@/components/layout/WorkspacePreferencesProvider";
 
+const EMPTY_ARRAY = [];
+
 const EMPTY_COUNTS = {};
 const ADD_PRODUCT_MODULES = [...ESTIMATOR_MODULES, PERMITTING_MODULE];
 
@@ -150,7 +152,7 @@ export default function AddProductGrid({ counts = EMPTY_COUNTS, onAdd, onAddCust
   // Recents (prefs.estimator.recentProducts): last-added modules/quick picks,
   // newest first. A quick recent resolves against the loaded library; one that
   // no longer exists is hidden rather than dead-clicked.
-  const recentProducts = Array.isArray(prefs?.estimator?.recentProducts) ? prefs.estimator.recentProducts : [];
+  const recentProducts = Array.isArray(prefs?.estimator?.recentProducts) ? prefs.estimator.recentProducts : EMPTY_ARRAY;
   const pushRecent = (entry) => {
     const next = [entry, ...recentProducts.filter((p) => !(p.kind === entry.kind && p.key === entry.key))].slice(0, 6);
     patchPrefs?.({ estimator: { recentProducts: next } });

@@ -7,6 +7,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Search, Check, ArrowUpDown } from "lucide-react";
 import { materialCostPerSqin } from "./dimensionalFabCalculator";
 
+const EMPTY_ARRAY = [];
+
 const MATERIAL_TYPE_LABELS = {
   acrylic: "Acrylic",
   pvc: "PVC / Sintra",
@@ -49,7 +51,7 @@ const SORT_OPTIONS = {
   cost_high: { label: "$/sqft (high→low)", fn: (a, b) => materialCostPerSqin(b) - materialCostPerSqin(a) },
 };
 
-export default function DimensionalMaterialPickerDialog({ open, onClose, materials = [], selectedId, onSelect }) {
+export default function DimensionalMaterialPickerDialog({ open, onClose, materials = EMPTY_ARRAY, selectedId, onSelect }) {
   const [search, setSearch] = useState("");
   const [typeFilter, setTypeFilter] = useState("all");
   const [paintFilter, setPaintFilter] = useState("all");

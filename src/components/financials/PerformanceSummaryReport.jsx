@@ -5,6 +5,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Button } from "@/components/ui/button";
 import { format, subWeeks, subMonths, startOfWeek, startOfMonth, endOfMonth, isWithinInterval } from "date-fns";
 
+const EMPTY_ARRAY = [];
+
 const formatCurrency = (v) =>
   new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(v || 0);
 
@@ -16,7 +18,7 @@ const Trend = ({ current, previous }) => {
   return <span className="text-gray-400 text-xs flex items-center gap-0.5"><Minus className="w-3 h-3" />0%</span>;
 };
 
-export default function PerformanceSummaryReport({ workOrders = [] }) {
+export default function PerformanceSummaryReport({ workOrders = EMPTY_ARRAY }) {
   const [period, setPeriod] = useState("monthly"); // weekly | monthly
 
   const periodCount = period === "weekly" ? 8 : 6;

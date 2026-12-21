@@ -5,6 +5,8 @@ import { FLEET_MAINTENANCE_TEMPLATES, prettyMaintenanceFrequency } from "@/compo
 import { ArrowLeft, ArrowRight, CalendarClock, Check, Loader2, Plus, Sparkles, Trash2, WandSparkles, X } from "lucide-react";
 import { CcsDateField } from "@/components/ui/ccs-date-field";
 
+const EMPTY_ARRAY = [];
+
 const EMPTY = {
   title: "",
   description: "",
@@ -30,7 +32,7 @@ const STEPS = [
   [4, "Parts & Fluids"],
 ];
 
-export default function FleetMaintenanceDialog({ open, task, initialEquipmentId = "", equipment, parts = [], fluids = [], onClose, onSave, saving }) {
+export default function FleetMaintenanceDialog({ open, task, initialEquipmentId = "", equipment, parts = EMPTY_ARRAY, fluids = EMPTY_ARRAY, onClose, onSave, saving }) {
   const [form, setForm] = useState(/** @type {any} */ ({ ...EMPTY }));
   const [step, setStep] = useState(1);
   const [validationError, setValidationError] = useState("");

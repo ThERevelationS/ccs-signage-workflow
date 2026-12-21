@@ -7,6 +7,8 @@ import { MapPin, Fuel, RefreshCw, AlertCircle } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import { getSessionToken } from "@/components/auth/EmailGate";
 
+const EMPTY_ARRAY = [];
+
 const fmt = (v) => `$${(parseFloat(v) || 0).toFixed(2)}`;
 
 /**
@@ -20,8 +22,8 @@ const fmt = (v) => `$${(parseFloat(v) || 0).toFixed(2)}`;
 export default function TravelCostCard({
   shopAddress,
   siteAddress,
-  selectedEquipment = [],
-  equipmentInventory = [],
+  selectedEquipment = EMPTY_ARRAY,
+  equipmentInventory = EMPTY_ARRAY,
   personnel = [],
   settings = {},
   travelMiles = 0,

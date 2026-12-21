@@ -6,6 +6,8 @@ import {
 import { DollarSign, TrendingUp, Clock, Users } from "lucide-react";
 import { differenceInDays } from "date-fns";
 
+const EMPTY_ARRAY = [];
+
 const COLORS = ['#8884d8', '#82ca9d', '#ffc658', '#ff7300', '#0088fe', '#00C49F'];
 
 const STATUS_COLORS = {
@@ -26,7 +28,7 @@ const STATUS_LABELS = {
   on_hold: 'On Hold'
 };
 
-export default function SalesPipelineDashboard({ workOrders = [] }) {
+export default function SalesPipelineDashboard({ workOrders = EMPTY_ARRAY }) {
   // 1. Total value by sales status
   const valueByStatus = useMemo(() => {
     const statusTotals = {};

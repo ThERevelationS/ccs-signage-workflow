@@ -12,6 +12,8 @@ import { loadAllEntityRows } from "@/lib/loadAllEntityRows";
 import { staffEntities } from "@/components/staff/staffEntities";
 import { ListSkeleton } from "@/components/ui/list-skeleton";
 
+const EMPTY_ARRAY = [];
+
 const TimeClockPayPeriod = staffEntities.TimeClockPayPeriod;
 const COMPANY_TIME_ZONE = "America/New_York";
 
@@ -185,8 +187,8 @@ function periodReadiness(period, timeEntries, correctionRequests) {
 
 export default function PayPeriodManager({
   sessionToken,
-  timeEntries = [],
-  correctionRequests = [],
+  timeEntries = EMPTY_ARRAY,
+  correctionRequests = EMPTY_ARRAY,
   onEntriesChanged,
   onInvestigateAudit,
 }) {

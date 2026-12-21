@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Loader2, PackageMinus, X } from "lucide-react";
 
+const EMPTY_ARRAY = [];
+
 const FLUID_UNITS = ["ounces", "pints", "quarts", "gallons"];
 
-export default function FleetInventoryUsageDialog({ open, item, itemType, equipment = [], busy = false, error = "", onClose, onConfirm }) {
+export default function FleetInventoryUsageDialog({ open, item, itemType, equipment = EMPTY_ARRAY, busy = false, error = "", onClose, onConfirm }) {
   const [equipmentId, setEquipmentId] = useState("");
   const [quantity, setQuantity] = useState("");
   const [unit, setUnit] = useState("quarts");

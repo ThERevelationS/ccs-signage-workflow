@@ -35,6 +35,8 @@ import { buildSignScanPrompt, SIGN_SCAN_JSON_SCHEMA } from "./permitPlanPrompt";
 import { loadProofSizes } from "./proofSizes";
 import { withRateLimitRetry } from "@/lib/loadAllEntityRows";
 
+const EMPTY_ARRAY = [];
+
 const ROLE_LABELS = {
   sign_permit: "Sign permit", zoning: "Zoning", building: "Building",
   electrical: "Electrical", electrical_permit: "Electrical permit",
@@ -429,7 +431,7 @@ const PlanStepsEditor = ({ steps, officeNames, signCount, expanded, onToggleExpa
 const suggestionText = (s) => (typeof s === "string" ? s : s?.text || s?.description || s?.label || [s?.main, s?.secondary].filter(Boolean).join(", ") || "");
 
 export default function PermitSetupWizard({
-  isOpen, onClose, workOrder, existingLines = [], localities = [],
+  isOpen, onClose, workOrder, existingLines = EMPTY_ARRAY, localities = EMPTY_ARRAY,
   onApply, onPendingApply, onRemoveLocality, onDeleteLines, initialStep,
 }) {
   const { sessionToken } = useAuth() || {};

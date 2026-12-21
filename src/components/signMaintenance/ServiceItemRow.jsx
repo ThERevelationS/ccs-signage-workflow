@@ -13,11 +13,13 @@ import { SIGN_TYPES_BY_ID, LETTER_SIZES, CABINET_SIZES, sizeAxisFor, ACTIONS } f
 import { materialFromInventory } from "./maintenanceCalculator";
 import { hasIssueFor, maintenanceDraftValue } from "./maintenancePricingAvailability";
 
+const EMPTY_ARRAY = [];
+
 // Held money display: a real finite number formats, anything else shows an
 // em dash instead of a fabricated $0.00.
 const moneyOrHeld = (v) => (typeof v === "number" && Number.isFinite(v) ? `$${v.toFixed(2)}` : "—");
 
-export default function ServiceItemRow({ item, index, onUpdate, onRemove, onDuplicate, settings = {}, rates = [], materialRules = [], issues = [] }) {
+export default function ServiceItemRow({ item, index, onUpdate, onRemove, onDuplicate, settings = {}, rates = EMPTY_ARRAY, materialRules = EMPTY_ARRAY, issues = [] }) {
   const update = (patch) => onUpdate(index, { ...item, ...patch });
   const issueBoxId = `maintenance-item-${index}-issues`;
   const invalid = (field, materialIndex = null) => hasIssueFor(issues, field, index, materialIndex)

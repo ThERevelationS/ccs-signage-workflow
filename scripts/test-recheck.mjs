@@ -9,10 +9,13 @@ import { buildCountyIndex } from './permitting-authority-verifier.mjs';
 let pass = 0, fail = 0;
 const ok = (cond, label) => { if (cond) { pass++; } else { fail++; console.log('FAIL:', label); } };
 
-// Lane order: audit demote < jurisdiction < contact < recheck (recheck still
-// ahead of every tier/gap target — spliceBoosts puts boosts first).
-ok(BOOST_CLASS.demote < BOOST_CLASS.jurisdiction && BOOST_CLASS.jurisdiction < BOOST_CLASS.contact && BOOST_CLASS.contact < BOOST_CLASS.recheck, 'boost class order demote<jurisdiction<contact<recheck');
-ok(boostClassFor('needs_recheck') === 'recheck' && boostClassFor('recheck') === 'recheck' && boostClassFor('judge_unclear') === 'recheck', 'boostClassFor needs_recheck/judge_unclear→recheck');
+// Lane order (deliberately rebalanced): verification-producing fixes first
+// (demote/recheck/exists_unproven/provider_resolution/judge_unclear), then
+// jurisdiction corrections, contact hygiene last — boosts still ahead of
+// every tier/gap target (spliceBoosts puts boosts first).
+ok(BOOST_CLASS.demote < BOOST_CLASS.recheck && BOOST_CLASS.recheck < BOOST_CLASS.judge_unclear
+  && BOOST_CLASS.judge_unclear < BOOST_CLASS.jurisdiction && BOOST_CLASS.jurisdiction < BOOST_CLASS.contact, 'boost class order demote<recheck<judge_unclear<jurisdiction<contact');
+ok(boostClassFor('needs_recheck') === 'recheck' && boostClassFor('recheck') === 'recheck' && boostClassFor('judge_unclear') === 'judge_unclear', 'boostClassFor needs_recheck→recheck, judge_unclear keeps its own lane');
 ok(boostClassFor('contact_mismatch') === 'contact', 'contact_mismatch still contact');
 
 // scan() — fixture: one passing office, one failing (no role kw in quote),

@@ -18,6 +18,8 @@ import { createWorkOrderWithRecovery, softDeleteWorkOrderFromLoadedSnapshot, tra
 import { reorderWorkOrdersFromLoadedSnapshot } from "@/components/workflow/workOrderPriorityPersistence";
 import { NotificationTriggers } from "@/components/workflow/NotificationService";
 
+const EMPTY_ARRAY = [];
+
 const WorkOrder = staffEntities.WorkOrder;
 
 // C-01 — shared CoreBridge queue filter bar on this board. The bar is
@@ -123,7 +125,7 @@ export default function Fabrication() {
     document.title = "Fabrication - Workflow Manager";
   }, []);
 
-  const { data: cachedWorkOrders = [], isFetched: workOrdersFetched } = useAllWorkOrders();
+  const { data: cachedWorkOrders = EMPTY_ARRAY, isFetched: workOrdersFetched } = useAllWorkOrders();
 
   useEffect(() => {
     const taskDescriptions = getFabricationTaskDescriptions();
