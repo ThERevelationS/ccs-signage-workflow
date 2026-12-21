@@ -1,5 +1,5 @@
 {
-  "tested_at": "2026-12-21T13:59:28.309Z",
+  "tested_at": "2026-12-21T16:14:44.957Z",
   "mode": "actual detail panel/navigation/office findings and production CSS; synthetic data; unrelated heavy child surfaces stubbed; external requests blocked",
   "production_writes": 0,
   "checks": [

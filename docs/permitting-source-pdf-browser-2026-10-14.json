@@ -1,5 +1,5 @@
 {
-  "tested_at": "2026-12-21T15:09:26.046Z",
+  "tested_at": "2026-12-21T16:14:20.829Z",
   "mode": "actual parent, catalog and PDFViewer; actual requirements/monitor; synthetic metadata and valid one-page PDF; controlled stalled PDF fetch/time and canvas render; production CSS; unrelated heavy children stubbed; not authenticated production acceptance",
   "pdf_page_painting_asserted": true,
   "renderer": "full Chromium headless",

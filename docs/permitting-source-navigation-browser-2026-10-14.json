@@ -1,5 +1,5 @@
 {
-  "tested_at": "2026-12-21T11:32:13.288Z",
+  "tested_at": "2026-12-21T16:14:04.618Z",
   "mode": "actual parent, requirements, source monitor and document catalog with production CSS; synthetic API; unrelated heavy children stubbed; external requests blocked; not authenticated production acceptance",
   "production_writes": 0,
   "checks": [
