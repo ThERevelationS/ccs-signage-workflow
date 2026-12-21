@@ -1,0 +1,9 @@
+{
+ "total": 481,
+ "bpCount": 0,
+ "shapes": {
+  "builder_name,client_product_name,customer_description,customer_quantity,include_in_customer,line_id,live_total_snapshot,product_notes,section_status,total_snapshot": 235,
+  "builder_name,client_product_name,customer_description,customer_quantity,include_in_customer,line_id,product_notes,section_status": 176,
+  "builder_name,client_product_name,customer_description,customer_quantity,include_in_customer,line_id,live_total_snapshot,product_category,product_notes,section_status,total_snapshot": 70
+ }
+}

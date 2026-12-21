@@ -1,0 +1,23 @@
+{
+ "generated": "2026-12-21T23:17:05.963Z",
+ "estimates_scanned": 400,
+ "lines_total": 2100,
+ "shapes": {
+  "has_module_key": 176,
+  "legacy_freeform": 1924
+ },
+ "module_keys": {
+  "foundation": 44,
+  "permitting": 40,
+  "cnc": 8,
+  "laser": 8,
+  "metal": 12,
+  "brick_stone": 8,
+  "maintenance": 8,
+  "painting": 8,
+  "vinyl": 16,
+  "channel_letters": 4,
+  "custom_items": 20
+ },
+ "errors": []
+}

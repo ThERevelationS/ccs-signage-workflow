@@ -1,0 +1,673 @@
+{
+ "generated": "2026-12-21T23:16:37.811Z",
+ "flagged_total": 200,
+ "per_entity": {
+  "InventoryPartRequest": {
+   "scanned": 75,
+   "flagged": 75,
+   "deleted": 0
+  },
+  "EstimatePriceEvidence": {
+   "scanned": 0,
+   "flagged": 0,
+   "deleted": 0
+  },
+  "BuilderPart": {
+   "scanned": 53,
+   "flagged": 53,
+   "deleted": 0
+  },
+  "BuilderProduct": {
+   "scanned": 46,
+   "flagged": 40,
+   "deleted": 0
+  },
+  "SignHardwareInventory": {
+   "scanned": 4,
+   "flagged": 1,
+   "deleted": 0
+  },
+  "FoundationInventory": {
+   "scanned": 67,
+   "flagged": 2,
+   "deleted": 0
+  },
+  "SignPartsSuppliesInventory": {
+   "scanned": 89,
+   "flagged": 0,
+   "deleted": 0
+  },
+  "SignLightingInventory": {
+   "scanned": 79,
+   "flagged": 0,
+   "deleted": 0
+  },
+  "LaborServiceInventory": {
+   "scanned": 46,
+   "flagged": 0,
+   "deleted": 0
+  },
+  "DimensionalLetterMaterial": {
+   "scanned": 195,
+   "flagged": 0,
+   "deleted": 0
+  },
+  "VinylInventory": {
+   "scanned": 161,
+   "flagged": 0,
+   "deleted": 0
+  },
+  "ChannelLetterInstallInventory": {
+   "scanned": 9,
+   "flagged": 0,
+   "deleted": 0
+  },
+  "ChannelLetterInstallEquipment": {
+   "scanned": 28,
+   "flagged": 0,
+   "deleted": 0
+  },
+  "Inventory": {
+   "scanned": 30,
+   "flagged": 1,
+   "deleted": 0
+  },
+  "Payment": {
+   "scanned": 4921,
+   "flagged": 0,
+   "deleted": 0
+  },
+  "Invoice": {
+   "scanned": 4635,
+   "flagged": 0,
+   "deleted": 0
+  },
+  "ChangeOrder": {
+   "scanned": 0,
+   "flagged": 0,
+   "deleted": 0
+  },
+  "PurchaseOrder": {
+   "scanned": 0,
+   "flagged": 0,
+   "deleted": 0
+  },
+  "PermitLineItem": {
+   "scanned": 53,
+   "flagged": 0,
+   "deleted": 0
+  },
+  "WorkOrder": {
+   "scanned": 3265,
+   "flagged": 8,
+   "deleted": 0
+  },
+  "EstimateAcceptance": {
+   "scanned": 2,
+   "flagged": 1,
+   "deleted": 0
+  },
+  "AllInOneEstimate": {
+   "scanned": 10298,
+   "flagged": 9,
+   "deleted": 0
+  },
+  "EstimatingRequest": {
+   "scanned": 0,
+   "flagged": 0,
+   "deleted": 0
+  },
+  "OpportunityIntake": {
+   "scanned": 0,
+   "flagged": 0,
+   "deleted": 0
+  },
+  "Opportunity": {
+   "scanned": 0,
+   "flagged": 0,
+   "deleted": 0
+  },
+  "CustomerContact": {
+   "scanned": 4698,
+   "flagged": 0,
+   "deleted": 0
+  },
+  "CustomerLocation": {
+   "scanned": 5,
+   "flagged": 0,
+   "deleted": 0
+  },
+  "Customer": {
+   "scanned": 4297,
+   "flagged": 0,
+   "deleted": 0
+  },
+  "OpportunityActivity": {
+   "scanned": 254,
+   "flagged": 1,
+   "deleted": 0
+  },
+  "GeneralTask": {
+   "scanned": 2,
+   "flagged": 0,
+   "deleted": 0
+  },
+  "FoundationProject": {
+   "scanned": 43,
+   "flagged": 9,
+   "deleted": 0
+  }
+ },
+ "groups": [
+  {
+   "entity": "InventoryPartRequest",
+   "reason": "name:proposed.name",
+   "count": 73,
+   "ids": [
+    "6b29aa2faf0428f5a8e453eb",
+    "6b2997c4794122f16cf3acdf",
+    "6b2997c42985cafd5763087c",
+    "6b298a3cc693afcd412b93f5",
+    "6b298a3c6b2106e0367406fa",
+    "6b298a2016e097674a71bc95",
+    "6b298a20dcd52c644c9d83ef",
+    "6b2980e3da42006c6ffd084b",
+    "6b2980e3508f244294602077",
+    "6b2980e36d624bc766e15bd1",
+    "6b297ee7461eae7989062c53",
+    "6b297ee7c9e8b0aac6c6e802",
+    "6b297ee7c8be888d7bdc245d",
+    "6b297e8e772d1aa92aacb280",
+    "6b297e8e20e5568015cbd166",
+    "6b297c51d4fa5a6749b77f6d",
+    "6b297c51f3f5db6e2ef37efe",
+    "6b297bd0e17bfeeb56a2cd5e",
+    "6b297bd0d37bae729d6c9826",
+    "6b297b7e906a734cbb8b0a5f",
+    "6b297b7efb4129e823fc4dc9",
+    "6b297adf30e9775a3bde1a13",
+    "6b297adf71ea654ea34a2044",
+    "6b297adfefd5bab8639b529e",
+    "6b297adf4bfe045884eb94fb",
+    "6b297a3249eeec3a3aa0d8cf",
+    "6b2979af5713001a5db946dd",
+    "6b2979afb3d604f1e5e155f1",
+    "6b2979af7f54da5e98915ef3",
+    "6b2979af90661a6665e38e58",
+    "6b2978f5220517788bf1acb7",
+    "6b2978f5e4a88650bee341ec",
+    "6b2978f5e6e9a53e45997bfe",
+    "6b29768f3f67d5649c824252",
+    "6b29768f059f1925672e878d",
+    "6b29759af18e8d957958e383",
+    "6b29759a0342ec733f0c0f18",
+    "6b2974a4206fe0cb21f9e029",
+    "6b2974a4ebf47336abb8cf65",
+    "6b2973afd58c22cc59f07280",
+    "6b2973af891d20fdd3b59aec",
+    "6b2973af63edf65182bf0c41",
+    "6b2973afc9957d698a5a3fcc",
+    "6b297334c53b93d347a11f48",
+    "6b297334f53a653dfab95ed7",
+    "6b297334b439514049752f1a",
+    "6b297269a8e19d198c803ddc",
+    "6b2972699498c4cf3674597f",
+    "6b2972690a6b3e07f2b32b50",
+    "6b2972697f5ba13ce4c774c9",
+    "6b2970d118e2b462e7f375b3",
+    "6b297037b95ce3e9c4796b36",
+    "6b29703777204d384b436027",
+    "6b297037bc21679fed4c11d8",
+    "6b297037160b140c850822d9",
+    "6b296dc2f57cadfd56ab576e",
+    "6b296dc2b166d03b7a54d6c0",
+    "6b296d4d0842aa128b3f7b64",
+    "6b296d4d01b584bbc3a901cc",
+    "6b296d4d23eed96ca2362d06",
+    "6b296ba0e624714fdb5d654a",
+    "6b296b93f5e1f41da48a4d1c",
+    "6b296b934b6df254f581c204",
+    "6b296b937de225d1c9459248",
+    "6b296b9366228b6931124c48",
+    "6b296a32be6c7077f26ac01b",
+    "6b295f518238dfe04f42ad63",
+    "6b295d81712b3b84836e2209",
+    "6b295d0b5acc931e9bed44f1",
+    "6b295c7abaca77d250e2e9da",
+    "6b295b0bbedb3908fe5230fd",
+    "6b185579f53f3116a23fa6b8",
+    "6b170af6dff04f9056a5cea2"
+   ],
+   "samples": [
+    {
+     "id": "6b29aa2faf0428f5a8e453eb",
+     "name": "ZZ X7 evidence-preserve concrete",
+     "created": "2026-12-21"
+    },
+    {
+     "id": "6b2997c4794122f16cf3acdf",
+     "name": "ZZ X7 RaceClean MXXS24QC",
+     "created": "2026-12-21"
+    },
+    {
+     "id": "6b2997c42985cafd5763087c",
+     "name": "ZZ X7 RaceClean MXXS24QC",
+     "created": "2026-12-21"
+    }
+   ]
+  },
+  {
+   "entity": "BuilderProduct",
+   "reason": "link:estimate_id",
+   "count": 40,
+   "ids": [
+    "6b295768779afbf0f636a7bb",
+    "6b295713fd4f32dca2aa217d",
+    "6b29571263df058324face28",
+    "6b21187cba4a9aff598a07e6",
+    "6b211313170f2bdcd85651b9",
+    "6b21100be616270533662e56",
+    "6b210f866422f6026207a352",
+    "6b210f34d5a7a139706715d6",
+    "6b210eef98677b69e1224788",
+    "6b210eab922d235dc1fe24c0",
+    "6b210e642db330ce88faa694",
+    "6b208315b0332d2f1bafdef4",
+    "6b20829a2a41dc81dcb72a83",
+    "6b2082176f093677c01f48e0",
+    "6b20810ec272fbd122d9bbae",
+    "6b208049ce2f2f52e3bc02e9",
+    "6b1ffe894526cb10c78f2eab",
+    "6b1ffc5627210d99b272bc19",
+    "6b1ffc0482f29bdc8da64a02",
+    "6b1ffbaa8634f0c1d1758afa",
+    "6b1ff88f64852565fa0556bf",
+    "6b1ff85b66ff4df852f411fa",
+    "6b1ff83717bce5c80f00639f",
+    "6b1ff813dae0e5986bf12eca",
+    "6b1ff7e5bb6483c45d20d161",
+    "6b19176edff493016a541962",
+    "6b19176de4e8c5034deb1122",
+    "6b1915b7f5f9b637f7a0cac6",
+    "6b1915b72d11e29748f65e2d",
+    "6b1914952d3c88d8cf7910af",
+    "6b1914953d5eb18a77070e9a",
+    "6b18f94ba0ad97e66c307ee2",
+    "6b18f94ba08a5acb843ebf6e",
+    "6b18bc7c32527233834d56fc",
+    "6b18bc7b737bf64c10dc6896",
+    "6b18552eca141e14e8b3346c",
+    "6b18552d71ac20a8addfe2a6",
+    "6b184ac07da511dd5b4c7482",
+    "6b184abe4a82de4bb7fe9502",
+    "6b0fdcf745c6c9e884a9bb41"
+   ],
+   "samples": [
+    {
+     "id": "6b295768779afbf0f636a7bb",
+     "name": "",
+     "created": "2026-12-21"
+    },
+    {
+     "id": "6b295713fd4f32dca2aa217d",
+     "name": "",
+     "created": "2026-12-21"
+    },
+    {
+     "id": "6b29571263df058324face28",
+     "name": "",
+     "created": "2026-12-21"
+    }
+   ]
+  },
+  {
+   "entity": "BuilderPart",
+   "reason": "link:builder_product_id",
+   "count": 28,
+   "ids": [
+    "6b26d907fbaec9b9a7255ed0",
+    "6b20229c713919d5b155f749",
+    "6b20229bdbf04996b694ae19",
+    "6b20229b2d0e19704104fa7a",
+    "6b20229bce26380b9b6af84c",
+    "6b20229910576067ed737150",
+    "6b20229874d3b37a5a227755",
+    "6b2022987ac7af346015dd8c",
+    "6b202298734807a7beae0346",
+    "6b20229681844e85454e92fb",
+    "6b20229663a7ab39f37e199e",
+    "6b202296fe64359b797f283f",
+    "6b2022963f121708610a27c5",
+    "6b201e6440dd9e70d2a8a0e6",
+    "6b201e623356e211a8786fa5",
+    "6b201e5d87fb510e384d835f",
+    "6b201e5c17be1844a30e60da",
+    "6b201e5cb47d433ef04389b3",
+    "6b201e5c9704ebc00838c07a",
+    "6b2014708339e989e75d39c1",
+    "6b201470c8d93458642bbfb0",
+    "6b20146ffe48ad6051042698",
+    "6b2013891dc8b60926ae8fde",
+    "6b2013884c4e72cf3bff942a",
+    "6b200dac0b9a57479199cc67",
+    "6b20039f672d5669e2e2fd4e",
+    "6b20039fd92b0ec2b3c17a42",
+    "6b20025333253d42b3cf85f7"
+   ],
+   "samples": [
+    {
+     "id": "6b26d907fbaec9b9a7255ed0",
+     "name": "2\" x 2\" x 0.120\" Square Aluminium",
+     "created": "2026-12-19"
+    },
+    {
+     "id": "6b20229c713919d5b155f749",
+     "name": "channel_flush_mounted",
+     "created": "2026-12-14"
+    },
+    {
+     "id": "6b20229bdbf04996b694ae19",
+     "name": "Installation Consumables / Supplies",
+     "created": "2026-12-14"
+    }
+   ]
+  },
+  {
+   "entity": "BuilderPart",
+   "reason": "name:part_name",
+   "count": 22,
+   "ids": [
+    "6b2019b4d912c1600433e7af",
+    "6b2017173c5a8a5bac5508d8",
+    "6b20171664e997ab2fc94a01",
+    "6b2017166ac9ae5ccbc276ef",
+    "6b20171685862202bcb74e04",
+    "6b2017161586661e4386cef8",
+    "6b201388bacad07ef2859c87",
+    "6b2013880f8f0958040f9f6b",
+    "6b200eb5dd40bfd3ad80a9b6",
+    "6b200eb4bbfb9051f15e3094",
+    "6b200dac1318f3a46fe3d398",
+    "6b200dac04ad866d9be47358",
+    "6b200252bf2a6b435aea9371",
+    "6b19176eb56cce53f5bd7cab",
+    "6b1915b761879e8e06165da7",
+    "6b19149587cb20b5abda7f6d",
+    "6b18f94bd9e163f2f918d0c6",
+    "6b18bc7b37bd711eaa69a881",
+    "6b18557726a1b7a305b2c969",
+    "6b18552ec30872d08819d757",
+    "6b184ac0e0f53a7bb7031f8e",
+    "6b170aa43b9e3e30020ccff5"
+   ],
+   "samples": [
+    {
+     "id": "6b2019b4d912c1600433e7af",
+     "name": "ZZ synthetic flush channel clean — Maintenance Labor",
+     "created": "2026-12-14"
+    },
+    {
+     "id": "6b2017173c5a8a5bac5508d8",
+     "name": "ZZ synthetic fabricated letters — Finishing Labor",
+     "created": "2026-12-14"
+    },
+    {
+     "id": "6b20171664e997ab2fc94a01",
+     "name": "ZZ synthetic fabricated letters — Metal Material",
+     "created": "2026-12-14"
+    }
+   ]
+  },
+  {
+   "entity": "AllInOneEstimate",
+   "reason": "name:project_name",
+   "count": 9,
+   "ids": [
+    "6b2957129e4ee9f82fbf773a",
+    "6b1917699841c41204988325",
+    "6b1915b53b1155b450cda9d0",
+    "6b1914949c52160fb5125d30",
+    "6b18f949686317f4b77bf146",
+    "6b18bc7aa2e3d8eb4a7fc96c",
+    "6b185509af60995f27b9ec62",
+    "6b184abab7240491cb63eeba",
+    "6b0fdce66a55a87325eee2fc"
+   ],
+   "samples": [
+    {
+     "id": "6b2957129e4ee9f82fbf773a",
+     "name": "ZZ X5-03 price evidence QA",
+     "created": "2026-12-21"
+    },
+    {
+     "id": "6b1917699841c41204988325",
+     "name": "ZZ X4-05 stale browser finalization QA 2",
+     "created": "2026-12-09"
+    },
+    {
+     "id": "6b1915b53b1155b450cda9d0",
+     "name": "ZZ X4-05 stale browser finalization QA",
+     "created": "2026-12-09"
+    }
+   ]
+  },
+  {
+   "entity": "WorkOrder",
+   "reason": "name:title",
+   "count": 8,
+   "ids": [
+    "6b19179dda00fc840f5e6eef",
+    "6b191623e0bf1dd0cfb49598",
+    "6b1914d6d5b727ada0ade19c",
+    "6b18f977c7bdc732ea073019",
+    "6b18bcc489c7ca8617f30b9b",
+    "6b18567fb9ca3b6913fe5176",
+    "6b184c2e5f52395b4860325a",
+    "6b0fdce8b40a35fe734eadf1"
+   ],
+   "samples": [
+    {
+     "id": "6b19179dda00fc840f5e6eef",
+     "name": "ZZ X4-05 stale browser finalization QA 2",
+     "created": "2026-12-09"
+    },
+    {
+     "id": "6b191623e0bf1dd0cfb49598",
+     "name": "ZZ X4-05 stale browser finalization QA",
+     "created": "2026-12-09"
+    },
+    {
+     "id": "6b1914d6d5b727ada0ade19c",
+     "name": "ZZ X4-05 partial recovery QA",
+     "created": "2026-12-09"
+    }
+   ]
+  },
+  {
+   "entity": "FoundationProject",
+   "reason": "link:estimate_id",
+   "count": 8,
+   "ids": [
+    "6b295712f5f80cc069fd1be0",
+    "6b19176baf74dd7ae5b9d12a",
+    "6b1915b6e09a5d31719fb0fa",
+    "6b191494059ee7424e858e75",
+    "6b18f94a96431e78db505056",
+    "6b18bc7a886af7335b88ad43",
+    "6b185514de9dd9209bbc1abc",
+    "6b184abd363740cd3a4934fb"
+   ],
+   "samples": [
+    {
+     "id": "6b295712f5f80cc069fd1be0",
+     "name": "test — Concrete | Masonry | Poles",
+     "created": "2026-12-21"
+    },
+    {
+     "id": "6b19176baf74dd7ae5b9d12a",
+     "name": "test — Concrete | Masonry | Poles",
+     "created": "2026-12-09"
+    },
+    {
+     "id": "6b1915b6e09a5d31719fb0fa",
+     "name": "test — Concrete | Masonry | Poles",
+     "created": "2026-12-09"
+    }
+   ]
+  },
+  {
+   "entity": "BuilderPart",
+   "reason": "link:inventory_item_id",
+   "count": 3,
+   "ids": [
+    "6b2957a36f8b6daf1922b1a7",
+    "6b2957135cac14dc5cad6e23",
+    "6b204a8bf05bb0931e08e4a9"
+   ],
+   "samples": [
+    {
+     "id": "6b2957a36f8b6daf1922b1a7",
+     "name": "Bagged concrete",
+     "created": "2026-12-21"
+    },
+    {
+     "id": "6b2957135cac14dc5cad6e23",
+     "name": "u bracket",
+     "created": "2026-12-21"
+    },
+    {
+     "id": "6b204a8bf05bb0931e08e4a9",
+     "name": "Concrete",
+     "created": "2026-12-14"
+    }
+   ]
+  },
+  {
+   "entity": "InventoryPartRequest",
+   "reason": "link:estimate_id",
+   "count": 2,
+   "ids": [
+    "6b295a7dae2c20782e11ebcc",
+    "6b204e9c0deae1aff835e787"
+   ],
+   "samples": [
+    {
+     "id": "6b295a7dae2c20782e11ebcc",
+     "name": "Bagged concrete",
+     "created": "2026-12-21"
+    },
+    {
+     "id": "6b204e9c0deae1aff835e787",
+     "name": "Concrete",
+     "created": "2026-12-14"
+    }
+   ]
+  },
+  {
+   "entity": "SignHardwareInventory",
+   "reason": "name:item_name",
+   "count": 1,
+   "ids": [
+    "6b170afc8dc9a08581234994"
+   ],
+   "samples": [
+    {
+     "id": "6b170afc8dc9a08581234994",
+     "name": "ZZ X7-07 Hardware Bracket",
+     "created": "2026-12-07"
+    }
+   ]
+  },
+  {
+   "entity": "FoundationInventory",
+   "reason": "name:notes",
+   "count": 1,
+   "ids": [
+    "6b29aa70bb1c36a4bb1674e1"
+   ],
+   "samples": [
+    {
+     "id": "6b29aa70bb1c36a4bb1674e1",
+     "name": "ZZ X7 evidence-preserve concrete",
+     "created": "2026-12-21"
+    }
+   ]
+  },
+  {
+   "entity": "FoundationInventory",
+   "reason": "name:material_name",
+   "count": 1,
+   "ids": [
+    "6b295b0e755a897f6dd42161"
+   ],
+   "samples": [
+    {
+     "id": "6b295b0e755a897f6dd42161",
+     "name": "ZZ X7 QA Bagged Concrete (do not use)",
+     "created": "2026-12-21"
+    }
+   ]
+  },
+  {
+   "entity": "Inventory",
+   "reason": "name:notes",
+   "count": 1,
+   "ids": [
+    "6b1855c89129e5178bc114ed"
+   ],
+   "samples": [
+    {
+     "id": "6b1855c89129e5178bc114ed",
+     "name": "",
+     "created": "2026-12-08"
+    }
+   ]
+  },
+  {
+   "entity": "OpportunityActivity",
+   "reason": "key",
+   "count": 1,
+   "ids": [
+    "6b04411b008e750b460b0c5b"
+   ],
+   "samples": [
+    {
+     "id": "6b04411b008e750b460b0c5b",
+     "name": "Vibe Fitness",
+     "created": "2026-11-23"
+    }
+   ]
+  },
+  {
+   "entity": "FoundationProject",
+   "reason": "name:project_name",
+   "count": 1,
+   "ids": [
+    "6b208310e20c8ef052a58169"
+   ],
+   "samples": [
+    {
+     "id": "6b208310e20c8ef052a58169",
+     "name": "ZZ X4-05 stale browser finalization QA — Concrete | Masonry | Poles",
+     "created": "2026-12-15"
+    }
+   ]
+  },
+  {
+   "entity": "EstimateAcceptance",
+   "reason": "link:estimate_id",
+   "count": 1,
+   "ids": [
+    "6b185ae43bb7a2a82bcca3f2"
+   ],
+   "samples": [
+    {
+     "id": "6b185ae43bb7a2a82bcca3f2",
+     "name": "",
+     "created": "2026-12-08"
+    }
+   ]
+  }
+ ],
+ "note": "Scan-only enumeration; zz_cleanup re-verifies every row on load before deleting. Execution requires Brett approval."
+}
