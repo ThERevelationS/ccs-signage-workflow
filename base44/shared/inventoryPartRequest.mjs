@@ -491,6 +491,9 @@ export async function runInventoryPartRequest({ entities, user, body, now = () =
             },
           }).catch(() => null);
         }
+        // Let racer writes become visible before re-evaluating — immediate re-reads can
+        // miss rows created milliseconds ago, stranding them outside every resolution set.
+        await new Promise((resolve) => setTimeout(resolve, 150 + round * 150));
         rows = await lookup();
       }
       return null;

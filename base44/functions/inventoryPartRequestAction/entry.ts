@@ -4,7 +4,7 @@ import { notifyInventoryPartRequest } from "../../shared/inventoryPartRequestNot
 import { authenticateSignShopSession } from "../../shared/signShopSession.ts";
 
 // Deployed artifact revision — bump to force redeploys when shared modules change.
-const ARTIFACT_REVISION = "2026-12-21.race-resolution-refined.1";
+const ARTIFACT_REVISION = "2026-12-21.race-resolution-refined.2";
 void ARTIFACT_REVISION;
 
 Deno.serve(async (req: Request) => {

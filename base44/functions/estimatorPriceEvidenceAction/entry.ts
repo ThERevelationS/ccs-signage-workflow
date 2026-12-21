@@ -457,6 +457,10 @@ async function handleRetire(base44: any, body: any, user: any) {
   return Response.json({ success: true, action: "retire", record: saved });
 }
 
+// Deployed artifact revision — bump to force redeploys when shared modules change.
+const ARTIFACT_REVISION = "2026-12-21.vendor-origins-env.2";
+void ARTIFACT_REVISION;
+
 Deno.serve(async (req: Request) => {
   const base44 = withEntityRateLimitRetry(createClientFromRequest(req), { maxRetries: 1 });
   const body = await req.json().catch(() => ({}));
