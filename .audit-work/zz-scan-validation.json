@@ -1,0 +1,266 @@
+{
+ "started": "2026-12-21T23:10:43.191Z",
+ "http": 200,
+ "ms": 41152,
+ "ok": true,
+ "perEntity": {
+  "InventoryPartRequest": {
+   "scanned": 75,
+   "flagged": 75,
+   "deleted": 0
+  },
+  "EstimatePriceEvidence": {
+   "scanned": 0,
+   "flagged": 0,
+   "deleted": 0
+  },
+  "BuilderPart": {
+   "scanned": 53,
+   "flagged": 53,
+   "deleted": 0
+  },
+  "BuilderProduct": {
+   "scanned": 46,
+   "flagged": 40,
+   "deleted": 0
+  },
+  "SignHardwareInventory": {
+   "scanned": 4,
+   "flagged": 1,
+   "deleted": 0
+  },
+  "FoundationInventory": {
+   "scanned": 67,
+   "flagged": 2,
+   "deleted": 0
+  },
+  "SignPartsSuppliesInventory": {
+   "scanned": 89,
+   "flagged": 0,
+   "deleted": 0
+  },
+  "SignLightingInventory": {
+   "scanned": 79,
+   "flagged": 0,
+   "deleted": 0
+  },
+  "LaborServiceInventory": {
+   "scanned": 46,
+   "flagged": 0,
+   "deleted": 0
+  },
+  "DimensionalLetterMaterial": {
+   "scanned": 195,
+   "flagged": 0,
+   "deleted": 0
+  },
+  "VinylInventory": {
+   "scanned": 161,
+   "flagged": 0,
+   "deleted": 0
+  },
+  "ChannelLetterInstallInventory": {
+   "scanned": 9,
+   "flagged": 0,
+   "deleted": 0
+  },
+  "ChannelLetterInstallEquipment": {
+   "scanned": 28,
+   "flagged": 0,
+   "deleted": 0
+  },
+  "Inventory": {
+   "scanned": 30,
+   "flagged": 1,
+   "deleted": 0
+  },
+  "Payment": {
+   "scanned": 4921,
+   "flagged": 0,
+   "deleted": 0
+  },
+  "Invoice": {
+   "scanned": 4635,
+   "flagged": 0,
+   "deleted": 0
+  },
+  "ChangeOrder": {
+   "scanned": 0,
+   "flagged": 0,
+   "deleted": 0
+  },
+  "PurchaseOrder": {
+   "scanned": 0,
+   "flagged": 0,
+   "deleted": 0
+  },
+  "PermitLineItem": {
+   "scanned": 53,
+   "flagged": 0,
+   "deleted": 0
+  },
+  "WorkOrder": {
+   "scanned": 3265,
+   "flagged": 8,
+   "deleted": 0
+  },
+  "EstimateAcceptance": {
+   "scanned": 2,
+   "flagged": 1,
+   "deleted": 0
+  },
+  "AllInOneEstimate": {
+   "scanned": 10298,
+   "flagged": 9,
+   "deleted": 0
+  },
+  "EstimatingRequest": {
+   "scanned": 0,
+   "flagged": 0,
+   "deleted": 0
+  },
+  "OpportunityIntake": {
+   "scanned": 0,
+   "flagged": 0,
+   "deleted": 0
+  },
+  "Opportunity": {
+   "scanned": 0,
+   "flagged": 0,
+   "deleted": 0
+  },
+  "CustomerContact": {
+   "scanned": 4698,
+   "flagged": 0,
+   "deleted": 0
+  },
+  "CustomerLocation": {
+   "scanned": 5,
+   "flagged": 0,
+   "deleted": 0
+  },
+  "Customer": {
+   "scanned": 4297,
+   "flagged": 0,
+   "deleted": 0
+  },
+  "OpportunityActivity": {
+   "scanned": 254,
+   "flagged": 1,
+   "deleted": 0
+  },
+  "GeneralTask": {
+   "scanned": 2,
+   "flagged": 0,
+   "deleted": 0
+  },
+  "FoundationProject": {
+   "scanned": 43,
+   "flagged": 9,
+   "deleted": 0
+  }
+ },
+ "flaggedTotal": 200,
+ "expectedHits": [
+  {
+   "key": "InventoryPartRequest:6b295b0bbedb3908fe5230fd",
+   "found": true
+  },
+  {
+   "key": "InventoryPartRequest:6b295a7dae2c20782e11ebcc",
+   "found": true
+  },
+  {
+   "key": "InventoryPartRequest:6b204e9c0deae1aff835e787",
+   "found": true
+  },
+  {
+   "key": "InventoryPartRequest:6b185579f53f3116a23fa6b8",
+   "found": true
+  },
+  {
+   "key": "InventoryPartRequest:6b170af6dff04f9056a5cea2",
+   "found": true
+  },
+  {
+   "key": "InventoryPartRequest:6b29aa2faf0428f5a8e453eb",
+   "found": true
+  },
+  {
+   "key": "FoundationInventory:6b295b0e755a897f6dd42161",
+   "found": true
+  },
+  {
+   "key": "FoundationInventory:6b29aa70bb1c36a4bb1674e1",
+   "found": true
+  },
+  {
+   "key": "SignHardwareInventory:6b170afc8dc9a08581234994",
+   "found": true
+  }
+ ],
+ "missing": [],
+ "byEntity": {
+  "InventoryPartRequest": 75,
+  "BuilderPart": 53,
+  "SignHardwareInventory": 1,
+  "FoundationInventory": 2,
+  "Inventory": 1,
+  "WorkOrder": 8,
+  "AllInOneEstimate": 9,
+  "OpportunityActivity": 1,
+  "FoundationProject": 9,
+  "BuilderProduct": 40,
+  "EstimateAcceptance": 1
+ },
+ "chainExtras": [
+  {
+   "key": "BuilderPart:6b2019b4d912c1600433e7af",
+   "reason": "name:part_name"
+  },
+  {
+   "key": "BuilderPart:6b2017173c5a8a5bac5508d8",
+   "reason": "name:part_name"
+  },
+  {
+   "key": "BuilderPart:6b20171664e997ab2fc94a01",
+   "reason": "name:part_name"
+  },
+  {
+   "key": "BuilderPart:6b2017166ac9ae5ccbc276ef",
+   "reason": "name:part_name"
+  },
+  {
+   "key": "BuilderPart:6b20171685862202bcb74e04",
+   "reason": "name:part_name"
+  },
+  {
+   "key": "BuilderPart:6b2017161586661e4386cef8",
+   "reason": "name:part_name"
+  },
+  {
+   "key": "BuilderPart:6b201388bacad07ef2859c87",
+   "reason": "name:part_name"
+  },
+  {
+   "key": "BuilderPart:6b2013880f8f0958040f9f6b",
+   "reason": "name:part_name"
+  },
+  {
+   "key": "BuilderPart:6b200eb5dd40bfd3ad80a9b6",
+   "reason": "name:part_name"
+  },
+  {
+   "key": "BuilderPart:6b200eb4bbfb9051f15e3094",
+   "reason": "name:part_name"
+  },
+  {
+   "key": "BuilderPart:6b200dac1318f3a46fe3d398",
+   "reason": "name:part_name"
+  },
+  {
+   "key": "BuilderPart:6b200dac04ad866d9be47358",
+   "reason": "name:part_name"
+  }
+ ]
+}
