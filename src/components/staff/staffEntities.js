@@ -241,12 +241,12 @@ const batchedRead = (entity, args) => {
   return promise;
 };
 
-const listRead = (entity, args, paged) => {
+const listRead = (entity, args, paged, fresh) => {
   if (PRIVATE_LIBRARY_ENTITIES.has(entity)) {
     return batchedRead(entity, args).then((rows) => paged ? page(rows) : rows);
   }
   const key = readCacheKey(entity, args);
-  const cached = cachedRead(key);
+  const cached = fresh ? undefined : cachedRead(key);
   if (cached !== undefined) return Promise.resolve(paged ? page(cached.slice()) : cached.slice());
   let promise = inFlight.get(key);
   if (!promise) {
@@ -268,10 +268,17 @@ const listRead = (entity, args, paged) => {
 };
 
 const METHODS = {
-  filterFresh: (entity, query, sort, limit) => {
+  filterFresh: (entity, query, sortOrOptions, limit, skip) => {
     if (!hasSession()) return Promise.reject(NO_SESSION_ERR());
-    if (!ESTIMATOR_WRITE_ENTITIES.has(entity)) return METHODS.filter(entity, query, sort, limit);
-    return invokeFleet("estimatorProjectWrite", { entity, op: "filter", query, sort, limit }).then((r) => {
+    if (!ESTIMATOR_WRITE_ENTITIES.has(entity)) {
+      // Manual retry/refresh paths call this because they need what the
+      // backend has now — serving the 30s client cache would re-show the
+      // failure or absence the user is trying to clear.
+      const args = readArgs(sortOrOptions, limit, skip);
+      if (isDenied(entity)) return Promise.resolve(args.paged ? page([]) : []);
+      return listRead(entity, { query, sort: args.sort, limit: args.limit, skip: args.skip, ...(args.fields ? { fields: args.fields } : {}) }, args.paged, true);
+    }
+    return invokeFleet("estimatorProjectWrite", { entity, op: "filter", query, sort: sortOrOptions, limit }).then((r) => {
       const items = bodyOf(r).items;
       if (!Array.isArray(items)) throw new Error("Fresh entity filter did not return a record list.");
       return items;

@@ -14,8 +14,9 @@ try {
  await writeFile(path.join(scratch,'api.js'),`export const isRetryableFunction=()=>false;export const primeReadResponse=()=>{};export const requestGovernor={acquire:()=>{},release:()=>{}};export const base44={entities:{
  PermittingWorkflowDraft:{filter:async()=>({items:window.fixture.rows,has_more:false,next_cursor:null}),get:async id=>structuredClone(window.fixture.ancestors[id])},
  PermittingSourceDocument:{filter:async(query,options)=>{window.fixture.reads.push({query,options});if(window.fixture.failSource)throw Error('Synthetic source failure');const row=window.fixture.sources[query.id];if(query.id==='slow')await new Promise(resolve=>setTimeout(resolve,500));return {items:row?[structuredClone(row)]:[]};}},
- },functions:{invoke:async(name,args)=>{window.fixture.textReads.push({name,args});if(name!=='getPermittingSourceTextPages')throw Error('Unexpected provider call');if(window.fixture.failText)throw Error('Synthetic text failure');return {data:{success:true,source_document_id:'source',source_sha256:'b'.repeat(64),archived_file_url:'https://example.gov/current.pdf',available_through:1,total_pages:1,complete_document_text:true,pages:[{page:1,source_document_id:'source',source_sha256:'b'.repeat(64),text_sha256:'c'.repeat(64),text:'Only CURRENT saved source page',truncated:false,needs_ocr_review:false}]}};}}};`);
+ },functions:{invoke:async(name,args)=>{const fn=String(name&&name.name||name);if(fn==='staffDataRead'){const serve=async(entity,query,opts)=>{opts=opts||{};if(entity==='PermittingWorkflowDraft')return structuredClone(window.fixture.rows);if(entity==='PermittingSourceDocument'){window.fixture.reads.push({query,options:opts});if(window.fixture.failSource)throw Error('Synthetic source failure');const row=window.fixture.sources[query&&query.id];if(query&&query.id==='slow')await new Promise(resolve=>setTimeout(resolve,500));return row&&row.jurisdiction_id===(query&&query.jurisdiction_id)?[structuredClone(row)]:[];}throw Error('Unexpected provider call');};if(args&&args.id)return{item:structuredClone(window.fixture.ancestors[args.id])||null};if(args&&Array.isArray(args.entities)){const out={},errs={};for(const e of args.entities){try{out[e.entity]=await serve(e.entity,e.query,{limit:e.limit})}catch(err){errs[e.entity]={error:String(err&&err.message||err),status:500}}}return{entities:out,errors:errs};}if(args&&args.entity)return{items:await serve(args.entity,args.query,{limit:args.limit})};return{items:[]};}if(fn==='verifySession')return{data:{success:true,user:{id:'fixture-staff',email:'fixture@example.test',role:'admin'}}};window.fixture.textReads.push({name,args});if(fn!=='getPermittingSourceTextPages')throw Error('Unexpected provider call');if(window.fixture.failText)throw Error('Synthetic text failure');return {data:{success:true,source_document_id:'source',source_sha256:'b'.repeat(64),archived_file_url:'https://example.gov/current.pdf',available_through:1,total_pages:1,complete_document_text:true,pages:[{page:1,source_document_id:'source',source_sha256:'b'.repeat(64),text_sha256:'c'.repeat(64),text:'Only CURRENT saved source page',truncated:false,needs_ocr_review:false}]}};}}};`);
  await writeFile(path.join(scratch,'main.jsx'),`import React from 'react';import {createRoot} from 'react-dom/client';import Library from '/@fs/${repoRoot}/src/components/permitting/PermittingDraftLibrary.jsx';
+ import {AuthProvider} from '/@fs/${repoRoot}/src/components/auth/EmailGate.jsx';
  const meta={id:'source',jurisdiction_id:'oh',title:'Retained sign code',file_hash_sha256:'b'.repeat(64),archived_file_url:'https://example.gov/current.pdf',file_bytes:1000,official_url:'https://example.gov/signs',content_status:'historical',superseded_by:'new-code-record',verification_status:'needs_verification',text_extraction_state:{pages_extracted:1}};
  const citation={source_document_id:'source',rule_id:'rule',section_or_page:'Page 1',physical_page:1,excerpt:'Opened snapshot quote '+ 'full retained evidence '.repeat(15),source_sha256:'b'.repeat(64),archived_file_url:meta.archived_file_url};
  const oldCitation={...citation,excerpt:'Earlier snapshot quote preserved exactly',source_sha256:'a'.repeat(64),archived_file_url:'https://example.gov/old.pdf'};
@@ -24,7 +25,8 @@ try {
  const opened={id:'opened',title:'Opened evidence draft',snapshot:{...snapshot,draft_revision:{root_draft_id:'earlier',parent_draft_id:'earlier',revision_number:2}},review_notes:'Opened question'};
  window.fixture={rows:[opened],ancestors:{earlier},sources:{source:meta,foreign:{...meta,id:'foreign',jurisdiction_id:'ky'},legacy:{id:'legacy',jurisdiction_id:'oh',title:'Legacy source record',official_url:'javascript:alert(1)'},slow:{...meta,id:'slow'}},reads:[],textReads:[],failSource:false,failText:false};
  window.fixture.unchanged=JSON.stringify({rows:window.fixture.rows,ancestors:window.fixture.ancestors});
- createRoot(document.getElementById('root')).render(<Library onClose={()=>{}}/>);`);
+ localStorage.setItem('sss_session_token','synthetic-session');
+ createRoot(document.getElementById('root')).render(<AuthProvider><Library onClose={()=>{}}/></AuthProvider>);`);
  vite=await createServer({configFile:false,root:scratch,plugins:[react()],resolve:{alias:[{find:'@/api/base44Client',replacement:path.join(scratch,'api.js')},{find:'@',replacement:path.join(root,'src')}]},server:{host:'127.0.0.1',port:0,fs:{allow:[root,scratch]}},logLevel:'error'});await vite.listen();const origin='http://127.0.0.1:'+vite.httpServer.address().port;
  browser=await chromium.launch({headless:true,args:['--no-sandbox']});
  for(const width of [320,390,1280]){
@@ -32,11 +34,11 @@ try {
  const external=[];await page.route('**/*',route=>route.request().url().startsWith(origin)?route.continue():(external.push(route.request().url()),route.abort()));
  await page.goto(origin,{waitUntil:'networkidle'});
  await page.getByRole('heading',{name:'Opened evidence draft',exact:true}).waitFor();
- await page.getByRole('button',{name:'Review draft',exact:true}).click();
- await page.getByRole('button',{name:'Show revision history & comparison',exact:true}).click();
- await page.getByRole('button',{name:'Load previous revision',exact:true}).click();
- const comparison=page.getByRole('region',{name:'Saved revision comparison',exact:true});await comparison.waitFor();
- const earlierButton=comparison.getByRole('button',{name:'Open earlier citation 1 source',exact:true}).first();
+ await page.getByRole('button',{name:'Open plan',exact:true}).click();
+ await page.getByRole('button',{name:'See older copies & what changed',exact:true}).click();
+ await page.getByRole('button',{name:'Load the older copy',exact:true}).click();
+ const comparison=page.getByRole('region',{name:'What changed between copies',exact:true});await comparison.waitFor();
+ const earlierButton=comparison.getByRole('button',{name:'Open source 1 (older copy)',exact:true}).first();
  await earlierButton.click();
  let dialog=page.getByRole('dialog',{name:'Saved citation evidence',exact:true});
  await dialog.getByRole('heading',{name:'Source metadata differs or cannot match',exact:true}).waitFor();
@@ -53,8 +55,8 @@ try {
  assert.ok(await dialog.evaluate(node=>node.scrollWidth<=node.clientWidth));
  await dialog.getByRole('button',{name:'Return to draft',exact:true}).click();
  const fh_earlierButton=await earlierButton.elementHandle();await page.waitForFunction(node=>node===document.activeElement,fh_earlierButton,{timeout:3000});
- assert.equal(await page.getByLabel('Review notes / questions to resolve').inputValue(),'Opened question');
- await comparison.getByRole('button',{name:'Open opened citation 1 source',exact:true}).first().click();
+ assert.equal(await page.getByLabel('Notes / questions to answer').inputValue(),'Opened question');
+ await comparison.getByRole('button',{name:'Open source 1 (this copy)',exact:true}).first().click();
  dialog=page.getByRole('dialog',{name:'Saved citation evidence',exact:true});
  await dialog.getByRole('heading',{name:'Recorded archive fingerprint matches',exact:true}).waitFor();
  const fullQuote=await page.evaluate(()=>window.fixture.rows[0].snapshot.steps[0].citations[0].excerpt);
@@ -65,7 +67,7 @@ try {
  await dialog.getByText('Physical pages 1–1',{exact:false}).waitFor();
  await dialog.getByRole('button',{name:'Return to draft',exact:true}).click();
  // A missing source retains the citation, retries the same exact query and never chooses a title match.
- await comparison.getByRole('button',{name:'Open opened citation 1 source',exact:true}).nth(1).click();
+ await comparison.getByRole('button',{name:'Open source 1 (this copy)',exact:true}).nth(1).click();
  dialog=page.getByRole('dialog',{name:'Saved citation evidence',exact:true});
  await dialog.getByRole('alert').waitFor();await dialog.getByText('Missing source quote',{exact:true}).waitFor();
  await page.evaluate(()=>window.fixture.sources.missing={id:'missing',jurisdiction_id:'oh',title:'Recovered exact source'});
@@ -73,21 +75,21 @@ try {
  await dialog.getByRole('heading',{name:'Recovered exact source',exact:true}).waitFor();
  await dialog.getByRole('heading',{name:'Exact cited version is unverified',exact:true}).waitFor();
  await dialog.getByRole('button',{name:'Return to draft',exact:true}).click();
- await comparison.getByRole('button',{name:'Open opened citation 2 source',exact:true}).click();
+ await comparison.getByRole('button',{name:'Open source 2 (this copy)',exact:true}).click();
  dialog=page.getByRole('dialog',{name:'Saved citation evidence',exact:true});await dialog.getByRole('alert').waitFor();assert.equal(await dialog.getByRole('region',{name:'Loaded exact source details'}).count(),0);
  await dialog.getByRole('button',{name:'Return to draft',exact:true}).click();
- await comparison.getByRole('button',{name:'Open opened citation 3 source',exact:true}).click();
+ await comparison.getByRole('button',{name:'Open source 3 (this copy)',exact:true}).click();
  dialog=page.getByRole('dialog',{name:'Saved citation evidence',exact:true});await dialog.getByRole('heading',{name:'Source metadata differs or cannot match',exact:true}).waitFor();
  assert.equal(await dialog.getByRole('link').count(),0);
  await page.keyboard.press('Escape');await dialog.waitFor({state:'detached'});
- await comparison.getByRole('button',{name:'Open opened citation 4 source',exact:true}).click();
+ await comparison.getByRole('button',{name:'Open source 4 (this copy)',exact:true}).click();
  dialog=page.getByRole('dialog',{name:'Saved citation evidence',exact:true});await dialog.getByText('No saved source record is linked to this citation.',{exact:true}).waitFor();
  await dialog.getByRole('button',{name:'Return to draft',exact:true}).click();
  // Closing an in-flight read and reopening another citation cannot apply the late response.
- await comparison.getByRole('button',{name:'Open opened citation 5 source',exact:true}).click();
+ await comparison.getByRole('button',{name:'Open source 5 (this copy)',exact:true}).click();
  dialog=page.getByRole('dialog',{name:'Saved citation evidence',exact:true});await dialog.getByRole('status').filter({hasText:'Loading this exact saved source record'}).waitFor();
  await dialog.getByRole('button',{name:'Return to draft',exact:true}).click();
- await comparison.getByRole('button',{name:'Open opened citation 3 source',exact:true}).click();
+ await comparison.getByRole('button',{name:'Open source 3 (this copy)',exact:true}).click();
  dialog=page.getByRole('dialog',{name:'Saved citation evidence',exact:true});await dialog.getByRole('heading',{name:'Legacy source record',exact:true}).waitFor();
  await page.waitForTimeout(600);assert.equal(await dialog.getByRole('heading',{name:'Retained sign code',exact:true}).count(),0);
  await dialog.getByRole('button',{name:'Return to draft',exact:true}).click();
