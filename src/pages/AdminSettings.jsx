@@ -3274,7 +3274,8 @@ export default function AdminSettings() {
                         <SelectContent>
                           {trigger.trigger_type && !getTriggerSupportedActions(trigger.trigger_type) && (
                             <SelectItem value={trigger.trigger_type} disabled>
-                              {TRIGGER_TYPES.find(t => t.value === trigger.trigger_type)?.label || trigger.trigger_type} (not working yet)
+                              {TRIGGER_TYPES.find(t => t.value === trigger.trigger_type)?.label ||
+                                trigger.trigger_type.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase())} (not working yet)
                             </SelectItem>
                           )}
                           {Object.entries(groupedTriggers).map(([category, list]) => (

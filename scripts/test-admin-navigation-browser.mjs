@@ -1819,10 +1819,9 @@ try {
       assert.match(await error.innerText(), /Team directory could not be loaded/);
       assert.equal((await error.innerText()).includes('synthetic-private-user-directory-error'), false);
       assert.equal(await page.getByText('User count unavailable').count(), 1);
-      assert.equal(await page.getByText('No users yet. Invite your first team member above.').count(), 0);
+      assert.equal(await page.getByText('No team members yet').count(), 0);
       assert.equal(await page.getByText('Synthetic Directory User').count(), 0);
-      assert.equal(await page.getByRole('button', { name: 'Add User' }).isDisabled(), true);
-      assert.equal(await page.getByRole('heading', { name: 'Account Deletion Requests' }).isVisible(), true);
+      assert.equal(await page.getByRole('button', { name: 'Invite user' }).isDisabled(), true);
       const attempts = await page.evaluate(() => window.__adminUserDirectoryAttempts);
       await error.getByRole('button', { name: 'Retry loading users' }).click();
       await error.waitFor();
@@ -1831,8 +1830,9 @@ try {
       await error.getByRole('button', { name: 'Retry loading users' }).click();
       await page.getByText('Synthetic Directory User').waitFor();
       assert.equal(await error.count(), 0);
-      assert.equal(await page.getByText('1 users in your organization').count(), 1);
-      assert.equal(await page.getByRole('button', { name: 'Add User' }).isEnabled(), true);
+      // Current count copy: '<n> person/people · <n> admins · invite only'.
+      assert.equal(await page.getByText(/1 person ·/).count(), 1);
+      assert.equal(await page.getByRole('button', { name: 'Invite user' }).isEnabled(), true);
       assert.equal(await page.getByRole('search', { name: 'Search Admin pages and settings' }).isVisible(), true);
     });
 
@@ -1840,14 +1840,15 @@ try {
     '/?tab=users&real_users=1&user_directory_fail=1', async page => {
       const error = page.getByRole('alert', { name: 'User directory unavailable' });
       await error.waitFor();
-      assert.equal(await page.getByText('No users yet. Invite your first team member above.').count(), 0);
+      assert.equal(await page.getByText('No team members yet').count(), 0);
       await page.evaluate(() => { window.__adminUserDirectoryFailure = false; });
       await error.getByRole('button', { name: 'Retry loading users' }).click();
-      await page.getByText('No users yet. Invite your first team member above.').waitFor();
+      await page.getByText('No team members yet').waitFor();
       assert.equal(await error.count(), 0);
-      assert.equal(await page.getByRole('button', { name: 'Add User' }).isEnabled(), true);
+      assert.equal(await page.getByRole('button', { name: 'Invite user' }).isEnabled(), true);
       await page.getByRole('group', { name: 'Admin navigation categories' }).getByRole('button', { name: 'Integrations' }).click();
-      await page.getByTestId('synthetic-SmartsheetSyncSettings').waitFor();
+      // K-08: the Integrations group lands on the prepended Integrations tab.
+      await page.getByTestId('synthetic-IntegrationsPanel').waitFor();
     });
 
   // NOTE: ten deletion-request/impact-scan browser checks retired here with the
@@ -1869,24 +1870,26 @@ try {
         window.__adminSyntheticSessionToken = 'synthetic-new';
         window.dispatchEvent(new Event('admin-synthetic-session-change'));
       });
-      await page.waitForFunction(() => {
-        const form = document.querySelector('input[placeholder="colleague@company.com"]');
-        return form?.value === '';
-      });
-      await page.getByRole('button', { name: 'Send invitation' }).waitFor();
+      // Session switch closes the dialog outright (UserManagement resets every
+      // open dialog) — stronger fencing than the old form-reset design.
+      await page.waitForFunction(() =>
+        !document.querySelector('input[placeholder="colleague@company.com"]'));
+      // Releasing the held create must not fire any old-session follow-up:
+      // the unmounted dialog's owner claim is revoked on unmount.
+      await page.evaluate(() => { window.__adminInvitePendingCreate(); });
+      await page.waitForTimeout(50);
+      assert.equal(await page.evaluate(() => (window.__adminInviteFunctionCalls || []).length), 0,
+        'No old-session onboarding or Smartsheet call may follow a revoked invite');
+      // The new session can still invite cleanly end to end.
+      await page.getByRole('button', { name: 'Invite user' }).click();
       await email.fill('new-create@example.invalid');
       await page.getByRole('button', { name: 'Send invitation' }).click();
       await page.getByText(/Invitation sent to new-create@example.invalid/).waitFor();
       assert.equal(await page.evaluate(() => window.__adminInviteCreateCalls.length), 2);
-      await page.evaluate(() => { window.__adminInvitePendingCreate(); });
-      await page.waitForTimeout(50);
-      assert.equal(await page.evaluate(() => window.__adminInviteFunctionCalls.length), 2,
-        'Only the new session may issue onboarding and Smartsheet actions');
       assert.deepEqual(await page.evaluate(() => window.__adminInviteFunctionCalls.map(call => call.session)),
         ['synthetic-new', 'synthetic-new']);
       assert.equal(await page.getByText(/old-create@example.invalid/).count(), 0);
       assert.equal(await page.getByText(/new-create@example.invalid/).count(), 1);
-      assert.equal(await page.getByRole('button', { name: 'Send invitation' }).isEnabled(), true);
     });
 
   await check('Late old onboarding failure cannot change new invitation or call old Smartsheet', 375,
@@ -1904,15 +1907,23 @@ try {
         window.__adminSyntheticSessionToken = 'synthetic-new';
         window.dispatchEvent(new Event('admin-synthetic-session-change'));
       });
+      // Session switch closes the dialog outright; the rejected old onboarding
+      // continuation must not produce error text or any Smartsheet follow-up.
       await page.waitForFunction(() =>
-        document.querySelector('input[placeholder="colleague@company.com"]')?.value === '');
-      await email.fill('new-mail@example.invalid');
-      await page.getByRole('button', { name: 'Send invitation' }).click();
-      await page.getByText(/Invitation sent to new-mail@example.invalid/).waitFor();
+        !document.querySelector('input[placeholder="colleague@company.com"]'));
       await page.evaluate(() => { window.__adminInvitePendingFunction(); });
       await page.waitForTimeout(50);
       assert.equal(await page.getByText(/old-mail@example.invalid/).count(), 0);
       assert.equal(await page.getByText(/synthetic-private-old-invite-error/).count(), 0);
+      assert.deepEqual(await page.evaluate(() => (window.__adminInviteFunctionCalls || []).map(
+        call => [call.name, call.session])),
+        [['onboardingAccountActionV2', 'synthetic']],
+        'The revoked continuation stops before any Smartsheet follow-up');
+      // A fresh invite in the new session completes end to end.
+      await page.getByRole('button', { name: 'Invite user' }).click();
+      await email.fill('new-mail@example.invalid');
+      await page.getByRole('button', { name: 'Send invitation' }).click();
+      await page.getByText(/Invitation sent to new-mail@example.invalid/).waitFor();
       assert.deepEqual(await page.evaluate(() => window.__adminInviteFunctionCalls.map(
         call => [call.name, call.session])),
         [['onboardingAccountActionV2', 'synthetic'],
@@ -1921,7 +1932,7 @@ try {
       assert.equal(await page.getByText(/new-mail@example.invalid/).count(), 1);
     });
 
-  await check('Late old Smartsheet response cannot erase the current invitation form draft', 375,
+  await check('Late old Smartsheet response leaves no trace in a reopened invitation dialog', 375,
     '/?tab=users&real_users=1', async page => {
       await page.evaluate(() => {
         window.__adminInviteHoldStage = 'smartsheetSyncAction';
@@ -1936,14 +1947,19 @@ try {
         window.__adminSyntheticSessionToken = 'synthetic-new';
         window.dispatchEvent(new Event('admin-synthetic-session-change'));
       });
+      // Session switch closes the dialog; there is no surviving draft for the
+      // late response to corrupt, and the continuation is revoked before it
+      // can write any result text.
       await page.waitForFunction(() =>
-        document.querySelector('input[placeholder="colleague@company.com"]')?.value === '');
-      await email.fill('new-draft@example.invalid');
+        !document.querySelector('input[placeholder="colleague@company.com"]'));
       await page.evaluate(() => { window.__adminInvitePendingFunction(); });
       await page.waitForTimeout(50);
-      assert.equal(await email.inputValue(), 'new-draft@example.invalid');
       assert.equal(await page.getByText(/old-sync@example.invalid/).count(), 0);
       assert.equal(await page.getByText(/synthetic-private-old-invite-error/).count(), 0);
+      // A reopened dialog starts clean: empty form, enabled submit, and no
+      // further calls beyond the two already recorded for the abandoned invite.
+      await page.getByRole('button', { name: 'Invite user' }).click();
+      assert.equal(await email.inputValue(), '');
       assert.equal(await page.getByRole('button', { name: 'Send invitation' }).isEnabled(), true);
       assert.equal(await page.evaluate(() => window.__adminInviteFunctionCalls.length), 2);
     });
@@ -2181,7 +2197,7 @@ try {
       // The write was never dispatched and no uncertain fence was created;
       // the unlock gate returns with an actionable expired-session message.
       await page.getByText('Your Admin Settings authorization expired. Sign in again to continue.',{exact:true}).waitFor();
-      await page.getByRole('button',{name:'Unlock Admin Settings'}).waitFor();
+      await page.getByRole('button',{name:/^Unlock as /}).waitFor();
       assert.equal(await page.getByRole('alert',{name:'Automation operation requires review'}).count(),0);
       assert.equal(await page.evaluate(()=>(window.__adminAutomationWriteCalls||[]).length),0);
     });
@@ -2194,7 +2210,7 @@ try {
       await page.evaluate(()=>{window.__adminAutomationAllowSyntheticWrite=true;window.__adminCapabilityExpired=true;});
       await editor.getByRole('button',{name:'Update Automation'}).click();
       await page.getByText('Your Admin Settings authorization expired. Sign in again to continue.',{exact:true}).waitFor();
-      await page.getByRole('button',{name:'Unlock Admin Settings'}).waitFor();
+      await page.getByRole('button',{name:/^Unlock as /}).waitFor();
       assert.equal(await page.getByRole('alert',{name:'Automation save outcome requires review'}).count(),0);
       assert.equal(await page.evaluate(()=>(window.__adminAutomationWriteCalls||[]).length),0);
     });
@@ -2203,7 +2219,7 @@ try {
     '/?tab=automations&automation_rows=1&admin_cap_expire_ms=1500', async page => {
       // No interaction: the mounted expiry timer re-locks on its own.
       await page.getByText('Your Admin Settings authorization expired. Sign in again to continue.',{exact:true}).waitFor({timeout:15000});
-      await page.getByRole('button',{name:'Unlock Admin Settings'}).waitFor();
+      await page.getByRole('button',{name:/^Unlock as /}).waitFor();
       assert.equal(await page.evaluate(()=>(window.__adminAutomationWriteCalls||[]).length),0);
     });
 

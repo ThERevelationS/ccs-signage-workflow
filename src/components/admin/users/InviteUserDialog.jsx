@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { createAuthorizedUserAdmin } from "@/components/admin/authorizedUserAdminPersistence";
 import { CcsDateField } from "@/components/ui/ccs-date-field";
@@ -35,6 +35,16 @@ export default function InviteUserDialog({ open, onOpenChange, sessionToken, dis
   const [result, setResult] = useState("");
   const inFlight = useRef(false);
   const owner = useRef(null);
+
+  // The parent remounts this dialog on session change (key={sessionToken})
+  // and UserManagement revokes every other owner reference there. A pending
+  // invite continuation must lose its ownership the same way: without this,
+  // the old session's onboarding and Smartsheet follow-ups would still fire
+  // after the switch even though the dialog is gone.
+  useEffect(() => () => {
+    owner.current = null;
+    inFlight.current = false;
+  }, []);
 
   const set = (patch) => setForm((current) => ({ ...current, ...patch }));
 
