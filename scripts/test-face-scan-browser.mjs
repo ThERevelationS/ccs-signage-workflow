@@ -34,11 +34,30 @@ const result = () => {
   counter += 1;
   const descriptor = new Float32Array(128);
   descriptor[counter % 128] = 0.3; // rotating pose: 0.3 from enrolled zeros, ~0.42 apart
-  return { detection: { score: 0.92, box: { x: 120, y: 60, width: 160, height: 160 } }, descriptor };
+  const positions = [];
+  for (let i = 0; i < 68; i += 1) positions.push({ x: 120 + i, y: 60 + (i % 8) * 12 });
+  // nose drift alternates well past the 0.12 ratio gate so liveness proves on frame 2
+  positions[30] = { x: 200 + (counter % 2) * 25, y: 120 };
+  // eyes stay open: eye-aspect-ratio ~0.3 vertical/horizontal spread
+  for (const base of [36, 42]) {
+    positions[base] = { x: 130 + base, y: 80 };
+    positions[base + 1] = { x: 131 + base, y: 76 };
+    positions[base + 2] = { x: 132 + base, y: 76 };
+    positions[base + 3] = { x: 133 + base, y: 80 };
+    positions[base + 4] = { x: 132 + base, y: 84 };
+    positions[base + 5] = { x: 131 + base, y: 84 };
+  }
+  return { detection: { score: 0.92, box: { x: 120, y: 60, width: 160, height: 160 } }, landmarks: { positions }, descriptor };
 };
 export function detectSingleFace() {
+  // the landmark task is thenable (pre-liveness frames await it directly) and
+  // still chains to the descriptor task once liveness proves
+  const landmarkTask = {
+    withFaceDescriptor() { return Promise.resolve(result()); },
+    then(res, rej) { return Promise.resolve(result()).then(res, rej); },
+  };
   return {
-    withFaceLandmarks() { return this; },
+    withFaceLandmarks() { return landmarkTask; },
     withFaceDescriptor() { return Promise.resolve(result()); },
   };
 }
@@ -61,6 +80,11 @@ function App() {
   return (
     <div>
       <FaceRecognition allUsers={enrolled}
+        onVerify={async (descriptors) => {
+          // server-side matcher simulation: enrolled template is zeros, distance gate 0.6
+          const hit = (descriptors || []).find((d) => Math.hypot(...Array.from(d)) <= 0.6);
+          return { user: hit ? enrolled[0] : null, error: hit ? "" : "no-match" };
+        }}
         onRecognized={(user) => setRecognized(user.full_name)} />
       <FaceRecognition mode="enroll"
         onEnrollCapture={(d) => setEnrolledCount(d.length)} />
