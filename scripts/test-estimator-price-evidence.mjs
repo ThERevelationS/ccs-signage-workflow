@@ -17,6 +17,12 @@ assert.equal(match('<template>Aluminum bracket $1,234.56 per piece</template>'),
 assert.equal(match('<p>Aluminum bracket -$1,234.56 per piece</p>'), 'mismatch');
 assert.equal(match('<p>Aluminum bracket $12.00 each</p>', 'Aluminum bracket $12 each', 1200), 'verified');
 assert.equal(match('<p>Aluminum bracket $12.001 each</p>', 'Aluminum bracket $12 each', 1200), 'mismatch');
+// Punctuation dashes before a price must not poison extraction (X2-07 live
+// validation finding): typography like "bracket — $7.83" is commonplace on
+// vendor pages; only an attached sign marks a negative amount.
+assert.equal(match('<p>Mounting bracket, 4 inch — $7.83 each — in stock.</p>', 'Mounting bracket, 4 inch — $7.83 each — in stock.', 783), 'verified');
+assert.equal(match('<p>Mounting bracket - $7.83 each</p>', 'Mounting bracket - $7.83 each', 783), 'verified');
+assert.equal(match('<p>Aluminum bracket -$1,234.56 per piece</p>', 'Aluminum bracket -$1,234.56 per piece', 123456), 'mismatch');
 
 const schema = JSON.parse(readFileSync(new URL('../base44/entities/EstimatorPriceEvidence.jsonc', import.meta.url), 'utf8'));
 for (const key of ['evidence_id', 'module_key', 'source_type', 'unit_cost_cents', 'quoted_text', 'captured_at', 'verified_at']) {

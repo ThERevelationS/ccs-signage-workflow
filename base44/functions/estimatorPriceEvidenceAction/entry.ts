@@ -458,7 +458,7 @@ async function handleRetire(base44: any, body: any, user: any) {
 }
 
 // Deployed artifact revision — bump to force redeploys when shared modules change.
-const ARTIFACT_REVISION = "2026-12-21.vendor-origins-env.2";
+const ARTIFACT_REVISION = "2026-12-21.vendor-origins-env.3";
 void ARTIFACT_REVISION;
 
 Deno.serve(async (req: Request) => {

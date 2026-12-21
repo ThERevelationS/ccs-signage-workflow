@@ -14,7 +14,7 @@ export const SHORT_QUOTE_TOKEN_EXACT_COUNT = 5;
 // often dimensions, quantities, model numbers, or years. Bare decimals and
 // comma-grouped integers are extracted because those are the format variants
 // called out by the evidence contract.
-const PRICE_TOKEN_PATTERN = /(?<![\w.,])(?:[-+]\s*)?(?:(?:\busd\s*)?\$\s*|\busd\s+)(?:[-+]\s*)?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{1,2})?(?![\w,]|\.\d)|(?<![\w$.,+-])(?:[-+]\s*)?(?:\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?|\d+\.\d{1,2})(?![\w,]|\.\d)/gi;
+const PRICE_TOKEN_PATTERN = /(?<![\w.,])(?:[-+])?(?:(?:\busd\s*)?\$\s*|\busd\s+)(?:[-+])?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{1,2})?(?![\w,]|\.\d)|(?<![\w$.,+-])(?:[-+])?(?:\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?|\d+\.\d{1,2})(?![\w,]|\.\d)/gi;
 
 const NAMED_HTML_ENTITIES = Object.freeze({
   amp: '&',
