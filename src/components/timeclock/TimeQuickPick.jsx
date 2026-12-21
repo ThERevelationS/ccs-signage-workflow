@@ -2,12 +2,12 @@ import { useState } from "react";
 import { Input } from "@/components/ui/input";
 
 // Kiosk-friendly picker shared by every Time Clock date/time entry point.
-// Most claims are "yesterday at shift end" or "this morning at start" ??? day
+// Most claims are "yesterday at shift end" or "this morning at start" — day
 // chips + big time buttons cover that in two taps; the native input stays
 // behind a toggle for odd cases.
-//   mode="datetime"  day chips + time chips ??? "YYYY-MM-DDTHH:MM" (default)
-//   mode="date"      day chips only         ??? "YYYY-MM-DD"
-//   mode="time"      time chips only        ??? "HH:MM"
+//   mode="datetime"  day chips + time chips → "YYYY-MM-DDTHH:MM" (default)
+//   mode="date"      day chips only         → "YYYY-MM-DD"
+//   mode="time"      time chips only        → "HH:MM"
 // dayOffsets > 0 are days in the past; < 0 are days ahead (-1 = tomorrow).
 export const SHIFT_END_TIMES = ["15:30", "16:00", "16:30", "17:00", "17:30", "18:00"];
 export const SHIFT_START_TIMES = ["06:30", "07:00", "07:30", "08:00", "08:30", "09:00"];
@@ -94,7 +94,7 @@ export default function TimeQuickPick({
           })}
           <button type="button" disabled={disabled} onClick={() => setShowCustom(true)}
             className="rounded-lg border border-dashed border-slate-300 py-2 text-xs font-medium text-slate-500 hover:border-amber-400">
-            Other time???
+            Other time…
           </button>
         </div>
       )}
@@ -103,7 +103,7 @@ export default function TimeQuickPick({
           {isDate && (
             <button type="button" disabled={disabled} onClick={() => setShowCustom((v) => !v)}
               className={`mb-2 rounded-lg border border-dashed px-3 py-1.5 text-xs font-medium hover:border-amber-400 ${showCustom ? "border-amber-400 text-amber-700" : "border-slate-300 text-slate-500"}`}>
-              {showCustom ? "Back to quick picks" : "Other date???"}
+              {showCustom ? "Back to quick picks" : "Other date…"}
             </button>
           )}
           {showCustom && (

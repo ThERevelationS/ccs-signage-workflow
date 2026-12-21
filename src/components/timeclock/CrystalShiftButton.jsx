@@ -2,7 +2,7 @@ import { useCallback, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Loader2, LogIn, LogOut } from "lucide-react";
 
-// Crystal Shift ??? the premium dual-action punch control.
+// Crystal Shift — the premium dual-action punch control.
 // Two real 50/50 hit targets sit over a single diagonal glass surface: the
 // emerald In field and the coral Out field keep the prismatic split look, but
 // each half is an equally-tappable button with its own spring press, hover
@@ -48,7 +48,7 @@ function Half({ side, onSpark, onAct, disabled, children, tint, edge }) {
       whileHover={disabled ? undefined : { y: -2 }}
       transition={SPRING}
       className={`group absolute inset-y-0 ${side === "in" ? "left-0" : "right-0"} w-1/2 outline-none focus-visible:z-20 touch-manipulation`}
-      aria-label={side === "in" ? "Clock In ??? identify yourself" : "Clock Out ??? identify yourself"}
+      aria-label={side === "in" ? "Clock In — identify yourself" : "Clock Out — identify yourself"}
     >
       {/* per-half hover + focus edge glow, clipped to the surface */}
       <span
@@ -78,7 +78,7 @@ export default function CrystalShiftButton({ onClockIn, onClockOut, disabled = f
   }, [disabled, reduceMotion]);
 
   // The action lives on click (not pointerdown) so keyboard Enter/Space and
-  // assistive-tech activation work ??? pointerdown only seeds the spark coords.
+  // assistive-tech activation work — pointerdown only seeds the spark coords.
   const act = useCallback((side) => {
     if (disabled) return;
     (side === "in" ? onClockIn : onClockOut)?.();
@@ -97,7 +97,7 @@ export default function CrystalShiftButton({ onClockIn, onClockOut, disabled = f
         animate={success ? { scale: [1, 1.04, 1] } : {}}
         transition={{ duration: 0.5 }}
       >
-        {/* gradient fields ??? diagonal split for dual mode, full coral for single-Out */}
+        {/* gradient fields — diagonal split for dual mode, full coral for single-Out */}
         {soloOut ? (
           <div className="absolute inset-0" style={{
             background: "linear-gradient(150deg, #fda4af 0%, #fb7185 28%, #f43f5e 60%, #be123c 100%)" }} />
@@ -139,7 +139,7 @@ export default function CrystalShiftButton({ onClockIn, onClockOut, disabled = f
           </>
         )}
 
-        {/* verifying shimmer ??? while identity resolves */}
+        {/* verifying shimmer — while identity resolves */}
         <AnimatePresence>
           {verifying && (
             <motion.div
@@ -147,7 +147,7 @@ export default function CrystalShiftButton({ onClockIn, onClockOut, disabled = f
               initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
             >
               <span className="flex items-center gap-2.5 rounded-full bg-white/15 px-4 py-2 text-sm font-semibold text-white ring-1 ring-white/30">
-                <Loader2 className="h-4 w-4 animate-spin" /> Verifying???
+                <Loader2 className="h-4 w-4 animate-spin" /> Verifying…
               </span>
             </motion.div>
           )}
@@ -157,13 +157,13 @@ export default function CrystalShiftButton({ onClockIn, onClockOut, disabled = f
               initial={{ opacity: 0 }} animate={{ opacity: [0, 0.9, 0.35] }} transition={{ duration: 0.7 }}
             >
               <span className="rounded-full bg-white/90 px-4 py-1.5 text-sm font-bold text-slate-800 shadow-lg">
-                {success === "in" ? "Clocked In ???" : "Clocked Out ???"}
+                {success === "in" ? "Clocked In ✓" : "Clocked Out ✓"}
               </span>
             </motion.div>
           )}
         </AnimatePresence>
 
-        {/* labels ??? corner-anchored on the dual surface, centered on solo */}
+        {/* labels — corner-anchored on the dual surface, centered on solo */}
         {soloOut ? (
           <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center gap-3 text-white drop-shadow-md">
             <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-white/25 ring-1 ring-white/60 backdrop-blur-sm">
@@ -204,7 +204,7 @@ export default function CrystalShiftButton({ onClockIn, onClockOut, disabled = f
           ))}
         </AnimatePresence>
 
-        {/* hit targets ??? equal halves in dual mode, full surface in solo */}
+        {/* hit targets — equal halves in dual mode, full surface in solo */}
         {soloOut ? (
           <motion.button
             type="button"
