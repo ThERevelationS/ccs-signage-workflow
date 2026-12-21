@@ -4,17 +4,17 @@
     {
       "width": 320,
       "passed": true,
-      "checks": "library filters, saved snapshot/notes, no job action, load failure/retry, empty states; 205 drafts across 3 cursor pages, older failure preserves rows, retry uses same cursor, loading state, filter/search older records, reopen oldest snapshot, no duplicate cards, end of browse, no overflow"
+      "checks": "library filters, saved snapshot/notes, no job action, load failure/retry, empty states; 205 plans across 3 skip-window pages, older failure preserves rows, retry uses same cursor, loading state, filter/search older records, reopen oldest snapshot, no duplicate cards, end of browse, no overflow"
     },
     {
       "width": 390,
       "passed": true,
-      "checks": "library filters, saved snapshot/notes, no job action, load failure/retry, empty states; 205 drafts across 3 cursor pages, older failure preserves rows, retry uses same cursor, loading state, filter/search older records, reopen oldest snapshot, no duplicate cards, end of browse, no overflow"
+      "checks": "library filters, saved snapshot/notes, no job action, load failure/retry, empty states; 205 plans across 3 skip-window pages, older failure preserves rows, retry uses same cursor, loading state, filter/search older records, reopen oldest snapshot, no duplicate cards, end of browse, no overflow"
     },
     {
       "width": 1280,
       "passed": true,
-      "checks": "library filters, saved snapshot/notes, no job action, load failure/retry, empty states; 205 drafts across 3 cursor pages, older failure preserves rows, retry uses same cursor, loading state, filter/search older records, reopen oldest snapshot, no duplicate cards, end of browse, no overflow"
+      "checks": "library filters, saved snapshot/notes, no job action, load failure/retry, empty states; 205 plans across 3 skip-window pages, older failure preserves rows, retry uses same cursor, loading state, filter/search older records, reopen oldest snapshot, no duplicate cards, end of browse, no overflow"
     }
   ]
 }
