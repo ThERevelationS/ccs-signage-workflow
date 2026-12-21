@@ -84,9 +84,15 @@ async function check(name, width, urlSuffix, fn, { allowSyntheticPanelError = fa
     await fn(page);
     // Chromium can report intentionally thrown render errors even after React
     // catches them in the panel boundary. Never allow unexpected exceptions.
-    const unexpectedErrors = allowSyntheticPanelError
+    // The unlock screen's camera/badge sign-in deliberately lazy-loads
+    // face-api model weights from the jsdelivr CDN; the requests are aborted
+    // by the route guard either way, so they are expected whenever a check
+    // re-locks Admin Settings, and only those exact URLs are excused.
+    const expectedExternal = error =>
+      error.startsWith('External request: https://cdn.jsdelivr.net/npm/@vladmandic/face-api@');
+    const unexpectedErrors = (allowSyntheticPanelError
       ? errors.filter(error => !error.startsWith('Browser: synthetic-private-panel-error'))
-      : errors;
+      : errors).filter(error => !expectedExternal(error));
     assert.deepEqual(unexpectedErrors, [], 'No unexpected browser errors or external requests');
     if (allowSyntheticPanelError) {
       assert.ok(errors.some(error => error.startsWith('Browser: synthetic-private-panel-error')),
@@ -95,7 +101,7 @@ async function check(name, width, urlSuffix, fn, { allowSyntheticPanelError = fa
     console.log('PASS ' + name);
     passed += 1;
   } catch (error) {
-    failures.push(name + ' :: ' + String((error && error.message) || error).split('\n')[0].slice(0, 160));
+    failures.push(name + ' :: ' + String((error && error.message) || error).replace(/\s*\n\s*/g, ' | ').slice(0, 600));
     console.log('FAIL ' + name);
   } finally {
     await context.close();
@@ -137,13 +143,13 @@ try {
     'const [token,setToken]=React.useState(window.__adminSyntheticSessionToken||"synthetic");',
     'React.useEffect(()=>{const refresh=()=>setToken(window.__adminSyntheticSessionToken||"synthetic");',
     'window.addEventListener("admin-synthetic-session-change",refresh);return ()=>window.removeEventListener("admin-synthetic-session-change",refresh);},[]);',
-    'return {currentUser:{id:params.get("user")||"synthetic-admin-user",role:params.get("role")==="basic"?"user":"admin"},sessionToken:token};}',
+    'return {currentUser:{id:params.get("user")||"synthetic-admin-user",email:"synthetic-admin@example.invalid",full_name:"Synthetic Admin",role:params.get("role")==="basic"?"user":"admin"},sessionToken:token};}',
     'export function getStoredAdminSettingsCapability(){return window.__adminCapabilityExpired?"":"synthetic";}',
     'export function getStoredAdminSettingsCapabilityExpiry(){',
     'const m=window.location.search.match(/admin_cap_expire_ms=(\\d+)/);return m?Date.now()+Number(m[1]):null;}',
     'export function hasStoredAdminSettingsAuthorization(){return true;}',
     'export function getSessionToken(){return window.__adminSyntheticSessionToken||"synthetic";}',
-    'export function getSessionUser(){const params=new URLSearchParams(window.location.search);return {id:params.get("user")||"synthetic-admin-user",role:params.get("role")==="basic"?"user":"admin"};}',
+    'export function getSessionUser(){const params=new URLSearchParams(window.location.search);return {id:params.get("user")||"synthetic-admin-user",email:"synthetic-admin@example.invalid",full_name:"Synthetic Admin",role:params.get("role")==="basic"?"user":"admin"};}',
     'export function storeAdminSettingsAuthorization(){throw Error("Unexpected write to synthetic auth");}',
   ].join('\n'));
   await writeFile(path.join(scratch, 'mockPersistence.js'), [

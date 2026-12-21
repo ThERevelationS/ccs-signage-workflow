@@ -1003,11 +1003,27 @@ export default function AdminSettings() {
   };
   const discardAutomationDraft = () => {
     if (automationSaveInFlight.current || automationUncertainRef.current) return;
+    // Discard means the draft is gone: clear the persisted copy as well as
+    // the live editor state, or the next New Automation silently resurrects it.
+    try { localStorage.removeItem(AUTOMATION_DRAFT_KEY); } catch {}
     automationEditorBaseline.current = null;
     setAutomationDraftParked(false);
     setIsDialogOpen(false);
+    setFormData({ name: "", enabled: true, priority: 0, group: "" });
+    setTriggers([{ trigger_type: "", trigger_condition: {}, logic: "or" }]);
+    setActions([{ action_type: "", action_config: {} }]);
+    setDraftRestored(false);
     setAutomationSaveError("");
   };
+  const automationDraftSessionRef = useRef(sessionToken);
+  useEffect(() => {
+    if (automationDraftSessionRef.current === sessionToken) return;
+    automationDraftSessionRef.current = sessionToken;
+    // An Admin session change may not retain draft authority — the session
+    // reset below wipes the in-memory editor for the same reason, so the
+    // persisted copy must not resurrect inside the replacement session.
+    try { localStorage.removeItem(AUTOMATION_DRAFT_KEY); } catch {}
+  }, [sessionToken]);
   useEffect(() => {
     // An Admin session/identity change may not retain draft authority.
     automationSessionEpoch.current += 1;
@@ -1389,6 +1405,10 @@ export default function AdminSettings() {
         }
       }
       automationEditorBaseline.current = null;
+      // The draft is consumed by the save: dropping the persisted copy here
+      // keeps the next New Automation from resurrecting an already-saved rule.
+      try { localStorage.removeItem(AUTOMATION_DRAFT_KEY); } catch {}
+      setDraftRestored(false);
       setAutomationDraftParked(false);
       setIsDialogOpen(false);
       await loadAutomations();
@@ -1525,6 +1545,10 @@ export default function AdminSettings() {
       setAutomationUncertain(null);
       setAutomationReviewStatus(null);
       automationEditorBaseline.current = null;
+      // Acknowledging and discarding the fenced draft discards its persisted
+      // copy as well, or the next New Automation resurrects it.
+      try { localStorage.removeItem(AUTOMATION_DRAFT_KEY); } catch {}
+      setDraftRestored(false);
       setAutomationDraftParked(false);
       setIsDialogOpen(false);
       setEditingRule(null);
