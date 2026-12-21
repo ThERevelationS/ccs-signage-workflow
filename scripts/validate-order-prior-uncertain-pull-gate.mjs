@@ -69,8 +69,11 @@ assert.match(claim, /readOrderPullEvidenceStore\(base44\.asServiceRole\.entities
   'A blocked prior must consult independent verified evidence before refusing');
 assert.match(claim, /verifiedEvidence: evidenceRecord\?\.setting_value/);
 assert.match(claim, /throw Object\.assign\(new Error\(priorOrderPull\.reason\), \{ status: 409 \}\)/);
-const main = backend.slice(backend.indexOf("if (action === 'run_sync' || action === 'push_dataset' || action === 'pull_dataset')"));
-assert.match(main, /order_pull_requested: steps\.some\(step => step\.dataset === 'orders' && step\.direction === 'pull'\)/);
+// Dispatch refactored to per-dataset run actions inside a shared array test.
+const main = backend.slice(backend.indexOf("if (['run_sync', 'run_sales_sync', 'run_order_sync', 'push_dataset', 'pull_dataset'].includes(action))"));
+// The run loop now writes status per-dataset; the flag must still truthfully
+// mark exactly the runs where an Order pull participates.
+assert.match(main, /order_pull_requested: dataset === 'orders' && wantPull/);
 assert.match(backend, /action === 'pull_dataset' && body\?\.dataset === 'orders'/);
 assert.match(claim, /if \(currentIsOrderRun\)/);
 console.log('PASS Order pull and combined Order-containing runs are preflight-guarded before CAS claim; Sales-only flows preserved');

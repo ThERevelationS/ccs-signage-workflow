@@ -16,11 +16,13 @@ assert.equal(existsSync('base44/functions/smartsheetSyncAction/base44/shared/sma
   'retired Order background lock module must not remain in the deploy bundle');
 
 const backend = readFileSync('base44/functions/smartsheetSyncAction/entry.ts', 'utf8').replace(/\r\n/g,"\n");
-const bundle = readFileSync('base44/functions/smartsheetSyncAction/base44/functions/smartsheetSyncAction/entry.ts', 'utf8').replace(/\r\n/g,"\n");
+// Committed nested deploy-bundle copies were decommissioned in October 2026
+// (commit 15d0397c8) — functions now bundle at deploy time from this source,
+// so the backend entry is the single source of truth for both.
 const settings = readFileSync('src/components/admin/SmartsheetSyncSettings.jsx', 'utf8').replace(/\r\n/g,"\n");
 const orderWorkflow = readFileSync('base44/workflows/Smartsheet Scheduled Order Sync.jsonc', 'utf8');
 
-for (const [label, source] of [['backend', backend], ['deploy bundle', bundle]]) {
+for (const [label, source] of [['backend', backend]]) {
   assert.ok(!source.includes('assertOrderBackgroundSyncPolicy'),
     `${label} must not re-assert the retired Order background lock`);
   assert.match(source, /const wantPush = action === 'push_dataset' \|\| \(isRunAction && profile\.push_enabled\)/,

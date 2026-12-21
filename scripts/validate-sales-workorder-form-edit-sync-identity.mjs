@@ -16,6 +16,9 @@ const persistence = readFileSync("src/components/workflow/workOrderPersistence.j
 const form = readFileSync("src/components/workflow/WorkOrderForm.jsx", "utf8").replace(/\r\n/g,"\n");
 const ctx = {
   base44: {entities: {WorkOrder: {}}},
+  // Persistence moved onto the staff-gateway entity surface; tests here pass
+  // their own entity fakes, so the default channels are inert stand-ins.
+  staffEntities: { WorkOrder: {}, PermitLineItem: { filter: async () => [] } },
   saveTrackedFields(){throw Error("Unrelated tracked-field save");},
   stripInheritedWorkOrderSyncIdentity,
 };
@@ -81,7 +84,8 @@ const entity = {
   },
   async get(id) {return stored.id === id ? structuredClone(stored) : null;},
 };
-ctx.base44.entities.WorkOrder = entity;
+// Production reads staffEntities.WorkOrder (staff-gateway surface), not base44.entities.
+ctx.staffEntities.WorkOrder = entity;
 const saved = await updateWorkOrderFromLoadedSnapshot({
   workOrder:baseLine,formData:formDraft,label:"Synthetic edit",
 });

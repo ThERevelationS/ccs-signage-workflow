@@ -39,7 +39,7 @@ assert.ok(budgetAt < firstCreate && budgetAt < firstBusinessWrite && budgetAt < 
 assert.match(pull, /if \(dataset === 'sales' && allRows\.length > massLimit\)/);
 assert.match(pull, /const changeLimit = orderPullChangeLimit\(\{ proposedUpdates: toUpdate\.length/);
 assert.match(pull, /unlinked_smartsheet_rows_flagged_for_review: orderUnlinkedRowCount/);
-assert.match(backend, /orderRunRequiresReview\(results\)/);
+assert.match(backend, /orderRunRequiresReview\(\[result\]\)/);
 console.log('PASS Order-only time guard is after full matching and before every write; skipped run requires review');
 
 assert.equal(ORDER_PULL_POSTWRITE_BUDGET_MS, 240000);
@@ -86,5 +86,7 @@ assert.match(pull, /if \(dataset === 'orders'\) assertOrderPullContinuationBudge
 assert.match(pull, /if \(dataset === 'orders'\) assertOrderPullContinuationBudget\(\{[\s\S]*?stage: 'the final Order sync metadata read-back'/);
 assert.ok(pull.indexOf("stage: 'the Order business-field read-back'") < pull.indexOf('const actualRows = await loadOrderPullReadbackRows('));
 assert.ok(pull.indexOf("stage: 'the final Order sync metadata read-back'") < pull.indexOf('const readCompleteMetadata = () => loadAllEntityRows('));
-assert.match(backend, /results.push\(\{ dataset, \.\.\.\(activeDirection \? \{ direction: activeDirection \} : \{\}\), skipped: true, reason:/);
+// Skipped pulls now return their evidence row from the pull helper itself
+// rather than the coordinator pushing a conditional-direction record.
+assert.match(backend, /return \{ dataset, direction: 'pull', skipped: true, reason:/);
 console.log('PASS Order-only continuation gates precede large reads and writes; coordinator catches aborted partial pulls');

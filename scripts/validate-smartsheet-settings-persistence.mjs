@@ -21,8 +21,13 @@ same(
   "Stable config serialization must recursively normalize key order",
 );
 
-check(globalSettingsSchema.includes('"update"') && globalSettingsSchema.includes('"role": "admin"'),
-  "GlobalSettings native update RLS must remain admin-only");
+// The native update rule hardened past admin-only: the __globalsettings_backend_only__
+// sentinel means NO native client update succeeds at all — every write goes through
+// the authenticated backend endpoints the next pins assert. Either posture satisfies
+// the invariant; anything looser (missing rule, broad user access) does not.
+check(globalSettingsSchema.includes('"update"') &&
+      (globalSettingsSchema.includes('"role": "admin"') || globalSettingsSchema.includes('__globalsettings_backend_only__')),
+  "GlobalSettings native update RLS must remain admin-only or stricter");
 check(!ui.includes("base44.entities.GlobalSettings") &&
       !ui.includes("saveGlobalSettingValueIfUnchanged") &&
       !ui.includes("loadSingleGlobalSetting"),

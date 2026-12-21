@@ -1,7 +1,21 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { salesOpportunityDisplayName } from "../src/components/sales/salesOpportunityIdentity.mjs";
-import { isCurrentPipelineOpportunity } from "../src/components/sales/salesRecordScopes.js";
+import { readFileSync, writeFileSync } from "node:fs";
+import { buildSync } from "esbuild";
+import { pathToFileURL } from "node:url";
+
+// The identity modules import through the vite `@/` alias, which raw Node
+// cannot resolve — bundle them with esbuild aliasing `@` to src (the same
+// resolution vite uses) and import the bundle.
+writeFileSync(".audit-work/.shell-display-entry.mjs",
+  'export { salesOpportunityDisplayName } from "../src/components/sales/salesOpportunityIdentity.mjs";\n' +
+  'export { isCurrentPipelineOpportunity } from "../src/components/sales/salesRecordScopes.js";\n');
+buildSync({
+  entryPoints: [".audit-work/.shell-display-entry.mjs"],
+  bundle: true, format: "esm", platform: "node",
+  outfile: ".audit-work/.shell-display-bundle.mjs", logLevel: "silent",
+  alias: { "@": "./src" },
+});
+const { salesOpportunityDisplayName, isCurrentPipelineOpportunity } = await import(pathToFileURL(".audit-work/.shell-display-bundle.mjs").href);
 
 let checks = 0;
 const check = (value, message) => { assert.ok(value, message); checks += 1; };

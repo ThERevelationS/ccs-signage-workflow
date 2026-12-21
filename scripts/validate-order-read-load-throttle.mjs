@@ -26,8 +26,11 @@ assert.match(sheet, /Date\.now\(\) - lastLoadStartedAtRef\.current < ORDER_FOCUS
 // 5-minute staleness window; Orders still reload every time.
 assert.match(sheet, /const reloadAux = explicitLoad \|\|\s*!lastAuxLoadAtRef\.current \|\| Date\.now\(\) - lastAuxLoadAtRef\.current > ORDER_AUX_RELOAD_MS;/,
   'WorkOrder/user reloads must be gated on explicit loads or staleness');
-assert.match(sheet, /reloadAux\s*\?\s*loadAllEntityRows\(\{[\s\S]*?entity: WorkOrder/,
-  'WorkOrder paging must be skipped for cached background reloads');
+// WorkOrder reads moved to the shared board-feed snapshot (fetchAllWorkOrders),
+// which dedupes/caches across all consumers — the reloadAux gate still skips
+// even that cheap snapshot read on cached background reloads.
+assert.match(sheet, /reloadAux\s*\?\s*fetchAllWorkOrders\(/,
+  'WorkOrder reads must be skipped for cached background reloads');
 
 // Backend: the push pre-fetch loop must use the shared page guard driven by
 // totalRowCount, not the body's (absent) totalPages field.

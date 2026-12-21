@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import XLSX from "xlsx";
+// The xlsx package moved to the scoped @e965/xlsx fork.
+import XLSX from "@e965/xlsx";
 import { compareHistoricalWorkOrderIds } from "../base44/shared/compareHistoricalWorkOrders.mjs";
 
 const sheet = [

@@ -51,7 +51,14 @@ const failure = load.indexOf('setReadError(error?.message');
 assert.ok(loadStart >= 0 && verify > loadStart && queue > verify && clear > queue && failure > clear,
   'Read-error latch may clear only after a current complete Order snapshot rebuilt the pending queue');
 assert.equal(load.slice(0, verify).includes('setReadError("")'), false);
-assert.match(load, /query: workOrderFilter\s*\? \{ work_order_id: workOrderFilter, deleted: \{ \$ne: true \} \}\s*: \{ deleted: \{ \$ne: true \} \}/);
+// Order reads moved onto the shared board-feed snapshot (fetchAllOrders /
+// fetchFeedRows): one deduped pull serves every consumer, so the deep-linked
+// single-work-order view filters the snapshot client-side at zero extra read
+// cost — stronger than the old per-view scoped query, which bypassed sharing.
+assert.match(load, /fetchAllOrders\(\)/,
+  'Order rows must load through the shared board-feed snapshot');
+assert.match(load, /!workOrderFilter \|\| String\(o\.work_order_id\) === String\(workOrderFilter\)/,
+  'The work-order deep-link scoping must still apply to the snapshot rows');
 assert.doesNotMatch(load, /query: \{[^\n]*(?:filterStatus|searchTerm)/);
 assert.match(ui, /const durablePendingIds = new Set\(durablePendingOrderIds\(ordersData\)\)/);
 const filter = ui.slice(ui.indexOf('const filteredOrders = useMemo'), ui.indexOf('// Virtual scrolling setup'));

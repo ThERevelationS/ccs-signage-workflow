@@ -45,7 +45,9 @@ assert.deepEqual(readSharedOrderRequestor({ value: 'hardware@example.com', displ
 console.log('PASS Order contact options add once by email; preserve historical labels and original cell translation');
 
 const backend = readFileSync('base44/functions/smartsheetSyncAction/entry.ts', 'utf8').replace(/\r\n/g,"\n");
-const admin = readFileSync('src/components/admin/UserManagement.jsx', 'utf8').replace(/\r\n/g,"\n");
+// User creation decomposed out of UserManagement.jsx — the invite flow with
+// its Smartsheet requestor chaining now lives in the dedicated dialog.
+const admin = readFileSync('src/components/admin/users/InviteUserDialog.jsx', 'utf8').replace(/\r\n/g,"\n");
 assert.match(backend, /if \(action === 'order_requestor_contact_sync'\)/);
 assert.match(backend, /adminActor\?\.role !== 'admin'/);
 assert.match(backend, /AuthorizedEmail\.filter\(\{ email: requestedEmail \}\)/);
@@ -55,5 +57,5 @@ assert.match(backend, /orderRequestorOptionsPreserved\(plan\.options, verifiedOp
 assert.match(backend, /smartsheetWriteNoTimeoutRetry\('PUT', columnPath, token/);
 assert.match(admin, /const inviteResult = await createAuthorizedUserAdmin/);
 assert.ok(admin.indexOf('action: "order_requestor_contact_sync"') > admin.indexOf('const inviteResult = await createAuthorizedUserAdmin'));
-assert.match(admin, /Order Requestor Smartsheet sync needs attention/);
+assert.match(admin, /Order requestor sync needs attention/);
 console.log('PASS admin user creation appends only Order Requestor contact with verified permanent-column write');
