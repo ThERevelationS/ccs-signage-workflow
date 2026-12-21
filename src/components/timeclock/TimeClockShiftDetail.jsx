@@ -19,7 +19,8 @@ import {
   Wrench,
 } from "lucide-react";
 import { format } from "date-fns";
-import { staffEntities } from "@/components/staff/staffEntities";
+import { staffEntities } from "@/components/staff/staffEntities";
+import { ListSkeleton } from "@/components/ui/list-skeleton";
 
 const TimeClockBreak = staffEntities.TimeClockBreak;
 const TimeClockWorkPause = staffEntities.TimeClockWorkPause;
@@ -191,7 +192,7 @@ export default function TimeClockShiftDetail({ entry, open, onOpenChange }) {
         )}
 
         {loading ? (
-          <div className="py-12 flex items-center justify-center text-gray-500"><Loader2 className="w-5 h-5 animate-spin mr-2" />Loading authoritative shift history…</div>
+          <div className="py-6"><ListSkeleton rows={4} /></div>
         ) : (
           <div className="space-y-5">
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3">

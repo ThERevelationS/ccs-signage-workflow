@@ -2,7 +2,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/components/auth/EmailGate";
 import SavedViews from "@/components/workflow/SavedViews";
-import { ExportChangeOrdersButton } from "@/components/importer/ImportExportButtons";
+import { ExportChangeOrdersButton } from "@/components/importer/ImportExportButtons";
+import { ListSkeleton } from "@/components/ui/list-skeleton";
+import { TableSkeleton } from "@/components/ui/table-skeleton";
 import {
   CheckCircle2,
   ChevronRight,
@@ -228,7 +230,7 @@ function ChangeOrderDetail({ sessionToken, changeOrderId, onClose, onChanged }) 
     <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-950/50 p-4" onClick={onClose}>
       <div className="my-8 w-full max-w-2xl rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl dark:border-slate-700 dark:bg-slate-900" onClick={(e) => e.stopPropagation()}>
         {loading && !detail ? (
-          <div className="flex items-center justify-center py-16 text-slate-500"><Loader2 className="mr-2 h-5 w-5 animate-spin" />Loading…</div>
+          <ListSkeleton rows={3} />
         ) : !co ? (
           <div className="py-8 text-center text-sm text-red-600">{error || "Change order not found."}</div>
         ) : (
@@ -461,7 +463,7 @@ export default function ChangeOrders() {
 
       <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900">
         {loading && changeOrders.length === 0 ? (
-          <div className="flex items-center justify-center py-16 text-slate-500"><Loader2 className="mr-2 h-5 w-5 animate-spin" />Loading change orders…</div>
+          <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900"><TableSkeleton columns={6} /></div>
         ) : changeOrders.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-16 text-slate-500">
             <FileText className="mb-2 h-8 w-8 text-slate-300 dark:text-slate-600" />

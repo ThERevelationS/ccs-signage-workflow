@@ -54,8 +54,8 @@ for (const replacement of [
 ]) assert.equal(orderIndependentPullEvidenceModel([{ ...record, setting_value: replacement }]).kind, 'invalid');
 console.log('PASS independent evidence maps permanent ID pairs, hides verified records, and fails closed on missing/duplicate/malformed reads');
 
-const page = readFileSync('src/pages/OrderForm.jsx', 'utf8');
-const component = readFileSync('src/components/orders/OrderIndependentPullEvidence.jsx', 'utf8');
+const page = readFileSync('src/pages/OrderForm.jsx', 'utf8').replace(/\r\n/g,"\n");
+const component = readFileSync('src/components/orders/OrderIndependentPullEvidence.jsx', 'utf8').replace(/\r\n/g,"\n");
 assert.match(page, /<OrderIndependentPullEvidence currentUser=\{currentUser\} sessionToken=\{sessionToken\} \/>/);
 assert.ok(page.indexOf('<OrderIndependentPullEvidence') < page.indexOf('<OrderSpreadsheet'));
 assert.match(component, /const isAdmin = currentUser\?\.role === 'admin'/);
@@ -73,6 +73,6 @@ assert.doesNotMatch(component, /\.create\(|\.update\(|\.delete\(/);
 assert.match(component, /action: 'review_unresolved_order_pull_row'/);
 assert.match(component, /data\.read_only !== true \|\| data\.writes_attempted !== false/);
 assert.match(component, /Comparison does not clear the review lock or retry any write/);
-const widget = readFileSync('src/components/admin/SmartsheetSyncWidget.jsx', 'utf8');
+const widget = readFileSync('src/components/admin/SmartsheetSyncWidget.jsx', 'utf8').replace(/\r\n/g,"\n");
 assert.match(widget, /orderFormSyncStatusRelevant\(status\)/);
 console.log('PASS only Order Form admins read and display the independent evidence; read-only mobile panel survives Sales coordinator changes without touching shared widgets');

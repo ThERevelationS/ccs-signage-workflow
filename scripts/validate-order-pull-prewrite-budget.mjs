@@ -21,7 +21,7 @@ for (const item of [
 ]) assert.equal(orderPullPrewriteBudget(item).allowed, false);
 console.log('PASS elapsed-time boundary fails closed before writes, including invalid timing');
 
-const backend = readFileSync('base44/functions/smartsheetSyncAction/entry.ts', 'utf8');
+const backend = readFileSync('base44/functions/smartsheetSyncAction/entry.ts', 'utf8').replace(/\r\n/g,"\n");
 const pullStart = backend.indexOf('async function pullDataset(');
 const pushStart = backend.indexOf('async function pushDataset(');
 assert.ok(pullStart >= 0 && pushStart > pullStart);

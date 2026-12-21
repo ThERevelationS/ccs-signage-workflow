@@ -10,6 +10,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { AlertTriangle, CalendarRange, CheckCircle2, ChevronDown, ChevronRight, ClipboardList, Download, FileLock2, History, Loader2, LockKeyhole, RotateCcw, ShieldCheck, ShieldX } from "lucide-react";
 import { loadAllEntityRows } from "@/lib/loadAllEntityRows";
 import { staffEntities } from "@/components/staff/staffEntities";
+import { ListSkeleton } from "@/components/ui/list-skeleton";
 
 const TimeClockPayPeriod = staffEntities.TimeClockPayPeriod;
 const COMPANY_TIME_ZONE = "America/New_York";
@@ -531,7 +532,7 @@ export default function PayPeriodManager({
         <DialogContent className="clay-card border-none max-w-2xl">
           <DialogHeader><DialogTitle>Verified Payroll History</DialogTitle><DialogDescription className="sr-only">Browse previously finalized pay-period records.</DialogDescription></DialogHeader>
           {historyLoading ? (
-            <div className="py-10 flex items-center justify-center gap-2 text-sm text-gray-600"><Loader2 className="w-5 h-5 animate-spin" />Verifying payroll snapshot chain…</div>
+            <div className="py-4"><ListSkeleton rows={3} /></div>
           ) : historyResult?.verified ? (
             <div className="space-y-3">
               <div className="flex flex-wrap items-start justify-between gap-2 rounded-lg border border-green-200 bg-green-50 p-3 text-sm text-green-800">

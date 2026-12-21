@@ -16,7 +16,8 @@ import {
 } from "lucide-react";
 import { format, parseISO } from "date-fns";
 import { loadAllEntityRows } from "@/lib/loadAllEntityRows";
-import { staffEntities } from "@/components/staff/staffEntities";
+import { staffEntities } from "@/components/staff/staffEntities";
+import { Skeleton } from "@/components/ui/skeleton";
 
 const UserPTOBalance = staffEntities.UserPTOBalance;
 const PTOPolicy = base44.entities.PTOPolicy;
@@ -103,7 +104,7 @@ export default function PTOBalanceView({ currentUser }) {
   if (isLoading) {
     return (
       <div className="clay-card p-6 text-center">
-        <Loader2 className="w-6 h-6 animate-spin mx-auto text-gray-400" />
+        <div className="space-y-2 text-left"><Skeleton className="h-9 w-24" /><Skeleton className="h-4 w-full" /><Skeleton className="h-4 w-3/4" /></div>
       </div>
     );
   }

@@ -132,6 +132,13 @@ export default function EmployeeTodayCard({
   const activeShiftAgeMs = activeClockIn ? now.getTime() - activeClockIn.getTime() : 0;
   const activeShiftOver24h = activeShiftAgeMs >= 24 * 60 * 60 * 1000;
   const hasProblem = multipleActiveEntries || activeShiftOver24h || pendingCorrections.length > 0 || pendingShiftReviewCount > 0 || Boolean(statusError);
+  // Live status glow: problems demand attention (danger), paused/break states
+  // are transitional (warning), an actively worked shift glows success.
+  const cardGlow = hasProblem ? "glow-danger"
+    : statusData?.work_pause_status === "paused" ? "glow-warning"
+    : statusData?.break_status === "on_break" ? "glow-warning"
+    : statusData?.status === "clocked_in" ? "glow-success"
+    : "";
 
   let statusLabel = "Clocked Out";
   let statusClass = "bg-gray-100 text-gray-700 border-gray-200";
@@ -172,7 +179,7 @@ export default function EmployeeTodayCard({
   if (!user?.email || !sessionToken) return null;
 
   return (
-    <div className="clay-card p-4 mb-6">
+    <div className={`clay-card glow-card p-4 mb-6 ${cardGlow}`}>
       <div className="flex flex-wrap items-start justify-between gap-3 mb-4">
         <div>
           <div className="flex items-center gap-2">

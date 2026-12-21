@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-const editor = readFileSync("src/components/sales/CustomFilterDialog.jsx", "utf8");
-const pipeline = readFileSync("src/pages/SalesPipeline.jsx", "utf8");
-const financials = readFileSync("src/pages/Financials.jsx", "utf8");
+const editor = readFileSync("src/components/sales/CustomFilterDialog.jsx", "utf8").replace(/\r\n/g,"\n");
+const pipeline = readFileSync("src/pages/SalesPipeline.jsx", "utf8").replace(/\r\n/g,"\n");
+const financials = readFileSync("src/pages/Financials.jsx", "utf8").replace(/\r\n/g,"\n");
 const section = (start, end) => {
   const from = editor.indexOf(start);
   const to = editor.indexOf(end, from + start.length);

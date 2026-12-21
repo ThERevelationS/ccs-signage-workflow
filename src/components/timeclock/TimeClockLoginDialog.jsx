@@ -5,6 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { base44 } from "@/api/base44Client";
 import { Loader2, AlertCircle, LogIn } from "lucide-react";
+import FadeIn from "@/components/motion/FadeIn";
 
 export default function TimeClockLoginDialog({ isOpen, onClose, onLogin, allUsers }) {
   const [username, setUsername] = useState("");
@@ -89,10 +90,12 @@ export default function TimeClockLoginDialog({ isOpen, onClose, onLogin, allUser
           </div>
 
           {error && (
-            <div className="flex items-start gap-2 p-2 bg-red-50 border border-red-200 rounded text-sm text-red-700">
-              <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5" />
-              <span>{error}</span>
-            </div>
+            <FadeIn>
+              <div className="flex items-start gap-2 p-2 bg-red-50 border border-red-200 rounded text-sm text-red-700">
+                <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5" />
+                <span>{error}</span>
+              </div>
+            </FadeIn>
           )}
 
           <div className="flex gap-2">

@@ -15,6 +15,8 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { format, startOfWeek, endOfWeek, addWeeks, eachDayOfInterval } from "date-fns";
+import { ListSkeleton } from "@/components/ui/list-skeleton";
+import { Skeleton } from "@/components/ui/skeleton";
 import { 
   Users, 
   Clock, 
@@ -232,8 +234,12 @@ export default function ResourcePlanning() {
   
   if (!accessChecked || isLoading) {
     return (
-      <div className="flex items-center justify-center min-h-screen">
-        <Loader2 className="w-8 h-8 animate-spin text-purple-600" />
+      <div className="h-full overflow-auto p-6">
+        <div className="mb-6 space-y-2">
+          <Skeleton className="h-8 w-72" />
+          <Skeleton className="h-4 w-96" />
+        </div>
+        <ListSkeleton rows={8} />
       </div>
     );
   }

@@ -40,8 +40,8 @@ assert.equal(canCommitOrderReload({ requestGeneration: 4, latestGeneration: 4 })
 assert.equal(canCommitOrderReload({ requestGeneration: 4, latestGeneration: 4, manualPullInFlight: true }), false);
 console.log('PASS prior/stale Order reloads cannot replace a newer authoritative reload');
 
-const ui = readFileSync('src/components/orders/OrderSpreadsheet.jsx', 'utf8');
-const page = readFileSync('src/pages/OrderForm.jsx', 'utf8');
+const ui = readFileSync('src/components/orders/OrderSpreadsheet.jsx', 'utf8').replace(/\r\n/g,"\n");
+const page = readFileSync('src/pages/OrderForm.jsx', 'utf8').replace(/\r\n/g,"\n");
 const load = ui.slice(ui.indexOf('const loadData = async'), ui.indexOf('const saveAllChanges = async'));
 const loadStart = load.indexOf('const requestGeneration = ++orderLoadGenerationRef.current');
 const verify = load.indexOf('if (!canCommitOrderReload({');

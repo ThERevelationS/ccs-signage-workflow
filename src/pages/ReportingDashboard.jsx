@@ -19,7 +19,8 @@ const parseLocalDate = (dateString) => {
   return new Date(year, month - 1, day);
 };
 import AttentionFeed from "@/components/workflow/AttentionFeed";
-import { staffEntities } from "@/components/staff/staffEntities";
+import { staffEntities } from "@/components/staff/staffEntities";
+import { Skeleton } from "@/components/ui/skeleton";
 
 const STAGES = ["estimating", "sales", "permitting", "design", "production", "fabrication", "installation"];
 const STAGE_COLORS = {
@@ -179,8 +180,9 @@ export default function ReportingDashboard() {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center h-full min-h-96">
-        <Loader2 className="w-8 h-8 animate-spin text-purple-600" />
+      <div className="space-y-4 p-6">
+        <Skeleton className="h-8 w-64" />
+        <Skeleton className="h-72 w-full rounded-xl" />
       </div>
     );
   }

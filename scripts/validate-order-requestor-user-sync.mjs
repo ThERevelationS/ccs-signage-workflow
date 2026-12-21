@@ -44,8 +44,8 @@ assert.deepEqual(readSharedOrderRequestor({ value: 'hardware@example.com', displ
 });
 console.log('PASS Order contact options add once by email; preserve historical labels and original cell translation');
 
-const backend = readFileSync('base44/functions/smartsheetSyncAction/entry.ts', 'utf8');
-const admin = readFileSync('src/components/admin/UserManagement.jsx', 'utf8');
+const backend = readFileSync('base44/functions/smartsheetSyncAction/entry.ts', 'utf8').replace(/\r\n/g,"\n");
+const admin = readFileSync('src/components/admin/UserManagement.jsx', 'utf8').replace(/\r\n/g,"\n");
 assert.match(backend, /if \(action === 'order_requestor_contact_sync'\)/);
 assert.match(backend, /adminActor\?\.role !== 'admin'/);
 assert.match(backend, /AuthorizedEmail\.filter\(\{ email: requestedEmail \}\)/);

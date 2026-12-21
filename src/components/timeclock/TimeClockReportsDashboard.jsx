@@ -26,6 +26,7 @@ import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContaine
 import { loadAllEntityRows } from "@/lib/loadAllEntityRows";
 import { fetchAllWorkOrders } from "@/lib/workOrderCache";
 import { staffEntities } from "@/components/staff/staffEntities";
+import { Skeleton } from "@/components/ui/skeleton";
 
 const TimeEntry = staffEntities.TimeEntry;
 const WorkOrder = base44.entities.WorkOrder;
@@ -313,8 +314,10 @@ export default function TimeClockReportsDashboard() {
 
   if (isLoading) {
     return (
-      <div className="flex items-center justify-center p-12">
-        <Loader2 className="w-8 h-8 animate-spin text-purple-600" />
+      <div className="space-y-4 p-6">
+        <Skeleton className="h-8 w-56" />
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-3"><Skeleton className="h-24 w-full rounded-xl" /><Skeleton className="h-24 w-full rounded-xl" /><Skeleton className="h-24 w-full rounded-xl" /></div>
+        <Skeleton className="h-64 w-full rounded-xl" />
       </div>
     );
   }

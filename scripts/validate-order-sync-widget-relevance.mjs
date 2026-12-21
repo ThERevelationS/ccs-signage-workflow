@@ -12,8 +12,8 @@ assert.equal(orderFormSyncStatusRelevant({ status: 'completed', results: [{ data
 assert.equal(orderFormSyncStatusRelevant({ status: 'completed', results: [{ dataset: 'sales' }, { dataset: 'orders' }] }), true);
 console.log('PASS Order Form sync widget ignores unrelated running Sales stages and shows Order results/stages only');
 
-const widget = readFileSync('src/components/admin/SmartsheetSyncWidget.jsx', 'utf8');
-const details = readFileSync('src/components/admin/SmartsheetSyncResultDetails.jsx', 'utf8');
+const widget = readFileSync('src/components/admin/SmartsheetSyncWidget.jsx', 'utf8').replace(/\r\n/g,"\n");
+const details = readFileSync('src/components/admin/SmartsheetSyncResultDetails.jsx', 'utf8').replace(/\r\n/g,"\n");
 assert.match(widget, /orderFormSyncStatusRelevant/);
 assert.match(widget, /if \(compactOrderForm && !orderFormSyncStatusRelevant\(status\)\) return null/);
 assert.match(widget, /staleSales/);

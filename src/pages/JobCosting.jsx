@@ -389,7 +389,7 @@ export default function JobCosting() {
       {error && <div className="mb-3 rounded-xl bg-red-50 px-3 py-2 text-sm font-medium text-red-700 dark:bg-red-950/40 dark:text-red-300">{error}</div>}
 
       {loading && jobs.length === 0 ? (
-        <div className="flex items-center justify-center rounded-2xl border border-slate-200 bg-white py-16 text-slate-500 dark:border-slate-700 dark:bg-slate-900"><Loader2 className="mr-2 h-5 w-5 animate-spin" />Loading job costs…</div>
+        <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900"><TableSkeleton columns={11} /></div>
       ) : (
         <DataTableShell
           tableClassName="min-w-[960px]"

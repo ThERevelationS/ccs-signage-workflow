@@ -98,7 +98,7 @@ function WorkflowReportingTab() {
     .map(([name, count]) => ({ name: name.split(" ")[0] || name, count }))
     .sort((a, b) => b.count - a.count).slice(0, 10);
 
-  if (loading) return <div className="flex items-center justify-center h-64"><div className="w-6 h-6 border-2 border-purple-600 border-t-transparent rounded-full animate-spin" /></div>;
+  if (loading) return <div className="p-6"><ListSkeleton rows={5} /></div>;
   if (readError) return <div className="clay-card p-6 text-center"><div className="text-sm font-bold text-red-700">Workflow reporting data could not be verified.</div><div className="mt-1 text-xs text-red-600">{readError}</div></div>;
 
   return (
@@ -211,7 +211,8 @@ import SalesPipelineDashboard from "@/components/financials/SalesPipelineDashboa
 import SalesFunnelChart from "@/components/financials/SalesFunnelChart";
 import TeamLeaderboard from "@/components/financials/TeamLeaderboard";
 import PerformanceSummaryReport from "@/components/financials/PerformanceSummaryReport";
-import CustomFilterDialog from "@/components/sales/CustomFilterDialog";
+import CustomFilterDialog from "@/components/sales/CustomFilterDialog";
+import { ListSkeleton } from "@/components/ui/list-skeleton";
 
 const WorkOrder = staffEntities.WorkOrder;
 const AuthorizedEmail = staffEntities.AuthorizedEmail;

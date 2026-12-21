@@ -6,6 +6,8 @@ import { Clock3, Loader2, Pause, Play, X } from "lucide-react";
 import { format } from "date-fns";
 import { isFleetCoolingDown } from "@/components/fleet/fleetInvoke";
 import { invokeTimeClockAction } from "@/components/timeclock/timeClockReadCache";
+import { motion, useReducedMotion } from "framer-motion";
+import { spring } from "@/components/motion/motion";
 import { useTimeClockStatus } from "@/components/timeclock/TimeClockStatusContext";
 
 function newRequestId() {
@@ -28,6 +30,7 @@ export default function WorkPauseOverlay({
   disabled = false,
   onResumed = null,
 } = {}) {
+  const reduceMotion = useReducedMotion();
   const { currentUser: shellUser, sessionToken: shellSessionToken } = useAuth();
   const currentUser = userOverride || shellUser;
   const sessionToken = sessionTokenOverride || shellSessionToken;
@@ -357,7 +360,9 @@ export default function WorkPauseOverlay({
   const countedWorkMinutes = Math.max(0, shiftSpanMinutes - unpaidBreakMinutes - priorPauseMinutes - pauseElapsedMinutes);
 
   return (
-    <div
+    <motion.div
+      initial={reduceMotion ? false : { opacity: 0 }}
+      animate={{ opacity: 1 }}
       className="pointer-events-auto fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-slate-950/45 p-4 backdrop-blur-[2px] sm:p-6"
       style={{
         paddingTop: "max(1rem, env(safe-area-inset-top))",
@@ -368,7 +373,10 @@ export default function WorkPauseOverlay({
       }}
       role="presentation"
     >
-      <div
+      <motion.div
+        initial={reduceMotion ? false : { opacity: 0, scale: 0.92, y: 24 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        transition={spring.soft}
         className="relative w-full max-w-xl rounded-[28px] border border-purple-200 bg-white p-6 text-center shadow-2xl sm:p-9"
         onClick={(event) => event.stopPropagation()}
       >
@@ -441,7 +449,7 @@ export default function WorkPauseOverlay({
           <Clock3 className="h-3.5 w-3.5" />
           <span>If you ignore this reminder and keep using the app, it returns in 2 minutes.</span>
         </div>
-      </div>
-    </div>
+      </motion.div>
+    </motion.div>
   );
 }

@@ -15,7 +15,8 @@ import {
   parseCompanyDateTimeInput,
   shiftDurationSummary,
 } from "@/components/timeclock/timeClockCompanyTime";
-import { CcsDateTimeField } from "@/components/ui/ccs-date-field";
+import { CcsDateTimeField } from "@/components/ui/ccs-date-field";
+import { ListSkeleton } from "@/components/ui/list-skeleton";
 
 function reviewRetryStorageKey(correctionRequestId) {
   return `ccs_timeclock_review_retry:${String(correctionRequestId || "").trim().toLowerCase()}`;
@@ -341,7 +342,7 @@ export default function CorrectionRequestAdminPanel({ sessionToken, entries = []
           <div className="mb-3 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">{error}</div>
         )}
         {loading ? (
-          <div className="py-4 flex items-center justify-center text-gray-500"><Loader2 className="w-4 h-4 mr-2 animate-spin" />Loading requests…</div>
+          <div className="py-2"><ListSkeleton rows={3} /></div>
         ) : listError ? (
           <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">{listError}</div>
         ) : requests.length === 0 ? (

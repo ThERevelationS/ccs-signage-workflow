@@ -9,7 +9,8 @@ import { buildWeeklyRanges } from "@/components/fleet/fleetHelpers";
 import { useAuth } from "@/components/auth/EmailGate";
 import { filterAllFleetRows, listAllFleetRows } from "@/components/fleet/fleetEntityLoaders";
 import { Loader2, LinkIcon, AlertCircle, RefreshCw, LogOut, ExternalLink, ChevronDown, ChevronUp, Gauge, GripHorizontal, Maximize2, Minimize2, X } from "lucide-react";
-import { invokeFleet, isFleetCoolingDown } from "@/components/fleet/fleetInvoke";
+import { invokeFleet, isFleetCoolingDown } from "@/components/fleet/fleetInvoke";
+import { Skeleton } from "@/components/ui/skeleton";
 
 const normalizeVin = (value) => String(value || "").trim().toUpperCase();
 const normalizeImei = (value) => String(value || "").trim();
@@ -350,8 +351,8 @@ export default function FleetTracking() {
     return (
       <div className="h-full flex flex-col bg-gray-50 dark:bg-slate-950">
         <FleetModuleNav />
-        <div className="flex-1 min-h-0 flex items-center justify-center" style={{ background: "#1b2029" }}>
-          <Loader2 className="w-8 h-8 animate-spin text-white" />
+        <div className="flex-1 min-h-0 p-4" style={{ background: "#1b2029" }}>
+          <Skeleton className="h-full w-full rounded-xl opacity-40" />
         </div>
       </div>
     );

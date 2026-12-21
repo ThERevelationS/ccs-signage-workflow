@@ -20,12 +20,12 @@ assert.equal(orderPushRecordUnchanged({ ...synced, smartsheet_pending_local_sync
   '4963691473987460', { '11': 'Acme', '12': '2' }), false);
 console.log('PASS targeted Order push skips only rows already proven synchronized and never skips a durable local-pending marker');
 
-const backend = readFileSync('base44/functions/smartsheetSyncAction/entry.ts', 'utf8');
-const ui = readFileSync('src/components/orders/OrderSpreadsheet.jsx', 'utf8');
-const page = readFileSync('src/pages/OrderForm.jsx', 'utf8');
-const client = readFileSync('src/components/orders/orderSaveSync.js', 'utf8');
+const backend = readFileSync('base44/functions/smartsheetSyncAction/entry.ts', 'utf8').replace(/\r\n/g,"\n");
+const ui = readFileSync('src/components/orders/OrderSpreadsheet.jsx', 'utf8').replace(/\r\n/g,"\n");
+const page = readFileSync('src/pages/OrderForm.jsx', 'utf8').replace(/\r\n/g,"\n");
+const client = readFileSync('src/components/orders/orderSaveSync.js', 'utf8').replace(/\r\n/g,"\n");
 const schema = JSON.parse(readFileSync('base44/entities/Order.jsonc', 'utf8'));
-const createSafety = readFileSync('base44/shared/smartsheetOrderCreateSafety.mjs', 'utf8');
+const createSafety = readFileSync('base44/shared/smartsheetOrderCreateSafety.mjs', 'utf8').replace(/\r\n/g,"\n");
 
 assert.match(backend, /!\['push_saved_orders', 'push_saved_sales'\]\.includes\(action\)/);
 assert.match(backend, /if \(action === 'push_saved_orders'\)/);

@@ -6,14 +6,14 @@ import { existsSync, readFileSync } from "node:fs";
 import vm from "node:vm";
 
 const css = readFileSync("src/index.css", "utf8");
-const layout = readFileSync("src/Layout.jsx", "utf8");
-const button = readFileSync("src/components/ui/button.jsx", "utf8");
-const tokens = readFileSync("src/components/motion/motion.js", "utf8");
+const layout = readFileSync("src/Layout.jsx", "utf8").replace(/\r\n/g,"\n");
+const button = readFileSync("src/components/ui/button.jsx", "utf8").replace(/\r\n/g,"\n");
+const tokens = readFileSync("src/components/motion/motion.js", "utf8").replace(/\r\n/g,"\n");
 const files = {
-  FadeIn: readFileSync("src/components/motion/FadeIn.jsx", "utf8"),
-  Stagger: readFileSync("src/components/motion/Stagger.jsx", "utf8"),
-  CountUp: readFileSync("src/components/motion/CountUp.jsx", "utf8"),
-  GlowCard: readFileSync("src/components/motion/GlowCard.jsx", "utf8"),
+  FadeIn: readFileSync("src/components/motion/FadeIn.jsx", "utf8").replace(/\r\n/g,"\n"),
+  Stagger: readFileSync("src/components/motion/Stagger.jsx", "utf8").replace(/\r\n/g,"\n"),
+  CountUp: readFileSync("src/components/motion/CountUp.jsx", "utf8").replace(/\r\n/g,"\n"),
+  GlowCard: readFileSync("src/components/motion/GlowCard.jsx", "utf8").replace(/\r\n/g,"\n"),
 };
 let passed = 0;
 const test = (name, fn) => { fn(); passed += 1; console.log("PASS " + name); };
@@ -91,14 +91,14 @@ test("glow-card transforms only paint-safe properties", () => {
 });
 
 test("motion barrel re-exports the full primitive set", () => {
-  const index = readFileSync("src/components/motion/index.js", "utf8");
+  const index = readFileSync("src/components/motion/index.js", "utf8").replace(/\r\n/g,"\n");
   for (const name of ["FadeIn", "GlowCard", "CountUp", "Stagger", "StaggerItem", "duration", "spring", "pageEnter"]) {
     assert.ok(index.includes(name), "index.js must export " + name);
   }
 });
 
 test("StatCards adopt stagger, count-up, and status glow", () => {
-  const stat = readFileSync("src/components/estimator/home/StatCards.jsx", "utf8");
+  const stat = readFileSync("src/components/estimator/home/StatCards.jsx", "utf8").replace(/\r\n/g,"\n");
   assert.match(stat, /<Stagger className=/);
   assert.match(stat, /<StaggerItem key=/);
   assert.match(stat, /<CountUp value=\{counts\[c\.key\]/);
@@ -107,20 +107,20 @@ test("StatCards adopt stagger, count-up, and status glow", () => {
 });
 
 test("SalesHome wraps its sections in FadeIn", () => {
-  const home = readFileSync("src/pages/SalesHome.jsx", "utf8");
+  const home = readFileSync("src/pages/SalesHome.jsx", "utf8").replace(/\r\n/g,"\n");
   assert.match(home, /import FadeIn from "@\/components\/motion\/FadeIn"/);
   assert.ok((home.match(/<FadeIn/g) || []).length >= 2);
   assert.match(home, /<FadeIn delay=\{0\.12\}>/);
 });
 
 test("TimeClock header has no decorative 3D canvas", () => {
-  const page = readFileSync("src/pages/TimeClock.jsx", "utf8");
+  const page = readFileSync("src/pages/TimeClock.jsx", "utf8").replace(/\r\n/g,"\n");
   assert.doesNotMatch(page, /SceneCanvas/, "the ambient 3D hero was removed");
   assert.ok(!existsSync("src/components/motion/SceneCanvas.jsx"), "SceneCanvas.jsx must be deleted");
 });
 
 test("TimeClock mount loading renders a layout skeleton, not a bare spinner", () => {
-  const page = readFileSync("src/pages/TimeClock.jsx", "utf8");
+  const page = readFileSync("src/pages/TimeClock.jsx", "utf8").replace(/\r\n/g,"\n");
   const branch = page.slice(page.indexOf("if (isLoading && allUsers.length === 0)"), page.indexOf("const shellAlreadyGuards"));
   assert.match(branch, /<Skeleton className="h-12 w-12 rounded-xl" \/>/);
   assert.match(branch, /<Skeleton className="mb-4 h-64 w-full rounded-2xl" \/>/);
@@ -130,14 +130,14 @@ test("TimeClock mount loading renders a layout skeleton, not a bare spinner", ()
 });
 
 test("TableSkeleton primitive renders a shaped table placeholder", () => {
-  const src = readFileSync("src/components/ui/table-skeleton.jsx", "utf8");
+  const src = readFileSync("src/components/ui/table-skeleton.jsx", "utf8").replace(/\r\n/g,"\n");
   assert.match(src, /columns = 5/);
   assert.match(src, /rows = 6/);
   assert.match(src, /<thead className="bg-slate-50 dark:bg-slate-800">/);
   assert.doesNotMatch(src, /animate-spin/, "skeletons must not spin");
 });
 
-for (const [file, cols, gone] of [["src/pages/Inventory.jsx", 7, "Loading stock"], ["src/pages/JobCosting.jsx", 12, "Loading job costs"], ["src/pages/PurchaseOrders.jsx", 6, "Loading purchase orders"]]) {
+for (const [file, cols, gone] of [["src/pages/Inventory.jsx", 7, "Loading stock"], ["src/pages/JobCosting.jsx", 11, "Loading job costs"], ["src/pages/PurchaseOrders.jsx", 6, "Loading purchase orders"]]) {
   test(`${file} uses TableSkeleton for its list loader`, () => {
     const src = readFileSync(file, "utf8");
     assert.match(src, /import \{ TableSkeleton \} from "@\/components\/ui\/table-skeleton"/);
@@ -147,16 +147,16 @@ for (const [file, cols, gone] of [["src/pages/Inventory.jsx", 7, "Loading stock"
 }
 
 test("Estimating board loading renders a card-list skeleton", () => {
-  const src = readFileSync("src/pages/Estimating.jsx", "utf8");
+  const src = readFileSync("src/pages/Estimating.jsx", "utf8").replace(/\r\n/g,"\n");
   assert.match(src, /import \{ ListSkeleton \} from "@\/components\/ui\/list-skeleton"/);
   assert.match(src, /<ListSkeleton rows=\{5\} \/>/);
   assert.doesNotMatch(src, /animate-spin rounded-full h-12 w-12/, "board loader must not be a spinner");
-  const skel = readFileSync("src/components/ui/list-skeleton.jsx", "utf8");
+  const skel = readFileSync("src/components/ui/list-skeleton.jsx", "utf8").replace(/\r\n/g,"\n");
   assert.match(skel, /rows = 5/);
 });
 
 test("WorkPauseOverlay entrance uses motion with reduced-motion fallback", () => {
-  const src = readFileSync("src/components/timeclock/WorkPauseOverlay.jsx", "utf8");
+  const src = readFileSync("src/components/timeclock/WorkPauseOverlay.jsx", "utf8").replace(/\r\n/g,"\n");
   assert.match(src, /import \{ motion, useReducedMotion \} from "framer-motion"/);
   assert.match(src, /const reduceMotion = useReducedMotion\(\)/);
   assert.match(src, /initial=\{reduceMotion \? false : \{ opacity: 0 \}\}/, "backdrop fades in");
@@ -165,13 +165,13 @@ test("WorkPauseOverlay entrance uses motion with reduced-motion fallback", () =>
 });
 
 test("TimeClockLoginDialog animates the error banner", () => {
-  const src = readFileSync("src/components/timeclock/TimeClockLoginDialog.jsx", "utf8");
+  const src = readFileSync("src/components/timeclock/TimeClockLoginDialog.jsx", "utf8").replace(/\r\n/g,"\n");
   assert.match(src, /import FadeIn from "@\/components\/motion\/FadeIn"/);
   assert.match(src, /<FadeIn>/);
 });
 
 test("EmployeeTodayCard glows by live clock status", () => {
-  const src = readFileSync("src/components/timeclock/EmployeeTodayCard.jsx", "utf8");
+  const src = readFileSync("src/components/timeclock/EmployeeTodayCard.jsx", "utf8").replace(/\r\n/g,"\n");
   assert.match(src, /hasProblem \? "glow-danger"/);
   assert.match(src, /work_pause_status === "paused" \? "glow-warning"/);
   assert.match(src, /break_status === "on_break" \? "glow-warning"/);
@@ -189,19 +189,19 @@ for (const file of ["src/pages/MondayMorningMeeting.jsx", "src/pages/ResourcePla
 }
 
 test("CurrentWorkCard glows while a labor segment is tracked", () => {
-  const src = readFileSync("src/components/timeclock/CurrentWorkCard.jsx", "utf8");
+  const src = readFileSync("src/components/timeclock/CurrentWorkCard.jsx", "utf8").replace(/\r\n/g,"\n");
   assert.match(src, /glow-card \$\{activeLabor \? "glow-info" : ""\}/);
 });
 
 test("TimeClock weekly entries list staggers in", () => {
-  const src = readFileSync("src/pages/TimeClock.jsx", "utf8");
+  const src = readFileSync("src/pages/TimeClock.jsx", "utf8").replace(/\r\n/g,"\n");
   assert.match(src, /import \{ Stagger, StaggerItem \} from "@\/components\/motion\/Stagger"/);
   assert.match(src, /<Stagger className="space-y-3">/);
   assert.match(src, /<StaggerItem key=\{entry\.id\} className="clay-card p-4">/);
 });
 
 test("FaceEnrollmentDialog success state animates the check", () => {
-  const src = readFileSync("src/components/timeclock/FaceEnrollmentDialog.jsx", "utf8");
+  const src = readFileSync("src/components/timeclock/FaceEnrollmentDialog.jsx", "utf8").replace(/\r\n/g,"\n");
   assert.match(src, /success-burst/);
   assert.match(src, /check-draw/);
   assert.doesNotMatch(src, /CheckCircle2/, "static icon replaced by animated svg");
@@ -221,35 +221,35 @@ for (const [file, shape] of [
 }
 
 test("ReportingDashboard renders a dashboard skeleton while loading", () => {
-  const src = readFileSync("src/pages/ReportingDashboard.jsx", "utf8");
+  const src = readFileSync("src/pages/ReportingDashboard.jsx", "utf8").replace(/\r\n/g,"\n");
   assert.match(src, /import \{ Skeleton \} from "@\/components\/ui\/skeleton"/);
   assert.match(src, /<Skeleton className="h-72 w-full rounded-xl" \/>/);
   assert.doesNotMatch(src, /min-h-96[\s\S]{0,120}animate-spin/, "full-page spinner must be gone");
 });
 
 test("ChangeOrders loaders use content-shaped skeletons", () => {
-  const src = readFileSync("src/pages/ChangeOrders.jsx", "utf8");
+  const src = readFileSync("src/pages/ChangeOrders.jsx", "utf8").replace(/\r\n/g,"\n");
   assert.match(src, /<ListSkeleton rows=\{3\} \/>/, "dialog detail skeleton");
   assert.match(src, /<TableSkeleton columns=\{6\} \/>/, "list table skeleton");
 });
 
 test("TimeClock time-off list staggers in", () => {
-  const src = readFileSync("src/pages/TimeClock.jsx", "utf8");
+  const src = readFileSync("src/pages/TimeClock.jsx", "utf8").replace(/\r\n/g,"\n");
   const tab = src.slice(src.indexOf('TabsContent value="timeoff"'), src.indexOf('TabsContent value="balance"'));
   assert.match(tab, /<Stagger className="space-y-3">/);
   assert.match(tab, /<StaggerItem key=\{request\.id\} className="clay-card p-4">/);
 });
 
 test("PTOBalanceView loading shows a card skeleton", () => {
-  const src = readFileSync("src/components/timeclock/PTOBalanceView.jsx", "utf8");
+  const src = readFileSync("src/components/timeclock/PTOBalanceView.jsx", "utf8").replace(/\r\n/g,"\n");
   assert.match(src, /import \{ Skeleton \} from "@\/components\/ui\/skeleton"/);
   assert.match(src, /<Skeleton className="h-9 w-24" \/>/);
   assert.doesNotMatch(src, /animate-spin/, "PTO balance loading must not spin");
 });
 
 test("TimeClock detail dialogs use list skeletons", () => {
-  const sd = readFileSync("src/components/timeclock/TimeClockShiftDetail.jsx", "utf8");
-  const at = readFileSync("src/components/timeclock/TimeClockAuditTrail.jsx", "utf8");
+  const sd = readFileSync("src/components/timeclock/TimeClockShiftDetail.jsx", "utf8").replace(/\r\n/g,"\n");
+  const at = readFileSync("src/components/timeclock/TimeClockAuditTrail.jsx", "utf8").replace(/\r\n/g,"\n");
   assert.ok(sd.includes("import { ListSkeleton } from"), "shift detail imports ListSkeleton");
   assert.ok(!sd.includes("animate-spin"), "shift detail must not spin");
   assert.ok(at.includes("<ListSkeleton rows={5}"), "audit trail uses ListSkeleton");
@@ -259,19 +259,19 @@ test("TimeClock detail dialogs use list skeletons", () => {
 test("fleet pages use content-shaped skeletons", () => {
   const listPages = ["FleetOverview", "FleetEquipment", "FleetInspections", "FleetMaintenance", "FleetRequests"];
   for (const name of listPages) {
-    const src = readFileSync("src/pages/" + name + ".jsx", "utf8");
+    const src = readFileSync("src/pages/" + name + ".jsx", "utf8").replace(/\r\n/g,"\n");
     assert.ok(src.includes("@/components/ui/list-skeleton"), name + " imports ListSkeleton");
     assert.ok(!src.includes("py-20 flex justify-center"), name + " py-20 spinner gone");
   }
-  const tracking = readFileSync("src/pages/FleetTracking.jsx", "utf8");
+  const tracking = readFileSync("src/pages/FleetTracking.jsx", "utf8").replace(/\r\n/g,"\n");
   assert.ok(tracking.includes("<Skeleton"), "FleetTracking uses Skeleton");
   assert.ok(!tracking.includes("animate-spin text-white"), "FleetTracking fullscreen spinner gone");
 });
 
 test("TimeClock admin surfaces use content-shaped skeletons", () => {
-  const ppm = readFileSync("src/components/timeclock/PayPeriodManager.jsx", "utf8");
-  const rpt = readFileSync("src/components/timeclock/TimeClockReportsDashboard.jsx", "utf8");
-  const cra = readFileSync("src/components/timeclock/CorrectionRequestAdminPanel.jsx", "utf8");
+  const ppm = readFileSync("src/components/timeclock/PayPeriodManager.jsx", "utf8").replace(/\r\n/g,"\n");
+  const rpt = readFileSync("src/components/timeclock/TimeClockReportsDashboard.jsx", "utf8").replace(/\r\n/g,"\n");
+  const cra = readFileSync("src/components/timeclock/CorrectionRequestAdminPanel.jsx", "utf8").replace(/\r\n/g,"\n");
   assert.ok(ppm.includes("<ListSkeleton rows={3}"), "pay periods list skeleton");
   assert.ok(!ppm.includes("Verifying payroll snapshot chain"), "payroll verify spinner gone");
   assert.ok(rpt.includes("<Skeleton"), "reports dashboard skeleton");

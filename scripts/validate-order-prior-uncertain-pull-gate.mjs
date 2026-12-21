@@ -54,7 +54,7 @@ assert.equal(classifyPriorUncertainOrderPull({ ...prior, started_at: undefined }
 }).blocked, true, 'Missing run identity cannot be matched to verified evidence');
 console.log('PASS uncertain prior Order pull blocks new Order pulls while preserving prior status, completed runs and Sales-only claims');
 
-const backend = readFileSync('base44/functions/smartsheetSyncAction/entry.ts', 'utf8');
+const backend = readFileSync('base44/functions/smartsheetSyncAction/entry.ts', 'utf8').replace(/\r\n/g,"\n");
 const claimStart = backend.indexOf('async function claimSyncRun(');
 const claimEnd = backend.indexOf('const ALERT_SETTING_KEY', claimStart);
 assert.ok(claimStart > -1 && claimEnd > claimStart);

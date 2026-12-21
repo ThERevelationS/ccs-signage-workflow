@@ -115,8 +115,8 @@ assert.equal(orderSyncLiveProgress(longRunningSalesStage, { enabled: true, now }
 assert.equal(orderSyncLiveProgress(longRunningSalesStage, { enabled: true, now }).stalled, false);
 console.log('PASS Order Form applies the five-minute heartbeat timeout only to Order progress, not long-running Sales stages');
 
-const backend = readFileSync('base44/functions/smartsheetSyncAction/entry.ts', 'utf8');
-const widget = readFileSync('src/components/admin/SmartsheetSyncWidget.jsx', 'utf8');
+const backend = readFileSync('base44/functions/smartsheetSyncAction/entry.ts', 'utf8').replace(/\r\n/g,"\n");
+const widget = readFileSync('src/components/admin/SmartsheetSyncWidget.jsx', 'utf8').replace(/\r\n/g,"\n");
 
 assert.match(backend, /onlyPendingOrderRecords: isRunAction/);
 assert.match(backend, /phase: 'preflight', current: 0, total: 0/);

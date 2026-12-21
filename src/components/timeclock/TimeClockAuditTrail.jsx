@@ -7,7 +7,8 @@ import { AlertTriangle, ClipboardList, Loader2, RefreshCw, Search, ShieldCheck }
 import { format, parseISO } from "date-fns";
 import { PAYROLL_MEMBERSHIP_EVIDENCE_CONTRACT_VERSION, classifyAuthoritativePayrollAuditIntegrity, payrollMembershipConflictEvidenceIsMalformed, payrollMembershipFromAudit, validatePayrollMembershipConflictEvidence } from "@/shared/timeClockPayrollMembershipEvidence.mjs";
 import { validateAuthoritativeAuditPage } from "@/shared/timeClockAuditPagination.mjs";
-import { staffEntities } from "@/components/staff/staffEntities";
+import { staffEntities } from "@/components/staff/staffEntities";
+import { ListSkeleton } from "@/components/ui/list-skeleton";
 
 const TimeClockAudit = staffEntities.TimeClockAudit;
 
@@ -387,7 +388,7 @@ export default function TimeClockAuditTrail({ investigation = null, onExitInvest
 
       {error && <div className="mb-3 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">{error}</div>}
       {loading && rows.length === 0 ? (
-        <div className="flex items-center justify-center p-8 text-gray-500"><Loader2 className="w-5 h-5 animate-spin mr-2" />Loading audit history...</div>
+        <div className="p-4"><ListSkeleton rows={5} /></div>
       ) : filtered.length === 0 ? (
         <div className="rounded-lg bg-gray-50 p-5 text-sm text-gray-500 text-center">No audit records match the current filters.</div>
       ) : (
