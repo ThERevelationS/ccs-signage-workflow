@@ -82,6 +82,7 @@ const run = async () => {
     define: { 'import.meta.env': '{}' }, logLevel: 'silent',
   });
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'est-cas-'));
+  process.on('exit', () => { try { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 4, retryDelay: 200 }); } catch {} });
   const outfile = path.join(dir, 'estp.mjs');
   fs.writeFileSync(outfile, bundled.outputFiles[0].text);
   const mod = await import(pathToFileURL(outfile).href);

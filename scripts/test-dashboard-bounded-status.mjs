@@ -10,6 +10,8 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'dashboard-bounded-test-'));
+// These fixtures are ~1GB each — never leak them (E:\Temp filled the drive 2026-12-21).
+process.on('exit', () => { try { fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 8, retryDelay: 250 }); } catch {} });
 fs.mkdirSync(path.join(tmp, '.audit-work'), { recursive: true });
 const huge = path.join(tmp, '.audit-work', 'outbox-done.jsonl');
 const fd = fs.openSync(huge, 'w');
@@ -42,6 +44,8 @@ try {
   }
 } finally {
   child.kill('SIGTERM');
+  // Windows cannot delete the child's cwd until it fully exits — wait for it.
+  await new Promise((resolve) => { child.once('exit', resolve); setTimeout(resolve, 3000); });
 }
 assert.ok(payload, `dashboard never produced status; stderr=${stderr.slice(0, 500)}`);
 assert.ok(elapsed < 5000, `first dashboard status took ${elapsed}ms with a 1GB journal`);

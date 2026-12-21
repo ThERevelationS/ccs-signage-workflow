@@ -8,6 +8,8 @@ import { countJsonlLines, scanJsonRows, rotateAppendFileCopyTruncate } from './l
 import { deepEqual, rotateJournalIfBig, journalArchivePath, flusherRateForDepth } from './lib/outbox.mjs';
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'outbox-maintenance-test-'));
+// Never leak fixtures — repeated runs filled E:\Temp and broke tempfile consumers machine-wide (2026-12-21).
+process.on('exit', () => { try { fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 8, retryDelay: 250 }); } catch {} });
 const write = (f, s) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, s); };
 
 // ── bounded JSONL counting ───────────────────────────────────────────────
