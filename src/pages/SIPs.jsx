@@ -248,7 +248,11 @@ export default function SIPs() {
     // a successful, current snapshot proves that the issue has recovered.
     try {
       const [orders, usersData, taskDescSetting, dropdownsSetting] = await Promise.all([
-        fetchAllWorkOrders({ preferSnapshot: true }).then((rows) =>
+        // preferSnapshot resolves with the in-memory board before the network
+        // delta lands — right for the first paint, wrong for every later load:
+        // a conflict-recovery refresh would commit the same stale rows that
+        // caused the conflict, and a retry would conflict again forever.
+        fetchAllWorkOrders({ preferSnapshot: !boardHasLoadedRef.current }).then((rows) =>
           (rows || [])
             .filter((wo) => wo.is_rider !== true && wo.completed !== true && wo.deleted !== true)
             .sort((a, b) => (a.created_date || "").localeCompare(b.created_date || ""))),
