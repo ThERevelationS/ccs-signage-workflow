@@ -356,8 +356,22 @@ try {
 
   await freshCase("Glass shell and Focus dialog remain dark-mode compatible", origin,
     { width: 1366, height: 900 }, async (page) => {
-      await page.addInitScript(() => localStorage.setItem("darkMode", "true"));
+      // Dark mode moved to the workspace-preferences blob (applyAppearance is
+      // the canonical applier; the Layout darkMode key is a legacy mirror).
+      // Seed both so the two systems agree from the first paint, then reload
+      // so every initializer reads the persisted values deterministically.
       await page.goto(origin + "/?user=synthetic-layout-user-a", { waitUntil: "networkidle" });
+      await page.locator(".top-nav").waitFor({ state: "visible" });
+      await page.evaluate(() => {
+        localStorage.setItem("darkMode", "true");
+        const email = "synthetic-layout-user-a@synthetic.invalid";
+        const existing = localStorage.getItem("ccsWorkspacePrefs:" + email);
+        const blob = existing ? JSON.parse(existing) : { prefs: {}, profiles: [], at: Date.now() };
+        blob.prefs = { ...(blob.prefs || {}), appearance: { ...(blob.prefs.appearance || {}), mode: "dark" } };
+        localStorage.setItem("ccsWorkspacePrefs:" + email, JSON.stringify(blob));
+      });
+      await page.reload({ waitUntil: "networkidle" });
+      await page.locator(".top-nav").waitFor({ state: "visible" });
       assert.equal(await page.locator("html").evaluate((node) => node.classList.contains("dark")), true);
       assert.equal(await page.locator(".top-nav").evaluate((node) => getComputedStyle(node).color), "rgb(248, 250, 252)",
         "Dark mode keeps the existing light-on-deep-navy color treatment");
