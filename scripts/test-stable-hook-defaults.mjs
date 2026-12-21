@@ -928,8 +928,14 @@ for (const h of violations) {
 for (const h of uncertain) {
   console.log(`UNCERTAIN ${h.file}:${h.line} var=${h.varName} kind=${h.kind}${h.rhsNote ? ` hook=${h.rhsNote}` : ''} default=${JSON.stringify(h.defExpr.slice(0, 40))} — ${h.note}`);
 }
-for (const h of stable) {
-  console.log(`stable    ${h.file}:${h.line} var=${h.varName} kind=${h.kind}${h.rhsNote ? ` hook=${h.rhsNote}` : ''} default=${JSON.stringify(h.defExpr.slice(0, 40))} — ${h.note}`);
+// Stable hits are informational and number in the thousands — printing them all
+// overflowed the 1MB fleet-sweep capture before the PASS line (2026-12-21).
+if (process.env.STABLE_HOOK_VERBOSE) {
+  for (const h of stable) {
+    console.log(`stable    ${h.file}:${h.line} var=${h.varName} kind=${h.kind}${h.rhsNote ? ` hook=${h.rhsNote}` : ''} default=${JSON.stringify(h.defExpr.slice(0, 40))} — ${h.note}`);
+  }
+} else {
+  console.log(`(${stable.length} stable hits omitted; STABLE_HOOK_VERBOSE=1 to print)`);
 }
 
 if (violations.length === 0) {
