@@ -68,13 +68,15 @@ Deno.serve(async (request: Request) => {
       projects_reused: 0,
       write_failures: 0,
       skipped: [] as any[],
-      next_offset: offset + rows.length,
+      next_offset: 0, // computed after the loop from actually-processed rows
       done: rows.length < Math.min(limit, PAGE),
       budget_exhausted: false,
     };
 
+    let processed = 0;
     for (const est of rows) {
       if (Date.now() > deadline) { report.budget_exhausted = true; report.done = false; break; }
+      processed += 1;
       if (!est?.id) continue;
       if (est.deleted === true) { report.estimates_skipped += 1; continue; }
       const lines = Array.isArray(est.line_items) ? est.line_items : [];
@@ -94,50 +96,55 @@ Deno.serve(async (request: Request) => {
         continue;
       }
 
+      // Lines within one estimate are independent — convert them concurrently.
+      // Sequential execution made each estimate cost the SUM of its line creates
+      // (~5s/line under shared-budget pressure), which puts the full migration
+      // outside any reasonable execution window; parallel creates cost the
+      // slowest single op per estimate instead.
       const stamps = new Map();
       let failed = false;
-      for (const line of legacy) {
+      const convertLine = async (line: any) => {
         const lineId = String(line.line_id || '');
-        if (!lineId) { failed = true; report.skipped.push({ estimate: est.estimate_number, reason: 'line_missing_line_id' }); break; }
+        if (!lineId) throw new Error('line_missing_line_id');
         const key = `legacy-convert:${est.id}:${lineId}`;
-        let projectId = '';
-        try {
-          const existing = await entities.CustomItemsProject.filter({ creation_request_key: key }, null, 1);
-          const found = Array.isArray(existing) ? existing[0] : null;
-          if (found?.id) {
-            projectId = found.id;
-            report.projects_reused += 1;
-          } else if (apply) {
-            const total = num(line.total_snapshot);
-            const name = String(line.client_product_name || line.builder_name || 'Converted line item').slice(0, 200);
-            const created = await entities.CustomItemsProject.create({
-              project_name: name,
-              customer_id: est.customer_id || '',
-              estimate_number: est.estimate_number || '',
-              status: 'draft',
-              items: [{
-                description: name,
-                quantity: 1,
-                item_total_cost: total,
-                item_type: 'other',
-                unit: 'item',
-              }],
-              total_cost: total,
-              creation_request_key: key,
-            });
-            projectId = created?.id || '';
-            if (projectId) report.projects_created += 1;
-          } else {
-            projectId = '(dry-run)';
-            report.projects_created += 1;
-          }
-        } catch (e: any) {
-          failed = true;
-          report.skipped.push({ estimate: est.estimate_number, line: lineId, reason: `project_create: ${e?.message || 'failed'}` });
-          break;
+        const existing = await entities.CustomItemsProject.filter({ creation_request_key: key }, null, 1);
+        const found = Array.isArray(existing) ? existing[0] : null;
+        if (found?.id) {
+          return { lineId, projectId: found.id as string, reused: true };
         }
-        if (!projectId) { failed = true; break; }
-        stamps.set(lineId, projectId);
+        if (!apply) return { lineId, projectId: '(dry-run)', reused: false };
+        const total = num(line.total_snapshot);
+        const name = String(line.client_product_name || line.builder_name || 'Converted line item').slice(0, 200);
+        const created = await entities.CustomItemsProject.create({
+          project_name: name,
+          customer_id: est.customer_id || '',
+          estimate_number: est.estimate_number || '',
+          status: 'draft',
+          items: [{
+            description: name,
+            quantity: 1,
+            item_total_cost: total,
+            item_type: 'other',
+            unit: 'item',
+          }],
+          total_cost: total,
+          creation_request_key: key,
+        });
+        if (!created?.id) throw new Error('project_create_returned_no_id');
+        return { lineId, projectId: created.id as string, reused: false };
+      };
+      const results = await Promise.all(legacy.map((line: any) =>
+        convertLine(line).then((r) => ({ ok: true as const, r })).catch((e: any) => ({ ok: false as const, line, error: e }))
+      ));
+      for (const res of results) {
+        if (!res.ok) {
+          failed = true;
+          report.skipped.push({ estimate: est.estimate_number, line: String((res as any).line?.line_id || ''), reason: 'project_create: ' + ((res as any).error?.message || 'failed') });
+          continue;
+        }
+        if (res.r.reused) report.projects_reused += 1;
+        else report.projects_created += 1;
+        stamps.set(res.r.lineId, res.r.projectId);
       }
       if (failed || !stamps.size) { report.write_failures += failed ? 1 : 0; continue; }
 
@@ -172,6 +179,7 @@ Deno.serve(async (request: Request) => {
       }
     }
 
+    report.next_offset = offset + processed;
     try {
       await entities.AdminAuditLog.create({
         actor_email: actor.email, action: 'legacy_line_' + action, target_email: 'estimate-migration',
