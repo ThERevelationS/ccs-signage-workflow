@@ -68,6 +68,22 @@ const capped = boost.divertHygieneBoosts(capRows, 2);
 out.capDiverted = capped.diverted.length;
 out.capDeferred = capped.deferred.length;
 
+// Loop-cap exemption: adjudication exists_unproven boosts carry verdict-guided
+// rounds bounded by adjudication hash-gating and the per-office lifetime cap —
+// the generic per-locality cap must never suppress them, however many sibling
+// offices already consumed boosts. Judge-lane types keep their caps.
+const claims = await import(${JSON.stringify(pathToFileURL(resolve('scripts/lib/research-claims.mjs')).href)});
+const GEN = claims.RESEARCH_GEN;
+writeFileSync(boost.BOOST_FILE, ['eu-1', 'eu-2', 'eu-3'].map((bid, i) => JSON.stringify({ bid, locality_id: 'L7', gen: GEN, finding: { type: 'exists_unproven', offices: ['office-' + i], roles: ['zoning'] } })).join(String.fromCharCode(10)) + String.fromCharCode(10));
+out.euCap = boost.boostLoopCap('exists_unproven') === Number.MAX_SAFE_INTEGER;
+out.judgeCapKept = boost.boostLoopCap('judge_unclear') === 3;
+out.needsRecheckCapKept = boost.boostLoopCap('needs_recheck') === 3;
+const euResult = boost.addBoostsOnce([{ locality_id: 'L7', type: 'exists_unproven', finding: { type: 'exists_unproven', offices: ['office-9'], roles: ['building'], missing_proof: 'Find exactly the building permit issuer.' } }]);
+out.euEmitted = Boolean(euResult[0]?.bid) && !euResult[0]?.loop_capped;
+writeFileSync(boost.BOOST_FILE, readFileSync(boost.BOOST_FILE, 'utf8') + ['j-1', 'j-2', 'j-3'].map((bid) => JSON.stringify({ bid, locality_id: 'L8', gen: GEN, finding: { type: 'judge_unclear', roles: ['zoning'] } })).join(String.fromCharCode(10)) + String.fromCharCode(10));
+const judgeCapped = boost.addBoostsOnce([{ locality_id: 'L8', type: 'judge_unclear', finding: { type: 'judge_unclear', roles: ['building'] } }]);
+out.judgeStillCapped = judgeCapped[0]?.loop_capped === true && !judgeCapped[0]?.bid;
+
 // Fair interleave: demote/user_review stay strictly ahead, then two ordinary
 // boosts alternate with one normal target.
 const strictDemote = { boost: 'sd', boostCls: 'demote', locality_id: 'sd' };
@@ -105,6 +121,10 @@ ok(res.reviewedHygiene && res.hygieneDone, 'hygiene boost is written to hygiene-
 ok(JSON.stringify(res.divertCrawlable) === JSON.stringify(['b-demote', 'b-recheck', 'b-auto-review', 'b-user-review', 'b-other']), 'diversion returns only crawlable boosts');
 ok((res.pendingAfterDiversion || []).includes('b-demote') && !(res.pendingAfterDiversion || []).includes('b-hygiene'), 'pendingBoosts uses the done cache after diversion');
 ok(res.capDiverted === 2 && res.capDeferred === 1, 'hygiene diversion honors the per-pass batch bound');
+ok(res.euCap, 'exists_unproven is exempt from the generic loop cap — adjudication hash-gating is its bound');
+ok(res.euEmitted, 'a fourth distinct exists_unproven boost still emits in a saturated locality');
+ok(res.judgeCapKept && res.needsRecheckCapKept, 'judge-lane types keep the verification loop cap');
+ok(res.judgeStillCapped, 'judge boost is still suppressed after three repetitions');
 ok(JSON.stringify(res.interleave) === JSON.stringify(['sd', 'su', 'r1', 'r2', 'n1', 'r3', 'r4', 'n2', 'r5', 'n3']), `strict boosts first, then 2 boosts : 1 normal interleave (got ${JSON.stringify(res.interleave)})`);
 
 console.log(`\n${fail ? 'FAIL' : 'PASS'} research-boost-merge — ${pass} passed, ${fail} failed`);

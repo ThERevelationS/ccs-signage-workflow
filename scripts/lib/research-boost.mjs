@@ -65,6 +65,16 @@ export function boostLoopCap(type) {
   // locality-level cap must not reject user feedback because sibling offices
   // in that jurisdiction already consumed boosts.
   if (type === 'review_recycle') return Number.MAX_SAFE_INTEGER;
+  // Adjudication exists_unproven boosts are emitted exactly once per confirmed
+  // verdict, and verdicts are hash-gated plus lifetime-capped per office — the
+  // precise guided round they carry is the designed completion of the
+  // recycling pipeline, not blind re-crawling. The generic cap counted them
+  // per locality, so a jurisdiction with several distinct unproven offices
+  // exhausted its budget on whichever offices adjudicated first and the rest
+  // never received the research the verdict prescribed (measured: 75% of a
+  // live wave suppressed). The disease the cap exists for — verdict-driven
+  // re-boosting every pass — lives in the judge lanes, which keep their caps.
+  if (type === 'exists_unproven') return Number.MAX_SAFE_INTEGER;
   if (type === 'recheck_provider') return 1;
   return HYGIENE_TYPES.has(type) ? BOOST_LOOP_CAP.hygiene : BOOST_LOOP_CAP.verification;
 }
