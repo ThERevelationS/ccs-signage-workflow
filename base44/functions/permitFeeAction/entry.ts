@@ -1,6 +1,6 @@
 import { createClientFromRequest } from "npm:@base44/sdk@0.8.25";
 import { withEntityRateLimitRetry } from "../../shared/entityRateLimitRetry.ts";
-import { pricePermitFeeProject } from "../../shared/permitFeeModel.mjs";
+import { pricePermitFeeProject, mergePermitFeeSectionActuals } from "../../shared/permitFeeModel.mjs";
 import { copyPermitFeeProject } from "../../shared/permitFeeCopy.mjs";
 import { authenticateSignShopSession } from "../../shared/signShopSession.ts";
 
@@ -314,30 +314,9 @@ Deno.serve(async (req: Request) => {
     }
     if (action === "get_project") {
       const sections = Array.isArray(project.fee_sections) ? project.fee_sections : [];
-      const linked = sections.filter((section: any) => section?.status !== "removed" && id(section?.permit_line_item_id));
-      const actuals = [];
-      for (let offset = 0; offset < linked.length; offset += 5) {
-        const batch = await Promise.all(linked.slice(offset, offset + 5).map(async (section: any) => {
-          const lineId = id(section.permit_line_item_id);
-          const workOrderId = id(project.work_order_id);
-          const row = workOrderId && estimate.work_order_id === workOrderId
-            ? await base44.asServiceRole.entities.PermitLineItem.get(lineId).catch(() => null)
-            : null;
-          const section_id = section.id;
-          if (row?.id !== lineId || row.work_order_id !== workOrderId || row.estimate_id !== estimateId ||
-              row.permit_fee_project_id !== projectId || row.permit_fee_section_id !== section_id) {
-            return { section_id, status: "unavailable" };
-          }
-          if (row.jurisdiction_fee_status === "waived") return { section_id, status: "waived" };
-          const amount = row.jurisdiction_fee_amount;
-          if (amount == null) return { section_id, status: "placeholder" };
-          if (typeof amount !== "number" || !Number.isFinite(amount) || amount < 0) {
-            return { section_id, status: "unavailable" };
-          }
-          return { section_id, status: row.jurisdiction_fee_status === "paid" ? "paid" : "amount_entered", amount };
-        }));
-        actuals.push(...batch);
-      }
+      const actuals = await mergePermitFeeSectionActuals({
+        PermitLineItem: base44.asServiceRole.entities.PermitLineItem, project, estimate,
+      });
       const reconciliation = { unmapped: [], incomplete: false };
       const workOrderId = id(estimate.work_order_id);
       if (workOrderId) {

@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
 import { build, buildSync, transformSync } from "esbuild";
 import { resolve } from "node:path";
-import { pricePermitFeeProject } from "../base44/shared/permitFeeModel.mjs";
+import { pricePermitFeeProject, mergePermitFeeSectionActuals } from "../base44/shared/permitFeeModel.mjs";
 import { copyPermitFeeProject } from "../base44/shared/permitFeeCopy.mjs";
 
 const source = transformSync(readFileSync("base44/functions/permitFeeAction/entry.ts", "utf8"), {
@@ -98,7 +98,7 @@ runInNewContext(source, {
     }) };
     if (name.endsWith("signShopSession.ts")) return { authenticateSignShopSession: async (_, token) => token === "staff" ? { email: "staff@example.test" } : null };
     if (name.endsWith("entityRateLimitRetry.ts")) return { withEntityRateLimitRetry: (client) => client };
-    if (name.endsWith("permitFeeModel.mjs")) return { pricePermitFeeProject };
+    if (name.endsWith("permitFeeModel.mjs")) return { pricePermitFeeProject, mergePermitFeeSectionActuals };
     if (name.endsWith("permitFeeCopy.mjs")) return { copyPermitFeeProject };
     throw new Error(`Unexpected import: ${name}`);
   },

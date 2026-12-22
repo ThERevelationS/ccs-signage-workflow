@@ -92,3 +92,58 @@ export function uninvoicedPermitFeeRows(permitLineItems = [], billedBySection = 
   }
   return rows;
 }
+
+const idstr = (value) => typeof value === "string" && value.length <= 128 ? value.trim() : "";
+
+// Read-only overlay of live PermitLineItem fee data onto a project's linked
+// fee sections (§6.4b: the line item is the single source of truth; section
+// amount/status are derived at read time, never dual-written). Fail-closed:
+// any link that does not verify exactly (row identity, work order, estimate,
+// project, section) derives as "unavailable" rather than trusting it.
+// Used by permitFeeAction.get_project and the customer portal estimate view.
+export async function mergePermitFeeSectionActuals({ PermitLineItem, project, estimate, batchSize = 5 }) {
+  const sections = Array.isArray(project?.fee_sections) ? project.fee_sections : [];
+  const linked = sections.filter((section) => section?.status !== "removed" && idstr(section?.permit_line_item_id));
+  const actuals = [];
+  for (let offset = 0; offset < linked.length; offset += batchSize) {
+    const batch = await Promise.all(linked.slice(offset, offset + batchSize).map(async (section) => {
+      const lineId = idstr(section.permit_line_item_id);
+      const workOrderId = idstr(project.work_order_id);
+      const row = workOrderId && estimate?.work_order_id === workOrderId
+        ? await PermitLineItem.get(lineId).catch(() => null)
+        : null;
+      const section_id = section.id;
+      if (row?.id !== lineId || row.work_order_id !== workOrderId || row.estimate_id !== estimate?.id ||
+          row.permit_fee_project_id !== project?.id || row.permit_fee_section_id !== section_id) {
+        return { section_id, status: "unavailable" };
+      }
+      if (row.jurisdiction_fee_status === "waived") return { section_id, status: "waived" };
+      const amount = row.jurisdiction_fee_amount;
+      if (amount == null) return { section_id, status: "placeholder" };
+      if (typeof amount !== "number" || !Number.isFinite(amount) || amount < 0) {
+        return { section_id, status: "unavailable" };
+      }
+      return { section_id, status: row.jurisdiction_fee_status === "paid" ? "paid" : "amount_entered", amount };
+    }));
+    actuals.push(...batch);
+  }
+  return actuals;
+}
+
+// Customer-facing rollup of merged actuals: the sum of known (entered/paid)
+// jurisdiction fees and the count of sections still unresolved. Waived
+// sections contribute nothing by design (§6.4b); "unavailable" links count
+// as unresolved so the display never claims completeness it cannot verify.
+export function summarizePermitFeeActuals(actuals = []) {
+  let knownCents = 0;
+  let unresolved = 0;
+  for (const actual of actuals) {
+    if (actual?.status === "amount_entered" || actual?.status === "paid") {
+      const amount = cents(actual.amount);
+      if (amount !== null) knownCents += amount;
+    } else if (actual?.status === "placeholder" || actual?.status === "unavailable") {
+      unresolved += 1;
+    }
+  }
+  return { actualTotal: knownCents / 100, unresolvedCount: unresolved };
+}

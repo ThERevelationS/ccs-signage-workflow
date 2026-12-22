@@ -8,7 +8,7 @@ import {
 } from "../../shared/opportunityFoundationPersistence.mjs";
 import { loadAllEntityRows } from "../../shared/pagedEntityRows.ts";
 import { buildDeliveryPlan } from "../../shared/delivery.ts";
-import { hasPermitFeeQuoteNotice } from "../../shared/permitFeeModel.mjs";
+import { hasPermitFeeQuoteNotice, mergePermitFeeSectionActuals, summarizePermitFeeActuals } from "../../shared/permitFeeModel.mjs";
 
 // Resolve a stored "salesperson"/"assigned_to" display name to a staff email —
 // the same contract notificationAction.resolveStaffEmail uses.
@@ -167,6 +167,43 @@ async function estimatePortalView(estimate: any, base44: any) {
     });
   const bundled = round2(items.filter((i: any) => i?.include_in_customer === false).reduce((s: number, i: any) => s + priceOf(i), 0));
   if (bundled > 0) sections.push({ name: "Additional project scope", description: "", quantity: 1, amount: bundled });
+  // X3-04: once jurisdiction fees are known, expose their actual total so the
+  // portal estimate view can show "Permit fees: $X (actual)". Read-only merge
+  // of the live PermitLineItems (single source of truth, §6.4b); any failure
+  // degrades to the amount-free TBD notice rather than breaking the quote view.
+  let permitFeeActuals: any = {};
+  try {
+    const permitProjectIds = [...new Set(items
+      .filter((i: any) => i?.module_key === "permitting" && clean(i?.project_id))
+      .map((i: any) => clean(i.project_id)))];
+    if (permitProjectIds.length) {
+      let actualTotal = 0;
+      let unresolvedCount = 0;
+      let linkedProjects = 0;
+      for (const projectId of permitProjectIds) {
+        const project = await base44.asServiceRole.entities.PermitFeeProject.get(projectId).catch(() => null);
+        if (project?.id !== projectId || project.estimate_id !== clean(estimate?.id)) continue;
+        const actuals = await mergePermitFeeSectionActuals({
+          PermitLineItem: base44.asServiceRole.entities.PermitLineItem, project, estimate,
+        });
+        if (!actuals.length) continue;
+        linkedProjects += 1;
+        const summary = summarizePermitFeeActuals(actuals);
+        actualTotal += summary.actualTotal;
+        unresolvedCount += summary.unresolvedCount;
+        // Non-removed sections with no line link are still unresolved too.
+        const projectSections = Array.isArray(project.fee_sections) ? project.fee_sections : [];
+        unresolvedCount += projectSections.filter((section: any) =>
+          section?.status !== "removed" && !clean(section?.permit_line_item_id)).length;
+      }
+      if (linkedProjects) {
+        permitFeeActuals = {
+          permit_fee_actual_total: Math.round(actualTotal * 100) / 100,
+          permit_fee_unresolved_count: unresolvedCount,
+        };
+      }
+    }
+  } catch { /* degrade to the amount-free notice */ }
   return {
     id: clean(estimate?.id),
     estimate_number: clean(estimate?.estimate_number),
@@ -188,6 +225,7 @@ async function estimatePortalView(estimate: any, base44: any) {
     can_respond: clean(estimate?.status) === "sent",
     section_acceptance_mode: estimate?.section_acceptance_mode === true,
     sections,
+    ...permitFeeActuals,
   };
 }
 

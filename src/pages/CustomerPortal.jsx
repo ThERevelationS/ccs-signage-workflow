@@ -251,6 +251,27 @@ function SignaturePad({ onChange }) {
   );
 }
 
+// X3-04: once jurisdiction fees are known the estimate view leads with the
+// actual total; sections still unresolved keep an honest TBD note. Before any
+// fee is known (or if actuals fail to load) the amount-free notice stands.
+function PermitFeeNotice({ estimate }) {
+  const actual = estimate?.permit_fee_actual_total;
+  if (actual != null) {
+    return (
+      <div className="mt-3 text-sm text-slate-700">
+        <p>Permit fees: {money(actual)} (actual)</p>
+        {Number(estimate?.permit_fee_unresolved_count) > 0 && (
+          <p className="mt-1">Additional jurisdiction fees are still to be determined at filing and will be billed at actual cost.</p>
+        )}
+      </div>
+    );
+  }
+  if (estimate?.show_permit_fee_notice === true) {
+    return <p className="mt-3 text-sm text-slate-700">{PERMIT_FEE_QUOTE_NOTICE}</p>;
+  }
+  return null;
+}
+
 function QuoteCard({ quote, onRespond, onCounter, busy }) {
   const [mode, setMode] = useState("");
   const [note, setNote] = useState("");
@@ -328,9 +349,7 @@ function QuoteCard({ quote, onRespond, onCounter, busy }) {
           )}
         </div>
       )}
-      {quote.show_permit_fee_notice === true && (
-        <p className="mt-3 text-sm text-slate-700">{PERMIT_FEE_QUOTE_NOTICE}</p>
-      )}
+      <PermitFeeNotice estimate={quote} />
       {respondable && !mode && (
         <div className="mt-4 flex flex-wrap gap-2">
           <button type="button" onClick={() => setMode("approve")} disabled={busy}
@@ -968,9 +987,7 @@ export default function CustomerPortal() {
                       ))}
                     </div>
                   )}
-                  {data.estimate.show_permit_fee_notice === true && (
-                    <p className="mt-3 text-sm text-slate-700">{PERMIT_FEE_QUOTE_NOTICE}</p>
-                  )}
+                  <PermitFeeNotice estimate={data.estimate} />
                 </div>
                 <div className="flex items-center justify-between text-xs text-slate-400">
                   <span className="flex items-center gap-1"><ShieldCheck className="h-3.5 w-3.5" />Read-only view — this page reflects the live estimate.</span>
