@@ -1,0 +1,217 @@
+{
+  "name": "MediaAsset",
+  "type": "object",
+  "description": "One jobsite photo or video. Owned by a company and filed against an existing WorkOrder. Holds the capture facts plus where each stored file (original, preview, thumbnail, marked-up versions) actually lives. Written and read only by the media backend functions.",
+  "properties": {
+    "company_id": {
+      "type": "string",
+      "description": "Company that owns this photo. Every read and write is scoped to it."
+    },
+    "operation_id": {
+      "type": "string",
+      "description": "Client upload identifier. A retried upload reuses it, so one photo never becomes two records."
+    },
+    "work_order_id": {
+      "type": "string",
+      "description": "Job (WorkOrder) this photo documents."
+    },
+    "customer_id": {
+      "type": "string",
+      "description": "Customer linked to the job when the photo was filed."
+    },
+    "client_name": {
+      "type": "string",
+      "description": "Cached client name for search and captions."
+    },
+    "job_title": {
+      "type": "string",
+      "description": "Cached job title for search and captions."
+    },
+    "job_ref": {
+      "type": "string",
+      "description": "Cached estimate / invoice number for search and captions."
+    },
+    "stage": {
+      "type": "string",
+      "description": "Workflow stage (department) the job was in when the photo was added."
+    },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "photo",
+        "video"
+      ],
+      "enumColors": [
+        "blue",
+        "purple"
+      ],
+      "default": "photo"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "uploading",
+        "ready",
+        "deleted"
+      ],
+      "enumColors": [
+        "yellow",
+        "green",
+        "gray"
+      ],
+      "default": "uploading",
+      "description": "Only 'ready' photos appear in galleries. 'deleted' photos are recoverable."
+    },
+    "file_name": {
+      "type": "string",
+      "description": "Original file name."
+    },
+    "file_ext": {
+      "type": "string"
+    },
+    "mime_type": {
+      "type": "string"
+    },
+    "size_bytes": {
+      "type": "number"
+    },
+    "width": {
+      "type": "number",
+      "description": "Display width after orientation is applied."
+    },
+    "height": {
+      "type": "number",
+      "description": "Display height after orientation is applied."
+    },
+    "duration_seconds": {
+      "type": "number",
+      "description": "Video length."
+    },
+    "orientation": {
+      "type": "number",
+      "description": "Original EXIF orientation flag, kept for reference."
+    },
+    "checksum": {
+      "type": "string",
+      "description": "SHA-256 of the original file."
+    },
+    "captured_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "captured_day": {
+      "type": "string",
+      "format": "date",
+      "description": "Local calendar day of capture, used for gallery grouping."
+    },
+    "captured_time": {
+      "type": "string",
+      "description": "Local clock time of capture (HH:MM). Blank when unknown."
+    },
+    "captured_source": {
+      "type": "string",
+      "enum": [
+        "camera",
+        "exif",
+        "file_date",
+        "upload"
+      ],
+      "description": "Where the capture time came from: the in-app camera, the photo's own metadata, the file's date, or the upload time."
+    },
+    "uploaded_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "uploaded_by_email": {
+      "type": "string"
+    },
+    "uploaded_by_name": {
+      "type": "string"
+    },
+    "gps_lat": {
+      "type": "number"
+    },
+    "gps_lng": {
+      "type": "number"
+    },
+    "gps_accuracy_m": {
+      "type": "number"
+    },
+    "gps_source": {
+      "type": "string",
+      "enum": [
+        "exif",
+        "device"
+      ],
+      "description": "Blank when no location was available."
+    },
+    "tags": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "default": []
+    },
+    "description": {
+      "type": "string"
+    },
+    "objects": {
+      "type": "object",
+      "additionalProperties": true,
+      "description": "Stored files keyed by part (original, preview, thumb, edited_preview, edited_thumb). Each entry keeps its own provider, key, folder, size, type, status and verification time."
+    },
+    "annotated": {
+      "type": "boolean",
+      "default": false,
+      "description": "True when the current markup has at least one object or image adjustment."
+    },
+    "annotation_version": {
+      "type": "number",
+      "default": 0,
+      "description": "Current MediaAnnotation version. Saves must name the version they started from."
+    },
+    "edited_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "edited_by_name": {
+      "type": "string"
+    },
+    "deleted_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "deleted_by": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "company_id",
+    "operation_id",
+    "work_order_id",
+    "kind",
+    "file_name"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "__mediaasset_backend_only__"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "__mediaasset_backend_only__"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "__mediaasset_backend_only__"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "__mediaasset_backend_only__"
+      }
+    }
+  }
+}

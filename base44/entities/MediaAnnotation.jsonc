@@ -1,0 +1,64 @@
+{
+  "name": "MediaAnnotation",
+  "type": "object",
+  "description": "One saved version of a photo's markup. Versions are append-only and the original photo is never changed; the newest version number is mirrored on MediaAsset. Written and read only by the media backend functions.",
+  "properties": {
+    "company_id": {
+      "type": "string"
+    },
+    "media_id": {
+      "type": "string",
+      "description": "MediaAsset this markup belongs to."
+    },
+    "version": {
+      "type": "number",
+      "description": "1, 2, 3\u2026 per photo."
+    },
+    "document": {
+      "type": "object",
+      "additionalProperties": true,
+      "description": "Editable markup: objects, crop, rotation, adjustments and calibration in source-image coordinates."
+    },
+    "object_count": {
+      "type": "number",
+      "default": 0
+    },
+    "saved_by_email": {
+      "type": "string"
+    },
+    "saved_by_name": {
+      "type": "string"
+    },
+    "saved_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "required": [
+    "company_id",
+    "media_id",
+    "version"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "__mediaannotation_backend_only__"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "__mediaannotation_backend_only__"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "__mediaannotation_backend_only__"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "__mediaannotation_backend_only__"
+      }
+    }
+  }
+}

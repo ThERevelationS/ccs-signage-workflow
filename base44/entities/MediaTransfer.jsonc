@@ -1,0 +1,107 @@
+{
+  "name": "MediaTransfer",
+  "type": "object",
+  "description": "A second copy of a stored original going to another storage location (shop server or Google Drive). Tracked separately so a failed backup never looks like a failed upload. Written and read only by the media backend functions.",
+  "properties": {
+    "company_id": {
+      "type": "string"
+    },
+    "media_id": {
+      "type": "string"
+    },
+    "work_order_id": {
+      "type": "string"
+    },
+    "file_name": {
+      "type": "string"
+    },
+    "size_bytes": {
+      "type": "number"
+    },
+    "provider": {
+      "type": "string",
+      "enum": [
+        "google_drive",
+        "shop_server"
+      ],
+      "enumColors": [
+        "green",
+        "blue"
+      ]
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "queued",
+        "copying",
+        "verified",
+        "failed"
+      ],
+      "enumColors": [
+        "gray",
+        "yellow",
+        "green",
+        "red"
+      ],
+      "default": "queued"
+    },
+    "folder": {
+      "type": "string",
+      "description": "Destination folder decided when the copy was queued."
+    },
+    "target_name": {
+      "type": "string"
+    },
+    "provider_key": {
+      "type": "string",
+      "description": "Drive file id, or the server path once filed."
+    },
+    "command_id": {
+      "type": "string",
+      "description": "File Bridge command handling a shop-server copy."
+    },
+    "attempts": {
+      "type": "number",
+      "default": 0
+    },
+    "lease_until": {
+      "type": "string",
+      "format": "date-time",
+      "description": "While in the future, another worker is already copying this file."
+    },
+    "last_error": {
+      "type": "string"
+    },
+    "verified_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "required": [
+    "company_id",
+    "media_id",
+    "provider"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "__mediatransfer_backend_only__"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "__mediatransfer_backend_only__"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "__mediatransfer_backend_only__"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "__mediatransfer_backend_only__"
+      }
+    }
+  }
+}

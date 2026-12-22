@@ -1,0 +1,69 @@
+{
+  "name": "MediaSettings",
+  "type": "object",
+  "description": "One row per company: photo storage destinations, folder and file naming, tag library and capture preferences. Holds no credentials. Written and read only by the media backend functions.",
+  "properties": {
+    "company_id": {
+      "type": "string"
+    },
+    "revision": {
+      "type": "number",
+      "default": 0,
+      "description": "Increases on every save so two admins cannot overwrite each other."
+    },
+    "storage": {
+      "type": "object",
+      "additionalProperties": true,
+      "description": "Destination rules, folder and file name templates, shop-server folder root and Google Drive root folder."
+    },
+    "tags": {
+      "type": "array",
+      "description": "Photo tag library.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "archived": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      }
+    },
+    "capture": {
+      "type": "object",
+      "additionalProperties": true,
+      "description": "Capture preferences such as recording location with camera photos."
+    },
+    "updated_by_email": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "company_id"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "__mediasettings_backend_only__"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "__mediasettings_backend_only__"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "__mediasettings_backend_only__"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "__mediasettings_backend_only__"
+      }
+    }
+  }
+}

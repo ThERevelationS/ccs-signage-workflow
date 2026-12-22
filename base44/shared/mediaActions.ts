@@ -1,0 +1,41 @@
+// Every media action the browser can ask for, by name.
+import { MediaContext } from './mediaContext.ts';
+import { listVersions, openAnnotation, saveAnnotation } from './mediaAnnotations.ts';
+import { deleteMedia, moveMedia, restoreMedia, tagMedia, updateMedia } from './mediaEdits.ts';
+import { mediaError } from './mediaModel.ts';
+import { bootstrap, getLinks, getMedia, jobSummary, listMedia, listMediaIds } from './mediaReads.ts';
+import { getSettings, previewRoute, saveSettings, saveTagLibrary, testProvider } from './mediaSettings.ts';
+import { listTransfers, retryTransfers } from './mediaTransfers.ts';
+import { beginUploads, completeUpload } from './mediaUploads.ts';
+
+const ACTIONS: Record<string, (ctx: MediaContext, body: any) => Promise<any>> = {
+  bootstrap,
+  list: listMedia,
+  ids: listMediaIds,
+  get: getMedia,
+  links: getLinks,
+  job_summary: jobSummary,
+  begin_uploads: beginUploads,
+  complete_upload: completeUpload,
+  update: updateMedia,
+  tag: tagMedia,
+  move: moveMedia,
+  delete: deleteMedia,
+  restore: restoreMedia,
+  annotation_open: openAnnotation,
+  annotation_save: saveAnnotation,
+  annotation_versions: listVersions,
+  settings_get: getSettings,
+  settings_save: saveSettings,
+  settings_test: (ctx, body) => testProvider(ctx, String(body?.provider || '')),
+  route_preview: previewRoute,
+  tags_save: saveTagLibrary,
+  transfers: listTransfers,
+  transfers_retry: retryTransfers,
+};
+
+export async function runMediaAction(ctx: MediaContext, body: any) {
+  const action = ACTIONS[String(body?.action || '')];
+  if (!action) throw mediaError('That photo action is not available.');
+  return action(ctx, body);
+}
