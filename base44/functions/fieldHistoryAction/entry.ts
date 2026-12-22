@@ -3,6 +3,7 @@ import { withEntityRateLimitRetry } from '../../shared/entityRateLimitRetry.ts';
 import { secrets } from 'base44:runtime';
 import { authenticateSignShopSession } from '../../shared/signShopSession.ts';
 import { equivalent, trackedConditionalSave } from '../../shared/fieldAudit.ts';
+import { guardTaskCompletion } from '../../shared/taskEvidence.ts';
 import { readRemoteFieldHistory } from '../../shared/smartsheetCellHistory.ts';
 import { measuredSmartsheetFetch, measureSyncEntities, observeSmartsheetBody } from '../../shared/smartsheetTraceIO.ts';
 import { tracedSyncRequest, beginSyncTraceStorage } from '../../shared/smartsheetTraceLifecycle.ts';
@@ -185,6 +186,7 @@ async function fieldHistoryHandler(req) {
           Object.prototype.hasOwnProperty.call(body.guard_fields || {},field))) {
         await verifyGuardedSipsTaskEligibility(base44,record);
       }
+      await guardTaskCompletion(base44.asServiceRole.entities,type,record,patch);
       const saved=await trackedConditionalSave(base44,type,record,patch,actor);
       return Response.json({success:true,record:saved});
     }

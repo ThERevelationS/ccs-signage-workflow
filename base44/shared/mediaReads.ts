@@ -21,13 +21,21 @@ async function tileLinks(ctx: MediaContext, assets: any[]): Promise<Record<strin
   return { ...await linkParts(ctx, plain, 'thumb'), ...await linkParts(ctx, edited, 'edited_thumb') };
 }
 
+// How many tasks each photo is on, so the viewer only asks when there are some.
+async function taskCounts(ctx: MediaContext, assets: any[]): Promise<Record<string, number>> {
+  if (!assets.length) return {};
+  const { rows } = await ctx.db.MediaTaskLink.aggregate({ query: { company_id: ctx.companyId, media_id: { $in: assets.map((asset) => asset.id) } }, groupBy: 'media_id' });
+  return Object.fromEntries((rows || []).map((row: any) => [row.media_id, row.count]));
+}
+
 // Tiles kept in Google Drive carry no link here; the browser collects those
 // through getTiles, several at a time.
 export async function publicWithTiles(ctx: MediaContext, assets: any[]) {
-  const links = await tileLinks(ctx, assets);
+  const [links, tasks] = await Promise.all([tileLinks(ctx, assets), taskCounts(ctx, assets)]);
   return assets.map((asset) => ({
     ...publicAsset(asset, links[asset.id] ? { thumb: links[asset.id] } : {}),
     has_tile: tileStored(asset) || drawnByDrive(asset),
+    task_links: tasks[asset.id] || 0,
   }));
 }
 

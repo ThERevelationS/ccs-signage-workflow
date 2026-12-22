@@ -1,0 +1,93 @@
+{
+  "name": "MediaTaskLink",
+  "type": "object",
+  "description": "One photo or video attached to one existing task. The task itself stays on its job (WorkOrder.notes) or in GeneralTask. Written and read only by backend functions.",
+  "properties": {
+    "company_id": {
+      "type": "string",
+      "description": "Company that owns the photo and the task."
+    },
+    "media_id": {
+      "type": "string",
+      "description": "MediaAsset that is attached."
+    },
+    "work_order_id": {
+      "type": "string",
+      "description": "Job the task is on, or 'office' for a general office task."
+    },
+    "task_id": {
+      "type": "string",
+      "description": "Id of the task on that job, or the GeneralTask id."
+    },
+    "role": {
+      "type": "string",
+      "enum": [
+        "before",
+        "done",
+        "reference"
+      ],
+      "enumColors": [
+        "yellow",
+        "green",
+        "gray"
+      ],
+      "default": "reference",
+      "description": "Before the work, proof of finished work, or for reference only. Reference photos never count as proof."
+    },
+    "pin": {
+      "type": "object",
+      "description": "Spot on the photo this task is about, as shares of the original photo's width and height. Blank when not pinned.",
+      "properties": {
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        }
+      }
+    },
+    "gone": {
+      "type": "boolean",
+      "default": false,
+      "description": "True while the photo is in the trash. Restoring the photo brings the link back."
+    },
+    "linked_by_email": {
+      "type": "string"
+    },
+    "linked_by_name": {
+      "type": "string"
+    },
+    "linked_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "required": [
+    "company_id",
+    "media_id",
+    "work_order_id",
+    "task_id"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "__mediatasklink_backend_only__"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "__mediatasklink_backend_only__"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "__mediatasklink_backend_only__"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "__mediatasklink_backend_only__"
+      }
+    }
+  }
+}

@@ -3,6 +3,7 @@ import { authenticateSignShopSession } from '../../shared/signShopSession.ts';
 import { kioskWriteAllowed, resolveKioskPrincipal } from '../../shared/kioskAccess.ts';
 import { withEntityRateLimitRetry } from '../../shared/entityRateLimitRetry.ts';
 import { coerceToDeclaredScalars } from '../../shared/entityWriteTypeGuard.ts';
+import { guardTaskCompletion } from '../../shared/taskEvidence.ts';
 
 // Session-authenticated write gateway for staff-tier entities. Entity RLS is
 // backend-only now, so every staff-facing mutation flows through this narrow
@@ -368,6 +369,7 @@ Deno.serve(async (req) => {
           data.change_log = log;
         }
       }
+      await guardTaskCompletion(base44.asServiceRole.entities, entityName, current, data);
       const saved = await entity.update(id, data);
       return Response.json({ success: true, record: saved });
     }
@@ -399,6 +401,7 @@ Deno.serve(async (req) => {
       // Identity/system fields are never client-supplied.
       for (const f of ['id', 'created_date', 'updated_date', 'created_by']) delete (patch as any)[f];
       coerceToDeclaredScalars(entityName, patch);
+      await guardTaskCompletion(base44.asServiceRole.entities, entityName, current, patch);
       const result = await entity.updateMany({ id: queryId, updated_date: queryVersion }, { $set: patch });
       return Response.json({ success: true, result });
     }
@@ -436,8 +439,8 @@ Deno.serve(async (req) => {
     throw bad('Unsupported operation.');
   } catch (error: any) {
     const status = Number(error?.status || 500);
-    if ([400, 401, 403, 404, 409, 429].includes(status)) {
-      return Response.json({ error: error?.message || 'Write failed.' }, { status });
+    if ([400, 401, 403, 404, 409, 422, 429].includes(status)) {
+      return Response.json({ error: error?.message || 'Write failed.', ...(status === 422 && error?.code ? { code: error.code } : {}) }, { status });
     }
     console.error('staffEntityWrite error:', error);
     return Response.json({ error: 'The record could not be saved. Try again.' }, { status: 500 });

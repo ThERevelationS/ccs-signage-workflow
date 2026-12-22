@@ -194,11 +194,16 @@ export async function renameTag(ctx: MediaContext, body: any) {
   if (!current.tags.some((tag: any) => tag.name === from)) throw mediaError('That tag is no longer in the list.', 404);
   if (current.tags.some((tag: any) => tag.name !== from && tag.name.toLowerCase() === to.toLowerCase())) throw mediaError('There is already a tag with that name.', 409);
   const settings = await writeMediaSettings(ctx, current, { tags: current.tags.map((tag: any) => (tag.name === from ? { ...tag, name: to } : tag)) });
-  const everywhere = async (match: any, change: any) => {
-    for (let page = await ctx.db.MediaAsset.updateMany(match, change); page?.has_more;) page = await ctx.db.MediaAsset.updateMany(match, change);
+  const rename = async (entity: any, field: string) => {
+    const everywhere = async (match: any, change: any) => {
+      for (let page = await entity.updateMany(match, change); page?.has_more;) page = await entity.updateMany(match, change);
+    };
+    await everywhere({ company_id: ctx.companyId, [field]: { $in: [from], $nin: [to] } }, { $addToSet: { [field]: to } });
+    await everywhere({ company_id: ctx.companyId, [field]: from }, { $pull: { [field]: from } });
   };
-  await everywhere({ company_id: ctx.companyId, tags: { $in: [from], $nin: [to] } }, { $addToSet: { tags: to } });
-  await everywhere({ company_id: ctx.companyId, tags: from }, { $pull: { tags: from } });
+  await rename(ctx.db.MediaAsset, 'tags');
+  // Tasks that ask for a photo with this tag follow its new name.
+  await rename(ctx.db.TaskRequirement, 'rules.tags');
   await auditMedia(ctx, 'tag_renamed', `${from} to ${to}`);
   return { tags: settings.tags, revision: settings.revision };
 }

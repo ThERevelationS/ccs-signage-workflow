@@ -7,6 +7,7 @@ import { categoryOf, cleanUpload, MEDIA_LIMITS, mediaError, mediaTypeOf, sniffMe
 import { publicWithTiles } from './mediaReads.ts';
 import { driveRootId, loadMediaSettings, placeFile, routeFor } from './mediaSettings.ts';
 import { deleteDriveFile, openDriveUpload, readDriveBytes, readDriveFile } from './mediaStorageDrive.ts';
+import { attachStored } from './mediaTasks.ts';
 import { advanceTransfers, queueCopy, runTransfer } from './mediaTransfers.ts';
 
 const BASE_PARTS = ['original', 'preview', 'thumb'];
@@ -124,6 +125,10 @@ export async function beginUploads(ctx: MediaContext, body: any) {
       results.set(operation_id, { operation_id, media_id: asset?.id, state: 'refused', error: error.message, status: error.status || 500, code: error.code });
     }
   }
+  // A photo that was already here still belongs on the task it was sent from.
+  const here = requested.map((raw: any) => ({ result: results.get(String(raw?.operation_id || '')), task: raw?.task })).filter(({ result, task }: any) => task && result?.asset);
+  const problems = await attachStored(ctx, here.map(({ result, task }: any) => ({ media_id: result.media_id, task })));
+  for (const { result } of here) result.task_error = problems.get(result.media_id);
   return { items: requested.map((raw: any) => results.get(String(raw?.operation_id || ''))).filter(Boolean) };
 }
 
@@ -215,6 +220,7 @@ export async function completeUploads(ctx: MediaContext, body: any) {
   const outcomes = await Promise.all(sent.map((item: any) =>
     finishUpload(ctx, rows.get(String(item?.media_id || '')), item).catch((error: any) => ({ error }))));
   const finished = outcomes.filter((outcome: any) => outcome.asset);
+  const problems = await attachStored(ctx, sent.map((item: any, index: number) => ({ media_id: (outcomes[index] as any).asset?.id, task: item?.task })).filter(({ media_id, task }: any) => media_id && task));
   const shown = new Map((await publicWithTiles(ctx, finished.map((outcome: any) => outcome.asset))).map((asset: any) => [asset.id, asset]));
   const originals = finished.filter((outcome: any) => outcome.first).map((outcome: any) => outcome.asset);
   if (originals.length) ctx.defer(startCopies(ctx, originals).then(() => clearAbandoned(ctx)));
@@ -222,7 +228,7 @@ export async function completeUploads(ctx: MediaContext, body: any) {
     items: sent.map((item: any, index: number) => {
       const { asset, error } = outcomes[index] as any;
       if (error) return { operation_id: item?.operation_id, error: String(error.message), status: error.status || 500, code: error.code };
-      return { operation_id: item?.operation_id, asset: shown.get(asset.id), missing: BASE_PARTS.filter((part) => !storedPart(asset, part)) };
+      return { operation_id: item?.operation_id, asset: shown.get(asset.id), missing: BASE_PARTS.filter((part) => !storedPart(asset, part)), task_error: problems.get(asset.id) };
     }),
   };
 }

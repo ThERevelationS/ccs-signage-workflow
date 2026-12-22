@@ -1,0 +1,80 @@
+{
+  "name": "TaskRequirement",
+  "type": "object",
+  "description": "What one existing task needs before it can be marked complete, and the answers given so far. Kept apart from the task so an ordinary edit can neither drop nor fake it. Every task save is checked against it on the server. Written and read only by backend functions.",
+  "properties": {
+    "company_id": {
+      "type": "string"
+    },
+    "work_order_id": {
+      "type": "string",
+      "description": "Job the task is on, or 'office' for a general office task."
+    },
+    "task_id": {
+      "type": "string",
+      "description": "Id of the task on that job, or the GeneralTask id."
+    },
+    "rules": {
+      "type": "object",
+      "additionalProperties": true,
+      "description": "Photos and videos of finished work, a before photo, tags, markup, a measurement, new photos only, a written explanation, a numeric reading. All blank means nothing is needed."
+    },
+    "answers": {
+      "type": "object",
+      "additionalProperties": true,
+      "description": "Written explanation and numeric reading, with who gave them and when."
+    },
+    "since": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the task was created. 'New photos only' counts photos taken after this."
+    },
+    "overridden": {
+      "type": "boolean",
+      "default": false,
+      "description": "True when a manager allowed this task to be finished without its proof. Cleared when the task is reopened."
+    },
+    "override": {
+      "type": "object",
+      "additionalProperties": true,
+      "description": "Latest exception: the reason, who allowed it and when."
+    },
+    "set_by_email": {
+      "type": "string"
+    },
+    "set_by_name": {
+      "type": "string"
+    },
+    "set_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "required": [
+    "company_id",
+    "work_order_id",
+    "task_id"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "__taskrequirement_backend_only__"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "__taskrequirement_backend_only__"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "__taskrequirement_backend_only__"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "__taskrequirement_backend_only__"
+      }
+    }
+  }
+}

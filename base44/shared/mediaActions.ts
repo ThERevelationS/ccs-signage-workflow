@@ -5,6 +5,7 @@ import { deleteMedia, moveMedia, restoreMedia, tagMedia, updateMedia } from './m
 import { mediaError } from './mediaModel.ts';
 import { bootstrap, getLinks, getMedia, getTiles, jobSummary, listMedia, listMediaIds, listPeople } from './mediaReads.ts';
 import { getSettings, previewRoute, renameTag, saveSettings, saveTagLibrary, testProvider } from './mediaSettings.ts';
+import { attachPhotos, detachPhotos, jobTasks, openTask, overrideTaskNeeds, photoTasks, saveTaskAnswers, saveTaskNeeds, taskMarks } from './mediaTasks.ts';
 import { listTransfers, retryTransfers } from './mediaTransfers.ts';
 import { beginUploads, cancelUploads, completeUploads } from './mediaUploads.ts';
 
@@ -29,6 +30,15 @@ const ACTIONS: Record<string, (ctx: MediaContext, body: any) => Promise<any>> = 
   annotation_targets: openEditedParts,
   annotation_save: saveAnnotation,
   annotation_versions: listVersions,
+  task_open: openTask,
+  task_marks: taskMarks,
+  job_tasks: jobTasks,
+  photo_tasks: photoTasks,
+  task_attach: attachPhotos,
+  task_detach: detachPhotos,
+  task_needs: saveTaskNeeds,
+  task_answers: saveTaskAnswers,
+  task_override: overrideTaskNeeds,
   settings_get: getSettings,
   settings_save: saveSettings,
   settings_test: (ctx, body) => testProvider(ctx, String(body?.provider || '')),
