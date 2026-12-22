@@ -20,6 +20,7 @@ const pageComponents = {
   mondaymorningmeeting: lazy(() => import("@/pages/MondayMorningMeeting")),
   financials: lazy(() => import("@/pages/Financials")),
   timeclock: lazy(() => import("@/pages/TimeClock")),
+  photos: lazy(() => import("@/components/media/PhotosPane")),
 };
 
 export function useMultiPageView() {

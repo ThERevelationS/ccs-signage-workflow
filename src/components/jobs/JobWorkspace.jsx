@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
@@ -57,6 +57,12 @@ import {
   RecordLink,
   StatusChip,
 } from "@/components/kit";
+import PageLoading from "@/components/layout/PageLoading";
+import { lazyPage } from "@/lib/lazyPage";
+import { describeJob } from "@/components/media/jobs";
+import { useJobPhotos } from "@/components/media/useJobPhotos";
+
+const Gallery = lazyPage(() => import("@/components/media/gallery/Gallery"));
 
 const EMPTY_ARRAY = [];
 
@@ -299,6 +305,7 @@ export default function JobWorkspace() {
     () => workspaceTabBadges(wo, { payments: financials?.payments || [] }),
     [wo, financials]
   );
+  const { data: photos } = useJobPhotos(wo?.id);
   // Auto-suggest: once linked financials cover the deposit, the card nudges
   // staff to flip deposit_invoiced. Suggest-only -- the flag is still set by
   // an explicit audited write, never silently derived.
@@ -573,8 +580,13 @@ export default function JobWorkspace() {
           panels (the products table + financials card); the other five are
           self-contained and only the history/overrides pair trigger the lazy
           activity read above. */}
-      <WorkspaceTabBar active={activeTab} onSelect={setActiveTab} badges={tabBadges} />
+      <WorkspaceTabBar active={activeTab} onSelect={setActiveTab} badges={{ ...tabBadges, photos: photos?.total }} />
 
+      {activeTab === "photos" && (
+        <Suspense fallback={<PageLoading />}>
+          <Gallery jobId={wo.id} job={describeJob(wo)} />
+        </Suspense>
+      )}
       {activeTab === "contact" && <OrderContactPanel workOrder={wo} />}
       {activeTab === "address" && <AddressInfoPanel workOrder={wo} />}
       {activeTab === "notes" && <NotesPanel workOrder={wo} />}

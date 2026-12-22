@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useCallback, createContext, useContext, useRef, Fragment } from "react";
+import { useState, useEffect, useMemo, useCallback, createContext, useContext, useRef, Fragment, Suspense } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { createPageUrl } from "@/utils";
@@ -46,6 +46,7 @@ import {
   FolderPlus,
   PencilLine,
   Trash2,
+  Camera,
 } from "lucide-react";
 import { DarkModeSwitch } from "react-toggle-dark-mode";
 import { AuthProvider, useAuth } from "@/components/auth/EmailGate";
@@ -101,6 +102,10 @@ import {
   saveNavOrder,
 } from "@/components/layout/navPreferences";
 import { useWorkspacePreferences, WorkspacePreferencesProvider } from "@/components/layout/WorkspacePreferencesProvider";
+import { lazyPage } from "@/lib/lazyPage";
+
+// Photo uploads keep going on every page, so their progress shows on every page.
+const UploadTray = lazyPage(() => import("@/components/media/upload/UploadTray"));
 
 const EMPTY_ARRAY = [];
 
@@ -119,6 +124,7 @@ const navigationItems = [
   { title: "Production", url: createPageUrl("Production"), icon: Hammer, accent: "#4ADE80" },
   { title: "Fabrication", url: createPageUrl("Fabrication"), icon: Wrench, accent: "#C084FC" },
   { title: "Installation/Delivery", url: createPageUrl("InstallationDeliver"), icon: Truck, accent: "#FB923C" },
+  { title: "Photos & Documentation", url: createPageUrl("Photos"), icon: Camera, accent: "#818CF8" },
   { title: "SOP", url: createPageUrl("SOP"), icon: BookOpen, accent: "#F472B6" },
   { title: "Server Files", url: createPageUrl("ServerFiles"), icon: HardDrive, accent: "#94A3B8" },
   { title: "Order Form", url: createPageUrl("OrderForm"), icon: ClipboardList, accent: "#34D399" },
@@ -2122,6 +2128,7 @@ function LayoutContent({ children }) {
           </MultiPageContext.Provider>
         </motion.main>
 
+        {currentUser && <Suspense fallback={null}><UploadTray /></Suspense>}
         <SyncConflictAlert currentUser={currentUser} sessionToken={sessionToken}/>
         {/* Smartsheet Sync Status Widget — persistent on every page */}
         <SmartsheetSyncWidget

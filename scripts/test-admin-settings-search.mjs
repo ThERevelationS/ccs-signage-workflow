@@ -11,10 +11,10 @@ import {
 const page = readFileSync(new URL('../src/pages/AdminSettings.jsx', import.meta.url), 'utf8');
 const searchUi = readFileSync(new URL('../src/components/admin/AdminSettingsSearch.jsx', import.meta.url), 'utf8');
 
-test('Search indexes all 17 Admin pages and 15 real nested settings', () => {
+test('Search indexes all 19 Admin pages and 15 real nested settings', () => {
   const pageValues = ADMIN_TAB_GROUPS.flatMap((group) => group.tabs);
   const nestedValues = Object.values(ADMIN_NESTED_TABS).flat();
-  assert.equal(pageValues.length, 17);
+  assert.equal(pageValues.length, 19);
   assert.equal(nestedValues.length, 15);
   for (const tab of pageValues) {
     const result = searchAdminSettings(tab.label, true, 26).find((entry) => entry.id === tab.value);

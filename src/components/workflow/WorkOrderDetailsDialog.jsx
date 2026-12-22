@@ -68,6 +68,7 @@ import SipChecklistSection from "./SipChecklistSection";
 import CreateRiderDialog from "./CreateRiderDialog";
 import WorkOrderForm from "./WorkOrderForm";
 import WorkOrderFiles from "./WorkOrderFiles";
+import JobPhotosCard from "@/components/media/JobPhotosCard";
 import { useAuth } from "@/components/auth/EmailGate";
 import ProjectHealthBadge from "./ProjectHealthBadge";
 import TaskDependencyManager from "./TaskDependencyManager";
@@ -1894,6 +1895,8 @@ export default function WorkOrderDetailsDialog({
                     </Button>
                   </PopoverContent>
                 </Popover>
+
+                <JobPhotosCard workOrder={workOrder} />
 
                 {/* Uploaded Files */}
                 <WorkOrderFiles workOrder={workOrder} onUpdate={onUpdate} />

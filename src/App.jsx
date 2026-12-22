@@ -94,6 +94,7 @@ const KioskSetup = lazyPage(() => import('./pages/KioskSetup'));
 const CompanyAdmin = lazyPage(() => import('./pages/CompanyAdmin'));
 const PlatformConsole = lazyPage(() => import('./pages/PlatformConsole'));
 const OwnerRegistration = lazyPage(() => import('./pages/OwnerRegistration'));
+const Photos = lazyPage(() => import('./pages/Photos'));
 
 const ESTIMATOR_PAGES = {
   NewAllInOneEstimate,
@@ -230,6 +231,11 @@ const AuthenticatedApp = () => {
       <Route path="/PlatformConsole" element={
         <LayoutWrapper currentPageName="PlatformConsole">
           <PlatformConsole />
+        </LayoutWrapper>
+      } />
+      <Route path="/Photos" element={
+        <LayoutWrapper currentPageName="Photos">
+          <Photos />
         </LayoutWrapper>
       } />
       <Route path="/WorkOrderTraveler" element={

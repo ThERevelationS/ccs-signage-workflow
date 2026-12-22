@@ -9,6 +9,8 @@
 //
 // Data sources per tab (the "zero new reads on mount" contract):
 //   products      — on-WO products[] (workspaceProductRows); already mounted.
+//   photos        — the job's photo gallery, which does its own paged reads;
+//                   the page itself only reads the photo count for the badge.
 //   contact       — on-WO contact/rep fields; zero reads.
 //   address       — on-WO install/billing/ship-to fields; zero reads.
 //   notes         — on-WO notes[]/work_notes[] + per-product channel notes
@@ -47,6 +49,7 @@ const firstText = (...vals) => {
 
 export const JOB_WORKSPACE_TABS = [
   { key: "products", label: "Products", lazy: false },
+  { key: "photos", label: "Photos", lazy: false },
   { key: "contact", label: "Order Contact", lazy: false },
   { key: "address", label: "Address Info", lazy: false },
   { key: "notes", label: "Notes", lazy: false },

@@ -45,7 +45,6 @@ import {
   Zap,
   CheckCircle2,
   AlertTriangle,
-  Users,
   ArrowDown,
   ArrowRight,
   Calendar,
@@ -57,16 +56,7 @@ import {
   Loader2,
   RotateCcw,
   SortAsc,
-  Clock,
-  Activity,
-  Bot,
-  UserCheck,
-  CalendarDays,
-  ClipboardCheck,
-  Scale,
-  FlaskConical,
   BookOpen,
-  Truck,
   Braces,
 } from "lucide-react";
 import FaceRecognition from "@/components/timeclock/FaceRecognition";
@@ -97,6 +87,8 @@ import PermittingTestSuite from "@/components/permitting/PermittingTestSuite";
 import JurisdictionMonitoringSettings from "@/components/admin/JurisdictionMonitoringSettings";
 import WorkflowSchedulesPanel from "@/components/admin/WorkflowSchedulesPanel";
 import AdminCalendarSettings from "@/components/admin/AdminCalendarSettings";
+import PhotoSettings from "@/components/media/settings/PhotoSettings";
+import { ADMIN_TAB_ICONS, GROUP_HELP } from "@/components/admin/adminTabDisplay";
 import IntegrationsPanel from "@/components/admin/IntegrationsPanel"; import KioskAccessSettings from "@/components/admin/KioskAccessSettings"; import CompanyAdministration from "@/components/admin/company/CompanyAdministration";
 import {
   getStoredAdminSettingsCapability,
@@ -365,18 +357,6 @@ const TRIGGER_HELP = {
   recon_variance: "Fires when a reconciliation batch closes with a non-zero variance.",
 };
 
-// Plain-English descriptions for each admin group — shown as button tooltips
-// so new admins know where to look before they click.
-const GROUP_HELP = {
-  workflow: "Workflow: automation rules, task assignments, calendar, and the activity feed",
-  people: "People: users and permissions, time clock, and resource capacity",
-  integrations: "Integrations: service status, Smartsheet sync, CoreBridge history, and conflict review",
-  permitting: "Permitting: completeness dashboards, rule review, and test results",
-  system: "System: backend tools (backup, trash, imports, jobs, export) and fleet settings",
-};
-
-
-
 const ACTION_TYPES = [
   { value: "send_email", label: "Send Email", icon: Mail, color: "blue" },
   { value: "change_stage", label: "Move to Stage", icon: ArrowRight, color: "purple" },
@@ -611,26 +591,6 @@ const TEMPLATE_VARIABLES = [
 ];
 
 const TEAM_MEMBERS = ["Carl", "Twyla", "Brett", "Kyle", "Joe", "Aidin", "Kay", "Brian", "Chris"];
-
-const ADMIN_TAB_ICONS = {
-  automations: Zap,
-  users: Users,
-  timeclock: Clock,
-  backend: Settings,
-  corebridge: Bot,
-  opportunity_bridge: GitBranch,
-  sync_conflicts: AlertTriangle,
-  integrations: Braces,
-  smartsheet: GitBranch,
-  resources: Users,
-  permitting_completeness: ClipboardCheck,
-  permitting_rules: Scale,
-  permitting_tests: FlaskConical,
-  task_assignments: UserCheck,
-  calendar: CalendarDays,
-  activity: Activity,
-  fleet: Truck,
-};
 
 const AUTOMATION_DRAFT_KEY = "admin-automation-editor-draft";
 
@@ -2734,6 +2694,7 @@ export default function AdminSettings() {
                   </AdminPanelContent>
 
               <AdminPanelContent value="fleet"><FleetSettings embedded /></AdminPanelContent>
+              <AdminPanelContent value="photos"><PhotoSettings /></AdminPanelContent>
               <AdminPanelContent value="kiosk"><KioskAccessSettings /></AdminPanelContent><AdminPanelContent value="companies"><CompanyAdministration /></AdminPanelContent>
 
               <AdminPanelContent value="corebridge">

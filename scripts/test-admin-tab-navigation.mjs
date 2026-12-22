@@ -16,9 +16,9 @@ const mainNav = page.slice(page.indexOf('<Tabs value={selectedAdminTab}'), page.
 const allTabs = ADMIN_TAB_GROUPS.flatMap((group) => group.tabs);
 const contentIds = new Set([...page.matchAll(/<AdminPanelContent value="([^"]+)"/g)].map((match) => match[1]));
 
-test('Five categorized groups preserve all 17 Admin pages and their panels', () => {
+test('Five categorized groups preserve all 19 Admin pages and their panels', () => {
   assert.deepEqual(ADMIN_TAB_GROUPS.map((group) => group.id), ['workflow', 'people', 'integrations', 'permitting', 'system']);
-  assert.equal(allTabs.length, 17);
+  assert.equal(allTabs.length, 19);
   assert.equal(new Set(allTabs.map((tab) => tab.value)).size, allTabs.length);
   for (const tab of allTabs) {
     assert.ok(contentIds.has(tab.value), `Missing panel for ${tab.value}`);

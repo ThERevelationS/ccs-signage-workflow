@@ -136,12 +136,12 @@ const SESSION = 'tok-1';
 // ============================================================================
 // D-03 — tab registry completeness
 // ============================================================================
-assert.equal(JOB_WORKSPACE_TABS.length, 7, 'exactly seven tabs');
+assert.equal(JOB_WORKSPACE_TABS.length, 8, 'exactly eight tabs');
 assert.deepEqual(JOB_WORKSPACE_TAB_KEYS,
-  ['products', 'contact', 'address', 'notes', 'history', 'overrides', 'payments'],
-  'tab order matches the CoreBridge strip');
+  ['products', 'photos', 'contact', 'address', 'notes', 'history', 'overrides', 'payments'],
+  'tab order matches the CoreBridge strip, with Photos beside Products');
 assert.deepEqual(JOB_WORKSPACE_TABS.map((t) => t.label),
-  ['Products', 'Order Contact', 'Address Info', 'Notes', 'Order History', 'Overrides', 'Payments']);
+  ['Products', 'Photos', 'Order Contact', 'Address Info', 'Notes', 'Order History', 'Overrides', 'Payments']);
 assert.equal(DEFAULT_JOB_WORKSPACE_TAB, 'products');
 assert.deepEqual([...LAZY_ACTIVITY_TABS].sort(), ['history', 'overrides'],
   'only history + overrides are lazy');

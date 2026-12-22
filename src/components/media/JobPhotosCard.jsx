@@ -1,23 +1,17 @@
 import { Suspense, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { Camera, Images, Loader2, Play } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { lazyPage } from "@/lib/lazyPage";
 import { describeJob, jobPhotosPath } from "./jobs";
-import { summaryKey } from "./mediaCache";
-import { errorText, mediaCall } from "./mediaClient";
+import { errorText } from "./mediaClient";
 import MediaThumb from "./MediaThumb";
 import AddPhotos from "./upload/AddPhotos";
-import { onPhotoAdded } from "./upload/uploadManager";
+import { useJobPhotos } from "./useJobPhotos";
 
 const PhotoViewer = lazyPage(() => import("./viewer/PhotoViewer"));
 const NO_MORE = { available: false, loading: false, failed: false, load: () => {} };
-
-export const useJobPhotos = (jobId) => useQuery({
-  queryKey: summaryKey(jobId), queryFn: () => mediaCall("job_summary", { work_order_id: jobId }), enabled: Boolean(jobId),
-});
 
 // The newest photos of one job, for screens that show the whole job at once.
 export default function JobPhotosCard({ workOrder }) {

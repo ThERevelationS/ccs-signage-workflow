@@ -49,7 +49,7 @@ const EXTRA_PAGE_NAMES = [
   "FleetOverview", "FleetSearch", "FleetNotifications", "FleetTracking", "FleetEquipment",
   "FleetEquipmentDetail", "FleetMaintenance", "FleetInspections", "FleetWorkOrders", "FleetParts",
   "FleetFluids", "FleetFuel", "FleetWarranties", "FleetReservations",
-  "WorkOrderTraveler", "ProductionSchedule", "InstallRouteMap",
+  "WorkOrderTraveler", "ProductionSchedule", "InstallRouteMap", "Photos",
   "ProductQueues", "JobWorkspace", "WalkIn", "OpsReports", "CrmEvents", "Imports",
   "Reconciliation", "CustomerStatements", "PricingAdmin", "CommsFollowups", "Customer360", "CbMigration",
 ];
