@@ -2478,24 +2478,6 @@ export default function AdminSettings() {
             You appear to be offline  -  admin changes will not save until your connection returns.
           </div>
         )}
-        {(() => {
-          const failingRules = automations.filter(r => Array.isArray(r.recent_runs) && r.recent_runs.slice(-3).length === 3 && r.recent_runs.slice(-3).every(x => x?.status === 'error'));
-          const checks = [
-            { ok: !automationsPaused, label: automationsPaused ? "Automations paused" : "Automations running" },
-            { ok: emailGroups.length > 0, label: emailGroups.length ? `${emailGroups.length} email group${emailGroups.length === 1 ? "" : "s"}` : "No email groups" },
-            { ok: uncoveredTriggerTypes.length === 0, label: uncoveredTriggerTypes.length ? `${uncoveredTriggerTypes.length} uncovered trigger type${uncoveredTriggerTypes.length === 1 ? "" : "s"}` : "All triggers covered" },
-            { ok: failingRules.length === 0, label: failingRules.length ? `${failingRules.length} rule${failingRules.length === 1 ? "" : "s"} failing` : "No failing rules" },
-          ];
-          return (
-            <div className="mb-3 flex flex-wrap gap-1.5" aria-label="Setup checks">
-              {checks.map((c) => (
-                <span key={c.label} className={`rounded-full border px-2 py-0.5 text-[11px] font-medium ${c.ok ? "border-green-300 bg-green-50 text-green-800" : "border-amber-300 bg-amber-50 text-amber-800"}`}>
-                  {c.ok ? "OK" : "!"} {c.label}
-                </span>
-              ))}
-            </div>
-          );
-        })()}
         {!tourSeen && (
           <div className="mb-3 rounded-xl border border-indigo-200 bg-indigo-50/70 p-3" role="note" aria-label="Admin quick tour">
             <div className="flex items-start justify-between gap-2">
@@ -2504,7 +2486,7 @@ export default function AdminSettings() {
                 <ol className="mt-1 list-decimal pl-4 text-xs text-indigo-800 space-y-0.5">
                   <li><b>Ctrl+K</b> or the search box jumps to any admin page or setting.</li>
                   <li>Tabs are grouped by job — People, Work, Integrations, Permitting, System.</li>
-                  <li>Green setup-check chips above flag anything missing; fix amber ones first.</li>
+                  <li>The Sync conflicts tile shows anything waiting on a decision.</li>
                 </ol>
               </div>
               <Button type="button" size="sm" variant="ghost" className="h-7 text-xs text-indigo-700"
