@@ -59,10 +59,33 @@ const FACE_SCAN_STATUS_TEXT = {
   ambiguous: "Two faces are matching - hold your badge up or step back so only you are in frame.",
 };
 
+// A punch must never be lost to the shared entity-call budget. Every punch
+// carries a durable request_id, so resending the identical payload after the
+// platform's stated cooldown is safe (the server dedupes it) — the kiosk waits
+// the window out instead of failing in the employee's face.
+const RETRYABLE_PUNCH_ACTIONS = new Set([
+  "clock_in", "clock_out", "break_start", "break_end", "labor_start", "labor_end", "missed_clock_in",
+]);
+const PUNCH_RATE_LIMIT_RETRIES = 2;
+function isRateLimitError(err) {
+  if (Number(err?.status || err?.response?.status || 0) === 429) return true;
+  return /rate limit|too many requests/i.test(String(err?.message || err?.response?.data?.error || err?.data?.error || ""));
+}
+function rateLimitWaitMs(err) {
+  const message = String(err?.message || err?.response?.data?.error || err?.data?.error || "");
+  const stated = message.match(/retry after (\d+)\s*s/i);
+  return stated ? Math.min(30000, (Number(stated[1]) + 1) * 1000) : 0;
+}
+
 function apiErrorFrom(err, fallback) {
   const data = err?.response?.data;
   const status = Number(err?.response?.status || 0);
-  const error = new Error(data?.error || err?.message || fallback);
+  const raw = data?.error || err?.message || fallback;
+  const error = new Error(
+    isRateLimitError(err)
+      ? "The server is busy right now, so this punch was not recorded. Wait a moment and try again."
+      : raw
+  );
   error.retrySameRequest = data?.retry_same_request === true;
   // No response (network/interruption) or a 5xx response can have an unknown
   // commit outcome. Keep the same idempotency key so a retry can recover.
@@ -228,10 +251,19 @@ export default function QuickClockSection({
   const [cameraHealth, setCameraHealth] = useState("ok");
   // Report health changes so the admin fleet view can flag kiosks that need
   // a lens clean/reposition - throttled, fire-and-forget.
+  // Marginal lighting makes the sample flip dark ↔ ok continuously, and every
+  // flip used to fire a full backend call — enough on its own to drain the
+  // shared entity-call budget the punch needs. Report a change at most once a
+  // minute and only when the reported value actually differs.
+  const cameraHealthReportRef = useRef({ health: "ok", at: 0 });
   useEffect(() => {
     if (cameraHealth === "ok") return;
     const key = (() => { try { return localStorage.getItem("ccs_kiosk_device_id") || ""; } catch { return ""; } })();
     if (!key) return;
+    const last = cameraHealthReportRef.current;
+    if (last.health === cameraHealth && Date.now() - last.at < 300000) return;
+    if (Date.now() - last.at < 60000) return;
+    cameraHealthReportRef.current = { health: cameraHealth, at: Date.now() };
     invokeTimeClock({ action: "report_camera_health", device_key: key, health: cameraHealth }).catch(() => {});
   }, [cameraHealth]);
   const recognitionLockedRef = useRef(false);
@@ -441,16 +473,41 @@ export default function QuickClockSection({
     activeActionCountRef.current.set(actionScope, actionCountForScope(actionScope) + 1);
     statusRefreshSequenceRef.current += 1;
     try {
-      const response = await base44.functions.invoke("timeClockActionV2", payload);
-      const data = response?.data || response;
-      if (!data?.success) {
-        const error = new Error(data?.error || "Time Clock action was not confirmed.");
-        error.retrySameRequest = data?.retry_same_request === true;
-        error.ambiguousOutcome = false;
-        throw error;
+      const sendOnce = async () => {
+        const response = await base44.functions.invoke("timeClockActionV2", payload);
+        const data = response?.data || response;
+        if (!data?.success) {
+          const error = new Error(data?.error || "Time Clock action was not confirmed.");
+          error.retrySameRequest = data?.retry_same_request === true;
+          error.ambiguousOutcome = false;
+          // Some rate-limit refusals arrive as a normal body, not a thrown 429.
+          error.rateLimited = /rate limit|too many requests/i.test(String(data?.error || ""));
+          throw error;
+        }
+        return data;
+      };
+      for (let attempt = 0; ; attempt += 1) {
+        try {
+          return await sendOnce();
+        } catch (err) {
+          const retryable = RETRYABLE_PUNCH_ACTIONS.has(payload?.action) &&
+            (isRateLimitError(err) || err?.rateLimited === true) &&
+            attempt < PUNCH_RATE_LIMIT_RETRIES;
+          if (!retryable) throw err;
+          const waitMs = rateLimitWaitMs(err) || 5000 * (attempt + 1);
+          setRecognitionStatus(`Server is busy — your punch was not recorded yet. Retrying in ${Math.round(waitMs / 1000)}s. Keep this screen open.`);
+          await new Promise((resolve) => setTimeout(resolve, waitMs));
+        }
       }
-      return data;
     } catch (err) {
+      // Out of retries or a non-punch action: never surface the raw platform
+      // budget text — nothing was recorded, and the same request id stays safe.
+      if (isRateLimitError(err) || err?.rateLimited === true) {
+        const limited = new Error("The server is busy right now, so this was not recorded. Wait a moment and try again.");
+        limited.retrySameRequest = true;
+        limited.ambiguousOutcome = false;
+        throw limited;
+      }
       if (err?.retrySameRequest !== undefined) throw err;
       throw apiErrorFrom(err, "Time Clock action was not confirmed by the server.");
     } finally {
