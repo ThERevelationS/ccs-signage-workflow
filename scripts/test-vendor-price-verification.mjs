@@ -95,6 +95,31 @@ await test('origins outside the operator allowlist are rejected pre-fetch', asyn
   unreachable(empty, 'vendor_origin_not_configured');
 });
 
+await test('wildcard open mode allows arbitrary public origins — Brett 2026-12-22 decision', async () => {
+  globalThis.__vendorOrigins = '*';
+  await verifyVendorPrice('https://any-vendor-they-like.example.com/p', 'quote', 100);
+  assert.ok(fetchLog.length >= 1, 'open mode should fetch arbitrary public origins');
+  assert.ok(fetchLog[0].url.includes('any-vendor-they-like.example.com'));
+});
+
+await test('open mode does NOT weaken SSRF blocks — Teredo compression pin in open mode', async () => {
+  globalThis.__vendorOrigins = '*';
+  const result = await verifyVendorPrice('https://[2001::1]/p', 'quote', 100);
+  unreachable(result, 'private_or_reserved_network_destination');
+  const v4 = await verifyVendorPrice('https://10.0.0.1/p', 'quote', 100);
+  unreachable(v4, 'private_or_reserved_network_destination');
+  const local = await verifyVendorPrice('https://nas.local/p', 'quote', 100);
+  unreachable(local, 'private_or_local_network_destination');
+  assert.equal(fetchLog.length, 0, 'no private/local target fetched in open mode');
+});
+
+await test('empty configuration stays fail-closed even though open mode exists', async () => {
+  globalThis.__vendorOrigins = '';
+  const result = await verifyVendorPrice('https://vendor.example.com/p', 'quote', 100);
+  unreachable(result, 'vendor_origin_not_configured');
+  assert.equal(fetchLog.length, 0);
+});
+
 await test('local-network hostnames are rejected pre-fetch', async () => {
   for (const host of ['localhost', 'printer.localhost', 'nas.local', 'router.internal', 'corp.lan', 'gw.home.arpa']) {
     globalThis.__vendorOrigins = `https://${host}`;

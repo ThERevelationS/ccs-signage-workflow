@@ -106,10 +106,15 @@ async function assertSafeExternalUrl(input: unknown, signal: AbortSignal): Promi
   }
   if (url.username || url.password) throw verificationError("url_credentials_are_not_allowed");
 
-  // Only operator-reviewed public origins are trusted. DNS preflight alone
-  // cannot bind the address used by fetch.
+  // Origin policy (Brett 2026-12-22): staff may verify any vendor they put into
+  // the inventory system — a "*" entry opens the gate to any public HTTPS origin.
+  // Open mode is explicit opt-in: an empty/unset list stays fail-closed so a lost
+  // secret never silently opens the fetcher. The network-layer SSRF blocks below
+  // (https-only, standard ports, local/private/reserved destinations, DNS
+  // preflight, redirect revalidation) are independent of this gate and always apply.
   const trustedOrigins = configuredVendorOrigins();
-  if (!trustedOrigins.includes(url.origin)) throw verificationError("vendor_origin_not_configured");
+  const openMode = trustedOrigins.includes("*");
+  if (!openMode && !trustedOrigins.includes(url.origin)) throw verificationError("vendor_origin_not_configured");
   const hostname = url.hostname.toLowerCase().replace(/\.$/, "");
   if (!hostname || hostname === "localhost" || BLOCKED_HOST_SUFFIXES.some((suffix) => hostname.endsWith(suffix))) {
     throw verificationError("private_or_local_network_destination");
