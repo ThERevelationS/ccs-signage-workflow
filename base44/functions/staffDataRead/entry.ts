@@ -458,7 +458,11 @@ async function countRows(entity: any, query: any) {
 // budget. Only 200 results are cached: an error must never be served twice.
 const staffReadCache = new Map();
 const staffReadInFlight = new Map();
-const STAFF_READ_CACHE_MS = 45_000;
+// Every staff read funnels through one shared service budget (70 list/min), so
+// a warm isolate answer is worth far more than 45s of freshness: repeated
+// navigation between screens used to re-read the same rows upstream. Writes
+// still invalidate the client cache, and live-read entities stay uncached.
+const STAFF_READ_CACHE_MS = 90_000;
 // CAS-verified Builder records must not receive cached pre-save versions.
 const LIVE_READ_ENTITIES = new Set(['BuilderProduct', 'BuilderPart', 'BuilderPartGroup', 'BuilderPriceRevision']);
 
