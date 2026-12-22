@@ -589,3 +589,16 @@ export function closeMirrorDb() {
     sourceCheckAt.clear();
   }
 }
+
+// Best-effort WAL maintenance. With dozens of long-lived reader connections
+// the autocheckpoint starves and the WAL grows unboundedly — the 1.38GB WAL
+// of 2026-12-22 eventually deadlocked recovery fleet-wide. A periodic
+// TRUNCATE checkpoint from the main writer keeps it bounded. No-op when the
+// db is in fallback; failures are fine — the next cycle retries.
+export function mirrorDbCheckpoint() {
+  if (!db || !ready) return false;
+  try {
+    const result = withBusyRetry(() => db.prepare('PRAGMA wal_checkpoint(TRUNCATE)').get());
+    return Boolean(result) && !result.busy;
+  } catch { return false; }
+}

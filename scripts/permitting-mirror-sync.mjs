@@ -9,6 +9,7 @@
 import { EVENTS_PATH } from './lib/events-path.mjs';
 import { appendFileSync, writeFileSync } from 'node:fs';
 import { putMirrorSnapshot } from './lib/entity-mirror.mjs';
+import { mirrorDbCheckpoint } from './lib/mirror-db.mjs';
 import { permitCreds } from './lib/permit-creds.mjs';
 import { paceCall, reportCallCost } from './lib/read-ledger.mjs';
 import { waitWhilePaused, heartbeat } from './lib/server-control.mjs';
@@ -102,7 +103,8 @@ while (true) {
     emit({ stage: 'mirror_synced', address: 'mirror sync', ok: true, detail: `${s.name}: ${rows.length} rows` });
     await sleep(2000); // breathe between sources
   }
-  emit({ stage: 'mirror_cycle', address: 'mirror sync', ok: true, detail: `pass ${pass} complete` });
+  const ckpt = mirrorDbCheckpoint();
+  emit({ stage: 'mirror_cycle', address: 'mirror sync', ok: true, detail: `pass ${pass} complete${ckpt ? ' · wal checkpointed' : ''}` });
   if (ONCE) break;
   heartbeat('mirror-sync', 'idle', 'cycle gap');
   await sleep(SYNC_MS);
