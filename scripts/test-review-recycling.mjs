@@ -234,6 +234,20 @@ fs.writeFileSync('.audit-work/adjudication-state.json', JSON.stringify(adjFile))
 const catchup = { locality_id:'L6', office_id:'o1', office_name:'Office A', status:'needs_recheck', missing_roles:['zoning'], recycle_count:2, recycle_outcome:'failed', recycle_history:[{ event:'recycle_failed', boost_id:'gen1', round:1 },{ event:'recycle_failed', boost_id:'gen2', round:2 }] };
 runReviewRecyclePass({ localities:[], state:{ 'L6:o1':catchup }, now:now + 9000, maxNewBoosts:0 });
 out.catchup = { active:catchup.recycle_active || null, outcome:catchup.recycle_outcome };
+// Cold-start round: a count-0 recheck office (demoted long ago, never entered
+// recycling — the catch-22 population) receives its adjudication-gated
+// precise boost as round one instead of waiting for a generic round that
+// would never come.
+adjFile.offices['L7:o1'] = { verdict:'exists_unproven', confirmed:true, boost_id:'b-cold', proof_expectation:'Find the resolution appointing the zoning inspector.' };
+fs.writeFileSync('.audit-work/adjudication-state.json', JSON.stringify(adjFile));
+const coldstart = { locality_id:'L7', office_id:'o1', office_name:'Office A', status:'needs_recheck', missing_roles:['zoning'], recycle_count:0, last_at:new Date(now - 9*86400e3).toISOString() };
+runReviewRecyclePass({ localities:[], state:{ 'L7:o1':coldstart }, now:now + 9500, maxNewBoosts:0 });
+out.coldstart = { active:coldstart.recycle_active || null, outcome:coldstart.recycle_outcome };
+// Negative control: the same office without a confirmed adjudication verdict
+// must never cold-start — precise guidance is the whole point of the round.
+const coldNoAdj = { locality_id:'L8', office_id:'o1', office_name:'Office A', status:'needs_recheck', missing_roles:['zoning'], recycle_count:0, last_at:new Date(now - 9*86400e3).toISOString() };
+runReviewRecyclePass({ localities:[], state:{ 'L8:o1':coldNoAdj }, now:now + 9600, maxNewBoosts:0 });
+out.coldNoAdj = { active:coldNoAdj.recycle_active || null };
 console.log(JSON.stringify(out));
 `);
 writeFileSync(join(proofScratch, 'harness.mjs'), proofHarness);
@@ -276,5 +290,10 @@ assert.equal(proof.catchup.active?.boost_id, 'b-catchup', 'final-failed office w
 assert.equal(proof.catchup.active?.round, 3, 'the catch-up round extends the cap by exactly one');
 assert.equal(proof.catchup.active?.source, 'adjudication');
 assert.equal(proof.catchup.outcome, 'in_progress');
+assert.equal(proof.coldstart.active?.boost_id, 'b-cold', 'count-0 cold recheck cold-starts round one from its adjudication boost');
+assert.equal(proof.coldstart.active?.round, 1, 'the cold-start round is round one');
+assert.equal(proof.coldstart.active?.source, 'adjudication');
+assert.equal(proof.coldstart.outcome, 'in_progress');
+assert.equal(proof.coldNoAdj.active, null, 'count-0 office without confirmed adjudication never cold-starts');
 
 console.log('PASS review-recycling');

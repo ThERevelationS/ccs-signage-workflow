@@ -15,6 +15,10 @@ import { regionalProvidersFor } from '../../base44/shared/regionalProviders.mjs'
 export const ADJUDICATION_PROMPT_VERSION = 'needs-review-adjudication-v5';
 export const VERDICTS = ['not_applicable', 'covered_elsewhere', 'exists_unproven', 'phantom'];
 export const MIN_CONFIDENCE = 0.8;
+// A count-0 needs_recheck office that has gone un-judged this long is cold:
+// its demote-boost re-research finished (in-flight research completes in
+// hours), so remaining unexamined means the evidence path ran dry.
+export const RECHECK_COLD_MS = 2 * 86400e3;
 
 const sha1 = (v) => createHash('sha1').update(typeof v === 'string' ? v : JSON.stringify(v)).digest('hex');
 const norm = (s) => String(s || '').trim().toLowerCase().replace(/\s+/g, ' ');
@@ -488,11 +492,22 @@ export function adjudicationTargets({ ledgerRows = [], localities = [], officeSt
     // as round two. The state record must prove pipeline membership so a
     // freshly demoted office still on the evidence path is never adjudicated
     // out from under active verification.
+    // Cold count-0 rechecks are the exception that proves the rule: an office
+    // demoted long ago whose demote-boost re-research ran dry enters neither
+    // recycling (round attachment requires a prior round) nor adjudication
+    // (the pipeline-membership gate) — a catch-22 that froze ~990 offices in
+    // complete darkness. Once the office has gone un-judged for days the
+    // evidence path is definitionally cold, and adjudication is its only
+    // completion route.
     const officeStatus = office.authority_verification_status || '';
     if (officeStatus !== 'needs_verification') {
       if (officeStatus !== 'needs_recheck') continue;
       const stRec = officeStateForLedger(row, officeState);
-      if (!stRec || stRec.recycle_active || (Number(stRec.recycle_count) || 0) < 1 || stRec.recycle_outcome !== 'failed') continue;
+      if (!stRec || stRec.recycle_active) continue;
+      const roundCount = Number(stRec.recycle_count) || 0;
+      if (roundCount >= 1) {
+        if (stRec.recycle_outcome !== 'failed') continue;
+      } else if (Date.now() - (Date.parse(stRec.last_at || 0) || 0) < RECHECK_COLD_MS) continue;
     }
     // Rows already resolved into the archive must never be adjudicated again.
     // Ids are stripped before matching on purpose: positional scan ids are

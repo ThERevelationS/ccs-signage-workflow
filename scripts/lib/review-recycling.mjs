@@ -356,7 +356,13 @@ export function runReviewRecyclePass({ localities, emit = () => {}, maxNewBoosts
   for (const [key, rec] of Object.entries(officeState)) {
     if (!rec?.locality_id || rec.recycle_active) continue;
     const count = Number(rec.recycle_count) || 0;
-    if (count < 1 || count > REVIEW_RECYCLE_MAX_ROUNDS || rec.recycle_outcome !== 'failed') continue;
+    // Count-0 rechecks cold-start here: their adjudication-gated precise boost
+    // IS their first round. The original count>=1 requirement assumed every
+    // office enters recycling through a generic round one, but demoted
+    // rechecks never get one — without this branch the cold-gated
+    // adjudication verdicts would answer into a void.
+    const coldStart = count === 0 && rec.recycle_outcome !== 'passed' && rec.recycle_outcome !== 'in_progress';
+    if (!coldStart && (count < 1 || count > REVIEW_RECYCLE_MAX_ROUNDS || rec.recycle_outcome !== 'failed')) continue;
     const adj = adjudication[key];
     if (adj?.proof_expectation) rec.adjudication_proof_expectation = adj.proof_expectation;
     if (adj?.verdict === 'exists_unproven' && adj?.confirmed && adj?.boost_id) {
