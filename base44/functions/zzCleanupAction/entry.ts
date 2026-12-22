@@ -52,7 +52,11 @@ Deno.serve(async (request: Request) => {
       } catch { /* best-effort */ }
     };
 
-    if (action === 'zz_scan' || action === 'zz_cleanup') {
+    // Keyed batch cleanups are handled by the dedicated batch block below —
+    // the full-scan path must not swallow them (it did, and every keyed batch
+    // timed out re-scanning before reaching the batch logic).
+    const keyedBatch = action === 'zz_cleanup' && Array.isArray(body?.keys) && body.keys.length > 0;
+    if ((action === 'zz_scan' || action === 'zz_cleanup') && !keyedBatch) {
       const loaded: Record<string, any[]> = {};
       const flagged = new Set<string>();
       const reason: Record<string, string> = {};
