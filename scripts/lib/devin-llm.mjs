@@ -575,7 +575,11 @@ export function acpInfo() {
 }
 
 // Parallel drain — every free session works its own claimed batch at once.
-export async function drainQueue({ maxBatches = 8, sleepMs = 3000 } = {}) {
+// refreshTarget re-reads the controller's session-target file each loop pass:
+// with a deep queue a drain can run for most of an hour, and without this both
+// demand-driven growth AND memory-pressure culls would wait for the whole
+// drain before actuating — the cull path especially cannot tolerate that lag.
+export async function drainQueue({ maxBatches = 8, sleepMs = 3000, refreshTarget = null } = {}) {
   ensureWorkerPool();
   let batches = 0, produced = 0, sent = 0;
   let stopLaunching = false, lane = 'devin';
@@ -610,6 +614,7 @@ export async function drainQueue({ maxBatches = 8, sleepMs = 3000 } = {}) {
     return true;
   };
   while (batches < maxBatches) {
+    if (refreshTarget) { try { refreshTarget(); } catch {} }
     if (stopLaunching || Date.now() < rateLimitedUntil) break;
     if (batches + running.size >= maxBatches) { await Promise.race(running); continue; }
     if (queueDepth() === 0) {

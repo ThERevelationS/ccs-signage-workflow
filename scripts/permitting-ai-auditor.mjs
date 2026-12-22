@@ -903,11 +903,11 @@ async function main() {
     const adjudicateFed = feedAdjudicationUnits(localities, profById, ctrl);
     if (adjudicateFed) emit({ stage: 'ai_adjudicate_fed', ok: true, detail: `${adjudicateFed} needs-review office adjudication unit(s) queued` });
     if (!total && queueDepth() === 0) {
-      const r = await drainQueue({ maxBatches: 4, sleepMs: 4000 }).catch(() => null);
+      const r = await drainQueue({ maxBatches: 4, sleepMs: 4000, refreshTarget: refreshAuditSessionTarget }).catch(() => null);
       heartbeat(WORKER, 'idle', 'coverage complete — waiting for record changes');
       saveStats(); await sleep(60000); if (ONCE) return; continue;
     }
-    const res = await drainQueue({ maxBatches: 4, sleepMs: 4000 });
+    const res = await drainQueue({ maxBatches: 4, sleepMs: 4000, refreshTarget: refreshAuditSessionTarget });
     stats.sent += res.produced || 0;
     // process outputs — judge verdicts first (they unblock promotions). The
     // judge lane is also drained by the mid-batch timer; this second pass is
