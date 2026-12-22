@@ -21,10 +21,19 @@ import {
 import FaceRecognition from "@/components/timeclock/FaceRecognition";
 import UserHRDataForm from "@/components/user/UserHRDataForm";
 
-const apiError = (err, fallback) =>
-  err?.response?.data?.error ||
-  (err?.message && !/status code/i.test(err.message) ? err.message : "") ||
-  fallback;
+const RATE_LIMIT_TEXT = /rate limit|traffic volume/i;
+const apiError = (err, fallback) => {
+  const raw =
+    err?.response?.data?.error ||
+    (err?.message && !/status code/i.test(err.message) ? err.message : "") ||
+    "";
+  // A shared database rate-limit burst is not something a new hire can act on,
+  // so never show them the platform's raw limit text.
+  if (err?.response?.status === 429 || RATE_LIMIT_TEXT.test(String(raw))) {
+    return "The app is busy right now. Please wait a few seconds and try again.";
+  }
+  return raw || fallback;
+};
 
 const STEP_LABELS = ["Start", "Login", "Face ID", "Info"];
 

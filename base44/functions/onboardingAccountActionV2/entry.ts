@@ -4,6 +4,7 @@ import { replaceAuthorizedEmailCredentialFieldsIfUnchanged } from '../../shared/
 import { hashBearerToken } from '../../shared/bearerTokenHash.ts';
 import { authenticateSignShopSession } from '../../shared/signShopSession.ts';
 import { FACE_MATCH, cleanDescriptorBatch, mergeFaceTemplates } from '../../shared/faceMatch.ts';
+import { withEntityRateLimitRetry } from '../../shared/entityRateLimitRetry.ts';
 
 import { processWorkflowTriggerEvent } from '../../shared/workflowTriggerEngine.ts';
 
@@ -73,7 +74,10 @@ function invitationUrl(token: string) {
 
 Deno.serve(async (req) => {
   try {
-    const base44 = createClientFromRequest(req);
+    // A new hire finishing setup must not be blocked by a momentary database
+    // rate-limit burst from the rest of the app: retry the token/HR reads a
+    // couple of times after the platform's suggested wait instead of failing.
+    const base44 = withEntityRateLimitRetry(createClientFromRequest(req), { maxRetries: 2 });
     const body = await req.json().catch(() => ({}));
     const action = String(body?.action || '').trim();
     const authorized = base44.asServiceRole.entities.AuthorizedEmail;
@@ -238,6 +242,10 @@ Deno.serve(async (req) => {
     const status = Number(error?.status || 500);
     const safeStatus = [400, 401, 403, 404, 409, 429, 503].includes(status) ? status : 500;
     console.error('onboardingAccountAction error:', safeStatus, error?.message || error);
-    return Response.json({ success: false, error: safeStatus === 500 ? 'Onboarding could not be completed safely' : error.message }, { status: safeStatus });
+    // Never surface the platform's raw rate-limit text to a new hire.
+    const message = safeStatus === 429
+      ? 'The app is busy right now. Please wait a few seconds and try again.'
+      : safeStatus === 500 ? 'Onboarding could not be completed safely' : error.message;
+    return Response.json({ success: false, error: message }, { status: safeStatus });
   }
 });
