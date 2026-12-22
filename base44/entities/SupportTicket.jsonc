@@ -1,0 +1,113 @@
+{
+  "name": "SupportTicket",
+  "type": "object",
+  "description": "A support ticket or bug report raised by a company (or opened by the platform team on its behalf). Scoped to one company and worked only from the platform console. Written and read only by backend functions.",
+  "properties": {
+    "company_id": {
+      "type": "string"
+    },
+    "company_name": {
+      "type": "string"
+    },
+    "subject": {
+      "type": "string"
+    },
+    "description": {
+      "type": "string"
+    },
+    "category": {
+      "type": "string",
+      "enum": [
+        "bug",
+        "question",
+        "feature_request",
+        "data_import",
+        "billing",
+        "access"
+      ],
+      "default": "question"
+    },
+    "severity": {
+      "type": "string",
+      "enum": [
+        "low",
+        "normal",
+        "high",
+        "urgent"
+      ],
+      "default": "normal"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "open",
+        "in_progress",
+        "waiting_on_customer",
+        "resolved",
+        "closed"
+      ],
+      "default": "open"
+    },
+    "reporter_email": {
+      "type": "string"
+    },
+    "reporter_name": {
+      "type": "string"
+    },
+    "assigned_to_email": {
+      "type": "string"
+    },
+    "resolution": {
+      "type": "string"
+    },
+    "notes": {
+      "type": "array",
+      "description": "Chronological internal notes and customer-visible replies.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "author_email": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "last_activity_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "required": [
+    "subject",
+    "company_id"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "__supportticket_backend_only__"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "__supportticket_backend_only__"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "__supportticket_backend_only__"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "__supportticket_backend_only__"
+      }
+    }
+  }
+}

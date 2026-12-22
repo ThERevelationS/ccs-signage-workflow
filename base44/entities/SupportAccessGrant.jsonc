@@ -1,0 +1,73 @@
+{
+  "name": "SupportAccessGrant",
+  "type": "object",
+  "description": "Time-boxed, audited support access for a platform team member to look inside one company's workspace. Every grant names who, which company, why, and when it expires; a revoked or expired grant grants nothing. Written and read only by backend functions.",
+  "properties": {
+    "company_id": {
+      "type": "string"
+    },
+    "company_name": {
+      "type": "string"
+    },
+    "platform_user_email": {
+      "type": "string"
+    },
+    "reason": {
+      "type": "string"
+    },
+    "ticket_id": {
+      "type": "string",
+      "description": "Support ticket this access was opened for, when applicable."
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "active",
+        "revoked",
+        "expired"
+      ],
+      "default": "active"
+    },
+    "expires_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "revoked_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "revoked_by": {
+      "type": "string"
+    },
+    "granted_by": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "company_id",
+    "platform_user_email",
+    "expires_at"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "__supportaccessgrant_backend_only__"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "__supportaccessgrant_backend_only__"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "__supportaccessgrant_backend_only__"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "__supportaccessgrant_backend_only__"
+      }
+    }
+  }
+}

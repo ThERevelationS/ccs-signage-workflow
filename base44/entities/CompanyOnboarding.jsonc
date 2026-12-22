@@ -1,0 +1,137 @@
+{
+  "name": "CompanyOnboarding",
+  "type": "object",
+  "description": "One prospective or in-flight company being brought onto the platform. A public owner registration creates a row with status 'requested'; the platform team reviews it, collects the company's data packages (parts inventory, client database, reports), and approving it creates the Company plus its first owner. Written and read only by backend functions.",
+  "properties": {
+    "company_name": {
+      "type": "string"
+    },
+    "owner_full_name": {
+      "type": "string"
+    },
+    "owner_email": {
+      "type": "string",
+      "description": "Email of the person who will own this company. One person, one company."
+    },
+    "owner_phone": {
+      "type": "string"
+    },
+    "website": {
+      "type": "string"
+    },
+    "source": {
+      "type": "string",
+      "enum": [
+        "new_company",
+        "corebridge",
+        "signagent",
+        "smartsheet",
+        "cyrious",
+        "other"
+      ],
+      "default": "new_company",
+      "description": "Where the company is coming from \u2014 a brand new business or an existing sign-software install."
+    },
+    "source_software": {
+      "type": "string",
+      "description": "Free-text name/version of the software they use today, when known."
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "requested",
+        "reviewing",
+        "approved",
+        "data_collection",
+        "importing",
+        "live",
+        "declined"
+      ],
+      "default": "requested"
+    },
+    "data_packages": {
+      "type": "array",
+      "description": "Data the company must send so the platform team can import it on their behalf.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "requested",
+              "received",
+              "imported",
+              "not_applicable"
+            ],
+            "default": "pending"
+          },
+          "notes": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "company_id": {
+      "type": "string",
+      "description": "Company record created when this onboarding was approved."
+    },
+    "assigned_to_email": {
+      "type": "string",
+      "description": "Platform team member handling this onboarding."
+    },
+    "notes": {
+      "type": "string"
+    },
+    "decline_reason": {
+      "type": "string"
+    },
+    "request_source": {
+      "type": "string",
+      "enum": [
+        "self_registration",
+        "platform"
+      ],
+      "default": "self_registration"
+    },
+    "requested_by_email": {
+      "type": "string"
+    },
+    "approved_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "required": [
+    "company_name",
+    "owner_email"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "__companyonboarding_backend_only__"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "__companyonboarding_backend_only__"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "__companyonboarding_backend_only__"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "__companyonboarding_backend_only__"
+      }
+    }
+  }
+}
