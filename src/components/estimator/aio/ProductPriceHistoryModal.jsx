@@ -9,6 +9,7 @@ const num = (value, fallback = 0) => Number.isFinite(Number(value)) ? Number(val
 
 const REASON_LABELS = {
   initial_freeze: "Initial freeze",
+  custom_items_auto_accept: "Auto-accepted on save",
   update_price: "Update price",
   reattach: "Part reattach",
   manual_adjustment: "Manual adjustment",

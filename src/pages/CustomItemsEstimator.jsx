@@ -105,7 +105,18 @@ function CustomItemsEstimator({ embedded = false, embeddedProjectId, embeddedEst
         saved = await staffEntities.CustomItemsProject.create(payload);
       }
       setProject(saved || payload);
-      if (estimateId) await recordBuilderSave?.({ estimateId, projectId: saved?.id || project.id }).catch(() => {});
+      if (estimateId) {
+        // Standard migrated-builder handoff (brick_stone/cnc/channel_letter pattern):
+        // the save flows through the crash-safe line-sync machinery, which is also
+        // where custom-items auto-acceptance freezes the typed amounts (X-decision
+        // 2026-12-22 — a custom amount is accepted at entry, no Update Price step).
+        await recordBuilderSave({
+          estimateId,
+          line: { project_id: saved?.id || project.id, module_key: "custom_items" },
+          sourceProject: saved || payload,
+          liveTotal: sumTotal(project.items),
+        });
+      }
       onSaved?.(saved);
       if (!bridgedRef.current) window.alert("Section saved.");
       return true;

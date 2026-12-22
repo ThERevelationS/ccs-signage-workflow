@@ -780,7 +780,18 @@ async function recordBuilderSaveOnce({ estimateId, line, sourceProject, liveTota
 
   const effectiveLiveTotal = nextLiveTotal + num(partSummary.manualAddonCurrentTotal);
   const effectiveLiveCustomerPrice = nextLiveCustomerPrice + num(partSummary.manualAddonCurrentTotal);
-  const canInitialFreeze = wantsInitialFreeze && partSummary.detachedCount === 0;
+  // Custom-items auto-accept (Brett decision 2026-12-22): a typed custom amount
+  // is the accepted amount — every save with real divergence freezes the current
+  // economics through the same crash-safe acceptance machinery as the initial
+  // freeze, so this module never requires the separate Update Price step. Pure
+  // no-change saves skip the freeze so price history stays free of zero-delta
+  // noise; the explicit Update Price action remains available for edge cases.
+  const autoAcceptCustomItems = currentLine?.module_key === "custom_items" && (
+    Math.abs(effectiveLiveTotal - previousFrozenTotal) > 0.005 ||
+    Math.abs(effectiveLiveCustomerPrice - previousFrozenCustomerPrice) > 0.005 ||
+    partSummary.changedCount > 0
+  );
+  const canInitialFreeze = (wantsInitialFreeze || autoAcceptCustomItems) && partSummary.detachedCount === 0;
   const acceptedTotal = canInitialFreeze ? effectiveLiveTotal : previousFrozenTotal;
   const calculatedState = canInitialFreeze
     ? "current"
@@ -861,17 +872,17 @@ async function recordBuilderSaveOnce({ estimateId, line, sourceProject, liveTota
       const revision = {
         builder_product_id: builder.id,
         estimate_id: estimateId,
-        reason: "initial_freeze",
-        previous_total_cost: 0,
+        reason: wantsInitialFreeze ? "initial_freeze" : "custom_items_auto_accept",
+        previous_total_cost: previousFrozenTotal,
         new_total_cost: initialAcceptedTotal,
-        previous_customer_price: 0,
+        previous_customer_price: previousFrozenCustomerPrice,
         new_customer_price: initialAcceptedCustomerPrice,
         changed_parts: partAcceptance.changedParts || [],
         builder_snapshot_before: builder.builder_snapshot || {},
         builder_snapshot_after: sourceProject || {},
-        price_snapshot_before: { total: 0, customer_price: 0 },
+        price_snapshot_before: { total: previousFrozenTotal, customer_price: previousFrozenCustomerPrice },
         price_snapshot_after: { total: initialAcceptedTotal, customer_price: initialAcceptedCustomerPrice },
-        notes: "Initial accepted/frozen product price.",
+        notes: wantsInitialFreeze ? "Initial accepted/frozen product price." : "Custom-items amount accepted automatically at save.",
       };
       const pending = {
         key: operationKey,
