@@ -11,5 +11,7 @@ export async function mediaCall(action, payload = {}) {
 export const errorStatus = (error) =>
   Number(error?.response?.status ?? error?.status ?? error?.originalError?.response?.status) || 0;
 
+export const errorCode = (error) => String(error?.response?.data?.code || error?.data?.code || error?.code || "");
+
 export const errorText = (error, fallback = "That didn't go through. Try again.") =>
   String(error?.response?.data?.error || error?.data?.error || error?.message || fallback);

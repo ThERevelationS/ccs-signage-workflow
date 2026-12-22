@@ -55,7 +55,7 @@ export function newObject(tool, style, doc, point) {
   const base = { id: newId(), type: tool, color: style.color, opacity: 1, made_at: new Date().toISOString() };
   const width = style.width * unit;
   if (tool === "pen") return { ...base, width, opacity: style.opacity, points: [point] };
-  if (tool === "highlight") return { ...base, color: style.highlight, width: width * 5, opacity: 0.5, points: [point] };
+  if (tool === "highlight") return { ...base, color: style.highlight, width: width * 5, opacity: style.glow, points: [point] };
   if (tool === "line") return { ...base, width, opacity: style.opacity, points: [point, point] };
   if (tool === "arrow") return { ...base, width, opacity: style.opacity, heads: style.heads, head: style.head, points: [point, point] };
   if (tool === "dimension") {

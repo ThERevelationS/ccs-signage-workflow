@@ -8,6 +8,7 @@ export function describeJob(job) {
   const address = clean(job.install_location);
   return {
     id: job.id,
+    customer_id: clean(job.customer_id),
     client_name: client || title || "Unnamed job",
     job_title: PLACEHOLDER.test(title) || title.toLowerCase() === client.toLowerCase() ? "" : title,
     job_ref: clean(job.est_inv_at || job.corbridge_invoice_number),

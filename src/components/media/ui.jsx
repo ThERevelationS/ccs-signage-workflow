@@ -1,5 +1,5 @@
 // The few pieces shared by the full-screen photo tools.
-import { forwardRef } from "react";
+import { forwardRef, useEffect, useRef } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import * as AlertPrimitive from "@radix-ui/react-alert-dialog";
 import { buttonVariants } from "@/components/ui/button";
@@ -8,18 +8,44 @@ import { cn } from "@/lib/utils";
 // Menus opened from a full-screen tool need to sit above it.
 export const ABOVE = "z-[80]";
 export const DARK_MENU = `${ABOVE} border-neutral-700 bg-neutral-900 text-neutral-100`;
-export const DARK_FIELD = "border-neutral-600 bg-neutral-800 text-neutral-100 placeholder:text-neutral-400 focus-visible:ring-violet-400";
+export const DARK_ITEM = "min-h-10 focus:bg-neutral-800 focus:text-neutral-50";
+export const DARK_FIELD = "select-text border-neutral-600 bg-neutral-800 text-neutral-100 placeholder:text-neutral-400 focus-visible:ring-violet-400";
 
-export function FullScreen({ title, onClose, onEscape, className, style, children }) {
+const LAYERS = "[role=dialog],[role=alertdialog],[role=menu],[role=listbox]";
+const TYPING = "input, textarea, select, video, [contenteditable=true], [role=slider]";
+
+// onKey hears keys anywhere on the screen, except while someone is typing or a
+// menu is open on top.
+export function FullScreen({ title, onClose, onEscape, onKey, className, children }) {
+  const content = useRef(null);
+  const latest = useRef(onKey);
+  latest.current = onKey;
+  // Escape while typing only leaves the box, so nothing typed is lost.
+  const escape = (event) => {
+    const box = document.activeElement?.closest("input, textarea");
+    if (!box) return onEscape?.(event);
+    event.preventDefault();
+    return box.blur();
+  };
+  useEffect(() => {
+    const listen = (event) => {
+      const layer = event.target.closest?.(LAYERS);
+      if (event.defaultPrevented || (layer && layer !== content.current) || event.target.closest?.(TYPING)) return;
+      latest.current?.(event);
+    };
+    document.addEventListener("keydown", listen);
+    return () => document.removeEventListener("keydown", listen);
+  }, []);
+
   return (
     <DialogPrimitive.Root open onOpenChange={(open) => { if (!open) onClose(); }}>
       <DialogPrimitive.Portal>
         <DialogPrimitive.Content
+          ref={content}
           aria-describedby={undefined}
-          style={style}
-          onOpenAutoFocus={(event) => { event.preventDefault(); event.currentTarget.focus(); }}
+          onOpenAutoFocus={(event) => { event.preventDefault(); content.current?.focus(); }}
           onInteractOutside={(event) => event.preventDefault()}
-          onEscapeKeyDown={onEscape}
+          onEscapeKeyDown={escape}
           className={cn("fixed inset-0 z-[70] flex select-none flex-col overflow-hidden bg-neutral-950 text-neutral-100 outline-none", className)}
         >
           <DialogPrimitive.Title className="sr-only">{title}</DialogPrimitive.Title>
@@ -36,7 +62,7 @@ export const ToolButton = forwardRef(function ToolButton({ icon: Icon, label, hi
       ref={ref}
       type="button"
       aria-label={label}
-      aria-pressed={active}
+      aria-pressed={props.role ? undefined : active}
       title={hint ? `${label} (${hint})` : label}
       className={cn(
         "inline-flex h-11 min-w-11 shrink-0 items-center justify-center gap-2 rounded-lg px-2.5 text-sm font-medium text-neutral-200 transition-colors",

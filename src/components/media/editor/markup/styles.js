@@ -13,7 +13,7 @@ export const HEAD_SIZES = [0.7, 1, 1.6];
 
 const STORE = "ccsMarkupStyle";
 const DEFAULTS = {
-  color: "#ef4444", highlight: "#facc15", width: 4, opacity: 1, fill: false, fillOpacity: 0.3, heads: 1, head: 1, text: 30, bold: true,
+  color: "#ef4444", highlight: "#facc15", glow: 0.5, width: 4, opacity: 1, fill: false, fillOpacity: 0.3, heads: 1, head: 1, text: 30, bold: true,
   align: "left", textBg: "", marker: 44, redact: "solid", unit: "ftin", precision: 8, snap: false, recent: [],
 };
 
@@ -38,6 +38,7 @@ export function styleOf(object, doc) {
     text: (object.size || 0) / unit / (TEXT_SCALE[object.type] || 1),
     marker: (object.w || 0) / unit,
     opacity: object.opacity ?? 1,
+    glow: object.opacity,
     fill: Boolean(object.fill),
     fillOpacity: object.fillOpacity,
     heads: object.heads,
@@ -72,7 +73,8 @@ export function restyle(object, change, doc) {
   if (change.width && object.width) next.width = change.width * unit * (WIDTH_SCALE[object.type] || 1);
   if (change.text && object.size) next.size = change.text * unit * (TEXT_SCALE[object.type] || 1);
   if (change.marker && object.type === "marker") Object.assign(next, { w: change.marker * unit, h: change.marker * unit });
-  if (change.opacity !== undefined && object.type !== "redact") next.opacity = change.opacity;
+  if (change.opacity !== undefined && !["redact", "highlight"].includes(object.type)) next.opacity = change.opacity;
+  if (change.glow !== undefined && object.type === "highlight") next.opacity = change.glow;
   if (change.fill !== undefined && "fill" in object) next.fill = change.fill ? object.color : "";
   if (change.fillOpacity !== undefined && "fill" in object) next.fillOpacity = change.fillOpacity;
   if (change.heads && object.heads) next.heads = change.heads;

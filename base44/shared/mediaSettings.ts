@@ -2,7 +2,7 @@
 // admin tools that check and preview them.
 import { auditMedia, MediaContext, requireJob } from './mediaContext.ts';
 import {
-  categoryOf, cleanStorageRules, FILE_TOKENS, FOLDER_TOKENS, MEDIA_LIMITS, mediaError, namingValues, normalizeMediaSettings,
+  categoryOf, cleanStorageRules, cleanTags, FILE_TOKENS, FOLDER_TOKENS, MEDIA_LIMITS, mediaError, namingValues, normalizeMediaSettings,
   renderFileName, renderFolder, resolveStorageRoute, STORAGE_CATEGORIES, STORAGE_PROVIDERS, templateProblem,
 } from './mediaModel.ts';
 import { driveAccount, ensureDriveRoot, testDrive } from './mediaStorageDrive.ts';
@@ -132,10 +132,9 @@ export async function testProvider(ctx: MediaContext, provider: string) {
     const settings = await loadMediaSettings(ctx, true);
     const saved = { id: settings.storage.drive_root_id, name: settings.storage.drive_root_name };
     const { root, ...result } = await testDrive(ctx.base44, saved, ctx.companyName);
-    if (root.id !== saved.id) {
-      await writeMediaSettings(ctx, settings, { storage: { ...settings.storage, drive_root_id: root.id, drive_root_name: root.name } });
-    }
-    return { ok: true, provider, folder: root.name, ...result };
+    const storage = { ...settings.storage, drive_root_id: root.id, drive_root_name: root.name };
+    const { revision } = root.id === saved.id ? settings : await writeMediaSettings(ctx, settings, { storage });
+    return { ok: true, provider, folder: root.name, revision, ...result };
   }
   if (provider === 'shop_server') {
     const status = await serverStatus(ctx.db);
@@ -182,5 +181,24 @@ export async function saveTagLibrary(ctx: MediaContext, body: any) {
   if (new Set(names).size !== names.length) throw mediaError('Two tags have the same name.');
   const settings = await writeMediaSettings(ctx, current, { tags });
   await auditMedia(ctx, 'tag_list_saved', tags.map((tag: any) => (tag.archived ? `${tag.name} (hidden)` : tag.name)).join(', '));
-  return { tags: settings.tags };
+  return { tags: settings.tags, revision: settings.revision };
+}
+
+// Renames a tag in the list and on every photo that already has it.
+export async function renameTag(ctx: MediaContext, body: any) {
+  if (!ctx.can.manage_tags) throw mediaError('Only managers can change the tag list.', 403);
+  const [from] = cleanTags([body?.from]);
+  const [to] = cleanTags([body?.to]);
+  if (!from || !to) throw mediaError('Enter a tag name.');
+  const current = await loadMediaSettings(ctx, true);
+  if (!current.tags.some((tag: any) => tag.name === from)) throw mediaError('That tag is no longer in the list.', 404);
+  if (current.tags.some((tag: any) => tag.name !== from && tag.name.toLowerCase() === to.toLowerCase())) throw mediaError('There is already a tag with that name.', 409);
+  const settings = await writeMediaSettings(ctx, current, { tags: current.tags.map((tag: any) => (tag.name === from ? { ...tag, name: to } : tag)) });
+  const everywhere = async (match: any, change: any) => {
+    for (let page = await ctx.db.MediaAsset.updateMany(match, change); page?.has_more;) page = await ctx.db.MediaAsset.updateMany(match, change);
+  };
+  await everywhere({ company_id: ctx.companyId, tags: { $in: [from], $nin: [to] } }, { $addToSet: { tags: to } });
+  await everywhere({ company_id: ctx.companyId, tags: from }, { $pull: { tags: from } });
+  await auditMedia(ctx, 'tag_renamed', `${from} to ${to}`);
+  return { tags: settings.tags, revision: settings.revision };
 }

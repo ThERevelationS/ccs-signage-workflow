@@ -1,5 +1,5 @@
 import { forwardRef, useState } from "react";
-import { ChevronDown, Loader2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -21,7 +21,6 @@ export const FilterButton = forwardRef(function FilterButton({ icon: Icon, label
       {Icon && <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />}
       <span className="max-w-44 truncate">{label}</span>
       {count > 0 && <span className="rounded-full bg-violet-600 px-1.5 text-xs font-semibold leading-5 text-white tabular-nums">{count}</span>}
-      <ChevronDown className="h-3.5 w-3.5 shrink-0 opacity-60" aria-hidden="true" />
     </button>
   );
 });

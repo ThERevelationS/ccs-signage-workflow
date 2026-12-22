@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 function scrollParent(element) {
   for (let node = element.parentElement; node; node = node.parentElement) {
-    if (/(auto|scroll)/.test(getComputedStyle(node).overflowY)) return node;
+    if (/(auto|scroll)/.test(window.getComputedStyle(node).overflowY)) return node;
   }
   return document.scrollingElement;
 }
@@ -41,7 +41,7 @@ export function useScrollMemory(scroller, list, key, ready) {
     if (!scroller || !ready || current.current === key) return;
     const firstVisit = !current.current;
     current.current = key;
-    const start = offsetIn(scroller, list.current.parentElement) - (parseFloat(getComputedStyle(scroller).paddingTop) || 0);
+    const start = offsetIn(scroller, list.current.parentElement) - (parseFloat(window.getComputedStyle(scroller).paddingTop) || 0);
     if (places.has(key)) scroller.scrollTop = places.get(key);
     else if (!firstVisit && scroller.scrollTop > start) scroller.scrollTop = start;
   }, [scroller, list, key, ready]);

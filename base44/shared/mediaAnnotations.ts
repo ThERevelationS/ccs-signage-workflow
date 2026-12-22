@@ -56,13 +56,15 @@ export async function openEditedParts(ctx: MediaContext, body: any) {
   return { targets: await openParts(ctx, settings, job, asset, EDITED_PARTS, false) };
 }
 
+// Told apart from other problems so the editor can offer to save on top.
+const newerVersion = (asset: any) =>
+  Object.assign(mediaError(`${asset?.edited_by_name || 'Someone else'} saved a newer version while you were editing.`, 409), { code: 'newer_version' });
+
 export async function saveAnnotation(ctx: MediaContext, body: any) {
   const asset = await requireEditablePhoto(ctx, body?.media_id);
   const document = checkDocument(body?.document);
   const base = Number(body?.base_version) || 0;
-  if (base !== (asset.annotation_version || 0)) {
-    throw mediaError(`${asset.edited_by_name || 'Someone else'} saved a newer version while you were editing.`, 409);
-  }
+  if (base !== (asset.annotation_version || 0)) throw newerVersion(asset);
   const annotated = document.objects.length > 0 || document.adjusted === true;
   const { objects, problems } = await confirmParts(ctx, asset, body?.parts, EDITED_PARTS);
   const problem = Object.values(problems)[0];
@@ -85,7 +87,7 @@ export async function saveAnnotation(ctx: MediaContext, body: any) {
   const moved = await ctx.db.MediaAsset.updateMany({ id: asset.id, annotation_version: asset.annotation_version ?? 0 }, { $set: values });
   if (moved?.updated !== 1) {
     await ctx.db.MediaAnnotation.delete(row.id);
-    throw mediaError('Someone else saved a newer version while you were editing.', 409);
+    throw newerVersion(await ctx.db.MediaAsset.get(asset.id));
   }
   // Rendered copies can always be drawn again from the saved version, so the
   // ones this save replaced are cleared out of Google Drive.

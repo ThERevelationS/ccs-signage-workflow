@@ -4,7 +4,7 @@ import { listVersions, openAnnotation, openEditedParts, saveAnnotation } from '.
 import { deleteMedia, moveMedia, restoreMedia, tagMedia, updateMedia } from './mediaEdits.ts';
 import { mediaError } from './mediaModel.ts';
 import { bootstrap, getLinks, getMedia, getTiles, jobSummary, listMedia, listMediaIds, listPeople } from './mediaReads.ts';
-import { getSettings, previewRoute, saveSettings, saveTagLibrary, testProvider } from './mediaSettings.ts';
+import { getSettings, previewRoute, renameTag, saveSettings, saveTagLibrary, testProvider } from './mediaSettings.ts';
 import { listTransfers, retryTransfers } from './mediaTransfers.ts';
 import { beginUploads, cancelUploads, completeUploads } from './mediaUploads.ts';
 
@@ -34,6 +34,7 @@ const ACTIONS: Record<string, (ctx: MediaContext, body: any) => Promise<any>> = 
   settings_test: (ctx, body) => testProvider(ctx, String(body?.provider || '')),
   route_preview: previewRoute,
   tags_save: saveTagLibrary,
+  tag_rename: renameTag,
   transfers: listTransfers,
   transfers_retry: retryTransfers,
 };
