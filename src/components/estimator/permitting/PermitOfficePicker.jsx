@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
+import { base44 } from "@/api/base44Client";
 import { staffEntities } from "@/components/staff/staffEntities";
+import { getSessionToken } from "@/components/auth/EmailGate";
 
 const keyFor = (localityId, officeId) => JSON.stringify([localityId, officeId]);
 
@@ -9,14 +11,85 @@ function editablePlaceholder(section) {
     !section.paid_date && !section.permit_line_item_id && !section.invoiced_invoice_id && section.invoiced_amount == null;
 }
 
-export default function PermitOfficePicker({ sections, disabled, selected, onChange }) {
+// Same normalizer the Permitting module's picker uses — strips unit designators
+// and trailing country so the resolver matches the staff-typed form.
+const normalizeAddress = (raw) => {
+  let a = String(raw || '').replace(/\s+/g, ' ').trim();
+  a = a.replace(/\b(unit|suite|ste|apt|apartment|#)\s*[A-Za-z0-9-]+\b/ig, '');
+  a = a.replace(/,\s*(USA|United States|US)\.?$/i, '');
+  a = a.replace(/\b([0-9]{5})-[0-9]{4}\b/g, '$1');
+  a = a.replace(/[ 	]+,/g, ',').replace(/,(?=\S)/g, ', ').replace(/,\s*,+/g, ',').replace(/\s+/g, ' ').trim().replace(/^,+|,+$/g, '');
+  return a || String(raw || '').trim();
+};
+
+export default function PermitOfficePicker({ sections, disabled, selected, onChange, siteAddress = "" }) {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState([]);
   const [locality, setLocality] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const request = useRef(0);
+  const [suggestState, setSuggestState] = useState("idle"); // idle | loading | matched | unmatched | failed
+  const [suggestError, setSuggestError] = useState("");
+  const suggestAttempted = useRef(false);
   useEffect(() => () => { request.current += 1; }, []);
+
+  // X3-03 (§6.3): jurisdiction auto-suggested from the estimate site address —
+  // read-only resolver use. Auto-fires once when nothing is selected yet (the
+  // moment staff need it); the manual button stays available either way.
+  async function suggestFromSiteAddress() {
+    const address = String(siteAddress || "").trim();
+    if (!address || suggestState === "loading") return;
+    const attempt = ++request.current;
+    setSuggestState("loading");
+    setSuggestError("");
+    setError("");
+    try {
+      let data = null;
+      // Patient retry — the app shares one function budget, so transient 429s
+      // and the resolver's own busy guard get a short grace before giving up.
+      for (let round = 0; round < 12; round++) {
+        if (request.current !== attempt) return;
+        try {
+          const res = await base44.functions.invoke("resolvePermittingAddressV3", {
+            address: normalizeAddress(address), session_token: getSessionToken(),
+          });
+          data = res?.data;
+        } catch (callError) {
+          const retriable = /status code (429|5\d\d)/.test(String(callError?.message || ""));
+          if (!retriable || round >= 2) throw callError;
+          await new Promise((resolve) => setTimeout(resolve, 3000 + round * 1500));
+          continue;
+        }
+        if (data?.success === false && Number(data?.retry_after_ms) > 0 && round < 11) {
+          await new Promise((resolve) => setTimeout(resolve, Math.min(Number(data.retry_after_ms) || 3000, 6000)));
+          continue;
+        }
+        break;
+      }
+      if (request.current !== attempt) return;
+      const suggested = data?.suggested_locality;
+      if (suggested?.id) {
+        setSuggestState("matched");
+        await open(suggested.id);
+      } else {
+        setSuggestState("unmatched");
+      }
+    } catch {
+      if (request.current === attempt) {
+        setSuggestState("failed");
+        setSuggestError("Could not resolve the site address. Search manually instead.");
+      }
+    }
+  }
+
+  const nothingSelected = !selected.length && !(sections || []).some((row) => row?.status !== "removed");
+  useEffect(() => {
+    if (suggestAttempted.current || disabled || !String(siteAddress || "").trim() || !nothingSelected) return;
+    suggestAttempted.current = true;
+    suggestFromSiteAddress();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [disabled, siteAddress, nothingSelected]);
 
   async function search() {
     const text = query.trim();
@@ -76,6 +149,20 @@ export default function PermitOfficePicker({ sections, disabled, selected, onCha
   return (
     <fieldset disabled={disabled || busy} className="mt-4 space-y-3 border-t border-slate-200 pt-4">
       <legend className="font-semibold">Select offices that charge a fee</legend>
+      {String(siteAddress || "").trim() && (
+        <div className="rounded border border-slate-200 bg-slate-50 px-3 py-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-slate-600">Site address: <span className="font-medium text-slate-800">{siteAddress}</span></span>
+            <button type="button" className="rounded border border-slate-300 bg-white px-2 py-1 text-xs font-semibold disabled:opacity-50"
+              disabled={suggestState === "loading"} onClick={suggestFromSiteAddress}>
+              {suggestState === "loading" ? "Looking up the site address..." : "Suggest jurisdiction from site address"}
+            </button>
+          </div>
+          {suggestState === "matched" && <p className="mt-1 text-xs text-emerald-700">Jurisdiction suggested from the site address — pick the offices that charge a fee below.</p>}
+          {suggestState === "unmatched" && <p className="mt-1 text-xs text-slate-600">No jurisdiction matched the site address automatically. Search manually instead.</p>}
+          {suggestState === "failed" && <p role="alert" className="mt-1 text-xs text-red-700">{suggestError}</p>}
+        </div>
+      )}
       <div className="flex flex-wrap items-end gap-2">
         <label className="grid gap-1">Jurisdiction name
           <input className="rounded border border-slate-300 p-2" value={query} maxLength={48}

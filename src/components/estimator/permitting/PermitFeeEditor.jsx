@@ -184,7 +184,7 @@ export default function PermitFeeEditor({ embeddedEstimateId, embeddedProjectId,
             </>}
           </aside>
         )}
-        {canEdit && <PermitOfficePicker sections={project.fee_sections || []} selected={offices} onChange={setOffices} disabled={saving} />}
+        {canEdit && <PermitOfficePicker sections={project.fee_sections || []} selected={offices} onChange={setOffices} disabled={saving} siteAddress={project.site_address || ""} />}
         {officesDirty && <p className="mt-2 text-slate-600">Save to update TBD offices and recalculate any per-office service charge.</p>}
       </section>
       <section className="rounded-md border border-slate-200 bg-white p-4">
