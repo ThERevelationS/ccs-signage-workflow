@@ -9,7 +9,30 @@
 import { extractionQuoteRank, quoteShapeScore } from './evidence-shape.mjs';
 import { cleanOfficeName, isExtractionProvider, isNonPermitOfficeName } from './office-name-clean.mjs';
 
-const norm = (s) => String(s || '').toLowerCase().replace(/\s+/g, ' ').trim();
+// Whitespace/case folding plus punctuation canon: government pages are full
+// of curly quotes, em/en dashes and single-char ellipses, while the model
+// tends to answer with straight ASCII punctuation. Without the fold a quote
+// that IS verbatim on the page fails the substring check over a quote mark.
+const norm = (s) => String(s || '')
+  .replace(/[‘’‚‛]/g, "'")
+  .replace(/[“”„‟]/g, '"')
+  .replace(/[‐‑‒–—―]/g, '-')
+  .replace(/…/g, '...')
+  .toLowerCase().replace(/\s+/g, ' ').trim();
+
+// Url comparison for the in-unit check. The model is handed the exact page
+// list, but real answers come back with protocol/case/trailing-slash drift
+// (https↔http, host case, `…/page` vs `…/page/`). Those are unambiguously the
+// same fetched resource, and the verbatim check still runs against that
+// page's full text — hallucinated or cross-page urls still fail because they
+// match nothing here. Host is lowercased (DNS is case-insensitive); the path
+// keeps its case because servers may be case-sensitive.
+const normUrl = (raw) => {
+  try {
+    const u = new URL(String(raw || '').trim());
+    return `${u.hostname.toLowerCase()}${u.pathname.replace(/\/+$/, '')}${u.search}`;
+  } catch { return String(raw || '').trim().replace(/\/+$/, ''); }
+};
 
 const ROLE_KEYWORDS = /permit|zoning|building|sign|inspection|electric|right.?of.?way|road|street|public works|historic|planning|license|licence|code|landmark|architectural|plat|subdivis|variance|encroach|fee/i;
 
@@ -19,7 +42,8 @@ export function validateExtractAnswer(unit, answer) {
   const src = typeof answer.source_url === 'string' ? answer.source_url.trim() : '';
   const office = typeof answer.office_name === 'string' ? answer.office_name.trim() : '';
   const pages = unit?.pages || [];
-  const page = pages.find((p) => String(p.url).trim() === src);
+  const page = pages.find((p) => String(p.url).trim() === src)
+    || pages.find((p) => normUrl(p.url) === normUrl(src));
   if (!page) return { ok: false, reason: 'url_not_in_unit' };
   if (!quote) return { ok: false, reason: 'no_quote' };
   if (quote.length < 20) return { ok: false, reason: 'quote_too_short' };

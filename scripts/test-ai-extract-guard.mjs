@@ -27,6 +27,14 @@ ok(!vr.ok && vr.reason === 'quote_not_verbatim', 'a paraphrase fails (not a subs
 const otherPage = { ...good, source_url: 'https://cityofexample.gov/police' };
 ok(validateExtractAnswer(unit, otherPage).reason === 'quote_not_verbatim', 'a quote checked against the wrong page fails');
 ok(validateExtractAnswer(unit, { ...good, source_url: 'https://other-site.gov/x' }).reason === 'url_not_in_unit', 'a url outside the unit fails');
+ok(validateExtractAnswer(unit, { ...good, source_url: 'https://cityofexample.gov/zoning/' }).ok, 'a trailing-slash variant of an in-unit url passes');
+ok(validateExtractAnswer(unit, { ...good, source_url: 'http://cityofexample.gov/zoning' }).ok, 'a protocol variant of an in-unit url passes');
+ok(validateExtractAnswer(unit, { ...good, source_url: 'https://CITYOFEXAMPLE.GOV/zoning' }).ok, 'a host-case variant of an in-unit url passes');
+ok(validateExtractAnswer(unit, { ...good, source_url: 'https://cityofexample.gov/ZONING' }).reason === 'url_not_in_unit', 'a path-case variant still fails (paths may be case-sensitive)');
+const CURLY_PAGE = 'The city’s Zoning Inspector issues all sign permits — residential and commercial — within the city limits per the zoning code.';
+const curlyUnit = { pages: [{ url: 'https://cityofexample.gov/zoning', text: 'x', full_text: CURLY_PAGE }] };
+ok(validateExtractAnswer(curlyUnit, { ...good, quote: "The city's Zoning Inspector issues all sign permits - residential and commercial - within the city limits", source_url: 'https://cityofexample.gov/zoning' }).ok, 'ascii punctuation matches curly-punctuated verbatim page text');
+ok(validateExtractAnswer(curlyUnit, { ...good, quote: 'The zoning inspector handles sign permit applications for the city.', source_url: 'https://cityofexample.gov/zoning' }).reason === 'quote_not_verbatim', 'paraphrase still fails after punctuation folding');
 ok(validateExtractAnswer(unit, { ...good, office_name: 'Police Department' }).reason === 'non_permit_office', 'a police office fails the non-permit check');
 ok(validateExtractAnswer(unit, { ...good, office_name: 'Mayor\'s Court' }).reason === 'non_permit_office', 'a court office fails the non-permit check');
 ok(validateExtractAnswer(unit, { ...good, quote: 'x'.repeat(401) }).reason === 'quote_too_long', 'a >400 char quote fails');
