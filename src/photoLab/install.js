@@ -19,6 +19,8 @@ const refuse = (error) => {
 export function install() {
   Element.prototype.setPointerCapture = () => {};
   sessionStorage.setItem("adminUnlocked", "true");
+  sessionStorage.setItem("adminSettingsCapability", "lab");
+  sessionStorage.setItem("adminSettingsCapabilityExpires", new Date(Date.now() + 3600_000).toISOString());
   base44.functions.invoke = async (name, payload = {}) => {
     const run = FUNCTIONS[name];
     if (!run) throw refuse(Object.assign(new Error(`${name} is not part of this test.`), { status: 404 }));
