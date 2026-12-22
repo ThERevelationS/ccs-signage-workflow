@@ -76,7 +76,10 @@ export async function linkParts(ctx: { base44: any; appUrl: string }, assets: an
       const link = signed.get(object.key);
       if (link) links[asset.id] = link;
     } else if (object.provider === 'google_drive') {
-      const expires_at = Date.now() + LINK_SECONDS * 1000;
+      // Expiry moves in half-hour steps, so a photo keeps the same address for a
+      // while and the browser can reuse the copy it already downloaded.
+      const step = 30 * 60_000;
+      const expires_at = Math.ceil((Date.now() + LINK_SECONDS * 1000) / step) * step;
       const token = await createFileToken(asset.id, part, asset.company_id, expires_at);
       links[asset.id] = { url: `${ctx.appUrl}/functions/mediaFile?t=${token}`, expires_at };
     }

@@ -11,6 +11,7 @@ export const MEDIA_LIMITS = {
   derivative_bytes: 8 * MB,
   batch: 20,
   page: 80,
+  tiles: 24,
   bulk: 500,
   ids: 2000,
   tags: 20,
@@ -208,11 +209,12 @@ export const STORAGE_PROVIDERS: Record<string, { label: string; primary: boolean
 export const STORAGE_CATEGORIES: Record<string, string> = {
   photo_original: 'Original photos',
   video_original: 'Original videos',
+  preview: 'Previews and marked-up copies',
 };
 
 export const categoryOf = (kind: string) => (kind === 'video' ? 'video_original' : 'photo_original');
 
-const CATEGORY_FOLDER: Record<string, string> = { photo_original: 'Photos', video_original: 'Videos' };
+const CATEGORY_FOLDER: Record<string, string> = { photo_original: 'Photos', video_original: 'Videos', preview: 'Previews' };
 export const categoryFolder = (category: string) => CATEGORY_FOLDER[category] || 'Photos';
 
 export function cleanStorageRules(values: unknown) {
@@ -310,7 +312,7 @@ export function renderFolder(template: string, values: Record<string, string>): 
 
 export function renderFileName(template: string, values: Record<string, string>, uniqueId: string, ext: string): string {
   const base = sanitizeFolderName(fill(template, values).trim() || values.OriginalName || 'photo');
-  return `${base.slice(0, 110).trim()} ${String(uniqueId).slice(-8)}.${ext}`;
+  return `${base.slice(0, 110).trim()} ${uniqueId}.${ext}`;
 }
 
 // ---------- settings ----------

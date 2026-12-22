@@ -1,36 +1,56 @@
 // Upload lifecycle. The browser sends file bytes straight to storage; these
-// steps reserve the record, confirm the file really arrived, and only then make
-// the photo visible. Repeating any step is safe.
-import { jobStamp, loadJobs, MediaContext, requireAsset, requireJob } from './mediaContext.ts';
-import { linkParts, signAppFiles } from './mediaLinks.ts';
-import { categoryOf, cleanUpload, EDITED_PARTS, MEDIA_LIMITS, MEDIA_PARTS, mediaError, mediaTypeOf, publicAsset, sniffMediaType } from './mediaModel.ts';
+// steps reserve the record, confirm the files really arrived, and only then
+// make the photo visible. Repeating any step is safe.
+import { jobStamp, loadJobs, MediaContext } from './mediaContext.ts';
+import { signAppFiles } from './mediaLinks.ts';
+import { categoryOf, cleanUpload, MEDIA_LIMITS, mediaError, mediaTypeOf, sniffMediaType } from './mediaModel.ts';
+import { publicWithTiles } from './mediaReads.ts';
 import { driveRootId, loadMediaSettings, placeFile, routeFor } from './mediaSettings.ts';
-import { openDriveUpload, readDriveFile } from './mediaStorageDrive.ts';
+import { openDriveUpload, readDriveBytes, readDriveFile } from './mediaStorageDrive.ts';
 import { advanceTransfers, queueCopy, runTransfer } from './mediaTransfers.ts';
 
+const BASE_PARTS = ['original', 'preview', 'thumb'];
 const storedPart = (asset: any, part: string) => asset?.objects?.[part]?.status === 'stored';
 
-async function withThumb(ctx: MediaContext, asset: any) {
-  const links = await linkParts(ctx, [asset], 'thumb');
-  return publicAsset(asset, links[asset.id] ? { thumb: links[asset.id] } : {});
+// Tells the browser where one part goes: private app storage, or a one-file
+// Google Drive session.
+async function openPart(ctx: MediaContext, settings: any, job: any, asset: any, part: string, provider: string, rootId: string, reserved: any) {
+  if (provider !== 'google_drive') return { target: { method: 'app' } };
+  if (reserved?.key && await readDriveFile(ctx.base44, reserved.key)) {
+    return { target: { method: 'drive', key: reserved.key, already_sent: true } };
+  }
+  const { folder, name } = reserved?.key ? reserved : await placeFile(ctx, settings, { job, asset, provider, part });
+  const mime = part === 'original' ? asset.mime_type : 'image/jpeg';
+  const size = part === 'original' ? asset.size_bytes : 0;
+  const file = { rootId, folder, name, mime, size, mediaId: asset.id, part };
+  const session = await openDriveUpload(ctx.base44, file, { fileId: reserved?.key, origin: ctx.browserOrigin });
+  return {
+    target: { method: 'drive', key: session.fileId, upload_url: session.uploadUrl },
+    reserve: { provider, key: session.fileId, folder, name, size, mime, status: 'pending' },
+  };
 }
 
-// Tells the browser where the original should go: private app storage, or a
-// one-file Google Drive session.
-async function openOriginal(ctx: MediaContext, settings: any, job: any, asset: any) {
-  const reserved = asset.objects?.original;
-  const provider = reserved?.provider || routeFor(ctx, settings, job, categoryOf(asset.kind)).provider;
-  if (provider !== 'google_drive') return { method: 'app' };
-  if (reserved?.key) {
-    const arrived = await readDriveFile(ctx.base44, reserved.key);
-    if (arrived) return { method: 'drive', key: reserved.key, already_sent: true };
+// Opens several parts of one photo. Reservations are remembered on the photo so
+// a repeated upload reuses the same files; markup copies skip that, because the
+// copy already on the photo must stay in place until the new one is saved.
+export async function openParts(ctx: MediaContext, settings: any, job: any, asset: any, parts: string[], remember = true) {
+  const plans = parts.map((part) => {
+    const reserved = remember ? asset.objects?.[part] : null;
+    const category = part === 'original' ? categoryOf(asset.kind) : 'preview';
+    return { part, reserved, provider: reserved?.provider || routeFor(ctx, settings, job, category).provider };
+  });
+  const rootId = plans.some((plan) => plan.provider === 'google_drive') ? await driveRootId(ctx, settings) : '';
+  const opened = await Promise.all(plans.map((plan) => openPart(ctx, settings, job, asset, plan.part, plan.provider, rootId, plan.reserved)));
+  const targets: Record<string, any> = {};
+  const reservations: Record<string, any> = {};
+  opened.forEach((result: any, index) => {
+    targets[plans[index].part] = result.target;
+    if (remember && result.reserve) reservations[`objects.${plans[index].part}`] = result.reserve;
+  });
+  if (Object.keys(reservations).length) {
+    await ctx.db.MediaAsset.updateMany({ id: asset.id, company_id: ctx.companyId }, { $set: reservations });
   }
-  const { folder, name } = reserved?.folder !== undefined ? reserved : await placeFile(ctx, settings, { job, asset, provider });
-  const file = { rootId: await driveRootId(ctx, settings), folder, name, mime: asset.mime_type, size: asset.size_bytes };
-  const session = await openDriveUpload(ctx.base44, file, { fileId: reserved?.key, origin: ctx.browserOrigin });
-  const original = { provider, key: session.fileId, folder, name, size: asset.size_bytes, mime: asset.mime_type, status: 'pending' };
-  await ctx.db.MediaAsset.update(asset.id, { objects: { ...(asset.objects || {}), original } });
-  return { method: 'drive', key: session.fileId, upload_url: session.uploadUrl };
+  return targets;
 }
 
 export async function beginUploads(ctx: MediaContext, body: any) {
@@ -46,7 +66,8 @@ export async function beginUploads(ctx: MediaContext, body: any) {
     try {
       const job = jobs.get(String(raw?.work_order_id || ''));
       if (!job || job.deleted) throw mediaError('That job could not be found.', 404);
-      accepted.push({ job, fields: cleanUpload(raw) });
+      const parts = BASE_PARTS.filter((part) => part === 'original' || !Array.isArray(raw?.parts) || raw.parts.includes(part));
+      accepted.push({ job, parts, fields: cleanUpload(raw) });
     } catch (error: any) {
       results.set(operation_id, { operation_id, state: 'refused', error: error.message, status: error.status || 400 });
     }
@@ -68,7 +89,8 @@ export async function beginUploads(ctx: MediaContext, body: any) {
     if (assets.has(fields.operation_id)) continue;
     const same = known.find((row: any) => row.status === 'ready' && row.checksum === fields.checksum && row.work_order_id === job.id);
     if (same) {
-      results.set(fields.operation_id, { operation_id: fields.operation_id, state: 'duplicate', asset: await withThumb(ctx, same) });
+      const [asset] = await publicWithTiles(ctx, [same]);
+      results.set(fields.operation_id, { operation_id: fields.operation_id, media_id: same.id, state: 'duplicate', asset });
       continue;
     }
     fresh.push({
@@ -88,21 +110,28 @@ export async function beginUploads(ctx: MediaContext, body: any) {
     }
   }
 
-  for (const { job, fields } of accepted) {
+  for (const { job, parts, fields } of accepted) {
     const { operation_id } = fields;
     if (results.has(operation_id)) continue;
     const asset = assets.get(operation_id);
     try {
       if (!asset) throw mediaError('The upload could not be reserved. Try again.', 503);
-      const missing = ['preview', 'thumb'].filter((part) => !storedPart(asset, part));
-      results.set(operation_id, storedPart(asset, 'original')
-        ? { operation_id, media_id: asset.id, state: missing.length ? 'finish' : 'done', missing, asset: await withThumb(ctx, asset) }
-        : { operation_id, media_id: asset.id, state: 'upload', missing, original: await openOriginal(ctx, settings, job, asset) });
+      const missing = parts.filter((part: string) => !storedPart(asset, part));
+      const targets = await openParts(ctx, settings, job, asset, missing);
+      const [stored] = storedPart(asset, 'original') ? await publicWithTiles(ctx, [asset]) : [];
+      results.set(operation_id, { operation_id, media_id: asset.id, state: missing.length ? 'upload' : 'done', targets, asset: stored });
     } catch (error: any) {
       results.set(operation_id, { operation_id, state: 'refused', error: error.message, status: error.status || 500 });
     }
   }
   return { items: requested.map((raw: any) => results.get(String(raw?.operation_id || ''))).filter(Boolean) };
+}
+
+function checkContents(asset: any, part: string, firstBytes: Uint8Array | null) {
+  const mime = sniffMediaType(firstBytes || new Uint8Array());
+  const kind = part === 'original' ? asset.kind : 'photo';
+  if (mediaTypeOf('', mime)?.kind !== kind) throw mediaError(`${asset.file_name} is not a readable ${kind}.`, 415);
+  return mime;
 }
 
 // Opens the stored file and reads its first bytes: proof that it exists, is the
@@ -126,25 +155,27 @@ async function confirmAppFile(ctx: MediaContext, asset: any, part: string, sent:
   const size = Number(response.headers.get('content-range')?.split('/')[1] || (response.status === 200 ? response.headers.get('content-length') : 0)) || 0;
   const expected = part === 'original' ? asset.size_bytes : Number(sent?.size) || 0;
   if (size && expected && size !== expected) throw mediaError('The stored file is incomplete.', 409);
-  if (part !== 'original' && (size || expected) > MEDIA_LIMITS.derivative_bytes) throw mediaError('That preview is too large.', 413);
-  const mime = sniffMediaType(value || new Uint8Array());
-  const kind = part === 'original' ? asset.kind : 'photo';
-  if (mediaTypeOf('', mime)?.kind !== kind) throw mediaError(`${asset.file_name} is not a readable ${kind}.`, 415);
-  return { provider: 'app', key, size: size || expected, mime };
+  return { provider: 'app', key, size: size || expected, mime: checkContents(asset, part, value || null) };
+}
+
+async function confirmDriveFile(ctx: MediaContext, asset: any, part: string, reserved: any) {
+  const file = await readDriveFile(ctx.base44, reserved.key);
+  if (!file || file.mediaId !== asset.id || file.part !== part) throw mediaError('The file did not arrive in Google Drive.', 409);
+  if (part === 'original' && (file.size !== asset.size_bytes || file.checksum !== asset.checksum)) {
+    throw mediaError('The Google Drive copy does not match the original.', 409);
+  }
+  const mime = checkContents(asset, part, await readDriveBytes(ctx.base44, reserved.key, 'bytes=0-31'));
+  return { ...reserved, provider: 'google_drive', size: file.size, checksum: file.checksum, mime };
 }
 
 async function confirmPart(ctx: MediaContext, asset: any, part: string, sent: any) {
   const now = new Date().toISOString();
-  const reserved = asset.objects?.[part];
-  if (part === 'original' && reserved?.provider === 'google_drive') {
-    const file = await readDriveFile(ctx.base44, reserved.key);
-    if (!file) throw mediaError('The file did not arrive in Google Drive.', 409);
-    if (file.size !== asset.size_bytes || file.checksum !== asset.checksum) throw mediaError('The Google Drive copy does not match the original.', 409);
-    return { ...reserved, status: 'stored', checksum: file.checksum, stored_at: now, verified_at: now };
-  }
-  const file = await confirmAppFile(ctx, asset, part, sent);
-  const size = { width: Number(sent?.width) || undefined, height: Number(sent?.height) || undefined };
-  return { ...file, ...size, status: 'stored', stored_at: now, verified_at: now };
+  const reserved = BASE_PARTS.includes(part) ? asset.objects?.[part] : null;
+  const inDrive = reserved?.provider === 'google_drive' ? reserved : sent?.method === 'drive' ? { key: String(sent.key || '') } : null;
+  const file = inDrive ? await confirmDriveFile(ctx, asset, part, inDrive) : await confirmAppFile(ctx, asset, part, sent);
+  if (part !== 'original' && file.size > MEDIA_LIMITS.derivative_bytes) throw mediaError('That preview is too large.', 413);
+  const shape = { width: Number(sent?.width) || undefined, height: Number(sent?.height) || undefined };
+  return { ...file, ...shape, status: 'stored', stored_at: now, verified_at: now };
 }
 
 export async function confirmParts(ctx: MediaContext, asset: any, sent: any, allowed: string[]) {
@@ -159,32 +190,52 @@ export async function confirmParts(ctx: MediaContext, asset: any, sent: any, all
   return { objects, problems };
 }
 
-export async function completeUpload(ctx: MediaContext, body: any) {
-  const asset = await requireAsset(ctx, body?.media_id);
-  if (asset.operation_id !== String(body?.operation_id || '')) throw mediaError('That upload does not match this photo.', 409);
+async function finishUpload(ctx: MediaContext, asset: any, item: any) {
+  if (!asset) throw mediaError('That photo could not be found.', 404);
+  if (asset.operation_id !== String(item?.operation_id || '')) throw mediaError('That upload does not match this photo.', 409);
   if (asset.status === 'deleted') throw mediaError('This photo was deleted.', 409);
-  const wanted = MEDIA_PARTS.filter((part) => !EDITED_PARTS.includes(part) && !storedPart(asset, part));
-  const { objects, problems } = await confirmParts(ctx, asset, body?.parts, wanted);
-  const alreadyStored = storedPart(asset, 'original');
-  if (!alreadyStored && !objects.original) throw problems.original || mediaError('The original has not been stored yet.', 409);
-
-  let current = asset;
-  if (Object.keys(objects).length) {
-    // Set only the parts confirmed here, so a slower request can never erase
-    // a part another one just recorded.
-    const values: any = Object.fromEntries(Object.entries(objects).map(([part, object]) => [`objects.${part}`, object]));
-    if (!alreadyStored) Object.assign(values, { status: 'ready', uploaded_at: new Date().toISOString() });
-    await ctx.db.MediaAsset.updateMany({ id: asset.id, company_id: ctx.companyId }, { $set: values });
-    current = await ctx.db.MediaAsset.get(asset.id);
-  }
-  if (!alreadyStored) ctx.defer(startCopies(ctx, current));
-  return { asset: await withThumb(ctx, current), missing: ['preview', 'thumb'].filter((part) => !storedPart(current, part)) };
+  const { objects, problems } = await confirmParts(ctx, asset, item?.parts, BASE_PARTS.filter((part) => !storedPart(asset, part)));
+  const first = !storedPart(asset, 'original');
+  if (first && !objects.original) throw problems.original || mediaError('The original has not been stored yet.', 409);
+  if (!Object.keys(objects).length) return { asset, first: false };
+  const became = first ? { status: 'ready', uploaded_at: new Date().toISOString() } : {};
+  // Set only the parts confirmed here, so a slower request can never erase a
+  // part another one just recorded.
+  const values = { ...Object.fromEntries(Object.entries(objects).map(([part, object]) => [`objects.${part}`, object])), ...became };
+  await ctx.db.MediaAsset.updateMany({ id: asset.id, company_id: ctx.companyId }, { $set: values });
+  return { asset: { ...asset, ...became, objects: { ...(asset.objects || {}), ...objects } }, first };
 }
 
-async function startCopies(ctx: MediaContext, asset: any) {
-  const [settings, job] = await Promise.all([loadMediaSettings(ctx), requireJob(ctx, asset.work_order_id)]);
-  const { copy_to } = routeFor(ctx, settings, job, categoryOf(asset.kind));
-  if (!copy_to) return;
-  await runTransfer(ctx, await queueCopy(ctx, settings, job, asset, copy_to));
-  await advanceTransfers(ctx, 2);
+export async function completeUploads(ctx: MediaContext, body: any) {
+  const sent = (Array.isArray(body?.items) ? body.items : []).slice(0, MEDIA_LIMITS.batch);
+  const ids = sent.map((item: any) => String(item?.media_id || '')).filter((id: string) => /^[\w-]{6,64}$/.test(id));
+  if (!ids.length) throw mediaError('There is nothing to finish.');
+  const page = await ctx.db.MediaAsset.filter({ id: { $in: ids }, company_id: ctx.companyId }, { limit: ids.length });
+  const rows = new Map<string, any>(page.items.map((row: any) => [row.id, row]));
+  const outcomes = await Promise.all(sent.map((item: any) =>
+    finishUpload(ctx, rows.get(String(item?.media_id || '')), item).catch((error: any) => ({ error }))));
+  const finished = outcomes.filter((outcome: any) => outcome.asset);
+  const shown = new Map((await publicWithTiles(ctx, finished.map((outcome: any) => outcome.asset))).map((asset: any) => [asset.id, asset]));
+  const originals = finished.filter((outcome: any) => outcome.first).map((outcome: any) => outcome.asset);
+  if (originals.length) ctx.defer(startCopies(ctx, originals));
+  return {
+    items: sent.map((item: any, index: number) => {
+      const { asset, error } = outcomes[index] as any;
+      if (error) return { operation_id: item?.operation_id, error: String(error.message), status: error.status || 500 };
+      return { operation_id: item?.operation_id, asset: shown.get(asset.id), missing: BASE_PARTS.filter((part) => !storedPart(asset, part)) };
+    }),
+  };
+}
+
+async function startCopies(ctx: MediaContext, assets: any[]) {
+  const [settings, jobs] = await Promise.all([loadMediaSettings(ctx), loadJobs(ctx, assets.map((asset) => asset.work_order_id))]);
+  let queued = false;
+  for (const asset of assets) {
+    const job = jobs.get(asset.work_order_id);
+    const { copy_to } = job ? routeFor(ctx, settings, job, categoryOf(asset.kind)) : { copy_to: '' };
+    if (!copy_to) continue;
+    await runTransfer(ctx, await queueCopy(ctx, settings, job, asset, copy_to));
+    queued = true;
+  }
+  if (queued) await advanceTransfers(ctx, 2);
 }

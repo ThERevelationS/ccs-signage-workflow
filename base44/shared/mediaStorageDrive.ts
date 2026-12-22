@@ -39,22 +39,32 @@ async function driveJson(token: string, url: string, init: RequestInit = {}) {
 }
 
 const quote = (value: string) => value.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
-const folderCache = new Map<string, string>();
 
-async function findOrCreateFolder(token: string, name: string, parentId: string) {
-  const cacheKey = `${parentId}/${name}`;
-  const cached = folderCache.get(cacheKey);
-  if (cached) return cached;
+async function lookUpFolder(token: string, name: string, parentId: string): Promise<string> {
   const query = `name='${quote(name)}' and '${quote(parentId)}' in parents and mimeType='${FOLDER}' and trashed=false`;
   const found = await driveJson(token, `${FILES}?q=${encodeURIComponent(query)}&orderBy=createdTime&pageSize=1&fields=files(id)`);
-  const id = found.files?.[0]?.id || (await driveJson(token, `${FILES}?fields=id`, {
+  if (found.files?.[0]?.id) return found.files[0].id;
+  const made = await driveJson(token, `${FILES}?fields=id`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ name, mimeType: FOLDER, parents: [parentId] }),
-  })).id;
-  if (folderCache.size > 2000) folderCache.clear();
-  folderCache.set(cacheKey, id);
-  return id;
+  });
+  return made.id;
+}
+
+// Holds the lookup itself, not just its answer, so several files heading for
+// the same new folder wait for one folder instead of each making their own.
+const folderLookups = new Map<string, Promise<string>>();
+
+function findOrCreateFolder(token: string, name: string, parentId: string) {
+  const key = `${parentId}/${name}`;
+  const known = folderLookups.get(key);
+  if (known) return known;
+  if (folderLookups.size > 2000) folderLookups.clear();
+  const lookup = lookUpFolder(token, name, parentId);
+  folderLookups.set(key, lookup);
+  lookup.catch(() => folderLookups.delete(key));
+  return lookup;
 }
 
 // The company's top folder. Recreated if someone removed it in Drive.
@@ -66,6 +76,7 @@ export async function ensureDriveRoot(base44: any, saved: { id: string; name: st
       throw error;
     });
     if (current && !current.trashed) return { id: current.id, name: current.name };
+    folderLookups.clear();
   }
   const name = `Signage Photos - ${companyName}`;
   return { id: await findOrCreateFolder(token, name, 'root'), name };
@@ -77,10 +88,12 @@ async function folderFor(token: string, rootId: string, folder: string) {
   return parent;
 }
 
-type DriveFile = { rootId: string; folder: string; name: string; mime: string; size: number };
+type DriveFile = { rootId: string; folder: string; name: string; mime: string; size: number; mediaId?: string; part?: string };
 
 // Opens an upload session for exactly one file. The file id is chosen up front,
-// so repeating an interrupted upload cannot leave two copies behind.
+// so repeating an interrupted upload cannot leave two copies behind. The photo
+// and part are written onto the Drive file, which is how a finished upload
+// proves which photo it belongs to.
 export async function openDriveUpload(base44: any, file: DriveFile, options: { fileId?: string; origin?: string } = {}) {
   const token = await driveToken(base44);
   const fileId = options.fileId || (await driveJson(token, `${FILES}/generateIds?count=1&space=drive`)).ids?.[0];
@@ -90,32 +103,48 @@ export async function openDriveUpload(base44: any, file: DriveFile, options: { f
     headers: {
       'Content-Type': 'application/json',
       'X-Upload-Content-Type': file.mime,
-      'X-Upload-Content-Length': String(file.size),
+      ...(file.size ? { 'X-Upload-Content-Length': String(file.size) } : {}),
       ...(options.origin ? { Origin: options.origin } : {}),
     },
-    body: JSON.stringify({ id: fileId, name: file.name, parents: [parent] }),
+    body: JSON.stringify({
+      id: fileId, name: file.name, parents: [parent],
+      ...(file.mediaId ? { appProperties: { media_id: file.mediaId, part: file.part } } : {}),
+    }),
   });
   const uploadUrl = response.headers.get('location') || '';
+  if (response.status === 404) {
+    folderLookups.clear();
+    throw mediaError('The Google Drive photo folder is missing. Run the Google Drive test in photo storage settings to rebuild it.', 409);
+  }
   if (!response.ok || !uploadUrl) throw mediaError(`Google Drive could not start the upload (${response.status}).`, 502);
   return { fileId, uploadUrl };
 }
 
 export async function readDriveFile(base44: any, fileId: string) {
   const token = await driveToken(base44);
-  const file = await driveJson(token, `${FILES}/${fileId}?fields=id,name,size,sha256Checksum,mimeType,trashed`).catch((error) => {
+  const file = await driveJson(token, `${FILES}/${encodeURIComponent(fileId)}?fields=id,size,sha256Checksum,trashed,appProperties`).catch((error) => {
     if (error?.status === 404) return null;
     throw error;
   });
-  return file && !file.trashed ? { id: file.id, size: Number(file.size) || 0, checksum: file.sha256Checksum || '' } : null;
+  if (!file || file.trashed) return null;
+  return {
+    id: file.id, size: Number(file.size) || 0, checksum: file.sha256Checksum || '',
+    mediaId: file.appProperties?.media_id || '', part: file.appProperties?.part || '',
+  };
 }
 
 export async function streamDriveFile(base44: any, fileId: string, range: string | null) {
   const token = await driveToken(base44);
-  return await drive(token, `${FILES}/${fileId}?alt=media`, range ? { headers: { Range: range } } : {}, 280_000);
+  return await drive(token, `${FILES}/${encodeURIComponent(fileId)}?alt=media`, range ? { headers: { Range: range } } : {}, 280_000);
+}
+
+export async function readDriveBytes(base44: any, fileId: string, range: string | null = null) {
+  const response = await streamDriveFile(base44, fileId, range);
+  return response.ok ? new Uint8Array(await response.arrayBuffer()) : null;
 }
 
 export async function deleteDriveFile(base44: any, fileId: string) {
-  const response = await drive(await driveToken(base44), `${FILES}/${fileId}`, { method: 'DELETE' });
+  const response = await drive(await driveToken(base44), `${FILES}/${encodeURIComponent(fileId)}`, { method: 'DELETE' });
   return response.ok || response.status === 404;
 }
 

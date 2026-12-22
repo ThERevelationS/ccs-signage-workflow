@@ -1,9 +1,12 @@
 // Markup versions. Each save adds a version and names the one it started from,
 // so two people editing the same photo can never overwrite each other silently.
-import { auditMedia, MediaContext, requireAsset } from './mediaContext.ts';
+import { auditMedia, MediaContext, requireAsset, requireJob } from './mediaContext.ts';
 import { linkParts } from './mediaLinks.ts';
-import { EDITED_PARTS, mediaError, publicAsset } from './mediaModel.ts';
-import { confirmParts } from './mediaUploads.ts';
+import { EDITED_PARTS, mediaError } from './mediaModel.ts';
+import { publicWithTiles } from './mediaReads.ts';
+import { loadMediaSettings } from './mediaSettings.ts';
+import { deleteDriveFile } from './mediaStorageDrive.ts';
+import { confirmParts, openParts } from './mediaUploads.ts';
 
 const MAX_DOCUMENT = 600_000;
 
@@ -18,14 +21,20 @@ function checkDocument(document: any) {
   return document;
 }
 
+async function requireEditablePhoto(ctx: MediaContext, id: unknown) {
+  const asset = await requireAsset(ctx, id);
+  if (asset.kind !== 'photo') throw mediaError('Only photos can be marked up.');
+  if (asset.status !== 'ready') throw mediaError('This photo is not available to mark up.', 409);
+  return asset;
+}
+
 async function versionRow(ctx: MediaContext, mediaId: string, version: number) {
   const rows = await ctx.db.MediaAnnotation.filter({ media_id: mediaId, company_id: ctx.companyId, version }, 'created_date', 1);
   return rows?.[0] || null;
 }
 
 export async function openAnnotation(ctx: MediaContext, body: any) {
-  const asset = await requireAsset(ctx, body?.media_id);
-  if (asset.kind !== 'photo') throw mediaError('Only photos can be marked up.');
+  const asset = await requireEditablePhoto(ctx, body?.media_id);
   const version = Number(body?.version) || asset.annotation_version || 0;
   const [row, originals, previews] = await Promise.all([
     version ? versionRow(ctx, asset.id, version) : null,
@@ -40,22 +49,30 @@ export async function openAnnotation(ctx: MediaContext, body: any) {
   };
 }
 
+// Where the browser should put the two rendered copies before saving.
+export async function openEditedParts(ctx: MediaContext, body: any) {
+  const asset = await requireEditablePhoto(ctx, body?.media_id);
+  const [settings, job] = await Promise.all([loadMediaSettings(ctx), requireJob(ctx, asset.work_order_id)]);
+  return { targets: await openParts(ctx, settings, job, asset, EDITED_PARTS, false) };
+}
+
 export async function saveAnnotation(ctx: MediaContext, body: any) {
-  const asset = await requireAsset(ctx, body?.media_id);
-  if (asset.kind !== 'photo' || asset.status !== 'ready') throw mediaError('This photo cannot be marked up.', 409);
+  const asset = await requireEditablePhoto(ctx, body?.media_id);
   const document = checkDocument(body?.document);
   const base = Number(body?.base_version) || 0;
   if (base !== (asset.annotation_version || 0)) {
     throw mediaError(`${asset.edited_by_name || 'Someone else'} saved a newer version while you were editing.`, 409);
   }
+  const annotated = document.objects.length > 0 || document.adjusted === true;
   const { objects, problems } = await confirmParts(ctx, asset, body?.parts, EDITED_PARTS);
   const problem = Object.values(problems)[0];
   if (problem) throw problem;
+  // Without its rendered copies the gallery would keep showing the plain photo
+  // while claiming it was marked up.
+  if (annotated && EDITED_PARTS.some((part) => !objects[part])) throw mediaError('The marked-up copies did not finish uploading.', 409);
 
   const version = base + 1;
   const now = new Date().toISOString();
-  const adjusted = document.adjusted === true;
-  const annotated = document.objects.length > 0 || adjusted;
   const values: any = { annotation_version: version, annotated, edited_at: now, edited_by_name: String(ctx.user.full_name || ctx.user.email) };
   for (const part of EDITED_PARTS) values[`objects.${part}`] = objects[part] || { status: 'missing' };
 
@@ -70,10 +87,14 @@ export async function saveAnnotation(ctx: MediaContext, body: any) {
     await ctx.db.MediaAnnotation.delete(row.id);
     throw mediaError('Someone else saved a newer version while you were editing.', 409);
   }
+  // Rendered copies can always be drawn again from the saved version, so the
+  // ones this save replaced are cleared out of Google Drive.
+  const replaced = EDITED_PARTS.map((part) => asset.objects?.[part]).filter((object) => object?.provider === 'google_drive' && object.key);
+  if (replaced.length) ctx.defer(Promise.all(replaced.map((object) => deleteDriveFile(ctx.base44, object.key))));
+
   await auditMedia(ctx, 'markup_saved', `${asset.file_name} (${asset.client_name}): version ${version}, ${document.objects.length} objects`);
-  const saved = await ctx.db.MediaAsset.get(asset.id);
-  const links = await linkParts(ctx, [saved], annotated && objects.edited_thumb ? 'edited_thumb' : 'thumb');
-  return { asset: publicAsset(saved, links[saved.id] ? { thumb: links[saved.id] } : {}), version };
+  const [shown] = await publicWithTiles(ctx, [await ctx.db.MediaAsset.get(asset.id)]);
+  return { asset: shown, version };
 }
 
 export async function listVersions(ctx: MediaContext, body: any) {

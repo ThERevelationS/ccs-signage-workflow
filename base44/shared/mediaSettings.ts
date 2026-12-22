@@ -51,15 +51,17 @@ export function routeFor(ctx: MediaContext, settings: any, job: any, category: s
 
 // Where one file goes and what it is called. A customer folder that already
 // exists on the shop server is reused in place of the customer part of the path.
-export async function placeFile(ctx: MediaContext, settings: any, input: { job: any; asset: any; provider: string }) {
-  const category = categoryOf(input.asset.kind);
+export async function placeFile(ctx: MediaContext, settings: any, input: { job: any; asset: any; provider: string; part?: string }) {
+  const derived = input.part && input.part !== 'original' ? input.part.replace('_', ' ') : '';
+  const category = derived ? 'preview' : categoryOf(input.asset.kind);
   const values = namingValues({ company: ctx.companyName, job: input.job, asset: input.asset, category });
   let folder = renderFolder(settings.storage.folder_template, values);
   if (input.provider === 'shop_server') {
     const linked = await linkedCustomerFolder(ctx.db, input.job.customer_id, settings.storage.server_root_key);
     if (linked) folder = `${linked}/${values.JobNumber ? renderFolder('{JobNumber}/{MediaCategory}', values) : values.MediaCategory}`;
   }
-  const name = renderFileName(settings.storage.file_template, values, input.asset.id || 'xxxxxxxx', input.asset.file_ext || 'jpg');
+  const uniqueId = String(input.asset.id || 'xxxxxxxx').slice(-8);
+  const name = renderFileName(settings.storage.file_template, values, derived ? `${uniqueId} ${derived}` : uniqueId, derived ? 'jpg' : input.asset.file_ext || 'jpg');
   return { folder, name };
 }
 
@@ -152,8 +154,9 @@ export async function previewRoute(ctx: MediaContext, body: any) {
   requireStorageAdmin(ctx);
   const [settings, job] = await Promise.all([loadMediaSettings(ctx, true), requireJob(ctx, body?.work_order_id)]);
   const draft = body?.storage ? normalizeMediaSettings({ storage: { ...settings.storage, ...body.storage } }) : settings;
-  const kind = body?.kind === 'video' ? 'video' : 'photo';
-  const route = routeFor(ctx, draft, job, categoryOf(kind));
+  const category = STORAGE_CATEGORIES[body?.category] ? String(body.category) : 'photo_original';
+  const kind = category === 'video_original' ? 'video' : 'photo';
+  const route = routeFor(ctx, draft, job, category);
   const now = new Date().toISOString();
   const asset = {
     id: 'a1b2c3d4', kind, file_ext: kind === 'video' ? 'mp4' : 'jpg', file_name: kind === 'video' ? 'IMG_2041.MOV' : 'IMG_2041.JPG',
@@ -163,12 +166,12 @@ export async function previewRoute(ctx: MediaContext, body: any) {
     provider,
     label: STORAGE_PROVIDERS[provider].label,
     // App storage is addressed by id, so folders only apply to browsable places.
-    ...(provider === 'app' ? { folder: '', name: '' } : await placeFile(ctx, draft, { job, asset, provider })),
+    ...(provider === 'app' ? { folder: '', name: '' } : await placeFile(ctx, draft, { job, asset, provider, part: category === 'preview' ? 'preview' : 'original' })),
   });
   return {
     policy: route.policy,
     primary: await describe(route.provider),
-    copy: route.copy_to ? await describe(route.copy_to) : null,
+    copy: route.copy_to && category !== 'preview' ? await describe(route.copy_to) : null,
   };
 }
 

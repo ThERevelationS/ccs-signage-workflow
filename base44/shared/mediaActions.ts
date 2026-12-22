@@ -1,28 +1,31 @@
 // Every media action the browser can ask for, by name.
 import { MediaContext } from './mediaContext.ts';
-import { listVersions, openAnnotation, saveAnnotation } from './mediaAnnotations.ts';
+import { listVersions, openAnnotation, openEditedParts, saveAnnotation } from './mediaAnnotations.ts';
 import { deleteMedia, moveMedia, restoreMedia, tagMedia, updateMedia } from './mediaEdits.ts';
 import { mediaError } from './mediaModel.ts';
-import { bootstrap, getLinks, getMedia, jobSummary, listMedia, listMediaIds } from './mediaReads.ts';
+import { bootstrap, getLinks, getMedia, getTiles, jobSummary, listMedia, listMediaIds, listPeople } from './mediaReads.ts';
 import { getSettings, previewRoute, saveSettings, saveTagLibrary, testProvider } from './mediaSettings.ts';
 import { listTransfers, retryTransfers } from './mediaTransfers.ts';
-import { beginUploads, completeUpload } from './mediaUploads.ts';
+import { beginUploads, completeUploads } from './mediaUploads.ts';
 
 const ACTIONS: Record<string, (ctx: MediaContext, body: any) => Promise<any>> = {
   bootstrap,
   list: listMedia,
   ids: listMediaIds,
+  people: listPeople,
   get: getMedia,
   links: getLinks,
+  tiles: getTiles,
   job_summary: jobSummary,
   begin_uploads: beginUploads,
-  complete_upload: completeUpload,
+  complete_uploads: completeUploads,
   update: updateMedia,
   tag: tagMedia,
   move: moveMedia,
   delete: deleteMedia,
   restore: restoreMedia,
   annotation_open: openAnnotation,
+  annotation_targets: openEditedParts,
   annotation_save: saveAnnotation,
   annotation_versions: listVersions,
   settings_get: getSettings,
