@@ -4,14 +4,14 @@ import { pinchView } from "./viewport";
 // Follows a mouse, pen or fingers on the photo. One pointer goes to the
 // handlers; a second finger always means zoom and pan, and calls off whatever
 // the first one had started.
-export function usePointers({ frame, move }, handlers) {
+export function usePointers({ move }, handlers) {
   const down = useRef(new Map());
   const lead = useRef(null);
   const latest = useRef(handlers);
   latest.current = handlers;
 
   const place = (event) => {
-    const { left, top } = frame.current.getBoundingClientRect();
+    const { left, top } = event.currentTarget.getBoundingClientRect();
     return [event.clientX - left, event.clientY - top];
   };
   const lift = (event) => {
@@ -23,7 +23,7 @@ export function usePointers({ frame, move }, handlers) {
 
   return {
     onPointerDown: (event) => {
-      frame.current.setPointerCapture(event.pointerId);
+      event.currentTarget.setPointerCapture(event.pointerId);
       down.current.set(event.pointerId, place(event));
       if (down.current.size === 1) {
         lead.current = event.pointerId;

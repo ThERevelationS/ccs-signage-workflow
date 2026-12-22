@@ -40,8 +40,11 @@ export function holdView(view, screen, box, slack = 0) {
   };
 }
 
+// `frame` goes on the element the photo sits in. A full-screen window puts its
+// contents on the page a moment after this first runs, so the element is
+// followed as it arrives rather than expected to be there already.
 export function useViewport(box, { pad = 0, slack = 0, closest = 8 } = {}) {
-  const frame = useRef(null);
+  const [element, frame] = useState(null);
   const [screen, setScreen] = useState(null);
   const [view, setView] = useState(null);
   const placed = useRef({ box: "", zoomed: false });
@@ -52,15 +55,16 @@ export function useViewport(box, { pad = 0, slack = 0, closest = 8 } = {}) {
   }, [screen, x, y, w, h, pad, closest]);
 
   useLayoutEffect(() => {
+    if (!element) return undefined;
     const measure = () => {
-      const { clientWidth: width, clientHeight: height } = frame.current;
+      const { clientWidth: width, clientHeight: height } = element;
       if (width && height) setScreen((known) => (known?.width === width && known.height === height ? known : { width, height }));
     };
     const observer = new ResizeObserver(measure);
-    observer.observe(frame.current);
+    observer.observe(element);
     measure();
     return () => observer.disconnect();
-  }, []);
+  }, [element]);
 
   const fit = useCallback(() => {
     if (!screen) return;
@@ -92,7 +96,7 @@ export function useViewport(box, { pad = 0, slack = 0, closest = 8 } = {}) {
   }, [move, screen]);
 
   useEffect(() => {
-    const element = frame.current;
+    if (!element) return undefined;
     const onWheel = (event) => {
       event.preventDefault();
       const { left, top } = element.getBoundingClientRect();
@@ -102,7 +106,7 @@ export function useViewport(box, { pad = 0, slack = 0, closest = 8 } = {}) {
     };
     element.addEventListener("wheel", onWheel, { passive: false });
     return () => element.removeEventListener("wheel", onWheel);
-  }, [zoomBy]);
+  }, [element, zoomBy]);
 
   return { frame, screen, view, limits, fit, move, zoomBy, zoomed: Boolean(view && view.scale > limits.min * 1.01) };
 }

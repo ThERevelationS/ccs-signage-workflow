@@ -56,7 +56,7 @@ async function markup(check) {
   await draw("Numbered marker", [[0.24, 0.45]]);
   check("nine marks drawn", marks() === 9, marks());
   await draw("Dimension", [[0.25, 0.12], [0.6, 0.12]]);
-  await type(await until(() => document.querySelector("[role=dialog] input[aria-label]"), "the measurement box"), "6'-3 3/8\"");
+  await type(await until(() => document.querySelector("input[aria-label=Measurement]"), "the measurement box"), "6'-3 3/8\"");
   await press("Enter");
   await draw("Text", [[0.55, 0.9]]);
   await type(await until(() => document.querySelector("textarea[aria-label=Text]"), "the text box"), "Verify wall\nbefore install");
@@ -170,8 +170,6 @@ async function bulk(check) {
   await tap("Select");
   await tap(tiles()[0]);
   await tap("Delete");
-  const question = await until(() => document.querySelector("[role=alertdialog]"), "the delete question").catch(() => null);
-  if (question) await tap([...question.querySelectorAll("button")].find((one) => /Delete/.test(one.textContent)));
   await until(() => db.MediaAsset.rows.filter((row) => row.status === "deleted").length === 1, "the delete");
   check("a deleted photo is kept so it can come back", db.MediaAsset.rows.length === total);
   await tap(await until(() => find("Undo"), "the undo button"));
