@@ -1,6 +1,6 @@
 // TEMPORARY test aid, removed once the photo screens are checked.
 // Each scenario drives the real screen the way a person would.
-import { calls, db } from "./install";
+import { calls, db } from "./fakeServer";
 
 export const wait = (ms) => new Promise((done) => { setTimeout(done, ms); });
 export async function until(look, name, ms = 9000) {
