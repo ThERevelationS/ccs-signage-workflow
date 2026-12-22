@@ -11,7 +11,7 @@
 // produced — the evidence-gated verifier still decides what gets promoted,
 // so weak extractions stay needs_verification, never wrong-verified.
 import { EVENTS_PATH } from './lib/events-path.mjs';
-import { openSync, writeFileSync, readFileSync, appendFileSync, existsSync, mkdirSync, readdirSync } from 'node:fs';
+import { openSync, writeFileSync, readFileSync, appendFileSync, existsSync, mkdirSync, readdirSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
 import { mirrorGet, mirrorFind, mirrorIter, mirrorApply } from './lib/entity-mirror.mjs';
@@ -23,7 +23,7 @@ import { rosterContact } from './lib/office-research.mjs';
 import { regionalProvidersFor } from '../base44/shared/regionalProviders.mjs';
 import { waitWhilePaused, heartbeat } from './lib/server-control.mjs';
 import { claim, releaseClaim, claimedIds, readCooldowns, readCooldown, writeCooldown, migrateSliceClaims, publishTargets, tiersDone, nextTierFor, tierExhausted, TIER_CD, GAP_TIERS, RESEARCH_GEN } from './lib/research-claims.mjs';
-import { pendingBoosts, markBoostDone, boostTargets, spliceBoosts, boostDoneSet, divertHygieneBoosts } from './lib/research-boost.mjs';
+import { pendingBoosts, markBoostDone, boostTargets, spliceBoosts, boostDoneSet, divertHygieneBoosts, BOOST_FILE } from './lib/research-boost.mjs';
 import { enqueueUnit } from './lib/devin-llm.mjs';
 import { buildExtractUnit, EXTRACT_PROMPT_VERSION } from './lib/extract-unit.mjs';
 import { quoteEvidences } from './lib/evidence-shape.mjs';
@@ -568,6 +568,15 @@ function scopeSentence(text) {
   return null;
 }
 
+export function providerQuoteNamesLocality(quote, row) {
+  const type = row?.jurisdiction_type;
+  if (!['city', 'township', 'village'].includes(type)) return false;
+  const normalize = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  const name = normalize(row.jurisdiction_name).replace(new RegExp(`^${type} of(?: |$)|(?:^| )${type}$`, 'g'), '').trim();
+  const text = ` ${normalize(quote)} `;
+  return Boolean(name && (text.includes(` ${type} of ${name} `) || text.includes(` ${name} ${type} `)));
+}
+
 // T3 — county official site + state/regional providers (regionalProvidersFor),
 // extraction aimed at the missing roles; county_scope targets also hunt the
 // coverage sentence on the county's own pages.
@@ -594,12 +603,17 @@ async function countyRegionalResearch(row, profile, profiles, wanted, t, proofTa
     t3Pages.push(...pages);
     const got = extract(pages, wanted, { countyScope: true, jurisdiction: row.jurisdiction_name });
     const scope = scopeNeed && scopeSentence(crawl.pages.map((p) => p.text).join('\n'));
+    const before = roles.length;
     for (const r of got) {
+      if (t.finding?.type === 'recheck_provider') {
+        if (providerQuoteNamesLocality(r.responsibility_quote, row)) roles.push(r);
+        continue;
+      }
       r.service_area = r.service_area || `${row.parent_county_name} — county-administered for ${row.jurisdiction_name}`;
       if (scope) { r.delegation_quote = r.delegation_quote || scope; r.service_area = scope; }
+      roles.push(r);
     }
-    roles.push(...got);
-    emit({ stage: 'office_res_step', address: label, step: true, detail: `T3 ${s.kind} ${s.url} → ${got.length} role(s)${scope ? ' + coverage statement' : ''}` });
+    emit({ stage: 'office_res_step', address: label, step: true, detail: `T3 ${s.kind} ${s.url} → ${roles.length - before} role(s)${scope ? ' + coverage statement' : ''}` });
   }
   return finishRoles(row, profile, roles, label, 'T3', t3Pages);
 }
@@ -666,7 +680,7 @@ const SENT_DIR = '.audit-work/extract-sent';
 const pageHash = (p) => { const s = `${p.url}|${(p.text || '').length}`; let h = 0; for (let i = 0; i < s.length; i++) h = ((h * 31) + s.charCodeAt(i)) | 0; return h; };
 function feedExtractUnit(t, pages, profile, state, outcome = null) {
   try {
-    if (!pages?.length || t.tier > 3) return false;
+    if (!pages?.length || t.tier > 3 || t.finding?.type === 'recheck_provider') return false;
     if (!(t.reasons || []).some((r) => AI_FEED_REASONS.has(r))) return false;
     const official = pages.filter((p) => isOfficialSource(p.url, profile));
     if (!official.length) return false;
@@ -747,10 +761,15 @@ export async function researchManualLocality(loc, profile, beforeTier) {
   return handedOff ? 'handed_to_verifier' : 'no_evidence';
 }
 
-async function gapPass(profiles, cooldowns, claimed, budget = 8) {
+function localityIndex() {
+  const index = new Map();
+  for (const loc of mirrorIter('localities')) index.set(loc.id, loc);
+  return index;
+}
+
+async function gapPass(profiles, cooldowns, claimed, locById, scan, budget = 8) {
   if (readControl().verification === false) return 0;
   const state = loadOfficeState();
-  const scan = gapTargetScanWithLookup(state, (id) => mirrorGet('localities', id), cooldowns);
   try {
     runResearchRedrivePass({ scan, cooldowns, claimed, emit, worker: WORKER });
   } catch (e) {
@@ -783,8 +802,6 @@ async function gapPass(profiles, cooldowns, claimed, budget = 8) {
   } else hygiene = divertHygieneBoosts(allBoosts, 0);
   if (hygiene.diverted.length) emit({ stage: 'hygiene_boosts_diverted', ok: true, detail: `${hygiene.diverted.length} hygiene boost(s) → review queue${hygiene.deferred.length ? ` · ${hygiene.deferred.length} deferred` : ''}` });
   const boostsPending = hygiene.crawlable.filter((boost) => !claimed.has(`gap-${boost.locality_id}`));
-  const locById = new Map();
-  for (const boost of boostsPending) if (!locById.has(boost.locality_id)) locById.set(boost.locality_id, mirrorGet('localities', boost.locality_id));
   const boosts = boostTargets(
     boostsPending,
     locById, (id) => nextTierFor(readCooldown(`gap-${id}`), false, RESEARCH_GEN));
@@ -875,7 +892,8 @@ function startResearchRedriveTimer() {
     lastScan = now;
     try {
       const cooldownsNow = readCooldowns();
-      const scan = gapTargetScanWithLookup(loadOfficeState(), (id) => mirrorGet('localities', id), cooldownsNow, now);
+      const locIndex = localityIndex();
+      const scan = gapTargetScanWithLookup(loadOfficeState(), (id) => locIndex.get(id), cooldownsNow, now);
       runResearchRedrivePass({ scan, cooldowns: cooldownsNow, claimed: claimedIds(), now, emit, worker: WORKER });
     } catch (e) {
       emit({ stage: 'research_redrive_error', ok: false, detail: String(e?.message || e).slice(0, 140) });
@@ -888,35 +906,46 @@ function startResearchRedriveTimer() {
   tick();
 }
 
+function boostStamp() {
+  try { const s = statSync(BOOST_FILE); return `${s.size}:${s.mtimeMs}`; } catch { return ''; }
+}
+
+export async function waitForResearchWork(startStamp, readStamp = boostStamp, pause = sleep) {
+  for (let i = 0; i < 30 && readStamp() === startStamp; i++) await pause(10000);
+}
+
 async function main() {
   const migrated = migrateSliceClaims();
   emit({ stage: 'office_res_boot', address: 'local researcher', ok: true, start: true, detail: `deterministic local research v2 — sitemap + PDF evidence + directory parse + county fallback · ZERO spend · shared claims${migrated ? ` (migrated ${migrated} slice cooldowns)` : ''}` });
   startResearchRedriveTimer();
   do {
     await waitWhilePaused(WORKER, { item: 'research pass' });
+    const passStamp = boostStamp();
     const profiles = createProfileReader();
     const cooldowns = readCooldowns();
     const claimed = claimedIds();
     // Queue candidates the same order the fleet drains them — gap targets
     // first, then queue rows by demand, then office fulfillment.
     const state = loadOfficeState();
-    const gapScan = gapTargetScanWithLookup(state, (id) => mirrorGet('localities', id), cooldowns);
+    const locIndex = localityIndex();
+    const gapScan = gapTargetScanWithLookup(state, (id) => locIndex.get(id), cooldowns);
     // Cooling targets are still work — the no-idle fallback claims them —
     // so the controller's work gate counts targets + cooling, not just
     // ready-now targets.
     const gapOpen = [...gapScan.targets, ...gapScan.cooling].filter((t) => !claimed.has(`gap-${t.locality_id}`)).length;
     const queueWhere = { status: ['not_started', 'partial_gaps'] };
     const queueOpen = countQueueCandidates(mirrorIter('queue', queueWhere), cooldowns, claimed);
-    const fulfillOpen = scanFulfillCandidates(mirrorIter('localities'), cooldowns, Date.now(), 0, claimed).openCount;
+    const fulfillOpen = scanFulfillCandidates(locIndex.values(), cooldowns, Date.now(), 0, claimed).openCount;
     const byTier = {};
     for (const t of [...gapScan.targets, ...gapScan.cooling]) byTier[t.tier] = (byTier[t.tier] || 0) + 1;
     const boostsPending = pendingBoosts().filter((boost) => !claimed.has(`gap-${boost.locality_id}`));
-    const targetLocById = new Map();
-    for (const boost of boostsPending) if (!targetLocById.has(boost.locality_id)) targetLocById.set(boost.locality_id, mirrorGet('localities', boost.locality_id));
-    publishTargets({ gap: gapOpen, queue: queueOpen, fulfill: fulfillOpen, cooling: gapScan.cooling.length, exhausted: gapScan.exhausted.length, audit_boost: boostTargets(boostsPending, targetLocById, () => 2).length, next_release: gapScan.nextRelease ? new Date(gapScan.nextRelease).toISOString() : null, tiers: byTier });
+    publishTargets({ gap: gapOpen, queue: queueOpen, fulfill: fulfillOpen, cooling: gapScan.cooling.length, exhausted: gapScan.exhausted.length, audit_boost: boostTargets(boostsPending, locIndex, () => 2).length, next_release: gapScan.nextRelease ? new Date(gapScan.nextRelease).toISOString() : null, tiers: byTier });
     // Verification gap targeting comes FIRST — unblocking needs_verification
     // offices outranks widening the discovery queue.
-    await gapPass(profiles, cooldowns, claimed).catch((e) => emit({ stage: 'gap_target_error', detail: String(e?.message || e).slice(0, 140) }));
+    const gapWorked = await gapPass(profiles, cooldowns, claimed, locIndex, gapScan).catch((e) => {
+      emit({ stage: 'gap_target_error', detail: String(e?.message || e).slice(0, 140) });
+      return 0;
+    });
     const profileOf = (row) => profiles.findByJurisdiction(row.jurisdiction_name, row.state);
     const pending = selectQueueCandidates(
       mirrorIter('queue', queueWhere, { orderBy: 'demand_weight_desc' }),
@@ -929,11 +958,11 @@ async function main() {
       // Self-balancing: the research queue only holds ~500 rows total — when
       // it's dry, fulfill office contact records instead of idling.
       const didWork = await fulfillPass(profiles, cooldowns, claimed).catch(() => false);
-      if (!didWork) {
+      if (!didWork && !gapWorked) {
         emit({ stage: 'office_res_idle', address: 'local researcher', ok: true, detail: 'queue empty · offices fulfilled — standing by' });
         if (ONCE) break;
         heartbeat(WORKER, 'idle', 'no work');
-        await sleep(5 * 60 * 1000);
+        await waitForResearchWork(passStamp);
       }
       if (ONCE) break;
       continue;

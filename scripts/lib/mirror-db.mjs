@@ -10,6 +10,7 @@ let slimRow = (row) => row;
 let withMirrorLock = null;
 let db = null;
 let ready = false;
+let fallbackOnInitContention = false;
 const statements = new Map();
 const sourceCheckAt = new Map();
 
@@ -26,6 +27,7 @@ export function configureMirrorDb(options = {}) {
   if (options.loadBaseMirror) loadBaseMirror = options.loadBaseMirror;
   if (options.slimRow) slimRow = options.slimRow;
   if (options.withMirrorLock) withMirrorLock = options.withMirrorLock;
+  if (options.fallbackOnInitContention != null) fallbackOnInitContention = Boolean(options.fallbackOnInitContention);
 }
 
 function isBusy(error) {
@@ -70,6 +72,8 @@ function acquireInitializationLock(directory) {
           continue;
         }
       } catch {}
+      // Journal-backed workers can use JSON while another process initializes SQLite.
+      if (fallbackOnInitContention && loadMirror) throw new Error('mirror DB initialization in progress');
       sleepSync(100);
     }
   }

@@ -482,7 +482,18 @@ export function adjudicationTargets({ ledgerRows = [], localities = [], officeSt
     if (!loc || loc.duplicate_of) continue;
     const office = liveOfficeForLedger(row, loc, officeState);
     if (!office) continue;
-    if ((office.authority_verification_status || '') !== 'needs_verification') continue;
+    // needs_recheck offices are adjudicable once they are inside the recycling
+    // pipeline — a failed guided round is precisely the case this lane exists
+    // for, and the recycler reuses a confirmed exists_unproven verdict's boost
+    // as round two. The state record must prove pipeline membership so a
+    // freshly demoted office still on the evidence path is never adjudicated
+    // out from under active verification.
+    const officeStatus = office.authority_verification_status || '';
+    if (officeStatus !== 'needs_verification') {
+      if (officeStatus !== 'needs_recheck') continue;
+      const stRec = officeStateForLedger(row, officeState);
+      if (!stRec || stRec.recycle_active || (Number(stRec.recycle_count) || 0) < 1 || stRec.recycle_outcome !== 'failed') continue;
+    }
     // Rows already resolved into the archive must never be adjudicated again.
     // Ids are stripped before matching on purpose: positional scan ids are
     // recycled as rebuilds reindex, so a bare id collision is a different

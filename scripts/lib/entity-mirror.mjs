@@ -139,7 +139,11 @@ export function getMirror(name) {
   try {
     const f = base ? `${MIRROR_DIR}/${base}.slim.json` : mirrorPath(name);
     const j = readBaseParsed(f);
-    if (!j || !Array.isArray(j.rows)) return null;
+    if (!Array.isArray(j?.rows)) {
+      if (!base) return null;
+      const full = getMirror(base);
+      return full ? { ...full, rows: full.rows.map(slimRow) } : null;
+    }
     const jn = base || name;
     const { latest } = readJournal(jn);
     // Journal writes bump freshness — otherwise mirrorRead's maxAge check would
@@ -159,7 +163,7 @@ export function getMirrorBase(name) {
     return Array.isArray(mirror?.rows) ? mirror : null;
   } catch { return null; }
 }
-configureMirrorDb({ loadMirror: getMirror, loadBaseMirror: getMirrorBase, slimRow, withMirrorLock });
+configureMirrorDb({ loadMirror: getMirror, loadBaseMirror: getMirrorBase, slimRow, withMirrorLock, fallbackOnInitContention: true });
 function fallbackColumn(name, row, column) {
   const base = slimBase(name) || name;
   if (column === 'id') return row?.id == null ? null : String(row.id);

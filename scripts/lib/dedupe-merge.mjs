@@ -2,6 +2,8 @@
 // and permitting-dedupe-run.mjs (live recompute at write time). Keeping one
 // implementation guarantees the reviewed plan matches the executed writes.
 
+import { matchingArchiveFor, normalizeOfficeArchiveName } from './office-archive.mjs';
+
 export const norm = (s) => String(s || '').toLowerCase().replace(/[.,]/g, ' ').replace(/\s+/g, ' ')
   .replace(/^(city|village|town|borough|municipality) of /, '')
   .replace(/ (city|village|township|borough|municipality)$/, '').trim();
@@ -71,6 +73,7 @@ const officeRichness = (o) => (o?.authority_verification_status === 'staff_verif
   + (o?.authority_roles?.length || 0) * 10 + (o?.contacts?.length || o?.contact_info ? 3 : 0)
   + Object.values(o || {}).filter((v) => v != null && String(v).trim() !== '').length;
 const uniq = (a) => [...new Set(a.filter(Boolean))];
+const calculated = new Set(['_loc', 'authority_roles', 'not_applicable_roles', 'auto_verification_gaps', 'unproven_roles']);
 
 export function mergeOfficesUnion(memberRows) {
   const allOffices = memberRows.flatMap((l) => (l.offices || []).map((o) => ({ ...o, _loc: l.id })));
@@ -85,15 +88,30 @@ export function mergeOfficesUnion(memberRows) {
     const base = [...grp].sort((a, b) => officeRichness(b) - officeRichness(a))[0];
     const out = { ...base };
     delete out._loc;
-    out.authority_roles = uniq(grp.flatMap((o) => o.authority_roles || []));
-    const held = new Set(out.authority_roles);
+    // Tombstone-aware role union: not_applicable/covered verdicts are resolved
+    // fact, not row state — a role adjudicated away on ANY copy must not
+    // resurrect because another copy still carries it. The union tombstone map
+    // wins over the union role list, mirroring the seed-scan rebuild boundary.
+    const name = normalizeOfficeArchiveName(base.name);
+    const archived = memberRows.flatMap((l) => l.archived_offices || []).filter((o) => name && normalizeOfficeArchiveName(o.name) === name);
+    const retiredRoles = new Set(archived.flatMap((o) => o.authority_roles || []));
+    const naUnion = {};
+    for (const o of [...grp, ...archived]) {
+      for (const [role, entry] of Object.entries(o?.not_applicable_roles || {})) {
+        if (!naUnion[role] || String(entry?.na_at || '') > String(naUnion[role]?.na_at || '')) naUnion[role] = entry;
+      }
+    }
+    if (Object.keys(naUnion).length) out.not_applicable_roles = naUnion;
+    else delete out.not_applicable_roles;
+    out.authority_roles = uniq(grp.flatMap((o) => o.authority_roles || [])).filter((r) => !naUnion[r] && !retiredRoles.has(r));
+    const held = new Set([...out.authority_roles, ...Object.keys(naUnion), ...retiredRoles]);
     out.auto_verification_gaps = uniq(grp.flatMap((o) => o.auto_verification_gaps || [])).filter((x) => !held.has(String(x).split(':')[0]));
     out.unproven_roles = uniq(grp.flatMap((o) => o.unproven_roles || [])).filter((x) => !held.has(x));
     if (!out.auto_verification_gaps?.length) delete out.auto_verification_gaps;
     if (!out.unproven_roles?.length) delete out.unproven_roles;
     if (grp.some((o) => o.authority_verification_status === 'staff_verified')) out.authority_verification_status = 'staff_verified';
     for (const o of grp) for (const [kk2, vv] of Object.entries(o)) {
-      if (kk2 === '_loc') continue;
+      if (calculated.has(kk2)) continue;
       if (out[kk2] == null || String(out[kk2]).trim() === '') out[kk2] = vv;
     }
     mergedOffices.push(out);
@@ -122,4 +140,73 @@ export function unionFillLocality(canonical, losers) {
     }
   }
   return locFill;
+}
+
+function hasArchivedActiveRole(office, active, archived) {
+  const name = normalizeOfficeArchiveName(office.name);
+  if (!name) return false;
+  const key = normOffice(office.name);
+  const activeRoles = new Set(active.filter((o) => normOffice(o.name) === key).flatMap((o) => o.authority_roles || []));
+  return archived.some((o) => normalizeOfficeArchiveName(o.name) === name && o.authority_roles?.some((r) => activeRoles.has(r)));
+}
+
+function mergeArchives(lists) {
+  const byKey = new Map();
+  for (const list of lists) for (const o of list || []) {
+    const key = JSON.stringify([o.id || '', normalizeOfficeArchiveName(o.name)]);
+    const prev = byKey.get(key);
+    if (!prev) { byKey.set(key, o); continue; }
+    const merged = { ...o, ...prev };
+    for (const k of ['authority_roles', 'unproven_roles']) {
+      if (prev[k] || o[k]) merged[k] = uniq([...(prev[k] || []), ...(o[k] || [])]);
+    }
+    const na = { ...prev.not_applicable_roles };
+    for (const [r, t] of Object.entries(o.not_applicable_roles || {})) {
+      if (!na[r] || String(t?.na_at || '') > String(na[r]?.na_at || '')) na[r] = t;
+    }
+    if (Object.keys(na).length) merged.not_applicable_roles = na;
+    byKey.set(key, merged);
+  }
+  return [...byKey.values()];
+}
+
+export function mergeLocality(canonical, losers, now = new Date().toISOString()) {
+  const members = [canonical, ...losers];
+  const active = members.flatMap((l) => l.offices || []);
+  const archived = members.flatMap((l) => l.archived_offices || []);
+  const offices = [];
+  const retired = [];
+  for (const o of mergeOfficesUnion(members)) {
+    if (!o.authority_roles.length && (Object.keys(o.not_applicable_roles || {}).length || hasArchivedActiveRole(o, active, archived))) {
+      retired.push({ ...o, retired_reason: 'dedupe merge - all roles resolved', retired_at: now, retired_by: 'dedupe-run' });
+    } else {
+      offices.push(o);
+    }
+  }
+  return {
+    ...unionFillLocality(canonical, losers),
+    offices,
+    archived_offices: mergeArchives([...members.map((l) => l.archived_offices), retired]),
+  };
+}
+
+export function localityMergeBlockers(members, patch) {
+  const reasons = new Set();
+  const before = members.flatMap((l) => l.offices || []);
+  const verified = (rows) => new Set(rows
+    .filter((o) => o.authority_verification_status === 'staff_verified')
+    .flatMap((o) => (o.authority_roles || []).map((r) => JSON.stringify([normOffice(o.name), r]))));
+  const old = verified(before);
+  const next = verified(patch.offices);
+  if ([...old].some((k) => !next.has(k))) reasons.add('verified_role_lost');
+  if ([...next].some((k) => !old.has(k))) reasons.add('verified_role_inherited');
+  if (new Set(members.map((l) => l.jurisdiction_profile_id).filter(Boolean)).size > 1) reasons.add('profile_conflict');
+  const ids = new Set();
+  for (const o of patch.offices) {
+    if (!o.id || !normOffice(o.name)) reasons.add('missing_identity');
+    if (ids.has(o.id)) reasons.add('duplicate_office_id');
+    ids.add(o.id);
+    if (matchingArchiveFor(o, patch.archived_offices)) reasons.add('archive_conflict');
+  }
+  return [...reasons];
 }

@@ -219,4 +219,21 @@ ok(validateAdjudicationVerdict(lowConfUnproven, unit.meta, loc).ok, 'exists_unpr
 // tests above pin each boundary.
 ok(validateAdjudicationVerdict({ ...validCover, confidence: 0.55, evidence_quotes: [] }, unit.meta, loc).ok, 'structurally proven coverage passes at 0.55 — verification did the evidentiary work');
 
+// needs_recheck offices: adjudicable only once inside the recycling pipeline.
+// The recycler's round-two reuse reads this lane's verdicts, so a recheck
+// office that never reaches adjudication can never complete — but a freshly
+// demoted office still on the evidence path must never be short-circuited.
+const recheckLoc = JSON.parse(JSON.stringify(loc));
+recheckLoc.offices[0].authority_verification_status = 'needs_recheck';
+const failedRoundState = { offices: { 'L1:target': { locality_id: 'L1', office_id: 'target', office_name: 'Electrical inspection office', status: 'needs_recheck', recycle_count: 1, recycle_outcome: 'failed' } } };
+ok(adjudicationTargets({ ledgerRows: [row], localities: [recheckLoc], officeState: failedRoundState, adjudicated: {}, limit: 20 }).length === 1, 'recheck office with a failed guided round is adjudication-eligible');
+const finalFailedState = { offices: { 'L1:target': { locality_id: 'L1', office_id: 'target', office_name: 'Electrical inspection office', status: 'needs_recheck', recycle_count: 2, recycle_outcome: 'failed' } } };
+ok(adjudicationTargets({ ledgerRows: [row], localities: [recheckLoc], officeState: finalFailedState, adjudicated: {}, limit: 20 }).length === 1, 'final-failed recheck office stays adjudication-eligible (terminal verdicts still resolve it)');
+const freshDemotionState = { offices: { 'L1:target': { locality_id: 'L1', office_id: 'target', office_name: 'Electrical inspection office', status: 'needs_recheck' } } };
+ok(adjudicationTargets({ ledgerRows: [row], localities: [recheckLoc], officeState: freshDemotionState, adjudicated: {}, limit: 20 }).length === 0, 'freshly demoted recheck office without a failed round is not adjudicated');
+const activeRoundState = { offices: { 'L1:target': { locality_id: 'L1', office_id: 'target', office_name: 'Electrical inspection office', status: 'needs_recheck', recycle_count: 1, recycle_outcome: 'failed', recycle_active: { boost_id: 'b1', round: 2 } } } };
+ok(adjudicationTargets({ ledgerRows: [row], localities: [recheckLoc], officeState: activeRoundState, adjudicated: {}, limit: 20 }).length === 0, 'recheck office mid-round is not adjudicated');
+const passedState = { offices: { 'L1:target': { locality_id: 'L1', office_id: 'target', office_name: 'Electrical inspection office', status: 'needs_recheck', recycle_count: 1, recycle_outcome: 'passed' } } };
+ok(adjudicationTargets({ ledgerRows: [row], localities: [recheckLoc], officeState: passedState, adjudicated: {}, limit: 20 }).length === 0, 'recheck office with a passed round is not adjudicated');
+
 console.log(`PASS needs-review-adjudication — ${checks} checks, 0 failures`);

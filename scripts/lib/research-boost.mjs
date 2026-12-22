@@ -23,7 +23,7 @@ export function boostClassFor(type) {
   if (type === 'demote') return 'demote';
   if (type === 'needs_recheck' || type === 'recheck') return 'recheck';
   if (type === 'exists_unproven') return 'exists_unproven';
-  if (type === 'provider_resolution') return 'provider_resolution';
+  if (type === 'provider_resolution' || type === 'recheck_provider') return 'provider_resolution';
   if (type === 'judge_unclear') return 'judge_unclear';
   if (type === 'review_recycle') return 'review_recycle';
   if (type === 'zoning_authority_proof') return 'zoning_authority_proof';
@@ -65,6 +65,7 @@ export function boostLoopCap(type) {
   // locality-level cap must not reject user feedback because sibling offices
   // in that jurisdiction already consumed boosts.
   if (type === 'review_recycle') return Number.MAX_SAFE_INTEGER;
+  if (type === 'recheck_provider') return 1;
   return HYGIENE_TYPES.has(type) ? BOOST_LOOP_CAP.hygiene : BOOST_LOOP_CAP.verification;
 }
 export function boostRepetitionCount(localityId, type, gen = RESEARCH_GEN) {
@@ -209,17 +210,16 @@ export function divertHygieneBoosts(boosts, limit = 200, reviewFile = HYGIENE_RE
 // the locality hasn't tried (the boost only skips the COOLDOWN, not tiers).
 // All crawlable boosts for one locality merge into ONE crawl: the highest-
 // priority finding leads proof targeting, while boost_ids/missing_roles carry
-// the whole batch so every merged bid clears after that single crawl. User-
-// supplied review feedback is the exception — its guidance is distinct and is
-// never absorbed into another target.
+// the whole batch so every merged bid clears after that single crawl. User
+// review feedback and provider rechecks use separate targets.
 export function boostTargets(boosts, locById, nextTierFor) {
   const byLoc = new Map();
-  const userReview = [];
+  const isolated = [];
   for (const b of boosts || []) {
     const loc = locById.get(b.locality_id);
     if (!loc || loc.duplicate_of || isHygieneBoost(b)) continue;
-    if (effectiveBoostClass(b) === 'user_review') {
-      userReview.push({ lead: b, group: [b], loc });
+    if (effectiveBoostClass(b) === 'user_review' || (b.finding?.type || b.type) === 'recheck_provider') {
+      isolated.push({ lead: b, group: [b], loc });
       continue;
     }
     if (!byLoc.has(b.locality_id)) byLoc.set(b.locality_id, { items: [], loc });
@@ -233,10 +233,15 @@ export function boostTargets(boosts, locById, nextTierFor) {
     }
     groups.push({ lead, group: items, loc });
   }
-  groups.push(...userReview);
+  groups.push(...isolated);
   const targetFor = ({ lead, group, loc }) => {
     const roles = [...new Set(group.flatMap((b) => b.finding?.roles || []))];
     const types = [...new Set(group.map((b) => b.finding?.type || b.type).filter(Boolean))];
+    const finding = { ...lead.finding };
+    const proofs = [...new Set([lead, ...group].map((b) => b.finding?.missing_proof).filter(Boolean))];
+    if (proofs.length) finding.missing_proof = proofs.join('\n');
+    const failures = group.flatMap((b) => b.finding?.office_failures || []);
+    if (failures.length) finding.office_failures = failures;
     return {
       boost: lead.bid, boost_ids: group.map((b) => b.bid).filter(Boolean), boostCls: effectiveBoostClass(lead), storedBoostCls: lead.cls, locality_id: loc.id, loc,
       offices: (loc.offices || []).filter((o) => o.authority_verification_status !== 'staff_verified').map((o) => o.id || o.name),
@@ -247,11 +252,11 @@ export function boostTargets(boosts, locById, nextTierFor) {
       county_provider: /county/i.test(String(loc?.name || '')),
       gap_offices: (loc.offices || []).filter((o) => o.authority_verification_status !== 'staff_verified').length,
       reasons: types.length ? types : ['audit_finding'], missing_roles: roles,
-      finding: lead.finding || null,
+      finding,
       // Boosts re-research even tier-exhausted localities — that is their entire
       // purpose (a targeted proof expectation justifies another look). T2 is the
       // deep crawl; T1 would be a shallow repeat and null means never worked.
-      tier: typeof nextTierFor === 'function' ? nextTierFor(loc.id) || 2 : 2,
+      tier: lead.finding?.type === 'recheck_provider' ? 3 : (typeof nextTierFor === 'function' ? nextTierFor(loc.id) || 2 : 2),
     };
   };
   return groups

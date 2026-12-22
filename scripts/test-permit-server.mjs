@@ -10,7 +10,7 @@ const tmp = mkdtempSync(path.join(tmpdir(), 'permit-server-test-'));
 process.env.PERMIT_AUDIT_DIR = tmp; // must land before the lib imports
 
 const { readControl, waitWhilePaused, heartbeat, heartbeatFile, DEFAULT_CONTROL, HEARTBEAT_DIR, staleBusyHeartbeat, _resetCacheForTests } = await import('./lib/server-control.mjs');
-const { activeSetFor, guardPausedNames, isEmergency, pressureDeficit, downScaleCount, spawnMarginsOk, maySpawnResearcher, spawnHoldReason, workAvailable, idleCullList, cpuAvg30, researcherCap, nextSliceIndex, memoryAllowance, admitResearcher, cullOrder, reserveBytesOf, fleetBudgetBytesOf, nextBackoff, lockStale, rotateIfBig, isCrashLoop, applyAuditReversal, parseTypeperfMemoryLine, parseWmiMemoryLine, memorySnapshot } = await import('./permit-server.mjs');
+const { activeSetFor, allowedVerifierNames, guardPausedNames, isEmergency, pressureDeficit, downScaleCount, spawnMarginsOk, maySpawnResearcher, spawnHoldReason, workAvailable, idleCullList, cpuAvg30, researcherCap, nextSliceIndex, memoryAllowance, admitResearcher, cullOrder, reserveBytesOf, fleetBudgetBytesOf, nextBackoff, lockStale, rotateIfBig, isCrashLoop, applyAuditReversal, parseTypeperfMemoryLine, parseWmiMemoryLine, memorySnapshot } = await import('./permit-server.mjs');
 const { COVERAGE_AREAS, defaultCoverageState, validateCoverageUpdate } = await import('./lib/coverage-areas.mjs');
 const { readEventTail } = await import('./lib/event-tail.mjs');
 const { createActivitySeriesRing, recordActivitySeriesEvent, activitySeriesSnapshot } = await import('./lib/controller-activity-series-worker.mjs');
@@ -163,6 +163,19 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   assert.equal(activeSetFor(run, undefined, []).filter((n) => /^local-res-/.test(n)).length, 0);
   // null → legacy behavior, all slots
   assert.equal(activeSetFor(run, undefined, null).filter((n) => /^local-res-/.test(n)).length, 64);
+}
+
+{
+  const allocatedOut = new Set();
+  const pressureBlocked = new Set(['authority-verifier']);
+  assert.deepEqual(allowedVerifierNames(1, allocatedOut, pressureBlocked), []);
+  pressureBlocked.clear();
+  assert.deepEqual(allowedVerifierNames(1, allocatedOut, pressureBlocked), ['authority-verifier']);
+  allocatedOut.add('authority-verifier-1');
+  assert.deepEqual(allowedVerifierNames(2, allocatedOut, pressureBlocked), ['authority-verifier']);
+  assert.deepEqual(allowedVerifierNames(0, allocatedOut, pressureBlocked), []);
+  allocatedOut.add('authority-verifier');
+  assert.deepEqual(allowedVerifierNames(1, allocatedOut, pressureBlocked), []);
 }
 
 // ── emergency + pause set ────────────────────────────────────────────────

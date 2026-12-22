@@ -937,6 +937,7 @@ export function nextSliceIndex(start, taken, disabled, blocked, total = RES_MAX)
   return -1;
 }
 const memBlocked = new Set();   // slices culled for memory — stay out until recovery
+const verifierPressureBlocked = new Set();
 const cpuBlocked = new Set();   // slices culled while CPU >95% — back when the 30s avg drops under 85%
 const workBlocked = new Set();  // slices culled after idling >2min on empty work
 const admitBlocked = new Set(); // wanted slices that failed spawn margins
@@ -947,6 +948,14 @@ const liveRes = () => [...procs.values()].filter((r) => /^local-res-\d+$/.test(r
 
 const liveVerifiers = () => [...procs.values()].filter((r) => r.spec.verifyInstance != null && isAlive(r));
 const verifierName = (i) => (i === 0 ? 'authority-verifier' : `authority-verifier-${i}`);
+export function allowedVerifierNames(target, allocatedOut, pressureBlocked) {
+  const names = [];
+  for (let i = 0; i < Math.min(VERIFIER_MAX, target); i++) {
+    const name = verifierName(i);
+    if (!allocatedOut.has(name) && !pressureBlocked.has(name)) names.push(name);
+  }
+  return names;
+}
 const orchestratorOn = () => control?.orchestrator !== false;
 // Demand-culled slices/instances stay out for the reallocation cooldown. The
 // map value is the cull time; entries expire rather than being manually cleared.
@@ -961,13 +970,7 @@ function allocBlockedNames(now = Date.now()) {
 }
 function verifierRunSet() {
   const target = orchestratorOn() ? (guard.orchestrator?.targets?.verify ?? 1) : 1;
-  const blocked = allocBlockedNames();
-  const names = [];
-  for (let i = 0; i < Math.min(VERIFIER_MAX, target); i++) {
-    const name = verifierName(i);
-    if (!blocked.has(name)) names.push(name);
-  }
-  return names;
+  return allowedVerifierNames(target, allocBlockedNames(), verifierPressureBlocked);
 }
 function orchestratorResearchCap(fallback) {
   if (!orchestratorOn() || resCfg(control).mode === 'manual' || resCfg(control).killall) return fallback;
@@ -1017,7 +1020,7 @@ function syncResMembership() {
     resWanted.add(`local-res-${idx}`);
   }
 }
-const allBlocked = () => new Set([...memBlocked, ...cpuBlocked, ...workBlocked, ...allocBlockedNames()]);
+const allBlocked = () => new Set([...memBlocked, ...verifierPressureBlocked, ...cpuBlocked, ...workBlocked, ...allocBlockedNames()]);
 
 // Plain description of which margins are breached, for the action log.
 function pressureReasons(availableBytes, reserveBytes, commitHeadroomBytes, fleetRssBytes, budgetBytes) {
@@ -1208,10 +1211,10 @@ async function guardTick() {
     // Verifier instances are the next instance-level cull after researchers;
     // locality claims make their shutdown safe and the singleton ledger writer
     // is not privileged when memory safety is at stake.
-    for (const r of cullOrder(liveVerifiers())) {
+    for (const r of cullOrder(liveVerifiers().filter((x) => !verifierPressureBlocked.has(x.spec.name)))) {
       if (n <= 0) break;
       n--;
-      allocBlocked.set(r.spec.name, now);
+      verifierPressureBlocked.add(r.spec.name);
       culledBytes += rss.get(r.proc.pid) || (guard.avgVerifierRss || VERIFIER_DEFAULT_RSS);
       stopWorker(r.spec.name);
       act(`${emergency ? 'emergency' : 'pressure'} cull ${r.spec.name} — ${why}`);
@@ -1332,6 +1335,10 @@ async function guardTick() {
     act(`memory recovered — available ${GB(free)}GB — resuming background work`);
   }
   if (recovered && memBlocked.size) { memBlocked.clear(); act('memory margins held — culled researchers can start again'); }
+  if (recovered && verifierPressureBlocked.size) {
+    verifierPressureBlocked.clear();
+    act('memory margins held - verifiers eligible for normal spawn checks');
+  }
   guard.level = guard.paused ? 2 : 0;
   // Pause list = non-researcher workers during emergency only. Researcher
   // slices are culled from the spawn set, not paused — a paused slice still
@@ -1394,7 +1401,7 @@ function statusJSON() {
     else if (alive) status = hb?.state === 'idle' ? 'idle' : 'running';
     else if (spec.once && r?.finished) status = 'done';
     else if (disRes.has(spec.name) || stoppedW.has(spec.name)) status = 'stopped-by-user';
-    else if (memBlocked.has(spec.name)) status = 'culled-by-memory';
+    else if (memBlocked.has(spec.name) || verifierPressureBlocked.has(spec.name)) status = 'culled-by-memory';
     else if (cpuBlocked.has(spec.name)) status = 'culled-by-cpu';
     else if (workBlocked.has(spec.name)) status = 'culled-idle';
     else if (spawnHold.get(spec.name) === 'work') status = 'no-work';

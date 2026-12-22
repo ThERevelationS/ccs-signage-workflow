@@ -14,6 +14,7 @@
 // richness → manual flags → web presence → scalar richness → oldest created.
 import { writeFileSync } from 'node:fs';
 import { getMirror } from './lib/entity-mirror.mjs';
+import { localityMergeBlockers, mergeLocality, normOffice } from './lib/dedupe-merge.mjs';
 
 // ── normalization (same shape as contamination-scan.cjs) ──
 const norm = (s) => String(s || '').toLowerCase().replace(/[.,]/g, ' ').replace(/\s+/g, ' ')
@@ -175,59 +176,9 @@ for (const [k, g] of lGroups) {
   const canonical = scored[0].l;
   const losers = scored.slice(1).map((x) => x.l);
 
-  // office merge — union across members by normalized office name, richest row wins base
-  const normOffice = (n) => String(n || '').toLowerCase().replace(/[^a-z0-9]/g, '');
-  const richness = (o) => (o?.authority_verification_status === 'staff_verified' ? 1000 : 0)
-    + (o?.authority_roles?.length || 0) * 10 + (o?.contacts?.length || o?.contact_info ? 3 : 0)
-    + Object.values(o || {}).filter((v) => v != null && String(v).trim() !== '').length;
-  const uniq = (a) => [...new Set(a.filter(Boolean))];
-  const allOffices = unmarked.flatMap((l) => (l.offices || []).map((o) => ({ ...o, _loc: l.id })));
-  const officeGroups = new Map();
-  for (const o of allOffices) {
-    const kk = normOffice(o?.name);
-    if (!officeGroups.has(kk)) officeGroups.set(kk, []);
-    officeGroups.get(kk).push(o);
-  }
-  const mergedOffices = [];
-  let officesAdded = 0;
-  for (const grp of officeGroups.values()) {
-    const base = [...grp].sort((a, b) => richness(b) - richness(a))[0];
-    const out = { ...base };
-    delete out._loc;
-    out.authority_roles = uniq(grp.flatMap((o) => o.authority_roles || []));
-    const held = new Set(out.authority_roles);
-    out.auto_verification_gaps = uniq(grp.flatMap((o) => o.auto_verification_gaps || [])).filter((x) => !held.has(String(x).split(':')[0]));
-    out.unproven_roles = uniq(grp.flatMap((o) => o.unproven_roles || [])).filter((x) => !held.has(x));
-    if (!out.auto_verification_gaps?.length) delete out.auto_verification_gaps;
-    if (!out.unproven_roles?.length) delete out.unproven_roles;
-    if (grp.some((o) => o.authority_verification_status === 'staff_verified')) out.authority_verification_status = 'staff_verified';
-    for (const o of grp) for (const [kk2, vv] of Object.entries(o)) {
-      if (kk2 === '_loc') continue;
-      if (out[kk2] == null || String(out[kk2]).trim() === '') out[kk2] = vv;
-    }
-    mergedOffices.push(out);
-    if (!((canonical.offices || []).some((o) => normOffice(o?.name) === normOffice(out.name)))) officesAdded++;
-  }
-  // scalar union-fill for the canonical locality
-  const LOC_NO_FILL = new Set(['id', 'created_date', 'updated_date', 'created_by', 'created_by_id', 'is_sample', 'duplicate_of', 'offices', 'office_change_log', 'change_log', 'pending_applies', 'archived_offices']);
-  const locFill = {};
-  for (const loser of losers) {
-    for (const [kk, vv] of Object.entries(loser)) {
-      if (LOC_NO_FILL.has(kk) || vv == null) continue;
-      if (Array.isArray(vv)) {
-        if (!vv.length) continue;
-        const cur = locFill[kk] !== undefined ? locFill[kk] : canonical[kk];
-        if (!Array.isArray(cur) || !cur.length) locFill[kk] = vv;
-        else {
-          const add = vv.filter((x) => !cur.some((y) => JSON.stringify(y) === JSON.stringify(x)));
-          if (add.length) locFill[kk] = [...cur, ...add];
-        }
-        continue;
-      }
-      if (typeof vv === 'object') { if (canonical[kk] == null && locFill[kk] == null) locFill[kk] = vv; continue; }
-      if (!nonEmpty(canonical[kk]) && !nonEmpty(locFill[kk])) locFill[kk] = vv;
-    }
-  }
+  const patch = mergeLocality(canonical, losers);
+  const { offices: mergedOffices, archived_offices, ...locFill } = patch;
+  const officesAdded = mergedOffices.filter((o) => !(canonical.offices || []).some((c) => normOffice(c.name) === normOffice(o.name))).length;
   // profile link: prefer canonical profile of the linked profile's group
   let profileRepoint = null;
   const curLink = canonical.jurisdiction_profile_id;
@@ -241,7 +192,8 @@ for (const [k, g] of lGroups) {
     member_count: unmarked.length, already_marked: g.length - unmarked.length,
     losers: losers.map((l) => ({ id: l.id, name: l.name, offices: (l.offices || []).length, staff_verified: (l.offices || []).filter((o) => o.authority_verification_status === 'staff_verified').length })),
     merged_office_count: mergedOffices.length, canonical_office_count: (canonical.offices || []).length, offices_added: officesAdded,
-    offices: mergedOffices, loc_fill: locFill, loc_fill_count: Object.keys(locFill).length,
+    offices: mergedOffices, archived_offices, loc_fill: locFill, loc_fill_count: Object.keys(locFill).length,
+    blockers: localityMergeBlockers([canonical, ...losers], patch),
     profile_repoint: profileRepoint,
   });
 }

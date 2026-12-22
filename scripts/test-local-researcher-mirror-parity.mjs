@@ -26,7 +26,30 @@ if (process.argv[2] === '--child') {
     researchClaimKeys,
     profileResearchWrite,
     queueResearchCloseWrite,
+    providerQuoteNamesLocality,
+    waitForResearchWork,
   } = researcher;
+  let ticks = 0;
+  const pause = async (ms) => { assert.equal(ms, 10000); ticks++; };
+  await waitForResearchWork('a', () => 'b', pause);
+  assert.equal(ticks, 0);
+  await waitForResearchWork('a', () => ticks < 2 ? 'a' : 'b', pause);
+  assert.equal(ticks, 2);
+  ticks = 0;
+  await waitForResearchWork('a', () => 'a', pause);
+  assert.equal(ticks, 30);
+
+  const township = { jurisdiction_name: 'New Hope Township', jurisdiction_type: 'township' };
+  assert.equal(providerQuoteNamesLocality('Permits for New Hope Township, Ohio, are issued here.', township), true);
+  assert.equal(providerQuoteNamesLocality('We serve the Township of New Hope.', township), true);
+  assert.equal(providerQuoteNamesLocality('We serve the City of New Hope.', { jurisdiction_name: 'City of New Hope', jurisdiction_type: 'city' }), true);
+  assert.equal(providerQuoteNamesLocality('We serve Hope County.', township), false);
+  assert.equal(providerQuoteNamesLocality('We serve the City of New Hope.', township), false);
+  assert.equal(providerQuoteNamesLocality('We serve Oldnew Hope Township.', township), false);
+  assert.equal(providerQuoteNamesLocality('We serve the Township of New Hopewell.', township), false);
+  assert.equal(providerQuoteNamesLocality('We serve New Hope Township.', { ...township, jurisdiction_type: 'county' }), false);
+  assert.equal(providerQuoteNamesLocality('We serve New Hope Township.', { ...township, jurisdiction_name: '' }), false);
+
   const now = Date.now();
   const localities = [
     { id: 'l1', name: 'Akron', state: 'OH', jurisdiction_profile_id: 'p1', offices: [{ id: 'o1', name: 'Building', contact_phone: '' }] },

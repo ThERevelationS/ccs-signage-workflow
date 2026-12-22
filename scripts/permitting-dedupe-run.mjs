@@ -23,7 +23,7 @@ import { EVENTS_PATH } from './lib/events-path.mjs';
 import { readFileSync, writeFileSync, openSync, existsSync } from 'node:fs';
 import { permitCreds } from './lib/permit-creds.mjs';
 import { mirrorApply } from './lib/entity-mirror.mjs';
-import { unionFill, mergeOfficesUnion, unionFillLocality } from './lib/dedupe-merge.mjs';
+import { unionFill, mergeLocality, localityMergeBlockers } from './lib/dedupe-merge.mjs';
 
 const APPLY = process.argv.includes('--apply');
 const limitFlag = process.argv.indexOf('--limit');
@@ -208,10 +208,13 @@ async function runLocalities() {
       if (!canonical) { state.skipped.push({ key: g.key, why: 'canonical locality unreadable' }); continue; }
       const losers = g.losers.map((l) => live.get(l.id)).filter(Boolean);
       const unmarkedLosers = losers.filter((l) => !l.duplicate_of);
-      const members = [canonical, ...unmarkedLosers];
-      const mergedOffices = mergeOfficesUnion(members);
-      const locFill = unionFillLocality(canonical, unmarkedLosers);
-      const canonicalPatch = { ...locFill, offices: mergedOffices };
+      const canonicalPatch = mergeLocality(canonical, unmarkedLosers);
+      const blockers = [...new Set([...(g.blockers || []), ...localityMergeBlockers([canonical, ...unmarkedLosers], canonicalPatch)])];
+      if (canonical.duplicate_of || losers.length !== g.losers.length || losers.some((l) => l.duplicate_of && l.duplicate_of !== canonical.id)) blockers.push('stale_members');
+      if (blockers.length) {
+        state.skipped.push({ key: g.key, why: blockers.join(', ') });
+        continue;
+      }
       if (g.profile_repoint && g.profile_repoint !== canonical.jurisdiction_profile_id) canonicalPatch.jurisdiction_profile_id = g.profile_repoint;
       const changes = Object.entries(canonicalPatch).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(canonical[k]));
       const before = writes.length;

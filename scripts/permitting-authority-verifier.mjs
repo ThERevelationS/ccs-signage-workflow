@@ -26,7 +26,7 @@ import { openSync, writeFileSync, readFileSync, appendFileSync, statSync, mkdirS
 import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
 import { normalizePermitJurisdictionName } from '../src/components/permitting/jurisdictionPermitBridge.js';
-import { mirrorRead, mirrorGet, mirrorApply } from './lib/entity-mirror.mjs';
+import { mirrorRead, getMirror, mirrorGet, mirrorApply } from './lib/entity-mirror.mjs';
 import { drainTriggers } from './lib/event-tail.mjs';
 import { enqueue, deepEqual, outboxDepth } from './lib/outbox.mjs';
 import { permitCreds } from './lib/permit-creds.mjs';
@@ -459,8 +459,37 @@ export function prioritizeVerifyFirstLocalities(localities, first) {
   });
 }
 
-let lastReviewRecycleAt = 0;
+export function oldestPendingFirst(localities, st) {
+  const oldest = new Map();
+  for (const l of localities) {
+    let at = Infinity;
+    for (const o of l.offices || []) {
+      if (!['needs_verification', 'needs_recheck'].includes(o?.authority_verification_status) || !o.authority_roles?.length) continue;
+      const prior = st[`${l.id}:${o.id || o.name}`];
+      at = Math.min(at, prior && prior.office_name === o.name ? Date.parse(prior.last_at) || 0 : 0);
+    }
+    oldest.set(l, at);
+  }
+  return [...localities].sort((a, b) => oldest.get(a) - oldest.get(b));
+}
+
+const RECYCLE_STAMP = '.audit-work/review-recycle-last.json';
+let lastReviewRecycleAt = Number(readJSON(RECYCLE_STAMP, null)?.at) || 0;
 const REVIEW_RECYCLE_PASS_MS = 5 * 60e3;
+
+function recycleIfDue(localities) {
+  if (INSTANCE !== 0 || DRY || Date.now() - lastReviewRecycleAt < REVIEW_RECYCLE_PASS_MS) return;
+  lastReviewRecycleAt = Date.now();
+  try {
+    const recycle = runReviewRecyclePass({ localities: getMirror('localities')?.rows ?? localities, emit });
+    writeFileSync(RECYCLE_STAMP, JSON.stringify({ at: lastReviewRecycleAt }));
+    if (recycle.queued || recycle.feedback || recycle.passed || recycle.failed || recycle.timeouts) {
+      emit({ stage: 'review_recycle_pass', ok: true, detail: `queued ${recycle.queued} boost(s)/${recycle.offices_queued} office(s) · feedback ${recycle.feedback} · passed ${recycle.passed} · failed ${recycle.failed} · final ${recycle.final_failures} · pending ${recycle.pending}` });
+    }
+  } catch (e) {
+    emit({ stage: 'review_recycle_error', ok: false, detail: String(e?.message || e).slice(0, 160) });
+  }
+}
 
 export async function pass(onlyNames = null) {
   const [idx, localityRows] = await Promise.all([loadProfiles(), loadLocalities()]);
@@ -500,14 +529,16 @@ export async function pass(onlyNames = null) {
     }
     if (lines.length > 400 || fresh.length !== lines.length) writeFileSync('.audit-work/verify-first.jsonl', fresh.slice(-300).join('\n') + (fresh.length ? '\n' : ''));
   } catch {}
-  if (first.size) localities = prioritizeVerifyFirstLocalities(localities, first);
+  if (only && first.size) localities = prioritizeVerifyFirstLocalities(localities, first);
   emit({ stage: 'auth_verify_pass', detail: `${localities.length} localities · ${idx.rows.length} profiles${first.size ? ` · ${first.size} verify-first` : ''}` });
   let promoted = 0, gapped = 0, wrote = 0, scanned = 0, cascadeRoles = 0, cascadeOffices = 0;
   const passStart = Date.now();
   // Office-state ledger: per-office failure state persists across passes so
   // attempt counts and the held-review list survive restarts.
+  recycleIfDue(localities);
   const officeState = loadOfficeState();
   const st = officeState.offices;
+  if (!only) localities = prioritizeVerifyFirstLocalities(oldestPendingFirst(localities, st), first);
   const dirtyOfficeKeys = new Set();
   const recordOffice = (loc, o, outcome) => {
     const k = `${loc.id}:${o.id || o.name}`;
@@ -897,13 +928,7 @@ export async function pass(onlyNames = null) {
     emit({ stage: 'auth_verify_step', detail: `${count} ${type} boost(s) suppressed — loop cap reached (non-converging re-research)` });
   }
   flushOfficeStateRecords(officeState, dirtyOfficeKeys);
-  if (INSTANCE === 0 && !DRY && Date.now() - lastReviewRecycleAt >= REVIEW_RECYCLE_PASS_MS) {
-    lastReviewRecycleAt = Date.now();
-    const recycle = runReviewRecyclePass({ localities, emit });
-    if (recycle.queued || recycle.feedback || recycle.passed || recycle.failed || recycle.timeouts) {
-      emit({ stage: 'review_recycle_pass', ok: true, detail: `queued ${recycle.queued} boost(s)/${recycle.offices_queued} office(s) · feedback ${recycle.feedback} · passed ${recycle.passed} · failed ${recycle.failed} · final ${recycle.final_failures} · pending ${recycle.pending}` });
-    }
-  }
+  recycleIfDue(localities);
   if (INSTANCE === 0) writeVerificationLedger(localities, officeState, passStart, dirtyOfficeKeys);
   emit({ stage: 'auth_verify_done', detail: `pass ${Math.round((Date.now() - passStart) / 6000) / 10}m · scanned ${scanned} offices · promoted ${promoted} · cascaded ${cascadeOffices} offices/${cascadeRoles} roles · gapped ${gapped} · wrote ${wrote}` });
 }
@@ -982,7 +1007,14 @@ function writeVerificationLedger(localities, officeState, passStart, dirtyOffice
       }
       for (const o of offs) {
         offices.total++;
-        if (o.authority_verification_status === 'needs_recheck') { offices.needs_recheck++; continue; }
+        // Final-failed rechecks count in review_failed exactly like their
+        // needs_verification counterparts — a failed terminal round is the
+        // same honest outcome regardless of which label the office wears.
+        if (o.authority_verification_status === 'needs_recheck') {
+          offices.needs_recheck++;
+          if (isFinalReviewFailure(st[`${l.id}:${o.id || o.name}`])) offices.review_failed++;
+          continue;
+        }
         const ok = o.authority_verification_status === 'staff_verified';
         if (ok) { offices.staff_verified++; continue; }
         const adj = adjudicatedKey(l, o);
@@ -1008,22 +1040,38 @@ function writeVerificationLedger(localities, officeState, passStart, dirtyOffice
     const held = [];
     const etaComposition = { drainable: 0, research_blocked: 0, hopeless_capped: 0 };
     for (const [k, rec] of Object.entries(st)) {
-      if (!rec || rec.status !== 'needs_verification') continue;
+      if (!rec) continue;
+      // Recheck offices enter the held list only through the recycling
+      // pipeline: a failed guided round is exactly the case the needs-review
+      // adjudication lane exists for (the recycler reuses a confirmed
+      // exists_unproven verdict's boost as round two). Freshly demoted
+      // offices still on the evidence path are never short-circuited.
+      const recheckAdjudicable = rec.status === 'needs_recheck' && !rec.recycle_active
+        && (Number(rec.recycle_count) || 0) >= 1 && rec.recycle_outcome === 'failed';
+      if (rec.status !== 'needs_verification' && !recheckAdjudicable) continue;
       if (tomb.has(rec.locality_id) || !live.has(k)) continue;
-      if (adjudication[k]?.confirmed) continue; // adjudicated offices leave the person queue
+      // Adjudicated offices leave the person queue while the machine path is
+      // live — terminal verdicts tombstone the office away, an exists_unproven
+      // verdict feeds round two. Once that round has also failed the machine
+      // path is exhausted and the final failure belongs in the queue, verdict
+      // or not.
+      if (adjudication[k]?.confirmed && !isFinalReviewFailure(rec)) continue;
       const primary = (rec.reasons || [])[0] || 'other';
       gapReasons[primary] = (gapReasons[primary] || 0) + 1;
       for (const r of rec.missing_roles || []) missingRoles[r] = (missingRoles[r] || 0) + 1;
       const strikeHeld = (rec.attempts || 0) >= REVIEW_ATTEMPTS && exh(rec.locality_id, rec.attempts) && !rec.recycle_active;
       const adjudicationReadyFailure = (Number(rec.recycle_count) || 0) === 1 && rec.recycle_outcome === 'failed';
-      const isHeld = strikeHeld || adjudicationReadyFailure || isFinalReviewFailure(rec);
+      const isHeld = recheckAdjudicable || strikeHeld || adjudicationReadyFailure || isFinalReviewFailure(rec);
       // E2-06 backlog composition — each needs_verification office in exactly
       // one bucket: hopeless-capped offices exhausted automation and will never
       // auto-promote; research-blocked offices have no research for the
       // verifier to work with at all, so their drain is gated by researcher
       // throughput rather than the verifier's promotion rate. Only the
-      // drainable remainder belongs in the ETA's hours figure.
-      if (isHeld) etaComposition.hopeless_capped++;
+      // drainable remainder belongs in the ETA's hours figure. Recheck offices
+      // are the adjudication lane's drain, not the verifier's — they never
+      // enter the needs_verification ETA math.
+      if (recheckAdjudicable) { /* adjudication-lane work, not verifier ETA */ }
+      else if (isHeld) etaComposition.hopeless_capped++;
       else if (primary === 'no_research') etaComposition.research_blocked++;
       else etaComposition.drainable++;
       if (isHeld) held.push({ locality_id: rec.locality_id, jurisdiction: rec.jurisdiction, office: rec.office_name, office_id: rec.office_id || null, reasons: rec.reasons, missing_roles: rec.missing_roles, attempts: rec.attempts, last_at: rec.last_at, tiers_tried: tried(rec.locality_id, rec.attempts), recycle_count: rec.recycle_count || 0, recycle_state: recycleDisplayState(rec), recycle_history: (rec.recycle_history || []).slice(-4), user_feedback: rec.user_feedback_pending?.text || null });

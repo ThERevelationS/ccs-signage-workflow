@@ -21,18 +21,26 @@ const out = {};
 const loc = (id, name = 'Alpha') => ({ id, name, state: 'OH', offices: [{ id: 'o1' }] });
 const locMap = new Map([['L1', loc('L1')], ['L2', loc('L2', 'Beta')]]);
 const rows = [
-  { bid: 'b-demote', cls: 'demote', locality_id: 'L1', jurisdiction: 'Alpha', state: 'OH', finding: { type: 'demote', roles: ['zoning'] } },
+  { bid: 'b-demote', cls: 'demote', locality_id: 'L1', jurisdiction: 'Alpha', state: 'OH', finding: { type: 'demote', roles: ['zoning'], missing_proof: 'lead proof', office_failures: [{ office: 'Desk A' }] } },
   { bid: 'b-recheck', cls: 'recheck', locality_id: 'L1', jurisdiction: 'Alpha', state: 'OH', finding: { type: 'needs_recheck', roles: ['building', 'zoning'] } },
-  { bid: 'b-auto-review', cls: 'review_recycle', locality_id: 'L1', jurisdiction: 'Alpha', state: 'OH', finding: { type: 'review_recycle', roles: ['sign'], missing_proof: 'automatic round' } },
+  { bid: 'b-auto-review', cls: 'review_recycle', locality_id: 'L1', jurisdiction: 'Alpha', state: 'OH', finding: { type: 'review_recycle', roles: ['sign'], missing_proof: 'automatic round', office_failures: [{ office: 'Desk B' }] } },
   { bid: 'b-user-review', cls: 'review_recycle', locality_id: 'L1', jurisdiction: 'Alpha', state: 'OH', finding: { type: 'review_recycle', source: 'user', roles: ['electric'], missing_proof: 'user guidance' } },
   { bid: 'b-hygiene', cls: 'contact', locality_id: 'L1', jurisdiction: 'Alpha', state: 'OH', finding: { type: 'contact_mismatch', roles: ['contact'] } },
   { bid: 'b-other', cls: 'recheck', locality_id: 'L2', jurisdiction: 'Beta', state: 'OH', finding: { type: 'needs_recheck', roles: ['right_of_way'] } },
 ];
 const targets = boost.boostTargets(rows, locMap, () => 2);
 const merged = targets.find((t) => t.boost === 'b-demote');
+const provider = { bid: 'b-provider', locality_id: 'L1', type: 'recheck_provider', finding: { type: 'recheck_provider', roles: ['planning'], missing_proof: 'explicit provider quote' } };
+const withProvider = boost.boostTargets([...rows, provider], locMap, () => 2);
+const providerTarget = withProvider.find((t) => t.boost === provider.bid);
+out.providerSeparate = providerTarget?.boostCls === 'provider_resolution' && providerTarget.tier === 3 && providerTarget.boost_ids.join(',') === provider.bid
+  && withProvider.find((t) => t.boost === 'b-demote')?.tier === 2 && withProvider.filter((t) => t.boost_ids.includes(provider.bid)).length === 1;
+out.providerLoopCap = boost.boostLoopCap(provider.type);
 out.mergedIds = merged?.boost_ids || [];
 out.mergedRoles = merged?.missing_roles || [];
 out.mergedLeadFinding = merged?.finding?.type || null;
+out.mergedProofs = merged?.finding?.missing_proof?.split(String.fromCharCode(10));
+out.mergedFailures = merged?.finding?.office_failures?.map((f) => f.office);
 const user = targets.find((t) => t.boost === 'b-user-review');
 out.userSeparate = !!user && user.boost_ids.length === 1 && user.missing_roles.join(',') === 'electric' && user.finding?.missing_proof === 'user guidance';
 out.userNotAbsorbed = !merged?.boost_ids?.includes('b-user-review') && !merged?.missing_roles?.includes('electric');
@@ -86,7 +94,10 @@ try {
 ok(JSON.stringify(res.mergedIds) === JSON.stringify(['b-demote', 'b-recheck', 'b-auto-review']), `one locality crawl carries all automatic boost ids (got ${JSON.stringify(res.mergedIds)})`);
 ok(JSON.stringify([...(res.mergedRoles || [])].sort()) === JSON.stringify(['building', 'sign', 'zoning']), `merged target unions roles across boosts (got ${JSON.stringify(res.mergedRoles)})`);
 ok(res.mergedLeadFinding === 'demote', 'highest-priority boost remains the proof/finding lead');
+ok(JSON.stringify(res.mergedProofs) === JSON.stringify(['lead proof', 'automatic round']), 'merged guidance keeps the lead and automatic proofs, not separate user feedback');
+ok(JSON.stringify(res.mergedFailures) === JSON.stringify(['Desk A', 'Desk B']), 'merged guidance keeps all office failure objects');
 ok(res.userSeparate && res.userNotAbsorbed, 'user feedback boost remains its own target and is never absorbed');
+ok(res.providerSeparate && res.providerLoopCap === 1, 'provider rechecks use an isolated T3 target and a one-pass loop cap');
 ok(res.autoMerged, 'automatic review_recycle rounds may merge with the locality batch');
 ok(res.hygieneExcluded, 'hygiene boosts are excluded from crawl targets');
 ok(res.doneFirst && res.doneIncremental, 'incremental done-set cache sees bids appended after the first read');

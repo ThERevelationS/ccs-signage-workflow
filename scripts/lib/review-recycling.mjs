@@ -13,7 +13,7 @@ import crypto from 'node:crypto';
 import { addBoostOnce, addBoostsOnce, pendingBoosts } from './research-boost.mjs';
 import { readCooldowns, tierExhausted, RESEARCH_GEN } from './research-claims.mjs';
 import { collapseOutcomes } from './research-outcomes.mjs';
-import { mirrorGet } from './entity-mirror.mjs';
+import { getMirror } from './entity-mirror.mjs';
 import { loadOfficeState, writeOfficeStateRecord, officeKeyFor } from './verify-office-state.mjs';
 
 export const REVIEW_RECYCLE_TYPE = 'review_recycle';
@@ -43,6 +43,10 @@ export const REVIEW_REASON_TEXT = {
   unofficial_source: 'the available evidence is not on an official government source',
   county_scope: 'the evidence does not prove that the office serves this jurisdiction',
   non_permit_body: 'the office appears to be the wrong public body for permitting work',
+  ai_judge_no: 'the cited passage did not prove responsibility; find a different official passage',
+  ai_judge_unclear: 'the evidence is ambiguous; find explicit wording naming the responsible office',
+  office_name_junk: 'find the official office name instead of the scraped label',
+  office_name_absent_from_evidence: 'the quote does not name this office; find a passage naming the responsible provider',
   other: 'the evidence did not satisfy the verification checks',
 };
 
@@ -56,7 +60,7 @@ export function reasonText(reason) {
 }
 
 export function failureSummary(rec = {}) {
-  const reasons = uniq(rec.reasons || []);
+  const reasons = uniq(rec.verification_gaps?.length ? rec.verification_gaps : rec.reasons || []);
   const roles = uniq(rec.missing_roles || rec.roles || []);
   const bits = reasons.map((r) => {
     const [role, reason] = String(r).includes(':') ? String(r).split(/:(.*)/s).slice(0, 2) : [null, r];
@@ -84,8 +88,44 @@ export function isReviewAttemptsExhausted(rec, cooldowns = {}) {
   return attempts >= REVIEW_RECYCLE_STRIKES && tierExhausted(cooldowns[`gap-${rec?.locality_id}`], true, RESEARCH_GEN);
 }
 
+function currentReviewOffice(rec, loc) {
+  const identity = rec?.office_id || rec?.office_name;
+  if (!identity || !loc || loc.duplicate_of || !['needs_verification', 'needs_recheck'].includes(rec.status)) return null;
+  const matches = (loc.offices || []).filter((o) => (o.id || o.name) === identity);
+  const o = matches[0];
+  if (matches.length !== 1 || clean(o.name) !== clean(rec.office_name) || o.authority_verification_status !== rec.status || !o.authority_roles?.length) return null;
+  return o;
+}
+
+export function exhaustedProofDue(rec, cooldowns, loc, adj) {
+  if (!rec || rec.recycle_active || rec.recycle_count > 0 || rec.recycle_outcome === 'passed' || adj?.confirmed) return false;
+  if (!tierExhausted(cooldowns[`gap-${rec.locality_id}`], false, RESEARCH_GEN)) return false;
+  const o = currentReviewOffice(rec, loc);
+  if (!o) return false;
+  const gaps = rec.verification_gaps || [];
+  if (!gaps.length) return rec.reasons?.length === 1 && rec.reasons[0] === 'no_research';
+  return gaps.every((gap) => {
+    const [role, reason] = String(gap).split(':');
+    return o.authority_roles.includes(role) && !o.not_applicable_roles?.[role]
+      && ['ai_judge_no', 'ai_judge_unclear', 'office_name_junk', 'office_name_absent_from_evidence'].includes(reason);
+  });
+}
+
 export function isFinalReviewFailure(rec) {
   return !rec?.recycle_active && (Number(rec?.recycle_count) || 0) >= REVIEW_RECYCLE_MAX_ROUNDS && rec?.recycle_outcome === 'failed';
+}
+
+export function providerRecheckDue(rec, loc, byBoost, adj) {
+  if (rec?.status !== 'needs_recheck' || !isFinalReviewFailure(rec) || rec.user_feedback_pending
+    || (rec.provider_recheck_bid && rec.provider_recheck_gen === RESEARCH_GEN) || adj?.confirmed
+    || !loc?.county_name || !['city', 'township', 'village'].includes(loc.jurisdiction_type) || !loc.jurisdiction_profile_id) return false;
+  const o = currentReviewOffice(rec, loc);
+  if (!o || !rec.missing_roles?.length || !rec.missing_roles.every((r) => o.authority_roles.includes(r) && !o.not_applicable_roles?.[r])) return false;
+  const failed = (rec.recycle_history || []).filter((h) => h.event === 'recycle_failed').slice(-2);
+  return failed.length === 2 && new Set(failed.map((h) => h.boost_id)).size === 2 && failed.every((h) => {
+    const v = byBoost.get(h.boost_id);
+    return v?.tier === 2 && !v.pending_extract && v.locality_id === loc.id;
+  });
 }
 
 export function recycleDisplayState(rec) {
@@ -144,10 +184,18 @@ export function readResearchOutcomeRows(file = RESEARCH_OUTCOMES_FILE) {
 
 export function latestOutcomeByBoost(rows) {
   const out = new Map();
+  const idsByOutcome = new Map();
+  for (const row of rows || []) {
+    if (!row?.outcome_id || !row.boost_ids?.length) continue;
+    const ids = idsByOutcome.get(row.outcome_id);
+    idsByOutcome.set(row.outcome_id, ids ? [...new Set([...ids, ...row.boost_ids])] : row.boost_ids);
+  }
   for (const row of collapseOutcomes(rows || [])) {
-    if (!row?.boost_id) continue;
-    const prev = out.get(row.boost_id);
-    if (!prev || Number(row.at || 0) >= Number(prev.at || 0)) out.set(row.boost_id, row);
+    for (const bid of new Set([row.boost_id, ...(idsByOutcome.get(row.outcome_id) || row.boost_ids || [])])) {
+      if (!bid) continue;
+      const prev = out.get(bid);
+      if (!prev || Number(row.at || 0) >= Number(prev.at || 0)) out.set(bid, row);
+    }
   }
   return out;
 }
@@ -197,25 +245,31 @@ function localityLookup(localities) {
   return map;
 }
 
-function liveLocality(rec, locMap) {
-  return mirrorGet('localities', rec.locality_id) || locMap.get(String(rec.locality_id)) || null;
+function extractStillPresent(localityId) {
+  if (!localityId) return true;
+  const file = `loc-${localityId}.json`;
+  try {
+    const queued = fs.readdirSync('.audit-work/extract-queue');
+    if (queued.some((f) => f === file || f.startsWith(`${file}.claim-`))) return true;
+    return fs.readdirSync('.audit-work/extract-out').includes(file);
+  } catch { return true; }
 }
 
 // One pass: ingest user feedback, settle active rounds whose research outcomes
 // are complete and whose offices have since been re-judged, then queue due
 // locality-level boosts. All state writes are shard writes; the pass never
 // touches the entity mirror directly.
-export function runReviewRecyclePass({ localities = [], emit = () => {}, maxNewBoosts = Number(process.env.REVIEW_RECYCLE_MAX_NEW_BOOSTS || 60), now = Date.now(), state = null } = {}) {
+export function runReviewRecyclePass({ localities, emit = () => {}, maxNewBoosts = Number(process.env.REVIEW_RECYCLE_MAX_NEW_BOOSTS || 60), now = Date.now(), state = null } = {}) {
   const officeState = state || loadOfficeState({ force: true }).offices || {};
   const cooldowns = readCooldowns();
-  const locMap = localityLookup(localities);
+  const locMap = localityLookup(localities ?? getMirror('localities')?.rows ?? []);
   const dirty = new Set();
   const summary = { feedback: 0, queued: 0, offices_queued: 0, passed: 0, failed: 0, final_failures: 0, timeouts: 0, pending: 0 };
 
   // 1. User feedback always resets the cap and forces a fresh guided round.
   for (const item of readFeedbackInbox()) {
     const fb = item.rec;
-    const loc = locMap.get(String(fb.locality_id)) || mirrorGet('localities', fb.locality_id) || null;
+    const loc = locMap.get(String(fb.locality_id)) || null;
     const office = fb.office_id || fb.office_name ? findLiveOffice(loc, fb) : null;
     const key = fb.office_key || officeKeyFor(fb.locality_id, office || { id: fb.office_id, name: fb.office_name });
     const rec = officeState[key] || {
@@ -248,12 +302,15 @@ export function runReviewRecyclePass({ localities = [], emit = () => {}, maxNewB
     if (!active?.boost_id) continue;
     const activeAt = Date.parse(active.queued_at || 0) || now;
     const outcome = outcomeByBoost.get(active.boost_id);
-    if (!outcome) {
+    const orphanedExtract = outcome?.pending_extract && outcome.locality_id === rec.locality_id
+      && now - Math.max(activeAt, Number(outcome.at || 0)) > REVIEW_RECYCLE_ACTIVE_TIMEOUT_MS
+      && !extractStillPresent(rec.locality_id);
+    if (!outcome || orphanedExtract) {
       if (now - activeAt > REVIEW_RECYCLE_ACTIVE_TIMEOUT_MS) {
         delete rec.recycle_active;
         rec.recycle_outcome = 'timeout';
         rec.attempts = Math.max(Number(rec.attempts) || 0, REVIEW_RECYCLE_STRIKES);
-        pushHistory(rec, { at: iso(now), event: 'recycle_timeout', boost_id: active.boost_id, round: active.round || 1 });
+        pushHistory(rec, { at: iso(now), event: 'recycle_timeout', boost_id: active.boost_id, round: active.round || 1, ...(orphanedExtract ? { reason: 'missing_extract' } : {}) });
         dirty.add(key);
         summary.timeouts++;
       } else summary.pending++;
@@ -261,7 +318,8 @@ export function runReviewRecyclePass({ localities = [], emit = () => {}, maxNewB
     }
     if (outcome.pending_extract) { summary.pending++; continue; }
 
-    const loc = liveLocality(rec, locMap);
+    const loc = locMap.get(String(rec.locality_id));
+    if (!loc || !Array.isArray(loc.offices)) { summary.pending++; continue; }
     const office = findLiveOffice(loc, rec);
     const outcomeAt = Number(outcome.at || Date.parse(outcome.at || 0) || 0);
     const judgedAt = Date.parse(rec.last_at || 0) || 0;
@@ -297,29 +355,45 @@ export function runReviewRecyclePass({ localities = [], emit = () => {}, maxNewB
   const adjudication = readJson(ADJUDICATION_STATE_FILE, { offices: {} })?.offices || {};
   for (const [key, rec] of Object.entries(officeState)) {
     if (!rec?.locality_id || rec.recycle_active) continue;
-    if ((Number(rec.recycle_count) || 0) !== 1 || rec.recycle_outcome !== 'failed') continue;
+    const count = Number(rec.recycle_count) || 0;
+    if (count < 1 || count > REVIEW_RECYCLE_MAX_ROUNDS || rec.recycle_outcome !== 'failed') continue;
     const adj = adjudication[key];
     if (adj?.proof_expectation) rec.adjudication_proof_expectation = adj.proof_expectation;
     if (adj?.verdict === 'exists_unproven' && adj?.confirmed && adj?.boost_id) {
-      rec.recycle_active = {
-        boost_id: adj.boost_id,
-        round: 2,
-        source: 'adjudication',
-        queued_at: iso(now),
-        guidance: adj.proof_expectation || null,
-      };
-      rec.recycle_outcome = 'in_progress';
-      rec.attempts = 0;
-      pushHistory(rec, { at: iso(now), event: 'recycle_queued', boost_id: adj.boost_id, round: 2, source: 'adjudication', reused_existing_boost: true });
-      dirty.add(key);
-      summary.offices_queued++;
+      // Never re-run a boost this office already consumed: for offices that
+      // reached round two through the designed path the adjudication boost IS
+      // round two, and re-attaching it after failure is the non-converging
+      // loop the round cap exists to prevent. The catch-up below exists for
+      // offices whose earlier rounds ran before adjudication ever answered
+      // (generic fallback rounds) — they never received the precise guided
+      // round the design intends, so the cap extends by exactly one.
+      const alreadyUsed = (rec.recycle_history || []).some((h) => h.boost_id === adj.boost_id
+        && ['recycle_queued', 'recycle_passed', 'recycle_failed'].includes(h.event));
+      if (!alreadyUsed) {
+        const round = count + 1;
+        rec.recycle_active = {
+          boost_id: adj.boost_id,
+          round,
+          source: 'adjudication',
+          queued_at: iso(now),
+          guidance: adj.proof_expectation || null,
+        };
+        rec.recycle_outcome = 'in_progress';
+        rec.attempts = 0;
+        pushHistory(rec, { at: iso(now), event: 'recycle_queued', boost_id: adj.boost_id, round, source: 'adjudication', reused_existing_boost: true });
+        dirty.add(key);
+        summary.offices_queued++;
+      }
     }
   }
 
   // 4. Queue due work. Group offices by locality because research boosts are
   // locality-level; one boost carries every failed office's exact guidance.
-  const outstandingReviewBoosts = pendingBoosts().filter((b) => (b.finding?.type || b.type) === REVIEW_RECYCLE_TYPE).length;
-  const newBoostBudget = Math.max(0, Math.min(maxNewBoosts, REVIEW_RECYCLE_MAX_OUTSTANDING - outstandingReviewBoosts));
+  const pending = pendingBoosts();
+  const outstandingReviewBoosts = pending.filter((b) => (b.finding?.type || b.type) === REVIEW_RECYCLE_TYPE).length;
+  const providerCapacity = Math.max(0, 30 - pending.filter((b) => b.type === 'recheck_provider').length);
+  const providerReserve = maxNewBoosts >= 10 ? Math.min(5, providerCapacity) : 0;
+  const newBoostBudget = Math.max(0, Math.min(maxNewBoosts - providerReserve, REVIEW_RECYCLE_MAX_OUTSTANDING - outstandingReviewBoosts));
   const dueByLoc = new Map();
   for (const [key, rec] of Object.entries(officeState)) {
     if (!rec?.locality_id || rec.recycle_active) continue;
@@ -330,7 +404,11 @@ export function runReviewRecyclePass({ localities = [], emit = () => {}, maxNewB
     const awaitingAdjudication = count === 1 && rec.recycle_outcome === 'failed' && firstFailureAge < REVIEW_ADJUDICATION_WAIT_MS;
     const retryAfterFailure = count > 0 && count < REVIEW_RECYCLE_MAX_ROUNDS && rec.recycle_outcome !== 'passed' && !awaitingAdjudication;
     const strikeDue = isReviewAttemptsExhausted(rec, cooldowns);
-    if (final || !(feedback || retryAfterFailure || strikeDue)) continue;
+    const loc = locMap.get(String(rec.locality_id));
+    const proofDue = exhaustedProofDue(rec, cooldowns, loc, adjudication[key]);
+    if (!feedback && (awaitingAdjudication || count >= REVIEW_RECYCLE_MAX_ROUNDS || rec.recycle_outcome === 'passed' || adjudication[key]?.confirmed)) continue;
+    if (final || !(feedback || retryAfterFailure || strikeDue || proofDue)) continue;
+    if (!feedback && !proofDue && !currentReviewOffice(rec, loc)) continue;
     if (!dueByLoc.has(rec.locality_id)) dueByLoc.set(rec.locality_id, []);
     dueByLoc.get(rec.locality_id).push([key, rec]);
   }
@@ -341,12 +419,14 @@ export function runReviewRecyclePass({ localities = [], emit = () => {}, maxNewB
   // churned gigabytes of allocations and contributed to the verifier's
   // out-of-memory crashes.
   const prepared = [];
-  for (const [localityId, rows] of dueByLoc.entries()) {
-    const feedbackText = rows.map(([, r]) => r.user_feedback_pending?.text).filter(Boolean).join('\n');
+  const due = [...dueByLoc].map(([localityId, rows]) => ({
+    localityId, rows, feedbackText: rows.map(([, r]) => r.user_feedback_pending?.text).filter(Boolean).join('\n'),
+  })).sort((a, b) => Number(Boolean(b.feedbackText)) - Number(Boolean(a.feedbackText)));
+  for (const { localityId, rows, feedbackText } of due) {
     // User guidance is a direct request and always gets a fresh round, even
     // when the automatic recycling backlog is at its protective cap.
     if (!feedbackText && summary.queued + prepared.length >= newBoostBudget) break;
-    const loc = liveLocality(rows[0][1], locMap);
+    const loc = locMap.get(String(localityId));
     if (!loc || loc.duplicate_of) continue;
     const source = feedbackText ? 'user' : 'automatic';
     const round = feedbackText ? 1 : Math.max(...rows.map(([, r]) => (Number(r.recycle_count) || 0) + 1));
@@ -376,6 +456,35 @@ export function runReviewRecyclePass({ localities = [], emit = () => {}, maxNewB
     summary.queued++;
     emit({ stage: 'review_recycle_queued', ok: true, detail: `${loc.name}, ${loc.state}: ${rows.length} office(s), round ${round}${source === 'user' ? ' from user feedback' : ''}` });
   });
+
+  const providerBudget = Math.max(0, Math.min(10, maxNewBoosts - summary.queued, providerCapacity));
+  if (providerBudget) {
+    const busy = new Set([...pending.map((b) => b.locality_id), ...dueByLoc.keys()]);
+    const groups = new Map();
+    for (const [key, rec] of Object.entries(officeState)) {
+      const loc = locMap.get(String(rec?.locality_id));
+      if (!loc || busy.has(loc.id) || !providerRecheckDue(rec, loc, outcomeByBoost, adjudication[key])) continue;
+      if (!groups.has(loc.id)) groups.set(loc.id, { loc, rows: [] });
+      groups.get(loc.id).rows.push([key, rec]);
+    }
+    const batch = [...groups.values()].slice(0, providerBudget);
+    const providerResults = addBoostsOnce(batch.map(({ loc, rows }) => {
+      const b = buildReviewBoost(rows.map(([, r]) => r), loc);
+      b.type = b.finding.type = 'recheck_provider';
+      b.finding.missing_proof = `Find a county or regional provider statement explicitly naming ${loc.name}, ${loc.state}. County location alone is not coverage. ${b.finding.missing_proof}`;
+      return b;
+    }));
+    providerResults.forEach((result, i) => {
+      if (!result.bid && !result.loop_capped) return;
+      const { loc, rows } = batch[i];
+      for (const [key, rec] of rows) {
+        rec.provider_recheck_bid = result.bid || 'generation_capped';
+        rec.provider_recheck_gen = RESEARCH_GEN;
+        dirty.add(key);
+      }
+      if (result.bid) emit({ stage: 'recheck_provider_queued', ok: true, detail: `${loc.name}, ${loc.state}: ${rows.length} failed rechecks routed to county/regional research` });
+    });
+  }
 
   for (const key of dirty) if (officeState[key]) writeOfficeStateRecord(key, officeState[key]);
   return summary;
