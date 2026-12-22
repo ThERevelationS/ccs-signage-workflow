@@ -156,9 +156,9 @@ Deno.serve(async (request: Request) => {
         // we read it, skip untouched — the next batch retries from fresh state.
         const res = await entities.AllInOneEstimate.updateMany(
           { id: est.id, updated_date: est.updated_date },
-          { line_items: nextLines },
+          { $set: { line_items: nextLines } },
         );
-        const updated = num(res?.updated, res?.count ?? (res ? 1 : 0));
+        const updated = num(res?.updated, 0);
         if (updated < 1) {
           report.write_failures += 1;
           report.skipped.push({ estimate: est.estimate_number, reason: 'cas_race' });
