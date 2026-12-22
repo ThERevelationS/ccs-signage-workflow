@@ -56,8 +56,8 @@ export function newObject(tool, style, doc, point) {
   const width = style.width * unit;
   if (tool === "pen") return { ...base, width, opacity: style.opacity, points: [point] };
   if (tool === "highlight") return { ...base, color: style.highlight, width: width * 5, opacity: 0.5, points: [point] };
-  if (tool === "line") return { ...base, width, points: [point, point] };
-  if (tool === "arrow") return { ...base, width, heads: style.heads, head: 1, points: [point, point] };
+  if (tool === "line") return { ...base, width, opacity: style.opacity, points: [point, point] };
+  if (tool === "arrow") return { ...base, width, opacity: style.opacity, heads: style.heads, head: style.head, points: [point, point] };
   if (tool === "dimension") {
     return {
       ...base, width: width * 0.7, size: style.text * unit * 0.8, points: [point, point], offset: 0, labelAt: 0.5, axis: "",
@@ -70,9 +70,9 @@ export function newObject(tool, style, doc, point) {
   }
   if (tool === "text") {
     const size = style.text * unit;
-    return { ...base, text: "", size, bold: true, align: "left", bg: style.textBg, cx: point[0], cy: point[1], w: size, h: size, rot: 0 };
+    return { ...base, text: "", size, bold: style.bold, align: style.align, bg: style.textBg, cx: point[0], cy: point[1], w: size, h: size, rot: 0 };
   }
-  return { ...base, width, fill: style.fill ? style.color : "", fillOpacity: 0.3, ...boxBetween(point, point) };
+  return { ...base, width, fill: style.fill ? style.color : "", fillOpacity: style.fillOpacity, ...boxBetween(point, point) };
 }
 
 export function stretchObject(object, from, point, snap) {

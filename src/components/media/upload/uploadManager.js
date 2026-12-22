@@ -108,9 +108,9 @@ function resumeStorage() {
 function handleProblem(id, job, error) {
   const status = errorStatus(error);
   job.tries += 1;
-  if (status === 402 || error.code === "storage" || error.response?.data?.code === "storage") {
+  if (error.code === "storage" || error.response?.data?.code === "storage") {
     clearTimeout(storage.timer);
-    const note = status === 402 ? "App storage has used up this month's credits." : errorText(error);
+    const note = errorText(error);
     storage = { until: Date.now() + STORAGE_PAUSE, note, timer: setTimeout(resumeStorage, STORAGE_PAUSE) };
     patch(id, { status: "storage", error: note, progress: null });
     return;

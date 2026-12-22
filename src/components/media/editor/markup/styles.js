@@ -9,11 +9,12 @@ export const COLORS = ["#ef4444", "#f97316", "#facc15", "#22c55e", "#3b82f6", "#
 export const WIDTHS = [2, 4, 7, 12];
 export const TEXT_SIZES = [20, 30, 44, 64];
 export const MARKER_SIZES = [30, 44, 64, 90];
+export const HEAD_SIZES = [0.7, 1, 1.6];
 
 const STORE = "ccsMarkupStyle";
 const DEFAULTS = {
-  color: "#ef4444", highlight: "#facc15", width: 4, opacity: 1, fill: false, heads: 1, text: 30, textBg: "", marker: 44, redact: "solid",
-  unit: "ftin", precision: 8,
+  color: "#ef4444", highlight: "#facc15", width: 4, opacity: 1, fill: false, fillOpacity: 0.3, heads: 1, head: 1, text: 30, bold: true,
+  align: "left", textBg: "", marker: 44, redact: "solid", unit: "ftin", precision: 8, snap: false, recent: [],
 };
 
 export function loadStyle() {
@@ -38,7 +39,11 @@ export function styleOf(object, doc) {
     marker: (object.w || 0) / unit,
     opacity: object.opacity ?? 1,
     fill: Boolean(object.fill),
+    fillOpacity: object.fillOpacity,
     heads: object.heads,
+    head: object.head,
+    bold: object.bold,
+    align: object.align,
     textBg: object.bg,
     redact: object.mode,
     unit: object.unit,
@@ -67,14 +72,19 @@ export function restyle(object, change, doc) {
   if (change.width && object.width) next.width = change.width * unit * (WIDTH_SCALE[object.type] || 1);
   if (change.text && object.size) next.size = change.text * unit * (TEXT_SCALE[object.type] || 1);
   if (change.marker && object.type === "marker") Object.assign(next, { w: change.marker * unit, h: change.marker * unit });
-  if (change.opacity !== undefined) next.opacity = change.opacity;
+  if (change.opacity !== undefined && object.type !== "redact") next.opacity = change.opacity;
   if (change.fill !== undefined && "fill" in object) next.fill = change.fill ? object.color : "";
+  if (change.fillOpacity !== undefined && "fill" in object) next.fillOpacity = change.fillOpacity;
   if (change.heads && object.heads) next.heads = change.heads;
-  if (change.textBg !== undefined && object.type === "text") next.bg = change.textBg;
+  if (change.head && object.heads) next.head = change.head;
   if (change.redact && object.type === "redact") next.mode = change.redact;
   if (change.unit && object.type === "dimension") next.unit = change.unit;
   if (change.precision && object.type === "dimension") next.precision = change.precision;
-  return object.type === "text" ? fitText(next) : next;
+  if (object.type !== "text") return next;
+  if (change.bold !== undefined) next.bold = change.bold;
+  if (change.align) next.align = change.align;
+  if (change.textBg !== undefined) next.bg = change.textBg;
+  return fitText(next);
 }
 
 // A stamp is ordinary text in the lower-right corner, so it can be moved,

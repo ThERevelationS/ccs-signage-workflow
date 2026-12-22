@@ -6,6 +6,8 @@ import { hasFilters, insertPhoto } from "./gallery/galleryModel";
 const LISTS = ["media", "list"];
 export const listKey = (jobId, filters, oldestFirst) => [...LISTS, jobId || "all", filters, oldestFirst];
 export const summaryKey = (jobId) => ["media", "summary", jobId];
+export const itemKey = (id) => ["media", "item", id];
+export const reloadLists = () => client.invalidateQueries({ queryKey: LISTS });
 
 const eachList = (edit) => {
   for (const [key, data] of client.getQueriesData({ queryKey: LISTS })) {
@@ -34,6 +36,7 @@ export function photoAdded(asset) {
 export function patchPhotos(ids, change) {
   const chosen = new Set(ids);
   eachList((pages) => pages.map((page) => ({ ...page, items: page.items.map((item) => (chosen.has(item.id) ? { ...item, ...change(item) } : item)) })));
+  for (const id of ids) client.setQueryData(itemKey(id), (known) => known && { ...known, asset: { ...known.asset, ...change(known.asset) } });
   client.invalidateQueries({ queryKey: ["media", "summary"] });
 }
 

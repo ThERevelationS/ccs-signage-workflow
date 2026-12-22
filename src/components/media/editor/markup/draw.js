@@ -1,6 +1,6 @@
 // Draws a photo and its markup. The editor, the saved copies and full-size
 // downloads all use this, so what people see is what gets saved.
-import { newCanvas, sizeOf, toJpeg } from "../../imageTools";
+import { newCanvas, sizeOf } from "../../imageTools";
 import { dimensionText, hasEstimates, unitOf, visibleBox } from "./document";
 import { dimensionLine, distance, labelPoint } from "./geometry";
 
@@ -236,13 +236,16 @@ export function adjustPhoto(photo, { brightness, contrast, saturation }) {
   return canvas;
 }
 
+// Phones refuse to draw anything much larger than this many pixels.
+const LARGEST = 16_000_000;
+
 // A flat picture of the visible area. Only visible pixels are in it, so nothing
 // hidden or cropped away, and no location data, travels with it.
-export function renderFlat(doc, photo, logo, longest, quality) {
+export function flatten(doc, photo, logo, longest = Infinity) {
   const box = visibleBox(doc);
-  const scale = Math.min(1, longest / Math.max(box.w, box.h));
+  const scale = Math.min(1, longest / Math.max(box.w, box.h), Math.sqrt(LARGEST / (box.w * box.h)));
   const { canvas, context } = newCanvas(box.w * scale, box.h * scale);
   context.setTransform(scale, 0, 0, scale, -box.x * scale, -box.y * scale);
   drawDocument(context, doc, adjustPhoto(photo, doc.adjust), logo);
-  return toJpeg(canvas, quality);
+  return canvas;
 }

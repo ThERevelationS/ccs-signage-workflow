@@ -72,6 +72,7 @@ function hits(object, point, reach, generous) {
     const slack = reach + (object.width || 0) / 2;
     return object.points.slice(1).some((end, index) => segmentDistance(point, object.points[index], end) <= slack);
   }
+  if (object.type === "marker") return distance(point, [object.cx, object.cy]) <= object.w / 2 + reach;
   const [x, y] = rotateAround(point, [object.cx, object.cy], -(object.rot || 0));
   const dx = Math.abs(x - object.cx);
   const dy = Math.abs(y - object.cy);

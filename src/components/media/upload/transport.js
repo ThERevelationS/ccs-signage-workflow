@@ -1,4 +1,5 @@
 import { base44 } from "@/api/base44Client";
+import { errorStatus } from "../mediaClient";
 
 function putFile(url, blob, onProgress, signal) {
   return new Promise((resolve, reject) => {
@@ -22,7 +23,10 @@ export async function sendPart({ target, blob, name, width, height, onProgress, 
   if (target.already_sent) return sent;
   if (target.method === "app") {
     const file = new File([blob], name, { type: blob.type || "application/octet-stream" });
-    const { file_uri } = await base44.integrations.Core.UploadPrivateFile({ file });
+    const { file_uri } = await base44.integrations.Core.UploadPrivateFile({ file }).catch((error) => {
+      if (errorStatus(error) !== 402) throw error;
+      throw Object.assign(new Error("App storage has used up this month's credits."), { status: 402, code: "storage" });
+    });
     return { ...sent, key: file_uri };
   }
   await putFile(target.upload_url, blob, onProgress, signal);

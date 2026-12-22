@@ -128,16 +128,23 @@ export async function getMedia(ctx: MediaContext, body: any) {
   return { asset: item, job: job ? { id: job.id, ...describeJob(job) } : null };
 }
 
-// Links for several photos at once. 'shown' picks the marked-up preview when a
-// photo has one; any stored part can be asked for by name.
+// 'shown' is what the viewer displays. 'marked' is the best file to hand out:
+// the marked-up copy when a photo has one, otherwise its original.
+function choosePart(asset: any, part: string) {
+  const shown = asset.kind === 'video' ? 'original' : shownPart(asset, 'preview');
+  if (part === 'marked') return shown === 'edited_preview' ? shown : 'original';
+  return part === 'shown' ? shown : part;
+}
+
+// Links for several photos at once, by purpose or by the name of a stored part.
 export async function getLinks(ctx: MediaContext, body: any) {
   const ids = (Array.isArray(body?.ids) ? body.ids : []).map(String).slice(0, 100);
   const part = String(body?.part || 'shown');
-  if (!ids.length || (part !== 'shown' && !MEDIA_PARTS.includes(part))) throw mediaError('Nothing to open.');
+  if (!ids.length || !['shown', 'marked', ...MEDIA_PARTS].includes(part)) throw mediaError('Nothing to open.');
   const page = await ctx.db.MediaAsset.filter({ id: { $in: ids }, company_id: ctx.companyId }, { limit: ids.length });
   const groups = new Map<string, any[]>();
   for (const asset of page.items) {
-    const chosen = part === 'shown' ? (asset.kind === 'video' ? 'original' : shownPart(asset, 'preview')) : part;
+    const chosen = choosePart(asset, part);
     // Some originals never got a preview of their own (a phone format the
     // uploading browser couldn't draw, for example).
     const usable = asset.objects?.[chosen]?.status === 'stored' ? chosen : 'drive_preview';
@@ -145,7 +152,12 @@ export async function getLinks(ctx: MediaContext, body: any) {
   }
   const links: Record<string, any> = {};
   for (const [name, assets] of groups) {
-    for (const [id, link] of Object.entries(await linkParts(ctx, assets, name))) links[id] = { ...link, part: name };
+    const found = await linkParts(ctx, assets, name);
+    for (const asset of assets) {
+      if (!found[asset.id]) continue;
+      const size = asset.objects?.[name]?.size || 0;
+      links[asset.id] = { ...found[asset.id], part: name, name: asset.file_name, size, captured_at: asset.captured_at };
+    }
   }
   return { links };
 }
