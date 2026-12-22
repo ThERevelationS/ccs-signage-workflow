@@ -14,7 +14,7 @@ const canonicalRevision = (rows: any[] = []) => rows
   })[0] || null;
 
 const sameMoney = (a: unknown, b: unknown) => Math.abs(num(a) - num(b)) <= 0.005;
-const ALLOWED_REASONS = new Set(['update_price', 'initial_freeze', 'manual_adjustment', 'reattach']);
+const ALLOWED_REASONS = new Set(['update_price', 'initial_freeze', 'manual_adjustment', 'reattach', 'custom_items_auto_accept']);
 
 async function settleRevisionNumber(RevisionService: any, builderProductId: string, created: any) {
   let current = created;
