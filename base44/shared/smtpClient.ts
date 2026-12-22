@@ -1,6 +1,5 @@
-// Minimal SMTP client for Deno — the Base44 functions runtime gives us
-// Deno.connect / Deno.connectTls but no npm mail transport, so this speaks
-// raw RFC 5321 directly over a socket:
+// Minimal SMTP client — the Base44 functions runtime offers no npm mail
+// transport, so this speaks raw RFC 5321 over a node:net socket:
 //
 //   TCP connect → 220 greeting → EHLO → STARTTLS → TLS upgrade → EHLO →
 //   AUTH LOGIN (base64 username / base64 password) → MAIL FROM →
@@ -14,6 +13,9 @@
 // mailbox password apart from an unreachable server or a relay reject.
 // Credentials are only ever written to the socket: never logged and never
 // embedded in an error message.
+
+import net from 'node:net';
+import tls from 'node:tls';
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
@@ -156,13 +158,81 @@ const exchange = async (
   return reply;
 };
 
-// Deno 1.x upgrades an existing socket via startTls; Deno 2 folds the same
-// operation into connectTls(conn, {hostname}). Feature-detect both.
-const upgradeTls = async (conn: any, hostname: string): Promise<any> => {
-  const deno: any = Deno;
-  if (typeof deno.startTls === 'function') return deno.startTls(conn, { hostname });
-  return deno.connectTls(conn, { hostname });
-};
+// One adapter over a node:net socket so the rest of this module is unchanged:
+// write() reports bytes written, read() fills the caller's buffer or returns
+// null at end of stream, upgrade() re-wraps the live socket in TLS, close()
+// ends it.
+function wrapSocket(socket: any) {
+  let chunks: Uint8Array[] = [];
+  let available = 0;
+  let ended = false;
+  let failure: any = null;
+  let wake: (() => void) | null = null;
+
+  const notify = () => { const pending = wake; wake = null; pending?.(); };
+  const onData = (chunk: any) => {
+    chunks.push(new Uint8Array(chunk));
+    available += chunk.length;
+    notify();
+  };
+  const onEnd = () => { ended = true; notify(); };
+  const onError = (error: any) => { failure = error; notify(); };
+  socket.on('data', onData);
+  socket.on('end', onEnd);
+  socket.on('close', onEnd);
+  socket.on('error', onError);
+
+  const detach = () => {
+    socket.removeListener('data', onData);
+    socket.removeListener('end', onEnd);
+    socket.removeListener('close', onEnd);
+    socket.removeListener('error', onError);
+  };
+
+  return {
+    write: (bytes: Uint8Array) => new Promise<number>((resolve, reject) => {
+      socket.write(bytes, (error: any) => (error ? reject(error) : resolve(bytes.length)));
+    }),
+    read: async (target: Uint8Array): Promise<number | null> => {
+      for (;;) {
+        if (available > 0) {
+          let filled = 0;
+          while (chunks.length && filled < target.length) {
+            const head = chunks[0];
+            const take = Math.min(head.length, target.length - filled);
+            target.set(head.subarray(0, take), filled);
+            filled += take;
+            available -= take;
+            if (take === head.length) chunks.shift();
+            else chunks[0] = head.subarray(take);
+          }
+          return filled;
+        }
+        if (failure) throw failure;
+        if (ended) return null;
+        await new Promise<void>((resolve) => { wake = resolve; });
+      }
+    },
+    upgrade: (hostname: string) => new Promise<any>((resolve, reject) => {
+      detach();
+      const secured = tls.connect({ socket, servername: hostname });
+      secured.once('error', reject);
+      secured.once('secureConnect', () => resolve(wrapSocket(secured)));
+    }),
+    close: () => { try { socket.end(); } catch { /* already closed */ } },
+  };
+}
+
+async function openRawTcp(options: { hostname: string; port: number }, secure = false): Promise<any> {
+  const host = options.hostname;
+  const port = options.port;
+  const socket = secure ? tls.connect({ host, port, servername: host }) : net.connect({ host, port });
+  await new Promise<void>((resolve, reject) => {
+    socket.once(secure ? 'secureConnect' : 'connect', () => resolve());
+    socket.once('error', reject);
+  });
+  return wrapSocket(socket);
+}
 
 // RFC 5322 message: plain addresses, base64 UTF-8 bodies, multipart/
 // alternative when both text and html are supplied.
@@ -244,9 +314,7 @@ export async function sendSmtp(options: SmtpSendOptions): Promise<SmtpSendResult
 
   let conn: any = null;
   try {
-    conn = secure
-      ? await withTimeout((Deno as any).connectTls({ hostname: host, port }), timeoutMs, 'connect')
-      : await withTimeout(Deno.connect({ hostname: host, port }), timeoutMs, 'connect');
+    conn = await withTimeout(openRawTcp({ hostname: host, port }, secure), timeoutMs, 'connect');
   } catch (e: any) {
     if (e instanceof SmtpError) throw e;
     throw new SmtpError('connect', `SMTP connect failed: ${e?.message || e}`);
@@ -267,7 +335,7 @@ export async function sendSmtp(options: SmtpSendOptions): Promise<SmtpSendResult
       // is no plaintext-auth fallback.
       await exchange(conn, readLine, 'STARTTLS', [220], 'STARTTLS', 'tls', timeoutMs);
       try {
-        conn = await withTimeout(upgradeTls(conn, host), timeoutMs, 'TLS upgrade');
+        conn = await withTimeout(conn.upgrade(host), timeoutMs, 'TLS upgrade');
       } catch (e: any) {
         if (e instanceof SmtpError) throw e;
         throw new SmtpError('tls', `SMTP TLS upgrade failed: ${e?.message || e}`);

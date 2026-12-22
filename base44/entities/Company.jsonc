@@ -1,7 +1,7 @@
 {
   "name": "Company",
   "type": "object",
-  "description": "Tenant record for the workspace a set of staff, kiosk devices and settings belong to. Single-company behavior today; this is the groundwork for running separate companies on the same app. Written only by backend functions.",
+  "description": "Tenant record for a company workspace. A staff member belongs to exactly one company (CompanyMembership) and is never moved across companies except by a platform owner. Created and written only by backend functions.",
   "properties": {
     "name": {
       "type": "string",
@@ -9,7 +9,7 @@
     },
     "slug": {
       "type": "string",
-      "description": "Stable lowercase identifier for the company, used to key company-scoped settings."
+      "description": "Stable lowercase identifier for the company, unique across the install."
     },
     "status": {
       "type": "string",
@@ -18,16 +18,29 @@
         "suspended"
       ],
       "default": "active",
-      "description": "Suspended companies have their kiosk devices refused."
+      "description": "A suspended company refuses sign-in for its staff and refuses its kiosk devices."
     },
     "is_default": {
       "type": "boolean",
       "default": false,
-      "description": "True for the company the current single-company install runs as."
+      "description": "True for the company the original single-company install runs as. Legacy staff and records are adopted into it."
     },
     "contact_email": {
       "type": "string",
       "description": "Administrative contact for this company."
+    },
+    "owner_email": {
+      "type": "string",
+      "description": "Email of the appointed company owner (mirrors the owner membership for quick display)."
+    },
+    "created_by_email": {
+      "type": "string",
+      "description": "Platform owner who created this company."
+    },
+    "suspended_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the company was last suspended."
     },
     "notes": {
       "type": "string"

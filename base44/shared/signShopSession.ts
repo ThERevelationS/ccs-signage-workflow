@@ -1,5 +1,6 @@
 import { constantTimeEqual } from './constantTime.ts';
 import { applyOwnerCapabilities } from './ownerRole.ts';
+import { assertCompanyActive, resolveCompanyContext } from './companyScope.ts';
 
 // Short-lived auth cache — every function call used to spend ~2 entity_list
 // reads re-verifying the same session (AuthorizedEmail + UserSession). Deno
@@ -22,6 +23,9 @@ const SESSION_AUTH_CACHE_MS = 15_000;
 // ~2 entity reads off nearly every function call.
 type StaffSessionSnapshot = {
   usersByEmail: Map<string, any[]>;
+  // One company per person: email → CompanyMembership row. Null when the
+  // membership read failed, which makes the caller read it directly.
+  membershipByEmail: Map<string, any> | null;
   revokedHashes: Set<string>;
   revokedOverflow: boolean;
   at: number;
@@ -39,9 +43,10 @@ async function staffSessionSnapshot(base44: any): Promise<StaffSessionSnapshot |
   if (inFlight) return inFlight;
   const promise = (async () => {
     try {
-      const [users, revoked] = await Promise.all([
+      const [users, revoked, memberships] = await Promise.all([
         base44.asServiceRole.entities.AuthorizedEmail.list('-updated_date', STAFF_SNAPSHOT_LIMIT),
         base44.asServiceRole.entities.UserSession.filter({ revoked: true }, '-created_date', STAFF_SNAPSHOT_LIMIT).catch(() => null),
+        base44.asServiceRole.entities.CompanyMembership.list('-created_date', STAFF_SNAPSHOT_LIMIT).catch(() => null),
       ]);
       if (!Array.isArray(users)) return null;
       const usersByEmail = new Map<string, any[]>();
@@ -56,8 +61,25 @@ async function staffSessionSnapshot(base44: any): Promise<StaffSessionSnapshot |
       // the snapshot — overflow marks it unusable so the caller falls back to
       // the direct per-token check.
       const revokedOverflow = !Array.isArray(revoked) || revoked.length >= STAFF_SNAPSHOT_LIMIT;
+      // One company per person: a duplicate active membership makes the map
+      // unusable, so the caller reads the membership directly (and fails
+      // closed on the ambiguity) instead of guessing which company wins.
+      let membershipByEmail: Map<string, any> | null = null;
+      if (Array.isArray(memberships)) {
+        const map = new Map<string, any>();
+        let duplicate = false;
+        for (const row of memberships as any[]) {
+          if (String(row?.status || 'active') !== 'active') continue;
+          const key = String(row?.email || '').trim().toLowerCase();
+          if (!key) continue;
+          if (map.has(key)) { duplicate = true; break; }
+          map.set(key, row);
+        }
+        membershipByEmail = duplicate ? null : map;
+      }
       const snap: StaffSessionSnapshot = {
         usersByEmail,
+        membershipByEmail,
         revokedHashes: new Set(
           (Array.isArray(revoked) ? revoked : [])
             .map((r: any) => String(r?.token_hash || ''))
@@ -229,6 +251,18 @@ export async function authenticateSignShopSession(base44: any, token: unknown) {
   // granted) is never demoted by a lapsed break-glass grant. Snapshot rows are
   // shared across callers, so normalize a copy (the helpers mutate the row).
   const user = applyOwnerCapabilities(rejectInactive(stripExpiredGrant({ ...row })));
+
+  // One company per person: resolve the staff record's single company and
+  // refuse a suspended company before the session is granted.
+  const companyContext = await resolveCompanyContext(base44, user, snap);
+  assertCompanyActive(companyContext);
+  user.company_id = companyContext.company?.id || '';
+  user.company_name = companyContext.company?.name || '';
+  user.company_role = companyContext.company_role || '';
+  user.company_status = companyContext.company?.status || '';
+  user.company_unassigned = companyContext.unassigned === true;
+  user.is_platform_owner = companyContext.is_platform_owner === true;
+
   if (sessionAuthCache.size > 500) sessionAuthCache.clear();
   sessionAuthCache.set(tokenHash, { user, expires: Date.now() + SESSION_AUTH_CACHE_MS });
   const notBefore = Date.parse(String(user?.session_not_before || ''));

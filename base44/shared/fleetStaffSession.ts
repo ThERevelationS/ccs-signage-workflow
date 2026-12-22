@@ -22,6 +22,12 @@ export async function resolveFleetStaffUser(base44: any, sessionToken: unknown) 
       role,
       is_full_admin: actor.is_full_admin === true,
       is_owner: actor.is_owner === true,
+      // One company per person — carried through so company-scoped surfaces
+      // (kiosk devices, company administration) can scope to the actor's own
+      // company without a second lookup.
+      company_id: actor.company_id || '',
+      company_name: actor.company_name || '',
+      company_role: actor.company_role || '',
     };
   } catch (error: any) {
     // Only a rejected identity means "not signed in". A verification that could

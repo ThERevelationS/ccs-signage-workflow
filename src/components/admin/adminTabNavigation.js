@@ -16,6 +16,7 @@ export const ADMIN_TAB_GROUPS = [
     label: 'People',
     tabs: [
       { value: 'users', label: 'Users' },
+      { value: 'companies', label: 'Companies', adminOnly: true },
       { value: 'timeclock', label: 'Time Clock', adminOnly: true },
       { value: 'resources', label: 'Resources', adminOnly: true },
     ],

@@ -3,6 +3,7 @@ import { withEntityRateLimitRetry } from '../../shared/entityRateLimitRetry.ts';
 import { authenticateSignShopSession } from '../../shared/signShopSession.ts';
 import { replaceAuthorizedEmailCredentialFieldsIfUnchanged } from '../../shared/authorizedEmailCredentialPersistence.mjs';
 import { isOwnerRecord, isOwnerEmail, roleLabelFor } from '../../shared/ownerRole.ts';
+import { clearMembershipCache, defaultCompany, listCompanies, loadMembership } from '../../shared/companyScope.ts';
 import { loadAllEntityRows } from '../../shared/pagedEntityRows.ts';
 import { runDeletionImpactChecks } from '../../shared/deletionImpactBoundedChecks.mjs';
 
@@ -521,6 +522,33 @@ async function createUser(AuthorizedEmail: any, input: any) {
   throw new Error('Authorized user create could not be verified.');
 }
 
+// Every staff record belongs to exactly one company. A record created here
+// without an explicit company joins the install's default company; a platform
+// owner can move them afterwards through company administration.
+async function ensureDefaultCompanyMembership(base44: any, email: string, actorEmail: string) {
+  const clean = String(email || '').trim().toLowerCase();
+  if (!clean) return;
+  try {
+    const existing = await loadMembership(base44, clean);
+    if (existing) return;
+    const company = defaultCompany(await listCompanies(base44));
+    if (!company) return;
+    await base44.asServiceRole.entities.CompanyMembership.create({
+      email: clean,
+      company_id: company.id,
+      company_name: company.name || '',
+      company_role: 'member',
+      status: 'active',
+      assigned_by_email: actorEmail,
+      assigned_at: new Date().toISOString(),
+      note: 'Created without an explicit company — joined the default company',
+    });
+    clearMembershipCache(clean);
+  } catch {
+    // A platform owner can persist this membership with the company backfill.
+  }
+}
+
 Deno.serve(async (req) => {
   try {
     const base44 = withEntityRateLimitRetry(createClientFromRequest(req));
@@ -581,6 +609,7 @@ Deno.serve(async (req) => {
         return Response.json({ error: 'Only an owner can grant the Owner role.' }, { status: 403 });
       }
       const result = await createUser(AuthorizedEmail, body?.data);
+      await ensureDefaultCompanyMembership(base44, result?.record?.email, actor.email);
       return Response.json({ success: true, ...result });
     }
 

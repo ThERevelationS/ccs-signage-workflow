@@ -1,0 +1,76 @@
+{
+  "name": "CompanyMembership",
+  "type": "object",
+  "description": "Canonical one-company membership for a staff member. Exactly one active row per email: a person works for one company and can never be a member of two. Company assignment and company_role changes are written only by backend functions (companyAdminAction), never by the person or their profile.",
+  "properties": {
+    "email": {
+      "type": "string",
+      "description": "Staff email (lowercase). Unique across memberships \u2014 one company per person."
+    },
+    "company_id": {
+      "type": "string",
+      "description": "Company this person belongs to."
+    },
+    "company_name": {
+      "type": "string",
+      "description": "Cached company display name for list rendering without a join."
+    },
+    "company_role": {
+      "type": "string",
+      "enum": [
+        "owner",
+        "admin",
+        "manager",
+        "member"
+      ],
+      "default": "member",
+      "description": "App-specific company role, separate from the built-in Base44/App role. Owner and admin manage this company's staff; manager and member do not."
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "active",
+        "former"
+      ],
+      "default": "active",
+      "description": "Former memberships are kept for audit only and never grant access."
+    },
+    "assigned_by_email": {
+      "type": "string",
+      "description": "Who last set this membership (platform owner or company admin)."
+    },
+    "assigned_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "note": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "email",
+    "company_id"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "__companymembership_backend_only__"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "__companymembership_backend_only__"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "__companymembership_backend_only__"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "__companymembership_backend_only__"
+      }
+    }
+  }
+}

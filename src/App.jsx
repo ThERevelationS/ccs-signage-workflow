@@ -91,6 +91,7 @@ const WorkOrderTraveler = lazyPage(() => import('./pages/WorkOrderTraveler'));
 const ProductionSchedule = lazyPage(() => import('./pages/ProductionSchedule'));
 const InstallRouteMap = lazyPage(() => import('./pages/InstallRouteMap'));
 const KioskSetup = lazyPage(() => import('./pages/KioskSetup'));
+const CompanyAdmin = lazyPage(() => import('./pages/CompanyAdmin'));
 
 const ESTIMATOR_PAGES = {
   NewAllInOneEstimate,
@@ -217,6 +218,11 @@ const AuthenticatedApp = () => {
       <Route path="/PermittingDocs" element={
         <LayoutWrapper currentPageName="PermittingDocs">
           <PermittingDocs />
+        </LayoutWrapper>
+      } />
+      <Route path="/CompanyAdmin" element={
+        <LayoutWrapper currentPageName="CompanyAdmin">
+          <CompanyAdmin />
         </LayoutWrapper>
       } />
       <Route path="/WorkOrderTraveler" element={

@@ -1,6 +1,7 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 import { authenticateSignShopSession, signShopSessionPayload, signShopSessionTokenHash } from '../../shared/signShopSession.ts';
 import { applyOwnerCapabilities, roleLabelFor } from '../../shared/ownerRole.ts';
+import { assertCompanyActive, resolveCompanyContext } from '../../shared/companyScope.ts';
 import { withEmployeeAccessReads } from '../../shared/employeeAccessReads.ts';
 import { withEntityRateLimitRetry } from '../../shared/entityRateLimitRetry.ts';
 
@@ -25,6 +26,13 @@ function sessionUser(user: any, usernameFallback?: string) {
     is_full_admin: row.is_full_admin === true,
     is_owner: row.is_owner === true,
     role_label: roleLabelFor(row),
+    // One company per person — the single company this staff record works for.
+    company_id: row.company_id || "",
+    company_name: row.company_name || "",
+    company_role: row.company_role || "",
+    company_status: row.company_status || "",
+    company_unassigned: row.company_unassigned === true,
+    is_platform_owner: row.is_platform_owner === true || row.is_owner === true,
     admin_permissions: row.admin_permissions && typeof row.admin_permissions === "object" && !Array.isArray(row.admin_permissions) ? row.admin_permissions : {},
   };
 }
@@ -66,6 +74,24 @@ async function bootstrapFromPlatformIdentity(base44: any) {
     return Response.json({ valid: false, error: 'This staff account access has expired.' }, { status: 403 });
   }
 
+  // One company per person: resolve the staff record's single company and
+  // refuse a suspended company before a session is minted.
+  const staffRow = applyOwnerCapabilities({ ...row });
+  const companyContext = await resolveCompanyContext(base44, staffRow);
+  try {
+    assertCompanyActive(companyContext);
+  } catch (error: any) {
+    return Response.json({ valid: false, error: error?.message || 'This company workspace is suspended.' }, { status: 403 });
+  }
+  Object.assign(staffRow, {
+    company_id: companyContext.company?.id || '',
+    company_name: companyContext.company?.name || '',
+    company_role: companyContext.company_role || '',
+    company_status: companyContext.company?.status || '',
+    company_unassigned: companyContext.unassigned === true,
+    is_platform_owner: companyContext.is_platform_owner === true,
+  });
+
   const iat = Date.now();
   const payload = { email: row.email, username: row.username, role: row.role || 'user', iat, exp: iat + SESSION_TTL_MS };
   let token: string;
@@ -86,7 +112,7 @@ async function bootstrapFromPlatformIdentity(base44: any) {
     // Session stamping is best-effort — it must never block a verified sign-in.
   }
 
-  return Response.json({ valid: true, token, bootstrapped: true, user: sessionUser(row) });
+  return Response.json({ valid: true, token, bootstrapped: true, user: sessionUser(staffRow) });
 }
 
 function b64urlDecode(str) {

@@ -21,7 +21,15 @@ import {
 // requires a staff session, so a kiosk can never reach a capability its policy
 // does not list.
 
-async function ensureCompany(base44: any) {
+// Kiosk devices belong to exactly one company. The actor's own company wins so
+// an administrator of company A never reads or issues devices for company B.
+async function ensureCompany(base44: any, companyId?: string) {
+  if (companyId) {
+    const own = await base44.asServiceRole.entities.Company
+      .get(companyId)
+      .catch((error: any) => (Number(error?.status) === 404 ? null : Promise.reject(error)));
+    if (own) return own;
+  }
   const companies = await base44.asServiceRole.entities.Company.list('-created_date', 1);
   if (Array.isArray(companies) && companies.length > 0) return companies[0];
   return await base44.asServiceRole.entities.Company.create({
@@ -104,11 +112,11 @@ Deno.serve(async (req) => {
       return Response.json({ error: 'Only administrators can manage kiosk access.' }, { status: 403 });
     }
 
-    const company = await ensureCompany(base44);
+    const company = await ensureCompany(base44, user.company_id);
     const policy = await ensurePolicy(base44, company.id);
 
     if (action === 'getSetup') {
-      const devices = await base44.asServiceRole.entities.KioskDevice.list('-created_date', 200);
+      const devices = await base44.asServiceRole.entities.KioskDevice.filter({ company_id: company.id }, '-created_date', 200);
       return Response.json({
         policy: policyView(policy),
         company: companyView(company),
@@ -155,7 +163,7 @@ Deno.serve(async (req) => {
         policy_id: policy.id,
         created_by_email: user.email,
       });
-      const devices = await base44.asServiceRole.entities.KioskDevice.list('-created_date', 200);
+      const devices = await base44.asServiceRole.entities.KioskDevice.filter({ company_id: company.id }, '-created_date', 200);
       return Response.json({
         success: true,
         access_key: accessKey,
@@ -171,6 +179,9 @@ Deno.serve(async (req) => {
         .get(deviceId)
         .catch((error: any) => (Number(error?.status) === 404 ? null : Promise.reject(error)));
       if (!device) return Response.json({ error: 'That kiosk device was not found.' }, { status: 404 });
+      if (device.company_id && device.company_id !== company.id) {
+        return Response.json({ error: 'That kiosk device belongs to another company.' }, { status: 403 });
+      }
 
       if (action === 'revokeDevice') {
         const updated = await base44.asServiceRole.entities.KioskDevice.update(device.id, {

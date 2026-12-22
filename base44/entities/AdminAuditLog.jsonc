@@ -14,6 +14,13 @@
     "detail": {
       "type": "string"
     },
+    "company_id": {
+      "type": "string",
+      "description": "Company this audited event belongs to, when company-scoped (company creation, membership and role changes, invites)."
+    },
+    "company_name": {
+      "type": "string"
+    },
     "at": {
       "type": "string",
       "format": "date-time"
