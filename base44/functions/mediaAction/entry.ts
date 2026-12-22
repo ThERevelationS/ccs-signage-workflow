@@ -23,8 +23,8 @@ export default async function(req: Request): Promise<Response> {
     const status = Number(error?.status) || 500;
     // Storage refuses new files once the workspace is out of integration
     // credits. That is a wait-and-retry condition, not a broken photo.
-    if (status === 402) return Response.json({ error: 'App storage has used up this month\'s credits.', code: 'storage_credits' }, { status: 402 });
-    if (status >= 400 && status < 600 && status !== 500) return Response.json({ error: String(error?.message || 'Request refused.') }, { status });
+    if (status === 402) return Response.json({ error: 'App storage has used up this month\'s credits.', code: 'storage' }, { status: 402 });
+    if (status >= 400 && status < 600 && status !== 500) return Response.json({ error: String(error?.message || 'Request refused.'), code: error?.code }, { status });
     console.error('mediaAction failed:', error);
     return Response.json({ error: 'Something went wrong with that photo request. Try again.' }, { status: 500 });
   }

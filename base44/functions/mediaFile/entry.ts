@@ -1,6 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
-import { readFileToken } from '../../shared/mediaLinks.ts';
-import { streamDriveFile } from '../../shared/mediaStorageDrive.ts';
+import { objectFor, readFileToken } from '../../shared/mediaLinks.ts';
+import { streamDriveFile, streamDrivePreview } from '../../shared/mediaStorageDrive.ts';
 
 // Streams one private Google Drive file. The signed, one-hour token is the
 // permission: it names a single stored file and is only issued by mediaAction
@@ -20,14 +20,18 @@ export default async function(req: Request): Promise<Response> {
       if (error?.status === 404) return null;
       throw error;
     });
-    const object = asset?.objects?.[claims.part];
+    const object = objectFor(asset, claims.part);
     if (!asset || asset.company_id !== claims.companyId || object?.provider !== 'google_drive' || object.status !== 'stored') {
       return refuse('This file is not available.', 404);
     }
-    const source = await streamDriveFile(base44, object.key, req.headers.get('range'));
+    const drivePicture = claims.part === 'drive_preview';
+    const source = drivePicture
+      ? await streamDrivePreview(base44, object.key, 2048)
+      : await streamDriveFile(base44, object.key, req.headers.get('range'));
+    if (!source) return refuse('A preview of this file is not ready yet.', 404);
     if (!source.ok) return refuse('Google Drive could not open this file.', source.status === 404 ? 404 : 502);
     const headers = new Headers({
-      'Content-Type': object.mime || asset.mime_type || 'application/octet-stream',
+      'Content-Type': drivePicture ? 'image/jpeg' : object.mime || asset.mime_type || 'application/octet-stream',
       'Cache-Control': 'private, max-age=3000',
       'Accept-Ranges': 'bytes',
       'Access-Control-Allow-Origin': '*',

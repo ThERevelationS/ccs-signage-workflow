@@ -18,14 +18,29 @@ export function segmentDistance(point, a, b) {
   return distance(point, [a[0] + along * (b[0] - a[0]), a[1] + along * (b[1] - a[1])]);
 }
 
-// The offset line of a dimension: `points` touch the thing being measured, and
-// the drawn line sits `offset` pixels to one side of it.
-export function dimensionLine({ points: [a, b], offset = 0 }) {
+function measuringDirection([a, b], axis) {
+  if (axis === "horizontal") return [Math.sign(b[0] - a[0]) || 1, 0];
+  if (axis === "vertical") return [0, Math.sign(b[1] - a[1]) || 1];
   const length = distance(a, b) || 1;
-  const normal = [-(b[1] - a[1]) / length, (b[0] - a[0]) / length];
-  const shift = ([x, y]) => [x + normal[0] * offset, y + normal[1] * offset];
-  return { from: shift(a), to: shift(b), normal, angle: (Math.atan2(b[1] - a[1], b[0] - a[0]) * 180) / Math.PI };
+  return [(b[0] - a[0]) / length, (b[1] - a[1]) / length];
 }
+
+// The offset line of a dimension: `points` touch the thing being measured, and
+// the drawn line sits `offset` pixels to one side of it. A horizontal or
+// vertical dimension measures only that direction, even between uneven points.
+export function dimensionLine({ points, offset = 0, axis }) {
+  const [a, b] = points;
+  const along = measuringDirection(points, axis);
+  const normal = [-along[1], along[0]];
+  const middle = [(a[0] + b[0]) / 2 + normal[0] * offset, (a[1] + b[1]) / 2 + normal[1] * offset];
+  const place = (point) => {
+    const reach = (point[0] - middle[0]) * along[0] + (point[1] - middle[1]) * along[1];
+    return [middle[0] + along[0] * reach, middle[1] + along[1] * reach];
+  };
+  return { from: place(a), to: place(b), along, normal, angle: (Math.atan2(along[1], along[0]) * 180) / Math.PI };
+}
+
+export const labelPoint = ({ from, to }, labelAt = 0.5) => [from[0] + (to[0] - from[0]) * labelAt, from[1] + (to[1] - from[1]) * labelAt];
 
 export const boxCorners = ({ cx, cy, w, h, rot = 0 }) =>
   [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([sx, sy]) => rotateAround([cx + (sx * w) / 2, cy + (sy * h) / 2], [cx, cy], rot));

@@ -6,7 +6,7 @@ import { mediaError } from './mediaModel.ts';
 import { bootstrap, getLinks, getMedia, getTiles, jobSummary, listMedia, listMediaIds, listPeople } from './mediaReads.ts';
 import { getSettings, previewRoute, saveSettings, saveTagLibrary, testProvider } from './mediaSettings.ts';
 import { listTransfers, retryTransfers } from './mediaTransfers.ts';
-import { beginUploads, completeUploads } from './mediaUploads.ts';
+import { beginUploads, cancelUploads, completeUploads } from './mediaUploads.ts';
 
 const ACTIONS: Record<string, (ctx: MediaContext, body: any) => Promise<any>> = {
   bootstrap,
@@ -19,6 +19,7 @@ const ACTIONS: Record<string, (ctx: MediaContext, body: any) => Promise<any>> = 
   job_summary: jobSummary,
   begin_uploads: beginUploads,
   complete_uploads: completeUploads,
+  cancel_uploads: cancelUploads,
   update: updateMedia,
   tag: tagMedia,
   move: moveMedia,

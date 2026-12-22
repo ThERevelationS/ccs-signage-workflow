@@ -66,9 +66,13 @@ export async function readFileToken(token: unknown) {
   }
 }
 
+// 'drive_preview' is the picture Google Drive makes of an original, used when a
+// photo has no preview of its own.
+export const objectFor = (asset: any, part: string) => asset?.objects?.[part === 'drive_preview' ? 'original' : part];
+
 // Links for one part of several photos: { mediaId: { url, expires_at } }.
 export async function linkParts(ctx: { base44: any; appUrl: string }, assets: any[], part: string): Promise<Record<string, MediaLink>> {
-  const stored = assets.map((asset) => ({ asset, object: asset?.objects?.[part] })).filter(({ object }) => object?.status === 'stored');
+  const stored = assets.map((asset) => ({ asset, object: objectFor(asset, part) })).filter(({ object }) => object?.status === 'stored');
   const signed = await signAppFiles(ctx.base44, stored.filter(({ object }) => object.provider === 'app').map(({ object }) => object.key));
   const links: Record<string, MediaLink> = {};
   for (const { asset, object } of stored) {

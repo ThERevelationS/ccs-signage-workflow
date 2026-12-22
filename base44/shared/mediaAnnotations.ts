@@ -39,7 +39,7 @@ export async function openAnnotation(ctx: MediaContext, body: any) {
   const [row, originals, previews] = await Promise.all([
     version ? versionRow(ctx, asset.id, version) : null,
     linkParts(ctx, [asset], 'original'),
-    linkParts(ctx, [asset], 'preview'),
+    linkParts(ctx, [asset], asset.objects?.preview?.status === 'stored' ? 'preview' : 'drive_preview'),
   ]);
   if (version && !row) throw mediaError('That version could not be found.', 404);
   return {

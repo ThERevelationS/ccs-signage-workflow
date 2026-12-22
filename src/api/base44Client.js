@@ -91,6 +91,10 @@ const OPPORTUNITY_READ_ACTIONS = new Set([
 ]);
 const INVENTORY_READ_ACTIONS = new Set(['list_stock', 'list_movements']);
 const SALESFILTER_READ_ACTIONS = new Set(['preferences_get', 'default_sort_get', 'roster']);
+const MEDIA_READ_ACTIONS = new Set([
+  'bootstrap', 'list', 'ids', 'people', 'get', 'links', 'tiles', 'job_summary',
+  'annotation_open', 'annotation_versions', 'settings_get', 'route_preview', 'transfers',
+]);
 
 function isReadFunctionInvocation(fnName, payload) {
   if (['staffDataRead', 'fleetDataRead', 'boardFeed', 'queueFeed', 'appBootstrap', 'verifySession', 'permittingScanStatus', 'customerHistoryFeed'].includes(fnName)) return true;
@@ -108,6 +112,7 @@ function isReadFunctionInvocation(fnName, payload) {
   if (fnName === 'manageSalesFilters') return SALESFILTER_READ_ACTIONS.has(payload?.action);
   if (fnName === 'manageSops') return SOP_READ_ACTIONS.has(payload?.action);
   if (fnName === 'manageTraining') return TRAINING_READ_ACTIONS.has(payload?.action);
+  if (fnName === 'mediaAction') return MEDIA_READ_ACTIONS.has(payload?.action);
   return false;
 }
 

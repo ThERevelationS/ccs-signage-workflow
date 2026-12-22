@@ -8,9 +8,13 @@ const UPLOADS = 'https://www.googleapis.com/upload/drive/v3/files';
 const FOLDER = 'application/vnd.google-apps.folder';
 const COPY_CHUNK = 8 * 1024 * 1024;
 
+// Marks a failure as "this storage can't take files right now", so an upload
+// waits for it instead of being reported as a broken photo.
+const storageProblem = (message: string, status: number) => Object.assign(mediaError(message, status), { code: 'storage' });
+
 async function driveToken(base44: any): Promise<string> {
   const connection = await base44.asServiceRole.connectors.getConnection('googledrive').catch(() => null);
-  if (!connection?.accessToken) throw mediaError('Google Drive is not connected.', 503);
+  if (!connection?.accessToken) throw storageProblem('Google Drive is not connected.', 503);
   return connection.accessToken;
 }
 
@@ -34,7 +38,7 @@ async function driveJson(token: string, url: string, init: RequestInit = {}) {
   const body = await response.json().catch(() => ({}));
   if (response.ok) return body;
   const reason = body?.error?.errors?.[0]?.reason || '';
-  if (reason === 'storageQuotaExceeded') throw mediaError('Google Drive is full.', 507);
+  if (reason === 'storageQuotaExceeded') throw storageProblem('Google Drive is full.', 507);
   throw mediaError(`Google Drive refused the request (${response.status}).`, response.status === 404 ? 404 : 502);
 }
 
@@ -116,7 +120,11 @@ export async function openDriveUpload(base44: any, file: DriveFile, options: { f
     folderLookups.clear();
     throw mediaError('The Google Drive photo folder is missing. Run the Google Drive test in photo storage settings to rebuild it.', 409);
   }
-  if (!response.ok || !uploadUrl) throw mediaError(`Google Drive could not start the upload (${response.status}).`, 502);
+  if (!response.ok || !uploadUrl) {
+    const reason = (await response.json().catch(() => null))?.error?.errors?.[0]?.reason;
+    if (reason === 'storageQuotaExceeded') throw storageProblem('Google Drive is full.', 507);
+    throw mediaError(`Google Drive could not start the upload (${response.status}).`, 502);
+  }
   return { fileId, uploadUrl };
 }
 
@@ -141,6 +149,15 @@ export async function streamDriveFile(base44: any, fileId: string, range: string
 export async function readDriveBytes(base44: any, fileId: string, range: string | null = null) {
   const response = await streamDriveFile(base44, fileId, range);
   return response.ok ? new Uint8Array(await response.arrayBuffer()) : null;
+}
+
+// Google Drive makes a JPEG of the photos and videos it keeps, including phone
+// formats most browsers can't open. Its link only works for this connection, so
+// the picture is fetched here and passed on. Null while Drive has none yet.
+export async function streamDrivePreview(base44: any, fileId: string, size: number) {
+  const token = await driveToken(base44);
+  const file = await driveJson(token, `${FILES}/${encodeURIComponent(fileId)}?fields=thumbnailLink`);
+  return file.thumbnailLink ? await drive(token, file.thumbnailLink.replace(/=s\d+$/, `=s${size}`)) : null;
 }
 
 export async function deleteDriveFile(base44: any, fileId: string) {
@@ -170,9 +187,13 @@ export async function copyIntoDrive(base44: any, sourceUrl: string, file: DriveF
   return session.fileId;
 }
 
+export async function driveAccount(base44: any) {
+  const about = await driveJson(await driveToken(base44), 'https://www.googleapis.com/drive/v3/about?fields=user(emailAddress),storageQuota(limit,usage)');
+  const quota = about.storageQuota || {};
+  return { account: String(about.user?.emailAddress || ''), used_bytes: Number(quota.usage) || 0, limit_bytes: Number(quota.limit) || 0 };
+}
+
 export async function testDrive(base44: any, saved: { id: string; name: string }, companyName: string) {
-  const token = await driveToken(base44);
-  const about = await driveJson(token, 'https://www.googleapis.com/drive/v3/about?fields=storageQuota');
   const root = await ensureDriveRoot(base44, saved, companyName);
   const bytes = new TextEncoder().encode('Signage photo storage test');
   const session = await openDriveUpload(base44, { rootId: root.id, folder: '', name: 'Connection test.txt', mime: 'text/plain', size: bytes.length });
@@ -180,6 +201,5 @@ export async function testDrive(base44: any, saved: { id: string; name: string }
   const stored = written.ok ? await readDriveFile(base44, session.fileId) : null;
   const removed = stored ? await deleteDriveFile(base44, session.fileId) : false;
   if (stored?.size !== bytes.length || !removed) throw mediaError('Google Drive did not keep the test file.', 502);
-  const quota = about.storageQuota || {};
-  return { root, used_bytes: Number(quota.usage) || 0, limit_bytes: Number(quota.limit) || 0 };
+  return { root, ...await driveAccount(base44) };
 }

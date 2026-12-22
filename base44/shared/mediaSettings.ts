@@ -5,7 +5,7 @@ import {
   categoryOf, cleanStorageRules, FILE_TOKENS, FOLDER_TOKENS, MEDIA_LIMITS, mediaError, namingValues, normalizeMediaSettings,
   renderFileName, renderFolder, resolveStorageRoute, STORAGE_CATEGORIES, STORAGE_PROVIDERS, templateProblem,
 } from './mediaModel.ts';
-import { ensureDriveRoot, testDrive } from './mediaStorageDrive.ts';
+import { driveAccount, ensureDriveRoot, testDrive } from './mediaStorageDrive.ts';
 import { linkedCustomerFolder, serverStatus } from './mediaStorageServer.ts';
 
 const cache = new Map<string, { settings: any; at: number }>();
@@ -76,13 +76,11 @@ export async function driveRootId(ctx: MediaContext, settings: any) {
 
 export async function getSettings(ctx: MediaContext) {
   requireStorageAdmin(ctx);
-  const [settings, server] = await Promise.all([
+  const [settings, server, drive] = await Promise.all([
     loadMediaSettings(ctx, true),
     providerAllowed(ctx, 'shop_server') ? serverStatus(ctx.db) : null,
+    providerAllowed(ctx, 'google_drive') ? driveAccount(ctx.base44).catch(() => null) : null,
   ]);
-  const drive = providerAllowed(ctx, 'google_drive')
-    ? await ctx.base44.asServiceRole.connectors.getConnection('googledrive').then((c: any) => Boolean(c?.accessToken)).catch(() => false)
-    : false;
   return {
     settings,
     categories: STORAGE_CATEGORIES,
@@ -93,7 +91,8 @@ export async function getSettings(ctx: MediaContext) {
       key,
       ...provider,
       available: providerAllowed(ctx, key),
-      connected: key === 'app' || (key === 'google_drive' ? drive : Boolean(server?.online && server.roots.length)),
+      connected: key === 'app' || (key === 'google_drive' ? Boolean(drive) : Boolean(server?.online && server.roots.length)),
+      ...(key === 'google_drive' && drive ? drive : {}),
       ...(key === 'shop_server' && server ? { online: server.online, last_seen_ms: server.last_seen_ms, roots: server.roots } : {}),
     })),
   };

@@ -153,6 +153,7 @@ export function buildMediaQuery(companyId: string, filters: any = {}) {
   if (filters.customer_id) query.customer_id = String(filters.customer_id);
   if (['photo', 'video'].includes(filters.kind)) query.kind = filters.kind;
   if (filters.annotated === true) query.annotated = true;
+  if (filters.located === true) query.gps_lat = { $gte: -90 };
   const tags = stringList(filters.tags);
   if (tags.length) query.tags = { $in: tags };
   const people = stringList(filters.people).map((email) => email.toLowerCase());

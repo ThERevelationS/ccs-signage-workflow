@@ -6,7 +6,7 @@ import { signAppFiles } from './mediaLinks.ts';
 import { categoryOf, cleanUpload, MEDIA_LIMITS, mediaError, mediaTypeOf, sniffMediaType } from './mediaModel.ts';
 import { publicWithTiles } from './mediaReads.ts';
 import { driveRootId, loadMediaSettings, placeFile, routeFor } from './mediaSettings.ts';
-import { openDriveUpload, readDriveBytes, readDriveFile } from './mediaStorageDrive.ts';
+import { deleteDriveFile, openDriveUpload, readDriveBytes, readDriveFile } from './mediaStorageDrive.ts';
 import { advanceTransfers, queueCopy, runTransfer } from './mediaTransfers.ts';
 
 const BASE_PARTS = ['original', 'preview', 'thumb'];
@@ -121,7 +121,7 @@ export async function beginUploads(ctx: MediaContext, body: any) {
       const [stored] = storedPart(asset, 'original') ? await publicWithTiles(ctx, [asset]) : [];
       results.set(operation_id, { operation_id, media_id: asset.id, state: missing.length ? 'upload' : 'done', targets, asset: stored });
     } catch (error: any) {
-      results.set(operation_id, { operation_id, state: 'refused', error: error.message, status: error.status || 500 });
+      results.set(operation_id, { operation_id, media_id: asset?.id, state: 'refused', error: error.message, status: error.status || 500, code: error.code });
     }
   }
   return { items: requested.map((raw: any) => results.get(String(raw?.operation_id || ''))).filter(Boolean) };
@@ -217,14 +217,45 @@ export async function completeUploads(ctx: MediaContext, body: any) {
   const finished = outcomes.filter((outcome: any) => outcome.asset);
   const shown = new Map((await publicWithTiles(ctx, finished.map((outcome: any) => outcome.asset))).map((asset: any) => [asset.id, asset]));
   const originals = finished.filter((outcome: any) => outcome.first).map((outcome: any) => outcome.asset);
-  if (originals.length) ctx.defer(startCopies(ctx, originals));
+  if (originals.length) ctx.defer(startCopies(ctx, originals).then(() => clearAbandoned(ctx)));
   return {
     items: sent.map((item: any, index: number) => {
       const { asset, error } = outcomes[index] as any;
-      if (error) return { operation_id: item?.operation_id, error: String(error.message), status: error.status || 500 };
+      if (error) return { operation_id: item?.operation_id, error: String(error.message), status: error.status || 500, code: error.code };
       return { operation_id: item?.operation_id, asset: shown.get(asset.id), missing: BASE_PARTS.filter((part) => !storedPart(asset, part)) };
     }),
   };
+}
+
+// Clears an upload that never became a photo, along with anything that already
+// reached Google Drive. If it finished in the meantime, it is left alone.
+async function discardUpload(ctx: MediaContext, asset: any) {
+  await ctx.db.MediaAsset.deleteMany({ id: asset.id, company_id: ctx.companyId, status: 'uploading' });
+  if (await ctx.db.MediaAsset.count({ id: asset.id })) return;
+  const sent = Object.values(asset.objects || {}).filter((object: any) => object?.provider === 'google_drive' && object.key) as any[];
+  await Promise.all(sent.map((object) => deleteDriveFile(ctx.base44, object.key)));
+}
+
+export async function cancelUploads(ctx: MediaContext, body: any) {
+  const ids = (Array.isArray(body?.ids) ? body.ids : []).map(String).filter((id: string) => /^[\w-]{6,64}$/.test(id)).slice(0, MEDIA_LIMITS.batch);
+  if (!ids.length) return { ok: true };
+  const mine = { company_id: ctx.companyId, status: 'uploading', uploaded_by_email: String(ctx.user.email).toLowerCase() };
+  const page = await ctx.db.MediaAsset.filter({ id: { $in: ids }, ...mine }, { limit: ids.length });
+  for (const asset of page.items) await discardUpload(ctx, asset);
+  return { ok: true };
+}
+
+const ABANDONED_MS = 7 * 86_400_000;
+let nextClearing = 0;
+
+// A closed tab or a dead phone can leave an upload half done. Those are cleared
+// after a week, checked at most every few hours.
+async function clearAbandoned(ctx: MediaContext) {
+  if (Date.now() < nextClearing) return;
+  nextClearing = Date.now() + 6 * 3_600_000;
+  const before = new Date(Date.now() - ABANDONED_MS).toISOString();
+  const page = await ctx.db.MediaAsset.filter({ company_id: ctx.companyId, status: 'uploading', created_date: { $lt: before } }, { limit: 20 });
+  for (const asset of page.items) await discardUpload(ctx, asset);
 }
 
 async function startCopies(ctx: MediaContext, assets: any[]) {

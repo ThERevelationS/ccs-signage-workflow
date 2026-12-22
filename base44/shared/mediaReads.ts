@@ -4,12 +4,15 @@ import { loadJobs, MediaContext, requireAsset, requireJob } from './mediaContext
 import { linkParts, MediaLink } from './mediaLinks.ts';
 import { buildMediaQuery, describeJob, MEDIA_LIMITS, MEDIA_PARTS, mediaError, publicAsset, STORAGE_PROVIDERS } from './mediaModel.ts';
 import { loadMediaSettings, routeFor } from './mediaSettings.ts';
-import { readDriveBytes } from './mediaStorageDrive.ts';
+import { readDriveBytes, streamDrivePreview } from './mediaStorageDrive.ts';
 
 // A marked-up photo shows its marked-up version wherever one is stored.
 const shownPart = (asset: any, base: 'thumb' | 'preview') =>
   asset?.annotated && asset?.objects?.[`edited_${base}`]?.status === 'stored' ? `edited_${base}` : base;
 const tileObject = (asset: any) => asset?.objects?.[shownPart(asset, 'thumb')];
+const tileStored = (asset: any) => tileObject(asset)?.status === 'stored';
+// Google Drive can draw any original it keeps, so those always have a picture.
+const drawnByDrive = (asset: any) => asset?.objects?.original?.provider === 'google_drive' && asset.objects.original.status === 'stored';
 
 async function tileLinks(ctx: MediaContext, assets: any[]): Promise<Record<string, MediaLink>> {
   const inApp = assets.filter((asset) => tileObject(asset)?.provider === 'app');
@@ -24,8 +27,14 @@ export async function publicWithTiles(ctx: MediaContext, assets: any[]) {
   const links = await tileLinks(ctx, assets);
   return assets.map((asset) => ({
     ...publicAsset(asset, links[asset.id] ? { thumb: links[asset.id] } : {}),
-    has_tile: tileObject(asset)?.status === 'stored',
+    has_tile: tileStored(asset) || drawnByDrive(asset),
   }));
+}
+
+async function driveTile(ctx: MediaContext, asset: any) {
+  if (tileStored(asset)) return readDriveBytes(ctx.base44, tileObject(asset).key);
+  const picture = await streamDrivePreview(ctx.base44, asset.objects.original.key, 480);
+  return picture?.ok ? new Uint8Array(await picture.arrayBuffer()) : null;
 }
 
 function toBase64(bytes: Uint8Array) {
@@ -39,11 +48,11 @@ export async function getTiles(ctx: MediaContext, body: any) {
   if (!ids.length) throw mediaError('Nothing to open.');
   const page = await ctx.db.MediaAsset.filter({ id: { $in: ids }, company_id: ctx.companyId }, { limit: ids.length, fields: ['id', 'company_id', 'annotated', 'objects'] });
   const tiles: Record<string, any> = await tileLinks(ctx, page.items);
-  const waiting = page.items.filter((asset: any) => tileObject(asset)?.provider === 'google_drive' && tileObject(asset).status === 'stored');
+  const waiting = page.items.filter((asset: any) => (tileStored(asset) ? tileObject(asset).provider === 'google_drive' : drawnByDrive(asset)));
   await Promise.all(Array.from({ length: Math.min(8, waiting.length) }, async () => {
     for (let asset = waiting.shift(); asset; asset = waiting.shift()) {
-      const bytes = await readDriveBytes(ctx.base44, tileObject(asset).key).catch(() => null);
-      if (bytes) tiles[asset.id] = { data: toBase64(bytes), mime: tileObject(asset).mime || 'image/jpeg' };
+      const bytes = await driveTile(ctx, asset).catch(() => null);
+      if (bytes) tiles[asset.id] = { data: toBase64(bytes), mime: 'image/jpeg' };
     }
   }));
   return { tiles };
@@ -129,9 +138,9 @@ export async function getLinks(ctx: MediaContext, body: any) {
   const groups = new Map<string, any[]>();
   for (const asset of page.items) {
     const chosen = part === 'shown' ? (asset.kind === 'video' ? 'original' : shownPart(asset, 'preview')) : part;
-    // Some originals never got a preview (an older phone format, for example),
-    // so the original itself is offered instead.
-    const usable = asset.objects?.[chosen]?.status === 'stored' ? chosen : 'original';
+    // Some originals never got a preview of their own (a phone format the
+    // uploading browser couldn't draw, for example).
+    const usable = asset.objects?.[chosen]?.status === 'stored' ? chosen : 'drive_preview';
     groups.set(usable, [...(groups.get(usable) || []), asset]);
   }
   const links: Record<string, any> = {};

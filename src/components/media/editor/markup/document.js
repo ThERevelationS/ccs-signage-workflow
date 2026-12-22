@@ -1,11 +1,12 @@
 // The saved markup of one photo. The photo itself is never touched: this
 // records what is drawn on top, plus the crop, turn and color changes to apply
 // when showing it. Positions are pixels of the photo as currently turned.
-import { distance, isPath, moveObject } from "./geometry";
+import { dimensionLine, distance, isPath, moveObject } from "./geometry";
 import { formatMeasure } from "./measure";
 
 export const EMPTY_ADJUST = { brightness: 0, contrast: 0, saturation: 0 };
 const STAYS_UPRIGHT = new Set(["text", "marker", "logo"]);
+const TURNED_AXIS = { horizontal: "vertical", vertical: "horizontal" };
 
 let made = 0;
 export const newId = () => {
@@ -29,7 +30,12 @@ export const sealDocument = (doc) => ({
 
 const mapObject = (object, place, { turned, mirrored }) => {
   if (isPath(object)) {
-    return { ...object, points: object.points.map(place), ...(mirrored && object.offset ? { offset: -object.offset } : {}) };
+    return {
+      ...object,
+      points: object.points.map(place),
+      ...(mirrored && object.offset ? { offset: -object.offset } : {}),
+      ...(turned && TURNED_AXIS[object.axis] ? { axis: TURNED_AXIS[object.axis] } : {}),
+    };
   }
   const [cx, cy] = place([object.cx, object.cy]);
   const swap = turned && !STAYS_UPRIGHT.has(object.type) ? { w: object.h, h: object.w } : {};
@@ -101,7 +107,8 @@ export function dimensionText(object, doc) {
   if (!scale) return { text: "", estimated: false };
   const pixels = distance(scale.points[0], scale.points[1]);
   if (!pixels) return { text: "", estimated: false };
-  const inches = (distance(object.points[0], object.points[1]) / pixels) * scale.inches;
+  const line = dimensionLine(object);
+  const inches = (distance(line.from, line.to) / pixels) * scale.inches;
   return { text: `≈ ${formatMeasure(inches, object.unit || "ftin", object.precision || 8)}`, estimated: true };
 }
 
