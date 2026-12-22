@@ -61,6 +61,7 @@ import {
 import { triggerNotification } from "@/components/workflow/NotificationService";
 import InviteUserDialog from "@/components/admin/users/InviteUserDialog";
 import UserDirectoryRow from "@/components/admin/users/UserDirectoryRow";
+import SetupFormResendDialog from "@/components/admin/users/SetupFormResendDialog";
 
 export default function UserManagement() {
   const { sessionToken, currentUser } = useAuth();
@@ -140,6 +141,8 @@ export default function UserManagement() {
   const passwordResetInFlight = useRef(false);
   const passwordResetOwner = useRef(null);
   const [sendingOnboardingEmail, setSendingOnboardingEmail] = useState(null);
+  // Result of "Resend setup form" — a designed dialog instead of a browser alert.
+  const [resendNotice, setResendNotice] = useState({ open: false, status: "success", email: "", message: "" });
   const onboardingResendInFlight = useRef(false);
   const onboardingResendOwner = useRef(null);
   const [faceEnrollUser, setFaceEnrollUser] = useState(null);
@@ -675,7 +678,7 @@ export default function UserManagement() {
       if (!ownsResend()) return;
       const result = response?.data || response;
       if (!result?.success) throw new Error(result?.error || "Failed to issue the onboarding link safely.");
-      alert(`New registration email sent to ${user.email}`);
+      setResendNotice({ open: true, status: "success", email: user.email, message: "" });
       // Never schedule an old-session directory refresh.
       if (!ownsResend()) return;
       await loadUsers();
@@ -684,7 +687,7 @@ export default function UserManagement() {
       console.error("Error sending onboarding email:", err);
       const message = err?.response?.data?.error || err?.data?.error || err?.message || "Failed to issue the onboarding link safely.";
       setUserMutationError(message);
-      alert(message);
+      setResendNotice({ open: true, status: "error", email: user.email, message });
     } finally {
       if (ownsResend()) {
         onboardingResendOwner.current = null;
@@ -2429,6 +2432,14 @@ export default function UserManagement() {
         onClose={() => setFaceEnrollUser(null)}
         user={faceEnrollUser}
         onSuccess={loadUsers}
+      />
+
+      <SetupFormResendDialog
+        open={resendNotice.open}
+        status={resendNotice.status}
+        email={resendNotice.email}
+        message={resendNotice.message}
+        onClose={() => setResendNotice((current) => ({ ...current, open: false }))}
       />
     </div>
   );
