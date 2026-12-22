@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
 import { Columns } from "lucide-react";
 import { hexToRgbTuple } from "@/components/layout/navPreferences";
-import { navButtonStyle } from "@/components/layout/navCustomization";
+import { navButtonStyle, readableText } from "@/components/layout/navCustomization";
 import { useWorkspacePreferences } from "@/components/layout/WorkspacePreferencesProvider";
 
 const abbreviate = (title) => (title.length > 12 ? `${title.slice(0, 11)}…` : title);
@@ -64,6 +64,7 @@ export default function NavPageLink({
       {...handleProps}
       data-nav-item={item.url}
       to={item.url}
+      aria-current={isActive ? "page" : undefined}
       onClick={onNavigate}
       onContextMenu={(event) => {
         if (!onContextMenuItem) return;
@@ -75,17 +76,21 @@ export default function NavPageLink({
         isTop
           ? `flex-shrink-0 whitespace-nowrap ${sizing}`
           : `w-full ${sizing}`
-      } ${isActive ? "font-bold" : isInSplit ? "ring-1 ring-violet-300/50" : ""}`}
+      } ${isActive ? "ccs-nav-active font-bold" : isInSplit ? "ring-1 ring-violet-300/50" : ""}`}
       style={{
         ...(dragProps?.style || {}),
         "--glass-accent-rgb": hexToRgbTuple(item.accent),
+        "--nav-active-text": readableText(item.accent),
         ...(itemStyleLook.style || {}),
       }}
       title={tooltip}
     >
       <Icon
         className={`${isTop ? (compactView || sizeMode === "compact" ? "h-3 w-3" : "h-3.5 w-3.5") : (compactView ? "h-3 w-3" : "h-4 w-4")} flex-shrink-0`}
-        style={{ color: itemStyleLook.textColor || item.accent, filter: isActive ? `drop-shadow(0 0 6px ${item.accent})` : undefined }}
+        style={{
+          color: isActive && itemStyleLook.glass ? readableText(item.accent) : (itemStyleLook.textColor || item.accent),
+          filter: isActive ? `drop-shadow(0 0 6px ${item.accent})` : undefined,
+        }}
       />
       {!iconOnly && (
         <span

@@ -1219,6 +1219,31 @@ function LayoutContent({ children }) {
 
         .ccs-glass-nav-item > span { color: #334155 !important; }
 
+        /* Current page: a filled pill in its own accent colour. The glass
+           background is !important, so the active state must override it here
+           rather than through inline styles. */
+        /* Extra shell ancestor keeps this above the dark-mode !important rules. */
+        .ccs-glass-shell .ccs-glass-nav-item.ccs-nav-active {
+          background:
+            radial-gradient(circle at 16% -20%, rgba(255,255,255,0.50), transparent 44%),
+            linear-gradient(150deg, rgb(var(--glass-accent-rgb) / 0.96) 0%, rgb(var(--glass-accent-rgb) / 0.78) 100%) !important;
+          border-color: rgb(var(--glass-accent-rgb) / 0.95) !important;
+          box-shadow:
+            inset 0 1px 0 rgba(255,255,255,0.55),
+            0 6px 18px rgb(var(--glass-accent-rgb) / 0.45),
+            0 0 0 2px rgb(var(--glass-accent-rgb) / 0.30) !important;
+        }
+
+        .ccs-glass-shell .ccs-glass-nav-item.ccs-nav-active > span,
+        .ccs-glass-shell .ccs-glass-nav-item.ccs-nav-active > span * { color: var(--nav-active-text, #ffffff) !important; }
+
+        .ccs-glass-shell .ccs-glass-nav-item.ccs-nav-active::before { opacity: 0.6; }
+
+        .ccs-nav-styled.ccs-nav-active {
+          outline: 2px solid rgb(var(--glass-accent-rgb) / 0.9);
+          outline-offset: 1px;
+        }
+
         .ccs-nav-styled {
           position: relative;
           transition:
