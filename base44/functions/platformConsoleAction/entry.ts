@@ -26,18 +26,11 @@ import {
 //     company's detail requires a live support grant from a platform owner.
 //   - Everyone else: refused.
 
-const cleanEmail = (value: unknown) => String(value || '').trim().toLowerCase();
-const cleanText = (value: unknown, max: number) => String(value || '').trim().slice(0, max);
-const fail = (message: string, status = 400) => Response.json({ error: message }, { status });
+// Shared with the company administration gateway — one implementation of the
+// input cleaning and error shape for every company surface.
+import { cleanEmail, cleanText, companyFail as fail } from '../../shared/companyScope.ts';
 
-const DEFAULT_PACKAGES = [
-  { key: 'parts_inventory', label: 'Parts inventory' },
-  { key: 'client_database', label: 'Client database' },
-  { key: 'company_reports', label: 'Company reports' },
-  { key: 'price_book', label: 'Price book / pricing' },
-  { key: 'open_jobs', label: 'Open jobs & work orders' },
-  { key: 'staff_list', label: 'Staff list' },
-];
+// Package labels live in the shared company module (see defaultPackages).
 
 const PACKAGE_STATUSES = ['pending', 'requested', 'received', 'imported', 'not_applicable'];
 const ONBOARDING_STATUSES = ['requested', 'reviewing', 'approved', 'data_collection', 'importing', 'live', 'declined'];
@@ -45,9 +38,9 @@ const TICKET_STATUSES = ['open', 'in_progress', 'waiting_on_customer', 'resolved
 const TICKET_CATEGORIES = ['bug', 'question', 'feature_request', 'data_import', 'billing', 'access'];
 const TICKET_SEVERITIES = ['low', 'normal', 'high', 'urgent'];
 
-function defaultPackages() {
-  return DEFAULT_PACKAGES.map((item) => ({ ...item, status: 'pending', notes: '' }));
-}
+// The package list is shared with the public registration function.
+import { defaultOnboardingPackages } from '../../shared/companyScope.ts';
+const defaultPackages = defaultOnboardingPackages;
 
 function cleanPackages(value: unknown) {
   if (!Array.isArray(value)) return null;
@@ -119,27 +112,7 @@ function grantView(row: any, now: number) {
   };
 }
 
-async function ensureStaffRow(base44: any, email: string, fullName: string) {
-  const AuthorizedEmail = base44.asServiceRole.entities.AuthorizedEmail;
-  const rows = await AuthorizedEmail.filter({ email });
-  if (!Array.isArray(rows)) throw Object.assign(new Error('Staff records could not be read'), { status: 503 });
-  if (rows.length > 1) throw Object.assign(new Error('This email has duplicate staff records. Resolve them first.'), { status: 409 });
-  if (rows.length === 1) return rows[0];
-  return await AuthorizedEmail.create({ email, full_name: cleanText(fullName, 500), role: 'user' });
-}
-
-async function uniqueSlug(base44: any, name: string) {
-  const companies = await listCompanies(base44);
-  const base = slugifyCompany(name);
-  let slug = base;
-  let n = 2;
-  const taken = new Set(companies.map((c: any) => String(c?.slug || '')));
-  while (taken.has(slug)) {
-    slug = `${base}-${n}`;
-    n += 1;
-  }
-  return slug;
-}
+import { ensureStaffRow, uniqueCompanySlug as uniqueSlug } from '../../shared/companyScope.ts';
 
 Deno.serve(async (req) => {
   try {
@@ -275,8 +248,8 @@ Deno.serve(async (req) => {
       clearCompanyCache();
 
       const staff = await ensureStaffRow(base44, ownerEmail, row.owner_full_name);
-      if (staff?.is_deactivated === true) {
-        await entities.AuthorizedEmail.update(staff.id, { is_deactivated: false }).catch(() => {});
+      if (staff.row?.is_deactivated === true) {
+        await entities.AuthorizedEmail.update(staff.row.id, { is_deactivated: false }).catch(() => {});
       }
       await entities.CompanyMembership.create({
         email: ownerEmail,

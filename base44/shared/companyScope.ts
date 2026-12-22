@@ -228,3 +228,59 @@ export async function auditCompany(base44: any, entry: {
     // Audit is best-effort; it must never undo a completed administrative change.
   }
 }
+
+// ---- helpers shared by the company and platform gateways ----
+
+export const cleanEmail = (value: unknown) => String(value || '').trim().toLowerCase();
+
+export const cleanText = (value: unknown, max: number) => String(value || '').trim().slice(0, max);
+
+export function companyFail(message: string, status = 400) {
+  return Response.json({ error: message }, { status });
+}
+
+// A company slug unique across the install.
+export async function uniqueCompanySlug(base44: any, name: string, ignoreId = '') {
+  const companies = await listCompanies(base44);
+  const base = slugifyCompany(name);
+  let slug = base;
+  let n = 2;
+  const taken = new Set(companies.filter((c: any) => c?.id !== ignoreId).map((c: any) => String(c?.slug || '')));
+  while (taken.has(slug)) {
+    slug = `${base}-${n}`;
+    n += 1;
+  }
+  return slug;
+}
+
+// Load (or create) the staff roster record for an email.
+export async function ensureStaffRow(base44: any, email: string, fullName: string) {
+  const AuthorizedEmail = base44.asServiceRole.entities.AuthorizedEmail;
+  const rows = await AuthorizedEmail.filter({ email });
+  if (!Array.isArray(rows)) throw Object.assign(new Error('Staff records could not be read'), { status: 503 });
+  if (rows.length > 1) {
+    throw Object.assign(new Error('This email has duplicate staff records. Resolve them before assigning a company.'), { status: 409 });
+  }
+  if (rows.length === 1) return { row: rows[0], created: false };
+  const created = await AuthorizedEmail.create({
+    email,
+    full_name: cleanText(fullName, 500),
+    role: 'user',
+  });
+  return { row: created, created: true };
+}
+
+// The data packages a new company sends over so the platform team can import
+// them: parts inventory, client database, reports, pricing, open jobs, staff.
+export const DEFAULT_ONBOARDING_PACKAGES = [
+  { key: 'parts_inventory', label: 'Parts inventory' },
+  { key: 'client_database', label: 'Client database' },
+  { key: 'company_reports', label: 'Company reports' },
+  { key: 'price_book', label: 'Price book / pricing' },
+  { key: 'open_jobs', label: 'Open jobs & work orders' },
+  { key: 'staff_list', label: 'Staff list' },
+];
+
+export function defaultOnboardingPackages() {
+  return DEFAULT_ONBOARDING_PACKAGES.map((item) => ({ ...item, status: 'pending', notes: '' }));
+}

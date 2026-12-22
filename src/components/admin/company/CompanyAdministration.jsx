@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import { Building2, Loader2, ShieldAlert, RefreshCw } from "lucide-react";
+import { Building2, Loader2, ShieldAlert, RefreshCw, ArrowRight } from "lucide-react";
+import { Link } from "react-router-dom";
 import { companyAdmin, companyAdminError, companyRoleLabel } from "@/lib/companyAdminClient";
 import CompanyPlatformPanel from "./CompanyPlatformPanel";
 import CompanyStaffPanel from "./CompanyStaffPanel";
@@ -93,6 +94,14 @@ export default function CompanyAdministration() {
               <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-800">
                 Adopted into the default company
               </span>
+            )}
+            {isPlatformOwner && (
+              <Link
+                to="/PlatformConsole"
+                className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-slate-900 px-3 py-2 text-sm font-semibold text-white hover:bg-slate-800"
+              >
+                Platform Console <ArrowRight className="h-4 w-4" />
+              </Link>
             )}
             <button
               type="button"

@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { Link } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import PullToRefresh from "@/components/mobile/PullToRefresh";
 import { useAuth } from "@/components/auth/EmailGate";
@@ -22,6 +23,7 @@ import {
   GraduationCap,
   Shirt,
   CalendarDays,
+  Building2,
   Settings2
 } from "lucide-react";
 import MyAccountPreferences from "@/components/account/MyAccountPreferences";
@@ -203,6 +205,23 @@ export default function UserSettings() {
             <p className="text-gray-500">{userData?.email}</p>
           </div>
         </div>
+
+        {(currentUser?.is_platform_owner === true ||
+          currentUser?.is_owner === true ||
+          ["owner", "admin"].includes(String(currentUser?.company_role || "").toLowerCase())) && (
+          <Link
+            to="/CompanyAdmin"
+            className="clay-card mb-4 flex items-center gap-3 p-4"
+          >
+            <Building2 className="h-5 w-5 flex-shrink-0 text-violet-600" />
+            <div className="min-w-0">
+              <p className="font-semibold text-gray-800">Company &amp; staff</p>
+              <p className="truncate text-sm text-gray-500">
+                {currentUser?.company_name || "Your company"} — invite staff and set company roles
+              </p>
+            </div>
+          </Link>
+        )}
 
         <Tabs defaultValue="account" className="space-y-6">
           <TabsList className="clay-card p-1">

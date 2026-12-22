@@ -32,37 +32,11 @@ import {
 //   - A person with a membership in company A can never be given access in
 //     company B by anyone but a platform owner, and never holds two at once.
 
-const cleanEmail = (value: unknown) => String(value || '').trim().toLowerCase();
-const cleanText = (value: unknown, max: number) => String(value || '').trim().slice(0, max);
-const fail = (message: string, status = 400) => Response.json({ error: message }, { status });
+// Shared with the platform console gateway — one implementation of the input
+// cleaning and error shape for every company surface.
+import { cleanEmail, cleanText, companyFail as fail } from '../../shared/companyScope.ts';
 
-async function uniqueSlug(base44: any, name: string, ignoreId = '') {
-  const companies = await listCompanies(base44);
-  const base = slugifyCompany(name);
-  let slug = base;
-  let n = 2;
-  const taken = new Set(companies.filter((c: any) => c?.id !== ignoreId).map((c: any) => String(c?.slug || '')));
-  while (taken.has(slug)) {
-    slug = `${base}-${n}`;
-    n += 1;
-  }
-  return slug;
-}
-
-// Load (or create) the staff roster record for an email.
-async function ensureStaffRow(base44: any, email: string, fullName: string) {
-  const AuthorizedEmail = base44.asServiceRole.entities.AuthorizedEmail;
-  const rows = await AuthorizedEmail.filter({ email });
-  if (!Array.isArray(rows)) throw Object.assign(new Error('Staff records could not be read'), { status: 503 });
-  if (rows.length > 1) throw Object.assign(new Error('This email has duplicate staff records. Resolve them before assigning a company.'), { status: 409 });
-  if (rows.length === 1) return { row: rows[0], created: false };
-  const created = await AuthorizedEmail.create({
-    email,
-    full_name: cleanText(fullName, 500),
-    role: 'user',
-  });
-  return { row: created, created: true };
-}
+import { ensureStaffRow, uniqueCompanySlug as uniqueSlug } from '../../shared/companyScope.ts';
 
 // Create or replace a person's single membership. Refuses to create a second
 // membership in another company — that is the "no crossing" rule.

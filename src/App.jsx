@@ -92,6 +92,8 @@ const ProductionSchedule = lazyPage(() => import('./pages/ProductionSchedule'));
 const InstallRouteMap = lazyPage(() => import('./pages/InstallRouteMap'));
 const KioskSetup = lazyPage(() => import('./pages/KioskSetup'));
 const CompanyAdmin = lazyPage(() => import('./pages/CompanyAdmin'));
+const PlatformConsole = lazyPage(() => import('./pages/PlatformConsole'));
+const OwnerRegistration = lazyPage(() => import('./pages/OwnerRegistration'));
 
 const ESTIMATOR_PAGES = {
   NewAllInOneEstimate,
@@ -225,6 +227,11 @@ const AuthenticatedApp = () => {
           <CompanyAdmin />
         </LayoutWrapper>
       } />
+      <Route path="/PlatformConsole" element={
+        <LayoutWrapper currentPageName="PlatformConsole">
+          <PlatformConsole />
+        </LayoutWrapper>
+      } />
       <Route path="/WorkOrderTraveler" element={
         <LayoutWrapper currentPageName="WorkOrderTraveler">
           <WorkOrderTraveler />
@@ -292,6 +299,8 @@ function standaloneFleetPage() {
   if (path === '/customerportal') return CustomerPortal;
   // Shared kiosk device enrolment — no personal sign-in required.
   if (path === '/kiosk') return KioskSetup;
+  // Public owner registration — a company that has no account yet.
+  if (path === '/ownerregistration') return OwnerRegistration;
   return null;
 }
 
