@@ -99,6 +99,51 @@ Deno.serve(async (request: Request) => {
         skipped, flagged_total: flagged.size, flagged: flaggedList });
     }
 
+    if (action === 'zz_cleanup' && Array.isArray(body?.keys) && body.keys.length > 0) {
+      // Batch mode: the caller scans once, then feeds leaf-first key batches so
+      // each invocation fits the function time budget (a full-scan cleanup of a
+      // large artifact population cannot). Per-row re-verification on load:
+      //   - self-marked rows must still self-mark
+      //   - link-flagged rows re-verify the exact chain link that flagged them:
+      //     the target must be missing (already swept leaf-first) or still carry
+      //     its own ZZ marker. Anything else skips — never deletes on stale scan state.
+      const orderIndex = new Map(CLEANUP_ORDER.map((ent, i) => [ent, i]));
+      const keys = body.keys.slice(0, 60);
+      const batchDeleted: string[] = [];
+      const batchSkipped: string[] = [];
+      for (const k of keys) {
+        const ent = String(k?.entity || '');
+        const id = String(k?.id || '');
+        const why = String(k?.reason || '');
+        if (!orderIndex.has(ent) || !id) { batchSkipped.push(`${ent}:${id} (bad key)`); continue; }
+        try {
+          const fresh = await base44.asServiceRole.entities[ent].filter({ id }, null, 1);
+          const row = Array.isArray(fresh) ? fresh[0] : null;
+          if (!row) { batchSkipped.push(`${ent}:${id} (already gone)`); continue; }
+          let verified = !!zzMarker(row);
+          if (!verified && why.startsWith('link:')) {
+            const field = why.slice(5);
+            let targetEnt: string | undefined = LINK_ENTITY[field];
+            let targetId: unknown = row?.[field];
+            if (field === 'inventory_item_id') { targetEnt = row?.inventory_entity || targetEnt; }
+            if (field === 'created_inventory_id') { targetEnt = row?.created_inventory_entity || targetEnt; }
+            if (targetEnt && typeof targetId === 'string' && targetId && base44.asServiceRole.entities[targetEnt]) {
+              const tgt = await base44.asServiceRole.entities[targetEnt].filter({ id: targetId }, null, 1).catch(() => []);
+              const tgtRow = Array.isArray(tgt) ? tgt[0] : null;
+              verified = !tgtRow || !!zzMarker(tgtRow);
+            }
+          }
+          if (!verified) { batchSkipped.push(`${ent}:${id} (no longer matches)`); continue; }
+          await base44.asServiceRole.entities[ent].delete(id);
+          batchDeleted.push(`${ent}:${id}`);
+        } catch (e: any) {
+          batchSkipped.push(`${ent}:${id} (${e?.message || 'delete failed'})`);
+        }
+      }
+      await audit('zz_cleanup_batch', `${batchDeleted.length} deleted, ${batchSkipped.length} skipped of ${keys.length} keys`);
+      return Response.json({ success: true, deleted: batchDeleted.length, deleted_keys: batchDeleted, skipped: batchSkipped, processed: keys.length });
+    }
+
     // purge_dangling_ref — find every link field holding a dead id and null it.
     // Guarded: only fields in LINK_ENTITY, only exact id matches, and (unless
     // entity explicitly allows) only on ZZ-flagged or link-flagged rows.
