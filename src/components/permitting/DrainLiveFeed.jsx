@@ -3,6 +3,7 @@ import { base44 } from "@/api/base44Client";
 import { Loader2, Radio } from "lucide-react";
 import { staffEntities } from "@/components/staff/staffEntities";
 import { isFleetCoolingDown } from "@/components/fleet/fleetInvoke";
+import { registerPoll } from "@/lib/pollRegistry";
 
 const Q = staffEntities.SourceCollectionQueue;
 const POLL_MS = 60000;
@@ -36,8 +37,8 @@ export default function DrainLiveFeed() {
       } catch { /* poll again next tick */ }
     };
     tick();
-    const t = setInterval(tick, POLL_MS);
-    return () => { stop = true; clearInterval(t); };
+    const poller = registerPoll("permitting:drain-live-feed", { interval_ms: POLL_MS, fn: tick });
+    return () => { stop = true; poller.unregister(); };
   }, []);
 
   return (

@@ -8,6 +8,7 @@ import ElectricalAuthorityCoverage from './ElectricalAuthorityCoverage';
 import { useState, useEffect, useRef } from "react";
 import { base44 } from "@/api/base44Client";
 import { staffEntities } from "@/components/staff/staffEntities";
+import { registerPoll } from "@/lib/pollRegistry";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
   AlertDialog,
@@ -628,8 +629,10 @@ function LocalityPickerSession({
       } catch {}
     };
     poll();
-    const iv = setInterval(poll, 15000);
-    return () => { dead = true; clearInterval(iv); };
+    // Shared poll registry: one timer per cadence for the whole page, paused
+    // while the tab is hidden, and no overlapping in-flight poll.
+    const poller = registerPoll("permitting:locality-picker", { interval_ms: 15000, fn: poll });
+    return () => { dead = true; poller.unregister(); };
   }, [isOpen, addressNeedsCheck, result?.suggested_locality?.id, result?.suggested_locality?.jurisdiction_profile_id]);
 
   // Picking a suggestion fills the field and searches immediately — same path

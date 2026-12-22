@@ -24,9 +24,12 @@ const READ_ONLY_FUNCTIONS = new Set([
 // busy page degrades to slower loads instead of failing outright.
 const invokeGovernor = createRequestGovernor({
   maxConcurrent: 6,
-  maxRetries: 1,
-  baseDelayMs: 800,
-  maxDelayMs: 10000,
+  // Read invokes ride out a congestion wave: a few backed-off attempts that
+  // honour Retry-After, instead of surfacing the first 429 as a failed mount
+  // that leaves the page spinning. Writes keep the deeper budget below.
+  maxRetries: 3,
+  baseDelayMs: 1000,
+  maxDelayMs: 12000,
 });
 
 // Global 429 circuit breaker — the shared app-wide one in rateLimitCooldown.

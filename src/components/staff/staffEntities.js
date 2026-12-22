@@ -61,12 +61,17 @@ const isDenied = (entity) => {
   return deniedEntities.has(entity);
 };
 const isForbidden = (err) => Number(err?.status ?? err?.response?.status) === 403;
+const isRateLimited = (err) => Number(err?.status ?? err?.response?.status) === 429;
 
 // List/filter results use 30s, or 15 minutes for settled catalogs. After a
 // write, catalog reads stay short-lived until the server's cache can settle.
 // Reads share in-flight requests per session; writes invalidate both in-flight
 // and cached reads, and overlapping reads cannot repopulate the cache.
-const READ_CACHE_TTL_MS = 30000;
+const READ_CACHE_TTL_MS = 60000;
+// Rows stay reachable for a grace window past their TTL so a rate-limited
+// refresh can answer with the last known set rather than an error.
+const READ_CACHE_STALE_MS = 10 * 60 * 1000;
+const READ_CACHE_MAX_ENTRIES = 800;
 const CATALOG_ENTITIES = new Set([
   "MarkupTier", "QuoteDefaults", "Settings", "LaborServiceInventory", "FoundationInventory",
   "BrickStoneInventory", "Inventory", "VinylInventory", "VinylMachine", "ChannelLetterInstallInventory",
@@ -84,11 +89,25 @@ const readCacheKey = (entity, args) => `${getSessionToken()}|${entity}|${JSON.st
 const cachedRead = (key) => {
   const entry = readCache.get(key);
   if (!entry) return undefined;
-  if (entry.expires <= Date.now()) { readCache.delete(key); return undefined; }
+  if (entry.expires <= Date.now()) return undefined;
   return entry.value;
 };
+// Last known rows for a key, even past their TTL — used only when a refresh is
+// refused by the rate limiter, so a saturated budget cannot blank a screen.
+const staleRead = (key) => {
+  const entry = readCache.get(key);
+  return entry && entry.staleUntil > Date.now() ? entry.value : undefined;
+};
 const cacheRead = (key, value, ttl) => {
-  readCache.set(key, { value, expires: Date.now() + ttl });
+  const now = Date.now();
+  readCache.set(key, { value, expires: now + ttl, staleUntil: now + ttl + READ_CACHE_STALE_MS });
+  // Map keeps insertion order: drop the oldest entries rather than letting a
+  // long session accumulate every query variant it ever ran.
+  while (readCache.size > READ_CACHE_MAX_ENTRIES) {
+    const oldest = readCache.keys().next().value;
+    if (oldest === undefined) break;
+    readCache.delete(oldest);
+  }
 };
 const readCacheTtl = (entity, startedAt) => {
   const lastWrite = lastWriteAt.get(entity) ?? -Infinity;
@@ -278,12 +297,19 @@ const listRead = (entity, args, paged, fresh) => {
   if (!promise) {
     const startedAt = Date.now();
     const generation = writeGeneration.get(entity) ?? 0;
+    // Captured before the read so a rate-limited refresh can fall back to the
+    // last known rows instead of failing the page that asked for them.
+    const stale = fresh ? undefined : staleRead(key);
     promise = batchedRead(entity, args)
       .then((rows) => {
         if ((writeGeneration.get(entity) ?? 0) === generation) {
           cacheRead(key, rows, readCacheTtl(entity, startedAt));
         }
         return rows;
+      })
+      .catch((err) => {
+        if (stale !== undefined && isRateLimited(err)) return stale;
+        throw err;
       })
       .finally(() => {
         if (inFlight.get(key) === promise) inFlight.delete(key);

@@ -518,7 +518,12 @@ async function readOneCached(base44: any, user: any, request: any, deniedFieldSc
   const promise = readOne(base44, user, request)
     .then((result: any) => {
       if (result.status === 200 && !uncached) {
-        if (staffReadCache.size > 300) staffReadCache.clear();
+        // Evict the oldest entry instead of wiping every warm read — crossing
+        // the cap used to cold-start the whole cache mid-session.
+        if (staffReadCache.size > 1000) {
+          const oldest = staffReadCache.keys().next().value;
+          if (oldest !== undefined) staffReadCache.delete(oldest);
+        }
         staffReadCache.set(key, { result, expires: Date.now() + STAFF_READ_CACHE_MS });
       }
       return result;

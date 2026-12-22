@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import { ChevronDown, ChevronRight, ExternalLink, Briefcase, User, Clipboard, MapPin, Clock, AlertTriangle, Trash2, Loader2, Check } from "lucide-react";
 import { staffEntities } from "@/components/staff/staffEntities";
+import { registerPoll } from "@/lib/pollRegistry";
 import { Button } from "@/components/ui/button";
 import {
   AlertDialog,
@@ -176,8 +177,8 @@ export default function PermitClientGroup({
       setPendStatus(officeResearchStatusLine(loc, prof));
     };
     tick();
-    const iv = setInterval(tick, 12000);
-    return () => { dead = true; clearInterval(iv); };
+    const poller = registerPoll("permitting:permit-client-group", { interval_ms: 12000, fn: tick });
+    return () => { dead = true; poller.unregister(); };
   }, [pendingLocalityId, group?.work_order_id, isRegistered]);
   const readiness = group.readiness || { blockers: [], reviews: [], issueCount: 0, hasBlockers: false, hasIssues: false };
   const progress = getPermitGroupProgress(group, today);
