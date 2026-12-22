@@ -3,6 +3,7 @@ import { base44 } from '@/api/base44Client';
 import { Button } from '@/components/ui/button';
 import { Loader2 } from 'lucide-react';
 import SyncConflictCard from '@/components/admin/SyncConflictCard';
+import { invalidateSyncConflictCount } from '@/components/admin/SyncConflictAlert';
 import { usePolling } from '@/lib/usePolling';
 export default function SyncConflictReview({sessionToken}) {
   const [items,setItems]=useState([]),[count,setCount]=useState(0),[page,setPage]=useState({}),[status,setStatus]=useState('open'),[dataset,setDataset]=useState('all'),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[message,setMessage]=useState('');
@@ -24,6 +25,7 @@ export default function SyncConflictReview({sessionToken}) {
       catch{failed++;}
     }
     setMessage(failed?`Bulk apply finished with ${failed} failure(s) — review remaining items.`:`Applied ${open.length} ${decision==='app'?'app':'Smartsheet'} choices.`);
+    if(!failed)invalidateSyncConflictCount();
     await load();flight.current=false;setBusy(false);
   };
 
@@ -31,7 +33,7 @@ export default function SyncConflictReview({sessionToken}) {
     if(flight.current)return;
     if(!window.confirm(`Keep the ${decision==='app'?'app':'Smartsheet'} value for ${item.field_label} on ${item.record_label}? Both sides will be rechecked before applying it.`))return;
     flight.current=true;setBusy(true);setMessage('');
-    try{const response=await base44.functions.invoke('smartsheetSyncAction',{action:'resolve_conflict',session_token:sessionToken,conflict_id:item.id,decision});setMessage(response.data.message||'Choice saved.');}catch(error){setMessage(error?.response?.data?.error||error.message);}finally{await load();flight.current=false;setBusy(false);}
+    try{const response=await base44.functions.invoke('smartsheetSyncAction',{action:'resolve_conflict',session_token:sessionToken,conflict_id:item.id,decision});setMessage(response.data.message||'Choice saved.');invalidateSyncConflictCount();}catch(error){setMessage(error?.response?.data?.error||error.message);}finally{await load();flight.current=false;setBusy(false);}
   };
   return <section className="space-y-4"><header><h1 className="text-xl font-semibold">Sync Conflict Review</h1><p className="mt-1 text-sm text-muted-foreground">{count} {status==='resolved'?'resolved':'pending'} value differences, not failed sync writes. “Unknown” baseline means older data cannot prove which version changed—not that both were edited. Choices apply only while the reviewed field values are unchanged.</p></header>
     <div className="flex flex-wrap items-center gap-2"><label className="text-sm">Show <select className="ml-2 min-h-11 rounded border bg-background px-3" value={status} disabled={busy} onChange={e=>setStatus(e.target.value)}><option value="open">Pending review</option><option value="resolved">Resolved history</option></select></label><label className="text-sm">Area <select className="ml-2 min-h-11 rounded border bg-background px-3" value={dataset} disabled={busy} onChange={e=>setDataset(e.target.value)}><option value="all">Both areas</option><option value="sales">Sales Pipeline</option><option value="orders">Order Form</option></select></label><Button variant="outline" disabled={busy||loading} onClick={()=>load()}>Refresh</Button>
