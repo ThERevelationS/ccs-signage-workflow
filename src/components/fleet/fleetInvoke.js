@@ -24,12 +24,12 @@ const READ_ONLY_FUNCTIONS = new Set([
 // busy page degrades to slower loads instead of failing outright.
 const invokeGovernor = createRequestGovernor({
   maxConcurrent: 6,
-  // Read invokes ride out a congestion wave: a few backed-off attempts that
-  // honour Retry-After, instead of surfacing the first 429 as a failed mount
-  // that leaves the page spinning. Writes keep the deeper budget below.
-  maxRetries: 3,
-  baseDelayMs: 1000,
-  maxDelayMs: 12000,
+  // One retry here only. Read functions already get a deeper backed-off retry
+  // inside base44Client's invoke wrapper; a second deep loop would multiply
+  // attempts, and an unconditional one could replay a mutation.
+  maxRetries: 1,
+  baseDelayMs: 800,
+  maxDelayMs: 10000,
 });
 
 // Global 429 circuit breaker — the shared app-wide one in rateLimitCooldown.

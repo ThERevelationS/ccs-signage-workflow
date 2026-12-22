@@ -437,13 +437,21 @@ export const staffEntities = new Proxy({}, {
 //     { entity: "PermitLocality", sort: "name" },
 //     { entity: "GlobalSettings", limit: 10 },
 //   ]);
-export const loadEntitiesBatch = (requests) => {
-  if (!hasSession()) return Promise.resolve({});
+const BATCH_MAX = 16;
+export const loadEntitiesBatch = async (requests) => {
+  if (!hasSession()) return {};
   const live = (requests || []).filter((r) => !isDenied(r?.entity));
-  if (live.length === 0) return Promise.resolve({});
-  return invokeGateway("staffDataRead", { entities: live }).then((r) => {
+  if (live.length === 0) return {};
+  // The gateway accepts at most 16 reads per call and refuses the whole batch
+  // beyond that — which used to resolve as an empty object, so a caller asking
+  // for more silently rendered nothing. Chunk instead and merge the answers.
+  const merged = {};
+  for (let i = 0; i < live.length; i += BATCH_MAX) {
+    const chunk = live.slice(i, i + BATCH_MAX);
+    const r = await invokeGateway("staffDataRead", { entities: chunk });
     const body = bodyOf(r);
     (body.denied || []).forEach(markDenied);
-    return body.entities || {};
-  });
+    Object.assign(merged, body.entities || {});
+  }
+  return merged;
 };
