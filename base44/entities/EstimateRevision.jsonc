@@ -40,6 +40,10 @@
     "reason": {
       "type": "string"
     },
+    "created_by_name": {
+      "type": "string",
+      "description": "Name of the staff member who started this revision. Stamped by the backend."
+    },
     "previous_status": {
       "type": "string"
     },

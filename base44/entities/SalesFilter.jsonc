@@ -40,7 +40,21 @@
     },
     "owner_email": {
       "type": "string",
-      "description": "Sign-shop user email that owns newly created custom filters. Legacy rows may be blank."
+      "description": "Sign-shop user email that owns newly created custom filters. Legacy rows may be blank.",
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "created_by_id": "{{user.id}}"
+            },
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            }
+          ]
+        }
+      }
     },
     "selected_by": {
       "type": "array",

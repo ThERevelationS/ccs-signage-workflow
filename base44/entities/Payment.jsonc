@@ -119,6 +119,10 @@
     },
     "created_by": {
       "type": "string"
+    },
+    "created_by_name": {
+      "type": "string",
+      "description": "Name of the staff member who entered this payment. Stamped by the backend."
     }
   },
   "required": [

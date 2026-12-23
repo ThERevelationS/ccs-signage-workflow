@@ -8,6 +8,7 @@ import {
   replaceFoundationFieldsIfUnchanged,
 } from "../../shared/opportunityFoundationPersistence.mjs";
 import { loadAllEntityRows } from "../../shared/pagedEntityRows.ts";
+import { visibleRecord } from "../../shared/privateFields.ts";
 
 const clean = (value: any) => String(value ?? "").trim();
 const num = (value: any, fallback = 0) => {
@@ -144,7 +145,7 @@ Deno.serve(async (req) => {
         change_order: changeOrder,
         customer: customer || null,
         estimate: estimate || null,
-        work_order: workOrder || null,
+        work_order: visibleRecord("WorkOrder", workOrder || null, user),
         opportunity: opportunity || null,
         invoice: invoice || null,
       });

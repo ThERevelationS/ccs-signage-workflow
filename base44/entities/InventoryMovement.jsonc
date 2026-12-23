@@ -55,6 +55,10 @@
     },
     "created_by": {
       "type": "string"
+    },
+    "created_by_name": {
+      "type": "string",
+      "description": "Name of the staff member who recorded this movement. Stamped by the backend."
     }
   },
   "required": [

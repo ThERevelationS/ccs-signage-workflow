@@ -2,6 +2,7 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 import { authenticateSignShopSession } from '../../shared/signShopSession.ts';
 import { withEntityRateLimitRetry } from '../../shared/entityRateLimitRetry.ts';
 import { FEED_FIELDS } from '../../shared/boardFeedFields.ts';
+import { assertSearchable, visibleRecord } from '../../shared/privateFields.ts';
 
 // Board/list feed for the app's largest tables. Workflow boards used to page
 // the full WorkOrder table (~3.1k rows, ~15 MB) through entity reads on every
@@ -14,8 +15,8 @@ import { FEED_FIELDS } from '../../shared/boardFeedFields.ts';
 //   - `since` applies an updated_date delta cursor server-side, so a steady
 //     board refresh transfers only changed rows in one read instead of
 //     re-paging the whole table.
-// Read scope matches these entities' open read RLS — a valid staff session is
-// accepted when presented but is not required to read.
+// A valid staff session is required, and a job's client contact details come
+// off for anyone who isn't an admin or the person who added it.
 
 const FEEDABLE: Record<string, { heavy: string[] }> = {
   WorkOrder: { heavy: ['smartsheet_sync_snapshot', 'work_notes', 'sales_import_snapshot', 'smartsheet_create_attempt'] },
@@ -88,7 +89,7 @@ function cleanSince(value: unknown) {
 function projectRow(row: any, fields: string[] | null, heavy: string[]) {
   if (!row || typeof row !== 'object') return row;
   if (fields) {
-    const out: any = { id: row.id, created_date: row.created_date, updated_date: row.updated_date };
+    const out: any = { id: row.id, created_date: row.created_date, updated_date: row.updated_date, created_by_staff_id: row.created_by_staff_id };
     for (const field of fields) out[field] = row[field];
     return out;
   }
@@ -151,7 +152,7 @@ Deno.serve(async (req) => {
     // The earlier .catch(() => null) let anonymous callers pull the whole feed;
     // fail closed instead — a stale token gets a 401 the client can re-auth,
     // not silent access to every work order on file.
-    await authenticateSignShopSession(base44, body.session_token);
+    const user = await authenticateSignShopSession(base44, body.session_token);
 
     const entityName = String(body?.entity || '').trim();
     const spec = FEEDABLE[entityName];
@@ -163,6 +164,9 @@ Deno.serve(async (req) => {
       query.updated_date = { ...(query.updated_date && typeof query.updated_date === 'object' ? query.updated_date : {}), $gt: since };
     }
     const sort = cleanSort(body?.sort) || '-updated_date';
+    assertSearchable(entityName, [...Object.keys(query), ...sort.split(',')], user);
+    // The cache holds one copy for everyone, so private fields come off here.
+    const respond = (payload: any) => Response.json({ ...payload, rows: payload.rows.map((row: any) => visibleRecord(entityName, row, user)) });
     const fields = cleanFields(body?.fields);
     const includeHeavy = body?.include_heavy === true;
     const heavy = includeHeavy ? [] : spec.heavy;
@@ -174,13 +178,13 @@ Deno.serve(async (req) => {
     const projection = includeHeavy
       ? null
       : fields
-        ? [...new Set([...fields, 'id', 'created_date', 'updated_date'])]
+        ? [...new Set([...fields, 'id', 'created_date', 'updated_date', ...(entityName === 'WorkOrder' ? ['created_by_staff_id'] : [])])]
         : FEED_FIELDS[entityName] || null;
     const cacheable = !since && !fields && !includeHeavy;
     const cacheKey = entityName + "|" + JSON.stringify(query) + "|" + sort;
     if (cacheable) {
       const hit = feedCacheGet(cacheKey);
-      if (hit) return Response.json(hit);
+      if (hit) return respond(hit);
     }
 
     const entity = base44.asServiceRole.entities[entityName];
@@ -222,7 +226,7 @@ Deno.serve(async (req) => {
       server_time: new Date().toISOString(),
     };
     if (cacheable) feedCacheSet(cacheKey, payload);
-    return Response.json(payload);
+    return respond(payload);
   } catch (error: any) {
     const status = Number(error?.status || error?.response?.status || 500);
     if ([400, 401, 403, 429].includes(status)) {

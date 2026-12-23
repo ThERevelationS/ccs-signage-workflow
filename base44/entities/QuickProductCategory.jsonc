@@ -5,7 +5,21 @@
   "properties": {
     "owner_email": {
       "type": "string",
-      "description": "Lower-cased email of the staff member who saved this item. Stamped server-side by estimatorProjectWrite; owners and admins may edit it, and 'my' items are shown only to their owner."
+      "description": "Lower-cased email of the staff member who saved this item. Stamped server-side by estimatorProjectWrite; owners and admins may edit it, and 'my' items are shown only to their owner.",
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "created_by_id": "{{user.id}}"
+            },
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            }
+          ]
+        }
+      }
     },
     "category_name": {
       "type": "string"

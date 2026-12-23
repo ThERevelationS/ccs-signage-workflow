@@ -137,6 +137,14 @@
     "created_by": {
       "type": "string"
     },
+    "created_by_name": {
+      "type": "string",
+      "description": "Name of the buyer who created this PO. Stamped by the backend."
+    },
+    "created_by_staff_id": {
+      "type": "string",
+      "description": "Staff record id of the buyer. The backend uses it to send vendor replies to them."
+    },
     "updated_by": {
       "type": "string"
     },

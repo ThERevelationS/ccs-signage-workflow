@@ -8,6 +8,8 @@ import {
   replaceFoundationFieldsIfUnchanged,
 } from "../../shared/opportunityFoundationPersistence.mjs";
 import { loadAllEntityRows } from "../../shared/pagedEntityRows.ts";
+import { visibleRecord } from "../../shared/privateFields.ts";
+import { creatorStamp } from "../../shared/recordCreator.ts";
 
 const clean = (value: any) => String(value ?? "").trim();
 const num = (value: any, fallback = 0) => {
@@ -95,7 +97,7 @@ function receiveStatus(items: any[]) {
   return "sent";
 }
 
-async function applyStockReceipt({ Inventory, Movement, itemId, qty, poNumber, actor, workOrderId, key }: any) {
+async function applyStockReceipt({ Inventory, Movement, itemId, qty, poNumber, user, workOrderId, key }: any) {
   const item = await Inventory.get(itemId).catch(() => null);
   if (!item?.id) return "The linked stock item no longer exists.";
   const next = Math.round((num(item.quantity_on_hand) + qty) * 1000) / 1000;
@@ -120,7 +122,7 @@ async function applyStockReceipt({ Inventory, Movement, itemId, qty, poNumber, a
       resulting_qty: next,
       work_order_id: workOrderId,
       note: `Received on ${poNumber}`,
-      created_by: actor,
+      created_by_name: creatorStamp(user).created_by_name,
     },
     readMatches: async () => Movement.filter({ creation_request_key: key }),
     label: "Inventory movement",
@@ -189,7 +191,7 @@ Deno.serve(async (req) => {
         success: true, action,
         purchase_order: po,
         estimate: estimate || null,
-        work_order: workOrder || null,
+        work_order: visibleRecord("WorkOrder", workOrder || null, user),
         opportunity: opportunity || null,
       });
     }
@@ -234,7 +236,7 @@ Deno.serve(async (req) => {
           vendor_reference: clean(fields.vendor_reference),
           notes: clean(fields.notes),
           internal_notes: clean(fields.internal_notes),
-          created_by: actor,
+          ...creatorStamp(user),
           updated_by: actor,
           source_summary: fields.source_summary && typeof fields.source_summary === "object" ? fields.source_summary : {},
         },
@@ -332,7 +334,7 @@ Deno.serve(async (req) => {
           const warn = await applyStockReceipt({
             Inventory, Movement: InventoryMovement, itemId, qty,
             poNumber: clean(current.po_number) || id,
-            actor, workOrderId: clean(current.work_order_id), key,
+            user, workOrderId: clean(current.work_order_id), key,
           });
           if (warn) stockWarnings.push(`Line ${idx + 1}: ${warn}`);
           else stockReceived += 1;

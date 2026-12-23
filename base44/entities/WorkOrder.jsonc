@@ -371,10 +371,38 @@
     },
     "health_override": {
       "type": "boolean",
-      "default": false
+      "default": false,
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "created_by_id": "{{user.id}}"
+            },
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            }
+          ]
+        }
+      }
     },
     "health_notes": {
-      "type": "string"
+      "type": "string",
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "created_by_id": "{{user.id}}"
+            },
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            }
+          ]
+        }
+      }
     },
     "work_notes": {
       "type": "array",
@@ -656,10 +684,38 @@
       "type": "string"
     },
     "contact_email": {
-      "type": "string"
+      "type": "string",
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "created_by_id": "{{user.id}}"
+            },
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            }
+          ]
+        }
+      }
     },
     "contact_phone": {
-      "type": "string"
+      "type": "string",
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "created_by_id": "{{user.id}}"
+            },
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            }
+          ]
+        }
+      }
     },
     "representative": {
       "type": "string"
@@ -710,13 +766,55 @@
       "type": "string"
     },
     "address_line_2": {
-      "type": "string"
+      "type": "string",
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "created_by_id": "{{user.id}}"
+            },
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            }
+          ]
+        }
+      }
     },
     "billing_address": {
-      "type": "string"
+      "type": "string",
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "created_by_id": "{{user.id}}"
+            },
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            }
+          ]
+        }
+      }
     },
     "billing_address_line_2": {
-      "type": "string"
+      "type": "string",
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "created_by_id": "{{user.id}}"
+            },
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            }
+          ]
+        }
+      }
     },
     "billing_schedule": {
       "type": "array",
@@ -735,6 +833,20 @@
           }
         },
         "additionalProperties": true
+      },
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "created_by_id": "{{user.id}}"
+            },
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            }
+          ]
+        }
       }
     },
     "deposit_required": {
@@ -1237,6 +1349,22 @@
     "pending_permit_locality_name": {
       "type": "string",
       "description": "Display name of the locality queued for deferred apply (renders the pending chip in the permitting client group)."
+    },
+    "created_by_name": {
+      "type": "string",
+      "description": "Name of the staff member who added this job. Stamped by the backend. Blank on imported jobs.",
+      "rls": {
+        "create": false,
+        "update": false
+      }
+    },
+    "created_by_staff_id": {
+      "type": "string",
+      "description": "Staff record id of the person who added this job. Stamped by the backend; decides who besides admins can see the client's contact and billing details.",
+      "rls": {
+        "create": false,
+        "update": false
+      }
     }
   },
   "required": [

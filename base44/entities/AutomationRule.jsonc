@@ -110,6 +110,10 @@
       "type": "string",
       "description": "Team member responsible for maintaining this rule"
     },
+    "created_by_name": {
+      "type": "string",
+      "description": "Name of the admin who added this rule. Stamped by the backend."
+    },
     "group": {
       "type": "string",
       "description": "Optional folder/group label for organizing rules"

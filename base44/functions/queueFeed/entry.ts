@@ -1,6 +1,7 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 import { authenticateSignShopSession } from '../../shared/signShopSession.ts';
 import { withEntityRateLimitRetry } from '../../shared/entityRateLimitRetry.ts';
+import { visibleRecord } from '../../shared/privateFields.ts';
 import {
   CRM_EVENT_TYPES,
   CRM_ACTIVITY_FIELDS,
@@ -91,7 +92,7 @@ const QUEUE_WO_FIELDS = [
   'module_key', 'project_type', 'order_type', 'module', 'type',
   // Queue filter columns (QueueFilterBar: salesperson / entered_by) + enteredBy.
   'sales_rep', 'salesperson', 'salesperson_email',
-  'created_by', 'entered_by',
+  'created_by_name', 'created_by_staff_id',
   // Order-level rush signals flattenQueueRows folds into the row's rush flag.
   'is_rush', 'rush', 'order_priority',
   // Write/notify paths mounted rows drive: deposit gate (depositGate.js) and
@@ -246,10 +247,11 @@ function projectProduct(product: any) {
   return out;
 }
 
-function projectWorkOrder(row: any, wantedModule: string) {
+function projectWorkOrder(row: any, wantedModule: string, user: any) {
   if (!row || typeof row !== 'object') return row;
-  const out: any = {};
-  for (const field of QUEUE_WO_FIELDS) out[field] = row[field];
+  const picked: any = {};
+  for (const field of QUEUE_WO_FIELDS) picked[field] = row[field];
+  const out = visibleRecord('WorkOrder', picked, user);
   const woKey = woModuleKey(row);
   const products = Array.isArray(row.products) ? row.products : [];
   if (!wantedModule) {
@@ -447,7 +449,7 @@ Deno.serve(async (req) => {
       let projectRow: (row: any) => any = (r) => r;
       if (feed === 'product_queue') {
         projection = QUEUE_WO_FIELDS;
-        projectRow = (row) => projectWorkOrder(row, moduleKey);
+        projectRow = (row) => projectWorkOrder(row, moduleKey, sessionUser);
       } else if (feed === 'crm_events') {
         projection = CRM_ACTIVITY_FIELDS;
         // The queue only ever renders taxonomy rows — the server applies the

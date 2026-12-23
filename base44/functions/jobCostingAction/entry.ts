@@ -2,6 +2,7 @@ import { createClientFromRequest } from "npm:@base44/sdk@0.8.53";
 import { withEntityRateLimitRetry } from '../../shared/entityRateLimitRetry.ts';
 import { authenticateSignShopSession } from "../../shared/signShopSession.ts";
 import { loadAllEntityRows } from "../../shared/pagedEntityRows.ts";
+import { visibleRecord } from "../../shared/privateFields.ts";
 import { aggregateModuleAccuracy } from "../../shared/moduleAccuracy.mjs";
 
 const clean = (value: any) => String(value ?? "").trim();
@@ -87,7 +88,7 @@ Deno.serve(async (req) => {
   try {
     const base44 = withEntityRateLimitRetry(createClientFromRequest(req));
     const body = await req.json().catch(() => ({}));
-    await authenticateSignShopSession(base44, body?.session_token);
+    const user = await authenticateSignShopSession(base44, body?.session_token);
     const action = clean(body?.action);
     if (!action) throw bad("An action is required.");
 
@@ -160,7 +161,7 @@ Deno.serve(async (req) => {
         success: true,
         action,
         job: rollup(workOrder, inputs),
-        work_order: workOrder,
+        work_order: visibleRecord("WorkOrder", workOrder, user),
         invoices: (Array.isArray(invoices) ? invoices : []).map((i: any) => ({
           id: clean(i?.id), invoice_number: clean(i?.invoice_number), status: clean(i?.status),
           total: num(i?.total), amount_paid: num(i?.amount_paid), balance_due: num(i?.balance_due),
@@ -180,7 +181,7 @@ Deno.serve(async (req) => {
             id: clean(m?.id), item_label: clean(m?.item_label), reason: clean(m?.reason),
             delta: num(m?.delta), unit_cost: num(m?.unit_cost),
             issued_cost: money(-num(m?.delta) * num(m?.unit_cost)),
-            note: clean(m?.note), created_by: clean(m?.created_by), created_date: clean(m?.created_date),
+            note: clean(m?.note), created_by_name: clean(m?.created_by_name), created_date: clean(m?.created_date),
           })),
       });
     }

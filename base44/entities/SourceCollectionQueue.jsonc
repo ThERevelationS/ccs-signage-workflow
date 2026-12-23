@@ -97,7 +97,21 @@
     },
     "research_dispatch_token": {
       "type": "string",
-      "description": "Short-lived reservation token used to prevent concurrent dispatchers from enqueueing the same queue row."
+      "description": "Short-lived reservation token used to prevent concurrent dispatchers from enqueueing the same queue row.",
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "created_by_id": "{{user.id}}"
+            },
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            }
+          ]
+        }
+      }
     },
     "research_dispatch_attempts": {
       "type": "integer",
@@ -114,7 +128,7 @@
     },
     "evidence_role_count": {
       "type": "number",
-      "description": "Truth-audit field: roles actually present on the linked profile's office_research — a sources_found row with <3 is an empty success and reopens."
+      "description": "Truth-audit field: roles actually present on the linked profile's office_research \u2014 a sources_found row with <3 is an empty success and reopens."
     }
   },
   "required": [

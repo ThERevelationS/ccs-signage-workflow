@@ -3,6 +3,7 @@ import { resolveFleetStaffUser } from '../../shared/fleetStaffSession.ts';
 import { resolveKioskPrincipal } from '../../shared/kioskAccess.ts';
 import { withEntityRateLimitRetry, entityCallIsolateStats } from '../../shared/entityRateLimitRetry.ts';
 import { loadVisibleLibraryRows } from '../../shared/libraryFilteredRead.ts';
+import { PRIVATE_FIELDS, visibleRecord } from '../../shared/privateFields.ts';
 
 // Session-authenticated read gateway for non-Fleet role-gated entities.
 // Staff sessions are EmailGate sessions — not Base44 app users — so direct
@@ -223,10 +224,10 @@ function roleDeniedForItem(entityName: string, user: any, item: any): string[] {
 }
 
 // Field denial for query/sort validation: no row context, so any non-admin
-// caller is denied both sets outright.
+// caller is denied every set outright.
 function roleDeniedForQuery(entityName: string, user: any): string[] {
   if (!user || user.role === 'admin') return [];
-  return [...(STAFF_FIELD_DENYLIST[entityName] || []), ...(OWNER_FIELD_DENYLIST[entityName] || [])];
+  return [STAFF_FIELD_DENYLIST, OWNER_FIELD_DENYLIST, PRIVATE_FIELDS].flatMap((list) => list[entityName] || []);
 }
 
 const MAX_LIMIT = 5000;
@@ -262,7 +263,7 @@ function projectItem(entityName: string, item: any, user?: any) {
     ...((user?.admin_permissions?.denied_fields?.[entityName]) || []),
     ...roleDeniedForItem(entityName, user, item)];
   if (!denied || !item || typeof item !== 'object') return item;
-  const clean = { ...item };
+  const clean = visibleRecord(entityName, item, user);
   for (const field of denied) delete clean[field];
   return clean;
 }
@@ -481,14 +482,15 @@ const BATCH_CONCURRENCY = 4;
 // The cache key is the request itself plus the scoping the read actually
 // applies: role tier, the caller's email for owner-scoped and library entities,
 // and the per-admin denied_fields projection scope.
-// Owner-field-denied entities (AuthorizedEmail.hr_data) also key on the caller
+// Owner-field-denied entities (AuthorizedEmail.hr_data, a job's client
+// contact details) also key on the caller
 // — cached pages are already projected, so a shared key would hand one
 // staffer's own-row HR fields to the next caller.
 // Entries share across users and across different batch combinations.
 function staffReadEntryKey(request: any, user: any, deniedFieldScope: string) {
   const entity = String(request?.entity || '').trim();
   const ownerScope = user.role !== 'admin'
-    && (OWNER_SCOPED.has(entity) || LIBRARY_ENTITIES.has(entity) || (OWNER_FIELD_DENYLIST[entity] || []).length > 0)
+    && (OWNER_SCOPED.has(entity) || LIBRARY_ENTITIES.has(entity) || Boolean(OWNER_FIELD_DENYLIST[entity] || PRIVATE_FIELDS[entity]))
     ? String(user.email || '').trim().toLowerCase() : '';
   // STAFF_FIELD_DENYLIST entities apply the same projection to every staff
   // caller, so they share a cache entry — only owner-scoped keys differ.

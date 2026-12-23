@@ -51,7 +51,7 @@ async function nextPoNumber(PurchaseOrder: any) {
   return `PO-${seq}`;
 }
 
-async function applyMovement({ Inventory, Movement, item, delta, reason, workOrderId, estimateId, note, actor, key }: any) {
+async function applyMovement({ Inventory, Movement, item, delta, reason, workOrderId, estimateId, note, user, key }: any) {
   const current = num(item?.quantity_on_hand);
   const next = money(current + delta);
   if (next < -0.0005) {
@@ -79,7 +79,7 @@ async function applyMovement({ Inventory, Movement, item, delta, reason, workOrd
       work_order_id: workOrderId,
       estimate_id: estimateId,
       note,
-      created_by: actor,
+      created_by_name: creatorStamp(user).created_by_name,
     },
     readMatches: async () => Movement.filter({ creation_request_key: key }),
     label: "Inventory movement",
@@ -204,7 +204,7 @@ Deno.serve(async (req) => {
           shipping_fee: 0,
           total: subtotal,
           notes: "Auto-generated from low-stock reorder",
-          created_by: actor,
+          ...creatorStamp(user),
           updated_by: actor,
           source_summary: { source: "low_stock_reorder", item_ids: itemIds },
         },
@@ -252,7 +252,7 @@ Deno.serve(async (req) => {
       const key = clean(body?.creation_request_key) || `movement:${itemId}:${action}:${Date.now()}`;
       const result = await applyMovement({
         Inventory, Movement, item, delta, reason, workOrderId,
-        note: clean(body?.note), actor, key,
+        note: clean(body?.note), user, key,
       });
       return Response.json({ success: true, action, ...result });
     }
