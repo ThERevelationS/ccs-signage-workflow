@@ -23,7 +23,7 @@ export function parseSignRule(line) {
   const type = Object.keys(SIGN_TYPE).find((t) => SIGN_TYPE[t].test(line)) || 'general';
   const restricted = (re) => line.match(re);
   // Prohibitions first — a "no electronic message signs" line outranks area math.
-  if (/\b(?:not permitted|prohibited|shall not be|no\s+\w+\s+signs?\s+(?:are|is)\s+(?:permitted|allowed))\b/i.test(line) && !/\b(?:except|unless)\b/i.test(line)) {
+  if (/\b(?:not permitted|prohibited|shall not be|no\s+\w+\s+signs?\s+(?:are|is)\s+(?:permitted|allowed))\b/i.test(line) && !/\b(?:except|unless)\b/i.test(line) && !/shall not be (?:considered|excluded|deemed|construed)/i.test(line)) {
     if (/(?:electronic|digital|flashing|animated|LED)/i.test(line) || /sign|billboard/i.test(line)) {
       return { rule: 'prohibited', type, detail: /(electronic|digital|flashing|animated|led|monument|freestanding|pole|billboard|off[- ]premise)/i.exec(line)?.[1]?.toLowerCase() || 'sign' };
     }
@@ -63,9 +63,9 @@ export function scanSignRules(pages) {
     const zoningPage = /sign|zon/i.test(page.title || '') || /sign/i.test(page.url || '');
     for (const raw of String(page.text || '').split(/\n|(?<=[.!?])\s+(?=[A-Z])/)) {
       const line = clean(raw);
-      if (line.length < 20 || line.length > 500 || /\.{4,}/.test(raw)) continue;
+      if (line.length < 20 || line.length > 500 || /\.{4,}/.test(raw) || /^(?:section\s+)?\d+(?:\.\d+)+\s*[-–:]?[^.]*(?:pg\.?|page)\s*\d+\s*$/i.test(line)) continue;
       const rule = parseSignRule(line);
-      if (!rule || (!zoningPage && !/\bsign\b/i.test(line))) continue;
+      if (!rule || (!zoningPage && !/\bsigns?\b/i.test(line))) continue;
       const key = `${rule.rule}|${rule.type}|${rule.value}|${line.slice(0, 120)}`;
       if (seen.has(key)) continue;
       seen.add(key);
