@@ -1,11 +1,15 @@
 {
   "name": "PermitResolutionRule",
   "type": "object",
-  "description": "Reusable jurisdiction-resolution rules minted by review decisions. When a flagged address gets resolved (staff pick or verified evidence), a rule row is written so every FUTURE lookup of the same pattern resolves automatically — reviews generalize instead of fixing one address.",
+  "description": "Reusable jurisdiction-resolution rules minted by review decisions. When a flagged address gets resolved (staff pick or verified evidence), a rule row is written so every FUTURE lookup of the same pattern resolves automatically \u2014 reviews generalize instead of fixing one address.",
   "properties": {
     "rule_type": {
       "type": "string",
-      "enum": ["postal_name_map", "address_override", "source_preference"],
+      "enum": [
+        "postal_name_map",
+        "address_override",
+        "source_preference"
+      ],
       "description": "postal_name_map: entered/postal city X -> jurisdiction Y within a county. address_override: one parcel-confirmed address -> jurisdiction. source_preference: for a county, prefer a boundary source when sources conflict."
     },
     "entered_name": {
@@ -30,7 +34,13 @@
     },
     "jurisdiction_type": {
       "type": "string",
-      "enum": ["county", "municipality", "township", "city", "village"],
+      "enum": [
+        "county",
+        "municipality",
+        "township",
+        "city",
+        "village"
+      ],
       "description": "Type of the resolved jurisdiction."
     },
     "geoid": {
@@ -43,7 +53,11 @@
     },
     "source": {
       "type": "string",
-      "enum": ["staff_review", "auto_consensus", "import"],
+      "enum": [
+        "staff_review",
+        "auto_consensus",
+        "import"
+      ],
       "default": "staff_review",
       "description": "How the rule was minted. staff_review = a human reviewed a flag."
     },
@@ -59,6 +73,28 @@
       "type": "boolean",
       "default": true,
       "description": "Set false to retire a rule without deleting it."
+    }
+  },
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
     }
   }
 }

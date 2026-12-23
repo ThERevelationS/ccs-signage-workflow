@@ -82,7 +82,7 @@
     },
     "delivery_events": {
       "type": "array",
-      "description": "Append-only send-time event trail (sent/failed + timestamp + transport). Provider webhook/bounce telemetry is unavailable — this is send-time outcome only.",
+      "description": "Append-only send-time event trail (sent/failed + timestamp + transport). Provider webhook/bounce telemetry is unavailable \u2014 this is send-time outcome only.",
       "items": {
         "type": "object",
         "properties": {
@@ -160,18 +160,9 @@
       }
     },
     "read": {
-      "$or": [
-        {
-          "user_condition": {
-            "role": "admin"
-          }
-        },
-        {
-          "user_condition": {
-            "role": "user"
-          }
-        }
-      ]
+      "user_condition": {
+        "role": "admin"
+      }
     },
     "update": {
       "user_condition": {

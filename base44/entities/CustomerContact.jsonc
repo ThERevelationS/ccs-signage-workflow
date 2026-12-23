@@ -76,7 +76,7 @@
     },
     "contact_roles": {
       "type": "array",
-      "description": "Canonical multi-role list from contactRolesModel.CONTACT_ROLES (primary | billing | jobsite | decision_maker | ap) — one contact can hold several roles that the single 'role' field cannot express.",
+      "description": "Canonical multi-role list from contactRolesModel.CONTACT_ROLES (primary | billing | jobsite | decision_maker | ap) \u2014 one contact can hold several roles that the single 'role' field cannot express.",
       "items": {
         "type": "string"
       }
@@ -135,18 +135,9 @@
       }
     },
     "read": {
-      "$or": [
-        {
-          "user_condition": {
-            "role": "admin"
-          }
-        },
-        {
-          "user_condition": {
-            "role": "user"
-          }
-        }
-      ]
+      "user_condition": {
+        "role": "admin"
+      }
     },
     "update": {
       "user_condition": {
