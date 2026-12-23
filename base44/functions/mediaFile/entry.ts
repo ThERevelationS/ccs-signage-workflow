@@ -16,7 +16,8 @@ export default async function(req: Request): Promise<Response> {
     const claims = await readFileToken(new URL(req.url).searchParams.get('t'));
     if (!claims) return refuse('This link has expired.', 403);
     const base44 = createClientFromRequest(req);
-    const asset = await base44.asServiceRole.entities.MediaAsset.get(claims.mediaId).catch((error: any) => {
+    const kept = base44.asServiceRole.entities[claims.part === 'report' ? 'PhotoReportFile' : 'MediaAsset'];
+    const asset = await kept.get(claims.mediaId).catch((error: any) => {
       if (error?.status === 404) return null;
       throw error;
     });

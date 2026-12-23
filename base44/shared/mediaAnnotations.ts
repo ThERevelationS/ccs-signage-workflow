@@ -53,7 +53,7 @@ export async function openAnnotation(ctx: MediaContext, body: any) {
 export async function openEditedParts(ctx: MediaContext, body: any) {
   const asset = await requireEditablePhoto(ctx, body?.media_id);
   const [settings, job] = await Promise.all([loadMediaSettings(ctx), requireJob(ctx, asset.work_order_id)]);
-  return { targets: await openParts(ctx, settings, job, asset, EDITED_PARTS, false) };
+  return { targets: await openParts(ctx, settings, job, asset, EDITED_PARTS, null) };
 }
 
 // Told apart from other problems so the editor can offer to save on top.

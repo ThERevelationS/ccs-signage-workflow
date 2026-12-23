@@ -6,6 +6,19 @@
     "company_id": {
       "type": "string"
     },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "media",
+        "report"
+      ],
+      "enumColors": [
+        "blue",
+        "purple"
+      ],
+      "default": "media",
+      "description": "Whether media_id names a photo or video (MediaAsset) or a report PDF (PhotoReportFile)."
+    },
     "media_id": {
       "type": "string"
     },

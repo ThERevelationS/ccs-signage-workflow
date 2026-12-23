@@ -9,6 +9,7 @@ export const MEDIA_LIMITS = {
   photo_bytes: 50 * MB,
   video_bytes: 100 * MB,
   derivative_bytes: 8 * MB,
+  report_bytes: 50 * MB,
   batch: 20,
   page: 80,
   tiles: 24,
@@ -70,6 +71,8 @@ export function sniffMediaType(bytes: Uint8Array): string {
   return ['moov', 'mdat', 'wide', 'free', 'skip'].includes(ascii(4, 8)) ? 'video/quicktime' : '';
 }
 
+export const isPdf = (bytes: Uint8Array) => String.fromCharCode(...bytes.subarray(0, 5)) === '%PDF-';
+
 // ---------- uploads ----------
 
 export function cleanTags(values: unknown): string[] {
@@ -83,7 +86,7 @@ export function cleanTags(values: unknown): string[] {
 
 export const cleanDescription = (value: unknown) => String(value ?? '').replace(/\r\n/g, '\n').trim().slice(0, MEDIA_LIMITS.description);
 
-const isDay = (value: unknown) => /^\d{4}-\d{2}-\d{2}$/.test(String(value || '')) && !Number.isNaN(Date.parse(`${value}T00:00:00Z`));
+export const isDay = (value: unknown) => /^\d{4}-\d{2}-\d{2}$/.test(String(value || '')) && !Number.isNaN(Date.parse(`${value}T00:00:00Z`));
 
 // Turns one client-described file into the fields a MediaAsset stores. Throws a
 // plain-language error when the file cannot be accepted.
@@ -211,11 +214,13 @@ export const STORAGE_CATEGORIES: Record<string, string> = {
   photo_original: 'Original photos',
   video_original: 'Original videos',
   preview: 'Previews and marked-up copies',
+  report: 'Report PDFs',
 };
 
-export const categoryOf = (kind: string) => (kind === 'video' ? 'video_original' : 'photo_original');
+const KIND_CATEGORY: Record<string, string> = { video: 'video_original', report: 'report' };
+export const categoryOf = (kind: string) => KIND_CATEGORY[kind] || 'photo_original';
 
-const CATEGORY_FOLDER: Record<string, string> = { photo_original: 'Photos', video_original: 'Videos', preview: 'Previews' };
+const CATEGORY_FOLDER: Record<string, string> = { photo_original: 'Photos', video_original: 'Videos', preview: 'Previews', report: 'Reports' };
 export const categoryFolder = (category: string) => CATEGORY_FOLDER[category] || 'Photos';
 
 export function cleanStorageRules(values: unknown) {
@@ -233,7 +238,8 @@ export function cleanStorageRules(values: unknown) {
 }
 
 // Most specific match wins: job, then customer, then company — and within each,
-// a rule for this kind of file beats a rule for everything.
+// a rule for this kind of file beats a rule for everything. Reports go where the
+// photos go until someone chooses a place for them.
 export function resolveStorageRoute(rules: any[], target: { work_order_id?: string; customer_id?: string; category: string }) {
   const levels: Array<[string, string, string]> = [
     ['job', target.work_order_id || '', 'Job'],
@@ -242,7 +248,7 @@ export function resolveStorageRoute(rules: any[], target: { work_order_id?: stri
   ];
   for (const [scope, id, label] of levels) {
     if (scope !== 'company' && !id) continue;
-    for (const category of [target.category, '*']) {
+    for (const category of [target.category, '*', ...(target.category === 'report' ? ['photo_original'] : [])]) {
       const rule = rules.find((item) => item.scope === scope && item.scope_id === id && item.category === category);
       if (!rule) continue;
       const what = category === '*' ? 'everything' : STORAGE_CATEGORIES[category].toLowerCase();
@@ -261,6 +267,8 @@ export const FOLDER_TOKENS = [
 export const FILE_TOKENS = [...FOLDER_TOKENS, 'OriginalName', 'Time', 'Employee'];
 export const DEFAULT_FOLDER_TEMPLATE = 'Customers/{CustomerName}/{JobNumber}/{MediaCategory}';
 export const DEFAULT_FILE_TEMPLATE = '{Year}-{Month}-{Day} {Time} {CustomerName}';
+// People look for a report by its title, so photo naming doesn't apply to it.
+export const REPORT_FILE_TEMPLATE = '{Year}-{Month}-{Day} {OriginalName}';
 
 export function templateProblem(template: unknown, tokens: string[], isFile = false): string {
   const value = String(template || '').trim();
@@ -315,6 +323,12 @@ export function renderFileName(template: string, values: Record<string, string>,
   const base = sanitizeFolderName(fill(template, values).trim() || values.OriginalName || 'photo');
   return `${base.slice(0, 110).trim()} ${uniqueId}.${ext}`;
 }
+
+// A saved report PDF is stored by the same code as a photo, so it is described
+// the way a photo is.
+export const reportAsFile = (row: any) => ({
+  ...row, kind: 'report', file_name: `${row.title}.pdf`, file_ext: 'pdf', mime_type: 'application/pdf', captured_day: row.made_day, uploaded_by_name: row.made_by_name,
+});
 
 // ---------- settings ----------
 

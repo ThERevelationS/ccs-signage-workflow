@@ -15,6 +15,7 @@ import { deleteMedia, moveMedia, restoreMedia, tagMedia, updateMedia } from './m
 import { mediaError } from './mediaModel.ts';
 import { bootstrap, getLinks, getMedia, getTiles, jobSummary, listMedia, listMediaIds, listPeople } from './mediaReads.ts';
 import { getSettings, previewRoute, renameTag, saveSettings, saveTagLibrary, testProvider } from './mediaSettings.ts';
+import { beginReportFile, deleteReport, deleteReportFile, finishReportFile, listReports, openReport, openReportFile, reportParts, saveReport } from './photoReports.ts';
 import { attachPhotos, detachPhotos, jobTasks, openTask, overrideTaskNeeds, photoTasks, punchList, saveTaskAnswers, saveTaskNeeds, taskMarks } from './mediaTasks.ts';
 import { listTransfers, retryTransfers } from './mediaTransfers.ts';
 import { beginUploads, cancelUploads, completeUploads } from './mediaUploads.ts';
@@ -80,6 +81,15 @@ const ACTIONS: Record<string, (ctx: MediaContext, body: any) => Promise<any>> = 
   gallery_approve: approveGallery,
   gallery_hide: hideGallery,
   gallery_delete: deleteGallery,
+  reports: listReports,
+  report_open: openReport,
+  report_parts: reportParts,
+  report_save: saveReport,
+  report_delete: deleteReport,
+  report_file_begin: beginReportFile,
+  report_file_finish: finishReportFile,
+  report_file_open: openReportFile,
+  report_file_delete: deleteReportFile,
   storage_health: storageHealth,
   settings_get: getSettings,
   settings_save: saveSettings,

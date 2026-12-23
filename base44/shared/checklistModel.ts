@@ -206,6 +206,21 @@ function tryAnswer(item: any, value: any) {
   }
 }
 
+// How an answer reads on a timeline or in a report.
+export function answerText(item: any, answer: any): string {
+  if (answer?.na) return 'Doesn\'t apply';
+  const value = answer?.value;
+  switch (item.kind) {
+    case 'check': return 'Checked';
+    case 'yes_no': return value === 'yes' ? 'Yes' : 'No';
+    case 'measure': return String(value?.text || '');
+    case 'rating': return `${value} out of 5`;
+    case 'date': return new Date(`${value}T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+    case 'time': return new Date(`2000-01-01T${value}:00Z`).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' });
+    default: return [Array.isArray(value) ? value.join(', ') : String(value ?? ''), item.unit].filter(Boolean).join(' ');
+  }
+}
+
 // Answers a new checklist starts with.
 export const presetAnswers = (definition: any) =>
   Object.fromEntries(allItems(definition).filter((item) => item.preset !== undefined).map((item) => [item.id, { value: item.preset }]));

@@ -3,7 +3,7 @@
 // make the photo visible. Repeating any step is safe.
 import { jobStamp, loadJobs, MediaContext } from './mediaContext.ts';
 import { signAppFiles } from './mediaLinks.ts';
-import { categoryOf, cleanUpload, MEDIA_LIMITS, mediaError, mediaTypeOf, sniffMediaType } from './mediaModel.ts';
+import { categoryOf, cleanUpload, isPdf, MEDIA_LIMITS, mediaError, mediaTypeOf, sniffMediaType } from './mediaModel.ts';
 import { publicWithTiles } from './mediaReads.ts';
 import { driveRootId, loadMediaSettings, placeFile, routeFor } from './mediaSettings.ts';
 import { deleteDriveFile, openDriveUpload, readDriveBytes, readDriveFile } from './mediaStorageDrive.ts';
@@ -31,12 +31,12 @@ async function openPart(ctx: MediaContext, settings: any, job: any, asset: any, 
   };
 }
 
-// Opens several parts of one photo. Reservations are remembered on the photo so
-// a repeated upload reuses the same files; markup copies skip that, because the
-// copy already on the photo must stay in place until the new one is saved.
-export async function openParts(ctx: MediaContext, settings: any, job: any, asset: any, parts: string[], remember = true) {
+// Opens several parts of one photo. Reservations are remembered on its record in
+// `holder`, so a repeated upload reuses the same files. Markup copies have none,
+// because the copy already on the photo must stay until the new one is saved.
+export async function openParts(ctx: MediaContext, settings: any, job: any, asset: any, parts: string[], holder: any = ctx.db.MediaAsset) {
   const plans = parts.map((part) => {
-    const reserved = remember ? asset.objects?.[part] : null;
+    const reserved = holder ? asset.objects?.[part] : null;
     const category = part === 'original' ? categoryOf(asset.kind) : 'preview';
     return { part, reserved, provider: reserved?.provider || routeFor(ctx, settings, job, category).provider };
   });
@@ -46,10 +46,10 @@ export async function openParts(ctx: MediaContext, settings: any, job: any, asse
   const reservations: Record<string, any> = {};
   opened.forEach((result: any, index) => {
     targets[plans[index].part] = result.target;
-    if (remember && result.reserve) reservations[`objects.${plans[index].part}`] = result.reserve;
+    if (holder && result.reserve) reservations[`objects.${plans[index].part}`] = result.reserve;
   });
   if (Object.keys(reservations).length) {
-    await ctx.db.MediaAsset.updateMany({ id: asset.id, company_id: ctx.companyId }, { $set: reservations });
+    await holder.updateMany({ id: asset.id, company_id: ctx.companyId }, { $set: reservations });
   }
   return targets;
 }
@@ -133,7 +133,12 @@ export async function beginUploads(ctx: MediaContext, body: any) {
 }
 
 function checkContents(asset: any, part: string, firstBytes: Uint8Array | null) {
-  const mime = sniffMediaType(firstBytes || new Uint8Array());
+  const bytes = firstBytes || new Uint8Array();
+  if (asset.kind === 'report') {
+    if (!isPdf(bytes)) throw mediaError('The stored file is not a PDF.', 415);
+    return asset.mime_type;
+  }
+  const mime = sniffMediaType(bytes);
   const kind = part === 'original' ? asset.kind : 'photo';
   if (mediaTypeOf('', mime)?.kind !== kind) throw mediaError(`${asset.file_name} is not a readable ${kind}.`, 415);
   return mime;

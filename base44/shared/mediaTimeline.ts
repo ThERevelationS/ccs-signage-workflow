@@ -1,6 +1,6 @@
 // Everything recorded about one job, newest first: photos, videos, checklist
 // answers, task updates and notes, each from where it already lives.
-import { allItems, checklistTitle } from './checklistModel.ts';
+import { allItems, answerText, checklistTitle } from './checklistModel.ts';
 import { idsOf, ours } from './jobTasks.ts';
 import { loadJobs, MediaContext } from './mediaContext.ts';
 import { describeJob, mediaError, STAGES } from './mediaModel.ts';
@@ -18,16 +18,6 @@ const moment = (value: unknown) => {
   const parsed = Date.parse(/[zZ]|[+-]\d\d:?\d\d$/.test(text) || !text.includes('T') ? text : `${text}Z`);
   return Number.isFinite(parsed) ? parsed : 0;
 };
-
-function answerText(item: any, answer: any) {
-  if (answer.na) return 'Doesn\'t apply';
-  const { value } = answer;
-  if (value === true) return 'Checked';
-  if (item.kind === 'yes_no') return value === 'yes' ? 'Yes' : 'No';
-  if (item.kind === 'measure') return String(value?.text || '');
-  if (item.kind === 'rating') return `${value} out of 5`;
-  return [Array.isArray(value) ? value.join(', ') : String(value ?? ''), item.unit].filter(Boolean).join(' ');
-}
 
 function checklistEntries(row: any) {
   const name = checklistTitle(row);

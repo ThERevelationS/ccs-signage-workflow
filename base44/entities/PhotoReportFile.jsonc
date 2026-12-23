@@ -1,0 +1,104 @@
+{
+  "name": "PhotoReportFile",
+  "type": "object",
+  "description": "One PDF saved from a photo report. Kept exactly as it was made: later changes to the report, or to the photos in it, never reach it. Written and read only by the media backend functions.",
+  "properties": {
+    "company_id": {
+      "type": "string"
+    },
+    "operation_id": {
+      "type": "string",
+      "description": "Client id of the save, so a repeated save never keeps the same PDF twice."
+    },
+    "report_id": {
+      "type": "string"
+    },
+    "work_order_id": {
+      "type": "string",
+      "description": "Job the report is about."
+    },
+    "customer_id": {
+      "type": "string",
+      "description": "Customer on the job when it was saved."
+    },
+    "title": {
+      "type": "string",
+      "description": "Title the report had then."
+    },
+    "version": {
+      "type": "number",
+      "description": "1, 2, 3 per report. A number is never used again, even after that PDF is deleted."
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "uploading",
+        "ready"
+      ],
+      "enumColors": [
+        "yellow",
+        "green"
+      ],
+      "default": "uploading"
+    },
+    "pages": {
+      "type": "number"
+    },
+    "size_bytes": {
+      "type": "number"
+    },
+    "checksum": {
+      "type": "string",
+      "description": "SHA-256 of the PDF."
+    },
+    "objects": {
+      "type": "object",
+      "additionalProperties": true,
+      "description": "Where the PDF is stored, under 'original': provider, key, folder, size, type, status and verification time."
+    },
+    "made_by_email": {
+      "type": "string"
+    },
+    "made_by_name": {
+      "type": "string"
+    },
+    "made_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "made_day": {
+      "type": "string",
+      "format": "date",
+      "description": "Local calendar day it was made, used in its file name."
+    }
+  },
+  "required": [
+    "company_id",
+    "operation_id",
+    "report_id",
+    "work_order_id",
+    "title"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "__photoreportfile_backend_only__"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "__photoreportfile_backend_only__"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "__photoreportfile_backend_only__"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "__photoreportfile_backend_only__"
+      }
+    }
+  }
+}

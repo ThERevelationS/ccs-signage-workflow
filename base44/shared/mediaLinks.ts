@@ -67,8 +67,9 @@ export async function readFileToken(token: unknown) {
 }
 
 // 'drive_preview' is the picture Google Drive makes of an original, used when a
-// photo has no preview of its own.
-export const objectFor = (asset: any, part: string) => asset?.objects?.[part === 'drive_preview' ? 'original' : part];
+// photo has no preview of its own. 'report' is a report PDF, which is kept apart
+// from the photos and only has the one file.
+export const objectFor = (asset: any, part: string) => asset?.objects?.[['drive_preview', 'report'].includes(part) ? 'original' : part];
 
 // Links for one part of several photos: { mediaId: { url, expires_at } }.
 export async function linkParts(ctx: { base44: any; appUrl: string }, assets: any[], part: string): Promise<Record<string, MediaLink>> {

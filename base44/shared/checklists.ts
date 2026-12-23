@@ -60,7 +60,7 @@ const SHOWN = [
 ];
 const brief = (row: any) => Object.fromEntries(SHOWN.filter((field) => row[field] !== undefined && row[field] !== null).map((field) => [field, row[field]]));
 
-const tasksOnJob = (row: any, job: any) => Object.fromEntries(Object.entries(row.task_ids || {}).map(([item, id]) => {
+export const tasksOnJob = (row: any, job: any) => Object.fromEntries(Object.entries(row.task_ids || {}).map(([item, id]) => {
   const task = list(job.notes).find((one) => String(one?.id) === id);
   return [item, task ? describeTask(task, job) : { removed: true }];
 }));
@@ -328,7 +328,7 @@ export async function restoreChecklist(ctx: MediaContext, body: any) {
 
 // ---------- many at once ----------
 
-function summarize(row: any, job: any, view: any) {
+export function summarize(row: any, job: any, view: any) {
   const cover = coverOn(row, job);
   const tasks = Object.values(tasksOnJob(row, job)).filter((task: any) => !task.removed && !task.completed) as any[];
   // One that only adds tasks is finished as soon as they are.

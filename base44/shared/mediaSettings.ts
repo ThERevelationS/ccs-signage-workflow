@@ -3,7 +3,7 @@
 import { auditMedia, MediaContext, requireJob } from './mediaContext.ts';
 import {
   categoryOf, cleanStorageRules, cleanTags, FILE_TOKENS, FOLDER_TOKENS, MEDIA_LIMITS, mediaError, namingValues, normalizeMediaSettings,
-  renderFileName, renderFolder, resolveStorageRoute, STORAGE_CATEGORIES, STORAGE_PROVIDERS, templateProblem,
+  renderFileName, renderFolder, REPORT_FILE_TEMPLATE, resolveStorageRoute, STORAGE_CATEGORIES, STORAGE_PROVIDERS, templateProblem,
 } from './mediaModel.ts';
 import { driveAccount, ensureDriveRoot, testDrive } from './mediaStorageDrive.ts';
 import { linkedCustomerFolder, serverStatus } from './mediaStorageServer.ts';
@@ -61,7 +61,8 @@ export async function placeFile(ctx: MediaContext, settings: any, input: { job: 
     if (linked) folder = `${linked}/${values.JobNumber ? renderFolder('{JobNumber}/{MediaCategory}', values) : values.MediaCategory}`;
   }
   const uniqueId = String(input.asset.id || 'xxxxxxxx').slice(-8);
-  const name = renderFileName(settings.storage.file_template, values, derived ? `${uniqueId} ${derived}` : uniqueId, derived ? 'jpg' : input.asset.file_ext || 'jpg');
+  const template = category === 'report' ? REPORT_FILE_TEMPLATE : settings.storage.file_template;
+  const name = renderFileName(template, values, derived ? `${uniqueId} ${derived}` : uniqueId, derived ? 'jpg' : input.asset.file_ext || 'jpg');
   return { folder, name };
 }
 
@@ -148,16 +149,21 @@ export async function testProvider(ctx: MediaContext, provider: string) {
   return { ok: true, provider };
 }
 
+const SAMPLES: Record<string, any> = {
+  video_original: { kind: 'video', file_ext: 'mp4', file_name: 'IMG_2041.MOV' },
+  report: { kind: 'report', file_ext: 'pdf', file_name: 'Completion report.pdf' },
+};
+const SAMPLE_PHOTO = { kind: 'photo', file_ext: 'jpg', file_name: 'IMG_2041.JPG' };
+
 export async function previewRoute(ctx: MediaContext, body: any) {
   requireStorageAdmin(ctx);
   const [settings, job] = await Promise.all([loadMediaSettings(ctx, true), requireJob(ctx, body?.work_order_id)]);
   const draft = body?.storage ? normalizeMediaSettings({ storage: { ...settings.storage, ...body.storage } }) : settings;
   const category = STORAGE_CATEGORIES[body?.category] ? String(body.category) : 'photo_original';
-  const kind = category === 'video_original' ? 'video' : 'photo';
   const route = routeFor(ctx, draft, job, category);
   const now = new Date().toISOString();
   const asset = {
-    id: 'a1b2c3d4', kind, file_ext: kind === 'video' ? 'mp4' : 'jpg', file_name: kind === 'video' ? 'IMG_2041.MOV' : 'IMG_2041.JPG',
+    id: 'a1b2c3d4', ...(SAMPLES[category] || SAMPLE_PHOTO),
     captured_day: now.slice(0, 10), captured_time: '09:30', uploaded_by_name: ctx.user.full_name || ctx.user.email,
   };
   const describe = async (provider: string) => ({

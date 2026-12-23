@@ -1,0 +1,91 @@
+{
+  "name": "PhotoReport",
+  "type": "object",
+  "description": "A report about one job, put together by staff: which photos, checklists and tasks are in it, in what order, and how its pages look. The PDFs saved from it are in PhotoReportFile. Written and read only by the media backend functions.",
+  "properties": {
+    "company_id": {
+      "type": "string"
+    },
+    "operation_id": {
+      "type": "string",
+      "description": "Client id of the save that created it, so a repeated save never makes a second one."
+    },
+    "work_order_id": {
+      "type": "string",
+      "description": "Job the report is about."
+    },
+    "title": {
+      "type": "string"
+    },
+    "look": {
+      "type": "object",
+      "additionalProperties": true,
+      "description": "Page orientation, photos per page, and what is shown: branding, job details, photo descriptions, dates and names."
+    },
+    "sections": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": true
+      },
+      "default": [],
+      "description": "The parts of the report in order: photos, before and after, a checklist, tasks with their proof, or text. They refer to photos, checklists and tasks; nothing is copied."
+    },
+    "revision": {
+      "type": "number",
+      "default": 1,
+      "description": "Goes up on every save. A save names the one it started from, so two people can't overwrite each other."
+    },
+    "made": {
+      "type": "number",
+      "default": 0,
+      "description": "How many PDFs were ever saved from it, which is what the next one is numbered from."
+    },
+    "last_file": {
+      "type": "object",
+      "additionalProperties": true,
+      "description": "Newest PDF that is still kept: { id, version, at, by }. Blank when there is none."
+    },
+    "added_by_email": {
+      "type": "string"
+    },
+    "added_by_name": {
+      "type": "string"
+    },
+    "saved_by_name": {
+      "type": "string"
+    },
+    "saved_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "required": [
+    "company_id",
+    "operation_id",
+    "work_order_id",
+    "title"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "__photoreport_backend_only__"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "__photoreport_backend_only__"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "__photoreport_backend_only__"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "__photoreport_backend_only__"
+      }
+    }
+  }
+}

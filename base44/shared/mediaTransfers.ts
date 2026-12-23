@@ -2,7 +2,7 @@
 // its own, and can fail or be retried without touching the original.
 import { loadJobs, MediaContext } from './mediaContext.ts';
 import { linkParts } from './mediaLinks.ts';
-import { mediaError } from './mediaModel.ts';
+import { mediaError, reportAsFile } from './mediaModel.ts';
 import { driveRootId, loadMediaSettings, placeFile } from './mediaSettings.ts';
 import { copyIntoDrive, readDriveFile } from './mediaStorageDrive.ts';
 import { queueServerCopy, serverCopyState, serverOnline } from './mediaStorageServer.ts';
@@ -14,7 +14,7 @@ const SERVER_OFFLINE = 'Waiting for the shop server to come back online.';
 export async function queueCopy(ctx: MediaContext, settings: any, job: any, asset: any, provider: string) {
   const { folder, name } = await placeFile(ctx, settings, { job, asset, provider });
   return ctx.db.MediaTransfer.create({
-    company_id: ctx.companyId, media_id: asset.id, work_order_id: asset.work_order_id, file_name: asset.file_name,
+    company_id: ctx.companyId, kind: asset.kind === 'report' ? 'report' : 'media', media_id: asset.id, work_order_id: asset.work_order_id, file_name: asset.file_name,
     size_bytes: asset.size_bytes, provider, status: 'queued', folder, target_name: name, attempts: 0,
   });
 }
@@ -23,9 +23,11 @@ const finish = (ctx: MediaContext, transfer: any, patch: any) =>
   ctx.db.MediaTransfer.update(transfer.id, { lease_until: new Date(0).toISOString(), ...patch });
 
 async function startCopy(ctx: MediaContext, transfer: any) {
-  const asset = await ctx.db.MediaAsset.get(transfer.media_id);
-  if (asset?.company_id !== ctx.companyId) throw mediaError('The original photo no longer exists.', 404);
-  const link = (await linkParts(ctx, [asset], 'original'))[asset.id];
+  const isReport = transfer.kind === 'report';
+  const row = await ctx.db[isReport ? 'PhotoReportFile' : 'MediaAsset'].get(transfer.media_id);
+  if (row?.company_id !== ctx.companyId) throw mediaError('The original no longer exists.', 404);
+  const asset = isReport ? reportAsFile(row) : row;
+  const link = (await linkParts(ctx, [asset], isReport ? 'report' : 'original'))[asset.id];
   if (!link) throw mediaError('The original could not be opened for copying.', 502);
   const settings = await loadMediaSettings(ctx);
 
