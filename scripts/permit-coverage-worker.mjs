@@ -52,12 +52,12 @@ async function cycle(once) {
   // processes, so concurrency is nearly free and the machine has idle cores.
   // State mutation stays in the single-threaded main flow (no races), and
   // host-pace.mjs already serializes same-host requests fleet-wide.
-  const CONCURRENCY = Number(process.env.COVERAGE_SCAN_CONCURRENCY || 5);
+  const CONCURRENCY = Number(process.env.COVERAGE_SCAN_CONCURRENCY || 10);
   const seen = new Set();
   const until = Date.now() + 240000;
   const queue = [];
   for (const job of due) {
-    if (queue.length >= 40) break;
+    if (queue.length >= 150) break;
     if (seen.has(job.row.locality_id)) continue;
     seen.add(job.row.locality_id);
     queue.push(job);
@@ -101,6 +101,6 @@ if (isMainThread) {
 } else {
   while (true) {
     try { await cycle(false); } catch (err) { console.error('Coverage:', err.message); }
-    await sleep(60000);
+    await sleep(15000);
   }
 }
