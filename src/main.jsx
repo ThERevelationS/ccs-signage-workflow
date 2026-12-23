@@ -15,11 +15,6 @@ if (previewQaHost && new URLSearchParams(window.location.search).get('permitting
   import('./components/admin/PermittingReviewBrowserFixture.jsx').then(({ default: Fixture }) => {
     root.render(<AppErrorBoundary><CcsMantineProvider><Fixture /></CcsMantineProvider></AppErrorBoundary>);
   });
-} else if (previewQaHost && new URLSearchParams(window.location.search).get('photoLab')) {
-  import('./photoLab/start.js').then(({ start }) => {
-    start(new URLSearchParams(window.location.search).get('photoLab'));
-    root.render(<AppErrorBoundary><CcsMantineProvider><App /></CcsMantineProvider></AppErrorBoundary>);
-  });
 } else {
   root.render(<AppErrorBoundary><CcsMantineProvider><App /></CcsMantineProvider></AppErrorBoundary>);
 }
