@@ -277,8 +277,102 @@ async function board(check) {
   check("and the card can still tick it", !alerts.length, alerts);
 }
 
+// Fills the job with tasks in every state, for looking at the screens.
+async function dress() {
+  const mine = db.MediaAsset.rows.filter((row) => row.work_order_id === JOBS[0].id);
+  const put = (task_id, index, role, pin) => db.MediaTaskLink.create({ media_id: mine[index].id, work_order_id: JOBS[0].id, task_id, role, pin });
+  await put("task_lab_1", 0, "before", { x: 0.3, y: 0.42 });
+  await put("task_lab_2", 0, "before", { x: 0.7, y: 0.3 });
+  await put("task_lab_2", 3, "done");
+  await put("task_lab_2", 5, "reference");
+  await put("task_lab_4", 0, "before", { x: 0.55, y: 0.68 });
+  await put("task_lab_4", 2, "done");
+  await db.TaskRequirement.create({ work_order_id: JOBS[0].id, task_id: "task_lab_1", rules: { photos: 1 } });
+  await db.TaskRequirement.create({ work_order_id: JOBS[0].id, task_id: "task_lab_2", rules: { before: true, photos: 2, note: true, number: { label: "Amp draw", unit: "A" }, tags: [] } });
+}
+const openList = async () => { await dress(); await photosReady(); await tap("Tasks"); await until(() => find(/Replace the cracked/), "the list"); };
+
+async function marker(check) {
+  await photosReady();
+  await tap(tiles()[1]);
+  await until(photoShown, "the photo");
+  await tap("Mark up");
+  const board = () => document.querySelector("canvas[aria-label^='Photo with']");
+  await until(board, "the editor");
+  await wait(700);
+  await tap("Adjust photo");
+  await tap("Turn right");
+  await tap("Flip left to right");
+  await press("Escape");
+  await wait(300);
+  await tap("Numbered marker");
+  await drag(board().parentElement, [[0.4, 0.4]]);
+  await type(document.querySelector("input[aria-label='Marker note']"), "Loose trim cap");
+  await tap("Make it a task");
+  const box = await until(() => windowWith("Pin a task here"), "the new task window");
+  check("the marker's note becomes the task", box.querySelector("#new-task").value === "Loose trim cap");
+  await tap("Add task");
+  await until(() => find("Open its task"), "the marker to know its task");
+  check("the marker now opens its task", true);
+  await tap("Save");
+  await until(() => document.querySelector("button[aria-label^='Pin 1']"), "the pin", 15000);
+  await wait(300);
+  const [link] = db.MediaTaskLink.rows;
+  const { document: doc } = db.MediaAnnotation.rows[0];
+  const [mark] = doc.objects;
+  check("the pin sits on the marker", pinIsOn("Pin 1", mark.cx / doc.width, mark.cy / doc.height), [link.pin, mark.cx / doc.width, mark.cy / doc.height]);
+}
+
+// Sending new files from a task, and removing a photo that proves something.
+async function proof(check) {
+  await openList();
+  await tap(find(/Replace the cracked/));
+  const panel = await until(() => windowWith("Before it can be finished"), "the task window");
+  await tap("Add photos of the finished work");
+  const add = await until(() => windowWith("Tags and the description"), "the add window");
+  const transfer = new DataTransfer();
+  transfer.items.add(await paint("#0f766e", "Fixed"));
+  const input = add.querySelector("input[type=file]");
+  input.files = transfer.files;
+  input.dispatchEvent(new Event("change", { bubbles: true }));
+  await until(() => windowWith("2 of 2"), "the new photo to count", 20000);
+  const sent = db.MediaAsset.rows.find((row) => row.file_name === "Fixed.jpg");
+  check("a photo sent from a task is attached as finished work", db.MediaTaskLink.rows.some((row) => row.media_id === sent.id && row.role === "done" && row.task_id === "task_lab_2"));
+  const note = document.querySelector("#task-note");
+  await type(note, "Swapped the face and resealed it");
+  note.blur();
+  await type(document.querySelector("#task-number"), "2.4");
+  document.querySelector("#task-number").blur();
+  await until(() => find("Mark done") && !find("Mark done").disabled, "the answers to count");
+  check("the explanation and reading are saved and count", db.TaskRequirement.rows[1].answers.number === 2.4 && db.TaskRequirement.rows[1].answers.note.startsWith("Swapped"), db.TaskRequirement.rows[1].answers);
+  await press("Escape");
+  await wait(400);
+  await tap("Grid");
+  await until(() => tiles().length > 5, "the grid");
+  await tap(tiles()[0]);
+  await until(photoShown, "the photo");
+  await tap(find("More", document.querySelector("[role=dialog]")));
+  await tap("Delete");
+  const ask = await until(() => document.querySelector("[role=alertdialog]"), "the question");
+  check("deleting a photo that's on a task asks first", /attached to/.test(ask.textContent), ask.textContent);
+  await tap(find("Cancel", ask));
+  await wait(300);
+  check("saying no keeps it", db.MediaAsset.rows.every((row) => row.status === "ready"));
+  await tap(find("More", document.querySelector("[role=dialog]")));
+  await tap("Delete");
+  await tap(find("Delete", await until(() => document.querySelector("[role=alertdialog]"), "the question again")));
+  await until(() => db.MediaAsset.rows.some((row) => row.status === "deleted"), "the delete");
+  check("saying yes deletes it", Boolean(panel));
+}
+
 export const SCENARIOS = {
-  pins, board,
+  pins, board, marker, proof,
+  attach: async () => { await openList(); await tap("Grid"); await until(() => tiles().length > 5, "the grid"); await tap(tiles()[0]); await until(photoShown, "the photo"); await wait(500); await tap(find("Tasks", document.querySelector("[role=dialog]"))); await tap("Put the photo on a task"); await tap("Existing task"); },
+  list: openList,
+  panel: async () => { await openList(); await tap(find(/Replace the cracked/)); },
+  needs: async () => { await openList(); await tap(find(/Replace the cracked/)); await tap("Change"); },
+  pinned: async () => { await dress(); await photosReady(); await tap(tiles()[1]); await wait(300); },
+  mine: async () => { await dress(); },
   look: async () => {},
   viewer: async () => {
     await photosReady();

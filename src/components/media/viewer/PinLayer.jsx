@@ -5,7 +5,8 @@ import { STATUS, statusOf, taskKey } from "../tasks/taskModel";
 import { toShown } from "./pinFrame";
 
 const COLORS = { open: "bg-violet-600", overdue: "bg-red-600", blocked: "bg-amber-600", done: "bg-emerald-600" };
-// More labels than this would cover the photo, so they wait for a pointer.
+// More labels than this would cover the photo, so they wait for a pointer. A
+// phone has no room for any; there a tap on the pin opens the task.
 const MOST_LABELS = 4;
 
 // Task pins over the photo. They stay the same size at every zoom, with the
@@ -30,7 +31,15 @@ export default function PinLayer({ tasks, frame, view, picture, slide, inert }) 
             <span className={cn("absolute bottom-[6px] left-1/2 grid h-7 w-7 -translate-x-1/2 rotate-45 place-items-center rounded-full rounded-br-none border-2 border-white shadow-md group-focus-visible/pin:ring-2 group-focus-visible/pin:ring-violet-400", COLORS[status])}>
               <span className="-rotate-45 text-xs font-bold text-white">{status === "done" ? <Check className="h-4 w-4" strokeWidth={3} aria-hidden="true" /> : task.number}</span>
             </span>
-            <span className={cn("absolute left-[calc(100%-4px)] top-1.5 max-w-40 truncate rounded-md bg-black/80 px-2 py-1 text-xs font-medium text-white", pins.length > MOST_LABELS && "hidden group-hover/pin:block group-focus-visible/pin:block")} aria-hidden="true">{task.text}</span>
+            <span
+              className={cn(
+                "absolute top-1.5 max-w-40 truncate rounded-md bg-black/80 px-2 py-1 text-xs font-medium text-white max-md:hidden",
+                spot.x > 0.6 ? "right-[calc(100%-4px)]" : "left-[calc(100%-4px)]", pins.length > MOST_LABELS && "hidden group-hover/pin:block group-focus-visible/pin:block",
+              )}
+              aria-hidden="true"
+            >
+              {task.text}
+            </span>
           </button>
         );
       })}

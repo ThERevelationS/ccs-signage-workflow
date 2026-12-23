@@ -33,6 +33,8 @@ export const JOBS = [
   { client_name: "Fairview Elementary", title: "Digital message center", est_inv_at: "EST-2058", current_stage: "permitting", install_location: "15 School Ln, Loveland, OH", customer_id: "" },
 ].map((job, index) => ({ id: id("b", index + 1), company_id: user.company_id, products: [], completed: false, ...job, notes: LAB_TASKS[index] || [], updated_date: `2026-12-2${index}T12:00:00Z`, created_date: "2026-11-02T12:00:00Z" }));
 
+if (/photoLab=board/.test(window.location.search)) Object.assign(JOBS[0], { is_rider: true, rider_stage: "installation" });
+
 const TAGS = ["Before", "After", "Measurements", "Damage", "Electrical", "Site Survey"];
 const two = (value) => String(value).padStart(2, "0");
 const makePhotos = (count) => Array.from({ length: count }, (_, index) => {

@@ -80,7 +80,7 @@ export default function TaskPanel({ task: asked, notice, onClose }) {
 
   return (
     <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
-      <DialogContent className={cn(SHEET, ABOVE, "flex max-w-2xl flex-col gap-0 overflow-hidden p-0")}>
+      <DialogContent onOpenAutoFocus={(event) => { event.preventDefault(); event.currentTarget.focus(); }} className={cn(SHEET, ABOVE, "flex max-w-2xl flex-col gap-0 overflow-hidden p-0")}>
         <TaskHeading task={task} state={state} onLeave={onClose} />
         <div className="min-h-40 flex-1 space-y-5 overflow-y-auto p-5">
           {notice && !state?.met && <p role="alert" className="rounded-lg bg-amber-100 p-3 text-sm text-amber-950 dark:bg-amber-950 dark:text-amber-100">{notice}</p>}

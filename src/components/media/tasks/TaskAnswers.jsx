@@ -23,25 +23,21 @@ export default function TaskAnswers({ task, rules, answers, locked }) {
   };
 
   return (
-    <div className="mt-3 space-y-3">
+    <div className="mt-4">
       {rules.note && (
         <div>
           <Label htmlFor="task-note">Explanation</Label>
           <Textarea id="task-note" value={note} maxLength={4000} disabled={locked} onChange={(event) => setNote(event.target.value)} onBlur={save} className="mt-1.5" />
         </div>
       )}
-      {rules.number && (
-        <div>
-          <Label htmlFor="task-number">{rules.number.label}</Label>
-          <div className="mt-1.5 flex items-center gap-2">
-            <Input id="task-number" type="number" step="any" inputMode="decimal" value={number} disabled={locked} onChange={(event) => setNumber(event.target.value)} onBlur={save} className="h-10 w-36" />
-            {rules.number.unit && <span className="text-sm text-muted-foreground">{rules.number.unit}</span>}
-          </div>
-        </div>
-      )}
-      <p role="status" className={`min-h-4 text-xs ${status.failed ? "text-red-700 dark:text-red-400" : "text-muted-foreground"}`}>
-        {status.text}{status.failed && <button type="button" onClick={save} className="ml-1 font-medium underline">Try again</button>}
-      </p>
+      {rules.number && <Label htmlFor="task-number" className={rules.note ? "mt-3 block" : undefined}>{rules.number.label}</Label>}
+      <div className="mt-1.5 flex min-h-5 flex-wrap items-center gap-2">
+        {rules.number && <Input id="task-number" type="number" step="any" inputMode="decimal" value={number} disabled={locked} onChange={(event) => setNumber(event.target.value)} onBlur={save} className="h-10 w-36" />}
+        {rules.number?.unit && <span className="text-sm text-muted-foreground">{rules.number.unit}</span>}
+        <p role="status" className={`text-xs ${status.failed ? "text-red-700 dark:text-red-400" : "text-muted-foreground"}`}>
+          {status.text}{status.failed && <button type="button" onClick={save} className="ml-1 font-medium underline">Try again</button>}
+        </p>
+      </div>
     </div>
   );
 }
