@@ -1334,7 +1334,7 @@ process.on('unhandledRejection',(e)=>{try{console.error('unhandled:',e?.message|
 http.createServer((req,res)=>{
   try{
     const savedPdf = req.url.match(/^\/coverage\/documents\/([a-f0-9]{64})\.pdf$/);
-    if (savedPdf || ['/coverage', '/coverage/data', '/coverage/export', '/coverage/progress', '/coverage/readiness.mjs'].includes(req.url)) {
+    if (savedPdf || ['/coverage', '/coverage/data', '/coverage/export', '/coverage/progress', '/coverage/readiness.mjs','/coverage/permit-sign-rules.mjs'].includes(req.url)) {
       if (!['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress)
         || !/^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i.test(req.headers.host || '')) {
         res.writeHead(403); res.end('Local access only'); return;
@@ -1348,9 +1348,10 @@ http.createServer((req,res)=>{
         res.setHeader('content-disposition', `attachment; filename="permit-${savedPdf[1].slice(0,12)}.pdf"`);
         pipeline(createReadStream(path), res, err => { if (err) res.destroy(); }); return;
       }
-      if (req.url === '/coverage/readiness.mjs') {
+      if (req.url === '/coverage/readiness.mjs' || req.url === '/coverage/permit-sign-rules.mjs') {
         res.setHeader('content-type', 'text/javascript');
-        res.end(readFileSync(new URL('./lib/permit-readiness.mjs', import.meta.url))); return;
+        const f = req.url.endsWith('permit-sign-rules.mjs') ? './lib/permit-sign-rules.mjs' : './lib/permit-readiness.mjs';
+        res.end(readFileSync(new URL(f, import.meta.url))); return;
       }
       if (req.url === '/coverage/progress') {
         res.setHeader('content-type', 'application/json');

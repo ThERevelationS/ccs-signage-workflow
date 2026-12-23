@@ -51,6 +51,19 @@ legend{font-weight:600}output{display:block;font-weight:700;color:var(--green)}
 <label>Number of signs<input id="signs" type="number" min="1" step="1"></label>
 <small>Estimates only. Confirm the published schedule and applicability before quoting. Lines are not added together.</small>
 </fieldset>
+<details id="signeval"><summary>Evaluate a proposed sign against discovered regulations</summary>
+<div class="toolbar" style="margin:8px 0">
+<select id="signtype"><option>wall</option><option>freestanding</option><option>monument</option><option>projection</option><option>awning</option><option>window</option><option>message_center</option><option>temporary</option></select>
+<label>Area sq ft <input id="signarea" type="number" min="0" step="any" style="width:80px"></label>
+<label>Height ft <input id="signheight" type="number" min="0" step="any" style="width:70px"></label>
+<label>Frontage ft <input id="signfrontage" type="number" min="0" step="any" style="width:80px"></label>
+<label>Wall area sq ft <input id="signwall" type="number" min="0" step="any" style="width:90px"></label>
+<label>Setback ft <input id="signsetback" type="number" min="0" step="any" style="width:75px"></label>
+<label><input id="signillum" type="checkbox"> Illuminated</label>
+<label><input id="signelec" type="checkbox"> Electronic</label>
+<button id="evalsign">Evaluate all jurisdictions</button>
+</div><div id="evalout"></div>
+</details>
 <div class="toolbar">
 <input type="search" aria-label="Search directory" placeholder="Township, county, office or role" id="search">
 <select id="layer" aria-label="Research layer"><option value="">All layers</option></select>
@@ -62,7 +75,7 @@ legend{font-weight:600}output{display:block;font-weight:700;color:var(--green)}
 <option value="history">Historical leads</option>
 <option value="documents">Applications and documents</option><option value="portal">Submission portals</option>
 <option value="rates">Fee evidence</option><option value="calculator">Calculable rates</option>
-<option value="requirements">Submission checklists</option><option value="projects">Active CCS projects</option>
+<option value="requirements">Submission checklists</option><option value="regulations">Sign regulations</option><option value="projects">Active CCS projects</option>
 </select>
 <button id="refresh">Refresh</button>
 </div>
@@ -73,6 +86,7 @@ legend{font-weight:600}output{display:block;font-weight:700;color:var(--green)}
 </main>
 <script type="module">
 import { estimateFee } from '/coverage/readiness.mjs';
+import { evaluateSign } from '/coverage/permit-sign-rules.mjs';
 const el = id => document.getElementById(id);
 const labels = { verified:'Verified authority', enforcement:'Enforcement only', role_lead:'Role lead', office_contact:'Office contact',
   office_name:'Office identified', jurisdiction_contact:'Jurisdiction contact', jurisdiction_only:'Jurisdiction only',
@@ -147,6 +161,12 @@ function card(r) {
     for (const e of group.checklist || []) {
       field(e.name,`${archived ? 'Reconfirm' : e.status}: ${e.quote}`); evidence(e);
     }
+    for (const rule of group.rules || []) {
+      const label = {max_area:'Max area',max_height:'Max height',area_per_frontage:'Area per frontage foot',wall_coverage_pct:'Wall coverage',setback:'Setback',illumination:'Illumination',prohibited:'Prohibition',max_count:'Sign count',permit_required:'Permit'}[rule.rule]||rule.rule;
+      const val = rule.value===true?'yes':rule.value===false?'no':rule.detail||(rule.value+(rule.unit==='sqft'?' sq ft':rule.unit==='ft'?' ft':rule.unit==='percent'?'%':''));
+      field(`Sign regulation / ${rule.type}`,`${label}: ${val} — ${rule.quote}`);
+      evidence(rule);
+    }
   }
   if (r.ccs_successes) {
     field('CCS permits',`${r.ccs_successes} successful; latest ${r.ccs_last}`);
@@ -176,6 +196,7 @@ function render() {
     if (f === 'rates') return findings(r,'fees').length;
     if (f === 'calculator') return r.readiness?.fees?.some(v=>v.unit!=='manual');
     if (f === 'requirements') return findings(r,'checklist').length;
+    if (f === 'regulations') return findings(r,'rules').length;
     return !f || !r[f];
   });
   const pages = Math.max(1,Math.ceil(rows.length / size));
@@ -219,6 +240,28 @@ async function progress() {
 }
 progress();
 setInterval(progress,15000);
+el('evalsign').onclick=()=>{
+  const proposal={type:el('signtype').value,area_sqft:el('signarea').valueAsNumber,height_ft:el('signheight').valueAsNumber,
+    frontage_ft:el('signfrontage').valueAsNumber,wall_area_sqft:el('signwall').valueAsNumber,setback_ft:el('signsetback').valueAsNumber,
+    illuminated:el('signillum').checked,electronic:el('signelec').checked};
+  if(!data)return;
+  const rows=data.rows.filter(r=>r.layer!=='archived_review'&&findings(r,'rules').length);
+  const seen=new Set(),out=[];
+  for(const r of rows){
+    if(seen.has(r.locality_id))continue;seen.add(r.locality_id);
+    const result=evaluateSign(findings(r,'rules'),proposal);
+    if(result.verdict==='unknown')continue;
+    out.push({r,result});
+  }
+  out.sort((a,b)=>({noncompliant:0,review:1}[a.result.verdict]-{noncompliant:0,review:1}[b.result.verdict]));
+  el('evalout').replaceChildren(...out.slice(0,60).map(({r,result})=>{
+    const div=node('div','');
+    div.style.cssText='border:1px solid var(--line);border-radius:8px;padding:10px;margin:6px 0;background:'+(result.verdict==='noncompliant'?'#fdf0ee':'#f2f9ee');
+    div.append(node('strong',`${r.jurisdiction}, ${r.state} — ${result.verdict.toUpperCase()}`),node('small',result.verdicts.map(v=>`${v.check}: ${v.verdict}${v.limit!=null?` (limit ${v.limit})`:''}`).join(' · ')));
+    return div;
+  }));
+  if(!out.length)el('evalout').textContent='No sign regulations have been discovered yet — scans are still collecting them.';
+};
 load();
 </script>
 </body>

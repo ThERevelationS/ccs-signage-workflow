@@ -1,3 +1,4 @@
+import { scanSignRules } from './permit-sign-rules.mjs';
 // Shared by the local scanner and the dashboard. No historical price is
 // substituted for a published rate, and separate lines are never auto-summed.
 const roles = {
@@ -103,5 +104,5 @@ export function analyzeReadiness(row, pages, documents = []) {
       }
     }
   }
-  return { documents, fees, checklist };
+  return { documents, fees, checklist, rules: scanSignRules(pages) };
 }
