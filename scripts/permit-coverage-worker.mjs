@@ -48,16 +48,23 @@ async function cycle(once) {
     console.log({ at, ...summary, due: due.length, counts: directory.counts });
     return;
   }
+  // Parallel scan pool — the work is I/O-bound crawling plus PDF child
+  // processes, so concurrency is nearly free and the machine has idle cores.
+  // State mutation stays in the single-threaded main flow (no races), and
+  // host-pace.mjs already serializes same-host requests fleet-wide.
+  const CONCURRENCY = Number(process.env.COVERAGE_SCAN_CONCURRENCY || 5);
   const seen = new Set();
   const until = Date.now() + 240000;
+  const queue = [];
   for (const job of due) {
-    if (seen.size >= 20 || Date.now() >= until) break;
+    if (queue.length >= 40) break;
+    if (seen.has(job.row.locality_id)) continue;
+    seen.add(job.row.locality_id);
+    queue.push(job);
+  }
+  let cursor = 0, completed = 0;
+  const scanOne = async (job) => {
     const r = job.row;
-    if (seen.has(r.locality_id)) continue;
-    if (!enabled()) break;
-    seen.add(r.locality_id);
-    saveAtomic(`${coverageDir}/progress.json`, JSON.stringify({ at: Date.now(), jurisdiction: r.jurisdiction,
-      state: r.state, role: r.role, missing: job.missing, checked: seen.size - 1 }));
     const start = Date.now();
     let result;
     try { result = await researchFields(job); }
@@ -72,9 +79,20 @@ async function cycle(once) {
       readiness_version: 2, readiness: result.readiness || previous?.readiness,
       broken: Boolean(result.broken), leads: { ...previous?.leads, ...result.leads } };
     saveAtomic(stateFile, JSON.stringify(state));
-    await sleep(1000);
-  }
-  saveAtomic(`${coverageDir}/progress.json`, JSON.stringify({ at: Date.now(), checked: seen.size }));
+    completed += 1;
+    saveAtomic(`${coverageDir}/progress.json`, JSON.stringify({ at: Date.now(), jurisdiction: r.jurisdiction,
+      state: r.state, role: r.role, missing: job.missing, checked: completed, active: cursor - completed }));
+  };
+  const runners = Array.from({ length: Math.min(CONCURRENCY, queue.length) }, async () => {
+    while (cursor < queue.length) {
+      if (!enabled() || Date.now() >= until) return;
+      const job = queue[cursor++];
+      if (!job) return;
+      await scanOne(job);
+    }
+  });
+  await Promise.all(runners);
+  saveAtomic(`${coverageDir}/progress.json`, JSON.stringify({ at: Date.now(), checked: completed }));
 }
 
 mkdirSync(coverageDir, { recursive: true });

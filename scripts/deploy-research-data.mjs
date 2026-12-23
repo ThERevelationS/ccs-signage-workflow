@@ -48,18 +48,44 @@ const dirSizeMB = (dir) => {
   return bytes / (1024 * 1024);
 };
 
+const harvestCounters = () => {
+  try {
+    const s = JSON.parse(readFileSync('.audit-work/permit-coverage/state.json', 'utf8'));
+    return { checks: s.productivity?.checks || 0, documents: s.productivity?.documents || 0, requirements: s.productivity?.requirements || 0 };
+  } catch {
+    return { checks: 0, documents: 0, requirements: 0 };
+  }
+};
+
 export async function deployResearchData({ force = false } = {}) {
   const now = new Date();
   const hour = now.getHours();
   const today = now.toDateString();
   if (!force) {
-    if (hour < WINDOW.startHour || hour >= WINDOW.endHour) {
-      return { result: 'deferred', detail: `outside deploy window ${WINDOW.startHour}-${WINDOW.endHour}h` };
-    }
-    if (existsSync(LOG)) {
-      const lines = readFileSync(LOG, 'utf8').trim().split('\n').filter(Boolean);
-      const lastSuccess = lines.map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter((e) => e?.result === 'deployed').pop();
-      if (lastSuccess && new Date(lastSuccess.at).toDateString() === today) return { result: 'deferred', detail: 'already deployed today' };
+    // Harvest-driven cadence: nightly window deploys PLUS any-time deploys
+    // when the fleet has harvested meaningfully new intelligence since the
+    // last ship. Rate-limited to one per 4h outside the window — a deploy
+    // never interrupts open sessions, only fresh page loads.
+    const history = existsSync(LOG)
+      ? readFileSync(LOG, 'utf8').trim().split('\n').filter(Boolean).map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean)
+      : [];
+    const lastSuccess = history.filter((e) => e.result === 'deployed' || e.result === 'deployed-unverified').pop();
+    const inWindow = hour >= WINDOW.startHour && hour < WINDOW.endHour;
+    // In-window with nothing shipped today falls through and deploys;
+    // everything else must pass the harvest-delta test.
+    if (!inWindow || (lastSuccess && new Date(lastSuccess.at).toDateString() === today)) {
+      if (!lastSuccess) return { result: 'deferred', detail: `outside deploy window ${WINDOW.startHour}-${WINDOW.endHour}h and no baseline` };
+      const hoursSince = (Date.now() - new Date(lastSuccess.at).getTime()) / 3600e3;
+      if (hoursSince < 4) return { result: 'deferred', detail: `last deploy ${hoursSince.toFixed(1)}h ago (<4h)` };
+      const current = harvestCounters();
+      const base = lastSuccess.harvest || null;
+      if (!base) return { result: 'deferred', detail: 'no harvest baseline recorded yet' };
+      const dChecks = current.checks - (base.checks || 0);
+      const dDocs = current.documents - (base.documents || 0);
+      if (dChecks < 400 && dDocs < 60) {
+        return { result: 'deferred', detail: `harvest delta too small (${dChecks} checks, ${dDocs} docs)` };
+      }
+      log({ step: 'harvest-trigger', detail: `${dChecks} new checks, ${dDocs} new documents since last deploy` });
     }
   }
 
@@ -125,7 +151,7 @@ export async function deployResearchData({ force = false } = {}) {
       .then((r) => (r.ok ? r.json() : null)).catch(() => null);
   }
   const match = live && String(live.generated) === String(expected.generated);
-  const entry = { result: match ? 'deployed' : 'deployed-unverified', detail: match ? `live data matches export (${stats.rows} rows)` : 'live data did not confirm within 2 minutes', rows: stats.rows, gzKB: stats.gzKB, distMB: +distMB.toFixed(1) };
+  const entry = { result: match ? 'deployed' : 'deployed-unverified', detail: match ? `live data matches export (${stats.rows} rows)` : 'live data did not confirm within 2 minutes', rows: stats.rows, gzKB: stats.gzKB, distMB: +distMB.toFixed(1), harvest: harvestCounters() };
   log(entry);
   return entry;
 }
