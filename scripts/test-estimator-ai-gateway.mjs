@@ -4,7 +4,8 @@
 //   (b) no action allows file urls AND web context (the banned pairing),
 //   (c) estimatorAiModelPolicy module keys exactly match the canonical
 //       estimatorModules registry keys + permitting,
-//   (d) the model pin is gpt_6_2_sol and the policy version 2026-12-01.sol62.v2,
+//   (d) the model pin is gpt_6_2_sol, the web pin gemini_3_8_flash, the policy
+//       version 2026-12-23.sol62.v3, and web resolution is context-driven,
 //   (e) the wire covers every action the browser InvokeLLM call sites need
 //       (the migration inventory) plus the four legacy design actions.
 // Run: node scripts/test-estimator-ai-gateway.mjs → prints "PASS estimator-ai-gateway"
@@ -44,7 +45,7 @@ const {
   estimatorAiActionViolatesContextRule,
   estimatorAiContextError,
 } = wire;
-const { ESTIMATOR_AI_MODEL, ESTIMATOR_AI_POLICY_VERSION, ESTIMATOR_AI_MODULE_KEYS, estimatorAiModelFor } = policy;
+const { ESTIMATOR_AI_MODEL, ESTIMATOR_AI_WEB_MODEL, ESTIMATOR_AI_POLICY_VERSION, ESTIMATOR_AI_MODULE_KEYS, estimatorAiModelFor, estimatorAiModelForInvocation } = policy;
 const { ESTIMATOR_MODULES, PERMITTING_MODULE, MODULE_KEYS } = modules;
 
 // (a) every registry action has the required fields, correctly typed.
@@ -92,13 +93,23 @@ for (const mod of ESTIMATOR_MODULES) {
 }
 assert.ok(ESTIMATOR_AI_MODULE_KEYS.includes('permitting'), 'policy covers permitting');
 
-// (d) model pin + policy version.
+// (d) model pins + policy version. The flagship pin serves every non-web
+// invocation; the web pin serves exactly the web-grounded ones — resolution
+// is a pure function of context kind, never client-supplied.
 assert.equal(ESTIMATOR_AI_MODEL, 'gpt_6_2_sol', 'model pin is gpt_6_2_sol');
-assert.equal(ESTIMATOR_AI_POLICY_VERSION, '2026-12-01.sol62.v2', 'policy version pin');
+assert.equal(ESTIMATOR_AI_WEB_MODEL, 'gemini_3_8_flash', 'web pin is gemini_3_8_flash');
+assert.equal(ESTIMATOR_AI_POLICY_VERSION, '2026-12-23.sol62.v3', 'policy version pin');
 for (const key of ESTIMATOR_AI_MODULE_KEYS) {
   assert.equal(estimatorAiModelFor(key), 'gpt_6_2_sol', `estimatorAiModelFor(${key}) returns the pinned model`);
 }
 assert.throws(() => estimatorAiModelFor('not_a_module'), /Unsupported/, 'unknown module keys still fail closed');
+assert.equal(estimatorAiModelForInvocation(true), 'gemini_3_8_flash', 'web invocations ride the web pin');
+assert.equal(estimatorAiModelForInvocation(false), 'gpt_6_2_sol', 'non-web invocations ride the flagship pin');
+assert.equal(estimatorAiModelForInvocation(undefined), 'gpt_6_2_sol', 'absent web flag rides the flagship pin');
+// exactly one registered action is web-permitted — the web pin exists for it alone
+const webActions = ESTIMATOR_AI_ACTIONS.filter((d) => def_web(d));
+function def_web(d) { return d.allowWebContext === true; }
+assert.deepEqual(webActions.map((d) => d.action), ['price_research'], 'price_research remains the sole web action');
 
 // (e) the wire covers every action the browser call sites need — the X2-05
 // migration inventory (hardcoded from the live grep of InvokeLLM call sites)

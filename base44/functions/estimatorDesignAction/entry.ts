@@ -39,7 +39,7 @@ import { createClientFromRequest } from "npm:@base44/sdk@0.8.53";
 import { authenticateSignShopSession } from "../../shared/signShopSession.ts";
 import { withEntityRateLimitRetry } from "../../shared/entityRateLimitRetry.ts";
 import { type EstimatorDesignRequest } from "../../shared/estimatorDesignActionWire.ts";
-import { ESTIMATOR_AI_MODEL, ESTIMATOR_AI_POLICY_VERSION } from "../../shared/estimatorAiModelPolicy.js";
+import { ESTIMATOR_AI_MODEL, ESTIMATOR_AI_POLICY_VERSION, estimatorAiModelForInvocation } from "../../shared/estimatorAiModelPolicy.js";
 import { canonicalModuleKey, MODULE_KEYS, PERMITTING_MODULE } from "../../shared/estimatorModules.js";
 import { researchVendorPrices } from "../../shared/estimatorPriceResearch.ts";
 import { reviewEstimateScope } from "../../shared/estimateScopeReview.mjs";
@@ -135,16 +135,20 @@ const sanitizeFileUrls = (raw: unknown): string[] => {
 // LLM invocation — server-pinned model, metered for the run log
 // ---------------------------------------------------------------------------
 function makeLlmMeter(base44: any) {
-  const meter = { input_chars: 0, file_count: 0, used_web_context: false, latency_ms: 0, calls: 0 };
+  const meter = { input_chars: 0, file_count: 0, used_web_context: false, latency_ms: 0, calls: 0, model: "" };
   const llm = async (prompt: string, schema: unknown, files: string[] = [], useWeb = false) => {
     meter.input_chars += prompt.length;
     meter.file_count += files.length;
     meter.used_web_context = meter.used_web_context || useWeb;
     meter.calls++;
+    // server-owned resolution by context kind — web-grounded invocations
+    // (price_research only) ride the web-capable pin; never client-supplied
+    const model = estimatorAiModelForInvocation(useWeb);
+    meter.model = model;
     const start = Date.now();
     try {
       return await base44.asServiceRole.integrations.Core.InvokeLLM({
-        model: ESTIMATOR_AI_MODEL, // server-owned pin — never client-supplied
+        model,
         prompt,
         ...(files.length ? { file_urls: files } : {}),
         ...(useWeb ? { add_context_from_internet: true } : {}),
@@ -890,6 +894,7 @@ Deno.serve(async (req: Request) => {
     await finalize({
       status: "success",
       module_key: canonical || "",
+      model: meter.model || ESTIMATOR_AI_MODEL,
       input_chars: meter.input_chars,
       file_count: meter.file_count,
       used_web_context: meter.used_web_context,
@@ -901,7 +906,7 @@ Deno.serve(async (req: Request) => {
       action: def.action,
       module_key: canonical || undefined,
       run_id,
-      model: ESTIMATOR_AI_MODEL,
+      model: meter.model || ESTIMATOR_AI_MODEL,
       policy_version: ESTIMATOR_AI_POLICY_VERSION,
       result,
     });
@@ -912,6 +917,7 @@ Deno.serve(async (req: Request) => {
       status: isInputValidation ? "blocked_validation" : "error",
       error_message: isInputValidation ? `invalid_input: ${message}` : message,
       module_key: canonical || "",
+      model: meter.model || ESTIMATOR_AI_MODEL,
       input_chars: meter.input_chars,
       file_count: meter.file_count,
       used_web_context: meter.used_web_context,
