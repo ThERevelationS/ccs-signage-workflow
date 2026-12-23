@@ -6,6 +6,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { Loader2, Plus, Trash2, Wand2, Upload, X, AlertTriangle } from "lucide-react";
 import { base44 } from "@/api/base44Client";
+import { readUploadedFile } from "@/lib/staffAi";
 
 const US_STATES = ["OH","KY","IN"]; // Restricted to Ohio, Kentucky, Indiana
 const DOC_TYPES = ["sign_ordinance","permit_application","zoning_code","fee_schedule","checklist","other"];
@@ -94,7 +95,7 @@ export default function JurisdictionFormDialog({ open, onClose, jurisdiction, on
       const fileUrl = uploadRes.file_url || uploadRes.url;
 
       setAnalyzingPDF(true);
-      const analysisRes = await base44.integrations.Core.ExtractDataFromUploadedFile({
+      const analysisRes = await readUploadedFile({
         file_url: fileUrl,
         json_schema: {
           type: "object",

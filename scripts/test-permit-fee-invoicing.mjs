@@ -57,6 +57,7 @@ const invoiceEntity = {
   },
 };
 
+const helpers = Object.fromEntries(await Promise.all(["csvSafe.mjs", "privateFields.ts", "recordCreator.ts"].map(async (file) => [file, await import(`../base44/shared/${file}`)])));
 let handler;
 runInNewContext(source, {
   Deno: { serve: (fn) => { handler = fn; } },
@@ -87,6 +88,7 @@ runInNewContext(source, {
     if (name.endsWith("creditMemoModel.ts")) return { creditMemoLedgerRow: () => ({}), creditBalanceCents: () => 0, creditMemoNotificationDraft: () => ({}) };
     if (name.endsWith("contactRolesModel.ts")) return { contactMailable: () => false, resolveBillingContact: () => null };
     if (name.endsWith("templateRender.ts")) return { renderTemplate: (x) => x };
+    if (helpers[name.split("/").pop()]) return helpers[name.split("/").pop()];
     throw new Error(`Unexpected import: ${name}`);
   },
 });

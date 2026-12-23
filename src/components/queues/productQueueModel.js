@@ -137,7 +137,7 @@ export function flattenQueueRows(workOrders = [], { dueField = "product_due_date
         machine: p.machine || p.machine_name || p.assigned_machine || "",
         part: p.part || p.part_name || "",
         salesperson: wo.sales_rep || wo.salesperson || wo.salesperson_email || "",
-        enteredBy: wo.created_by || wo.entered_by || "",
+        enteredBy: wo.created_by_name || "",
         rush: p.is_rush === true || p.rush === true ||
           wo.is_rush === true || wo.rush === true ||
           norm(p.priority_label) === "rush" || norm(wo.order_priority) === "rush" ||

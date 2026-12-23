@@ -15,6 +15,9 @@ import {
 } from "../../shared/creditMemoModel.ts";
 import { contactMailable, resolveBillingContact } from "../../shared/contactRolesModel.ts";
 import { renderTemplate } from "../../shared/templateRender.ts";
+import { csvSafe } from "../../shared/csvSafe.mjs";
+import { visibleRecord } from "../../shared/privateFields.ts";
+import { creatorStamp } from "../../shared/recordCreator.ts";
 
 const clean = (value: any) => String(value ?? "").trim();
 const num = (value: any, fallback = 0) => {
@@ -352,8 +355,8 @@ function agingSummary(invoices: any[]) {
 }
 
 function csvCell(value: any) {
-  const s = String(value ?? "");
-  return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  const s = csvSafe(value);
+  return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 const csvRow = (cells: any[]) => cells.map(csvCell).join(",");
 
@@ -363,6 +366,7 @@ Deno.serve(async (req) => {
     const body = await req.json().catch(() => ({}));
     const user = await authenticateSignShopSession(base44, body?.session_token);
     const actor = clean(user?.email) || clean(user?.id) || "unknown";
+    const { created_by_name } = creatorStamp(user);
     const action = clean(body?.action);
     if (!action) throw bad("An action is required.");
 
@@ -541,7 +545,7 @@ Deno.serve(async (req) => {
         payments: payments.sort((a: any, b: any) => clean(b?.paid_date || b?.created_date).localeCompare(clean(a?.paid_date || a?.created_date))),
         customer: customer || null,
         estimate: estimate || null,
-        work_order: workOrder || null,
+        work_order: visibleRecord("WorkOrder", workOrder || null, user),
         opportunity: opportunity || null,
       });
     }
@@ -751,7 +755,7 @@ Deno.serve(async (req) => {
           terms: clean(body?.terms) || clean(estimate?.terms),
           notes: clean(body?.notes),
           internal_notes: clean(body?.internal_notes),
-          created_by: actor,
+          entered_by: clean(estimate.entered_by_display) || created_by_name,
           updated_by: actor,
           source_summary: {
             kind: "create_from_estimate",
@@ -826,7 +830,7 @@ Deno.serve(async (req) => {
           terms: clean(fields.terms) || clean(customer?.terms),
           notes: clean(fields.notes),
           internal_notes: clean(fields.internal_notes),
-          created_by: actor,
+          entered_by: created_by_name,
           updated_by: actor,
           source_summary: fields.source_summary && typeof fields.source_summary === "object" ? fields.source_summary : {},
         },
@@ -1160,7 +1164,7 @@ Deno.serve(async (req) => {
           paid_date: clean(body?.paid_date) || today(),
           status: "recorded",
           notes: clean(body?.notes),
-          created_by: actor,
+          created_by_name,
           // I-06 passthrough: staff entering a payment the customer reported
           // through the portal stamps the A-15 attribution fields.
           portal_source: clean(body?.portal_source),
@@ -1259,7 +1263,7 @@ Deno.serve(async (req) => {
           paid_date: today(),
           status: "recorded",
           notes: reason ? `Credit memo: ${reason}` : "Credit memo",
-          created_by: actor,
+          created_by_name,
         },
         readMatches: () => findByCreationKey(Payment, creditKey),
         label: "Credit memo",
@@ -1412,7 +1416,7 @@ Deno.serve(async (req) => {
           status: "refunded",
           refund_of_payment_id: paymentId,
           notes: reason ? `Refund: ${reason}` : `Refund on ${clean(invoice.invoice_number) || invoiceId}`,
-          created_by: actor,
+          created_by_name,
         },
         readMatches: () => findByCreationKey(Payment, refundKey),
         label: "Payment refund",
@@ -1464,7 +1468,7 @@ Deno.serve(async (req) => {
                 resulting_qty: next,
                 work_order_id: clean(invoice.work_order_id),
                 note: `Refund restock — ${clean(invoice.invoice_number) || invoiceId}`,
-                created_by: actor,
+                created_by_name,
               },
               readMatches: async () => Movement.filter({ creation_request_key: moveKey }, undefined, 500),
               label: "Refund restock movement",

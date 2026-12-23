@@ -40,7 +40,7 @@ Deno.serve(async (request: Request) => {
       + `<br><br>Total pending items: <b>${total}</b><br><br>Open Admin Settings to work the queues.`;
 
     for (const to of recipients.slice(0, 10)) {
-      await base44.integrations.Core.SendEmail({ to, subject: `Admin digest — ${total} item${total === 1 ? '' : 's'} pending`, body });
+      await base44.asServiceRole.integrations.Core.SendEmail({ to, subject: `Admin digest — ${total} item${total === 1 ? '' : 's'} pending`, body });
     }
     return Response.json({ success: true, sent: Math.min(recipients.length, 10), total });
   } catch (e: any) {

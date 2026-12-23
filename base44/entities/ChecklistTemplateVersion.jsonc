@@ -1,0 +1,62 @@
+{
+  "name": "ChecklistTemplateVersion",
+  "type": "object",
+  "description": "One saved version of a checklist template. Append-only. Written and read only by the media backend functions.",
+  "properties": {
+    "company_id": {
+      "type": "string"
+    },
+    "template_id": {
+      "type": "string"
+    },
+    "version": {
+      "type": "number"
+    },
+    "content": {
+      "type": "object",
+      "additionalProperties": true,
+      "description": "Everything the template held at this version."
+    },
+    "counts": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "saved_by_email": {
+      "type": "string"
+    },
+    "saved_by_name": {
+      "type": "string"
+    },
+    "saved_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "required": [
+    "company_id",
+    "template_id",
+    "version"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "__checklisttemplateversion_backend_only__"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "__checklisttemplateversion_backend_only__"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "__checklisttemplateversion_backend_only__"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "__checklisttemplateversion_backend_only__"
+      }
+    }
+  }
+}

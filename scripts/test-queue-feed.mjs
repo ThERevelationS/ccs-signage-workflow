@@ -171,7 +171,7 @@ const product = {
 const workOrder = {
   id: 'wo1', title: 'WO-1', client_name: 'Acme', customer_id: 'c1',
   corbridge_invoice_number: 'INV-9', current_stage: 'production',
-  project_install_date: '2026-11-30', sales_rep: 'rep@x', created_by: 'cb@x',
+  project_install_date: '2026-11-30', sales_rep: 'rep@x', created_by_name: 'Cam Boyd',
   order_priority: 'rush', is_rush: true,
   updated_date: '2026-11-02T00:00:00Z', created_date: '2026-10-01T00:00:00Z',
   products: [product],
@@ -415,7 +415,7 @@ assert.ok(!('phone' in cust) && !('big_blob' in cust), 'customer projection is i
 
 const estimate = {
   id: 'e1', estimate_number: 'EST-1', project_name: 'Acme Pylon', client_name: 'Acme',
-  job_name: 'PJ', contact_name: 'Bob', salesperson_email: 'sam@x.test', created_by: 'sam',
+  job_name: 'PJ', contact_name: 'Bob', salesperson_email: 'sam@x.test', entered_by_display: 'Sam Lee',
   status: 'sent', quote_total: 5000, total_cost: 3000, cost_total: 3000,
   quote_issue_date: '2026-10-01', quote_valid_days: 30, quote_expiration_date: '2026-11-01',
   due_date: '2026-11-15', target_install_date: '2026-11-20', priority: 'rush',

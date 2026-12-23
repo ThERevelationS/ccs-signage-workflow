@@ -72,7 +72,7 @@ function paymentSnapshot(row: any, invoiceById: Map<string, any>) {
     // through the payment's own location_id first, then the linked invoice's.
     location_id: clean(row?.location_id) || clean(invoice?.location_id),
     reconciliation_batch_id: clean(row?.reconciliation_batch_id),
-    created_by: clean(row?.created_by),
+    created_by_name: clean(row?.created_by_name),
     updated_date: clean(row?.updated_date),
   };
 }
@@ -86,8 +86,7 @@ function batchSnapshot(row: any) {
     location: clean(row?.location),
     location_id: clean(row?.location_id),
     closed_at: clean(row?.closed_at || row?.created_date),
-    created_by: clean(row?.created_by),
-    closed_by: clean(row?.closed_by) || clean(row?.created_by),
+    closed_by: clean(row?.closed_by),
     expected_total: num(row?.expected_total),
     collected_total: num(row?.collected_total),
     cash_adjustment: num(row?.cash_adjustment),
@@ -173,6 +172,7 @@ Deno.serve(async (req) => {
     const body = await req.json().catch(() => ({}));
     const user = await authenticateSignShopSession(base44, body?.session_token);
     const actor = clean(user?.email) || clean(user?.id) || 'unknown';
+    const closer = clean(user?.full_name) || 'Staff';
     const action = clean(body?.action);
     if (!action) throw bad('An action is required.');
 
@@ -288,7 +288,7 @@ Deno.serve(async (req) => {
           batch_number: batchNumber,
           location,
           closed_at: closedAt,
-          created_by: actor,
+          closed_by: closer,
           expected_total: expectedTotal,
           collected_total: collectedTotal,
           cash_adjustment: cashAdjustment,
@@ -514,8 +514,7 @@ Deno.serve(async (req) => {
         location: locationName,
         location_id: locationId,
         closed_at: closedAt,
-        created_by: actor,
-        closed_by: actor,
+        closed_by: closer,
         expected_total: fromCents(totals.expected_cents),
         collected_total: fromCents(totals.collected_cents),
         cash_adjustment: fromCents(adjustmentsCents),
@@ -585,7 +584,7 @@ Deno.serve(async (req) => {
         name: clean(body?.name).slice(0, 160) || clean(batch?.name) || clean(batch?.batch_number),
         location: locationName || clean(batch?.location),
         location_id: locationId || clean(batch?.location_id),
-        closed_by: clean(batch?.closed_by) || actor,
+        closed_by: clean(batch?.closed_by) || closer,
         status: 'closed',
       };
       const saved = await replaceFoundationFieldsIfUnchanged({

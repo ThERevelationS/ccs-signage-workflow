@@ -43,7 +43,7 @@ Deno.serve(async (request: Request) => {
       .map((u: any) => u.email);
     const body = `Unusual admin activity in the last 24 hours:<br><br>${flags.join('<br>')}<br><br>Review the Security activity card in Admin → Backend/Data.`;
     for (const to of recipients.slice(0, 10)) {
-      await base44.integrations.Core.SendEmail({ to, subject: 'Admin security anomaly digest', body });
+      await base44.asServiceRole.integrations.Core.SendEmail({ to, subject: 'Admin security anomaly digest', body });
     }
     return Response.json({ success: true, sent: Math.min(recipients.length, 10), flags });
   } catch (e: any) {

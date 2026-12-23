@@ -178,7 +178,7 @@ export default function BatchList({
               <Td className="text-right font-medium">{usd(batchCollected(b))}</Td>
               <Td><VarianceBadge value={batchVariance(b)} /></Td>
               <Td><StatusChip tone={batchStatusTone(b.status)} label={statusLabel(b.status || "closed")} /></Td>
-              <Td className="text-slate-500">{clean(b.closed_by) || clean(b.created_by) || "—"}</Td>
+              <Td className="text-slate-500">{clean(b.closed_by) || "—"}</Td>
               <Td className="px-2 text-slate-400"><ChevronRight className="h-4 w-4" /></Td>
             </Tr>
           ))}

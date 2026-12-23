@@ -39,6 +39,8 @@ const librarySource = transformSync(readFileSync('base44/shared/libraryFilteredR
 }).code;
 const libraryModule = { exports: {} };
 runInNewContext(librarySource, { module: libraryModule, exports: libraryModule.exports });
+const privateModule = { exports: {} };
+runInNewContext(transformSync(readFileSync('base44/shared/privateFields.ts', 'utf8'), { loader: 'ts', format: 'cjs' }).code, { module: privateModule, exports: privateModule.exports });
 
 const source = transformSync(readFileSync('base44/functions/estimatorProjectWrite/entry.ts', 'utf8'), {
   loader: 'ts', format: 'cjs',
@@ -100,6 +102,7 @@ function fixture() {
     } },
     '../../shared/entityWriteTypeGuard.ts': guardModule.exports,
     '../../shared/libraryFilteredRead.ts': libraryModule.exports,
+    '../../shared/privateFields.ts': privateModule.exports,
   };
   runInNewContext(source, {
     require: (name) => { if (!imports[name]) throw new Error(`Unexpected import ${name}`); return imports[name]; },

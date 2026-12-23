@@ -1,96 +1,17 @@
 // Photos on tasks. Tasks stay where they have always lived: on their job, or as
 // office tasks. This records which photos belong to which task, where on a photo
 // a task is pinned, and what a task needs before it can be finished.
+import { cleanNeeds } from './checklistModel.ts';
+import { checklistsOfPhoto } from './checklists.ts';
+import { describeTask, idsOf, JOB_FIELDS, me, ours, readJobs, readOfficeTasks, requireTask, short, tasksBehind } from './jobTasks.ts';
 import { auditMedia, loadJobs, MediaContext, requireAsset } from './mediaContext.ts';
-import { cleanDescription, cleanTags, describeJob, mediaError } from './mediaModel.ts';
+import { cleanDescription, describeJob, mediaError } from './mediaModel.ts';
 import { publicWithTiles } from './mediaReads.ts';
-import { checkEvidence, judgeEvidence, list, NEED_FIELDS, needsAnything, OFFICE, readAll, taskKey } from './taskEvidence.ts';
+import { list, readAll, unique } from './readAll.ts';
+import { checkEvidence, judgeEvidence, NEED_FIELDS, needsAnything, OFFICE, taskKey } from './taskEvidence.ts';
 
 const ROLES = ['before', 'done', 'reference'];
 const LINK_FIELDS = ['id', 'media_id', 'work_order_id', 'task_id', 'role', 'pin', 'linked_by_name', 'linked_at', 'created_date'];
-const JOB_FIELDS = [
-  'id', 'title', 'client_name', 'customer_id', 'est_inv_at', 'corbridge_invoice_number', 'install_location', 'current_stage', 'deleted',
-  'company_id', 'notes', 'updated_date',
-];
-
-const idsOf = (values: unknown, most = 100) =>
-  [...new Set((Array.isArray(values) ? values : []).filter(Boolean).map(String).filter((id) => /^[\w-]{6,64}$/.test(id)))].slice(0, most);
-const unique = (values: string[]) => [...new Set(values)];
-const ours = (ctx: MediaContext, row: any) => String(row?.company_id || ctx.defaultCompanyId) === ctx.companyId;
-const me = (ctx: MediaContext) => ({ email: String(ctx.user.email || '').toLowerCase(), name: String(ctx.user.full_name || ctx.user.email || '') });
-const short = (text: string) => `"${text.length > 60 ? `${text.slice(0, 57)}...` : text}"`;
-
-// ---------- reading tasks ----------
-
-async function readJobs(ctx: MediaContext, ids: string[]) {
-  if (!ids.length) return new Map<string, any>();
-  const page = await ctx.db.WorkOrder.filter({ id: { $in: ids } }, { limit: ids.length, fields: JOB_FIELDS });
-  return new Map<string, any>(page.items.filter((job: any) => ours(ctx, job) && !job.deleted).map((job: any) => [job.id, job]));
-}
-
-async function readOfficeTasks(ctx: MediaContext, ids: string[]) {
-  if (!ids.length) return new Map<string, any>();
-  const page = await ctx.db.GeneralTask.filter({ id: { $in: ids } }, { limit: ids.length });
-  return new Map<string, any>(page.items.filter((task: any) => ours(ctx, task)).map((task: any) => [task.id, task]));
-}
-
-function describeTask(task: any, job: any) {
-  const waitsFor = list(task.depends_on).map(String);
-  return {
-    work_order_id: job?.id || OFFICE,
-    task_id: String(task.id || ''),
-    text: String(task.text || ''),
-    timestamp: String(task.timestamp || task.created_date || ''),
-    completed: task.completed === true,
-    assigned_to: unique([task.assigned_to, task.additional_assignees].flat().map((name) => String(name || '').trim()).filter(Boolean)),
-    due_date: String(task.due_date || ''),
-    stage: String(task.stage || job?.current_stage || ''),
-    blocked: task.blocked === true || list(job?.notes).some((other) => waitsFor.includes(String(other?.id)) && other.completed !== true),
-    open_steps: list(task.sub_tasks).filter((step) => step?.completed !== true).length,
-  };
-}
-
-// The tasks behind these links. One that was deleted since is simply left out.
-async function tasksBehind(ctx: MediaContext, links: any[]) {
-  const [jobs, office] = await Promise.all([
-    readJobs(ctx, unique(links.map((link) => link.work_order_id).filter((id) => id !== OFFICE))),
-    readOfficeTasks(ctx, unique(links.filter((link) => link.work_order_id === OFFICE).map((link) => link.task_id))),
-  ]);
-  const found = new Map<string, any>();
-  for (const link of links) {
-    const job = jobs.get(link.work_order_id);
-    const task = job ? list(job.notes).find((one) => String(one?.id) === link.task_id) : office.get(link.task_id);
-    if (task) found.set(taskKey(link), describeTask(task, job));
-  }
-  return found;
-}
-
-// Finds the task a person is working on. Tasks added by some older screens have
-// no id; `assign` gives such a task one, so photos have something to hold on to.
-async function requireTask(ctx: MediaContext, ref: any, assign = false) {
-  const jobId = String(ref?.work_order_id || '');
-  const taskId = String(ref?.task_id || '');
-  if (!idsOf([jobId === OFFICE ? taskId : jobId]).length) throw mediaError('That task no longer exists.', 404);
-  if (jobId === OFFICE) {
-    const task = (await readOfficeTasks(ctx, [taskId])).get(taskId);
-    if (!task) throw mediaError('That task no longer exists.', 404);
-    return { task: describeTask(task, null), job: null };
-  }
-  // A screen that opened the task before it had an id can still find it after.
-  const alike = (task: any) => task?.text === ref?.text && String(task?.timestamp || '') === String(ref?.timestamp || '');
-  const pick = (tasks: any[]) => (taskId ? tasks.find((task) => String(task?.id) === taskId) : tasks.find((task) => !task?.id && alike(task)) || tasks.find(alike));
-  for (let attempt = 0; attempt < 4; attempt += 1) {
-    const job = (await readJobs(ctx, [jobId])).get(jobId);
-    if (!job) throw mediaError('That job could not be found.', 404);
-    const task = pick(list(job.notes));
-    if (!task) throw mediaError('That task is no longer on this job.', 404);
-    if (task.id || !assign) return { task: describeTask(task, job), job };
-    const named = { ...task, id: `task_${crypto.randomUUID()}` };
-    const saved = await ctx.db.WorkOrder.updateMany({ id: job.id, updated_date: job.updated_date }, { $set: { notes: job.notes.map((one: any) => (one === task ? named : one)) } });
-    if (saved?.updated === 1) return { task: describeTask(named, job), job };
-  }
-  throw mediaError('Someone else is changing this job. Try again.', 409);
-}
 
 // ---------- one task and its photos ----------
 
@@ -124,6 +45,7 @@ async function taskState(ctx: MediaContext, { task, job }: { task: any; job: any
     lines,
     met: lines.every((line: any) => line.met),
     override: row?.overridden ? row.override : null,
+    checklist_id: String(row?.rules?.checklist || ''),
     can: { override: ctx.can.override_tasks, change_needs: mayChangeNeeds(ctx, row) },
   };
 }
@@ -207,29 +129,14 @@ export async function attachStored(ctx: MediaContext, sent: { media_id: string; 
 
 // ---------- what a task needs ----------
 
-function cleanRules(raw: any) {
-  const count = (value: unknown, most: number) => Math.min(most, Math.max(0, Math.floor(Number(value) || 0)));
-  const label = String(raw?.number?.label || '').trim().slice(0, 60);
-  return {
-    photos: count(raw?.photos, 20),
-    videos: count(raw?.videos, 5),
-    before: raw?.before === true,
-    tags: cleanTags(raw?.tags).slice(0, 5),
-    marked_up: raw?.marked_up === true,
-    measured: raw?.measured === true,
-    fresh: raw?.fresh === true,
-    note: raw?.note === true,
-    number: label ? { label, unit: String(raw?.number?.unit || '').trim().slice(0, 20) } : null,
-  };
-}
-
 const inWords = (rules: any) => checkEvidence({ rules }, []).map((line) => line.label).join(', ') || 'nothing';
 
 export async function saveTaskNeeds(ctx: MediaContext, body: any) {
   const found = await requireTask(ctx, body?.task, true);
   const { task } = found;
-  const rules = cleanRules(body?.rules);
   const row = await requirementOf(ctx, task);
+  // Filling in a checklist is not something this form can switch off.
+  const rules = { ...cleanNeeds(body?.rules), ...(row?.rules?.checklist ? { checklist: row.rules.checklist } : {}) };
   if (!mayChangeNeeds(ctx, row)) throw mediaError(`Only a manager or ${row.set_by_name || 'the person who set this'} can change what this task needs.`, 403);
   const { email, name } = me(ctx);
   const values = { rules, overridden: false, set_by_email: email, set_by_name: name, set_at: new Date().toISOString() };

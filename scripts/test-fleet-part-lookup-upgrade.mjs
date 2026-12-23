@@ -174,7 +174,7 @@ test("live inventory matches surface already-stocked parts before any AI call", 
 test("AI fitment check sends selected equipment detail and keeps verdicts review-only", () => {
   const body = src.slice(src.indexOf("const checkFitment"), src.indexOf("const analyze"));
   assert.match(body, /Select at least one equipment unit first/);
-  assert.match(body, /InvokeLLM\(\{ prompt, add_context_from_internet: true, response_json_schema: schema \}\)/);
+  assert.match(body, /askAi\(\{ prompt, add_context_from_internet: true, response_json_schema: schema \}\)/);
   assert.match(body, /verdict:\s*\{\s*type:\s*"string",\s*enum:\s*\["fits","likely","uncertain","unlikely","does_not_fit"\]\s*\}/);
   assert.match(body, /REVIEW-ONLY/);
   assert.match(body, /fitment check failed/i);

@@ -63,6 +63,11 @@ Deno.serve(async (request: Request) => {
       if (needsSecondAdmin && row.proposer_email && String(row.proposer_email).toLowerCase() === String(actor.email).toLowerCase()) {
         return Response.json({ success: false, error: 'Two-admin rule: a different admin must approve full-admin and break-glass grants.' }, { status: 403 });
       }
+      // Every approval makes someone an administrator, so it takes a full admin,
+      // the same as changing a role in the staff list does.
+      if (action === 'approve' && actor.is_full_admin !== true) {
+        return Response.json({ success: false, error: 'Only a full admin can approve admin access.' }, { status: 403 });
+      }
       if (action === 'approve') {
         const users = base44.asServiceRole.entities.AuthorizedEmail;
         const targetRows = await users.filter({ email: row.requester_email });

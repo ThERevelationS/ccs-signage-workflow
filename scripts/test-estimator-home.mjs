@@ -54,11 +54,11 @@ const row = (over = {}) => ({
   ...over,
 });
 
-// isMine: email, created_by, or display-name match — case-insensitive.
+// isMine: email, entered-by, or display-name match — case-insensitive.
 assert.equal(isMine(row({ salesperson_email: 'PAT@SHOP.COM' }), me), true);
-assert.equal(isMine(row({ salesperson_email: 'x@y.z', created_by: 'pat@shop.com' }), me), true);
+assert.equal(isMine(row({ salesperson_email: 'x@y.z', entered_by_display: 'Pat Smith' }), me), true);
 assert.equal(isMine(row({ salesperson_email: 'x@y.z', salesperson: 'pat smith' }), me), true);
-assert.equal(isMine(row({ salesperson_email: 'x@y.z', salesperson: 'Sam', created_by: 'x@y.z' }), me), false);
+assert.equal(isMine(row({ salesperson_email: 'x@y.z', salesperson: 'Sam', entered_by_display: 'Sam' }), me), false);
 
 const rows = [
   row({ id: 'd1', status: '' }),                                    // draft (empty status)

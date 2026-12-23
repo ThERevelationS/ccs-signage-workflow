@@ -5,7 +5,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Plus, Trash2, Package, Loader2, ImageIcon } from "lucide-react";
 import { materialFromInventory } from "./installCalculator";
 import { channelDraftValue, channelNumber, issuesForField } from "./channelLetterPricingAvailability";
-import { GenerateImage } from "@/api/integrations";
+import { drawPicture } from "@/lib/staffAi";
 
 // Held/blank values render an em-dash instead of laundering into $0.00.
 const fmt = (v) => (Number.isFinite(v) ? `$${v.toFixed(2)}` : "—");
@@ -76,7 +76,7 @@ export default function MaterialsList({ item, itemIndex = null, inventory, onCha
     }
     setGeneratingIdx(idx);
     try {
-      const res = await GenerateImage({
+      const res = await drawPicture({
         prompt: `Photograph of "${name}" — a signage installation material or hardware item used by professional sign installers. Product is centered in the frame, full item clearly visible, neutral light background, professional product photography, sharp focus, no people, no text overlay.`,
       });
       if (res?.url) {

@@ -1,15 +1,16 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.23';
+import { requireStaff } from '../../shared/staffAccess.ts';
 
 Deno.serve(async (req) => {
   try {
     const base44 = createClientFromRequest(req);
-    const user = await base44.auth.me();
+    const body = await req.json().catch(() => ({}));
+    const user = await requireStaff(base44, body?.session_token).catch(() => null);
 
     if (!user) {
       return Response.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const body = await req.json().catch(() => ({}));
     const doc_text = String(body?.doc_text || '');
     const doc_title = String(body?.doc_title || '').trim();
     const jurisdiction_name = String(body?.jurisdiction_name || '').trim();
@@ -60,7 +61,7 @@ Extract the following fields from the document (use null if not found):
 
 Return ONLY valid JSON, no other text.`;
 
-    const response = await base44.integrations.Core.InvokeLLM({
+    const response = await base44.asServiceRole.integrations.Core.InvokeLLM({
       prompt: prompt,
       add_context_from_internet: false,
       response_json_schema: {

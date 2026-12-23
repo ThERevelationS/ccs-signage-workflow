@@ -105,7 +105,7 @@ eq(hist.length, 2, 'closed + reopened events');
 eq(hist[1].label, 'Reopened');
 eq(hist[1].detail, 'recount');
 eq(hist[1].by, 'boss@x.com');
-eq(statusHistory({ created_by: 'a@x.com' })[0].by, 'a@x.com', 'closed_by falls back to created_by');
+eq(statusHistory({ closed_by: 'Sam Lee' })[0].by, 'Sam Lee', 'closed_by names who closed the batch');
 
 // --- candidate normalization: paymentSnapshot wire shape AND model _fields
 const snap = { id: 'p1', amount: 10, method: 'ach', bucket: 'other', paid_date: '2026-11-03', location_id: 'loc-9' };

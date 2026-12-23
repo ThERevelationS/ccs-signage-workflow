@@ -4,6 +4,7 @@ import { loadAllEntityRows } from "@/lib/loadAllEntityRows";
 import { loadAuthorizedUserDirectory } from "@/components/user/authorizedUserDirectoryPersistence";
 import { emailBodyToPlainText } from "@/components/comms/sendStaffEmail";
 import { appParams } from "@/lib/app-params";
+import { askAi } from "@/lib/staffAi";
 const EmailNotificationSettings = base44.entities.EmailNotificationSettings;
 const User = base44.entities.User;
 
@@ -38,7 +39,7 @@ ${extraData.taskText ? `TASK: ${extraData.taskText}` : ""}
 ${extraData.noteText ? `NOTE: ${extraData.noteText}` : ""}`;
     }
 
-    const result = await base44.integrations.Core.InvokeLLM({
+    const result = await askAi({
       prompt: `You are an automated workflow notification system for Cincinnati Signs. Generate a brief, impersonal notification email.
 
 EVENT: ${extraData.eventDescription || "Update"}
@@ -89,7 +90,7 @@ const replaceVariables = (template, workOrder, extraData = {}) => {
     "{{current_stage}}": formatStageName(workOrder?.current_stage) || "",
     "{{assigned_to}}": workOrder?.assigned_to || "Unassigned",
     "{{due_date}}": workOrder?.due_date || "Not set",
-    "{{created_by}}": workOrder?.created_by || "",
+    "{{created_by}}": workOrder?.created_by_name || "",
     "{{is_rider}}": workOrder?.is_rider ? "Yes" : "No",
     "{{is_asap}}": workOrder?.asap ? "Yes" : "No",
     "{{previous_stage}}": formatStageName(extraData.previousStage) || "",
@@ -123,6 +124,8 @@ const formatStageName = (stage) => {
   return names[stage] || stage || "";
 };
 
+const JOB_CREATOR = "job-creator";
+
 // Get recipients based on rule configuration
 const getRecipients = async (rule, workOrder) => {
   const emails = new Set();
@@ -150,7 +153,8 @@ const getRecipients = async (rule, workOrder) => {
         }
         break;
       case "creator":
-        if (workOrder?.created_by) emails.add(workOrder.created_by);
+        // The server looks up who added the job; their address isn't sent here.
+        if (workOrder?.id) emails.add(JOB_CREATOR);
         break;
       case "all_admins":
         // Platform User reads only succeed for Base44-authenticated sessions —
@@ -242,7 +246,7 @@ export const triggerNotification = async (triggerType, workOrder, extraData = {}
           if (ruleSessionToken) {
             await base44.functions.invoke('sendStaffEmail', {
               session_token: ruleSessionToken,
-              to: email,
+              ...(email === JOB_CREATOR ? { to_creator_of: workOrder.id } : { to: email }),
               subject: subject,
               body: emailBodyToPlainText(body),
               kind: 'notification_rule',

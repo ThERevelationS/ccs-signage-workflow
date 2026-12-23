@@ -1,6 +1,7 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.53';
 import { authenticateSignShopSession } from '../../shared/signShopSession.ts';
 import { sendSmtp } from '../../shared/smtpClient.ts';
+import { creatorEmail } from '../../shared/recordCreator.ts';
 
 // Session-authenticated staff email bridge. sendGmail's transport only trusts a
 // Base44 platform session or the internal workflow capability — staff hold
@@ -57,7 +58,9 @@ Deno.serve(async (req) => {
     const user = await authenticateSignShopSession(base44, body?.session_token);
     const actor = clean(user?.email) || clean(user?.id) || 'unknown';
 
-    const to = clean(body?.to);
+    const jobId = clean(body?.to_creator_of);
+    const job = jobId ? await base44.asServiceRole.entities.WorkOrder.get(jobId).catch(() => null) : null;
+    const to = clean(body?.to) || await creatorEmail(base44, job);
     const cc = clean(body?.cc);
     const subject = clean(body?.subject);
     const text = String(body?.body ?? '');
@@ -79,7 +82,11 @@ Deno.serve(async (req) => {
 
     // Optional Reply-To override — a single bare address. The request field
     // wins over the SMTP_REPLY_TO env default; ignored on the Gmail fallback.
-    const replyTo = clean(body?.reply_to);
+    // A message about a purchase order takes its replies to the buyer who
+    // created it. The page sends the order's id; the buyer's address stays here.
+    const orderId = clean(body?.purchase_order_id);
+    const order = orderId ? await base44.asServiceRole.entities.PurchaseOrder.get(orderId).catch(() => null) : null;
+    const replyTo = clean(body?.reply_to) || await creatorEmail(base44, order);
     if (replyTo && (replyTo.length > MAX_REPLY_TO_LEN || HEADER_BAD.test(replyTo) || !EMAIL_SHAPE.test(replyTo))) {
       throw bad('reply_to is not a valid email address.');
     }

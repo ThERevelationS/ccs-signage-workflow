@@ -207,8 +207,8 @@ Deno.serve(async (req) => {
   try {
     const base44 = withEntityRateLimitRetry(createClientFromRequest(req), { maxRetries: 1 });
     const body = await req.json().catch(() => ({}));
-    // Anonymous viewers may read the live feed and acknowledge banners;
-    // only the admin actions below require a verified actor.
+    // Anyone may read the live feed. Acknowledging is recorded for staff only,
+    // and the admin actions below require a verified admin.
     const actor = await authenticateSignShopSession(base44, body?.session_token)
       .catch((error: any) => {
         if (error?.status !== 401) throw error;
@@ -228,9 +228,11 @@ Deno.serve(async (req) => {
     // persists dismissal locally, so a lost ack never re-shows the banner.
     if (action === 'acknowledge') {
       const id = String(body?.id || '').trim();
-      const viewerKey = cleanText(body?.viewer_key, 160).toLowerCase();
-      if (!id || !viewerKey) return Response.json({ error: 'Announcement id and viewer key are required.' }, { status: 400 });
-      const viewer = actor?.email ? String(actor.email).trim().toLowerCase() : viewerKey;
+      if (!id) return Response.json({ error: 'Announcement id is required.' }, { status: 400 });
+      // Without a staff session there is nobody to record: that browser already
+      // remembers it closed the banner, and made-up names can't fill the list.
+      const viewer = String(actor?.email || '').trim().toLowerCase();
+      if (!viewer) return Response.json({ acknowledged: true, recorded: false });
       for (let attempt = 0; attempt < 3; attempt += 1) {
         const row = await Announcement.get(id).catch(() => null);
         if (!row?.id) return Response.json({ acknowledged: true, already_absent: true });

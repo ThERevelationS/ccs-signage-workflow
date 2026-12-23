@@ -117,7 +117,7 @@ check(
 );
 check(
   src.indexOf('const claim = await claimFollowUpState') > 0 &&
-    src.indexOf('const claim = await claimFollowUpState') < src.indexOf('base44.integrations.Core.SendEmail'),
+    src.indexOf('const claim = await claimFollowUpState') < src.indexOf('base44.asServiceRole.integrations.Core.SendEmail'),
   'the state claim is written before the email send (no duplicate sends)',
 );
 

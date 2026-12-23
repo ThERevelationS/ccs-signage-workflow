@@ -1,6 +1,7 @@
 import { expectedWorkOrderFields, replaceWorkOrderFieldsIfUnchanged } from './workOrderFieldPersistence.mjs';
 import { loadAllEntityRows } from './pagedEntityRows.ts';
 import { matchesRecordFilters, supportsRecordDestination } from './automationRecordPolicy.mjs';
+import { creatorEmail, creatorName } from './recordCreator.ts';
 
 // ---- per-isolate read caches (shared entity budget) ----
 // Every emitted event used to pay >=4 entity reads before any rule matched
@@ -358,9 +359,11 @@ async function sendEmailAction(base44: any, config: any, context: any, changedBy
           if (users[0]?.email) recipients.push(users[0].email);
         }
         break;
-      case 'creator':
-        if (workOrder.created_by) recipients.push(workOrder.created_by);
+      case 'creator': {
+        const email = await creatorEmail(base44, workOrder);
+        if (email) recipients.push(email);
         break;
+      }
       case 'all_admins': {
         const admins = await loadAllEntityRows({
           entity: base44.asServiceRole.entities.AuthorizedEmail,
@@ -405,7 +408,7 @@ async function sendEmailAction(base44: any, config: any, context: any, changedBy
     '{{current_stage}}': esc(formatStage(workOrder.current_stage)),
     '{{assigned_to}}': esc(workOrder.assigned_to),
     '{{due_date}}': esc(workOrder.due_date),
-    '{{created_by}}': esc(workOrder.created_by),
+    '{{created_by}}': `${subject}${body}`.includes('{{created_by}}') ? esc(await creatorName(base44, workOrder)) : '',
     '{{is_rider}}': workOrder.is_rider ? 'Yes' : 'No',
     '{{is_asap}}': workOrder.asap ? 'Yes' : 'No',
     '{{previous_stage}}': esc(formatStage(extra.previousStage)),
@@ -508,7 +511,7 @@ async function sendEmailAction(base44: any, config: any, context: any, changedBy
       : record
       ? `Record Details:\n- Employee: ${esc(record.user_name || record.user_email || 'Unknown')}\n- Type: ${esc(recordEntity || 'Record')}\n- Status: ${esc(record.status || 'Unknown')}\n- Detail: ${esc(record.title || record.request_type || record.activity_type || '')}`
       : `Work Order Details:\n- Title: ${esc(workOrder.title)}\n- Client: ${esc(workOrder.client_name)}\n- Stage: ${esc(formatStage(workOrder.current_stage))}\n- Due Date: ${esc(workOrder.due_date || 'Not set')}\n- Assigned To: ${esc(workOrder.assigned_to || 'Unassigned')}\n- ASAP: ${workOrder.asap ? 'Yes' : 'No'}\n- Description: ${esc(workOrder.description || 'None')}`;
-    const aiResult = await base44.integrations.Core.InvokeLLM({
+    const aiResult = await base44.asServiceRole.integrations.Core.InvokeLLM({
       prompt: `Generate a professional email notification about a ${order ? 'order' : record ? 'sales opportunity' : 'work order'} update.\n\n${recordContext}\n\nContext from user: ${esc(body || 'Standard notification')}\n\nGenerate a concise, professional email body (HTML format). Keep it brief but informative.`,
       response_json_schema: {
         type: 'object',
@@ -539,7 +542,7 @@ async function sendEmailAction(base44: any, config: any, context: any, changedBy
 
   for (const to of sendList) {
     try {
-      await base44.integrations.Core.SendEmail({ to, subject, body });
+      await base44.asServiceRole.integrations.Core.SendEmail({ to, subject, body });
       sent.push(to);
     } catch (error) {
       console.error(`Workflow automation email failed for ${to}:`, error?.message || error);

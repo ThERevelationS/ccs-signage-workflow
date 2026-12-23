@@ -89,7 +89,7 @@ export function batchAdjustmentRows(b) {
 export function statusHistory(b) {
   const events = [];
   const closedAt = clean(b?.closed_at);
-  const closedBy = clean(b?.closed_by) || clean(b?.created_by);
+  const closedBy = clean(b?.closed_by);
   if (closedAt || closedBy) events.push({ label: "Closed", at: closedAt, by: closedBy, detail: "" });
   if (batchStatus(b) === "reopened" || clean(b?.reopened_at)) {
     events.push({

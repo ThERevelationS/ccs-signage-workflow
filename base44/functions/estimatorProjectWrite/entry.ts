@@ -3,6 +3,7 @@ import { authenticateSignShopSession } from '../../shared/signShopSession.ts';
 import { withEntityRateLimitRetry } from '../../shared/entityRateLimitRetry.ts';
 import { coerceToDeclaredScalars } from '../../shared/entityWriteTypeGuard.ts';
 import { loadVisibleLibraryRows } from '../../shared/libraryFilteredRead.ts';
+import { assertSearchable, visibleRecord } from '../../shared/privateFields.ts';
 
 const WRITE_OPS: Record<string, Set<string>> = Object.fromEntries([
   ...[
@@ -106,6 +107,7 @@ Deno.serve(async (req) => {
       const requestedLimit = body?.limit;
       if (requestedLimit !== undefined && !Number.isInteger(requestedLimit)) throw bad('Limit must be an integer.');
       const limit = requestedLimit === undefined ? 100 : Math.max(1, Math.min(500, requestedLimit));
+      assertSearchable(entityName, [...Object.keys(query), String(sort || '')], user);
       if (LIBRARY_ENTITIES.has(entityName) && user.role !== 'admin') {
         if (body?.cursor != null) throw bad('Cursor pagination is not available for this library.');
         const skip = body?.skip == null ? 0 : body.skip;
@@ -115,20 +117,22 @@ Deno.serve(async (req) => {
         });
         const hasMore = skip + limit < visible.length;
         return Response.json({
-          success: true, items: visible.slice(skip, skip + limit), has_more: hasMore, truncated: hasMore, next_cursor: null,
+          success: true, items: visible.slice(skip, skip + limit).map((row: any) => visibleRecord(entityName, row, user)),
+          has_more: hasMore, truncated: hasMore, next_cursor: null,
         });
       }
       const items = await entity.filter(query, sort, limit);
       return Response.json({
         success: true,
-        items: LIBRARY_ENTITIES.has(entityName) ? items.filter((row: any) => canSeeLibraryRow(row, user)) : items,
+        items: (LIBRARY_ENTITIES.has(entityName) ? items.filter((row: any) => canSeeLibraryRow(row, user)) : items)
+          .map((row: any) => visibleRecord(entityName, row, user)),
       });
     }
 
     if (op === 'create') {
       if (LIBRARY_ENTITIES.has(entityName)) data.owner_email = normalizedEmail(user.email);
       const created = await entity.create(data);
-      return Response.json({ success: true, record: created });
+      return Response.json({ success: true, record: visibleRecord(entityName, created, user) });
     }
 
     if (op === 'deleteMany') {
@@ -171,7 +175,7 @@ Deno.serve(async (req) => {
         return Response.json({ error: 'This record changed in another session. Reload before saving.' }, { status: 409 });
       }
       const saved = await entity.update(id, data);
-      return Response.json({ success: true, record: saved });
+      return Response.json({ success: true, record: visibleRecord(entityName, saved, user) });
     }
 
     if (op === 'updateMany') {

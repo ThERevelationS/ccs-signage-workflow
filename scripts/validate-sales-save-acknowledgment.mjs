@@ -48,6 +48,8 @@ await assert.rejects(invoke(),/Conflict/);checks++;
 eq(requests,3,'Explicit server failure remains rejected without a second save.');
 ok(!code.includes('updateMany(')&&!code.includes('bulkCreate('),
  'Acknowledgment guard does not write additional records.');
-ok(source.includes('verifySalesSaveAcknowledgment(entityType,id,nextFields,data.record)'),
+ok(source.includes('verifySalesSaveAcknowledgment(entityType,id,saved,data.record)'),
  'Shared persistence verifies successful Sales acknowledgments before returning.');
+responseData={success:true,record:{...actual,sales_status:'lost'},skipped_fields:['sales_status']};
+eq((await invoke()).id,id,'A field the server says it left alone is not checked.');
 console.log('Sales Phase 6M successful-acknowledgment consistency: '+checks+'/'+checks+' PASS.');

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { base44 } from "@/api/base44Client";
+import { askAi } from "@/lib/staffAi";
 import { createPageUrl } from "@/utils";
 import { FLEET_MAINTENANCE_TEMPLATES, prettyMaintenanceFrequency } from "@/components/fleet/fleetMaintenanceTemplates";
 import { ArrowLeft, ArrowRight, CalendarClock, Check, Loader2, Plus, Sparkles, Trash2, WandSparkles, X } from "lucide-react";
@@ -149,7 +149,7 @@ export default function FleetMaintenanceDialog({ open, task, initialEquipmentId 
         required: ["title","description","priority","frequency","parts_needed","fluids_needed","verification_notes"],
       };
       const prompt = `Create a REVIEW-ONLY maintenance schedule draft for this exact CCS Fleet asset. Do not change or guess the asset identity.\n\nAsset: ${JSON.stringify({ name:selected.name, type:selected.type, year:selected.year, make:selected.make, model:selected.model, engine_details:selected.engine_details })}\nUser request: ${aiPrompt.trim()}\n\nCompatible Fleet parts currently in CCS: ${JSON.stringify(compatiblePartNames)}\nCompatible Fleet fluids currently in CCS: ${JSON.stringify(compatibleFluidNames)}\n\nResearch can assist, but do not present uncertain OEM intervals, capacities, part numbers, or specifications as verified facts. Prefer matching existing Fleet inventory names when appropriate. Put every uncertainty or item requiring OEM/manual confirmation in verification_notes. Never save or activate anything; return only a draft for an admin to review.`;
-      const result = /** @type {any} */ (await base44.integrations.Core.InvokeLLM({ prompt, add_context_from_internet: true, response_json_schema: schema }));
+      const result = /** @type {any} */ (await askAi({ prompt, add_context_from_internet: true, response_json_schema: schema }));
       if (!result || typeof result !== "object") throw new Error("AI returned no usable draft.");
       setForm(prev => ({
         ...prev,

@@ -470,8 +470,7 @@ export default function CustomFilterDialog({ isOpen, onClose, mode = "filters" }
     // Admins can delete any custom filter, others can only delete their own
     if (currentUser?.role === "admin") return true;
     const currentEmail = String(currentUser?.email || "").toLowerCase();
-    return String(item.owner_email || "").toLowerCase() === currentEmail ||
-      (String(item.created_by || "").toLowerCase() !== "anonymous" && String(item.created_by || "").toLowerCase() === currentEmail);
+    return Boolean(currentEmail) && String(item.owner_email || "").toLowerCase() === currentEmail;
   };
 
   return (

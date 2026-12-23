@@ -440,7 +440,7 @@ Deno.serve(async (req) => {
           permit_number: wo.permit_number,
           created_date: wo.created_date,
           updated_date: wo.updated_date,
-          created_by: wo.created_by
+          created_by_name: wo.created_by_name
         }));
         const result = await uploadToGoogleDrive(formattedWO, 'WorkOrders_Backup', 'SignShop Work Orders Backup');
         results.push({ type: 'workorders', filename: result.name, id: result.id, skipped: result.skipped, uploadedToRoot: result.uploadedToRoot });

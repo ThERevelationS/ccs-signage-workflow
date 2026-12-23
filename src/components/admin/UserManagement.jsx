@@ -218,7 +218,7 @@ export default function UserManagement() {
       const r = await base44.functions.invoke("accessRequestAction", { session_token: sessionToken, action: decision, request_id: requestId });
       if (r?.data?.success) setAccessRequests((cur) => cur.filter((x) => x.id !== requestId));
       else setUserMutationError(r?.data?.error || "Access request decision failed.");
-    } catch (e) { setUserMutationError(`Access request ${decision} failed: ${e?.message || e}`); }
+    } catch (e) { setUserMutationError(e?.response?.data?.error || `Access request ${decision} failed: ${e?.message || e}`); }
   };
   // Access reviews and directory state are the only scans this page runs.
 

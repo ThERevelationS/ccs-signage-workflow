@@ -161,17 +161,15 @@ export function orderHeaderFields(workOrder, { estimate = null, invoice = null, 
       inv.salesperson,
       wo.representative,
     )),
-    // entered-by: entered_by_display → entered_by → created_by, spanning the
-    // WO, estimate, and invoice rows.
+    // entered-by: entered_by_display → entered_by → created_by_name, spanning
+    // the WO, estimate, and invoice rows.
     field("entered_by", "Entered By", firstNonBlank(
       wo.entered_by_display,
       est.entered_by_display,
       wo.entered_by,
       est.entered_by,
       inv.entered_by,
-      wo.created_by,
-      est.created_by,
-      inv.created_by,
+      wo.created_by_name,
     )),
     // sales center: sales_center → location → default (resolved registry row;
     // the single-active-location default is applied inside salesCenterFor).

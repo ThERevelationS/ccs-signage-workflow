@@ -360,7 +360,7 @@ Deno.serve(async (req) => {
   try {
     const base44 = withEntityRateLimitRetry(createClientFromRequest(req));
     const body = await req.json().catch(() => ({}));
-    await authenticateSignShopSession(base44, body?.session_token);
+    const user = await authenticateSignShopSession(base44, body?.session_token);
     const creationKey = clean(body?.creation_key);
     const estimateInput = body?.estimate && typeof body.estimate === 'object' ? body.estimate : {};
     // New Estimate creation establishes only a clean Draft shell. Relationships,
@@ -372,6 +372,7 @@ Deno.serve(async (req) => {
     estimate.customer_id = clean(estimate.customer_id) || null;
     estimate.estimate_number = clean(estimate.estimate_number);
     estimate.status = clean(estimate.status || 'draft') || 'draft';
+    estimate.entered_by_display = clean(estimate.entered_by_display) || clean(user?.full_name);
 
     if (!creationKey || creationKey.length > 256) {
       return Response.json({ error: 'A valid Estimate creation key is required.' }, { status: 400 });

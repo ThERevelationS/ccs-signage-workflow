@@ -28,6 +28,7 @@ function load(relative, dependencies = {}, serve = () => {}) {
     if (specifier.endsWith("pagedEntityRows.ts")) return load("base44/shared/pagedEntityRows.ts");
     if (specifier.endsWith("entityRateLimitRetry.ts")) return load("base44/shared/entityRateLimitRetry.ts");
     if (specifier.endsWith("smartsheetTraceContext.ts")) return load("base44/shared/smartsheetTraceContext.ts");
+    if (specifier.endsWith("recordCreator.ts")) return load("base44/shared/recordCreator.ts");
     if (specifier.startsWith("node:")) return require(specifier);
     if (specifier in dependencies) return dependencies[specifier];
     throw new Error(`Unexpected test dependency: ${specifier}`);
@@ -76,8 +77,7 @@ function fixture(rules = [rule()]) {
       EmailGroup: { filter: async () => [] },
       GlobalSettings: { filter: async () => [] },
       Order: { get: async () => null },
-    } },
-    integrations: { Core: { SendEmail: async message => state.sent.push(message) } },
+    }, integrations: { Core: { SendEmail: async message => state.sent.push(message) } } },
   };
   // Fresh engine instance per fixture: the engine caches the enabled-rules read
   // module-level for 60s, so a shared instance would leak the first fixture's

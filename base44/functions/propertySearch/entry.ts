@@ -1,17 +1,19 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.23';
+import { requireStaff } from '../../shared/staffAccess.ts';
 
 Deno.serve(async (req) => {
   try {
     const base44 = createClientFromRequest(req);
-    const user = await base44.auth.me();
-    
+    const body = await req.json().catch(() => ({}));
+    const user = await requireStaff(base44, body?.session_token).catch(() => null);
+
     if (!user) {
       return Response.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const { searchTerm } = await req.json();
-    
-    if (!searchTerm || !searchTerm.trim()) {
+    const searchTerm = String(body?.searchTerm || '').slice(0, 500);
+
+    if (!searchTerm.trim()) {
       return Response.json({ error: 'Search term required' }, { status: 400 });
     }
 
@@ -31,7 +33,7 @@ Format the response as structured data with clear sections for each category.
 If information is not available for any category, indicate that clearly.
 Focus on accuracy - only include information you can verify from official sources.`;
 
-    const propertyData = await base44.integrations.Core.InvokeLLM({
+    const propertyData = await base44.asServiceRole.integrations.Core.InvokeLLM({
       prompt,
       add_context_from_internet: true,
       response_json_schema: {

@@ -1,63 +1,137 @@
 {
   "name": "ChecklistTemplate",
   "type": "object",
+  "description": "A reusable checklist: sections of questions, photos, instructions and tasks, with the conditions between them. Applying one to a job makes a JobChecklist with its own copy, so later edits here never change a job. Written and read only by the media backend functions.",
   "properties": {
+    "company_id": {
+      "type": "string",
+      "description": "Company that owns this template."
+    },
+    "operation_id": {
+      "type": "string",
+      "description": "Client id of the save that created it, so a repeated save never makes a second one."
+    },
     "name": {
-      "type": "string",
-      "description": "Template name"
+      "type": "string"
     },
-    "product_type": {
-      "type": "string",
-      "description": "Product type this template applies to"
+    "description": {
+      "type": "string"
     },
-    "items": {
+    "category": {
+      "type": "string",
+      "description": "Free-form group in the template library, such as Survey or Installation."
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "draft",
+        "active",
+        "archived"
+      ],
+      "enumColors": [
+        "gray",
+        "green",
+        "yellow"
+      ],
+      "default": "draft",
+      "description": "Only active templates can be added to jobs."
+    },
+    "version": {
+      "type": "number",
+      "default": 1,
+      "description": "Goes up on every save. Each one is kept in ChecklistTemplateVersion."
+    },
+    "job_types": {
       "type": "array",
-      "description": "Checklist items for this template",
+      "items": {
+        "type": "string"
+      },
+      "default": [],
+      "description": "Kinds of job it is for. Blank means any."
+    },
+    "stages": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "default": [],
+      "description": "Workflow stages it is for. Blank means any."
+    },
+    "auto_when": {
+      "type": "string",
+      "enum": [
+        "never",
+        "stage",
+        "new"
+      ],
+      "default": "never",
+      "description": "Whether it adds itself when a job reaches one of its stages, or is created."
+    },
+    "auto_facts": {
+      "type": "array",
       "items": {
         "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "text": {
-            "type": "string"
-          },
-          "custom_dropdown_key": {
-            "type": "string",
-            "description": "Key to lookup custom dropdown options"
-          },
-          "sub_items": {
-            "type": "array",
-            "description": "Sub-items that appear when this item is selected",
-            "items": {
-              "type": "object",
-              "properties": {
-                "id": {
-                  "type": "string"
-                },
-                "text": {
-                  "type": "string"
-                }
-              }
-            }
-          }
-        }
-      }
+        "additionalProperties": true
+      },
+      "default": [],
+      "description": "Facts the job must have for it to add itself: { field, value }."
     },
-    "is_standard": {
-      "type": "boolean",
-      "default": false,
-      "description": "Whether this is a standard template"
+    "assign": {
+      "type": "object",
+      "additionalProperties": true,
+      "description": "Who fills it in: { to, who }. Worked out for each job when it is added."
+    },
+    "due_days": {
+      "type": "number",
+      "description": "Days after it is added that it is due. Blank means no due date."
+    },
+    "definition": {
+      "type": "object",
+      "additionalProperties": true,
+      "description": "Sections with their items, and the rules between them."
+    },
+    "counts": {
+      "type": "object",
+      "additionalProperties": true,
+      "description": "How many sections, questions, photos and tasks, for the library."
+    },
+    "starter_key": {
+      "type": "string",
+      "description": "Which ready-made template it began as. Blank for a company's own."
+    },
+    "saved_by_name": {
+      "type": "string"
+    },
+    "saved_at": {
+      "type": "string",
+      "format": "date-time"
     }
   },
   "required": [
+    "company_id",
     "name",
-    "items"
+    "definition"
   ],
   "rls": {
-    "create": { "user_condition": { "role": "__checklisttemplate_backend_only__" } },
-    "read": { "user_condition": { "role": "__checklisttemplate_backend_only__" } },
-    "update": { "user_condition": { "role": "__checklisttemplate_backend_only__" } },
-    "delete": { "user_condition": { "role": "__checklisttemplate_backend_only__" } }
+    "create": {
+      "user_condition": {
+        "role": "__checklisttemplate_backend_only__"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "__checklisttemplate_backend_only__"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "__checklisttemplate_backend_only__"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "__checklisttemplate_backend_only__"
+      }
+    }
   }
 }

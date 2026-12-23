@@ -1,4 +1,5 @@
 import { base44 } from "@/api/base44Client";
+import { askAi, transcribeAudio } from "@/lib/staffAi";
 import { newStepId } from "./sopModel";
 
 // AI helpers for the SOP module. Voice clips are transcribed with the
@@ -51,7 +52,7 @@ export async function uploadFile(file) {
 
 export async function transcribeAudioFile(file) {
   const fileUrl = await uploadFile(file);
-  const res = await base44.integrations.Core.TranscribeAudio({ file_url: fileUrl });
+  const res = await transcribeAudio({ file_url: fileUrl });
   const text = typeof res === "string" ? res : (res?.text ?? res?.transcript ?? res?.output ?? "");
   if (!String(text).trim()) throw new Error("Transcription came back empty.");
   return { transcript: String(text).trim(), audio_url: fileUrl };
@@ -61,7 +62,7 @@ export async function draftSopFromText(text, categories) {
   const notes = String(text || "").trim();
   if (!notes) throw new Error("Describe the procedure first.");
   const categoryKeys = (categories || []).map((c) => c.key).join(", ");
-  const res = await base44.integrations.Core.InvokeLLM({
+  const res = await askAi({
     prompt: `You write standard operating procedures (SOPs) for a commercial sign shop.
 Turn the raw description below into a clear, complete SOP draft for shop employees.
 
@@ -102,7 +103,7 @@ ${notes}`,
 export async function polishStepText(text) {
   const raw = String(text || "").trim();
   if (!raw) throw new Error("There is no step text to polish.");
-  const res = await base44.integrations.Core.InvokeLLM({
+  const res = await askAi({
     prompt: `Rewrite this SOP step so a shop employee can follow it exactly. Use clear imperative sentences, keep every fact, remove filler and transcription noise (ums, false starts). Return only the rewritten instruction text — no preamble.\n\nSTEP TEXT:\n${raw}`,
   });
   const cleaned = String(res || "").trim();
@@ -112,7 +113,7 @@ export async function polishStepText(text) {
 
 export async function reviewSopCompleteness(form, categories) {
   const steps = (form?.steps || []).map((s, i) => `${i + 1}. ${s.title || ""} — ${String(s.body || "").replace(/<[^>]*>/g, " ").trim()}`).join("\n");
-  const res = await base44.integrations.Core.InvokeLLM({
+  const res = await askAi({
     prompt: `You are a strict SOP reviewer for a commercial sign shop. Review this draft procedure and list concrete issues ONLY — things a worker could get wrong, hurt, or confused by. Check: missing PPE/safety warnings, ambiguous wording, missing measurements/tools/materials, inconsistent units, steps with no clear action, missing "what good looks like" criteria, missing prerequisites.
 
 Return at most 8 issues, each: severity (high|medium|low), step number or "general", and one-sentence fix. If the SOP is solid, return an empty issues array.
@@ -145,7 +146,7 @@ ${steps || "(none)"}`,
 }
 
 export async function stepTextFromImage(imageUrl) {
-  const res = await base44.integrations.Core.InvokeLLM({
+  const res = await askAi({
     prompt: `You write SOP steps for a commercial sign shop. Look at this photo and write one procedure step that describes what is being done or what the reader must do/notice here. Return a short step title and 1-4 imperative sentences. Base it only on what is visible.`,
     file_urls: [imageUrl],
     response_json_schema: STEP_FROM_PHOTO_SCHEMA,

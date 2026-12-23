@@ -1,0 +1,69 @@
+{
+  "name": "MediaChecklistLink",
+  "type": "object",
+  "description": "One photo or video that answers one item on a job's checklist. The photo itself stays in MediaAsset. Written and read only by the media backend functions.",
+  "properties": {
+    "company_id": {
+      "type": "string"
+    },
+    "media_id": {
+      "type": "string",
+      "description": "MediaAsset that is attached."
+    },
+    "work_order_id": {
+      "type": "string",
+      "description": "Job the checklist is on."
+    },
+    "checklist_id": {
+      "type": "string"
+    },
+    "item_id": {
+      "type": "string",
+      "description": "Item on the checklist this photo answers."
+    },
+    "gone": {
+      "type": "boolean",
+      "default": false,
+      "description": "True while the photo is in the trash. Restoring the photo brings it back."
+    },
+    "linked_by_email": {
+      "type": "string"
+    },
+    "linked_by_name": {
+      "type": "string"
+    },
+    "linked_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "required": [
+    "company_id",
+    "media_id",
+    "work_order_id",
+    "checklist_id",
+    "item_id"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "__mediachecklistlink_backend_only__"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "__mediachecklistlink_backend_only__"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "__mediachecklistlink_backend_only__"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "__mediachecklistlink_backend_only__"
+      }
+    }
+  }
+}

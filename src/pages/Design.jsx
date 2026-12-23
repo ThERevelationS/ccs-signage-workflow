@@ -54,7 +54,7 @@ function woMetaQueueRow(wo) {
     machine: "",
     part: "",
     salesperson: wo.sales_rep || wo.salesperson || wo.salesperson_email || "",
-    enteredBy: wo.created_by || wo.entered_by || "",
+    enteredBy: wo.created_by_name || wo.entered_by || "",
     rush: wo.is_rush === true || wo.rush === true ||
       String(wo.order_priority || "").trim().toLowerCase() === "rush",
   };

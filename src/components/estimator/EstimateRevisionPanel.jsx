@@ -149,7 +149,7 @@ export default function EstimateRevisionPanel({ estimate, persistedEstimate, ope
     const lines = [header.join(",")].concat(rows.map((r) => [
       r.revision_number, r.revision_type, r.revision_status, r.reason,
       r.previous_status, r.new_status, r.quote_version,
-      r.previous_quote_total, r.new_quote_total, r.created_by,
+      r.previous_quote_total, r.new_quote_total, r.created_by_name,
       r.completed_at || r.started_at || "",
     ].map(esc).join(",")));
     const blob = new Blob([lines.join("\n")], { type: "text/csv" });
@@ -302,7 +302,7 @@ export default function EstimateRevisionPanel({ estimate, persistedEstimate, ope
                   <div className="text-[9px] text-gray-400 whitespace-nowrap">{row.completed_at || row.started_at ? new Date(row.completed_at || row.started_at).toLocaleString() : ""}</div>
                 </div>
                 <div className="mt-1 text-[10px] text-gray-600">{row.reason}</div>
-                <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-[9px] text-gray-400"><span>{row.previous_status || "draft"} → {row.new_status || row.previous_status || "draft"}</span>{Number(row.quote_version || 0) > 0 && <span>Quote Version {Number(row.quote_version)}</span>}<span>Quote ${Number(row.previous_quote_total || 0).toFixed(2)} → ${Number(row.new_quote_total || 0).toFixed(2)}</span>{row.created_by && <span>by {row.created_by}</span>}{row.work_order_id && <span className="inline-flex items-center gap-1"><ShieldCheck className="w-3 h-3" aria-hidden="true" /> Work Order linked</span>}</div>
+                <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-[9px] text-gray-400"><span>{row.previous_status || "draft"} → {row.new_status || row.previous_status || "draft"}</span>{Number(row.quote_version || 0) > 0 && <span>Quote Version {Number(row.quote_version)}</span>}<span>Quote ${Number(row.previous_quote_total || 0).toFixed(2)} → ${Number(row.new_quote_total || 0).toFixed(2)}</span>{row.created_by_name && <span>by {row.created_by_name}</span>}{row.work_order_id && <span className="inline-flex items-center gap-1"><ShieldCheck className="w-3 h-3" aria-hidden="true" /> Work Order linked</span>}</div>
                 {(row.change_summary || []).length > 0 && <div className="mt-1 text-[9px] text-gray-500">{row.change_summary.join(" · ")}</div>}
                 {!openRevision && row.id === snapshotDiffRevision?.id && (
                   <SnapshotDiffToggle

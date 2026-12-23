@@ -2,6 +2,7 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 import { withEntityRateLimitRetry } from '../../shared/entityRateLimitRetry.ts';
 import { authenticateSignShopSession } from '../../shared/signShopSession.ts';
 import { createFoundationRecordWithRecovery } from '../../shared/opportunityFoundationPersistence.mjs';
+import { creatorEmail, staffEmailByName } from '../../shared/recordCreator.ts';
 
 const METHODS = new Set(['signed_quote', 'email', 'verbal', 'in_person', 'other']);
 
@@ -152,7 +153,7 @@ async function rejectEstimateQuote({ base44, user, body }: any) {
         requested_at: new Date().toISOString(),
         submitted_at: new Date().toISOString(),
         requested_by: String(user.email || user.full_name || user.name || 'staff').trim(),
-        assigned_estimator: String(estimate.salesperson_email || estimate.created_by || estimate.salesperson || '').trim(),
+        assigned_estimator: String(estimate.salesperson_email || estimate.salesperson || estimate.entered_by_display || '').trim(),
         due_date: dueDate,
         priority: 'high',
         request_kind: 'quote_rejection_followup',
@@ -460,7 +461,8 @@ Deno.serve(async (req) => {
     // Notify the estimate owner (salesperson) that the customer accepted —
     // fire-and-forget so a Gmail outage never blocks the acceptance write.
     try {
-      const ownerEmail = String(estimate.created_by || estimate.salesperson_email || '').trim();
+      const ownerEmail = await creatorEmail(base44, estimate) || String(estimate.salesperson_email || '').trim()
+        || await staffEmailByName(base44, estimate.salesperson || estimate.entered_by_display);
       if (ownerEmail && ownerEmail !== String(user.email || '').trim()) {
         const projectName = String(estimate.project_name || estimate.estimate_number || 'estimate').trim();
         await base44.asServiceRole.functions.invoke('sendGmail', {

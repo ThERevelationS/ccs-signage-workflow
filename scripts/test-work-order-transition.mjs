@@ -109,7 +109,7 @@ assert.deepEqual(calls[0].nextFields, { current_stage: 'completed', completed: t
 
 // Legacy string notes normalize into the notes array on the same CAS write.
 reset();
-const notedWo = { id: 'wo1', current_stage: 'estimating', completed: false, notes: 'legacy note text', created_date: '2026-01-01T00:00:00Z', created_by: 'Tester', updated_date: 'v1' };
+const notedWo = { id: 'wo1', current_stage: 'estimating', completed: false, notes: 'legacy note text', created_date: '2026-01-01T00:00:00Z', created_by_name: 'Tester', updated_date: 'v1' };
 await transitionWorkOrderFromLoadedSnapshot({ workOrder: notedWo, newStage: 'design', normalizeLegacyNotes: true });
 assert.equal(calls[0].expectedFields.notes, 'legacy note text', 'notes baseline anchored');
 assert.equal(calls[0].nextFields.notes[0].text, 'legacy note text', 'string notes converted to array form');

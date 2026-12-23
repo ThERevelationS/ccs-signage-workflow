@@ -176,13 +176,13 @@ export default function WorkOrderCard({
       return [{
         text: workOrder.notes,
         timestamp: workOrder.created_date || new Date().toISOString(),
-        created_by: workOrder.created_by || "Unknown",
+        created_by: workOrder.created_by_name || "Unknown",
         completed: false,
         sub_tasks: []
       }];
     }
     return [];
-  }, [workOrder.notes, workOrder.created_date, workOrder.created_by]);
+  }, [workOrder.notes, workOrder.created_date, workOrder.created_by_name]);
 
   const activeNotes = notes.filter((note) => !note.completed);
   const completedNotes = notes.filter((note) => note.completed);

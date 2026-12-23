@@ -127,7 +127,7 @@ export default function PermitSpreadsheetRow({
   })();
   const localityLabel = lineItem.locality_name || "—";
   const appliedByLabel = (() => {
-    const who = lineItem.applied_by || lineItem.created_by || "";
+    const who = lineItem.applied_by || "";
     const when = lineItem.applied_date || lineItem.created_date || "";
     if (!who && !when) return "";
     const date = when ? (() => { try { return format(new Date(when), "MMM d"); } catch { return when.slice(0, 10); } })() : "";

@@ -22,6 +22,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { X, ExternalLink, FileText, MessageSquare, Loader2, Download, RefreshCw, ChevronDown, ChevronUp, CheckCircle, XCircle, Search, MapPin, DownloadCloud, History, ShieldAlert, Sparkles } from "lucide-react";
 import { base44 } from "@/api/base44Client";
+import { askAi } from "@/lib/staffAi";
 import { useResearchProgress } from "./ResearchProgressContext";
 import { format } from "date-fns";
 import { isVerifiedPermitPDFArchive } from "./permitArchiveVerification";
@@ -437,7 +438,7 @@ export default function JurisdictionDetailPanel({ jurisdiction, permitLines = []
 
     setAnalyzingDocId(doc.id);
     try {
-      const res = await base44.integrations.Core.InvokeLLM({
+      const res = await askAi({
         prompt: `Extract structured permit information from this document:\n\nTitle: ${doc.title}`,
         file_urls: [doc.file_url || doc.url],
         add_context_from_internet: false,
@@ -565,7 +566,7 @@ Current question: ${q}
 
 Answer only from the provided excerpts and cite the document title and official source URL for each material rule. These are selected excerpts, not the entire ordinance. If a requested condition, jurisdiction boundary, district, or sign type cannot be established from these excerpts, say so; do not generalize a special district's requirements to another location or invent missing limits. Direct the user to the cited complete official source and permitting office for unresolved questions.`;
 
-      const res = await base44.integrations.Core.InvokeLLM({ prompt, add_context_from_internet: false });
+      const res = await askAi({ prompt, add_context_from_internet: false });
       const aiAnswer = typeof res === 'string' ? res : res?.response || "Unable to get answer.";
       setChatHistory([...newHistory, { role: "assistant", content: aiAnswer }]);
     } catch (e) {

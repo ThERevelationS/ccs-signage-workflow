@@ -4,6 +4,8 @@ import {runInNewContext} from 'node:vm';
 import {validateSalesActivityTimestampPatch} from '../base44/shared/salesActivityTimestampGuard.mjs';
 import {validateSalesStageTimestampPatch} from '../base44/shared/salesStageTimestampGuard.mjs';
 import {incidentalVmStubs} from './lib/vmBackendIncidentalStubs.mjs';
+import * as privateFields from '../base44/shared/privateFields.ts';
+import {guardTaskCompletion} from '../base44/shared/taskEvidence.ts';
 
 let checks=0;
 const check=(condition,label)=>{assert.ok(condition,label);checks++};
@@ -111,6 +113,7 @@ const context={
   // Orthogonal backend plumbing (rate pacing, tracing, smartsheet telemetry)
   // the save path never exercises; security validators below stay real.
   ...incidentalVmStubs(),
+  ...privateFields,guardTaskCompletion,
   createClientFromRequest:()=>sdk,
   measureSyncEntities:x=>x,
   authenticateSignShopSession:async()=>({role:'user',email:'test@example.com'}),

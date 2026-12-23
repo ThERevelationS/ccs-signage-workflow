@@ -1,0 +1,165 @@
+{
+  "name": "JobChecklist",
+  "type": "object",
+  "description": "One checklist on one job. Keeps its own copy of the template it came from, the answers given, and which tasks on the job it added. Photos are kept in MediaChecklistLink. Written and read only by the media backend functions.",
+  "properties": {
+    "company_id": {
+      "type": "string"
+    },
+    "operation_id": {
+      "type": "string",
+      "description": "Identifies the request that added it. The same request, or the same automatic event, never adds a second one."
+    },
+    "work_order_id": {
+      "type": "string",
+      "description": "Job (WorkOrder) it is on."
+    },
+    "customer_id": {
+      "type": "string"
+    },
+    "client_name": {
+      "type": "string"
+    },
+    "job_title": {
+      "type": "string"
+    },
+    "job_ref": {
+      "type": "string"
+    },
+    "template_id": {
+      "type": "string"
+    },
+    "template_version": {
+      "type": "number",
+      "description": "Version of the template it was made from."
+    },
+    "name": {
+      "type": "string"
+    },
+    "label": {
+      "type": "string",
+      "description": "Tells several of the same checklist on one job apart, such as North building."
+    },
+    "category": {
+      "type": "string"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "open",
+        "done"
+      ],
+      "enumColors": [
+        "yellow",
+        "green"
+      ],
+      "default": "open"
+    },
+    "definition": {
+      "type": "object",
+      "additionalProperties": true,
+      "description": "Copy of the template's sections, items and rules when it was added."
+    },
+    "answers": {
+      "type": "object",
+      "additionalProperties": true,
+      "description": "Answers by item id: { value } or { na }, with who gave them and when. Answers that go out of play are kept."
+    },
+    "task_ids": {
+      "type": "object",
+      "additionalProperties": true,
+      "description": "Tasks it added to the job, by item id. 'cover' is the task for filling it in."
+    },
+    "gaps": {
+      "type": "object",
+      "additionalProperties": true,
+      "description": "Why nobody could be given a task, by item id."
+    },
+    "lead": {
+      "type": "object",
+      "additionalProperties": true,
+      "description": "Who it was given to when it was added."
+    },
+    "due_date": {
+      "type": "string",
+      "format": "date",
+      "description": "Due date it was added with. The task on the job is what counts from then on."
+    },
+    "source": {
+      "type": "string",
+      "enum": [
+        "person",
+        "stage",
+        "new"
+      ],
+      "default": "person",
+      "description": "Added by a person, by the job reaching a stage, or by the job being created."
+    },
+    "added_by_email": {
+      "type": "string"
+    },
+    "added_by_name": {
+      "type": "string"
+    },
+    "added_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "last_activity_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "finished_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "finished_by_name": {
+      "type": "string"
+    },
+    "exception": {
+      "type": "object",
+      "additionalProperties": true,
+      "description": "Set when a manager finished it with things missing: the reason, what was missing, who and when."
+    },
+    "deleted": {
+      "type": "boolean",
+      "default": false
+    },
+    "deleted_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "deleted_by": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "company_id",
+    "operation_id",
+    "work_order_id",
+    "name",
+    "definition"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "__jobchecklist_backend_only__"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "__jobchecklist_backend_only__"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "__jobchecklist_backend_only__"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "__jobchecklist_backend_only__"
+      }
+    }
+  }
+}

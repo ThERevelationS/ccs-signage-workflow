@@ -20,6 +20,9 @@ export async function saveTrackedFields({ entityType, id, expectedFields, nextFi
   }
   const data=response.data;
   if(!data?.success || !data.record)throw new Error(data?.error || 'The saved field could not be verified.');
+  // Client details this person can't see were left as they were, so there is
+  // nothing to check for those.
+  const saved=Object.fromEntries(Object.entries(nextFields).filter(([field])=>!data.skipped_fields?.includes(field)));
   // A contradictory success acknowledgment is uncertain; do not auto-retry.
-  return verifySalesSaveAcknowledgment(entityType,id,nextFields,data.record);
+  return verifySalesSaveAcknowledgment(entityType,id,saved,data.record);
 }

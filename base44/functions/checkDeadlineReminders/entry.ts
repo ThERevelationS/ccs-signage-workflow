@@ -4,6 +4,7 @@ import { loadAllEntityRows } from '../../shared/pagedEntityRows.ts';
 import { expectedWorkOrderFields, replaceWorkOrderFieldsIfUnchanged } from '../../shared/workOrderFieldPersistence.mjs';
 import { hasWorkflowInvocationCapability } from '../../shared/workflowInvocationCapability.ts';
 import { processWorkflowTriggerEvent } from '../../shared/workflowTriggerEngine.ts';
+import { creatorEmail } from '../../shared/recordCreator.ts';
 
 const esc = (v: unknown) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 
@@ -610,9 +611,11 @@ async function sendDeadlineEmail(base44, config, work_order, trigger_type, taskC
         });
         admins.forEach(a => a.email && recipients.push(a.email));
         break;
-      case 'creator':
-        if (work_order.created_by) recipients.push(work_order.created_by);
+      case 'creator': {
+        const email = await creatorEmail(base44, work_order);
+        if (email) recipients.push(email);
         break;
+      }
       case 'custom_list':
         if (recipient.value) {
           for (const email of String(recipient.value).split(',')) {
@@ -712,7 +715,7 @@ async function sendDeadlineEmail(base44, config, work_order, trigger_type, taskC
   const sent = [];
   for (const to of [...new Set(recipients)]) {
     try {
-      await base44.integrations.Core.SendEmail({ to, subject, body });
+      await base44.asServiceRole.integrations.Core.SendEmail({ to, subject, body });
       sent.push(to);
     } catch (e) {
       console.error(`Failed to send to ${to}:`, e);
@@ -920,7 +923,7 @@ async function sendOrderDeadlineEmail(base44, config, order, trigger_type) {
   const sent = [];
   for (const to of [...new Set(recipients)]) {
     try {
-      await base44.integrations.Core.SendEmail({ to, subject, body });
+      await base44.asServiceRole.integrations.Core.SendEmail({ to, subject, body });
       sent.push(to);
     } catch (e) {
       console.error(`Failed to send to ${to}:`, e);
@@ -1043,7 +1046,7 @@ async function sendOpportunityDeadlineEmail(base44, config, opp, trigger_type) {
   const sent = [];
   for (const to of [...new Set(recipients)]) {
     try {
-      await base44.integrations.Core.SendEmail({ to, subject, body });
+      await base44.asServiceRole.integrations.Core.SendEmail({ to, subject, body });
       sent.push(to);
     } catch (e) {
       console.error(`Failed to send to ${to}:`, e);

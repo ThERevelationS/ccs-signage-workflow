@@ -158,7 +158,7 @@ export function classifyOrderHistoryEvent(evt) {
   }
 
   const identity = firstText(
-    row.actor, row.actor_email, row.actor_name, row.created_by, row.updated_by,
+    row.actor, row.actor_email, row.actor_name, row.created_by_name, row.created_by, row.updated_by,
     row.performed_by, row.performed_by_email, row.performed_by_name,
     row.sent_by, row.from, row.completed_by,
   );
@@ -240,7 +240,7 @@ function normalizePayment(row, index) {
     raw: row,
     id: firstText(row?.id, `payment-${index}`),
     occurred_at: eventTime(row, row?.paid_date),
-    actor: firstText(row?.portal_source, row?.created_by),
+    actor: firstText(row?.portal_source, row?.created_by_name, row?.created_by),
     event_type: status === "void" ? "payment_voided" : (status === "refunded" || (amount ?? 0) < 0) ? "refund" : "payment",
     label: `${prefix} — ${method} ${amount !== null ? moneyLabel(amount) : ""}`.trim(),
     amount,

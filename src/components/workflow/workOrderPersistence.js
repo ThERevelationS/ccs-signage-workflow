@@ -229,7 +229,7 @@ export async function transitionWorkOrderFromLoadedSnapshot({
     nextFields.notes = [{
       text: workOrder.notes,
       timestamp: workOrder.created_date || new Date().toISOString(),
-      created_by: workOrder.created_by || "Unknown",
+      created_by: workOrder.created_by_name || "Unknown",
     }];
   }
 

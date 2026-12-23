@@ -9,6 +9,8 @@ import {equivalent} from "../base44/shared/fieldAudit.ts";
 import {validateSalesStageTimestampPatch} from "../base44/shared/salesStageTimestampGuard.mjs";
 import {validateSalesActivityTimestampPatch} from "../base44/shared/salesActivityTimestampGuard.mjs";
 import {validateNeutralSalesCloseout} from "../base44/shared/salesNeutralCloseoutGuard.mjs";
+import * as privateFields from "../base44/shared/privateFields.ts";
+import {guardTaskCompletion} from "../base44/shared/taskEvidence.ts";
 
 let checks=0;
 const check=(condition,label)=>{assert.ok(condition,label);checks++;};
@@ -80,6 +82,7 @@ let writes=0;
 const sdk={asServiceRole:{entities:{WorkOrder:{async get(id){return id===live.id?structuredClone(live):null;}}}}};
 const mock={
   ...incidentalVmStubs(),
+  ...privateFields,guardTaskCompletion,
   createClientFromRequest:()=>sdk,
   measureSyncEntities:value=>value,
   authenticateSignShopSession:async()=>({role:"user",email:"synthetic@example.invalid"}),

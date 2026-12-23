@@ -399,6 +399,7 @@ const invoiceEntity = {
   },
 };
 const { createFoundationRecordWithRecovery } = await import("../base44/shared/opportunityFoundationPersistence.mjs");
+const invoiceHelpers = Object.fromEntries(await Promise.all(["csvSafe.mjs", "privateFields.ts", "recordCreator.ts"].map(async (file) => [file, await import(`../base44/shared/${file}`)])));
 let invoiceHandler;
 const invoiceSource = readFileSync("base44/functions/invoicingAction/entry.ts", "utf8");
 runInNewContext(transformSync(invoiceSource, { loader: "ts", format: "cjs" }).code, {
@@ -416,6 +417,7 @@ runInNewContext(transformSync(invoiceSource, { loader: "ts", format: "cjs" }).co
     if (name.endsWith("opportunityFoundationPersistence.mjs")) return { createFoundationRecordWithRecovery };
     if (name.endsWith("pagedEntityRows.ts")) return { loadAllEntityRows: ({ entity, query }) => entity.filter(query) };
     if (/\/(creditMemoModel|contactRolesModel|templateRender)\.ts$/.test(name)) return {};
+    if (invoiceHelpers[name.split("/").pop()]) return invoiceHelpers[name.split("/").pop()];
     throw new Error(`Unexpected import: ${name}`);
   },
 });

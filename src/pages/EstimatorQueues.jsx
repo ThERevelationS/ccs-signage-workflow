@@ -558,7 +558,7 @@ export default function EstimatorQueues() {
     machine: "",
     part: "",
     salesperson: e.salesperson_email || e.salesperson || "",
-    enteredBy: e.created_by || "",
+    enteredBy: e.entered_by_display || "",
     rush: String(e.priority || "").trim().toLowerCase() === "rush",
   })), [estimates]);
 
@@ -599,7 +599,9 @@ export default function EstimatorQueues() {
           : estimates.filter((e) => e?.deleted !== true);
     if (mine && me?.email) {
       const mineEmail = String(me.email).toLowerCase();
-      list = list.filter((e) => String(e.salesperson_email || e.created_by || "").toLowerCase() === mineEmail);
+      list = list.filter((e) => (e.salesperson_email
+        ? String(e.salesperson_email).toLowerCase() === mineEmail
+        : Boolean(me.full_name) && e.entered_by_display === me.full_name));
     }
     // C-01 — bar selects (salesperson/entered-by/assigned/module) + due
     // presets incl. "Rush Jobs" narrow the bucket via the queue model.
@@ -658,7 +660,7 @@ export default function EstimatorQueues() {
         e.status || "",
         e.quote_total ?? "",
         e.cost_total ?? "",
-        e.salesperson_email || e.created_by || "",
+        e.salesperson_email || e.entered_by_display || "",
         e.source_module || "",
         e.updated_date || "",
         e.due_date || "",

@@ -34,6 +34,8 @@ export const FEED_FIELDS: Record<string, string[]> = {
     "county",
     "created_by",
     "created_by_id",
+    "created_by_name",
+    "created_by_staff_id",
     "created_date",
     "current_stage",
     "current_task_assigned_to",

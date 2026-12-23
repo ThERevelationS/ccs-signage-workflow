@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { HostedImg } from "@/shared/hostedAssetUrl";
 import { base44 } from "@/api/base44Client";
+import { askAi } from "@/lib/staffAi";
 import {
   AlertTriangle,
   ArrowLeft,
@@ -507,7 +508,7 @@ export default function FleetPartLookupDialog({ open, equipment = EMPTY_ARRAY, p
         reason: { type: "string" },
       }, required: ["equipment_id","verdict","reason"] } } }, required: ["fitment"] };
       const prompt = `You are a fleet-maintenance parts fitment checker with internet research enabled. Decide whether this part fits each listed equipment unit.\n\nPart: ${JSON.stringify({ name: candidate.part_name, part_number: candidate.part_number, alternate_numbers: candidate.alternate_part_numbers, manufacturer: candidate.manufacturer, specification: candidate.specification, category: candidate.category, barcode: candidate.barcode_value })}\n\nEquipment units: ${JSON.stringify(targets)}\n\nRules:\n- Verdicts are REVIEW-ONLY guidance for a human; never claim certainty you lack.\n- fits only when OEM/aftermarket documentation or fitment data supports it; likely for strong indirect evidence; uncertain when information is missing; unlikely or does_not_fit when evidence contradicts.\n- reason: one short sentence citing the deciding factor (engine option, year range, model variant).`;
-      const ai = await base44.integrations.Core.InvokeLLM({ prompt, add_context_from_internet: true, response_json_schema: schema });
+      const ai = await askAi({ prompt, add_context_from_internet: true, response_json_schema: schema });
       const map = {};
       for (const row of ai?.fitment || []) if (row?.equipment_id) map[row.equipment_id] = { verdict: row.verdict || "uncertain", reason: String(row.reason || "") };
       setFitResults(map);
@@ -594,7 +595,7 @@ export default function FleetPartLookupDialog({ open, equipment = EMPTY_ARRAY, p
         required: ["part_name","part_number","category","manufacturer","description","confidence","reasoning","verification_notes","suggested_equipment_ids","candidates"],
       };
       const prompt = `You are the review-only CCS Fleet Part Identifier. Identify the physical fleet-maintenance part from the supplied number, barcode, text and/or photos. Internet research is enabled.\n\nUser text/part number: ${query.trim() || "(none)"}\nBarcode detected/entered: ${barcodeValue.trim() || "(none)"}\n\nCurrent active Fleet equipment (ONLY suggest ids from this exact list, and only when fitment is supported): ${JSON.stringify(equipmentContext)}\n\nExisting Fleet parts for duplicate awareness: ${JSON.stringify(inventoryContext)}\n\nRules:\n- Never invent a part number, OEM fitment, specification, vendor, price, or equipment compatibility.\n- Read visible labels/markings from every photo when possible. Put extracted label text in detected_text.\n- Use internet research to corroborate exact part numbers/manufacturers/cross-references.\n- source_urls should contain useful corroborating pages when available, not generic search pages.\n- candidates: return the BEST candidate first, plus up to 2 plausible alternatives when the identity is genuinely uncertain (different OEM vs aftermarket equivalent, superseded number, similar part). Return only the best candidate when the evidence is strong. Each candidate needs a confidence and a one-line fit_summary.\n- The top-level part_* fields must mirror candidates[0].\n- field_confidence: grade part_number, manufacturer, category, specification, and fitment independently — low when guessed rather than evidenced.\n- vendor_options: up to 3 real purchasable sources for this exact part — vendor name, sku, url, and est_price as a range like "$12-18". Only real, researched vendors; return [] when unsure.\n- suggested_equipment_ids are REVIEW-ONLY. Return [] unless the evidence strongly supports fitment to equipment from the supplied list.\n- Keep part_name concise and inventory-friendly. category should be practical (filters, belts, electrical, brakes, engine, hydraulic, hardware, lighting, body, drivetrain, ignition, fuel, cooling, other, etc.).\n- This result does NOT create inventory.`;
-      const ai = /** @type {any} */ (await base44.integrations.Core.InvokeLLM({
+      const ai = /** @type {any} */ (await askAi({
         prompt,
         ...(photoUrls.length ? { file_urls: photoUrls } : {}),
         add_context_from_internet: true,

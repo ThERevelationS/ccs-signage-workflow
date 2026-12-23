@@ -141,12 +141,12 @@ const SINGLE_LOCATION = [{ id: 'loc-9', name: 'Cincinnati Custom Signs', code: '
   assert.equal(get(last, 'salesperson').value, 'rep-d', 'representative is the final fallback');
 }
 
-// Entered by: display name → entered_by → created_by across rows.
+// Entered by: display name → entered_by → created_by_name across rows.
 {
-  const viaEntered = orderHeaderFields({ id: 'w', entered_by: 'staff@x', created_by: 'system@x' });
-  assert.equal(get(viaEntered, 'entered_by').value, 'staff@x', 'entered_by beats created_by');
-  const viaCreated = orderHeaderFields({ id: 'w', created_by: 'system@x' });
-  assert.equal(get(viaCreated, 'entered_by').value, 'system@x', 'created_by is the final fallback');
+  const viaEntered = orderHeaderFields({ id: 'w', entered_by: 'staff@x', created_by_name: 'Sam Lee' });
+  assert.equal(get(viaEntered, 'entered_by').value, 'staff@x', 'entered_by beats created_by_name');
+  const viaCreated = orderHeaderFields({ id: 'w', created_by_name: 'Sam Lee' });
+  assert.equal(get(viaCreated, 'entered_by').value, 'Sam Lee', 'created_by_name is the final fallback');
   const viaEst = orderHeaderFields({ id: 'w' }, { estimate: { entered_by_display: 'Est User' } });
   assert.equal(get(viaEst, 'entered_by').value, 'Est User', 'estimate display name fills');
 }

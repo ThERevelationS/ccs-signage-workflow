@@ -474,7 +474,7 @@ Deno.serve(async (req) => {
 
       if (plan.channel === 'email' && plan.email) {
         try {
-          await base44.integrations.Core.SendEmail(plan.email);
+          await base44.asServiceRole.integrations.Core.SendEmail(plan.email);
         } catch (error: any) {
           rowErrors.push(`email:${clean(error?.message) || 'send failed'}`);
         }

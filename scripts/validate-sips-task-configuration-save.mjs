@@ -83,7 +83,7 @@ await check("Completed or rider Work Orders reject guarded checklist saves", asy
 
 await check("Only SIPS snapshot-guarded checklist saves trigger cross-entity checks", async () => {
   const gateStart = src.indexOf("      // Read SIPS/WIP settings at the last available pre-write boundary.");
-  const gateEnd = src.indexOf("      const saved=await trackedConditionalSave(", gateStart);
+  const gateEnd = src.indexOf("      await guardTaskCompletion(", gateStart);
   assert.ok(gateStart > 0 && gateEnd > gateStart);
   const gate = new Function(
     "type", "patch", "body", "base44", "record", "verifyGuardedSipsTaskEligibility",
@@ -130,6 +130,7 @@ await check("Revocation during synchronous validation is rejected before guarded
     GlobalSettings: { filter: async () => ({ items: config }) }
   } } };
   const deps = {
+    ...await import("../base44/shared/privateFields.ts"), ...await import("../base44/shared/taskEvidence.ts"),
     createClientFromRequest: () => sdk, measureSyncEntities: x => x, withEntityRateLimitRetry,
     authenticateSignShopSession: async () => ({ role: "user" }),
     beginSyncTraceStorage: async () => {}, equivalent: same,

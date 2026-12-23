@@ -21,3 +21,10 @@ export const creatorEmail = async (base44: any, record: any) => clean((await cre
 
 export const creatorName = async (base44: any, record: any) =>
   clean(record?.created_by_name) || clean((await creatorOf(base44, record))?.full_name);
+
+// Two people can share a name; then nobody is guessed.
+export async function staffEmailByName(base44: any, name: unknown) {
+  if (!clean(name)) return '';
+  const rows = await base44.asServiceRole.entities.AuthorizedEmail.filter({ full_name: clean(name) });
+  return rows?.length === 1 ? clean(rows[0].email) : '';
+}

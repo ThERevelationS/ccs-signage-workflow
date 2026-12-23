@@ -15,8 +15,8 @@ export function isMine(row, me = {}) {
   const email = norm(me.email);
   const name = norm(me.name);
   return (
-    (email && (norm(row?.salesperson_email) === email || norm(row?.created_by) === email)) ||
-    (name && norm(row?.salesperson) === name)
+    (email && norm(row?.salesperson_email) === email) ||
+    (name && [row?.salesperson, row?.entered_by_display].some((who) => norm(who) === name))
   );
 }
 

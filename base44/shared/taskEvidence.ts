@@ -1,31 +1,20 @@
 // What a task needs before it can be marked complete, and the one check that
 // every save of a task goes through. Needs are stored apart from the task, so an
-// ordinary edit can neither drop nor fake them. Uses only positional reads,
-// because the gateways that call this run different SDK versions.
+// ordinary edit can neither drop nor fake them.
+import { standingsOf } from './checklistStanding.ts';
+import { list, readAll, unique } from './readAll.ts';
 
 // Stands in for the job id on tasks that don't belong to a job.
 export const OFFICE = 'office';
 
-const PAGE = 500;
 const PHOTO_FACTS = ['id', 'kind', 'status', 'tags', 'annotated', 'annotation_version', 'captured_source', 'captured_at'];
 export const NEED_FIELDS = ['id', 'work_order_id', 'task_id', 'rules', 'answers', 'since', 'overridden'];
 
-export const list = (value: any): any[] => (Array.isArray(value) ? value : []);
 export const taskKey = (task: any) => `${task.work_order_id}:${task.task_id}`;
-const unique = (values: any[]) => [...new Set(values)];
 const time = (value: any) => Date.parse(String(value || '')) || 0;
 
-export async function readAll(entity: any, query: any, fields?: string[]) {
-  const rows: any[] = [];
-  for (;;) {
-    const page = await entity.filter(query, 'created_date', PAGE, rows.length, fields);
-    rows.push(...page);
-    if (page.length < PAGE) return rows;
-  }
-}
-
 export const needsAnything = (rules: any) => Boolean(
-  rules && (rules.photos || rules.videos || rules.before || list(rules.tags).length || rules.marked_up || rules.measured || rules.note || rules.number),
+  rules && (rules.checklist || rules.photos || rules.videos || rules.before || list(rules.tags).length || rules.marked_up || rules.measured || rules.note || rules.number),
 );
 
 // One line per need, with how much of it is there. `photos` are the photos
@@ -60,6 +49,7 @@ function stillMissing(lines: any[]) {
     const left = want - have;
     if (key === 'photos' && have) return `${left} more ${left === 1 ? 'photo' : 'photos'} of the finished work`;
     if (key === 'videos' && have) return `${left} more ${left === 1 ? 'video' : 'videos'}`;
+    if (key === 'checklist') return `${left} ${have ? 'more ' : ''}${left === 1 ? 'thing' : 'things'} on its checklist`;
     return key === 'number' ? `the ${label} reading` : label[0].toLowerCase() + label.slice(1);
   });
   return new Intl.ListFormat('en').format(parts);
@@ -77,8 +67,22 @@ async function findMeasured(db: any, photos: any[]) {
   }
 }
 
-// Works out what is still missing for each of these requirement rows.
-export async function judgeEvidence(db: any, rows: any[]): Promise<Map<string, any[]>> {
+// How much of each checklist is filled in, as one line of its task's needs. A
+// checklist that was taken off the job no longer holds its task up.
+async function checklistLines(db: any, ids: string[], jobs?: Map<string, any>): Promise<Map<string, any>> {
+  if (!ids.length) return new Map();
+  const checklists = await readAll(db.JobChecklist, { id: { $in: ids }, deleted: { $ne: true } }, ['id', 'work_order_id', 'status', 'definition', 'answers', 'task_ids']);
+  const standings = await standingsOf(db, checklists, jobs);
+  return new Map(checklists.map((row) => {
+    const { total, missing } = standings.get(row.id);
+    const left = row.status === 'done' ? 0 : missing.length;
+    return [row.id, { key: 'checklist', label: 'Everything on its checklist', have: total - left, want: total, met: left === 0 }];
+  }));
+}
+
+// Works out what is still missing for each of these requirement rows. `jobs`
+// holds jobs as they are about to be saved, when that is why this is asked.
+export async function judgeEvidence(db: any, rows: any[], jobs?: Map<string, any>): Promise<Map<string, any[]>> {
   const asking = rows.filter((row) => needsAnything(row.rules));
   if (!asking.length) return new Map();
   const links = await readAll(
@@ -93,10 +97,11 @@ export async function judgeEvidence(db: any, rows: any[]): Promise<Map<string, a
     for (const photo of page) photos.set(photo.id, photo);
   }
   if (asking.some((row) => row.rules.measured)) await findMeasured(db, [...photos.values()].filter((photo) => photo.annotated));
-  return new Map(asking.map((row) => [
-    taskKey(row),
-    checkEvidence(row, links.filter((link) => taskKey(link) === taskKey(row)).map((link) => ({ ...photos.get(link.media_id), role: link.role }))),
-  ]));
+  const filledIn = await checklistLines(db, unique(asking.map((row) => row.rules.checklist).filter(Boolean)), jobs);
+  return new Map(asking.map((row) => [taskKey(row), [
+    ...[filledIn.get(row.rules.checklist)].filter(Boolean),
+    ...checkEvidence(row, links.filter((link) => taskKey(link) === taskKey(row)).map((link) => ({ ...photos.get(link.media_id), role: link.role }))),
+  ]]));
 }
 
 // Which tasks a save would tick, and which it would reopen.
@@ -120,21 +125,32 @@ function completionChanges(entity: string, record: any, patch: any) {
   return { finished, reopened };
 }
 
+const NO_FINISH = { finished_at: '', finished_by_name: '', exception: '' };
+
 // Called by every gateway that saves tasks, just before it writes. Tasks that
 // need nothing are never held up.
-export async function guardTaskCompletion(db: any, entity: string, record: any, patch: any) {
+export async function guardTaskCompletion(db: any, entity: string, record: any, patch: any, actor?: any) {
   const { finished, reopened } = completionChanges(entity, record, patch);
+  if (!finished.length && !reopened.length) return;
   const job = entity === 'GeneralTask' ? OFFICE : record?.id;
-  const rowsFor = (tasks: any[]) => ({ work_order_id: job, task_id: { $in: tasks.map(({ id }) => String(id)) } });
-  // Permission to finish without proof is used up once the task is reopened.
-  if (reopened.length) await db.TaskRequirement.updateMany({ ...rowsFor(reopened), overridden: true }, { $set: { overridden: false } });
-  if (!finished.length) return;
-  const rows = await readAll(db.TaskRequirement, rowsFor(finished), NEED_FIELDS);
-  const results = await judgeEvidence(db, rows.filter((row) => !row.overridden));
+  const rows = await readAll(db.TaskRequirement, { work_order_id: job, task_id: { $in: [...finished, ...reopened].map(({ id }) => String(id)) } }, NEED_FIELDS);
+  const behind = (tasks: any[]) => rows.filter((row) => tasks.some(({ id }) => String(id) === row.task_id));
+  const closing = behind(finished);
+  const jobs = job === OFFICE ? undefined : new Map([[job, { ...record, notes: patch.notes }]]);
+  const results = await judgeEvidence(db, closing.filter((row) => !row.overridden), jobs);
   const short = finished.filter((task) => results.get(`${job}:${task.id}`)?.some((line) => !line.met));
-  if (!short.length) return;
-  const [first] = short;
-  const others = short.length > 1 ? ` ${short.length - 1} more ${short.length === 2 ? 'task needs' : 'tasks need'} proof too.` : '';
-  const message = `"${String(first.text || 'This task').slice(0, 80)}" still needs ${stillMissing(results.get(`${job}:${first.id}`)!)}.${others}`;
-  throw Object.assign(new Error(message), { status: 422, code: 'evidence' });
+  if (short.length) {
+    const [first] = short;
+    const others = short.length > 1 ? ` ${short.length - 1} more ${short.length === 2 ? 'task needs' : 'tasks need'} proof too.` : '';
+    const message = `"${String(first.text || 'This task').slice(0, 80)}" still needs ${stillMissing(results.get(`${job}:${first.id}`)!)}.${others}`;
+    throw Object.assign(new Error(message), { status: 422, code: 'evidence' });
+  }
+  // A checklist and the task for filling it in are finished and reopened together.
+  const checklists = (some: any[]) => some.map((row) => row.rules?.checklist).filter(Boolean);
+  const [filled, again] = [checklists(closing), checklists(behind(reopened))];
+  if (filled.length) await db.JobChecklist.updateMany({ id: { $in: filled }, status: 'open' }, { $set: { status: 'done', finished_at: new Date().toISOString(), finished_by_name: String(actor?.full_name || '') } });
+  if (again.length) await db.JobChecklist.updateMany({ id: { $in: again }, status: 'done' }, { $set: { status: 'open' }, $unset: NO_FINISH });
+  // Permission to finish without proof is used up once the task is reopened.
+  const used = behind(reopened).filter((row) => row.overridden).map((row) => row.id);
+  if (used.length) await db.TaskRequirement.updateMany({ id: { $in: used } }, { $set: { overridden: false } });
 }

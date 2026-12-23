@@ -1900,7 +1900,7 @@ async function checkAndSendSyncAlert(base44: any, syncStatus: any, runResults: a
     '', `Review and resolve: ${reviewUrl}`,
   ].join('\n');
   try {
-    await base44.integrations.Core.SendEmail({ to: recipient, subject: `Smartsheet Sync Alert \u2014 ${alertType}`, body });
+    await base44.asServiceRole.integrations.Core.SendEmail({ to: recipient, subject: `Smartsheet Sync Alert \u2014 ${alertType}`, body });
   } catch { return; }
   // Persist only after a successful send: a lost email must not suppress
   // future alerts, and the updated_date guard leaves concurrent admin edits intact.
@@ -4816,7 +4816,7 @@ async function smartsheetSyncHandler(req: Request): Promise<Response> {
       const config = await loadSyncAlertConfig(base44);
       const recipient = cleanText(config?.recipient_email, 200) || 'brettheinlein1@gmail.com';
       try {
-        await base44.integrations.Core.SendEmail({ to: recipient, subject: 'Smartsheet Sync Alert \u2014 Test', body: 'This is a test alert from the Smartsheet Sync error email automation. If you received this, alerts are working correctly.' });
+        await base44.asServiceRole.integrations.Core.SendEmail({ to: recipient, subject: 'Smartsheet Sync Alert \u2014 Test', body: 'This is a test alert from the Smartsheet Sync error email automation. If you received this, alerts are working correctly.' });
         return Response.json({ success: true, sent: true, recipient });
       } catch (err: any) {
         return Response.json({ success: false, error: `Could not send test email: ${err?.message || 'unknown error'}`, recipient }, { status: 500 });

@@ -4,6 +4,8 @@ import { kioskWriteAllowed, resolveKioskPrincipal } from '../../shared/kioskAcce
 import { withEntityRateLimitRetry } from '../../shared/entityRateLimitRetry.ts';
 import { coerceToDeclaredScalars } from '../../shared/entityWriteTypeGuard.ts';
 import { guardTaskCompletion } from '../../shared/taskEvidence.ts';
+import { assertSearchable, keepPrivateFields, visibleRecord } from '../../shared/privateFields.ts';
+import { creatorStamp } from '../../shared/recordCreator.ts';
 
 // Session-authenticated write gateway for staff-tier entities. Entity RLS is
 // backend-only now, so every staff-facing mutation flows through this narrow
@@ -213,6 +215,11 @@ Deno.serve(async (req) => {
     rejectOperatorKeys(data);
     // Identity/system fields are never client-supplied.
     for (const f of ['id', 'created_date', 'updated_date', 'created_by']) delete (data as any)[f];
+    // Whoever added a job can see its client details, so that always comes from
+    // the session and never from the payload.
+    const creatorFields = entityName === 'WorkOrder' ? creatorStamp(user) : {};
+    for (const f of Object.keys(creatorFields)) delete (data as any)[f];
+    if (op === 'create') Object.assign(data, creatorFields);
     // SavedQueueView ownership is server-authoritative — the session email is
     // stamped, never trusted from the payload, so one staff session cannot
     // create views in another user's name.
@@ -297,7 +304,7 @@ Deno.serve(async (req) => {
         }
       }
       const created = await entity.create(data);
-      return Response.json({ success: true, record: created });
+      return Response.json({ success: true, record: visibleRecord(entityName, created, user) });
     }
 
     if (entityName === 'FoundationInventory' && op === 'deleteMany') {
@@ -369,9 +376,10 @@ Deno.serve(async (req) => {
           data.change_log = log;
         }
       }
-      await guardTaskCompletion(base44.asServiceRole.entities, entityName, current, data);
+      keepPrivateFields(entityName, current, data, user);
+      await guardTaskCompletion(base44.asServiceRole.entities, entityName, current, data, user);
       const saved = await entity.update(id, data);
-      return Response.json({ success: true, record: saved });
+      return Response.json({ success: true, record: visibleRecord(entityName, saved, user) });
     }
 
     if (op === 'updateMany') {
@@ -399,9 +407,10 @@ Deno.serve(async (req) => {
       if (!patch || typeof patch !== 'object' || Array.isArray(patch)) throw bad('An update payload is required.');
       rejectOperatorKeys(patch);
       // Identity/system fields are never client-supplied.
-      for (const f of ['id', 'created_date', 'updated_date', 'created_by']) delete (patch as any)[f];
+      for (const f of ['id', 'created_date', 'updated_date', 'created_by', ...Object.keys(creatorFields)]) delete (patch as any)[f];
+      keepPrivateFields(entityName, current, patch, user);
       coerceToDeclaredScalars(entityName, patch);
-      await guardTaskCompletion(base44.asServiceRole.entities, entityName, current, patch);
+      await guardTaskCompletion(base44.asServiceRole.entities, entityName, current, patch, user);
       const result = await entity.updateMany({ id: queryId, updated_date: queryVersion }, { $set: patch });
       return Response.json({ success: true, result });
     }
@@ -419,6 +428,7 @@ Deno.serve(async (req) => {
         throw bad('deleteMany requires an id and updated_date anchored query.');
       }
       rejectOperatorKeys(delQuery, 'query');
+      assertSearchable(entityName, Object.keys(delQuery), user);
       const result = await entity.deleteMany(delQuery);
       return Response.json({ success: true, result });
     }

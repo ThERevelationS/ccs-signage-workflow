@@ -26,7 +26,8 @@ import {
   AlertDialogFooter,
   AlertDialogCancel,
 } from "@/components/ui/alert-dialog";
-import { UploadFile, ExtractDataFromUploadedFile } from "@/integrations/Core";
+import { UploadFile } from "@/integrations/Core";
+import { readUploadedFile } from "@/lib/staffAi";
 import { Upload, X, Plus, Check, Trash2, Eye, EyeOff, Circle, CheckCircle2, FileSearch, Loader2 } from "lucide-react";
 import { format } from "date-fns";
 import { useAuth } from "@/components/auth/EmailGate";
@@ -246,7 +247,7 @@ export default function WorkOrderForm({
         notes = [{
           text: notes,
           timestamp: workOrder.created_date || new Date().toISOString(),
-          created_by: workOrder.created_by || "Unknown"
+          created_by: workOrder.created_by_name || "Unknown"
         }];
       }
       
@@ -490,7 +491,7 @@ export default function WorkOrderForm({
       const uploadResult = await UploadFile({ file });
       
       // Extract data using AI with more detailed schema and descriptions
-      const extractResult = await ExtractDataFromUploadedFile({
+      const extractResult = await readUploadedFile({
         file_url: uploadResult.file_url,
         json_schema: {
           type: "object",

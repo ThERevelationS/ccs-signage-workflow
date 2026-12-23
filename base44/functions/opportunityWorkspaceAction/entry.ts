@@ -4,11 +4,10 @@ import { withEntityRateLimitRetry } from "../../shared/entityRateLimitRetry.ts";
 import { processWorkflowTriggerEvent } from "../../shared/workflowTriggerEngine.ts";
 import { loadAllEntityRows } from "../../shared/pagedEntityRows.ts";
 import { billedBySectionFromInvoices, uninvoicedPermitFeeRows } from "../../shared/permitFeeModel.mjs";
+import { visibleRecord } from "../../shared/privateFields.ts";
 import {
-  createFoundationRecordWithRecovery,
-  expectedFoundationFields,
-  replaceFoundationFieldsIfUnchanged,
-  replaceEstimatingRequestFieldsIfUnchanged,
+  createFoundationRecordWithRecovery, expectedFoundationFields,
+  replaceFoundationFieldsIfUnchanged, replaceEstimatingRequestFieldsIfUnchanged,
 } from "../../shared/opportunityFoundationPersistence.mjs";
 
 // Emitting an automation event must never break the workspace action itself —
@@ -496,7 +495,7 @@ Deno.serve(async (req) => {
       const src = b?.estimate;
       if (!src?.project_name) throw bad("bundle.estimate is required.", 400);
       const { id: _oid, created_date: _c, updated_date: _u, created_by_id: _cbi, created_by: _cb, ...fields } = src;
-      const created = await Estimate.create({ ...fields, status: "draft", estimate_number: "", pricing_stale: true, pricing_stale_reason: "Imported estimate — recompute + re-save before sending." });
+      const created = await Estimate.create({ entered_by_display: clean(user?.full_name), ...fields, status: "draft", estimate_number: "", pricing_stale: true, pricing_stale_reason: "Imported estimate — recompute + re-save before sending." });
       let importedParts = 0;
       let importFailures = 0;
       let importWarning = "";
@@ -622,7 +621,7 @@ Deno.serve(async (req) => {
       const created = await Estimate.create({
         project_name: clean(proj?.project_name) || clean(proj?.name) || `${moduleKey} estimate`,
         client_name: clean(proj?.client_name) || clean(proj?.customer_name) || "",
-        status: "draft",
+        status: "draft", entered_by_display: clean(user?.full_name),
         line_items: [{
           line_id: `sec_${Date.now().toString(36)}_0`,
           module_key: moduleKey,
@@ -1504,7 +1503,7 @@ Deno.serve(async (req) => {
         location: location || null,
         intakes: Array.isArray(intakes) ? intakes : [],
         estimating_requests: reconciledRequests,
-        work_order: workOrder || null,
+        work_order: visibleRecord("WorkOrder", workOrder || null, user),
         estimates: (Array.isArray(estimates) ? estimates : []).filter((e: any) => e?.deleted !== true),
         invoices: Array.isArray(invoices) ? invoices : [],
         purchase_orders: Array.isArray(purchaseOrders) ? purchaseOrders : [],
@@ -2056,7 +2055,7 @@ Deno.serve(async (req) => {
         success: true,
         action,
         opportunity: savedOpportunity,
-        work_order: savedWorkOrder,
+        work_order: visibleRecord("WorkOrder", savedWorkOrder, user),
         work_order_stage: syncedStage || undefined,
         stage_sync_warning: stageSyncWarning || undefined,
         reused: clean(opportunity.compatibility_work_order_id) === workOrderId && !Object.keys(woDesired).length,
@@ -2500,7 +2499,7 @@ Deno.serve(async (req) => {
         locations: rows(locations).sort(descCreated),
         opportunities: customerOpportunities,
         estimates: customerEstimates,
-        work_orders: customerWorkOrders,
+        work_orders: customerWorkOrders.map((w: any) => visibleRecord("WorkOrder", w, user)),
         invoices: customerInvoices,
         payments: customerPayments,
         purchase_orders: purchaseOrders,

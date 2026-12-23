@@ -3074,7 +3074,7 @@ export default function AdminSettings() {
                             : 'Never run'}
                         </p>
                         <p className="text-[11px] text-gray-400">
-                          Added by {rule.created_by || 'unknown'}{rule.created_date ? `  -  ${new Date(rule.created_date).toLocaleDateString()}` : ''}
+                          Added by {rule.created_by_name || 'unknown'}{rule.created_date ? `  -  ${new Date(rule.created_date).toLocaleDateString()}` : ''}
                         </p>
                         <label className="mt-0.5 flex items-center gap-1 text-[11px] text-gray-400">
                           Owner:

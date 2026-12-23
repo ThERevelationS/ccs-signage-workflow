@@ -832,7 +832,7 @@ Deno.serve(async (req) => {
             });
           }
           if (plan?.channel === "email" && plan?.email) {
-            await base44.integrations.Core.SendEmail(plan.email).catch((e: any) => {
+            await base44.asServiceRole.integrations.Core.SendEmail(plan.email).catch((e: any) => {
               notify_warning = `email:${clean(e?.message) || "send failed"}`;
             });
           } else if (plan?.smartsheetRow && Activity) {
@@ -1699,7 +1699,6 @@ Deno.serve(async (req) => {
             expires_at: clean(l?.expires_at),
             open_count: num(l?.open_count),
             last_opened_at: clean(l?.last_opened_at),
-            created_by: clean(l?.created_by),
           })),
       });
     }

@@ -226,7 +226,7 @@ export const ESTIMATE_QUEUE_FIELDS = [
   'quote_expiration_date', 'quote_expired',
   'due_date', 'target_install_date', 'priority', 'follow_up_date',
   // People / filters
-  'salesperson', 'salesperson_email', 'assigned_to', 'created_by',
+  'salesperson', 'salesperson_email', 'assigned_to', 'entered_by_display',
   'personal_tags', 'work_order_id',
   // Search haystack fields (deepLinks.ESTIMATE_SEARCH_FIELDS)
   'notes', 'estimate_notes',

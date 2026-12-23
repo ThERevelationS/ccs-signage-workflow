@@ -19,6 +19,7 @@ import ManualLocalityResearch from "./ManualLocalityResearch";
 import ScanProductsList from "./ScanProductsList";
 import OfficeContactDetails from "./OfficeContactDetails";
 import { base44 } from "@/api/base44Client";
+import { askAi } from "@/lib/staffAi";
 import { useAuth } from "@/components/auth/EmailGate";
 import { staffEntities } from "@/components/staff/staffEntities";
 import { estimateIdsOf, loadEstimateSiteAddress, workOrderSiteAddress } from "./jobSiteAddress";
@@ -923,7 +924,7 @@ export default function PermitSetupWizard({
           let ai;
           setScanStage(2);
           try {
-            ai = await base44.integrations.Core.InvokeLLM({
+            ai = await askAi({
               model: "gemini_3_flash",
               prompt: buildSignScanPrompt({
                 estimate_number: est.estimate_number || "",

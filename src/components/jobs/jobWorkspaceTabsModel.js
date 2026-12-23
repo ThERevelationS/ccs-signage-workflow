@@ -119,7 +119,7 @@ export function orderContactFields(workOrder) {
     field("project_manager", "Project Manager", wo.project_manager),
     field("assigned_to", "Assigned To", wo.assigned_to),
     field("designer", "Designer", wo.designer),
-    field("entered_by", "Entered By", firstText(wo.entered_by_display, wo.entered_by, wo.created_by)),
+    field("entered_by", "Entered By", firstText(wo.entered_by_display, wo.entered_by, wo.created_by_name)),
   ];
 }
 

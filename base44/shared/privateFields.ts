@@ -27,6 +27,11 @@ export function visibleRecord(entity: string, row: any, user: any) {
   if (!row || typeof row !== 'object') return row;
   const { created_by: _creatorEmail, ...visible } = row;
   if (!canSeePrivateFields(row, user)) for (const field of PRIVATE_FIELDS[entity] || []) delete visible[field];
+  // Old change-history rows hold a field's past values.
+  if (entity === 'CellHistory' && user?.role !== 'admin' && isPrivate(row.entity_type, row.field_name)) {
+    delete visible.old_value;
+    delete visible.new_value;
+  }
   return visible;
 }
 
@@ -37,12 +42,12 @@ export function assertCanSee(entity: string, row: any, fields: string[], user: a
 }
 
 // A form shows these fields blank to someone who can't see them, and saving it
-// would wipe the real values. Leave them as they are instead.
-export function keepPrivateFields(entity: string, current: any, patch: any, user: any) {
-  const fields = Object.keys(patch);
-  if (fields.length && fields.every((field) => isPrivate(entity, field))) return assertCanSee(entity, current, fields, user);
-  if (canSeePrivateFields(current, user)) return;
-  for (const field of fields) if (isPrivate(entity, field)) delete patch[field];
+// would wipe the real values. Leave them as they are, and say which were left.
+export function keepPrivateFields(entity: string, current: any, patch: any, user: any): string[] {
+  const kept = canSeePrivateFields(current, user) ? [] : Object.keys(patch).filter((field) => isPrivate(entity, field));
+  if (kept.length && kept.length === Object.keys(patch).length) assertCanSee(entity, current, kept, user);
+  for (const field of kept) delete patch[field];
+  return kept;
 }
 
 // Searching or sorting by a hidden field would give its value away.

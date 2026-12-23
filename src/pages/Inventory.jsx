@@ -58,7 +58,7 @@ function MovementLog({ sessionToken, item, onClose }) {
                 <div>
                   <span className="font-semibold capitalize text-slate-800 dark:text-slate-100">{m.reason}</span>
                   <span className="ml-2 text-slate-500">{clean(m.note)}</span>
-                  <div className="text-slate-400">{clean(m.created_at || m.created_date).slice(0, 16).replace("T", " ")} · {clean(m.created_by)}</div>
+                  <div className="text-slate-400">{clean(m.created_at || m.created_date).slice(0, 16).replace("T", " ")} · {clean(m.created_by_name)}</div>
                 </div>
                 <div className={`font-bold ${Number(m.delta) >= 0 ? "text-emerald-600" : "text-red-500"}`}>
                   {Number(m.delta) >= 0 ? "+" : ""}{m.delta} → {m.resulting_qty}

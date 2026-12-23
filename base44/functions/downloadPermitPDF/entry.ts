@@ -4,6 +4,7 @@ import { validatePermitDocumentBytes } from '../../shared/permittingDocumentVali
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.23';
 import { patchJurisdictionDocuments } from '../../shared/jurisdictionPersistence.mjs';
 import { safeExternalFetch } from '../../shared/safeExternalFetch.ts';
+import { requireStaff } from '../../shared/staffAccess.ts';
 
 const MAX_PERMIT_DOCUMENT_BYTES = 50 * 1024 * 1024;
 
@@ -79,13 +80,12 @@ Deno.serve(async (req) => {
   async function respond(data:any,options:any={}){return Response.json({...data,scan_run:await reporter.finish(data.error?'failed':'complete',data.error || '')},options);}
   try {
     const base44 = withEntityRateLimitRetry(createClientFromRequest(req));
-    const user = await base44.auth.me().catch(() => null);
+    const { jurisdiction_id, document_url, document_title, action_token, session_token } = await req.json().catch(() => ({}));
+    const user = await requireStaff(base44, session_token).catch(() => null);
 
     if (!user) {
       return respond({ error: 'Unauthorized' }, { status: 401 });
     }
-
-    const { jurisdiction_id, document_url, document_title,action_token } = await req.json();
 
     if (!jurisdiction_id || !document_url) {
       return respond({ error: 'Missing jurisdiction_id or document_url' }, { status: 400 });
@@ -180,7 +180,7 @@ Deno.serve(async (req) => {
 
     // Upload to app's file system
     await reporter.emit({kind:'upload',detail:`Validated ${fileBytes.byteLength} source bytes; uploading file.`},{stage:'Uploading file',processed:1,total:3});
-    const uploadResult = await base44.integrations.Core.UploadFile({ file });
+    const uploadResult = await base44.asServiceRole.integrations.Core.UploadFile({ file });
 
     if (!uploadResult?.file_url) {
       return respond({ error: 'Failed to upload file' }, { status: 500 });

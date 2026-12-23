@@ -159,6 +159,7 @@ Deno.serve(async (req) => {
       revision_type: 'manual_revision',
       revision_status: 'open',
       reason,
+      created_by_name: String(actor.full_name || '').trim(),
       previous_status: before.status || 'draft',
       new_status: before.status || 'draft',
       previous_quote_total: num(before.quote_total),

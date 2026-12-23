@@ -2,6 +2,8 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 import { authenticateSignShopSession } from '../../shared/signShopSession.ts';
 import { loadAllEntityRows } from '../../shared/pagedEntityRows.ts';
 import { withEntityRateLimitRetry } from '../../shared/entityRateLimitRetry.ts';
+import { visibleRecord } from '../../shared/privateFields.ts';
+import { creatorEmail } from '../../shared/recordCreator.ts';
 
 const TYPES = new Set(['filter', 'column_preset']);
 const MAX_CONDITIONS = 100;
@@ -219,7 +221,7 @@ async function createIfAbsent(SalesFilter: any, actor: any, input: any) {
   const payload = {
     ...editable,
     is_standard: false,
-    created_by_name: cleanText(actor?.full_name || actor?.username || actor?.email, 500) || 'Unknown',
+    created_by_name: cleanText(actor?.full_name || actor?.username, 500) || 'Unknown',
     owner_email: cleanEmail(actor?.email),
     selected_by: [],
   };
@@ -273,7 +275,7 @@ async function updateCollaborative(SalesFilter: any, body: any, actor: any) {
   const patch = {
     ...editable,
     is_standard: false,
-    created_by_name: cleanText(actor?.full_name || actor?.username || actor?.email, 500) || String(current.created_by_name || 'Unknown'),
+    created_by_name: cleanText(actor?.full_name || actor?.username, 500) || String(current.created_by_name || 'Unknown'),
   };
   const result = await SalesFilter.updateMany(
     { id, updated_date: expected, is_standard: { $ne: true } },
@@ -316,7 +318,7 @@ async function setSelection(SalesFilter: any, body: any, actor: any) {
   throw Object.assign(new Error('Saved filter selection changed repeatedly. Reload before retrying.'), { status: 409 });
 }
 
-async function deleteOwned(SalesFilter: any, body: any, actor: any) {
+async function deleteOwned(base44: any, SalesFilter: any, body: any, actor: any) {
   const id = cleanText(body?.id, 200);
   const expected = cleanText(body?.expected_updated_date, 200);
   if (!id || !expected) throw Object.assign(new Error('Saved filter version is required.'), { status: 400 });
@@ -329,8 +331,9 @@ async function deleteOwned(SalesFilter: any, body: any, actor: any) {
 
   const actorEmail = cleanEmail(actor?.email);
   const ownerEmail = cleanEmail(current?.owner_email);
-  const legacyCreatedBy = cleanEmail(current?.created_by);
-  const allowed = actor?.role === 'admin' || (ownerEmail && ownerEmail === actorEmail) || (legacyCreatedBy && legacyCreatedBy !== 'anonymous' && legacyCreatedBy === actorEmail);
+  // Filters from before owners were recorded belong to whoever created them.
+  const allowed = actor?.role === 'admin' || (Boolean(actorEmail)
+    && (ownerEmail || cleanEmail(await creatorEmail(base44, current))) === actorEmail);
   if (!allowed) throw Object.assign(new Error('Only an administrator or the filter owner can delete this saved filter.'), { status: 403 });
 
   const result = await SalesFilter.deleteMany({ id, updated_date: expected, is_standard: { $ne: true } });
@@ -382,11 +385,12 @@ Deno.serve(async (req) => {
       const AuthorizedEmail = base44.asServiceRole.entities.AuthorizedEmail;
       return Response.json({ preferences: await saveSalesPipelinePreferences(AuthorizedEmail, actor, body?.preferences, body?.expected_preferences) });
     }
-    if (action === 'create') return Response.json(await createIfAbsent(SalesFilter, actor, body?.data));
-    if (action === 'copy') return Response.json(await copyUnique(SalesFilter, actor, body?.source));
-    if (action === 'update') return Response.json({ record: await updateCollaborative(SalesFilter, body, actor) });
-    if (action === 'selection') return Response.json({ record: await setSelection(SalesFilter, body, actor) });
-    if (action === 'delete') return Response.json(await deleteOwned(SalesFilter, body, actor));
+    const respond = (result: any) => Response.json({ ...result, record: visibleRecord('SalesFilter', result.record, actor) });
+    if (action === 'create') return respond(await createIfAbsent(SalesFilter, actor, body?.data));
+    if (action === 'copy') return respond(await copyUnique(SalesFilter, actor, body?.source));
+    if (action === 'update') return respond({ record: await updateCollaborative(SalesFilter, body, actor) });
+    if (action === 'selection') return respond({ record: await setSelection(SalesFilter, body, actor) });
+    if (action === 'delete') return Response.json(await deleteOwned(base44, SalesFilter, body, actor));
 
     return Response.json({ error: 'Invalid saved-filter action.' }, { status: 400 });
   } catch (error) {

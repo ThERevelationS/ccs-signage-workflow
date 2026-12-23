@@ -173,6 +173,7 @@ Deno.serve(async (req) => {
       revision_type: revisionType,
       revision_status: 'completed',
       reason,
+      created_by_name: String(actor.full_name || '').trim(),
       previous_status: String(before.status || 'draft'),
       new_status: String(after.status || 'draft'),
       previous_quote_total: estimateAuditNumber(before.quote_total),

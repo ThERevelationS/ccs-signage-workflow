@@ -1,7 +1,7 @@
 /**
  * Permit Workflow Designer — deterministic resolution pipeline + AI composition.
  *
- * Uses the platform's native AI (InvokeLLM) from app code. No external LLM backend functions.
+ * Uses the platform's native AI through askAi, which only answers staff.
  *
  * Rules hierarchy (enforced by the authority gate):
  *   1. staff_approved + is_operational  → approved rules (operational, cited as verified)
@@ -12,6 +12,7 @@
  */
 
 import { base44 } from "@/api/base44Client";
+import { askAi } from "@/lib/staffAi";
 import { captureElectricalOfficeResponses } from "./electricalOfficeResponseHandoff.mjs";
 import { captureWorkflowSources, WORKFLOW_SOURCE_FIELDS } from "./workflowSourceEvidence.mjs";
 import { staffEntities } from "@/components/staff/staffEntities";
@@ -279,7 +280,7 @@ export async function composeWorkflowDraft(input, rules, sourceDocs, jurisdictio
   });
   let res;
   try {
-    res = await base44.integrations.Core.InvokeLLM({
+    res = await askAi({
       model: "claude-sonnet-5",
       prompt,
       add_context_from_internet: false,

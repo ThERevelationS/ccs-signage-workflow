@@ -4,6 +4,8 @@ import {runInNewContext} from "node:vm";
 import {incidentalVmStubs} from "./lib/vmBackendIncidentalStubs.mjs";
 import {validateSalesStageTimestampPatch} from "../base44/shared/salesStageTimestampGuard.mjs";
 import {validateSalesActivityTimestampPatch} from "../base44/shared/salesActivityTimestampGuard.mjs";
+import * as privateFields from "../base44/shared/privateFields.ts";
+import {guardTaskCompletion} from "../base44/shared/taskEvidence.ts";
 
 let count=0;
 const check=(value,message)=>{assert.ok(value,message);count++;};
@@ -78,6 +80,7 @@ let writes=0;
 const base44={asServiceRole:{entities:{WorkOrder:{async get(){return structuredClone(row);}}}}};
 const ctx={
   ...incidentalVmStubs(),
+  ...privateFields,guardTaskCompletion,
   createClientFromRequest:()=>base44,
   measureSyncEntities:value=>value,
   authenticateSignShopSession:async()=>({role:"user",email:"operator@example.com"}),

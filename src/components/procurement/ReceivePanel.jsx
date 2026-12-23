@@ -94,9 +94,8 @@ export default function ReceivePanel({ po, sessionToken, canReceive, busy, onRec
         subject: `PO ${poNumber} — receipt/backorder notice`,
         body: receivingSummaryText(po, receipt),
         kind: "po_vendor_notify",
-        // Vendor replies route to the buyer on record (po.created_by holds the
-        // creator's staff email); a non-email value falls back to the default.
-        replyTo: clean(po?.created_by).includes("@") ? clean(po?.created_by) : undefined,
+        // The server sends the vendor's replies to the buyer who created this PO.
+        purchaseOrderId: po?.id,
       });
       setEmailState({ status: "sent", error: "" });
     } catch (e) {
@@ -272,7 +271,7 @@ export default function ReceivePanel({ po, sessionToken, canReceive, busy, onRec
           ) : (
             history.rows.map((m) => (
               <div key={m.id} className="mt-1 flex justify-between text-xs text-slate-600 dark:text-slate-300">
-                <span>{m.item_label || m.item_id} <span className="text-slate-400">({clean(m.created_date).slice(0, 10)}{m.created_by ? ` · ${m.created_by}` : ""})</span></span>
+                <span>{m.item_label || m.item_id} <span className="text-slate-400">({clean(m.created_date).slice(0, 10)}{m.created_by_name ? ` · ${m.created_by_name}` : ""})</span></span>
                 <span className="font-semibold text-emerald-600">+{Math.abs(Number(m.delta) || 0)}</span>
               </div>
             ))

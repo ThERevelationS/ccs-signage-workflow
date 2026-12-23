@@ -129,7 +129,7 @@ function verifyMatchingRule(record: any, cleaned: any) {
   return record;
 }
 
-async function createRule(Rule: any, data: any, WorkOrder: any) {
+async function createRule(Rule: any, data: any, WorkOrder: any, creatorName: string) {
   const cleaned = cleanAutomationData(data);
   await verifyRuleDestinations(WorkOrder, cleaned);
   const before = nameMatches(await listRules(Rule), cleaned.name);
@@ -138,7 +138,7 @@ async function createRule(Rule: any, data: any, WorkOrder: any) {
 
   let created: any = null;
   let createError: any = null;
-  try { created = await Rule.create(cleaned); } catch (error) { createError = error; }
+  try { created = await Rule.create({ ...cleaned, created_by_name: creatorName }); } catch (error) { createError = error; }
   await new Promise((resolve) => setTimeout(resolve, 50));
   let after = nameMatches(await listRules(Rule), cleaned.name);
   if (after.length === 1) return { record: verifyMatchingRule(after[0], cleaned), status: created?.id === after[0].id ? 'created' : 'recovered' };
@@ -283,14 +283,14 @@ Deno.serve(async (req) => {
   try {
     const base44 = withEntityRateLimitRetry(createClientFromRequest(req));
     const body = await req.json().catch(() => ({}));
-    await verifyAdminSettingsCapability(base44, body?.admin_capability);
+    const admin = await verifyAdminSettingsCapability(base44, body?.admin_capability);
 
     const action = String(body?.action || '').trim();
     const Rule = base44.asServiceRole.entities.AutomationRule;
     const Group = base44.asServiceRole.entities.EmailGroup;
 
     const WorkOrder = base44.asServiceRole.entities.WorkOrder;
-    if (action === 'automation_create') return Response.json(await createRule(Rule, body?.data, WorkOrder));
+    if (action === 'automation_create') return Response.json(await createRule(Rule, body?.data, WorkOrder, cleanName(admin?.full_name)));
     if (action === 'automation_update') return Response.json({ record: await updateRule(Rule, body, WorkOrder) });
     if (action === 'automation_toggle') return Response.json({ record: await toggleRule(Rule, body, WorkOrder) });
     if (action === 'automation_delete') return Response.json(await deleteRule(Rule, body));

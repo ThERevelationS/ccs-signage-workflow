@@ -4,6 +4,7 @@ import { secrets } from 'base44:runtime';
 import { authenticateSignShopSession } from '../../shared/signShopSession.ts';
 import { equivalent, trackedConditionalSave } from '../../shared/fieldAudit.ts';
 import { guardTaskCompletion } from '../../shared/taskEvidence.ts';
+import { assertCanSee, keepPrivateFields, visibleRecord } from '../../shared/privateFields.ts';
 import { readRemoteFieldHistory } from '../../shared/smartsheetCellHistory.ts';
 import { measuredSmartsheetFetch, measureSyncEntities, observeSmartsheetBody } from '../../shared/smartsheetTraceIO.ts';
 import { tracedSyncRequest, beginSyncTraceStorage } from '../../shared/smartsheetTraceLifecycle.ts';
@@ -137,6 +138,8 @@ async function fieldHistoryHandler(req) {
     if(body.action==='save') {
       const patch={...(body.next_fields||{})}, expected=body.expected_fields;
       if(!patch || !expected || !Object.keys(patch).length || Array.isArray(patch))throw Object.assign(new Error('A field update and its baseline are required.'),{status:400});
+      assertCanSee(type,record,Object.keys(body.guard_fields||{}),actor);
+      const skipped=keepPrivateFields(type,record,patch,actor);
       if(record.deleted===true)throw Object.assign(new Error('This record is in Trash. Restore it first.'),{status:409});
       const PRIVILEGED_FIELDS=new Set(['status','payment_status','invoice_status','approved_by','approved_at','sales_quote_sent_verified_at']);
       // Derived monotonic activity clocks are re-stamped on every Sales save,
@@ -174,7 +177,7 @@ async function fieldHistoryHandler(req) {
         if(nextQuoteDate && nextQuoteDate>today)throw Object.assign(new Error('Quote sent date cannot be in the future.'),{status:400});
         patch.sales_quote_sent_verified_at=nextQuoteDate ? new Date().toISOString() : '';
       }
-      if(Object.entries(patch).every(([f,v])=>equivalent(record[f],v)))return Response.json({success:true,record});
+      if(Object.entries(patch).every(([f,v])=>equivalent(record[f],v)))return Response.json({success:true,record:visibleRecord(type,record,actor),skipped_fields:skipped});
       if(body.expected_version && body.expected_version!==record.updated_date)throw Object.assign(new Error('The record changed. Reload before saving.'),{status:409});
       if(type==='Order')patch.smartsheet_pending_local_sync=true;
       // Read SIPS/WIP settings at the last available pre-write boundary.
@@ -186,13 +189,14 @@ async function fieldHistoryHandler(req) {
           Object.prototype.hasOwnProperty.call(body.guard_fields || {},field))) {
         await verifyGuardedSipsTaskEligibility(base44,record);
       }
-      await guardTaskCompletion(base44.asServiceRole.entities,type,record,patch);
+      await guardTaskCompletion(base44.asServiceRole.entities,type,record,patch,actor);
       const saved=await trackedConditionalSave(base44,type,record,patch,actor);
-      return Response.json({success:true,record:saved});
+      return Response.json({success:true,record:visibleRecord(type,saved,actor),skipped_fields:skipped});
     }
     const field=String(body.field_name||'');
     if(!optionalFields.has(field) && field!=='notes_serialized')throw Object.assign(new Error('Unknown stored field.'),{status:400});
     const auditField=field==='notes_serialized'?'work_notes':field;
+    assertCanSee(type,record,[auditField],actor);
     const [audit,legacy]=await Promise.all([
       base44.asServiceRole.entities.FieldAudit.filter({entity_type:type,entity_id:record.id,field_name:auditField,status:'committed'},{sort:'-modified_at',limit:25,...(body.cursor?{cursor:body.cursor}:{})}),
       base44.asServiceRole.entities.CellHistory.filter({entity_type:type,entity_id:record.id,field_name:auditField},{sort:'-created_date',limit:25,...(body.legacy_cursor?{cursor:body.legacy_cursor}:{})}),
