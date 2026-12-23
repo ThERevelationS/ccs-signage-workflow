@@ -336,6 +336,7 @@ function summarize(row: any, job: any, view: any) {
   const unassigned = Object.entries(row.gaps || {}).find(([key]) => tasks.some((task) => task.task_id === row.task_ids?.[key] && !task.assigned_to.length));
   return {
     ...brief({ ...row, answers: undefined, gaps: undefined }), status: finished ? 'done' : 'open', done: view.done, total: view.total, percent: view.percent, left: finished ? 0 : view.missing.length,
+    missing: finished ? [] : allItems(row.definition).filter((item) => view.missing.includes(item.id)).slice(0, 5).map((item) => item.title),
     assigned_to: cover ? describeTask(cover, job).assigned_to : [], due_date: String(cover ? cover.due_date || '' : row.due_date || ''),
     blocked: tasks.some((task) => task.blocked), gap: finished ? '' : String(unassigned?.[1] || ''), job: { id: job.id, ...describeJob(job) },
   };

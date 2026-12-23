@@ -5,7 +5,11 @@ import {
 import {
   addStarters, copyTemplate, deleteTemplate, listTemplates, listTemplateVersions, openTemplate, openTemplateVersion, saveTemplate, setTemplateStatus,
 } from './checklistTemplates.ts';
+import { approveGallery, deleteGallery, hideGallery, listGalleries, openGallery, saveGallery } from './customerGalleries.ts';
 import { MediaContext } from './mediaContext.ts';
+import { deleteView, listViews, nearbyJobs, saveView } from './mediaFind.ts';
+import { storageHealth } from './mediaHealth.ts';
+import { jobTimeline } from './mediaTimeline.ts';
 import { listVersions, openAnnotation, openEditedParts, saveAnnotation } from './mediaAnnotations.ts';
 import { deleteMedia, moveMedia, restoreMedia, tagMedia, updateMedia } from './mediaEdits.ts';
 import { mediaError } from './mediaModel.ts';
@@ -65,6 +69,18 @@ const ACTIONS: Record<string, (ctx: MediaContext, body: any) => Promise<any>> = 
   template_version: openTemplateVersion,
   template_copy: copyTemplate,
   template_starters: addStarters,
+  timeline: jobTimeline,
+  nearby_jobs: nearbyJobs,
+  views: listViews,
+  view_save: saveView,
+  view_delete: deleteView,
+  galleries: listGalleries,
+  gallery_open: openGallery,
+  gallery_save: saveGallery,
+  gallery_approve: approveGallery,
+  gallery_hide: hideGallery,
+  gallery_delete: deleteGallery,
+  storage_health: storageHealth,
   settings_get: getSettings,
   settings_save: saveSettings,
   settings_test: (ctx, body) => testProvider(ctx, String(body?.provider || '')),

@@ -8,6 +8,7 @@ import {
 } from "../../shared/opportunityFoundationPersistence.mjs";
 import { loadAllEntityRows } from "../../shared/pagedEntityRows.ts";
 import { buildDeliveryPlan } from "../../shared/delivery.ts";
+import { portalGalleries, portalGallery } from "../../shared/portalGalleries.ts";
 import { hasPermitFeeQuoteNotice, mergePermitFeeSectionActuals, summarizePermitFeeActuals } from "../../shared/permitFeeModel.mjs";
 
 // Resolve a stored "salesperson"/"assigned_to" display name to a staff email —
@@ -722,6 +723,19 @@ Deno.serve(async (req) => {
         unread_for_customer: thread.filter((m: any) => clean(m?.author_side) === "staff" && m?.read_by_customer !== true).length,
         read_receipt_warning: receiptWarnings.length ? receiptWarnings.join("; ") : undefined,
       });
+    }
+
+    // Photo galleries staff approved for this customer. Account links only: a
+    // link to a single quote, job or invoice never opens them.
+    if (action === "galleries" || action === "gallery_open") {
+      const link = await resolveLink(PortalLink, clean(body?.token));
+      if (clean(link.kind) !== "customer") throw bad("This link does not open photo galleries.", 403);
+      const customerId = clean(link.customer_id) || clean(link.record_id);
+      const access = { base44, appUrl: (req.headers.get("x-base44-app-url") || new URL(req.url).origin).replace(/\/$/, "") };
+      if (action === "galleries") return Response.json({ success: true, action, galleries: await portalGalleries(access, customerId) });
+      const gallery = await portalGallery(access, customerId, clean(body?.gallery_id));
+      if (!gallery) throw bad("This gallery is no longer available.", 404);
+      return Response.json({ success: true, action, gallery });
     }
 
     if (action === "post_message") {

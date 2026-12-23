@@ -17,7 +17,8 @@ const DISPLAY = { size: "small", time: true, people: false, tags: false };
 const NO_FILTERS = {};
 
 // Photos the job already has, for putting on a task without adding them again.
-export default function PickPhotos({ task, role, job, taken, onClose }) {
+// `onAttach` puts them somewhere other than a task.
+export default function PickPhotos({ task, role, job, taken, title, onAttach, onClose }) {
   const gallery = useGallery({ jobId: job.id, filters: NO_FILTERS, oldestFirst: false });
   const items = useMemo(() => gallery.items.filter((item) => !taken.some((photo) => photo.id === item.id)), [gallery.items, taken]);
   const selection = useSelection(items);
@@ -28,10 +29,12 @@ export default function PickPhotos({ task, role, job, taken, onClose }) {
   const attach = async () => {
     setBusy(true);
     try {
-      await attachPhotos(task, [...selection.selected], { role });
+      const ids = [...selection.selected];
+      if (onAttach) await onAttach(ids, items.filter((item) => selection.selected.has(item.id)));
+      else await attachPhotos(task, ids, { role });
       onClose();
     } catch (error) {
-      toast({ variant: "destructive", title: "The photos aren't on the task", description: errorText(error) });
+      toast({ variant: "destructive", title: "The photos weren't added", description: errorText(error) });
       setBusy(false);
     }
   };
@@ -40,13 +43,13 @@ export default function PickPhotos({ task, role, job, taken, onClose }) {
     <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
       <DialogContent className={cn(SHEET, ABOVE, "flex h-[85vh] max-w-3xl flex-col gap-0 overflow-hidden p-0")}>
         <DialogHeader className="shrink-0 border-b px-5 pb-3 pr-12 pt-5 text-left">
-          <DialogTitle>{roleOf(role).add}</DialogTitle>
+          <DialogTitle>{title || roleOf(role).add}</DialogTitle>
           <DialogDescription>From the photos of {job.client_name}</DialogDescription>
         </DialogHeader>
         <div className="min-h-0 flex-1 overflow-y-auto px-5">
           {gallery.isPending && <Loader2 className="mx-auto mt-16 h-7 w-7 animate-spin text-muted-foreground" aria-label="Loading photos" />}
           {gallery.isError && !items.length && <GalleryNotice role="alert" icon={Images} title="Photos couldn't be loaded" text={errorText(gallery.error)} action="Try again" onAction={() => gallery.refetch()} />}
-          {gallery.isSuccess && !items.length && !more.available && <GalleryNotice icon={Images} title={taken.length ? "All of its photos are on this task" : "This job has no photos yet"} />}
+          {gallery.isSuccess && !items.length && !more.available && <GalleryNotice icon={Images} title={taken.length ? "All of this job's photos are already here" : "This job has no photos yet"} />}
           {items.length > 0 && (
             <PhotoGrid
               items={items} display={DISPLAY} selection={{ ...selection, active: true }} more={more} placeKey={`pick ${job.id}`}

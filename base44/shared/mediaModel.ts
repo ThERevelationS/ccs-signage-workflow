@@ -25,7 +25,7 @@ export const EDITED_PARTS = ['edited_preview', 'edited_thumb'];
 export const STAGES = ['estimating', 'sales', 'permitting', 'design', 'production', 'fabrication', 'installation', 'completed'];
 
 export const DEFAULT_TAGS = [
-  'Site Survey', 'Existing Signage', 'Before', 'After', 'Installation', 'Service', 'Damage', 'Measurements',
+  'Site Survey', 'Existing Signage', 'Before', 'In Progress', 'After', 'Installation', 'Service', 'Damage', 'Measurements',
   'Electrical', 'Mounting', 'Production', 'Quality Control', 'Punch List', 'Proof of Completion', 'Customer Sign-Off',
 ];
 

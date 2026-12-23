@@ -6,11 +6,14 @@ import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import CameraCapture from "../capture/CameraCapture";
 import { jobDetail, rememberJob } from "../jobs";
+import { purposeOf } from "../capture/purposes";
 import JobPicker from "../JobPicker";
+import NearbyJobs from "../NearbyJobs";
 import { roleOf } from "../tasks/taskModel";
 import { ABOVE, SHEET } from "../ui";
 import { useMediaSetup } from "../useMediaSetup";
 import { PHOTO_TYPES, VIDEO_TYPES } from "./prepareFile";
+import PurposeFields from "./PurposeFields";
 import { addUploads } from "./uploadManager";
 import { useFileDrop } from "./useFileDrop";
 
@@ -23,34 +26,45 @@ export default function AddPhotos({ job: given, files = [], task, tags: start = 
   const [chosen, setChosen] = useState(start);
   const [description, setDescription] = useState("");
   const [camera, setCamera] = useState(false);
+  const [purpose, setPurpose] = useState("");
+  const [picked, setPicked] = useState(null);
   const picker = useRef(null);
+  const onTask = task || (picked && { ...picked, role: purposeOf(purpose)?.role || "reference" });
+  // Changing the purpose swaps its tag and keeps every other one.
+  const choosePurpose = (value) => {
+    const old = purposeOf(purpose)?.tag;
+    const next = purposeOf(value)?.tag;
+    setPurpose(value);
+    setChosen([...chosen.filter((tag) => tag !== old && tag !== next), ...(next ? [next] : [])]);
+  };
 
   const send = (list) => {
     if (!list.length) return;
     rememberJob(job.id);
-    addUploads(list, { job, task, tags: chosen, description: description.trim() });
+    addUploads(list, { job, task: onTask || undefined, tags: chosen, description: description.trim() });
     onClose();
   };
   const drop = useFileDrop(send, Boolean(job) && !camera);
   const flip = (tag) => setChosen(chosen.includes(tag) ? chosen.filter((known) => known !== tag) : [...chosen, tag]);
 
-  if (camera) return <CameraCapture job={job} task={task} tags={chosen} description={description.trim()} onClose={onClose} />;
+  if (camera) return <CameraCapture job={job} task={onTask || undefined} purpose={purposeOf(purpose)} tags={chosen} description={description.trim()} onClose={onClose} />;
   return (
     <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
       <DialogContent className={cn(SHEET, ABOVE)}>
         <DialogHeader className="text-left">
-          <DialogTitle>{task ? roleOf(task.role).add : files.length ? `Add ${files.length} ${files.length === 1 ? "file" : "files"}` : "Add photos"}</DialogTitle>
+          <DialogTitle>{task ? roleOf(task.role)?.add || task.text : files.length ? `Add ${files.length} ${files.length === 1 ? "file" : "files"}` : "Add photos"}</DialogTitle>
           <DialogDescription>{job ? note || "Tags and the description go on every photo you add now." : "Which job are they for?"}</DialogDescription>
         </DialogHeader>
-        {!job ? <JobPicker onPick={setJob} /> : (
+        {!job ? <><NearbyJobs onPick={setJob} /><JobPicker onPick={setJob} /></> : (
           <div {...drop.bind} className={cn("space-y-4 rounded-lg", drop.over && "outline-dashed outline-2 outline-offset-4 outline-violet-500")}>
             <div className="flex items-center gap-3 rounded-lg border px-3 py-2">
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm font-semibold">{job.client_name}</span>
                 {jobDetail(job) && <span className="block truncate text-xs text-muted-foreground">{jobDetail(job)}</span>}
               </span>
-              {!given && <Button variant="ghost" size="sm" onClick={() => setJob(null)}>Change</Button>}
+              {!given && <Button variant="ghost" size="sm" onClick={() => { setJob(null); setPicked(null); }}>Change</Button>}
             </div>
+            {!task && <PurposeFields key={job.id} jobId={job.id} purpose={purpose} task={picked} onPurpose={choosePurpose} onTask={setPicked} />}
             {tags.length > 0 && (
               <div role="group" aria-label="Tags" className="flex flex-wrap gap-1.5">
                 {tags.map((tag) => (

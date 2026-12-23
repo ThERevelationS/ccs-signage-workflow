@@ -1,0 +1,48 @@
+{
+  "name": "MediaSavedView",
+  "type": "object",
+  "description": "A set of photo or evidence filters one person saved to use again. Written and read only by the media backend functions.",
+  "properties": {
+    "company_id": {
+      "type": "string"
+    },
+    "owner_email": {
+      "type": "string"
+    },
+    "name": {
+      "type": "string"
+    },
+    "address": {
+      "type": "string",
+      "description": "The filters, written the way they appear in the page address."
+    }
+  },
+  "required": [
+    "company_id",
+    "owner_email",
+    "name",
+    "address"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "__mediasavedview_backend_only__"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "__mediasavedview_backend_only__"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "__mediasavedview_backend_only__"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "__mediasavedview_backend_only__"
+      }
+    }
+  }
+}

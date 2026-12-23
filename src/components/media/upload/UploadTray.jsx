@@ -1,15 +1,16 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { CheckCircle2, ChevronDown, ChevronUp, CloudOff, Loader2, RotateCcw, TriangleAlert, X } from "lucide-react";
+import { CheckCircle2, ChevronDown, ChevronUp, CloudOff, Loader2, RotateCcw, TriangleAlert } from "lucide-react";
 import { useAuth } from "@/components/auth/EmailGate";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/use-toast";
-import { photoAdded } from "../mediaCache";
+import { photoAdded, recheckTasks } from "../mediaCache";
 import { jobChanged } from "../tasks/jobChanges";
 import { taskChanged } from "../tasks/taskCache";
 import { useMediaSetup } from "../useMediaSetup";
-import { clearFinished, onPhotoAdded, removeUpload, restoreUploads, retryUploads } from "./uploadManager";
-import { isFinished, uploadStatus, useUploads } from "./useUploads";
+import UploadList from "./UploadList";
+import { clearFinished, onPhotoAdded, restoreUploads, retryUploads } from "./uploadManager";
+import { isFinished, useUploads } from "./useUploads";
 
 const count = (number) => `${number} ${number === 1 ? "photo" : "photos"}`;
 
@@ -28,7 +29,9 @@ function summarize(items) {
 function arrived({ asset, duplicate, task, problem }) {
   if (!duplicate) photoAdded(asset);
   if (problem) {
-    toast({ variant: "destructive", title: "The photo is saved, but it isn't on the task", description: problem });
+    toast({ variant: "destructive", title: `The photo is saved, but it isn't on the ${task?.checklist_id ? "checklist" : "task"}`, description: problem });
+  } else if (task?.checklist_id) {
+    recheckTasks();
   } else if (task) {
     if (duplicate) taskChanged(task, { photos: [asset.id] });
     // The task was given an id for its first photo, so its job changed too.
@@ -57,18 +60,7 @@ export default function UploadTray() {
   return (
     <section aria-label="Photo uploads" className="fixed bottom-3 left-1/2 z-40 w-[min(400px,calc(100vw-24px))] -translate-x-1/2 overflow-hidden rounded-xl border bg-background shadow-xl max-md:bottom-[calc(76px+env(safe-area-inset-bottom))]">
       {open && (
-        <ul className="max-h-72 divide-y overflow-y-auto border-b">
-          {items.slice(0, 200).map((item) => (
-            <li key={item.id} className="flex items-center gap-2.5 px-3 py-2">
-              <span className="h-10 w-10 shrink-0 overflow-hidden rounded bg-slate-200 dark:bg-slate-800">{item.thumbUrl && <img src={item.thumbUrl} alt="" className="h-full w-full object-cover" />}</span>
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm">{item.name}</span>
-                <span className={`block text-xs ${item.status === "failed" ? "text-red-700 dark:text-red-400" : "truncate text-muted-foreground"}`}>{item.status === "failed" ? item.error : `${uploadStatus(item)} · ${item.jobName}`}</span>
-              </span>
-              <Button variant="ghost" size="icon" className="h-9 w-9 shrink-0" onClick={() => removeUpload(item.id)} aria-label={isFinished(item) ? `Dismiss ${item.name}` : `Cancel ${item.name}`}><X /></Button>
-            </li>
-          ))}
-        </ul>
+        <UploadList items={items} />
       )}
       <div className="flex min-h-12 items-center gap-2.5 px-3 py-1.5" role="status">
         <state.icon className={`h-5 w-5 shrink-0 ${state.spin ? "animate-spin text-violet-600" : state.finished ? "text-emerald-600" : "text-amber-600"}`} aria-hidden="true" />

@@ -3,6 +3,7 @@
 // rules are tested on their own; this only has to answer in the same shape.
 import { makeTasks } from "./fakeTasks";
 import { makeDb } from "./memoryDb";
+import { DOC_ANSWERS } from "./docs";
 
 const id = (letter, number) => `${letter.repeat(12)}${String(number).padStart(12, "0")}`;
 const SHOTS = [
@@ -88,7 +89,7 @@ let settings = {
   revision: 1, capture: { location: true }, tags: TAGS.map((name) => ({ name, archived: false })),
   storage: { rules: [{ scope: "company", category: "photo_original", provider: "google_drive", copy_to: "" }], folder_template: "Customers/{CustomerName}/{JobNumber}/{MediaCategory}", file_template: "{Date} {Time} {JobNumber}", server_root_key: "", drive_root_id: "root", drive_root_name: "Lab Signs Photos" },
 };
-const CAN = { upload: true, edit: true, annotate: true, download: true, delete_any: true, move_any: true, manage_tags: true, manage_storage: true };
+const CAN = { upload: true, edit: true, annotate: true, download: true, delete_any: true, move_any: true, manage_tags: true, manage_templates: true, override_tasks: true, manage_storage: true };
 const PROVIDERS = [["app", "App storage (private)", true, false], ["google_drive", "Google Drive", true, true], ["shop_server", "Shop server (NAS)", false, true]];
 const appTargets = (parts) => Object.fromEntries(parts.map((part) => [part, { method: "app" }]));
 const kept = (sent) => Object.fromEntries(Object.entries(sent).map(([part, { key, size }]) => [part, { provider: "app", key, size, status: "stored" }]));
@@ -213,6 +214,7 @@ const ANSWERS = {
   transfers_retry: ({ ids }) => ({ items: ids.map((one) => ({ id: one, status: "failed", last_error: "The shop server has been offline since November 5.", attempts: 6 })) }),
 };
 
+if (/photoLab=docs/.test(window.location.search)) Object.assign(ANSWERS, DOC_ANSWERS);
 let broken = "";
 export const failNext = (action) => { broken = action; };
 

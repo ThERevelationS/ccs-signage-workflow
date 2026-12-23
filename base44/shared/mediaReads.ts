@@ -1,6 +1,7 @@
 // Gallery reads. Every query is company-scoped and paged on the server, and
 // each page carries its own tile links so a tile never asks for its own.
 import { loadJobs, MediaContext, requireAsset, requireJob } from './mediaContext.ts';
+import { mediaQuery } from './mediaFind.ts';
 import { linkParts, MediaLink } from './mediaLinks.ts';
 import { buildMediaQuery, describeJob, MEDIA_LIMITS, MEDIA_PARTS, mediaError, publicAsset, STORAGE_PROVIDERS } from './mediaModel.ts';
 import { loadMediaSettings, routeFor } from './mediaSettings.ts';
@@ -97,7 +98,7 @@ const FEED_FIELDS = [
 export async function listMedia(ctx: MediaContext, body: any) {
   const limit = Math.min(Math.max(Number(body?.limit) || 48, 1), MEDIA_LIMITS.page);
   const cursor = String(body?.cursor || '');
-  const query = buildMediaQuery(ctx.companyId, body?.filters);
+  const query = await mediaQuery(ctx, body?.filters);
   const job = query.work_order_id && !cursor ? await requireJob(ctx, query.work_order_id) : null;
   const sort = body?.oldest_first === true ? 'captured_at' : '-captured_at';
   // A cursor already carries the original query, so only the page size is sent.
@@ -116,7 +117,7 @@ export async function listMedia(ctx: MediaContext, body: any) {
 }
 
 export async function listMediaIds(ctx: MediaContext, body: any) {
-  const query = buildMediaQuery(ctx.companyId, body?.filters);
+  const query = await mediaQuery(ctx, body?.filters);
   const page = await ctx.db.MediaAsset.filter(query, { sort: '-captured_at', limit: MEDIA_LIMITS.ids, fields: ['id'] });
   return { ids: page.items.map((row: any) => row.id), truncated: page.has_more };
 }

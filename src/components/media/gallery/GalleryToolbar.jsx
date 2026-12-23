@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { ArrowUpRight, BriefcaseBusiness, Camera, ChevronLeft, LayoutGrid, ListTodo, Map as MapIcon } from "lucide-react";
+import { ArrowUpRight, BriefcaseBusiness, Camera, ChevronLeft, LayoutGrid, Map as MapIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { jobDetail } from "../jobs";
@@ -8,7 +8,7 @@ import { FilterButton } from "./FilterMenu";
 import GalleryFilters from "./GalleryFilters";
 import SearchBox from "./SearchBox";
 
-const VIEWS = [["grid", "Grid", LayoutGrid], ["map", "Map", MapIcon], ["tasks", "Tasks", ListTodo]];
+const VIEWS = [["grid", "Grid", LayoutGrid], ["map", "Map", MapIcon]];
 
 function Heading({ job, onLeaveJob }) {
   if (!job) return <h1 className="mr-1 text-lg font-semibold max-md:w-full">Photos &amp; Documentation</h1>;
@@ -26,17 +26,19 @@ function Heading({ job, onLeaveJob }) {
   );
 }
 
-export default function GalleryToolbar({ heading, job, jobId, total, tags, filters, onFilters, view, onView, display, onDisplay, onSelect, onAdd, onPickJob, onLeaveJob }) {
+export default function GalleryToolbar({ heading, job, jobId, total, tags, filters, onFilters, view, onView, display, onDisplay, onSelect, onAdd, onPickJob, onLeaveJob, children }) {
+  const photos = view === "grid" || view === "map";
   return (
     <div className="flex flex-wrap items-center gap-2">
       {heading && <Heading job={job} onLeaveJob={onLeaveJob} />}
-      {view !== "tasks" && <SearchBox value={filters.q || ""} total={total} onChange={(q) => onFilters({ ...filters, q })} />}
+      {photos && <SearchBox value={filters.q || ""} total={total} onChange={(q) => onFilters({ ...filters, q })} />}
       <div className="flex items-center gap-1.5 overflow-x-auto py-0.5 [scrollbar-width:none] max-lg:order-last max-lg:w-full empty:hidden">
         {!jobId && onPickJob && <FilterButton icon={BriefcaseBusiness} label="Job" onClick={onPickJob} aria-haspopup="dialog" />}
-        {view !== "tasks" && <GalleryFilters jobId={jobId} tags={tags} filters={filters} onChange={onFilters} />}
+        {photos && <GalleryFilters jobId={jobId} tags={tags} filters={filters} onChange={onFilters} />}
       </div>
       <div className="ml-auto flex items-center gap-1.5">
-        <div role="radiogroup" aria-label="View" className="flex rounded-lg border bg-background p-0.5">
+        {children}
+        {photos && <div role="radiogroup" aria-label="View" className="flex rounded-lg border bg-background p-0.5">
           {VIEWS.map(([value, label, Icon]) => (
             <button
               key={value}
@@ -51,7 +53,7 @@ export default function GalleryToolbar({ heading, job, jobId, total, tags, filte
               <Icon className="h-4 w-4" aria-hidden="true" />
             </button>
           ))}
-        </div>
+        </div>}
         {view === "grid" && <DisplayMenu display={display} onChange={onDisplay} />}
         {view === "grid" && total > 0 && <Button variant="outline" onClick={onSelect}>Select</Button>}
         <Button onClick={onAdd} className="bg-violet-600 text-white hover:bg-violet-700 max-md:hidden"><Camera />Add photos</Button>

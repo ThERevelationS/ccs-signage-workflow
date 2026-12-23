@@ -19,7 +19,7 @@ import { useDevicePlace } from "./useDevicePlace";
 const REVIEW = "ccsPhotoReview";
 const STUCK = ["failed", "storage", "offline"];
 
-export default function CameraScreen({ job, task, tags, description, taken, last, onTaken, onReview, onClose }) {
+export default function CameraScreen({ job, task, prompt, tags, description, taken, last, onTaken, onReview, onClose }) {
   const { capture } = useMediaSetup();
   const [facing, setFacing] = useState("environment");
   const [mode, setMode] = useState("photo");
@@ -87,6 +87,7 @@ export default function CameraScreen({ job, task, tags, description, taken, last
         <video ref={camera.video} playsInline muted className={cn("absolute inset-0 h-full w-full object-contain", facing === "user" && "-scale-x-100")} />
         <div ref={flash} className="pointer-events-none absolute inset-0 bg-neutral-50 opacity-0" />
         {clip.recording && <p role="timer" className="absolute left-1/2 top-3 -translate-x-1/2 rounded-full bg-red-600 px-3 py-1 text-sm font-semibold tabular-nums">{clipLength(clip.seconds)} / {clipLength(CLIP_SECONDS)}</p>}
+        {camera.ready && !clip.recording && prompt}
         {!camera.ready && (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 p-6 text-center" role="status">
             {camera.error ? (

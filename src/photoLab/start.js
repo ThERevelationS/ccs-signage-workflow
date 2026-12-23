@@ -1,6 +1,7 @@
 // TEMPORARY test aid, removed once the photo screens are checked.
 import { install } from "./install";
 import { SCENARIOS } from "./scenarios";
+import { DOC_RUNS } from "./docs";
 
 const lines = [];
 let board = null;
@@ -17,7 +18,7 @@ export const check = (name, passed, detail) => say(`${passed ? "PASS" : "FAIL"} 
 
 export function start(name) {
   install();
-  const run = SCENARIOS[name];
+  const run = { ...SCENARIOS, ...DOC_RUNS }[name];
   if (!run) return;
   window.addEventListener("error", (event) => say(`ERROR ${event.message}`));
   window.addEventListener("unhandledrejection", (event) => say(`REJECTED ${event.reason?.message || event.reason}`));

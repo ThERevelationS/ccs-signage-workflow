@@ -1,10 +1,12 @@
 import { useMemo, useState } from "react";
-import { ClipboardPlus, Download, FolderInput, Loader2, RotateCcw, Trash2, X } from "lucide-react";
+import { ClipboardPlus, Download, FolderInput, Layers, Loader2, RotateCcw, Share2, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { toast } from "@/components/ui/use-toast";
 import { tagPhotos } from "../bulk";
+import CompareView from "../compare/CompareView";
 import { useDownload } from "../downloads";
+import GalleryEditor from "../galleries/GalleryEditor";
 import { errorText, mediaCall } from "../mediaClient";
 import MoveDialog from "../MoveDialog";
 import AttachDialog from "../tasks/AttachDialog";
@@ -18,6 +20,8 @@ export default function SelectionBar({ items, total, request, selection, tags, l
   const [busy, setBusy] = useState(false);
   const [moving, setMoving] = useState(false);
   const [attaching, setAttaching] = useState(false);
+  const [comparing, setComparing] = useState(null);
+  const [sharing, setSharing] = useState(false);
   const download = useDownload();
   const trash = useDeletePhotos();
   // A task belongs to one job. Photos that aren't loaded yet could be from any.
@@ -62,7 +66,9 @@ export default function SelectionBar({ items, total, request, selection, tags, l
             <Button variant="ghost" size="sm" className="h-9" disabled={working} onClick={() => run(async () => { if (await restoreWithNotice(ids)) selection.clear(); })}><RotateCcw />Restore</Button>
           ) : (
             <>
+              {ids.length === 2 && photos.length === 2 && photos.every((photo) => photo.kind === "photo") && <Button variant="ghost" size="sm" className="h-9" disabled={working} onClick={() => setComparing(photos)}><Layers />Compare</Button>}
               <Button variant="ghost" size="sm" className="h-9" disabled={working} onClick={attach}><ClipboardPlus />Task</Button>
+              <Button variant="ghost" size="sm" className="h-9" disabled={working} onClick={() => (oneJob ? setSharing(true) : toast({ title: "Select photos from one job", description: "A customer gallery shows the photos of one job." }))}><Share2 />Customer gallery</Button>
               <TagMenu tags={tags} photos={photos} busy={working} onChange={(change) => run(() => tagPhotos(ids, change))} />
               <Button variant="ghost" size="sm" className="h-9" disabled={working} onClick={() => setMoving(true)}><FolderInput />Move</Button>
               <DropdownMenu>
@@ -79,6 +85,8 @@ export default function SelectionBar({ items, total, request, selection, tags, l
       )}
       {moving && <MoveDialog ids={ids} from={jobId} onClose={() => setMoving(false)} onMoved={() => { setMoving(false); selection.clear(); }} />}
       {attaching && <AttachDialog ids={ids} job={{ id: first.work_order_id, client_name: first.client_name }} onClose={() => setAttaching(false)} onAttached={selection.clear} />}
+      {sharing && <GalleryEditor jobId={first.work_order_id} ids={ids} onClose={() => { setSharing(false); selection.clear(); }} />}
+      {comparing && <CompareView photos={comparing} onClose={() => setComparing(null)} />}
       {trash.dialog}
     </div>
   );

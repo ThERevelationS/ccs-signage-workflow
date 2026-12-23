@@ -31,6 +31,7 @@ function refreshSoon() {
   refreshTimer = setTimeout(() => {
     client.invalidateQueries({ queryKey: ["media", "summary"] });
     client.invalidateQueries({ queryKey: ["media", "people"] });
+    client.invalidateQueries({ queryKey: ["media", "timeline"] });
     client.invalidateQueries({ queryKey: LISTS, predicate: ({ queryKey }) => hasFilters(queryKey[3]) || queryKey[3].deleted });
   }, 1500);
 }

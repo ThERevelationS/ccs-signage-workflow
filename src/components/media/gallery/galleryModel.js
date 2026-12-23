@@ -18,7 +18,16 @@ export const KINDS = [
   { value: "video", label: "Videos" },
 ];
 
-const LISTS = ["people", "stages", "tags"];
+// How a photo is used on tasks and checklists.
+export const EVIDENCE = [
+  { value: "before", label: "Before the work" },
+  { value: "done", label: "Finished work" },
+  { value: "reference", label: "For reference" },
+  { value: "checklist", label: "On a checklist" },
+  { value: "none", label: "Not used as evidence" },
+];
+
+const LISTS = ["people", "stages", "tags", "evidence"];
 const TEXTS = ["q", "from", "to", "kind"];
 const FLAGS = ["annotated", "deleted"];
 

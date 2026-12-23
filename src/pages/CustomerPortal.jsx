@@ -5,6 +5,7 @@ import { buildStatement } from "@/components/statements/statementModel";
 import StatementView from "@/components/statements/StatementView";
 import ProductStatusPanel from "@/components/portal/ProductStatusPanel";
 import LinkHelpPanel from "@/components/portal/LinkHelpPanel";
+import PortalGalleries, { usePortalGalleries } from "@/components/portal/PortalGalleries";
 import { PERMIT_FEE_QUOTE_NOTICE } from "../../base44/shared/permitFeeModel.mjs";
 import {
   Receipt,
@@ -12,6 +13,7 @@ import {
   Clock,
   FileText,
   Hammer,
+  Images,
   MessageSquare,
   LayoutGrid,
   CheckCircle2,
@@ -686,6 +688,7 @@ const TABS = [
   { key: "overview", label: "Overview", icon: LayoutGrid },
   { key: "quotes", label: "Quotes", icon: FileText },
   { key: "jobs", label: "Jobs", icon: Hammer },
+  { key: "photos", label: "Photos", icon: Images },
   { key: "invoices", label: "Invoices", icon: Receipt },
   { key: "messages", label: "Messages", icon: MessageSquare },
 ];
@@ -749,6 +752,15 @@ export default function CustomerPortal() {
 
   const data = state.data;
   const isCustomer = data?.kind === "customer";
+  const photos = usePortalGalleries(token, isCustomer);
+  const [galleryId, setGalleryId] = useState("");
+  // Opens the photos of one job or quote from its own card.
+  const photoButtons = (field, id) => (photos.galleries || []).filter((gallery) => gallery[field] === id).map((gallery) => (
+    <button type="button" key={gallery.id} onClick={() => { setGalleryId(gallery.id); setTab("photos"); }}
+      className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-700 hover:bg-slate-50">
+      <Images className="h-4 w-4" />{gallery.title}, {gallery.count} {gallery.count === 1 ? "photo" : "photos"}
+    </button>
+  ));
   const isWorkOrder = data?.kind === "work_order";
   const isEstimate = data?.kind === "estimate";
   const estimates = data?.estimates || [];
@@ -1135,16 +1147,28 @@ export default function CustomerPortal() {
                 {estimates.length === 0 && (
                   <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center text-slate-400">No quotes shared with you yet.</div>
                 )}
-                {estimates.map((q) => <QuoteCard key={q.id} quote={q} onRespond={respond} onCounter={sendCounter} busy={busy} />)}
+                {estimates.map((q) => (
+                  <div key={q.id} className="space-y-2">
+                    <QuoteCard quote={q} onRespond={respond} onCounter={sendCounter} busy={busy} />
+                    <div className="flex flex-wrap gap-2 empty:hidden">{photoButtons("estimate_id", q.id)}</div>
+                  </div>
+                ))}
               </div>
             )}
+
+            {tab === "photos" && <PortalGalleries token={token} state={photos} openId={galleryId} onOpen={setGalleryId} jobs={jobs} estimates={estimates} onTab={setTab} />}
 
             {tab === "jobs" && (
               <div className="space-y-4">
                 {jobs.length === 0 && (
                   <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center text-slate-400">No jobs on your account yet.</div>
                 )}
-                {jobs.map((j) => <JobCard key={j.id} job={j} onRequestChange={requestJobChange} onReorder={requestReorder} busy={busy} />)}
+                {jobs.map((j) => (
+                  <div key={j.id} className="space-y-2">
+                    <JobCard job={j} onRequestChange={requestJobChange} onReorder={requestReorder} busy={busy} />
+                    <div className="flex flex-wrap gap-2 empty:hidden">{photoButtons("work_order_id", j.id)}</div>
+                  </div>
+                ))}
               </div>
             )}
 

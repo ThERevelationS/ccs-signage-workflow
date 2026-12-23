@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Film, Layers, ListFilter, Tag, Users, X } from "lucide-react";
+import { Film, Layers, ListFilter, ShieldCheck, Tag, Users, X } from "lucide-react";
 import { mediaCall } from "../mediaClient";
 import DateMenu from "./DateMenu";
 import FilterMenu from "./FilterMenu";
-import { dateLabel, KINDS, STAGES } from "./galleryModel";
+import { dateLabel, EVIDENCE, KINDS, STAGES } from "./galleryModel";
 
 const MORE = [
   { value: "annotated", label: "Marked up only" },
@@ -40,6 +40,7 @@ export default function GalleryFilters({ jobId, tags, filters, onChange }) {
         icon={Tag} label="Tags" empty="No tags are set up yet."
         options={tags.map((name) => ({ value: name, label: name }))} value={filters.tags || EMPTY} onChange={(value) => set({ tags: value })}
       />
+      <FilterMenu icon={ShieldCheck} label="Evidence" options={EVIDENCE} value={filters.evidence || EMPTY} onChange={(value) => set({ evidence: value })} />
       {/* One kind at a time: picking the other one switches to it. */}
       <FilterMenu icon={Film} label="Type" options={KINDS} value={filters.kind ? [filters.kind] : EMPTY} onChange={(value) => set({ kind: value.find((kind) => kind !== filters.kind) || "" })} />
       <FilterMenu icon={ListFilter} label="More" options={MORE} value={more} onChange={(value) => set(Object.fromEntries(MORE.map((item) => [item.value, value.includes(item.value)])))} />
@@ -55,6 +56,7 @@ function chipsFor(filters, people) {
   list("people", (email) => people.find((person) => person.email === email)?.name || email);
   list("stages", (value) => STAGES.find((stage) => stage.value === value)?.label || value);
   list("tags", (value) => value);
+  list("evidence", (value) => EVIDENCE.find((kind) => kind.value === value)?.label || value);
   if (filters.kind) chips.push({ key: "kind", label: KINDS.find((kind) => kind.value === filters.kind)?.label, drop: { kind: "" } });
   MORE.filter((item) => filters[item.value]).forEach((item) => chips.push({ key: item.value, label: item.label, drop: { [item.value]: false } }));
   return chips;

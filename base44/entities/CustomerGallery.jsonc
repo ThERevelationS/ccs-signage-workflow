@@ -1,0 +1,108 @@
+{
+  "name": "CustomerGallery",
+  "type": "object",
+  "description": "Photos of one job picked for the customer to see in their portal. Only an approved gallery is ever shown, and only to the customer it is linked to. Written and read only by the media and customer portal backend functions.",
+  "properties": {
+    "company_id": {
+      "type": "string"
+    },
+    "operation_id": {
+      "type": "string",
+      "description": "Client id of the save that created it, so a repeated save never makes a second one."
+    },
+    "work_order_id": {
+      "type": "string",
+      "description": "Job the photos are from."
+    },
+    "customer_id": {
+      "type": "string",
+      "description": "Customer on the job. Nobody else can open this gallery."
+    },
+    "estimate_id": {
+      "type": "string",
+      "description": "Estimate it is linked to. Blank when none."
+    },
+    "client_name": {
+      "type": "string"
+    },
+    "title": {
+      "type": "string",
+      "description": "Shown to the customer."
+    },
+    "message": {
+      "type": "string",
+      "description": "Shown to the customer."
+    },
+    "media_ids": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "default": [],
+      "description": "Photos in the order they are shown."
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "draft",
+        "approved"
+      ],
+      "enumColors": [
+        "gray",
+        "green"
+      ],
+      "default": "draft"
+    },
+    "version": {
+      "type": "number",
+      "default": 1,
+      "description": "Goes up on every change. Approval names the version that was reviewed."
+    },
+    "saved_by_name": {
+      "type": "string"
+    },
+    "saved_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "approved_by_email": {
+      "type": "string"
+    },
+    "approved_by_name": {
+      "type": "string"
+    },
+    "approved_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "required": [
+    "company_id",
+    "operation_id",
+    "work_order_id",
+    "customer_id",
+    "title"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "__customergallery_backend_only__"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "__customergallery_backend_only__"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "__customergallery_backend_only__"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "__customergallery_backend_only__"
+      }
+    }
+  }
+}
