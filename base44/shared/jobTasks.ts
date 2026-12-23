@@ -1,6 +1,6 @@
 // Reading and changing the tasks people already have: on their job, or as
 // office tasks. Tasks stay there. Photos and checklists only refer to them.
-import { MediaContext } from './mediaContext.ts';
+import type { MediaContext } from './mediaContext.ts';
 import { mediaError } from './mediaModel.ts';
 import { list, unique } from './readAll.ts';
 import { OFFICE, taskKey } from './taskEvidence.ts';
@@ -16,16 +16,16 @@ export const ours = (ctx: MediaContext, row: any) => String(row?.company_id || c
 export const me = (ctx: MediaContext) => ({ email: String(ctx.user.email || '').toLowerCase(), name: String(ctx.user.full_name || ctx.user.email || '') });
 export const short = (text: string) => `"${text.length > 60 ? `${text.slice(0, 57)}...` : text}"`;
 
-export async function readJobs(ctx: MediaContext, ids: string[]) {
+export async function readJobs(ctx: MediaContext, ids: string[], fields = JOB_FIELDS) {
   if (!ids.length) return new Map<string, any>();
-  const page = await ctx.db.WorkOrder.filter({ id: { $in: ids } }, { limit: ids.length, fields: JOB_FIELDS });
-  return new Map<string, any>(page.items.filter((job: any) => ours(ctx, job) && !job.deleted).map((job: any) => [job.id, job]));
+  const jobs = await ctx.db.WorkOrder.filter({ id: { $in: ids } }, 'created_date', ids.length, 0, fields);
+  return new Map<string, any>(jobs.filter((job: any) => ours(ctx, job) && !job.deleted).map((job: any) => [job.id, job]));
 }
 
 export async function readOfficeTasks(ctx: MediaContext, ids: string[]) {
   if (!ids.length) return new Map<string, any>();
-  const page = await ctx.db.GeneralTask.filter({ id: { $in: ids } }, { limit: ids.length });
-  return new Map<string, any>(page.items.filter((task: any) => ours(ctx, task)).map((task: any) => [task.id, task]));
+  const tasks = await ctx.db.GeneralTask.filter({ id: { $in: ids } }, 'created_date', ids.length);
+  return new Map<string, any>(tasks.filter((task: any) => ours(ctx, task)).map((task: any) => [task.id, task]));
 }
 
 export function describeTask(task: any, job: any) {
@@ -66,11 +66,11 @@ const tasksOf = (job: any) => (typeof job.notes === 'string' && job.notes.trim()
 // Changes a job's task list, starting over when someone else saved the job in
 // between. `change` gets the tasks and returns the new list, or null to leave
 // it. Returns the job as it stands afterwards.
-export async function changeTasks(ctx: MediaContext, jobId: string, change: (tasks: any[]) => any[] | null) {
+export async function changeTasks(ctx: MediaContext, jobId: string, change: (tasks: any[], job: any) => any[] | null | Promise<any[] | null>) {
   for (let attempt = 0; attempt < 5; attempt += 1) {
     const job = (await readJobs(ctx, [jobId])).get(jobId);
     if (!job) throw mediaError('That job could not be found.', 404);
-    const notes = change(tasksOf(job));
+    const notes = await change(tasksOf(job), job);
     if (!notes) return job;
     const saved = await ctx.db.WorkOrder.updateMany({ id: job.id, updated_date: job.updated_date }, { $set: { notes } });
     if (saved?.updated === 1) return { ...job, notes };
