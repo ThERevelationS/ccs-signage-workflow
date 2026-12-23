@@ -35,9 +35,9 @@ export default function GalleryToolbar({ heading, job, jobId, total, tags, filte
       <div className="flex items-center gap-1.5 overflow-x-auto py-0.5 [scrollbar-width:none] max-lg:order-last max-lg:w-full empty:hidden">
         {!jobId && onPickJob && <FilterButton icon={BriefcaseBusiness} label="Job" onClick={onPickJob} aria-haspopup="dialog" />}
         {photos && <GalleryFilters jobId={jobId} tags={tags} filters={filters} onChange={onFilters} />}
+        {children}
       </div>
       <div className="ml-auto flex items-center gap-1.5">
-        {children}
         {photos && <div role="radiogroup" aria-label="View" className="flex rounded-lg border bg-background p-0.5">
           {VIEWS.map(([value, label, Icon]) => (
             <button

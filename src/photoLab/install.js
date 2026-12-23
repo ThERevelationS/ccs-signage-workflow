@@ -4,7 +4,9 @@
 import { base44 } from "@/api/base44Client";
 import { answer, db, files, GATEWAYS, user } from "./fakeServer";
 
+import docs from "./docs.json";
 const FUNCTIONS = {
+  customerPortalAction: async ({ action }) => (action === "galleries" ? { success: true, galleries: docs.portal.galleries } : action === "gallery_open" ? { success: true, gallery: docs.portal.gallery } : { success: true, kind: "customer", customer: { name: "Riverside Dental" }, estimates: [{ id: "ffffffffffff000000000009", estimate_number: "EST-2041", quote_title: "Channel letters", status: "approved", sections: [], quote_total: 4200 }], jobs: [{ id: "bbbbbbbbbbbb000000000001", work_order_number: "EST-2041", title: "Channel letters and monument", status: "installation", products: [] }], invoices: [], messages: [], announcements: [], payments_by_invoice: {} }),
   ...GATEWAYS,
   verifySession: async () => ({ valid: true, token: "lab", user }),
   boardFeed: async ({ entity }) => ({ rows: structuredClone(entity === "WorkOrder" ? db.WorkOrder.rows : []), cursor: "", truncated: false }),
