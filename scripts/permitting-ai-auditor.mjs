@@ -10,7 +10,7 @@
 // queue — memory culling still frees researchers → extractor → auditor last.
 //   node scripts/permitting-ai-auditor.mjs [--once] [--pilot N]
 import { EVENTS_PATH } from './lib/events-path.mjs';
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync, openSync, unlinkSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync, openSync, unlinkSync, renameSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { resolve as pathResolve } from 'node:path';
@@ -726,11 +726,14 @@ async function processAdjudicationOutput(id) {
 // drain is in flight — reserved sessions cannot help a candidate that is
 // still only a row in promote-candidates.jsonl.
 function feedJudgeUnits() {
-  const byOffice = judgePendingGroups(pendingCandidates(), verdictMap());
   let judgeFed = 0;
   let queueNames = [];
   try { queueNames = readdirSync('.audit-work/audit-queue'); } catch {}
+  const capacity = 120 - queueNames.filter((f) => f.startsWith('judge-')).length;
+  if (capacity <= 0) return 0;
+  const byOffice = judgePendingGroups(pendingCandidates(), verdictMap());
   for (const [officeId, g] of byOffice) {
+    if (judgeFed >= capacity) break;
     const qid = judgeUnitId(officeId);
     // Claimed units are renamed to .json.claim-N while a session works them.
     // Count those as queued too — otherwise the 10s mid-drain feeder enqueues
@@ -844,9 +847,8 @@ async function main() {
     } catch {}
     // ── promotion-judge lane: strict-pass candidates become judge units ──
     // (one office per unit, all candidate roles) — claimed ahead of audit
-    // units by the runBatch judge-first sort. v1 units/outputs are dead:
-    // verdict keys are prompt-versioned, so they are removed once and the
-    // same evidence is regenerated under v2 instead of being consumed as v2.
+    // units by the runBatch judge-first sort. Preserve superseded inputs
+    // and outputs offline while current offices are scanned again.
     {
       if (!main.legacyJudgePurged) {
         let purged = 0;
@@ -858,12 +860,15 @@ async function main() {
               version = j?.meta?.prompt_version || j?.__meta?.prompt_version || null;
             } catch {}
             if (version !== JUDGE_PROMPT_VERSION) {
-              try { unlinkSync(`${dir}/${f}`); purged++; } catch {}
+              const archive = `.audit-work/permit-coverage/superseded/${dir.split('/').pop()}`;
+              mkdirSync(archive, { recursive: true });
+              renameSync(`${dir}/${f}`, `${archive}/${Date.now()}-${f}`);
+              purged++;
             }
           }
         }
         main.legacyJudgePurged = true;
-        if (purged) emit({ stage: 'ai_judge_v1_invalidated', ok: true, detail: `${purged} stale judge unit/output file(s) removed — evidence will be re-judged under ${JUDGE_PROMPT_VERSION}` });
+        if (purged) emit({ stage: 'ai_judge_archived', ok: true, detail: `${purged} superseded judge unit/output file(s) archived` });
       }
       const judgeFed = feedJudgeUnits();
       if (judgeFed) emit({ stage: 'ai_judge_fed', ok: true, detail: `${judgeFed} office(s) queued for ${JUDGE_PROMPT_VERSION} promotion judgment` });

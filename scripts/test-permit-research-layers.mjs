@@ -8,7 +8,8 @@ const localities = [
       unproven_roles: ['sign_permit', 'historic_review'], contact_phone: '555-0100' },
     { id: 'b', name: 'Inspector', authority_roles: ['building'] },
     { id: 'c', name: 'Clerk', contact_email: 'clerk@example.org' },
-  ], archived_offices: [{ name: 'Old office', retired_reason: 'phantom: no listing' }] },
+  ], archived_offices: [{ name: 'Old office', retired_reason: 'phantom: no listing' },
+    { name: 'Bad scrape', retired_reason: 'phantom: garbled concatenation, no listing' }] },
   { id: 'b', name: 'Beta', contact_phone: '555-0199' },
   { id: 'c', name: 'Gamma' },
   { id: 'd', duplicate_of: 'a' },
@@ -23,7 +24,7 @@ const before = structuredClone(localities);
 const { rows, counts } = researchDirectory(localities, profiles);
 assert.deepEqual(localities, before);
 assert.deepEqual(counts, { verified: 1, enforcement: 1, role_lead: 1, office_contact: 2,
-  office_name: 1, jurisdiction_contact: 1, jurisdiction_only: 1, archived_review: 1 });
+  office_name: 1, jurisdiction_contact: 1, jurisdiction_only: 1, recovered_lead: 1, archived_review: 1 });
 const sign = rows.find((r) => r.role === 'sign_permit');
 assert.equal(sign.layer, 'role_lead');
 assert.equal(sign.phone, '555-0100');

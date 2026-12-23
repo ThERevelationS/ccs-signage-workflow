@@ -1,5 +1,9 @@
 import { EVENTS_PATH } from './lib/events-path.mjs';
 import http from 'node:http';
+import { Worker } from 'node:worker_threads';
+import { createReadStream } from 'node:fs';
+import { createGunzip } from 'node:zlib';
+import { pipeline } from 'node:stream';
 import {readFileSync, writeFileSync, existsSync, statSync, openSync, readSync, closeSync , readdirSync} from 'node:fs';
 import { countJsonlLines, scanJsonRows } from './lib/bounded-files.mjs';
 import { pendingBoosts, effectiveBoostClass } from './lib/research-boost.mjs';
@@ -532,6 +536,7 @@ canvas.chart{display:block;width:100%;background:#0b1120;border-radius:8px}
 <body>
 <header>
  <div class="brand">CCS Permit Server</div>
+ <a href="/coverage" class="badge" style="color:inherit">Research coverage</a>
  <span id="pill" class="pill off"><i></i>…</span>
  <span style="flex:1"></span>
  <button id="btnStart" disabled>Start</button>
@@ -1328,6 +1333,30 @@ process.on('uncaughtException',(e)=>{try{console.error('uncaught:',e?.message||e
 process.on('unhandledRejection',(e)=>{try{console.error('unhandled:',e?.message||e)}catch{}});
 http.createServer((req,res)=>{
   try{
+    if (['/coverage', '/coverage/data', '/coverage/export', '/coverage/progress'].includes(req.url)) {
+      if (!['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress)
+        || !/^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i.test(req.headers.host || '')) {
+        res.writeHead(403); res.end('Local access only'); return;
+      }
+      res.setHeader('cache-control', 'no-store');
+      res.setHeader('x-content-type-options', 'nosniff');
+      if (req.url === '/coverage/progress') {
+        res.setHeader('content-type', 'application/json');
+        res.end(rd('.audit-work/permit-coverage/progress.json') || '{}'); return;
+      }
+      if (req.url === '/coverage') {
+        res.setHeader('content-type', 'text/html; charset=utf-8');
+        res.end(readFileSync(new URL('./permit-coverage.html', import.meta.url))); return;
+      }
+      const csv = req.url.endsWith('/export');
+      const file = '.audit-work/permit-coverage/' + (csv ? 'coverage.csv' : 'snapshot.json.gz');
+      if (!existsSync(file)) { res.writeHead(503); res.end('Coverage snapshot pending'); return; }
+      res.setHeader('content-type', csv ? 'text/csv; charset=utf-8' : 'application/json');
+      if (csv) res.setHeader('content-disposition', 'attachment; filename="permit-coverage.csv"');
+      const streams = csv ? [] : [createGunzip()];
+      pipeline(createReadStream(file), ...streams, res, (err) => { if (err) res.destroy(); });
+      return;
+    }
     if(req.url.startsWith('/api/server/')){
       // Same-origin proxy to the permit-server control API (127.0.0.1:4175).
       const p=req.url.slice('/api/server'.length);
@@ -1385,4 +1414,14 @@ http.createServer((req,res)=>{
     }
     res.writeHead(200,{'content-type':'text/html'});res.end(page);
   }catch(e){res.writeHead(500);res.end('server error');}
-}).listen(+(process.env.DASH_PORT||4173),()=>console.log('live on '+(process.env.DASH_PORT||4173)));
+}).listen(+(process.env.DASH_PORT||4173),()=>{
+  console.log('live on '+(process.env.DASH_PORT||4173));
+  if (process.env.DASH_PORT === '4174') {
+    const run = () => {
+      const worker = new Worker(new URL('./permit-coverage-worker.mjs', import.meta.url));
+      worker.on('error', (err) => console.error('Coverage worker:', err.message));
+      worker.once('exit', () => setTimeout(run, 60000));
+    };
+    run();
+  }
+});

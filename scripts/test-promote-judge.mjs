@@ -91,6 +91,8 @@ T('unclear not promotable', !promotable({ verdict: 'unclear', same_jurisdiction:
   // redirect: appendCandidates writes a fixed path — exercise pendingCandidates on a hand-written file instead
   const row = { office_id: 'o9', role: 'right_of_way', quote: 'abc quote', cand_hash: candHash({ office_id: 'o9', role: 'right_of_way', quote: 'abc quote' }) };
   writeFileSync(cf, JSON.stringify(row) + '\n');
+  T('historical candidates must first pass the current live scan', pendingCandidates(cf).size === 0);
+  writeFileSync(cf, JSON.stringify({ ...row, prompt_version: JUDGE_PROMPT_VERSION }) + '\n');
   const pc = pendingCandidates(cf);
   T('pending keyed by vkey', pc.has(vkey('o9', 'right_of_way', row.cand_hash)));
   T('same office+role other hash not pending', !pc.has(vkey('o9', 'right_of_way', 'otherhash')));

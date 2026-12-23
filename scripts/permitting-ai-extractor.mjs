@@ -12,6 +12,7 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { drainQueue, outputFor, clearUnit, queueDepth, probeAuth, acpInfo, setSessionTarget, recoverQueueClaims } from './lib/devin-llm.mjs';
 import { scoreAnswers } from './lib/ai-extract-guard.mjs';
+import { archiveExtraction } from './lib/permit-evidence-history.mjs';
 import { enqueue } from './lib/outbox.mjs';
 import { getMirror } from './lib/entity-mirror.mjs';
 import { waitWhilePaused, heartbeat } from './lib/server-control.mjs';
@@ -89,6 +90,13 @@ export function processOutputs() {
     if (!Array.isArray(meta?.pages) || (!Array.isArray(out?.output?.answers) && !errEscape)) { stats.deferred_outputs++; continue; }
     const answers = Array.isArray(out?.output?.answers) ? out.output.answers : [];
     const { accepted, rejected } = scoreAnswers(meta, answers);
+    try {
+      archiveExtraction(meta, answers, { accepted, rejected }, modelId, errEscape);
+    } catch (error) {
+      stats.deferred_outputs++;
+      emit({ stage: 'extract_archive_error', ok: false, detail: String(error.message).slice(0, 180) });
+      continue;
+    }
     if (accepted.length) {
       if (!locById) {
         locById = new Map((getMirror('localities')?.rows || []).map((l) => [l.id, l]));

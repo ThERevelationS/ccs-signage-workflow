@@ -58,6 +58,8 @@ imports/
 # Large session-scratch artifacts (probe/event dumps)
 .audit-work/outbox*.jsonl*
 .audit-work/cb-inv-plan*.json
+.audit-work/permit-coverage/
+.audit-work/permit-research-layers.csv*
 .live-events*.jsonl
 .cp-list*.json
 %TEMP%*

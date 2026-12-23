@@ -80,6 +80,7 @@ export function appendCandidates(locality, office, roles, opts = {}) {
       office_id: office.id, office_name: office.name, status_before: office.authority_verification_status,
       role: r.role, entry_office_name: r.entry_office_name || null, quote: r.quote || null, url: r.url || null,
       verified_at: office.verified_at || null,
+      prompt_version: JUDGE_PROMPT_VERSION,
     };
     row.cand_hash = opts.pending ? boundCandidateHash(row, opts.pending) : candHash(row);
     if (opts.evidence_at) row.evidence_at = opts.evidence_at;
@@ -91,11 +92,12 @@ export function appendCandidates(locality, office, roles, opts = {}) {
 }
 
 // Pending candidates keyed by the CURRENT vkey (office|role|cand_hash|prompt).
-// The candidate itself is evidence, not a prompt-v1 artifact — an already
-// emitted candidate is re-judged under a new prompt without being duplicated.
+// Keep old rows as history. On a version change the verifier and capped
+// retro feed must first re-establish that this office/role still exists.
 export function pendingCandidates(file = CANDIDATES_FILE) {
   const byKey = new Map();
   for (const c of readJsonl(file)) if (c.office_id && c.role) {
+    if (c.prompt_version !== JUDGE_PROMPT_VERSION) continue;
     const key = vkey(c.office_id, c.role, c.cand_hash || candHash(c));
     const prev = byKey.get(key);
     if (prev && (prev.ambiguous_evidence || !sameEvidence(prev, c))) c.ambiguous_evidence = true;

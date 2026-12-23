@@ -9,6 +9,7 @@ const nextStep = {
   jurisdiction_contact: 'Ask the jurisdiction for the responsible office.',
   jurisdiction_only: 'Locate a clerk or government directory.',
   archived_review: 'Review retirement evidence before using this historical lead.',
+  recovered_lead: 'Historical record with no documented proof of absence. Confirm identity before use.',
 };
 
 const text = (v) => typeof v === 'string' && !/^(?:n\/a|unknown|not found|null)$/i.test(v.trim()) ? v.trim() : '';
@@ -54,7 +55,11 @@ export function researchDirectory(localities, profiles) {
       const source = evidence && (evidence.find((r) => reachable(channels(r.contact_info))) || evidence[0]);
       const research = channels(source?.contact_info);
       const contact = Object.fromEntries(Object.entries(direct).map(([key, value]) => [key, value || research[key]]));
-      const layer = archived ? 'archived_review'
+      const reason = text(office?.retired_reason);
+      const recoverable = archived && /no (?:trace|listing|record|mention|official|evidence)|not found|cannot be found|unable to find/i.test(reason)
+        && !/duplicate|garbl|concatenat|different county|wrong county|mis-?seed|incoherent|artifact/i.test(reason)
+        && !offices.some((o) => nameKey(o.name) === nameKey(office.name));
+      const layer = archived ? (recoverable ? 'recovered_lead' : 'archived_review')
         : verified ? (office.enforcement_only_roles?.includes(role) ? 'enforcement' : 'verified')
         : source ? 'role_lead' : reachable(contact) ? 'office_contact'
         : text(office?.name) ? 'office_name' : fallback ? 'jurisdiction_contact' : 'jurisdiction_only';
@@ -68,6 +73,12 @@ export function researchDirectory(localities, profiles) {
         jurisdiction_site: channels(profile).website || channels(loc).website,
         permit_site: url(profile?.permitting_url), contact_person: text(office?.contact_person),
         status: office?.authority_verification_status, notes: text(office?.contact_notes),
+        application: url(office?.application_form_url) || url(source?.research_fields?.application_form_url),
+        fees: url(office?.fee_schedule_url) || text(office?.fee_schedule_text) || url(source?.research_fields?.fee_schedule_url),
+        submission: Array.isArray(office?.submission_methods) ? office.submission_methods.join(', ') : text(office?.submission_methods),
+        review_time: text(office?.typical_review_time), verified_at: verified && !archived ? office.authority_verified_at || office.verified_at : '',
+        evidence_at: source?.updated_at || source?.researched_at || '',
+        broken_contact: Boolean(office?.broken_contact || office?.contact_disconnected || office?.website_broken),
         retirement_reason: archived ? office.retired_reason : '',
       });
     };
@@ -89,7 +100,7 @@ export function researchDirectory(localities, profiles) {
 }
 
 export function writeResearchDirectory(directory, file = '.audit-work/permit-research-layers.csv') {
-  const columns = Object.keys(directory.rows[0] || {});
+  const columns = [...new Set(directory.rows.flatMap(Object.keys))];
   const cell = (value) => {
     const s = String(value ?? '').replace(/[\r\n]+/g, ' ');
     return `"${/^\s*[=+@-]/.test(s) ? "'" : ''}${s.replace(/"/g, '""')}"`;

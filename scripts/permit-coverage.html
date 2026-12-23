@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Research coverage | CCS Permit Server</title>
+<style>
+:root{--ink:#19332f;--green:#11664e;--paper:#f5f6f0;--line:#d5dcd1;--muted:#526860}
+*{box-sizing:border-box}
+body{margin:0;background:linear-gradient(#e5ede4,transparent 390px),var(--paper);color:var(--ink);font:15px/1.5 "Segoe UI",sans-serif}
+main{width:min(1280px,94%);margin:auto;padding:24px 0 64px}
+nav,.toolbar,footer{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:space-between}
+a{color:var(--green);font-weight:600}
+h1{font:normal clamp(36px,5vw,60px)/1.1 Georgia,serif;letter-spacing:-1.5px;margin:32px 0 6px}
+p{margin:6px 0 18px;color:var(--muted)}
+#metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));border-radius:12px;overflow:hidden;background:var(--ink);gap:1px}
+#metrics div{padding:16px;color:#f7fff5;border-left:1px solid #49605a}
+#metrics strong{display:block;font:32px Georgia,serif;color:#d9f3a5}
+.toolbar{justify-content:flex-start;margin:22px 0 12px}
+input,button,select,.download{font:inherit;padding:9px 12px;border-radius:6px;border:1px solid #adbbb1;background:white;color:var(--ink)}
+input{flex:1;min-width:190px}button,select{cursor:pointer}
+button:hover,.download{background:var(--green);color:white;text-decoration:none}
+button:disabled{opacity:.45;cursor:default}
+article{border:1px solid var(--line);border-radius:10px;background:white;margin:8px 0;overflow:hidden}
+summary{cursor:pointer;padding:15px;display:grid;grid-template-columns:1.5fr 1.4fr 1fr 1fr;gap:16px;align-items:center}
+summary:hover{background:#f4f9f2}
+small{display:block;color:var(--muted);font-size:13px}
+strong,small,dd{overflow-wrap:anywhere}
+meter{width:95%;accent-color:var(--green);display:block}
+dl{border-top:1px solid var(--line);padding:14px 16px;margin:0;display:grid;grid-template-columns:175px 1fr;gap:6px;background:#fafbf8}
+dt{color:var(--muted)}dd{margin:0;white-space:pre-wrap}
+footer{margin-top:18px}
+@media(max-width:720px){summary{grid-template-columns:1fr 1fr;gap:10px}dl{grid-template-columns:1fr}dd{margin-bottom:8px}.toolbar>*{width:100%}}
+</style>
+</head>
+<body>
+<main>
+<nav><a href="/">&larr; CCS Permit Server</a><a href="/coverage/export" class="download">Export full directory</a></nav>
+<h1>Research coverage</h1>
+<p id="stamp" role="status">Loading the local directory...</p>
+<p id="progress"></p>
+<section id="metrics" aria-label="Jurisdiction totals"></section>
+<p>Jurisdictions can appear in multiple counts. A referral or past permit does not confirm current issuing authority.</p>
+<div class="toolbar">
+<input type="search" aria-label="Search directory" placeholder="Township, county, office or role" id="search">
+<select id="layer" aria-label="Research layer"><option value="">All layers</option></select>
+<select id="filter" aria-label="Follow-up">
+<option value="">All records</option><option value="due">Due for research</option>
+<option value="application">Missing application</option><option value="fees">Missing fees</option>
+<option value="contact">No direct contact</option><option value="confirm">Confirm authority</option>
+<option value="leads">Field leads</option><option value="experience">CCS successes</option>
+<option value="history">Historical leads</option>
+</select>
+<button id="refresh">Refresh</button>
+</div>
+<p id="count" aria-live="polite"></p>
+<div id="list"></div>
+<footer><button id="prev">Previous</button><span id="page"></span><button id="next">Next</button></footer>
+<p>Completeness counts nine fields: office name, phone, email, address, website, application, fees, submission and review time. Authority scores are evidence ranks out of 100, not probabilities. Select a record to see its sources and next step.</p>
+</main>
+<script>
+const el = id => document.getElementById(id);
+const labels = { verified:'Verified authority', enforcement:'Enforcement only', role_lead:'Role lead', office_contact:'Office contact',
+  office_name:'Office identified', jurisdiction_contact:'Jurisdiction contact', jurisdiction_only:'Jurisdiction only',
+  recovered_lead:'Recovered lead', archived_review:'Archive review' };
+const node = (tag, text) => { const n = document.createElement(tag); n.textContent = text; return n; };
+const fmt = n => Number(n).toLocaleString();
+let data, page = 0;
+const size = 25;
+function card(r) {
+  const article = node('article',''), details = node('details',''), summary = node('summary','');
+  const item = (a,b) => {
+    const box = node('div','');
+    box.append(node('strong',a), node('small',b));
+    summary.append(box);
+    return box;
+  };
+  item([r.jurisdiction,r.state].join(', '), [r.county,r.office].filter(Boolean).join(' / ') || 'Office not identified');
+  item(labels[r.layer],r.role?.replaceAll('_',' ') || 'Role unknown');
+  const score = item(`${r.completeness}% complete`, `Authority ${r.authority_confidence}/100`);
+  const meter = node('meter',''); meter.max = 100; meter.value = r.completeness; meter.setAttribute('aria-label','Completeness'); score.append(meter);
+  if (r.layer === 'archived_review') item('Review only','Not scheduled');
+  else item(Date.parse(r.next_check) <= Date.now() ? 'Due now' : r.next_check.slice(0,10),r.check_result || `Revisit every ${r.revisit_days} days`);
+  const dl = node('dl','');
+  const field = (label,value) => {
+    if (value === undefined || value === null || value === '') return;
+    const dd = node('dd',value);
+    if (/^https?:\/\/\S+$/i.test(value)) {
+      const link = node('a',value); link.href = value; link.rel = 'noreferrer'; link.target = '_blank'; dd.replaceChildren(link);
+    }
+    dl.append(node('dt',label),dd);
+  };
+  field('Next step',r.next_step); field('Missing',r.missing || 'No tracked gaps');
+  field('Office', [r.contact_person,r.phone,r.email,r.address].filter(Boolean).join(' / '));
+  field('Website',r.website); field('Jurisdiction',r.jurisdiction_site); field('Permit site',r.permit_site);
+  field('Referral only',[r.referral,r.referral_phone,r.referral_email,r.referral_address].filter(Boolean).join(' / '));
+  field('Referral site',r.referral_website); field('Application',r.application); field('Fees',r.fees);
+  field('Submission',r.submission); field('Review time',r.review_time);
+  field('Source',r.research_url); field('Research excerpt',r.research_quote);
+  field('Unconfirmed leads',r.field_leads); field('Retirement reason',r.retirement_reason);
+  field('Historical source',r.historical_url); field('Captured',r.historical_at);
+  field('Unverified excerpt',r.historical_excerpt); field('Unverified contact',r.historical_contact);
+  if (r.ccs_successes) {
+    field('CCS permits',`${r.ccs_successes} successful; latest ${r.ccs_last}`);
+    field('Last paid fee',r.ccs_paid === '' ? '' : `$${r.ccs_paid}`); field('Days to decision',r.ccs_days);
+    field('Permit line',r.ccs_project_type); field('Jurisdictions on job',r.ccs_jurisdictions);
+    field('Submission method',r.ccs_method); field('Recorded steps',r.ccs_steps);
+    field('Inspection recorded',r.ccs_inspection ? 'Yes' : 'Not recorded'); field('Inspector',r.ccs_inspector);
+    field('Corrections',r.ccs_corrections ? 'Required' : 'Not recorded');
+  }
+  details.append(summary,dl); article.append(details); return article;
+}
+function render() {
+  if (!data) return;
+  const q = el('search').value.toLowerCase().trim(), layer = el('layer').value, f = el('filter').value;
+  const rows = data.rows.filter(r => {
+    if (layer && layer !== r.layer) return false;
+    if (q && ![r.jurisdiction,r.county,r.state,r.office,r.role?.replaceAll('_',' ')].join(' ').toLowerCase().includes(q)) return false;
+    if (f === 'due') return r.layer !== 'archived_review' && Date.parse(r.next_check) <= Date.now();
+    if (f === 'contact') return !(r.phone || r.email || r.website || r.address);
+    if (f === 'confirm') return r.layer !== 'verified' && r.layer !== 'archived_review';
+    if (f === 'experience') return r.ccs_successes;
+    if (f === 'leads') return r.field_leads;
+    if (f === 'history') return r.historical_url;
+    return !f || !r[f];
+  });
+  const pages = Math.max(1,Math.ceil(rows.length / size));
+  page = Math.min(page,pages-1);
+  el('count').textContent = `${fmt(rows.length)} role and lead records / ${fmt(new Set(rows.map(r=>r.locality_id)).size)} jurisdictions`;
+  el('list').replaceChildren(...rows.slice(page*size,(page+1)*size).map(card));
+  el('prev').disabled = !page; el('next').disabled = page+1 >= pages;
+  el('page').textContent = `Page ${page+1} of ${pages}`;
+}
+async function load() {
+  try {
+    const response = await fetch('/coverage/data');
+    if (!response.ok) throw new Error();
+    data = await response.json();
+    el('stamp').textContent = `Local snapshot ${new Date(data.at).toLocaleString()} / ${fmt(data.due)} due records / ${fmt(data.successes)} CCS permits received or approved`;
+    const t = data.totals;
+    el('metrics').replaceChildren(...Object.entries({Jurisdictions:data.jurisdictions,Confirmed:t.confirmed,Probable:t.probable,
+      'Direct contact':t.direct,'Referral available':t.fallback,'No contact':t.unreachable}).map(([label,n])=>{
+      const div=node('div',label); div.prepend(node('strong',fmt(n))); return div;
+    }));
+    const current = el('layer').value;
+    el('layer').replaceChildren(new Option('All layers',''),...Object.entries(labels).map(([k,v])=>new Option(`${v} (${fmt(data.counts[k] || 0)})`,k)));
+    el('layer').value=current; render();
+  } catch { el('stamp').textContent='Snapshot unavailable. Refresh after the next scan.'; }
+}
+for (const id of ['layer','filter','search']) el(id).oninput=()=>{page=0;render();};
+el('prev').onclick=()=>{page--;render();window.scrollTo(0,0);};
+el('next').onclick=()=>{page++;render();window.scrollTo(0,0);};
+el('refresh').onclick=load;
+async function progress() {
+  try {
+    const p = await (await fetch('/coverage/progress')).json();
+    el('progress').textContent = !p.at || Date.now()-p.at>300000 ? 'Waiting for a scheduler update'
+      : p.jurisdiction ? `Researching ${p.jurisdiction}, ${p.state} / ${p.role || 'directory'}: ${p.missing.join(', ') || 'source refresh'}`
+      : `Last maintenance pass: ${p.checked} checks`;
+  } catch { el('progress').textContent = 'Scheduler status unavailable'; }
+}
+progress();
+setInterval(progress,15000);
+load();
+</script>
+</body>
+</html>
