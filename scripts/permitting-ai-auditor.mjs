@@ -25,7 +25,7 @@ import { getMirror, mirrorApply } from './lib/entity-mirror.mjs';
 import { waitWhilePaused, heartbeat } from './lib/server-control.mjs';
 import { permitCreds } from './lib/permit-creds.mjs';
 import { paceCall } from './lib/read-ledger.mjs';
-import { buildAdjudicationUnit, validateAdjudicationVerdict, buildResolutionPatch, validateResolutionPatch, adjudicationTargets, structuralFactsFor } from './lib/needs-review-adjudication.mjs';
+import { buildAdjudicationUnit, validateAdjudicationVerdict, buildResolutionPatch, validateResolutionPatch, adjudicationTargets, structuralFactsFor, retainSparseOffice } from './lib/needs-review-adjudication.mjs';
 import { officeMatchesArchivedOffice } from './lib/office-archive.mjs';
 import { loadOfficeState } from './lib/verify-office-state.mjs';
 import { isRegistryVerified } from './lib/oh-bbs-registry.mjs';
@@ -643,7 +643,9 @@ async function processAdjudicationOutput(id) {
     clearUnit(id);
     return { skipped: 'outside pilot cohort' };
   }
-  const verdict = out?.output || {};
+  const loc = out?.output?.verdict === 'phantom'
+    ? (getMirror('localities')?.rows || []).find((l) => l.id === meta.locality_id) : null;
+  const verdict = retainSparseOffice(out?.output || {}, meta, loc);
   const key = `${meta.locality_id}:${meta.office_id}`;
   const state = adjudicationState();
   state.offices = state.offices || {};

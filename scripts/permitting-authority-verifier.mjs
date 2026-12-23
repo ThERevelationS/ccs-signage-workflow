@@ -38,6 +38,7 @@ import { sourcePageIdentityVerdict } from './lib/office-research.mjs';
 import { readCooldowns, tierExhausted, tiersDone, RESEARCH_GEN, claim, releaseClaim } from './lib/research-claims.mjs';
 import { cleanOfficeName, isGenericOfficeName, isNonPermitOfficeName, isPlaceholderOffice, isConcatenatedOfficeName, isSeedTemplateOfficeName } from './lib/office-name-clean.mjs';
 import { appendCandidates, verdictMap, pendingCandidates, boundCandidateHash, vkey, resolveJudged, promotable } from './lib/promote-judge.mjs';
+import { researchDirectory, writeResearchDirectory } from './lib/permit-research-layers.mjs';
 import { addBoostsOnce } from './lib/research-boost.mjs';
 import { buildResolutionPatch, validateResolutionPatch } from './lib/needs-review-adjudication.mjs';
 import { matchingArchiveFor } from './lib/office-archive.mjs';
@@ -660,6 +661,13 @@ export async function pass(onlyNames = null) {
           if (String(profile.state || '').toUpperCase() === 'OH' && ohioCertifiedDept(profile.name)) hosts.add('ohio-bbs-cert');
           if (String(profile.state || '').toUpperCase() === 'KY' && /electric/i.test(r)) hosts.add('ky-dhbc');
           tiers[r] = hosts.size >= 2 ? 'verified' : 'single_source';
+          // judge_prompt_v3 enforcement-as-authority — a yes that leans on
+          // enforcement-of-the-governing-code language is real evidence but
+          // carries the enforcement/issuance ambiguity Brett accepted. Cap it
+          // at single_source no matter how many hosts echo it, so the app
+          // never displays it as corroborated-verified.
+          const jvr = judgeVerdicts.get(vkey(o.id, r, hashFor(r)));
+          if (jvr?.evidence_strength === 'enforcement_only') tiers[r] = 'single_source';
           continue;
         }
         const applicable = entries.find((e) => String(e?.applicability) === 'potentially_applicable');
@@ -766,6 +774,8 @@ export async function pass(onlyNames = null) {
         o.authority_verified_by = 'evidence-pipeline';
         // MP-5.2 — office-level tier: 'verified' only when EVERY proven role
         // has ≥2 distinct evidence hosts.
+        const enforcement = proven.filter((r) => judgeVerdicts.get(vkey(o.id, r, hashFor(r)))?.evidence_strength === 'enforcement_only');
+        o.enforcement_only_roles = enforcement;
         const tierList = proven.map((r) => tiers[r] || 'single_source');
         o.corroboration_tier = tierList.every((t) => t === 'verified') ? 'verified' : 'single_source';
         o.corroboration_tiers = tiers;
@@ -776,9 +786,14 @@ export async function pass(onlyNames = null) {
         const hasContact = ['contact_phone', 'contact_email', 'contact_website', 'contact_address', 'contact_person'].some((f) => String(o[f] || '').trim());
         if (hasContact) delete o.completeness_flag;
         else o.completeness_flag = 'no_contact';
-        if (trimmed.length) { o.auto_verification_gaps = trimmed; o.unproven_roles = trimmed.map((g) => g.split(':')[0]); }
-        else { delete o.auto_verification_gaps; delete o.unproven_roles; }
+        const openRoles = [...new Set([...(o.unproven_roles || []), ...trimmed.map((g) => g.split(':')[0])])]
+          .filter((r) => !proven.includes(r) && !o.not_applicable_roles?.[r]);
+        if (openRoles.length) o.unproven_roles = openRoles;
+        else delete o.unproven_roles;
+        if (trimmed.length) o.auto_verification_gaps = trimmed;
+        else delete o.auto_verification_gaps;
         o.contact_notes = `${clean(o.contact_notes)} [evidence-pipeline: ${proven.join('+')} verified ${new Date().toISOString().slice(0, 10)} from official sources on ${profile.name}${profile.state ? `, ${profile.state}` : ''}${trimmed.length ? `; trimmed ${trimmed.length} unproven` : ''}]`.trim();
+        if (enforcement.length) o.contact_notes += ` [${enforcement.join(', ')}: code enforcement only; confirm permit issuer before filing]`;
         changed = true;
         // emit only after the write confirms — phantom oks lied last pass
         const timing = proven.map((r) => {
@@ -929,6 +944,15 @@ export async function pass(onlyNames = null) {
   }
   flushOfficeStateRecords(officeState, dirtyOfficeKeys);
   recycleIfDue(localities);
+  if (INSTANCE === 0 && !DRY && !only) {
+    try {
+      const directory = researchDirectory(localityRows, idx.byId);
+      writeResearchDirectory(directory);
+      lastResearchLayers = { at: new Date().toISOString(), role_and_lead_counts: directory.counts };
+    } catch (err) {
+      emit({ stage: 'research_directory_error', ok: false, detail: String(err.message).slice(0, 160) });
+    }
+  }
   if (INSTANCE === 0) writeVerificationLedger(localities, officeState, passStart, dirtyOfficeKeys);
   emit({ stage: 'auth_verify_done', detail: `pass ${Math.round((Date.now() - passStart) / 6000) / 10}m · scanned ${scanned} offices · promoted ${promoted} · cascaded ${cascadeOffices} offices/${cascadeRoles} roles · gapped ${gapped} · wrote ${wrote}` });
 }
@@ -955,6 +979,7 @@ export function promotionsByDay(promos, now = Date.now()) {
 // what this pass scanned. Gap reasons aggregate the primary failure per
 // failing office; held offices (>=REVIEW_ATTEMPTS failed evaluations)
 // surface on the dashboard instead of looping forever.
+let lastResearchLayers = null;
 function writeVerificationLedger(localities, officeState, passStart, dirtyOfficeKeys = new Set()) {
   try {
     // Start from every shard's durable per-office records, then overlay only
@@ -1091,6 +1116,7 @@ function writeVerificationLedger(localities, officeState, passStart, dirtyOffice
       at: new Date().toISOString(),
       pass_ms: Date.now() - passStart,
       jurisdictions: jur,
+      research_layers: lastResearchLayers,
       offices,
       gap_reasons: gapReasons,
       missing_roles: Object.fromEntries(Object.entries(missingRoles).sort((a, b) => b[1] - a[1]).slice(0, 15)),

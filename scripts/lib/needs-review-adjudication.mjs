@@ -8,6 +8,7 @@
 // the exact patch that may be written. Nothing in here performs network or
 // entity writes itself — the ai-auditor owns IO and read-back verification.
 import { officeMatchesArchivedOffice } from './office-archive.mjs';
+import { isConcatenatedOfficeName } from './office-name-clean.mjs';
 import { createHash } from 'node:crypto';
 import { ohioCertifiedDept, kyElectricalRoster } from './rosters/certified-depts.mjs';
 import { regionalProvidersFor } from '../../base44/shared/regionalProviders.mjs';
@@ -132,7 +133,7 @@ export function buildAdjudicationUnit(row, loc, office, officeState, profile = n
     '1. not_applicable — the missing role structurally does not exist as a separate local responsibility for this jurisdiction. Use only when a provided structural fact or quoted official evidence proves the negative (examples: no local historic/design-review district or ordinance; building/electrical enforcement is not local because the jurisdiction is not certified). Never use not_applicable merely because research failed.',
     '2. covered_elsewhere — the duty exists for this jurisdiction, but a sibling office or an identified county/regional/state provider already covers it. The covering office/provider must be named and must plausibly cover at least one missing role. Never invent a provider. IMPORTANT duplicate-resolution pattern: when the record already contains a staff_verified sibling carrying exactly these roles, the target row is an unverifiable duplicate or mis-seeded variant of an office that is already proven — covering it to that verified sibling is the correct resolution, not a guess. Say so in the reason, report your honest confidence, and do not park such rows as exists_unproven: the duty is already proven covered.',
     '3. exists_unproven — the office/role may exist locally, but available evidence is insufficient. Use this whenever evidence is ambiguous or silent. This verdict causes targeted research; it does not write entity data.',
-    '4. phantom — the office itself does not exist. Two distinct evidence profiles, judged differently: (a) STRUCTURAL-ARTIFACT phantom — the row itself disproves the office: a garbled scrape concatenation (person names mashed with job titles, duplicated words like "Meeting Board", page-fragment names mixing unrelated entries), a mis-seed naming a different county or jurisdiction than this record, a role assignment that is structurally incoherent (a road department issuing electrical permits, a human rights commission issuing right-of-way permits, a court-security office handling building permits), or a plain duplicate of a sibling row in the same record. For artifact rows the row is the proof — phantom is the correct verdict even though no negative can ever be certain; report your honest confidence (0.6-0.75 is normal) and say exactly what is structurally wrong with the row in the reason. (b) ABSENCE-EVIDENCE phantom — a plausible office name that repeated official-source research simply cannot find. That profile still requires high confidence, because thin research is not proof of absence; when in doubt choose exists_unproven instead. Never use phantom merely because research was thin.',
+    '4. phantom is ONLY for demonstrable structural artifacts (garbled concatenation, duplicate, wrong county or structurally incoherent seed). Describe the specific defect. No listing, no website, repeated failed searches and missing duty language are NEVER proof of nonexistence. Keep those offices as exists_unproven with the specific next proof to seek.',
     'Hard rules: absence of evidence is not evidence of absence; do not infer from town size; do not mark right-of-way/street duties not applicable unless evidence says the jurisdiction has no such local permitting authority; do not mark historic review not applicable unless evidence proves there is no local historic district/design-review/landmark ordinance or authority; do not mark building/electrical not applicable in an Ohio BBS-certified jurisdiction; Kentucky electrical may be structurally covered by DHBC-certified inspectors rather than a city office. Ohio jurisdictions NOT on the BBS certified roster fall under county or state building/electrical enforcement by law — naming the county or state provider for those roles is structural coverage, not a guess.',
     'Evidence quotes must be copied verbatim from supplied office evidence or structural facts. If you rely on a structural fact, its key MUST appear in structural_fact_keys — a covered_elsewhere or not_applicable verdict that relies on a structural fact but omits the key is automatically rejected. In particular: an Ohio jurisdiction whose structural facts include ohio_bbs_certification with certified=false is legally covered by the county or state for building/electrical roles; when you use that cascade you MUST cite the ohio_bbs_certification key, and the covering provider must be the county or state entity.',
     'roles_resolved must contain only roles from missing_roles that this verdict classifies. PARTIAL RESOLUTION IS EXPECTED AND CORRECT: resolve only the roles your verdict genuinely covers and leave the rest out — e.g. in a non-certified Ohio jurisdiction, covered_elsewhere may resolve building+electrical_permit+electrical_inspection via the cascade while sign_permit/zoning stay unresolved (they are not part of the building cascade). Never stretch one verdict across roles it cannot prove. The covering office/provider must be a specific real entity (a county department, a state division, a named office) — never a generic description like "zoning commission" or "historic review authority"; if you cannot name the specific entity, the verdict cannot be covered_elsewhere. For exists_unproven, list the roles researchers should keep pursuing. If no role can be classified with confidence, verdict must be exists_unproven with every ambiguous missing role listed — except structural-artifact phantom rows, which should be resolved phantom at honest confidence rather than parked forever.',
@@ -219,6 +220,28 @@ function evidenceImpliesCoverage(text) {
  * fails a guard may write or boost. The guards deliberately reject common
  * hallucination/shortcut shapes even when the prose sounds confident.
  */
+function structuralArtifact(reason) {
+  return /\b(?:garbled|concatenat\w*|scrape fragment|duplicate of|duplicate row|wrong county|different county|structurally incoherent|mashup)\b/i.test(String(reason || ''));
+}
+
+function confirmedArtifact(loc, office, verdict) {
+  if (!office || !structuralArtifact(verdict.reason)) return false;
+  if (isConcatenatedOfficeName(office.name, loc.name)) return true;
+  const name = String(office.name || '').trim().toLowerCase();
+  return Boolean(name && loc.offices.some((other) => other !== office && other.id !== office.id
+    && String(other.name || '').trim().toLowerCase() === name
+    && office.authority_roles?.every((r) => other.authority_roles?.includes(r))
+    && ['contact_phone', 'contact_email', 'contact_website', 'contact_address'].every((k) => !office[k] || other[k] === office[k])));
+}
+
+export function retainSparseOffice(verdict, meta, loc) {
+  if (verdict.verdict !== 'phantom') return verdict;
+  const office = loc?.offices?.find((o) => (o.id || o.name) === meta.office_id);
+  if (confirmedArtifact(loc, office, verdict)) return verdict;
+  return { ...verdict, verdict: 'exists_unproven', roles_resolved: meta.missing_roles,
+    proof_expectation: `Check the official directory or clerk for ${meta.office_name} and confirm responsibility for ${(meta.missing_roles || []).join(', ')}.` };
+}
+
 export function validateAdjudicationVerdict(verdict, meta, loc) {
   const errors = [];
   const missing = uniq(meta?.missing_roles);
@@ -346,34 +369,9 @@ export function validateAdjudicationVerdict(verdict, meta, loc) {
     }
   }
   if (verdict?.verdict === 'phantom') {
-    // Phantom is a positive resolution (the office row is archived), so it
-    // needs the same high confidence as other writes. It is a judgment about
-    // the office's existence, so it must cover every missing role — a
-    // partially phantom office is incoherent. Proof of a negative cannot be
-    // quotable by definition; what we require instead is a specific reason
-    // recounting what research failed to find, and the no-evidence quote rule
-    // is waived because there is nothing to quote.
     if (!subset(missing, roles) || roles.length !== missing.length) errors.push('phantom must resolve every missing role — partial phantom is incoherent');
-    // Two very different phantom evidence profiles share this verdict.
-    // Structural-artifact phantom: the row itself disproves the office —
-    // a garbled scrape concatenation, a person+title fragment, a mis-seed
-    // from the wrong county/jurisdiction, a role assignment that is
-    // structurally incoherent, or a plain duplicate. There correctness is
-    // carried by deterministic properties of the row and the record, and
-    // the model's residual uncertainty is only the uncalibratable negative
-    // (no real office hides behind the garble) — so a 0.5 sanity floor
-    // suffices, exactly as for the Ohio cascade. Pure absence-of-evidence
-    // phantom (a plausible office name that research simply cannot find)
-    // is genuinely uncertain: a wrong archive strands a real office, and
-    // the model's confidence is the only signal separating 'no trace
-    // because it does not exist' from 'no trace because research was thin'
-    // — that profile keeps the full evidentiary floor.
-    const artifactReason = /garbled|concatenat|scrape|mis-?seed|duplicate|not a real office|structurally incoherent|structurally implausible|plainly not|wrong county|different county|no such (office|department|body)|mashup|fragment|person'?s name|job title/i.test(String(verdict?.reason || ''));
-    const phantomFloor = artifactReason ? 0.5 : MIN_CONFIDENCE;
-    if (!Number.isFinite(confidence) || confidence < phantomFloor) errors.push(artifactReason ? 'phantom requires 0.5 confidence for structural-artifact verdicts' : 'phantom requires high confidence');
-    if (!/no (trace|mention|listing|record|sign)|does not exist|not (a|an) (real|actual)|duplicate|mis-?seed|no such|never existed|cannot be found|no official (page|presence|department)|artifact|garbled|concatenat|structurally incoherent|structurally implausible|plainly not|mashup|scrape fragment|wrong county|different county/i.test(String(verdict?.reason || ''))) {
-      errors.push('phantom reason must state what research failed to find (no trace/duplicate/no such office)');
-    }
+    if (!structuralArtifact(verdict.reason)) errors.push('missing evidence cannot establish a phantom office');
+    if (!Number.isFinite(confidence) || confidence < 0.5) errors.push('phantom requires 0.5 confidence for structural-artifact verdicts');
   }
   if (verdict?.verdict === 'exists_unproven') {
     const pe = String(verdict?.proof_expectation || '').trim();
@@ -388,9 +386,11 @@ export function validateAdjudicationVerdict(verdict, meta, loc) {
  * archived_offices with its full snapshot, and the active office is removed.
  */
 export function buildResolutionPatch(live, targetOfficeId, verdict, { by = 'needs-review-adjudicator' } = {}) {
+  if (verdict.verdict === 'phantom' && !structuralArtifact(verdict.reason)) return { error: 'missing evidence cannot retire an office' };
   const officesIn = Array.isArray(live?.offices) ? live.offices : [];
   const target = officesIn.find((o) => (o.id || o.name) === targetOfficeId);
   if (!target) return { error: 'target office missing from live record' };
+  if (verdict.verdict === 'phantom' && !confirmedArtifact(live, target, verdict)) return { error: 'unconfirmed artifact; retain office' };
   const roles = uniq(verdict.roles_resolved);
   if (!roles.length || !roles.every((r) => (target.authority_roles || []).includes(r))) return { error: 'resolved roles are not current target office roles' };
   const at = nowIso();

@@ -7,14 +7,11 @@
 // already found (even unverified offices are useful contact leads), which
 // roles are still open, and a suggested question script.
 //
-// A role counts as RESOLVED when any office carries it staff_verified, or
-// when every office that held it has it in not_applicable_roles (the NA
-// tombstones). Anything else — needs_verification, needs_recheck, never
-// researched, or no office at all — is a gap a phone call can close.
+// Enforcement alone still warrants an issuer-confirmation call.
 import fs from 'node:fs';
+import { needsRoleCall } from './lib/permit-research-layers.mjs';
 
 const ROLES = ['sign_permit', 'zoning', 'building', 'electrical_permit', 'electrical_inspection', 'right_of_way', 'historic_review'];
-const canon = (r) => String(r || '').replace(/_2$/, '');
 
 const rows = JSON.parse(fs.readFileSync('.audit-work/mirrors/localities.json', 'utf8'));
 const arr = Array.isArray(rows) ? rows : (rows.rows || Object.values(rows));
@@ -26,29 +23,12 @@ const phoneOf = (o) => {
   return null;
 };
 
-const asArr = (v) => Array.isArray(v) ? v : (v && typeof v === 'object' ? Object.keys(v).filter((k) => v[k]) : []);
-
-const roleState = (loc, role) => {
-  const live = loc.offices || [];
-  const all = [...live, ...(loc.archived_offices || [])];
-  let verified = false, tombstoned = false;
-  for (const o of live) {
-    if (asArr(o.authority_roles).map(canon).includes(role) && o.authority_verification_status === 'staff_verified') verified = true;
-  }
-  for (const o of all) {
-    if (asArr(o.not_applicable_roles).map(canon).includes(role)) tombstoned = true;
-  }
-  if (verified) return 'verified';
-  if (tombstoned) return 'na';
-  return 'gap';
-};
-
 const out = [];
 for (const loc of arr) {
   if (!['OH', 'KY'].includes(loc.state)) continue;
   if (loc.duplicate_of) continue;
   if (loc.not_permitting || /paper|no permitting authority/i.test(String(loc.name || ""))) continue;
-  const gaps = ROLES.filter((r) => roleState(loc, r) === 'gap');
+  const gaps = ROLES.filter((r) => needsRoleCall(loc, r));
   if (!gaps.length) continue;
 
   // best phone lead: prefer offices whose names look like government functions
@@ -63,7 +43,8 @@ for (const loc of arr) {
     if (p) { bestPhone = p; bestOffice = o.name; break; }
   }
 
-  const type = loc.type || loc.locality_type || '';
+  if (!bestPhone && phoneOf(loc)) { bestPhone = phoneOf(loc); bestOffice = loc.name; }
+  const type = loc.jurisdiction_type || loc.type || loc.locality_type || '';
   const scripts = [];
   if (gaps.includes('zoning') || gaps.includes('sign_permit')) {
     scripts.push(type === 'township'

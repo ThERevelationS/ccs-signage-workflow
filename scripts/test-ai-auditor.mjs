@@ -276,7 +276,7 @@ const auditor = await import(${JSON.stringify(auditorUrl)});
 const out = {};
 mkdirSync('.audit-work/audit-out', { recursive: true });
 const meta = {
-  prompt_version: 'judge_prompt_v2', office_id: 'office-j', locality_id: 'loc-j', office_name: 'Zoning Inspector',
+  prompt_version: 'judge_prompt_v3', office_id: 'office-j', locality_id: 'loc-j', office_name: 'Zoning Inspector',
   jurisdiction: { name: 'Alpha', state: 'OH', county: 'Beta' },
   roles: [{ role: 'zoning', entry_office_name: 'Zoning Inspector', url: 'https://alpha.gov/zoning', quote: 'The Zoning Inspector issues zoning permits in Alpha.', cand_hash: 'hash-z', at: '2026-12-01T00:00:00.000Z' }],
 };

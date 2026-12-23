@@ -5,6 +5,7 @@ import { ADJUDICATION_PROMPT_VERSION,
   adjudicationTargets,
   buildAdjudicationUnit,
   buildResolutionPatch,
+  retainSparseOffice,
   structuralFactsFor,
   validateAdjudicationVerdict,
   validateResolutionPatch,
@@ -109,8 +110,7 @@ ok(!validateAdjudicationVerdict({ ...countyCover, roles_resolved: ['building'], 
 // Phantom tiering: a structural-artifact verdict (garbled scrape row, mis-seed,
 // incoherent role assignment) is disproved by deterministic properties of the
 // row itself — the confidence floor is a 0.5 sanity check, mirroring the
-// cascade. A pure absence-of-evidence phantom (plausible name, research simply
-// found nothing) is genuinely uncertain and keeps the full 0.8 floor.
+// cascade. Missing evidence alone cannot retire a record.
 const phantomBase = {
   verdict: 'phantom', confidence: 0.7, roles_resolved: ['electrical_inspection'],
   reason: "The row 'SuleskyKaren Goaziou ClerkGreg Auger Zoning Inspector' is a garbled concatenation of scraped page fragments — no such office exists.",
@@ -121,7 +121,11 @@ ok(validateAdjudicationVerdict({ ...phantomBase, confidence: 0.5 }, unit.meta, l
 ok(!validateAdjudicationVerdict({ ...phantomBase, confidence: 0.3 }, unit.meta, loc).ok, 'structural-artifact phantom below the sanity floor is still rejected');
 const absencePhantom = { ...phantomBase, reason: 'Repeated official-source research found no trace of this office on any township page.', confidence: 0.7 };
 ok(!validateAdjudicationVerdict(absencePhantom, unit.meta, loc).ok, 'pure absence-of-evidence phantom at 0.7 is still rejected — research depth is genuinely uncertain');
-ok(validateAdjudicationVerdict({ ...absencePhantom, confidence: 0.85 }, unit.meta, loc).ok, 'pure absence-of-evidence phantom at 0.85 is accepted');
+ok(!validateAdjudicationVerdict({ ...absencePhantom, confidence: 1 }, unit.meta, loc).ok, 'even certainty cannot turn missing evidence into a phantom');
+const retained = retainSparseOffice(absencePhantom, unit.meta, loc);
+ok(retained.verdict === 'exists_unproven' && validateAdjudicationVerdict(retained, unit.meta, loc).ok, 'no trace becomes targeted follow-up');
+ok(buildResolutionPatch(loc, unit.meta.office_id, absencePhantom).error, 'no trace cannot archive at the write boundary');
+ok(retainSparseOffice(phantomBase, unit.meta, loc).verdict === 'exists_unproven', 'an unsupported model claim of garbling is not a structural match');
 const incoherentRole = { ...phantomBase, reason: 'A Road Department issuing electrical permits is structurally incoherent; the seed is plainly a mis-seed.', confidence: 0.65 };
 ok(validateAdjudicationVerdict(incoherentRole, unit.meta, loc).ok, 'role-incoherence mis-seed reasoning at 0.65 is accepted');
 // The tiered floor never waives the other phantom guards.

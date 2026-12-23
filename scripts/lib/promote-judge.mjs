@@ -6,22 +6,22 @@
 //
 //   candidates  .audit-work/promote-candidates.jsonl — verifier appends
 //               strict-pass offices awaiting judgment.
-//   judge units audit-queue/judge-v2-<office_id>.json — one office per unit,
+//   judge units audit-queue/judge-v3-<office_id>.json — one office per unit,
 //               all candidate roles; claimed ahead of audit units.
 //   verdicts    .audit-work/judge-verdicts.jsonl — one row per role:
 //               {office_id, locality_id, role, verdict, provider,
 //                same_jurisdiction, reason, entry_office_name, url,
 //                cand_hash, prompt_version, model_verdict, guard}
 //
-// Promote a role only when: verdict yes on judge_prompt_v2 · no deterministic
+// Promote a role only when: verdict yes on the current prompt · no deterministic
 // guard fired · (same_jurisdiction or the provider covers the jurisdiction) ·
-// strict check passes · live re-fetch verbatim. v1 verdicts remain in the log
-// for audit history but are outside the v2 keyspace and can never promote.
+// strict check passes · live re-fetch verbatim. Older verdicts are audit history.
 import { readFileSync, appendFileSync, statSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 
-export const JUDGE_PROMPT_VERSION = 'judge_prompt_v2';
-export const JUDGE_PROMPT_TAG = 'v2';
+// Enforcement is useful evidence but not direct proof of issuance.
+export const JUDGE_PROMPT_VERSION = 'judge_prompt_v3';
+export const JUDGE_PROMPT_TAG = 'v3';
 export const LEGACY_PROMPT_VERSION = 'judge_prompt_v1';
 export const CANDIDATES_FILE = '.audit-work/promote-candidates.jsonl';
 export const VERDICTS_FILE = '.audit-work/judge-verdicts.jsonl';
@@ -192,6 +192,15 @@ const providerAppealish = (provider) => APPEALS_BODY.test(provider) || /^\s*the\
 // {role, entry_office_name, office_name, quote/responsibility_quote}; the
 // jurisdiction carries {name,type,county,state}. The return object preserves
 // the model's fields and adds guard/guard_reason. Guards never produce yes.
+const governingRules = {
+  zoning: /\bzoning\b/i,
+  building: /\bbuilding\s+(?:codes?|regulations?|ordinances?)\b/i,
+  sign_permit: /\bsigns?\b/i,
+  electrical_permit: /\belectrical\b/i,
+  right_of_way: /\bright[- ]of[- ]way|encroachment/i,
+  historic_review: /\bhistoric|landmark/i,
+};
+
 export function applyJudgeGuards(v, entry = {}, jurisdiction = {}) {
   const base = { ...(v || {}) };
   const role = entry.role || base.role || '';
@@ -275,6 +284,17 @@ export function applyJudgeGuards(v, entry = {}, jurisdiction = {}) {
     return force('unclear', 'planning_commission_advisory', 'guard: reviewing amendments/site plans and making recommendations is advisory, not zoning permit authority');
   }
 
+  if (base.verdict === 'yes') {
+    const enforcement = /\b(?:enforc(?:e|es|ed|ing|ement)|administ(?:er|ers|ered|ering|ration))\b/i.test(quote);
+    if (enforcement && !/\b(?:permits?|applications?)\b/i.test(quote) && !/inspection/i.test(role)) {
+      base.evidence_strength = 'enforcement_only';
+    }
+    if (base.evidence_strength === 'enforcement_only'
+      && (!governingRules[role]?.test(quote)
+        || base.same_jurisdiction !== true || !enforcement)) {
+      return force('unclear', 'unsupported_enforcement', 'guard: enforcement needs a matching duty and confirmed jurisdiction');
+    }
+  }
   return { ...base, guard: null, guard_reason: null };
 }
 
@@ -331,7 +351,7 @@ export function matchJudgeResults(meta, results, verdicts) {
 const JUDGE_LEAD = `You are the permit-authority evidence judge (${JUDGE_PROMPT_VERSION}). Judge ONLY what each quote itself proves; never infer authority from a page title, a department name, or what an office plausibly does.`;
 const JUDGE_BINDING = 'UNIT DATA: each unit carries its own jurisdiction, office_name, and roles_text (the numbered roles) in its data. Every rule below that mentions "this jurisdiction", "the jurisdiction", "the office record", or "THIS jurisdiction" means THAT unit\'s own values — judge each unit entirely independently of any other unit in the batch.';
 const JUDGE_ASK = 'For EACH numbered role below, decide whether the QUOTE itself says the PROVIDER issues, reviews, administers, enforces, or inspects that permit type for THIS jurisdiction — or for an area that includes it. Use the URL as context: a quote on the jurisdiction\'s own official site or municipal code is evidence presented as that jurisdiction\'s permitting instruction.';
-const JUDGE_RETURN = 'For EACH role return {"role","verdict","provider","same_jurisdiction","reason"}:';
+const JUDGE_RETURN = 'For EACH role return {"role","verdict","provider","same_jurisdiction","evidence_strength","reason"}: evidence_strength is "strong" or "enforcement_only" for yes verdicts (per the enforcement-as-authority rule), null otherwise.';
 
 export function judgeUnit(officeId, meta, roles) {
   const lines = roles.map((r, i) => `  ${i + 1}. ROLE "${r.role}" — PROVIDER: ${JSON.stringify(r.entry_office_name || r.office_name)}\n     QUOTE: ${JSON.stringify((r.quote || '').slice(0, 500))}\n     URL: ${r.url || 'none'}`);
@@ -343,6 +363,7 @@ export function judgeUnit(officeId, meta, roles) {
     ...lines,
     JUDGE_RETURN,
       '- verdict "yes" requires ALL THREE: (1) the quote states the provider performs the duty with language such as issues, reviews, administers, enforces, inspects, approves, provides services related to issuance, or is responsible for that duty; (2) the duty matches this role; (3) the quote or provider scope covers this jurisdiction. Coverage may be inferred when the evidence is presented on this jurisdiction\'s own official page or municipal code as the instruction for its residents/properties, but never when the quote contains a caveat/exclusion or leaves county-versus-municipal scope unresolved.',
+      '- ENFORCEMENT-AS-AUTHORITY: for the permit-issuance roles (sign_permit, zoning, building, electrical_permit, right_of_way, historic_review), a quote stating the provider ENFORCES or ADMINISTERS the zoning resolution, sign ordinance, building code, right-of-way or historic-preservation rules, or the other code that governs this permit type — for this jurisdiction or an area including it — establishes permit authority for the matching role even without explicit issuance language. In practice the office that enforces a code administers the permits that code requires; enforcement of the governing code IS this role\'s duty, not a different one. When a yes verdict leans on this rule because the quote lacks explicit language about issuing/reviewing/administering PERMITS or APPLICATIONS themselves, return evidence_strength "enforcement_only" — otherwise "strong". This rule does NOT apply to: (a) inspection roles — electrical_inspection and any inspection duty still require inspection responsibility in the quote; (b) enforcement of unrelated programs — subdivision regulations, floodplain rules, property maintenance or nuisance codes are not permit authority for this role; (c) appeals bodies, which remain excluded below; (d) a quote that names a DIFFERENT office as the place permits are obtained or issued — explicit contrary evidence beats the enforcement inference.',
       '- County provider nuance: when a city/village page directs its residents to a SAME-county county building department or says permits are obtained through that county, that is an affirmative assignment for this jurisdiction and can be yes. A SAME-county official county page is also countywide instruction: broad statements such as enforcing building codes throughout most/majority of the county, county permit requirements, or county road right-of-way permits count as coverage. Contract/regional permit bureaus named on that county page count as the county\'s designated provider. This is different from a provider in a DIFFERENT county, and different from narrow bare territory language such as only "within the borders of the County" with no broader countywide/service or road-right-of-way meaning.',
       '- A responsibility fragment can count when the quote tightly binds the provider to the role (for example, a "Building Permits & Inspections" heading immediately followed by "The Zoning Inspector is responsible for:"). A bare navigation/link list or a provider name with no responsibility tie still cannot.',
       '- Provider/county mismatch: if the provider is a department of a DIFFERENT county than the jurisdiction\'s county, verdict is "no" unless the quote explicitly names this jurisdiction as included in the provider\'s territory. A mention inside a caveat, exclusion, or "outside the city limits" sentence is not inclusion.',
@@ -377,7 +398,7 @@ export function judgeUnit(officeId, meta, roles) {
       roles: roles.map((r) => ({ role: r.role, entry_office_name: r.entry_office_name, url: r.url, quote: r.quote, cand_hash: r.cand_hash || candHash({ office_id: officeId, role: r.role, quote: r.quote }), at: r.at || null, evidence_at: r.evidence_at || null })),
     },
     prompt: promptParts.join('\n'),
-    schema: { results: [{ role: 'string', verdict: 'yes|no|unclear', provider: 'string', same_jurisdiction: 'boolean', reason: 'string' }] },
+    schema: { results: [{ role: 'string', verdict: 'yes|no|unclear', provider: 'string', same_jurisdiction: 'boolean', evidence_strength: 'strong|enforcement_only|null', reason: 'string' }] },
   };
 }
 
@@ -392,6 +413,7 @@ export function appendVerdict(officeId, localityId, officeName, role, v, entry, 
   const row = {
     at, office_id: officeId, locality_id: localityId, office_name: officeName,
     role, verdict: guarded.verdict || 'unclear', provider: guarded.provider || null,
+    evidence_strength: guarded.verdict === 'yes' ? (guarded.evidence_strength === 'enforcement_only' ? 'enforcement_only' : 'strong') : null,
     same_jurisdiction: Boolean(guarded.same_jurisdiction), reason: guarded.reason || null,
     entry_office_name: entry?.entry_office_name || null, url: entry?.url || null,
     cand_hash: entry?.cand_hash || null, retro,
