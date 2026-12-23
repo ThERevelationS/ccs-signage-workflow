@@ -1,5 +1,5 @@
 // The few pieces shared by the full-screen photo tools.
-import { forwardRef, useEffect, useRef } from "react";
+import { forwardRef, useEffect, useRef, useState } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import * as AlertPrimitive from "@radix-ui/react-alert-dialog";
 import { buttonVariants } from "@/components/ui/button";
@@ -7,6 +7,10 @@ import { cn } from "@/lib/utils";
 
 // Menus opened from a full-screen tool need to sit above it.
 export const ABOVE = "z-[80]";
+// And menus inside those windows above them in turn.
+export const TOP = "z-[85]";
+// A window that rises from the bottom edge on a phone.
+export const SHEET = "max-h-[92vh] overflow-y-auto max-sm:bottom-0 max-sm:top-auto max-sm:translate-y-0 max-sm:rounded-t-2xl";
 export const DARK_MENU = `${ABOVE} border-neutral-700 bg-neutral-900 text-neutral-100`;
 export const DARK_ITEM = "min-h-10 focus:bg-neutral-800 focus:text-neutral-50";
 export const DARK_FIELD = "select-text border-neutral-600 bg-neutral-800 text-neutral-100 placeholder:text-neutral-400 focus-visible:ring-violet-400";
@@ -77,6 +81,15 @@ export const ToolButton = forwardRef(function ToolButton({ icon: Icon, label, hi
     </button>
   );
 });
+
+// Asks before going on: `await ask({ title, text, action })` is true once the
+// person agrees. Show `dialog` somewhere on the screen that asks.
+export function useAsk() {
+  const [question, setQuestion] = useState(null);
+  const ask = (words) => new Promise((resolve) => { setQuestion({ words, resolve }); });
+  const answer = (agreed) => { question.resolve(agreed); setQuestion(null); };
+  return { ask, dialog: question && <Confirm {...question.words} onConfirm={() => answer(true)} onCancel={() => answer(false)} /> };
+}
 
 export function Confirm({ title, text, action, danger = true, onConfirm, onCancel }) {
   return (

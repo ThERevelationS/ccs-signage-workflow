@@ -14,7 +14,7 @@ const JOB_FIELDS = [
 ];
 
 const idsOf = (values: unknown, most = 100) =>
-  [...new Set((Array.isArray(values) ? values : []).map(String).filter((id) => /^[\w-]{6,64}$/.test(id)))].slice(0, most);
+  [...new Set((Array.isArray(values) ? values : []).filter(Boolean).map(String).filter((id) => /^[\w-]{6,64}$/.test(id)))].slice(0, most);
 const unique = (values: string[]) => [...new Set(values)];
 const ours = (ctx: MediaContext, row: any) => String(row?.company_id || ctx.defaultCompanyId) === ctx.companyId;
 const me = (ctx: MediaContext) => ({ email: String(ctx.user.email || '').toLowerCase(), name: String(ctx.user.full_name || ctx.user.email || '') });
@@ -76,11 +76,13 @@ async function requireTask(ctx: MediaContext, ref: any, assign = false) {
     if (!task) throw mediaError('That task no longer exists.', 404);
     return { task: describeTask(task, null), job: null };
   }
-  const isIt = (task: any) => (taskId ? String(task?.id) === taskId : !task?.id && task?.text === ref?.text && String(task?.timestamp || '') === String(ref?.timestamp || ''));
+  // A screen that opened the task before it had an id can still find it after.
+  const alike = (task: any) => task?.text === ref?.text && String(task?.timestamp || '') === String(ref?.timestamp || '');
+  const pick = (tasks: any[]) => (taskId ? tasks.find((task) => String(task?.id) === taskId) : tasks.find((task) => !task?.id && alike(task)) || tasks.find(alike));
   for (let attempt = 0; attempt < 4; attempt += 1) {
     const job = (await readJobs(ctx, [jobId])).get(jobId);
     if (!job) throw mediaError('That job could not be found.', 404);
-    const task = list(job.notes).find(isIt);
+    const task = pick(list(job.notes));
     if (!task) throw mediaError('That task is no longer on this job.', 404);
     if (task.id || !assign) return { task: describeTask(task, job), job };
     const named = { ...task, id: `task_${crypto.randomUUID()}` };
@@ -315,6 +317,35 @@ export async function taskMarks(ctx: MediaContext, body: any) {
   const ids = unique(Object.values(marks).flatMap((mark: any) => [mark.before, mark.done]).filter(Boolean));
   const assets = ids.length ? await readAll(ctx.db.MediaAsset, { id: { $in: ids }, company_id: ctx.companyId, status: 'ready' }) : [];
   return { marks, covers: Object.fromEntries((await publicWithTiles(ctx, assets)).map((asset: any) => [asset.id, asset])) };
+}
+
+const PUNCH_JOBS = 100;
+
+async function jobsWithPhotoTasks(ctx: MediaContext) {
+  const groups = await Promise.all([ctx.db.MediaTaskLink, ctx.db.TaskRequirement].map((entity) => entity.aggregate({ query: { company_id: ctx.companyId }, groupBy: 'work_order_id' })));
+  const ids = unique(groups.flatMap(({ rows }: any) => (rows || []).map((row: any) => String(row.work_order_id))).filter((id) => id !== OFFICE));
+  if (!ids.length) return { jobs: [], more: false };
+  const page = await ctx.db.WorkOrder.filter({ id: { $in: ids }, completed: { $ne: true }, deleted: { $ne: true } }, { sort: '-updated_date', limit: PUNCH_JOBS, fields: JOB_FIELDS });
+  return { jobs: page.items.filter((job: any) => ours(ctx, job)), more: page.has_more === true };
+}
+
+// Every task that has photos or needs proof, on one job or on all the jobs that
+// are still open, with a first and a latest photo of each.
+export async function punchList(ctx: MediaContext, body: any) {
+  const [id] = idsOf([body?.work_order_id]);
+  const { jobs, more } = id ? { jobs: [...(await readJobs(ctx, [id])).values()], more: false } : await jobsWithPhotoTasks(ctx);
+  if (id && !jobs.length) throw mediaError('That job could not be found.', 404);
+  const officeIds = id ? [] : unique((await Promise.all([ctx.db.MediaTaskLink, ctx.db.TaskRequirement]
+    .map((entity) => readAll(entity, { company_id: ctx.companyId, work_order_id: OFFICE }, ['task_id'])))).flat().map((row: any) => row.task_id)).slice(-100);
+  const [office, { marks, covers }] = await Promise.all([
+    readOfficeTasks(ctx, officeIds),
+    taskMarks(ctx, { work_order_ids: jobs.map((job: any) => job.id), office_ids: officeIds, covers: true }),
+  ]);
+  const tasks = [
+    ...jobs.flatMap((job: any) => list(job.notes).filter((task) => task?.id).map((task) => ({ ...describeTask(task, job), job: { id: job.id, ...describeJob(job) } }))),
+    ...[...office.values()].map((task) => ({ ...describeTask(task, null), job: null })),
+  ];
+  return { tasks: tasks.filter((task) => marks[taskKey(task)]).map((task) => ({ ...task, mark: marks[taskKey(task)] })), covers, more };
 }
 
 // ---------- photos that move or go away ----------

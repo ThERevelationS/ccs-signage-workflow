@@ -14,7 +14,7 @@ export async function saveTrackedFields({ entityType, id, expectedFields, nextFi
     // Surface it so conflict handling and the user see the actual field.
     const serverError = error?.response?.data?.error;
     if (serverError && serverError !== error?.message) {
-      throw Object.assign(new Error(serverError), { status: error?.response?.status });
+      throw Object.assign(new Error(serverError), { status: error?.response?.status, code: error?.response?.data?.code });
     }
     throw error;
   }

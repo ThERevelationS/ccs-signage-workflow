@@ -5,7 +5,7 @@ import { deleteMedia, moveMedia, restoreMedia, tagMedia, updateMedia } from './m
 import { mediaError } from './mediaModel.ts';
 import { bootstrap, getLinks, getMedia, getTiles, jobSummary, listMedia, listMediaIds, listPeople } from './mediaReads.ts';
 import { getSettings, previewRoute, renameTag, saveSettings, saveTagLibrary, testProvider } from './mediaSettings.ts';
-import { attachPhotos, detachPhotos, jobTasks, openTask, overrideTaskNeeds, photoTasks, saveTaskAnswers, saveTaskNeeds, taskMarks } from './mediaTasks.ts';
+import { attachPhotos, detachPhotos, jobTasks, openTask, overrideTaskNeeds, photoTasks, punchList, saveTaskAnswers, saveTaskNeeds, taskMarks } from './mediaTasks.ts';
 import { listTransfers, retryTransfers } from './mediaTransfers.ts';
 import { beginUploads, cancelUploads, completeUploads } from './mediaUploads.ts';
 
@@ -34,6 +34,7 @@ const ACTIONS: Record<string, (ctx: MediaContext, body: any) => Promise<any>> = 
   task_marks: taskMarks,
   job_tasks: jobTasks,
   photo_tasks: photoTasks,
+  punch_list: punchList,
   task_attach: attachPhotos,
   task_detach: detachPhotos,
   task_needs: saveTaskNeeds,

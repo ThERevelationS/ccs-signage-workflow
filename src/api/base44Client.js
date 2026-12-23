@@ -94,6 +94,7 @@ const SALESFILTER_READ_ACTIONS = new Set(['preferences_get', 'default_sort_get',
 const MEDIA_READ_ACTIONS = new Set([
   'bootstrap', 'list', 'ids', 'people', 'get', 'links', 'tiles', 'job_summary',
   'annotation_open', 'annotation_versions', 'settings_get', 'route_preview', 'transfers',
+  'task_open', 'task_marks', 'job_tasks', 'photo_tasks', 'punch_list',
 ]);
 
 function isReadFunctionInvocation(fnName, payload) {

@@ -134,7 +134,8 @@ const writeEntity = (entity, payload) => {
       // "Request failed with status code 403" hides it from staff. Surface it.
       const reason = err?.response?.data?.error;
       if (typeof reason === "string" && reason.trim() && !/status code/i.test(reason)) {
-        err.message = `${reason} (status code ${err?.response?.status || err?.status || "?"})`;
+        // A task refused for missing proof is an everyday answer, not a fault.
+        err.message = err.response.data.code === "evidence" ? reason : `${reason} (status code ${err?.response?.status || err?.status || "?"})`;
       }
       throw err;
     })
