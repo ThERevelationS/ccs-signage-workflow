@@ -9,9 +9,9 @@ export const summaryKey = (jobId) => ["media", "summary", jobId];
 export const itemKey = (id) => ["media", "item", id];
 export const reloadLists = () => client.invalidateQueries({ queryKey: LISTS });
 
-// Tags, markup, moves and deletions can all change what a task still needs, so
-// open task screens are read again after any of them.
-const TASK_DATA = ["task", "photoTasks", "punchList", "taskMarks"];
+// Tags, markup, moves and deletions can all change what a task or a checklist
+// still needs, so those screens are read again after any of them.
+const TASK_DATA = ["task", "photoTasks", "punchList", "taskMarks", "checklist", "checklists"];
 export const recheckTasks = (kinds = TASK_DATA) => client.invalidateQueries({ queryKey: ["media"], predicate: ({ queryKey }) => kinds.includes(queryKey[1]) });
 let recheckTimer = null;
 const recheckSoon = () => {
@@ -40,7 +40,7 @@ export function photoAdded(asset) {
     const belongs = (scope === "all" || scope === asset.work_order_id) && !hasFilters(filters) && !filters.deleted;
     return belongs ? insertPhoto(pages, asset, oldestFirst) : pages;
   });
-  if (asset.task_links) recheckSoon();
+  if (asset.task_links || asset.checklist_links) recheckSoon();
   refreshSoon();
 }
 

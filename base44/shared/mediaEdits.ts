@@ -2,7 +2,7 @@
 // different job, and the recoverable delete.
 import { auditMedia, isOwnUpload, jobStamp, MediaContext, requireAsset, requireJob } from './mediaContext.ts';
 import { cleanDescription, cleanTags, MEDIA_LIMITS, mediaError, publicAsset } from './mediaModel.ts';
-import { checkTaskPhotos, hideFromTasks, linksOfPhotos } from './mediaTasks.ts';
+import { checkPhotoUses, dropPhotoUses, hidePhotoUses } from './mediaTasks.ts';
 import { OFFICE } from './taskEvidence.ts';
 
 const idList = (values: unknown) => {
@@ -57,9 +57,9 @@ export async function moveMedia(ctx: MediaContext, body: any) {
   if (!ids.length) throw mediaError('You can only move photos you added.', 403);
   // Office tasks belong to no job, so a move doesn't affect them.
   const elsewhere = { work_order_id: { $nin: [job.id, OFFICE] } };
-  await checkTaskPhotos(ctx, await linksOfPhotos(ctx, ids, elsewhere), 'move', body?.confirmed === true, ids.length);
+  await checkPhotoUses(ctx, ids, 'move', body?.confirmed === true, elsewhere);
   const result = await ctx.db.MediaAsset.updateMany({ id: { $in: ids }, company_id: ctx.companyId, status: 'ready' }, { $set: jobStamp(job) });
-  await ctx.db.MediaTaskLink.deleteMany({ company_id: ctx.companyId, media_id: { $in: ids }, ...elsewhere });
+  await dropPhotoUses(ctx, ids, elsewhere);
   const moved = Number(result?.updated) || 0;
   await auditMedia(ctx, 'moved', `${moved} photos to ${jobStamp(job).client_name} (${job.id}): ${ids.slice(0, 40).join(', ')}`);
   return { moved, skipped: asked.length - moved };
@@ -69,11 +69,11 @@ export async function deleteMedia(ctx: MediaContext, body: any) {
   const asked = idList(body?.ids);
   const ids = await reachable(ctx, asked, 'ready', ctx.can.delete_any);
   if (!ids.length) throw mediaError('You can only delete photos you added.', 403);
-  await checkTaskPhotos(ctx, await linksOfPhotos(ctx, ids), 'delete', body?.confirmed === true, ids.length);
+  await checkPhotoUses(ctx, ids, 'delete', body?.confirmed === true);
   const result = await ctx.db.MediaAsset.updateMany({ id: { $in: ids }, company_id: ctx.companyId, status: 'ready' }, {
     $set: { status: 'deleted', deleted_at: new Date().toISOString(), deleted_by: String(ctx.user.full_name || ctx.user.email) },
   });
-  await hideFromTasks(ctx, ids, true);
+  await hidePhotoUses(ctx, ids, true);
   const deleted = Number(result?.updated) || 0;
   await auditMedia(ctx, 'deleted', `${deleted} photos: ${ids.slice(0, 60).join(', ')}`);
   return { deleted, skipped: asked.length - deleted };
@@ -83,7 +83,7 @@ export async function restoreMedia(ctx: MediaContext, body: any) {
   const ids = await reachable(ctx, idList(body?.ids), 'deleted', ctx.can.delete_any);
   if (!ids.length) throw mediaError('Those photos could not be restored.', 403);
   const result = await ctx.db.MediaAsset.updateMany({ id: { $in: ids }, company_id: ctx.companyId, status: 'deleted' }, { $set: { status: 'ready' }, $unset: { deleted_at: '', deleted_by: '' } });
-  await hideFromTasks(ctx, ids, false);
+  await hidePhotoUses(ctx, ids, false);
   const restored = Number(result?.updated) || 0;
   await auditMedia(ctx, 'restored', `${restored} photos: ${ids.slice(0, 60).join(', ')}`);
   return { restored };

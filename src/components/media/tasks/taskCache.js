@@ -16,5 +16,5 @@ export const marksKey = (scope) => ["media", "taskMarks", scope];
 export function taskChanged(task, { photos = [], state } = {}) {
   if (state) client.setQueryData(taskStateKey(task), state);
   if (photos.length) patchPhotos(photos, ({ task_links }) => ({ task_links: Math.max(1, task_links || 0) }));
-  else recheckTasks(state ? ["photoTasks", "punchList", "taskMarks"] : undefined);
+  else recheckTasks(state ? ["photoTasks", "punchList", "taskMarks", "checklist", "checklists"] : undefined);
 }

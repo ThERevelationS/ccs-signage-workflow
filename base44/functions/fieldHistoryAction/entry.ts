@@ -3,6 +3,7 @@ import { withEntityRateLimitRetry } from '../../shared/entityRateLimitRetry.ts';
 import { secrets } from 'base44:runtime';
 import { authenticateSignShopSession } from '../../shared/signShopSession.ts';
 import { equivalent, trackedConditionalSave } from '../../shared/fieldAudit.ts';
+import { startChecklists } from '../../shared/checklistAuto.ts';
 import { guardTaskCompletion } from '../../shared/taskEvidence.ts';
 import { assertCanSee, keepPrivateFields, visibleRecord } from '../../shared/privateFields.ts';
 import { readRemoteFieldHistory } from '../../shared/smartsheetCellHistory.ts';
@@ -191,7 +192,12 @@ async function fieldHistoryHandler(req) {
       }
       await guardTaskCompletion(base44.asServiceRole.entities,type,record,patch,actor);
       const saved=await trackedConditionalSave(base44,type,record,patch,actor);
-      return Response.json({success:true,record:visibleRecord(type,saved,actor),skipped_fields:skipped});
+      // A checklist that adds itself at this stage adds tasks to the job, so the
+      // screen gets the job as it is afterwards. A save that carried its own task
+      // list is answered with exactly what it sent.
+      const reachedStage=type==='WorkOrder' && saved.current_stage!==record.current_stage && await startChecklists(base44,saved,['stage'],actor);
+      const latest=reachedStage && !Object.prototype.hasOwnProperty.call(patch,'notes') ? await base44.asServiceRole.entities.WorkOrder.get(saved.id) : saved;
+      return Response.json({success:true,record:visibleRecord(type,latest,actor),skipped_fields:skipped});
     }
     const field=String(body.field_name||'');
     if(!optionalFields.has(field) && field!=='notes_serialized')throw Object.assign(new Error('Unknown stored field.'),{status:400});

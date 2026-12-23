@@ -29,6 +29,8 @@ function load(relative, dependencies = {}, serve = () => {}) {
     if (specifier.endsWith("entityRateLimitRetry.ts")) return load("base44/shared/entityRateLimitRetry.ts");
     if (specifier.endsWith("smartsheetTraceContext.ts")) return load("base44/shared/smartsheetTraceContext.ts");
     if (specifier.endsWith("recordCreator.ts")) return load("base44/shared/recordCreator.ts");
+    // Checklists that add themselves have a test of their own.
+    if (specifier.endsWith("checklistAuto.ts")) return { startChecklists: async () => false };
     if (specifier.startsWith("node:")) return require(specifier);
     if (specifier in dependencies) return dependencies[specifier];
     throw new Error(`Unexpected test dependency: ${specifier}`);

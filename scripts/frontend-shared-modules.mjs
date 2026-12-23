@@ -31,7 +31,7 @@ const names = new Set([
   'estimatorAiGatewayWire.ts', 'estimatorModules.js', 'estimatorAiModelPolicy.js',
   'estimateScopeReview.mjs',
   'estimatorHelpArticles.mjs',
-  'permitFeeModel.mjs',
+  'permitFeeModel.mjs', 'checklistModel.ts',
   'channelPricingWire.ts', 'vinylPricingWire.ts', 'pricingTemplateModel.ts',
   'cncPricingWire.ts', 'brickPricingWire.ts',
   'laserPricingWire.ts', 'metalPricingWire.ts',

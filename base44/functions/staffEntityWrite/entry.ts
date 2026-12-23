@@ -3,6 +3,7 @@ import { authenticateSignShopSession } from '../../shared/signShopSession.ts';
 import { kioskWriteAllowed, resolveKioskPrincipal } from '../../shared/kioskAccess.ts';
 import { withEntityRateLimitRetry } from '../../shared/entityRateLimitRetry.ts';
 import { coerceToDeclaredScalars } from '../../shared/entityWriteTypeGuard.ts';
+import { startChecklists } from '../../shared/checklistAuto.ts';
 import { guardTaskCompletion } from '../../shared/taskEvidence.ts';
 import { assertSearchable, keepPrivateFields, visibleRecord } from '../../shared/privateFields.ts';
 import { creatorStamp } from '../../shared/recordCreator.ts';
@@ -303,7 +304,9 @@ Deno.serve(async (req) => {
           if (existing?.id) return Response.json({ success: true, record: existing, deduplicated: true });
         }
       }
-      const created = await entity.create(data);
+      let created = await entity.create(data);
+      // Checklists that add themselves to new jobs add tasks to them too.
+      if (entityName === 'WorkOrder' && await startChecklists(base44, created, ['new', 'stage'], user)) created = await entity.get(created.id);
       return Response.json({ success: true, record: visibleRecord(entityName, created, user) });
     }
 
@@ -412,6 +415,9 @@ Deno.serve(async (req) => {
       coerceToDeclaredScalars(entityName, patch);
       await guardTaskCompletion(base44.asServiceRole.entities, entityName, current, patch, user);
       const result = await entity.updateMany({ id: queryId, updated_date: queryVersion }, { $set: patch });
+      if (entityName === 'WorkOrder' && result?.updated === 1 && patch.current_stage && patch.current_stage !== current.current_stage) {
+        await startChecklists(base44, { ...current, ...patch }, ['stage'], user);
+      }
       return Response.json({ success: true, result });
     }
 

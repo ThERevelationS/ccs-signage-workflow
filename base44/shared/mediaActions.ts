@@ -1,4 +1,10 @@
 // Every media action the browser can ask for, by name.
+import {
+  addChecklist, attachToItem, detachFromItem, finishChecklist, listChecklists, openChecklist, removeChecklist, reopenChecklist, restoreChecklist, saveAnswer,
+} from './checklists.ts';
+import {
+  addStarters, copyTemplate, deleteTemplate, listTemplates, listTemplateVersions, openTemplate, openTemplateVersion, saveTemplate, setTemplateStatus,
+} from './checklistTemplates.ts';
 import { MediaContext } from './mediaContext.ts';
 import { listVersions, openAnnotation, openEditedParts, saveAnnotation } from './mediaAnnotations.ts';
 import { deleteMedia, moveMedia, restoreMedia, tagMedia, updateMedia } from './mediaEdits.ts';
@@ -40,6 +46,25 @@ const ACTIONS: Record<string, (ctx: MediaContext, body: any) => Promise<any>> = 
   task_needs: saveTaskNeeds,
   task_answers: saveTaskAnswers,
   task_override: overrideTaskNeeds,
+  checklists: listChecklists,
+  checklist_open: openChecklist,
+  checklist_add: addChecklist,
+  checklist_answer: saveAnswer,
+  checklist_attach: attachToItem,
+  checklist_detach: detachFromItem,
+  checklist_finish: finishChecklist,
+  checklist_reopen: reopenChecklist,
+  checklist_remove: removeChecklist,
+  checklist_restore: restoreChecklist,
+  templates: listTemplates,
+  template_open: openTemplate,
+  template_save: saveTemplate,
+  template_status: setTemplateStatus,
+  template_delete: deleteTemplate,
+  template_versions: listTemplateVersions,
+  template_version: openTemplateVersion,
+  template_copy: copyTemplate,
+  template_starters: addStarters,
   settings_get: getSettings,
   settings_save: saveSettings,
   settings_test: (ctx, body) => testProvider(ctx, String(body?.provider || '')),

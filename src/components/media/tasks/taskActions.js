@@ -13,7 +13,7 @@ const TASK_STAGES = ["estimating", "sales", "permitting", "design", "production"
 const ATTACH_LIMIT = 100;
 
 // The task is already saved by now, so a failed notice must not look like a failed save.
-const announce = (step, job, text) => ActivityActions[step](job, text).catch((error) => console.error("The task was saved, but its notice failed:", error));
+export const announce = (step, job, text) => ActivityActions[step](job, text).catch((error) => console.error("The task was saved, but its notice failed:", error));
 
 // A task that had no id is given one the first time photos or needs go on it.
 const named = (ref) => { if (!ref.task_id) jobChanged(ref.work_order_id); };
@@ -37,6 +37,22 @@ export async function finishTask(ref, completed) {
     announce(completed ? "taskCompleted" : "taskUncompleted", job, ref.text);
     jobChanged(job.id, job);
   }
+  taskChanged(ref);
+}
+
+// Who does it, or when it's due.
+export async function changeTask(ref, { people, due }) {
+  const values = { ...(people ? { assigned_to: people[0] || "", additional_assignees: people.slice(1) } : {}), ...(due !== undefined ? { due_date: due } : {}) };
+  const job = await mutateWorkOrderArrayField({
+    workOrderId: ref.work_order_id,
+    field: "notes",
+    label: "This task",
+    mutate: (tasks) => {
+      if (!tasks.some((task) => isTask(ref, task))) throw new Error("This task is no longer on the job.");
+      return tasks.map((task) => (isTask(ref, task) ? { ...task, ...values } : task));
+    },
+  });
+  jobChanged(job.id, job);
   taskChanged(ref);
 }
 

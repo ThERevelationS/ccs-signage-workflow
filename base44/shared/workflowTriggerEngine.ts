@@ -1,6 +1,7 @@
 import { expectedWorkOrderFields, replaceWorkOrderFieldsIfUnchanged } from './workOrderFieldPersistence.mjs';
 import { loadAllEntityRows } from './pagedEntityRows.ts';
 import { matchesRecordFilters, supportsRecordDestination } from './automationRecordPolicy.mjs';
+import { startChecklists } from './checklistAuto.ts';
 import { creatorEmail, creatorName } from './recordCreator.ts';
 
 // ---- per-isolate read caches (shared entity budget) ----
@@ -577,7 +578,8 @@ async function executeAction(base44: any, action: any, workOrder: any, context: 
       if (config.stage) {
         const nextFields = { current_stage: config.stage };
         const saved = await replaceWorkOrderFieldsIfUnchanged({ entity: base44.asServiceRole.entities.WorkOrder, workOrderId: workOrder.id, expectedFields: expectedWorkOrderFields(workOrder, nextFields), nextFields, label: 'Workflow automation stage change' });
-        Object.assign(workOrder, saved);
+        const reachedStage = saved?.current_stage !== workOrder.current_stage && await startChecklists(base44, saved, ['stage']);
+        Object.assign(workOrder, reachedStage ? await base44.asServiceRole.entities.WorkOrder.get(workOrder.id) : saved);
         return { stage_changed_to: config.stage };
       }
       break;
@@ -673,6 +675,7 @@ async function executeAction(base44: any, action: any, workOrder: any, context: 
         notes: config.task ? [{ text: config.task, timestamp: new Date().toISOString(), created_by: 'Automation', completed: false, sub_tasks: [] }] : [],
       };
       const rider = await base44.asServiceRole.entities.WorkOrder.create(riderData);
+      await startChecklists(base44, rider, ['new', 'stage']);
       return { rider_created: rider?.id, title };
     }
     default:

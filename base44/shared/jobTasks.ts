@@ -1,5 +1,7 @@
 // Reading and changing the tasks people already have: on their job, or as
 // office tasks. Tasks stay there. Photos and checklists only refer to them.
+import { JOB_ROLES } from './checklistModel.ts';
+import { trackedConditionalSave } from './fieldAudit.ts';
 import type { MediaContext } from './mediaContext.ts';
 import { mediaError } from './mediaModel.ts';
 import { list, unique } from './readAll.ts';
@@ -7,7 +9,7 @@ import { OFFICE, taskKey } from './taskEvidence.ts';
 
 export const JOB_FIELDS = [
   'id', 'title', 'client_name', 'customer_id', 'est_inv_at', 'corbridge_invoice_number', 'install_location', 'current_stage', 'deleted',
-  'company_id', 'notes', 'created_date', 'updated_date',
+  'company_id', 'notes', 'created_date', 'updated_date', ...Object.keys(JOB_ROLES),
 ];
 
 export const idsOf = (values: unknown, most = 100) =>
@@ -72,8 +74,10 @@ export async function changeTasks(ctx: MediaContext, jobId: string, change: (tas
     if (!job) throw mediaError('That job could not be found.', 404);
     const notes = await change(tasksOf(job), job);
     if (!notes) return job;
-    const saved = await ctx.db.WorkOrder.updateMany({ id: job.id, updated_date: job.updated_date }, { $set: { notes } });
-    if (saved?.updated === 1) return { ...job, notes };
+    const saved = await trackedConditionalSave(ctx.base44, 'WorkOrder', job, { notes }, ctx.user).catch((error: any) => {
+      if (error?.status !== 409) throw error;
+    });
+    if (saved) return saved;
   }
   throw mediaError('Someone else is changing this job. Try again.', 409);
 }

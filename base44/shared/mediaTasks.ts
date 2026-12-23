@@ -2,7 +2,7 @@
 // office tasks. This records which photos belong to which task, where on a photo
 // a task is pinned, and what a task needs before it can be finished.
 import { cleanNeeds } from './checklistModel.ts';
-import { checklistsOfPhoto } from './checklists.ts';
+import { answersOfPhotos, attachToItem } from './checklists.ts';
 import { describeTask, idsOf, JOB_FIELDS, me, ours, readJobs, readOfficeTasks, requireTask, short, tasksBehind } from './jobTasks.ts';
 import { auditMedia, loadJobs, MediaContext, requireAsset } from './mediaContext.ts';
 import { cleanDescription, describeJob, mediaError } from './mediaModel.ts';
@@ -22,7 +22,12 @@ async function requirementOf(ctx: MediaContext, task: any) {
   return row || null;
 }
 
-const mayChangeNeeds = (ctx: MediaContext, row: any) => !row || !needsAnything(row.rules) || ctx.can.override_tasks || row.set_by_email === me(ctx).email;
+// The task for filling in a checklist is finished from the checklist itself.
+const notFromHere = (row: any) => {
+  if (row?.rules?.checklist) throw mediaError('This task belongs to a checklist. Open the checklist to finish it.', 409);
+};
+const mayChangeNeeds = (ctx: MediaContext, row: any) =>
+  !row?.rules?.checklist && (!row || !needsAnything(row.rules) || ctx.can.override_tasks || row.set_by_email === me(ctx).email);
 
 async function taskState(ctx: MediaContext, { task, job }: { task: any; job: any }) {
   const [row, links] = await Promise.all([
@@ -45,7 +50,6 @@ async function taskState(ctx: MediaContext, { task, job }: { task: any; job: any
     lines,
     met: lines.every((line: any) => line.met),
     override: row?.overridden ? row.override : null,
-    checklist_id: String(row?.rules?.checklist || ''),
     can: { override: ctx.can.override_tasks, change_needs: mayChangeNeeds(ctx, row) },
   };
 }
@@ -110,19 +114,20 @@ export async function detachPhotos(ctx: MediaContext, body: any) {
   return { task };
 }
 
-// Photos sent from a task are attached the moment they're stored, so a closed
-// tab can't separate a photo from the work it proves. Returns what went wrong,
+// Photos taken for a task or a checklist are attached the moment they're stored,
+// so a closed tab can't separate a photo from the work it proves. Returns what went wrong,
 // by photo: the photo itself is safe either way.
 export async function attachStored(ctx: MediaContext, sent: { media_id: string; task: any }[]) {
   const problems = new Map<string, string>();
   const groups = new Map<string, { task: any; ids: string[] }>();
   for (const { media_id, task } of sent) {
-    const key = JSON.stringify([task?.work_order_id, task?.task_id, task?.text, task?.role]);
+    const key = JSON.stringify([task?.work_order_id, task?.task_id, task?.text, task?.role, task?.checklist_id, task?.item_id]);
     if (!groups.has(key)) groups.set(key, { task, ids: [] });
     groups.get(key)!.ids.push(media_id);
   }
   for (const { task, ids } of groups.values()) {
-    await attachPhotos(ctx, { task, ids, role: task?.role }).catch((error: any) => ids.forEach((id) => problems.set(id, String(error?.message || 'It could not be attached.'))));
+    const attached = task?.checklist_id ? attachToItem(ctx, { ...task, ids }) : attachPhotos(ctx, { task, ids, role: task?.role });
+    await attached.catch((error: any) => ids.forEach((id) => problems.set(id, String(error?.message || 'It could not be attached.'))));
   }
   return problems;
 }
@@ -135,8 +140,8 @@ export async function saveTaskNeeds(ctx: MediaContext, body: any) {
   const found = await requireTask(ctx, body?.task, true);
   const { task } = found;
   const row = await requirementOf(ctx, task);
-  // Filling in a checklist is not something this form can switch off.
-  const rules = { ...cleanNeeds(body?.rules), ...(row?.rules?.checklist ? { checklist: row.rules.checklist } : {}) };
+  notFromHere(row);
+  const rules = cleanNeeds(body?.rules);
   if (!mayChangeNeeds(ctx, row)) throw mediaError(`Only a manager or ${row.set_by_name || 'the person who set this'} can change what this task needs.`, 403);
   const { email, name } = me(ctx);
   const values = { rules, overridden: false, set_by_email: email, set_by_name: name, set_at: new Date().toISOString() };
@@ -165,6 +170,7 @@ export async function overrideTaskNeeds(ctx: MediaContext, body: any) {
   if (reason.length < 4) throw mediaError('Say why this task can be finished without its proof.');
   const row = await requirementOf(ctx, found.task);
   if (!row) throw mediaError('This task already needs nothing.', 404);
+  notFromHere(row);
   const { email, name } = me(ctx);
   await ctx.db.TaskRequirement.update(row.id, { overridden: true, override: { reason, by_email: email, by_name: name, at: new Date().toISOString() } });
   await auditMedia(ctx, 'task_needs_overridden', `${short(found.task.text)} may be finished without: ${inWords(row.rules)}. Reason: ${reason}`);
@@ -185,9 +191,9 @@ async function frameOf(ctx: MediaContext, asset: any) {
 export async function photoTasks(ctx: MediaContext, body: any) {
   const asset = await requireAsset(ctx, body?.media_id);
   const links = await readAll(ctx.db.MediaTaskLink, { company_id: ctx.companyId, media_id: asset.id }, LINK_FIELDS);
-  const [tasks, frame] = await Promise.all([tasksBehind(ctx, links), frameOf(ctx, asset)]);
+  const [tasks, answers, frame] = await Promise.all([tasksBehind(ctx, links), answersOfPhotos(ctx, [asset.id]), frameOf(ctx, asset)]);
   const shown = new Map(links.filter((link) => tasks.has(taskKey(link))).map((link) => [taskKey(link), { ...tasks.get(taskKey(link)), role: link.role, pin: link.pin || null }]));
-  return { tasks: [...shown.values()], frame };
+  return { tasks: [...shown.values()], answers, frame };
 }
 
 // ---------- many tasks at once ----------
@@ -252,34 +258,47 @@ export async function punchList(ctx: MediaContext, body: any) {
     ...jobs.flatMap((job: any) => list(job.notes).filter((task) => task?.id).map((task) => ({ ...describeTask(task, job), job: { id: job.id, ...describeJob(job) } }))),
     ...[...office.values()].map((task) => ({ ...describeTask(task, null), job: null })),
   ];
-  return { tasks: tasks.filter((task) => marks[taskKey(task)]).map((task) => ({ ...task, mark: marks[taskKey(task)] })), covers, more };
+  // Filling in a checklist is followed on the checklist, not here.
+  const shown = tasks.filter((task) => marks[taskKey(task)] && !marks[taskKey(task)].lines.some((line: any) => line.key === 'checklist'));
+  return { tasks: shown.map((task) => ({ ...task, mark: marks[taskKey(task)] })), covers, more };
 }
 
 // ---------- photos that move or go away ----------
 
-// Runs before photos are deleted or moved, so tasks don't quietly lose them.
-export async function checkTaskPhotos(ctx: MediaContext, links: any[], act: 'delete' | 'move', confirmed: boolean, total: number) {
-  if (!links.length) return;
+// Runs before photos are deleted or moved, so tasks and checklists don't quietly
+// lose them. `elsewhere` limits this to the places a move takes them away from.
+export async function checkPhotoUses(ctx: MediaContext, ids: string[], act: 'delete' | 'move', confirmed: boolean, elsewhere: any = {}) {
+  const [links, answers] = await Promise.all([
+    readAll(ctx.db.MediaTaskLink, { company_id: ctx.companyId, media_id: { $in: ids }, gone: { $ne: true }, ...elsewhere }, LINK_FIELDS),
+    answersOfPhotos(ctx, ids, { gone: { $ne: true }, ...elsewhere }),
+  ]);
   const tasks = await tasksBehind(ctx, links);
   const live = links.filter((link) => tasks.has(taskKey(link)));
-  if (!live.length) return;
+  if (!live.length && !answers.length) return;
   if (!ctx.can.override_tasks) {
     for (const link of live) if (link.role !== 'reference') await protectProof(ctx, tasks.get(taskKey(link)));
+    const proof = answers.find((answer) => answer.finished);
+    if (proof) throw mediaError(`${proof.checklist} is finished, and this is part of it. A manager can change it.`, 403);
   }
   if (confirmed) return;
-  const photos = new Set(live.map((link) => link.media_id)).size;
-  const names = unique(live.map((link) => short(tasks.get(taskKey(link)).text)));
-  const where = names.length > 3 ? `${names.slice(0, 2).join(', ')} and ${names.length - 2} other tasks` : new Intl.ListFormat('en').format(names);
+  const total = ids.length;
+  const photos = new Set([...live, ...answers].map((use) => use.media_id)).size;
+  const names = unique([...live.map((link) => short(tasks.get(taskKey(link)).text)), ...answers.map((answer) => `the ${answer.checklist} checklist`)]);
+  const where = names.length > 3 ? `${names.slice(0, 2).join(', ')} and ${names.length - 2} other places` : new Intl.ListFormat('en').format(names);
   const which = total === 1 ? 'This photo is' : photos === 1 ? 'One of these photos is' : `${photos} of these photos are`;
   const message = `${which} attached to ${where}. ${act === 'delete' ? 'Deleting' : 'Moving'} ${photos === 1 ? 'it' : 'them'} takes ${photos === 1 ? 'it' : 'them'} off.`;
   throw Object.assign(mediaError(message, 422), { code: 'attached' });
 }
 
-export const linksOfPhotos = (ctx: MediaContext, ids: string[], extra: any = {}) =>
-  readAll(ctx.db.MediaTaskLink, { company_id: ctx.companyId, media_id: { $in: ids }, gone: { $ne: true }, ...extra }, LINK_FIELDS);
+const usesOf = (ctx: MediaContext) => [ctx.db.MediaTaskLink, ctx.db.MediaChecklistLink];
+
+export const dropPhotoUses = (ctx: MediaContext, ids: string[], elsewhere: any) =>
+  Promise.all(usesOf(ctx).map((links) => links.deleteMany({ company_id: ctx.companyId, media_id: { $in: ids }, ...elsewhere })));
 
 // Photos in the trash stop counting; restoring them brings them back.
-export async function hideFromTasks(ctx: MediaContext, ids: string[], gone: boolean) {
+export async function hidePhotoUses(ctx: MediaContext, ids: string[], gone: boolean) {
   const match = { company_id: ctx.companyId, media_id: { $in: ids }, gone: gone ? { $ne: true } : true };
-  for (let page = await ctx.db.MediaTaskLink.updateMany(match, { $set: { gone } }); page?.has_more;) page = await ctx.db.MediaTaskLink.updateMany(match, { $set: { gone } });
+  for (const links of usesOf(ctx)) {
+    for (let page = await links.updateMany(match, { $set: { gone } }); page?.has_more;) page = await links.updateMany(match, { $set: { gone } });
+  }
 }

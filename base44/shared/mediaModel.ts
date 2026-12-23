@@ -196,7 +196,7 @@ export function describeJob(job: any) {
 export function mediaPermissions(user: any) {
   const admin = user?.role === 'admin' || ['owner', 'admin'].includes(user?.company_role);
   const manager = admin || user?.company_role === 'manager';
-  return { upload: true, edit: true, annotate: true, download: true, delete_any: manager, move_any: manager, manage_tags: manager, override_tasks: manager, manage_storage: admin };
+  return { upload: true, edit: true, annotate: true, download: true, delete_any: manager, move_any: manager, manage_tags: manager, manage_templates: manager, override_tasks: manager, manage_storage: admin };
 }
 
 // ---------- storage routing ----------

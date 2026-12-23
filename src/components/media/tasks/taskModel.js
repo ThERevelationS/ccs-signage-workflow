@@ -10,6 +10,8 @@ export const taskKey = ({ work_order_id, task_id }) => `${work_order_id}:${task_
 export const jobTask = (jobId, { id, text, timestamp }) => ({ work_order_id: jobId, task_id: String(id || ""), text: text || "", timestamp: timestamp || "" });
 export const officeTask = ({ id, text }) => ({ work_order_id: OFFICE, task_id: id, text: text || "", timestamp: "" });
 export const isTask = (ref, task) => (ref.task_id ? String(task?.id || "") === ref.task_id : task?.text === ref.text && (task?.timestamp || "") === ref.timestamp);
+// The checklist that a task was made to fill in, if it is one of those.
+export const checklistOf = (taskId) => /^check_(.+)_cover$/.exec(taskId || "")?.[1] || "";
 export const sameTask = (a, b) => a.work_order_id === b.work_order_id && (a.task_id && b.task_id ? a.task_id === b.task_id : a.text === b.text && a.timestamp === b.timestamp);
 
 // `reference` photos are there to look at and never count as proof.
