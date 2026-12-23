@@ -142,6 +142,10 @@ function catalog() {
     { name: 'ky-zoning', group: 'verification', script: 'scripts/permitting-ky-zoning.mjs', args: ['--apply'], events: ['ky-zoning', 'ky_zoning'], once: true, every_ms: 6 * 3600e3 },
     { name: 'oh-zoning-commission', group: 'verification', script: 'scripts/permitting-oh-zoning-commission.mjs', args: ['--apply'], events: ['oh-zoning-commission'], once: true, every_ms: 6 * 3600e3 },
     { name: 'oh-county-zoning', group: 'verification', script: 'scripts/permitting-oh-county-zoning.mjs', args: ['--apply'], events: ['oh-county-zoning'], once: true, every_ms: 6 * 3600e3 },
+    // Research-data deploy — re-arms hourly; the script self-defers outside the
+    // 2-6am window and after one success per day. Ships the fleet's exported
+    // research data into the app through the credit-free CLI site deploy.
+    { name: 'research-deploy', group: 'verification', script: 'scripts/deploy-research-data.mjs', events: ['research-deploy'], once: true, every_ms: 3600e3 },
     // SWE-2.1 consumers — the extractor owns a 2-session ACP pool and eats
     // researcher-fed units; the auditor reviews every locality record (1
     // session, yields when the extract queue is deep). Both idle (not die)
