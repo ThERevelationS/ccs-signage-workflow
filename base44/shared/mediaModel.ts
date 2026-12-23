@@ -361,7 +361,7 @@ export function publicAsset(asset: any, links: Record<string, any> = {}) {
   const parts: Record<string, any> = {};
   for (const part of MEDIA_PARTS) {
     const object = asset?.objects?.[part];
-    if (object?.status === 'stored') parts[part] = { provider: object.provider, size: object.size || 0 };
+    if (object?.status === 'stored') parts[part] = { provider: object.provider, size: object.size || 0, width: object.width, height: object.height };
   }
   return { ...row, tags: asset?.tags || [], parts, links };
 }

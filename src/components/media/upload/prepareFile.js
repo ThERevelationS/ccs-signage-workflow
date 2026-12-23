@@ -34,7 +34,7 @@ const localStamp = (date) => ({
   captured_time: `${two(date.getHours())}:${two(date.getMinutes())}`,
 });
 
-async function fingerprint(buffer) {
+export async function fingerprint(buffer) {
   const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", buffer));
   return Array.from(digest, (byte) => byte.toString(16).padStart(2, "0")).join("");
 }

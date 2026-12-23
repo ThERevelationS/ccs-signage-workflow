@@ -11,6 +11,7 @@ import { retryUploads } from "../upload/uploadManager";
 import { useUploads } from "../upload/useUploads";
 import { storageAdvice } from "./storageAdvice";
 
+const STORED = { photo: "Photos", video: "Videos", report: "Report PDFs" };
 const big = (bytes) => (bytes >= 1024 ** 3 ? `${(bytes / 1024 ** 3).toFixed(1)} GB` : fileSize(bytes) || "0 MB");
 const Section = ({ title, children }) => <section className="rounded-xl border bg-background p-4"><h2 className="mb-2 text-base font-semibold">{title}</h2>{children}</section>;
 
@@ -66,7 +67,7 @@ export default function StorageHealth() {
         </Section>
         <Section title="What is stored">
           <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm tabular-nums">
-            {data.stored.map((row) => <div key={row.kind} className="contents"><dt className="text-muted-foreground">{row.kind === "video" ? "Videos" : "Photos"}</dt><dd>{row.count.toLocaleString()}, {big(row.bytes)}</dd></div>)}
+            {data.stored.map((row) => <div key={row.kind} className="contents"><dt className="text-muted-foreground">{STORED[row.kind]}</dt><dd>{row.count.toLocaleString()}, {big(row.bytes)}</dd></div>)}
             {!data.stored.length && <div className="contents"><dt className="text-muted-foreground">Photos</dt><dd>None yet</dd></div>}
             <dt className="text-muted-foreground">Second copies made</dt><dd>{data.copies.verified.toLocaleString()}</dd>
             <dt className="text-muted-foreground">Copies waiting</dt><dd>{data.copies.waiting.toLocaleString()}</dd>

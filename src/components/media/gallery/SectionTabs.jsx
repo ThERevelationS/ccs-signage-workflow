@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { HardDrive, History, Images, ListChecks, Share2, ShieldCheck } from "lucide-react";
+import { FileText, HardDrive, History, Images, ListChecks, Share2, ShieldCheck } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const SECTIONS = [
@@ -7,6 +7,7 @@ const SECTIONS = [
   { value: "timeline", label: "Timeline", icon: History },
   { value: "evidence", label: "Evidence", icon: ShieldCheck },
   { value: "checklists", label: "Checklists", icon: ListChecks },
+  { value: "reports", label: "Reports", icon: FileText },
   { value: "galleries", label: "Customer galleries", icon: Share2 },
   { value: "storage", label: "Storage", icon: HardDrive, manager: true },
 ];

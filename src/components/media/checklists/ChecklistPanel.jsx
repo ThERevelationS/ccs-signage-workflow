@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 import { jobDetail } from "../jobs";
 import { recheckTasks } from "../mediaCache";
 import { errorText, mediaCall } from "../mediaClient";
+import { newPart } from "../reports/reportModel";
 import PickPhotos from "../tasks/PickPhotos";
 import { ABOVE, SHEET } from "../ui";
 import AddPhotos from "../upload/AddPhotos";
@@ -20,6 +21,7 @@ import { checklistTitle } from "./model";
 import { useAnswers } from "./useAnswers";
 
 const PhotoViewer = lazyPage(() => import("../viewer/PhotoViewer"));
+const ReportEditor = lazyPage(() => import("../reports/ReportEditor"));
 const NO_MORE = { available: false, loading: false, failed: false, load: () => {} };
 const ONLY_NEW = "Use the camera here. This one needs a photo taken now.";
 
@@ -35,6 +37,7 @@ export default function ChecklistPanel({ id, notice, onClose }) {
     const photos = screen.photos;
     return <Suspense fallback={null}><PhotoViewer id={screen.photo} items={photos} total={photos.length} more={NO_MORE} onShow={(photo) => setScreen({ photo, photos })} onClose={back} /></Suspense>;
   }
+  if (state && screen.report) return <Suspense fallback={null}><ReportEditor jobId={state.job.id} title={checklistTitle(state.checklist)} parts={screen.report} onClose={back} /></Suspense>;
   if (state && screen.pick) {
     return (
       <PickPhotos
@@ -88,7 +91,7 @@ export default function ChecklistPanel({ id, notice, onClose }) {
             );
           })}
         </div>
-        {state && <ChecklistFooter state={state} view={form.view} saving={Object.keys(form.waiting).length > 0} onClose={onClose} />}
+        {state && <ChecklistFooter state={state} view={form.view} saving={Object.keys(form.waiting).length > 0} onReport={() => setScreen({ report: [newPart("checklist", { checklist_id: id })] })} onClose={onClose} />}
       </DialogContent>
     </Dialog>
   );

@@ -40,6 +40,7 @@ function write(row, path, change) {
 const EDITS = {
   $set: (arg) => () => arg,
   $unset: () => () => undefined,
+  $inc: (arg) => (value) => (value || 0) + arg,
   $addToSet: (arg) => (value) => [...new Set([...(value || []), arg])],
   $pull: (arg) => (value) => (value || []).filter((one) => one !== arg),
 };

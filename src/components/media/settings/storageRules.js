@@ -4,11 +4,14 @@ export const FILE_KINDS = [
   { value: "photo_original", label: "Original photos" },
   { value: "video_original", label: "Original videos" },
   { value: "preview", label: "Previews and marked-up copies" },
+  { value: "report", label: "Report PDFs" },
 ];
 
+// Reports go where the photos go until someone chooses a place for them.
 export function companyRoute(rules, category) {
   const company = rules.filter((rule) => rule.scope === "company");
-  const rule = company.find((item) => item.category === category) || company.find((item) => item.category === "*");
+  const kinds = [category, "*", ...(category === "report" ? ["photo_original"] : [])];
+  const rule = kinds.map((kind) => company.find((item) => item.category === kind)).find(Boolean);
   return { provider: rule?.provider || "app", copy_to: category === "preview" ? "" : rule?.copy_to || "" };
 }
 

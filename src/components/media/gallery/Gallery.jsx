@@ -30,6 +30,7 @@ const PhotoMap = lazyPage(() => import("./PhotoMap"));
 const JobTimeline = lazyPage(() => import("../timeline/JobTimeline"));
 const EvidenceBoard = lazyPage(() => import("../evidence/EvidenceBoard"));
 const GalleryBoard = lazyPage(() => import("../galleries/GalleryBoard"));
+const ReportBoard = lazyPage(() => import("../reports/ReportBoard"));
 const StorageHealth = lazyPage(() => import("../storage/StorageHealth"));
 const NO_STAGES = [];
 const ChecklistBoard = lazyPage(() => import("../checklists/ChecklistBoard"));
@@ -82,6 +83,7 @@ export default function Gallery({ jobId = "", job: given, heading = false, local
   if (view === "map") content = <Suspense fallback={<GallerySkeleton />}><PhotoMap jobId={jobId} filters={filters} onOpen={openPhoto} /></Suspense>;
   else if (section === "checklists") content = <Suspense fallback={<GallerySkeleton />}><ChecklistBoard key={jobId} jobId={jobId} job={job} /></Suspense>;
   else if (section === "timeline") content = <Suspense fallback={<GallerySkeleton />}><JobTimeline key={jobId} jobId={jobId} onPickJob={onJob && (() => setPicking(true))} onOpen={openPhoto} /></Suspense>;
+  else if (section === "reports") content = <Suspense fallback={<GallerySkeleton />}><ReportBoard key={jobId} jobId={jobId} /></Suspense>;
   else if (section === "galleries") content = <Suspense fallback={<GallerySkeleton />}><GalleryBoard key={jobId} jobId={jobId} /></Suspense>;
   else if (section === "storage") content = <Suspense fallback={<GallerySkeleton />}><StorageHealth /></Suspense>;
   else if (section === "evidence") {

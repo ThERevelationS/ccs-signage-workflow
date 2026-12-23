@@ -16,7 +16,7 @@ import { taskMarks } from './mediaTasks.ts';
 import { queueCopy, runTransfer } from './mediaTransfers.ts';
 import { confirmParts, openParts } from './mediaUploads.ts';
 import { list, readAll, unique } from './readAll.ts';
-import { judgeEvidence, NEED_FIELDS, taskKey } from './taskEvidence.ts';
+import { NEED_FIELDS, taskKey } from './taskEvidence.ts';
 
 const MOST = { sections: 40, photos: 200, pictures: 300 };
 const KINDS = ['photos', 'compare', 'checklist', 'tasks', 'text'];
@@ -36,7 +36,7 @@ function cleanSection(raw: any) {
   const kind = KINDS.includes(raw?.kind) ? raw.kind : 'text';
   const section = { id: line(raw?.id, 40) || crypto.randomUUID(), kind, title: line(raw?.title, 120), note: cleanDescription(raw?.note) };
   if (kind === 'photos' || kind === 'compare') {
-    const photos = new Map(list(raw?.photos).filter((photo) => idsOf([photo?.id]).length).map((photo) => [photo.id, { id: photo.id, marked: photo.marked !== false, caption: line(photo.caption, 500) }]));
+    const photos = new Map(list(raw?.photos).filter((photo) => idsOf([photo?.id]).length).map((photo) => [photo.id, { id: photo.id, marked: photo.marked !== false, caption: cleanDescription(photo.caption).slice(0, 500) }]));
     return { ...section, photos: [...photos.values()].slice(0, kind === 'compare' ? 2 : MOST.photos) };
   }
   if (kind === 'checklist') {
@@ -163,7 +163,6 @@ async function taskParts(ctx: MediaContext, job: any, ids: string[]) {
     readAll(ctx.db.MediaTaskLink, { ...scope, role: { $in: ['before', 'done'] }, gone: { $ne: true } }, ['media_id', 'task_id', 'role']),
     readAll(ctx.db.TaskRequirement, scope, NEED_FIELDS),
   ]);
-  const judged = await judgeEvidence(ctx.db, needs);
   return tasks.map((task) => {
     const need = needs.find((row) => row.task_id === task.task_id);
     const { number } = need?.rules || {};
@@ -171,8 +170,7 @@ async function taskParts(ctx: MediaContext, job: any, ids: string[]) {
     return {
       task_id, text, completed, assigned_to, due_date,
       note: String(need?.answers?.note || ''),
-      reading: number && Number.isFinite(need.answers?.number) ? { label: number.label, value: [need.answers.number, number.unit].filter((part) => part !== '' && part !== undefined).join(' ') } : null,
-      missing: need && !need.overridden ? (judged.get(taskKey(task)) || []).filter((one) => !one.met).map((one) => one.label) : [],
+      reading: number && Number.isFinite(need.answers?.number) ? `${number.label}: ${[need.answers.number, number.unit].filter((part) => part !== '' && part !== undefined).join(' ')}` : '',
       photos: ['before', 'done'].flatMap((role) => unique(links.filter((link) => link.task_id === task_id && link.role === role).map((link) => link.media_id)).map((id) => ({ id, role }))),
     };
   });
@@ -192,7 +190,7 @@ export async function reportParts(ctx: MediaContext, body: any) {
   const ids = unique([...chosenPhotos(sections), ...shown, ...tasks.flatMap((task) => task.photos.map((photo) => photo.id))]);
   if (ids.length > MOST.pictures) throw mediaError(`This report has ${ids.length} photos in it. One PDF can hold ${MOST.pictures}, so leave some out or split it in two.`, 413);
   const assets = await readPictures(ctx, job.id, ids);
-  return { job: { id: job.id, ...describeJob(job) }, company, checklists, tasks, photos: Object.fromEntries(assets.map((asset) => [asset.id, publicAsset(asset)])) };
+  return { job: { id: job.id, ...describeJob(job) }, by: me(ctx).name, company, checklists, tasks, photos: Object.fromEntries(assets.map((asset) => [asset.id, publicAsset(asset)])) };
 }
 
 export async function saveReport(ctx: MediaContext, body: any) {

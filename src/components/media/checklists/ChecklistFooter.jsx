@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { CheckCircle2, Loader2, Trash2 } from "lucide-react";
+import { CheckCircle2, FileText, Loader2, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { ToastAction } from "@/components/ui/toast";
@@ -11,7 +11,7 @@ import { checklistTitle } from "./model";
 
 // Finishing asks for a reason only when something required is missing, and only
 // a manager can do it then.
-export default function ChecklistFooter({ state, view, saving, onClose }) {
+export default function ChecklistFooter({ state, view, saving, onReport, onClose }) {
   const [busy, setBusy] = useState(false);
   const [reason, setReason] = useState(null);
   const [problem, setProblem] = useState("");
@@ -52,6 +52,7 @@ export default function ChecklistFooter({ state, view, saving, onClose }) {
       {reason !== null && <Textarea autoFocus value={reason} onChange={(event) => setReason(event.target.value)} maxLength={500} rows={2} placeholder="Why can it be finished like this?" aria-label="Reason for finishing with things missing" />}
       <div className="flex items-center gap-2">
         {can.remove && reason === null && <Button variant="ghost" size="icon" className="h-11 w-11 text-red-600" disabled={busy} onClick={remove} aria-label="Take this checklist off the job"><Trash2 /></Button>}
+        {reason === null && <Button variant="ghost" className="h-11 px-2" disabled={busy || saving} onClick={onReport} aria-label="Make a PDF of this checklist"><FileText />PDF</Button>}
         <span className="min-w-0 flex-1 text-sm text-muted-foreground">
           {checklist.status === "done" ? <span className="flex items-center gap-1.5"><CheckCircle2 className="h-4 w-4 text-emerald-600" aria-hidden="true" />Finished{checklist.finished_by_name ? ` by ${checklist.finished_by_name}` : ""}</span> : left ? `${left} still needed` : "Everything required is here"}
         </span>

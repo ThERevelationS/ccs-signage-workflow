@@ -1,17 +1,21 @@
-import { useMemo, useState } from "react";
-import { ClipboardPlus, Download, FolderInput, Layers, Loader2, RotateCcw, Share2, Trash2, X } from "lucide-react";
+import { Suspense, useMemo, useState } from "react";
+import { ClipboardPlus, Download, FileText, FolderInput, Layers, Loader2, RotateCcw, Share2, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { toast } from "@/components/ui/use-toast";
+import { lazyPage } from "@/lib/lazyPage";
 import { tagPhotos } from "../bulk";
 import CompareView from "../compare/CompareView";
 import { useDownload } from "../downloads";
 import GalleryEditor from "../galleries/GalleryEditor";
 import { errorText, mediaCall } from "../mediaClient";
 import MoveDialog from "../MoveDialog";
+import { MOST_PHOTOS, newPart, photosOf } from "../reports/reportModel";
 import AttachDialog from "../tasks/AttachDialog";
 import { restoreWithNotice, useDeletePhotos } from "../useDeletePhotos";
 import TagMenu from "./TagMenu";
+
+const ReportEditor = lazyPage(() => import("../reports/ReportEditor"));
 
 // Takes the toolbar's place while photos are selected.
 export default function SelectionBar({ items, total, request, selection, tags, label, jobId, deleted }) {
@@ -22,12 +26,18 @@ export default function SelectionBar({ items, total, request, selection, tags, l
   const [attaching, setAttaching] = useState(false);
   const [comparing, setComparing] = useState(null);
   const [sharing, setSharing] = useState(false);
+  const [reporting, setReporting] = useState(null);
   const download = useDownload();
   const trash = useDeletePhotos();
   // A task belongs to one job. Photos that aren't loaded yet could be from any.
   const [first] = photos;
   const oneJob = Boolean(first) && (jobId || (photos.length === ids.length && photos.every((photo) => photo.work_order_id === first.work_order_id)));
   const attach = () => (oneJob ? setAttaching(true) : toast({ title: "Select photos from one job", description: "A task belongs to one job, and so do the photos on it." }));
+  const report = () => {
+    if (!oneJob) return toast({ title: "Select photos from one job", description: "A report is about one job." });
+    if (ids.length > MOST_PHOTOS) return toast({ title: `Select up to ${MOST_PHOTOS} photos`, description: "You can add more to the report in a second part." });
+    return setReporting([newPart("photos", { photos: photosOf(ids) })]);
+  };
 
   const run = async (work) => {
     setBusy(true);
@@ -68,6 +78,7 @@ export default function SelectionBar({ items, total, request, selection, tags, l
             <>
               {ids.length === 2 && photos.length === 2 && photos.every((photo) => photo.kind === "photo") && <Button variant="ghost" size="sm" className="h-9" disabled={working} onClick={() => setComparing(photos)}><Layers />Compare</Button>}
               <Button variant="ghost" size="sm" className="h-9" disabled={working} onClick={attach}><ClipboardPlus />Task</Button>
+              <Button variant="ghost" size="sm" className="h-9" disabled={working} onClick={report}><FileText />Report</Button>
               <Button variant="ghost" size="sm" className="h-9" disabled={working} onClick={() => (oneJob ? setSharing(true) : toast({ title: "Select photos from one job", description: "A customer gallery shows the photos of one job." }))}><Share2 />Customer gallery</Button>
               <TagMenu tags={tags} photos={photos} busy={working} onChange={(change) => run(() => tagPhotos(ids, change))} />
               <Button variant="ghost" size="sm" className="h-9" disabled={working} onClick={() => setMoving(true)}><FolderInput />Move</Button>
@@ -86,6 +97,7 @@ export default function SelectionBar({ items, total, request, selection, tags, l
       {moving && <MoveDialog ids={ids} from={jobId} onClose={() => setMoving(false)} onMoved={() => { setMoving(false); selection.clear(); }} />}
       {attaching && <AttachDialog ids={ids} job={{ id: first.work_order_id, client_name: first.client_name }} onClose={() => setAttaching(false)} onAttached={selection.clear} />}
       {sharing && <GalleryEditor jobId={first.work_order_id} ids={ids} onClose={() => { setSharing(false); selection.clear(); }} />}
+      {reporting && <Suspense fallback={null}><ReportEditor jobId={first.work_order_id} parts={reporting} onClose={() => { setReporting(null); selection.clear(); }} /></Suspense>}
       {comparing && <CompareView photos={comparing} onClose={() => setComparing(null)} />}
       {trash.dialog}
     </div>

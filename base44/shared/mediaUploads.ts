@@ -152,8 +152,8 @@ async function confirmAppFile(ctx: MediaContext, asset: any, part: string, sent:
   // Uploads are named after their photo, which ties the file to this record. A
   // storage service that renames files falls back to checking nobody else uses it.
   if (!key.includes(asset.operation_id)) {
-    const others = await ctx.db.MediaAsset.filter({ [`objects.${part}.key`]: key }, '-created_date', 2);
-    if (others.some((row: any) => row.id !== asset.id)) throw mediaError('That file already belongs to another photo.', 409);
+    const others = await ctx.db[asset.kind === 'report' ? 'PhotoReportFile' : 'MediaAsset'].filter({ [`objects.${part}.key`]: key }, '-created_date', 2);
+    if (others.some((row: any) => row.id !== asset.id)) throw mediaError('That file already belongs to another record.', 409);
   }
   const link = (await signAppFiles(ctx.base44, [key])).get(key);
   if (!link) throw mediaError('The file did not arrive in storage.', 409);

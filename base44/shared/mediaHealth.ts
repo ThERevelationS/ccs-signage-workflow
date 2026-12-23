@@ -12,9 +12,10 @@ const anyJob = { id: '', customer_id: '' };
 export async function storageHealth(ctx: MediaContext) {
   if (!ctx.can.manage_templates) throw mediaError('Only managers can see storage health.', 403);
   const mine = { company_id: ctx.companyId };
-  const [settings, stored, stuck, copies, failed, drive, server] = await Promise.all([
+  const [settings, stored, reports, stuck, copies, failed, drive, server] = await Promise.all([
     loadMediaSettings(ctx, true),
     ctx.db.MediaAsset.aggregate({ query: { ...mine, status: 'ready' }, groupBy: 'kind', sum: ['size_bytes'] }),
+    ctx.db.PhotoReportFile.aggregate({ query: { ...mine, status: 'ready' }, groupBy: 'status', sum: ['size_bytes'] }),
     ctx.db.MediaAsset.filter({ ...mine, status: 'uploading', created_date: { $lt: new Date(Date.now() - STUCK_MS).toISOString() } }, { sort: '-created_date', limit: 20, fields: ['id', 'file_name', 'client_name', 'uploaded_by_name', 'created_date'] }),
     ctx.db.MediaTransfer.aggregate({ query: mine, groupBy: 'status' }),
     ctx.db.MediaTransfer.filter({ ...mine, status: 'failed' }, { sort: '-updated_date', limit: 20, fields: ['id', 'file_name', 'provider', 'attempts', 'last_error', 'updated_date'] }),
@@ -32,7 +33,7 @@ export async function storageHealth(ctx: MediaContext) {
   const counts = Object.fromEntries((copies.rows || []).map((row: any) => [row.status, row.count]));
   return {
     checked_at: new Date().toISOString(),
-    stored: (stored.rows || []).map((row: any) => ({ kind: row.kind, count: row.count, bytes: row.sum_size_bytes || 0 })),
+    stored: [...(stored.rows || []), ...(reports.rows || []).map((row: any) => ({ ...row, kind: 'report' }))].map((row: any) => ({ kind: row.kind, count: row.count, bytes: row.sum_size_bytes || 0 })),
     providers: Object.entries(STORAGE_PROVIDERS).filter(([key]) => providerAllowed(ctx, key)).map(([key, { label }]) => ({ key, label, in_use: inUse.has(key), ...states[key] })),
     route: { photos: STORAGE_PROVIDERS[route.provider].label, copy: route.copy_to ? STORAGE_PROVIDERS[route.copy_to].label : '' },
     limits: { photo_bytes: MEDIA_LIMITS.photo_bytes, video_bytes: MEDIA_LIMITS.video_bytes },
