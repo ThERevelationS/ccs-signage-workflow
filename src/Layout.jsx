@@ -3,7 +3,8 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { createPageUrl } from "@/utils";
 import { 
-  ClipboardCheck, 
+  ClipboardCheck,
+  Signpost, 
   Pencil, 
   Hammer, 
   Wrench, 
@@ -122,6 +123,7 @@ const navigationItems = [
   { title: "Opportunities", url: createPageUrl("Opportunities"), icon: GitBranch, accent: "#A855F7" },
   { title: "Estimating", url: createPageUrl("Estimating"), icon: Calculator, accent: "#FBBF24" },
   { title: "Permitting", url: createPageUrl("Permitting"), icon: ClipboardCheck, accent: "#FB7185" },
+  { title: "Permit Research", url: createPageUrl("PermitResearch"), icon: Signpost, accent: "#38BDF8" },
   { title: "Design", url: createPageUrl("Design"), icon: Pencil, accent: "#60A5FA" },
   { title: "Production", url: createPageUrl("Production"), icon: Hammer, accent: "#4ADE80" },
   { title: "Fabrication", url: createPageUrl("Fabrication"), icon: Wrench, accent: "#C084FC" },

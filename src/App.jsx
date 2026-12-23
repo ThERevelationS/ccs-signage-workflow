@@ -87,6 +87,7 @@ const CustomerPortal = lazyPage(() => import('./pages/CustomerPortal'));
 const NewUserSetup = lazyPage(() => import('./pages/NewUserSetup'));
 const PermittingDocs = lazyPage(() => import('./pages/PermittingDocs'));
 const PermittingSearch = lazyPage(() => import('./pages/PermittingSearch'));
+const PermitResearch = lazyPage(() => import('./pages/PermitResearch'));
 const WorkOrderTraveler = lazyPage(() => import('./pages/WorkOrderTraveler'));
 const ProductionSchedule = lazyPage(() => import('./pages/ProductionSchedule'));
 const InstallRouteMap = lazyPage(() => import('./pages/InstallRouteMap'));
@@ -221,6 +222,11 @@ const AuthenticatedApp = () => {
       <Route path="/PermittingDocs" element={
         <LayoutWrapper currentPageName="PermittingDocs">
           <PermittingDocs />
+        </LayoutWrapper>
+      } />
+      <Route path="/PermitResearch" element={
+        <LayoutWrapper currentPageName="PermitResearch">
+          <PermitResearch />
         </LayoutWrapper>
       } />
       <Route path="/CompanyAdmin" element={
