@@ -6,6 +6,7 @@ import { jobPhotosPath } from "../jobs";
 import { ToolButton } from "../ui";
 import DetailDescription from "./DetailDescription";
 import DetailTags from "./DetailTags";
+import DetailTasks from "./DetailTasks";
 
 const FROM = { camera: "", exif: "", file_date: "From the file's date. The photo itself has none.", upload: "Upload time. The photo has no date of its own." };
 const STORED = { app: "App storage", google_drive: "Google Drive", shop_server: "Shop server" };
@@ -21,7 +22,7 @@ function Row({ label, note, children }) {
 }
 
 // A side panel on a computer, a sheet from the bottom on a phone.
-export default function PhotoDetails({ asset, job, tags, onClose }) {
+export default function PhotoDetails({ asset, job, tags, photoTasks, onAttach, onClose }) {
   const located = Number.isFinite(asset.gps_lat) && Number.isFinite(asset.gps_lng);
   const original = asset.parts?.original;
   return (
@@ -36,7 +37,8 @@ export default function PhotoDetails({ asset, job, tags, onClose }) {
       </div>
       <DetailDescription asset={asset} />
       <DetailTags asset={asset} tags={tags} />
-      <dl className="mt-5 space-y-2.5">
+      <DetailTasks asset={asset} tasks={photoTasks.tasks} onAttach={onAttach} onPlace={photoTasks.place} />
+      <dl className="mt-3 space-y-2.5 border-t border-neutral-800 pt-4">
         <Row label="Taken" note={FROM[asset.captured_source]}>{dayTitle(asset.captured_day)}{clockTime(asset) && ` at ${clockTime(asset)}`}</Row>
         <Row label="Added">{when(asset.uploaded_at)}<span className="block">by {asset.uploaded_by_name}</span></Row>
         {asset.annotation_version > 0 && <Row label="Marked up" note={asset.annotation_version > 1 ? `${asset.annotation_version} saved versions` : ""}>{when(asset.edited_at)}<span className="block">by {asset.edited_by_name}</span></Row>}

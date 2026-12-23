@@ -69,6 +69,10 @@ import CreateRiderDialog from "./CreateRiderDialog";
 import WorkOrderForm from "./WorkOrderForm";
 import WorkOrderFiles from "./WorkOrderFiles";
 import JobPhotosCard from "@/components/media/JobPhotosCard";
+import TaskPhotosButton from "@/components/media/tasks/TaskPhotosButton";
+import { useJobChanges } from "@/components/media/tasks/jobChanges";
+import { jobTask } from "@/components/media/tasks/taskModel";
+import { showMissingProof } from "@/components/media/tasks/openTask";
 import { useAuth } from "@/components/auth/EmailGate";
 import ProjectHealthBadge from "./ProjectHealthBadge";
 import TaskDependencyManager from "./TaskDependencyManager";
@@ -173,6 +177,15 @@ export default function WorkOrderDetailsDialog({
   const [duplicateData, setDuplicateData] = useState(null);
   const [printTemplateId, setPrintTemplateId] = useState("original");
   const [printingWorkOrder, setPrintingWorkOrder] = useState(false);
+  const [, showLatestTasks] = useState(0);
+
+  // A task finished or added from the photo screens shows here right away.
+  useJobChanges((id, job) => {
+    if (!isOpen || id !== workOrder?.id) return;
+    if (job) Object.assign(workOrder, { notes: job.notes || [], updated_date: job.updated_date });
+    showLatestTasks((count) => count + 1);
+    onUpdate?.();
+  });
 
   useEffect(() => {
     if (isOpen && workOrder) {
@@ -420,6 +433,7 @@ export default function WorkOrderDetailsDialog({
         await ActivityActions.taskCompleted(workOrder, taskText);
       }
     } catch (error) {
+      if (showMissingProof(error, jobTask(workOrder.id, task))) return;
       console.error('Failed to toggle task:', error);
       alert('Failed to toggle task: ' + (error?.message || error));
     }
@@ -1573,6 +1587,7 @@ export default function WorkOrderDetailsDialog({
                                 </div>
                               )}
                             </div>
+                            <TaskPhotosButton task={jobTask(workOrder.id, task)} className="h-6 min-w-6" />
                             <Button
                               variant="ghost"
                               size="icon"
@@ -1621,6 +1636,7 @@ export default function WorkOrderDetailsDialog({
                               {task.assigned_to && <span className="ml-2 text-blue-600">→ {task.assigned_to}</span>}
                             </p>
                           </div>
+                          <TaskPhotosButton task={jobTask(workOrder.id, task)} className="h-6 min-w-6" />
                           <Button
                             variant="ghost"
                             size="icon"

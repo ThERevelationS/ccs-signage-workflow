@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { MoveDiagonal, MoveHorizontal, MoveVertical } from "lucide-react";
+import { ClipboardPlus, ListTodo, MoveDiagonal, MoveHorizontal, MoveVertical } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -41,11 +41,12 @@ function TextPanel({ object, focus, onEdit, onRemove, onDone }) {
   );
 }
 
-function MarkerPanel({ object, onEdit }) {
+function MarkerPanel({ object, onEdit, onTask }) {
   return (
     <div className="flex gap-2">
       <Input value={object.label} maxLength={8} aria-label="Marker number or sign name" onChange={(event) => onEdit({ label: event.target.value }, "label")} onBlur={() => { if (!object.label.trim()) onEdit({ label: "?" }, "label"); }} onKeyDown={blurOnEnter} className={`h-10 w-24 text-center font-semibold ${DARK_FIELD}`} />
       <Input value={object.note} maxLength={200} placeholder="Note beside the marker (optional)" aria-label="Marker note" onChange={(event) => onEdit({ note: event.target.value }, "note")} onKeyDown={blurOnEnter} className={`h-10 flex-1 ${DARK_FIELD}`} />
+      <ToolButton icon={object.task ? ListTodo : ClipboardPlus} label={object.task ? "Open its task" : "Make it a task"} onClick={onTask}><span className="max-sm:hidden">{object.task ? "Open task" : "Task"}</span></ToolButton>
     </div>
   );
 }

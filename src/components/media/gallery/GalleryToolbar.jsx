@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { ArrowUpRight, BriefcaseBusiness, Camera, ChevronLeft, LayoutGrid, Map as MapIcon } from "lucide-react";
+import { ArrowUpRight, BriefcaseBusiness, Camera, ChevronLeft, LayoutGrid, ListTodo, Map as MapIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { jobDetail } from "../jobs";
@@ -8,7 +8,7 @@ import { FilterButton } from "./FilterMenu";
 import GalleryFilters from "./GalleryFilters";
 import SearchBox from "./SearchBox";
 
-const VIEWS = [["grid", "Grid", LayoutGrid], ["map", "Map", MapIcon]];
+const VIEWS = [["grid", "Grid", LayoutGrid], ["map", "Map", MapIcon], ["tasks", "Tasks", ListTodo]];
 
 function Heading({ job, onLeaveJob }) {
   if (!job) return <h1 className="mr-1 text-lg font-semibold max-md:w-full">Photos &amp; Documentation</h1>;
@@ -30,10 +30,10 @@ export default function GalleryToolbar({ heading, job, jobId, total, tags, filte
   return (
     <div className="flex flex-wrap items-center gap-2">
       {heading && <Heading job={job} onLeaveJob={onLeaveJob} />}
-      <SearchBox value={filters.q || ""} total={total} onChange={(q) => onFilters({ ...filters, q })} />
-      <div className="flex items-center gap-1.5 overflow-x-auto py-0.5 [scrollbar-width:none] max-lg:order-last max-lg:w-full">
+      {view !== "tasks" && <SearchBox value={filters.q || ""} total={total} onChange={(q) => onFilters({ ...filters, q })} />}
+      <div className="flex items-center gap-1.5 overflow-x-auto py-0.5 [scrollbar-width:none] max-lg:order-last max-lg:w-full empty:hidden">
         {!jobId && onPickJob && <FilterButton icon={BriefcaseBusiness} label="Job" onClick={onPickJob} aria-haspopup="dialog" />}
-        <GalleryFilters jobId={jobId} tags={tags} filters={filters} onChange={onFilters} />
+        {view !== "tasks" && <GalleryFilters jobId={jobId} tags={tags} filters={filters} onChange={onFilters} />}
       </div>
       <div className="ml-auto flex items-center gap-1.5">
         <div role="radiogroup" aria-label="View" className="flex rounded-lg border bg-background p-0.5">

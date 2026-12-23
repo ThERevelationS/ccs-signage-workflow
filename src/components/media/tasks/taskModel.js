@@ -5,11 +5,12 @@ import { format, isValid, parseISO } from "date-fns";
 export const OFFICE = "office";
 export const taskKey = ({ work_order_id, task_id }) => `${work_order_id}:${task_id}`;
 
-// What it takes to find a task again. Some older screens add tasks without an
-// id, so those are recognized by their wording and time.
+// What it takes to find a task again. Tasks added in the job form have no id,
+// so those are recognized by their wording and time.
 export const jobTask = (jobId, { id, text, timestamp }) => ({ work_order_id: jobId, task_id: String(id || ""), text: text || "", timestamp: timestamp || "" });
 export const officeTask = ({ id, text }) => ({ work_order_id: OFFICE, task_id: id, text: text || "", timestamp: "" });
 export const isTask = (ref, task) => (ref.task_id ? String(task?.id || "") === ref.task_id : task?.text === ref.text && (task?.timestamp || "") === ref.timestamp);
+export const sameTask = (a, b) => a.work_order_id === b.work_order_id && (a.task_id && b.task_id ? a.task_id === b.task_id : a.text === b.text && a.timestamp === b.timestamp);
 
 // `reference` photos are there to look at and never count as proof.
 export const ROLES = [
@@ -21,6 +22,7 @@ export const roleOf = (value) => ROLES.find((role) => role.value === value);
 
 export const isOverdue = (task) => !task.completed && Boolean(task.due_date) && task.due_date.slice(0, 10) < format(new Date(), "yyyy-MM-dd");
 
+export const STATUS = { open: "To do", overdue: "Overdue", blocked: "Blocked", done: "Done" };
 export function statusOf(task) {
   if (task.completed) return "done";
   if (task.blocked) return "blocked";

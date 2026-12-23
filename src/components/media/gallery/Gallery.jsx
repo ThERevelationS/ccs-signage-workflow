@@ -6,6 +6,7 @@ import { lazyPage } from "@/lib/lazyPage";
 import { rememberJob } from "../jobs";
 import JobPicker from "../JobPicker";
 import { errorText, mediaCall } from "../mediaClient";
+import PunchList from "../tasks/PunchList";
 import AddPhotos from "../upload/AddPhotos";
 import PendingUploads from "../upload/PendingUploads";
 import { addUploads } from "../upload/uploadManager";
@@ -31,7 +32,7 @@ export default function Gallery({ jobId = "", job: given, heading = false, local
   const setup = useMediaSetup();
   const { params, update, photoId, openPhoto, closePhoto } = useGalleryAddress(local);
   const filters = useMemo(() => readFilters(params), [params]);
-  const view = params.get("view") === "map" ? "map" : "grid";
+  const view = ["map", "tasks"].includes(params.get("view")) ? params.get("view") : "grid";
   const [display, setDisplay] = useDisplay();
   const gallery = useGallery({ jobId, filters, oldestFirst: display.oldestFirst });
   const selection = useSelection(gallery.items);
@@ -42,7 +43,7 @@ export default function Gallery({ jobId = "", job: given, heading = false, local
   const more = { available: gallery.hasNextPage, loading: gallery.isFetchingNextPage, failed: gallery.isFetchNextPageError, load: gallery.fetchNextPage };
 
   const setFilters = (next) => update((address) => writeFilters(address, next));
-  const setView = (next) => update((address) => { if (next === "map") address.set("view", "map"); else address.delete("view"); });
+  const setView = (next) => update((address) => { if (next === "grid") address.delete("view"); else address.set("view", next); });
   // Files dropped on a job go straight in. Anywhere else, ask which job first.
   const add = (files = []) => {
     if (!files.length || !jobId || !job) return setAdding(files);
@@ -70,6 +71,7 @@ export default function Gallery({ jobId = "", job: given, heading = false, local
 
   let content;
   if (view === "map") content = <Suspense fallback={<GallerySkeleton />}><PhotoMap jobId={jobId} filters={filters} onOpen={openPhoto} /></Suspense>;
+  else if (view === "tasks") content = <PunchList key={jobId} jobId={jobId} />;
   else if (gallery.isPending) content = <GallerySkeleton />;
   else if (gallery.isError && !gallery.items.length) content = <GalleryNotice role="alert" icon={TriangleAlert} title="Photos couldn't be loaded" text={errorText(gallery.error)} action="Try again" onAction={() => gallery.refetch()} />;
   else if (gallery.items.length) {
@@ -98,7 +100,7 @@ export default function Gallery({ jobId = "", job: given, heading = false, local
               onPickJob={onJob && (() => setPicking(true))} onLeaveJob={() => onJob?.(null)}
             />
           )}
-          {!active && <ActiveFilters jobId={jobId} filters={filters} onChange={setFilters} />}
+          {!active && view !== "tasks" && <ActiveFilters jobId={jobId} filters={filters} onChange={setFilters} />}
         </div>
         <PendingUploads jobId={jobId} />
         {content}

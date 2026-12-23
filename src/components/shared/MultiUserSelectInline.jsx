@@ -10,6 +10,7 @@ export default function MultiUserSelectInline({
   disabled = false,
   placeholder = "Assign...",
   className = "",
+  contentClassName = "",
   ariaLabel = "Assign users"
 }) {
   const [open, setOpen] = useState(false);
@@ -44,7 +45,7 @@ export default function MultiUserSelectInline({
           <span className="truncate flex-1 text-left">{displayText}</span>
         </button>
       </PopoverTrigger>
-      <PopoverContent className="w-56 p-2" align="start">
+      <PopoverContent className={`w-56 p-2 ${contentClassName}`} align="start">
         <div className="text-xs font-medium mb-2">Assign to Users</div>
         <div className="space-y-1 max-h-48 overflow-y-auto">
           {users.map(user => {

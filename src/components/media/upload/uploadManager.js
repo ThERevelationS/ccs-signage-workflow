@@ -85,13 +85,14 @@ async function sendAll(id, job, targets) {
   return sent;
 }
 
-function finish(id, asset, duplicate) {
+function finish(id, { asset, task_error: problem }, duplicate) {
+  const { task } = find(id);
   const thumb = work.get(id)?.prepared?.parts.thumb;
   if (thumb && asset && !asset.annotated) seedTile(asset, thumb.blob);
   work.delete(id);
   dropUpload(id);
   patch(id, { status: duplicate ? "duplicate" : "done", asset, progress: null, error: "" });
-  if (asset && !duplicate) arrivals.forEach((listener) => listener(asset));
+  if (asset) arrivals.forEach((listener) => listener({ asset, duplicate, task, problem }));
 }
 
 function requeue(matches) {
@@ -137,20 +138,20 @@ async function run(id) {
     job.prepared ||= await prepareFile(job.file, find(id).capture);
     if (!active()) return;
     const { fields, parts } = job.prepared;
-    const { jobId, tags, description, thumbUrl } = find(id);
+    const { jobId, tags, description, thumbUrl, task } = find(id);
     if (!thumbUrl && parts.thumb) patch(id, { thumbUrl: URL.createObjectURL(parts.thumb.blob) });
-    const started = await begin({ ...fields, operation_id: id, work_order_id: jobId, tags, description, parts: Object.keys(parts) });
+    const started = await begin({ ...fields, operation_id: id, work_order_id: jobId, tags, description, task, parts: Object.keys(parts) });
     if (!active()) return;
     if (started.state !== "upload") {
-      finish(id, started.asset, started.state === "duplicate");
+      finish(id, started, started.state === "duplicate");
       return;
     }
     patch(id, { status: "uploading", mediaId: started.media_id });
     const sent = await sendAll(id, job, started.targets);
     if (!active()) return;
     patch(id, { status: "processing", progress: null });
-    const done = await complete({ media_id: started.media_id, operation_id: id, parts: sent });
-    if (active()) finish(id, done.asset, false);
+    const done = await complete({ media_id: started.media_id, operation_id: id, parts: sent, task });
+    if (active()) finish(id, done, false);
   } catch (error) {
     if (active()) handleProblem(id, job, error);
   }
@@ -173,13 +174,15 @@ function pump() {
 }
 
 // capture: { takenAt, gps } for photos from the in-app camera.
-export function addUploads(files, { job, tags = [], description = "", capture = {} }) {
+// task: the task they go on and what they show there. The server attaches them
+// as it stores them, so a closed tab can't leave them off.
+export function addUploads(files, { job, task, tags = [], description = "", capture = {} }) {
   const owner = getSessionUser()?.email || "";
   const added = [...files].map((file) => {
     const problem = fileProblem(file);
     const item = {
       id: crypto.randomUUID(), owner, jobId: job.id, jobName: job.client_name, name: file.name, kind: kindOf(file), size: file.size,
-      tags, description, capture, status: problem ? "failed" : "queued", refused: Boolean(problem), error: problem, progress: null, thumbUrl: "",
+      task, tags, description, capture, status: problem ? "failed" : "queued", refused: Boolean(problem), error: problem, progress: null, thumbUrl: "",
     };
     if (!problem) {
       work.set(item.id, { file, tries: 0 });

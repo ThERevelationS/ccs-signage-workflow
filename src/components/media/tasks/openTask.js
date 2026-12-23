@@ -15,18 +15,17 @@ const subscribe = (notify) => {
   return () => viewers.delete(notify);
 };
 
-// onChange runs when the task itself changed, so the screen behind can reload.
-export function openTask(task, { onChange, notice } = {}) {
+export function openTask({ work_order_id, task_id, text, timestamp }, notice = "") {
   opened += 1;
-  publish({ at: opened, task, onChange, notice });
+  publish({ at: opened, notice, task: { work_order_id, task_id, text, timestamp } });
 }
 export const closeTask = () => publish(null);
-export const useTaskWindow = () => useSyncExternalStore(subscribe, () => current);
+export const useOpenTask = () => useSyncExternalStore(subscribe, () => current);
 
 // A task refused for missing proof opens on what it still needs, instead of
 // only saying no. Returns false for every other kind of problem.
-export function showMissingProof(error, task, onChange) {
+export function showMissingProof(error, task) {
   if (errorCode(error) !== "evidence") return false;
-  openTask(task, { onChange, notice: errorText(error) });
+  openTask(task, errorText(error));
   return true;
 }

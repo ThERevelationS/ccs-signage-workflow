@@ -177,7 +177,108 @@ async function bulk(check) {
   check("undo brings it back", true);
 }
 
+const windowWith = (text) => [...document.querySelectorAll("[role=dialog]")].find((one) => one.textContent.includes(text));
+const photoShown = () => document.querySelector("[role=dialog] img[style*='scale']");
+const near = (a, b, slack) => Math.abs(a - b) <= slack;
+const taskOf = (id) => db.WorkOrder.rows.flatMap((job) => job.notes).find((task) => task.id === id);
+
+async function placePin(x, y) {
+  await tap(find("Tasks", document.querySelector("[role=dialog]")));
+  await tap("Pin a task on the photo");
+  const image = photoShown().getBoundingClientRect();
+  const frame = photoShown().parentElement.parentElement;
+  const area = frame.getBoundingClientRect();
+  await drag(frame, [[(image.left + x * image.width - area.left) / area.width, (image.top + y * image.height - area.top) / area.height]]);
+  return until(() => windowWith("Pin a task here"), "the new task window");
+}
+const pinIsOn = (label, x, y) => {
+  const pin = document.querySelector(`button[aria-label^='${label}']`).getBoundingClientRect();
+  const image = photoShown().getBoundingClientRect();
+  return near(pin.left + pin.width / 2, image.left + x * image.width, 2) && near(pin.bottom, image.top + y * image.height, 2);
+};
+async function pickExisting(count) {
+  await tap("Use photos this job already has");
+  const picker = await until(() => windowWith("From the photos of"), "the photo picker");
+  const choices = await until(() => { const all = [...picker.querySelectorAll("button[aria-label^='Photo from']")]; return all.length > 4 && all; }, "photos to pick");
+  for (let index = 0; index < count; index += 1) await tap(choices[index]);
+  await tap(count === 1 ? "Add 1 photo" : `Add ${count} photos`);
+}
+
+async function pins(check) {
+  await photosReady();
+  await tap(tiles()[1]);
+  await until(photoShown, "the photo");
+  await wait(600);
+  const box = await placePin(0.62, 0.35);
+  await type(box.querySelector("#new-task"), "Repair the damaged corner");
+  await tap(box.querySelector("[role=switch]"));
+  await tap("Add task");
+  await until(() => document.querySelector("button[aria-label^='Pin 1']"), "the pin");
+  await wait(300);
+  const [link] = db.MediaTaskLink.rows;
+  check("the pin is kept as a spot on the photo", near(link.pin.x, 0.62, 0.01) && near(link.pin.y, 0.35, 0.01), link.pin);
+  check("it shows on that exact spot", pinIsOn("Pin 1", 0.62, 0.35));
+  await tap("Zoom in");
+  await tap("Zoom in");
+  await wait(200);
+  check("and stays there when zoomed", pinIsOn("Pin 1", 0.62, 0.35));
+  check("the task is on the job", taskOf(link.task_id)?.text === "Repair the damaged corner" && taskOf(link.task_id).stage === "installation", taskOf(link.task_id));
+  await tap(document.querySelector("button[aria-label^='Pin 1']"));
+  const panel = await until(() => windowWith("Before it can be finished"), "the task window");
+  await wait(200);
+  check("it can't be finished without its proof", find("Mark done", panel).disabled);
+  await tap("Add photos of the finished work");
+  await pickExisting(1);
+  await until(() => find("Mark done") && !find("Mark done").disabled, "the proof to count");
+  await tap("Mark done");
+  await until(() => taskOf(link.task_id).completed, "the task to finish");
+  await until(() => document.querySelector("button[aria-label^='Pin 1, Done']"), "the finished pin");
+  check("with proof it finishes, and the pin shows it", true);
+  await press("Escape");
+  await wait(400);
+  await tap("Tasks");
+  await until(() => document.body.textContent.includes("No tasks with photos yet") || find(/^Done/), "the task list");
+  await tap(/^Done/);
+  await wait(300);
+  check("the list has it under Done, with both photos", find(/Repair the damaged corner/)?.querySelectorAll("img").length === 2);
+}
+
+async function board(check) {
+  const alerts = [];
+  window.alert = (text) => alerts.push(text);
+  await db.TaskRequirement.create({ work_order_id: JOBS[0].id, task_id: "task_lab_1", rules: { photos: 1 } });
+  const row = (text) => [...document.querySelectorAll("p")].find((one) => one.textContent === text)?.closest("[class*='group/task'],[class*='bg-gray-100/50']");
+  await until(() => row("Seal the raceway where it meets the brick"), "the board", 20000);
+  await until(() => document.querySelector("button[aria-label*='Still needs']"), "what's missing on the card");
+  check("the card shows a task that needs proof", true);
+  await tap(row("Seal the raceway where it meets the brick").querySelector("button"));
+  const panel = await until(() => windowWith("still needs a photo of the finished work"), "the window that says what's missing");
+  check("ticking it opens what's missing, not an alert", !alerts.length && !taskOf("task_lab_1").completed, alerts);
+  await until(() => find("Let it finish without this", panel), "the exception");
+  await tap("Let it finish without this");
+  await type(panel.querySelector("#override-reason"), "Customer sent the photo by text");
+  await tap("Allow it");
+  await until(() => !find("Mark done", panel).disabled, "the exception to count");
+  await tap("Mark done");
+  await until(() => taskOf("task_lab_1").completed, "the task to finish");
+  await until(() => !row("Seal the raceway where it meets the brick"), "the card to catch up");
+  check("a manager's exception lets it finish, and the card follows", true);
+  const older = () => row("Take down the old banner");
+  await tap(find(/^Photos for this task/, older()));
+  await until(() => windowWith("Before the work"), "the older task");
+  await tap(await until(() => find("Add photos for reference"), "its add button"));
+  await pickExisting(2);
+  await until(() => find(/^2 photos/, older()), "the count on the card");
+  check("photos go on an older task that had no id", taskOf("task_named_1")?.text === "Take down the old banner", taskOf("task_named_1"));
+  await press("Escape");
+  await wait(400);
+  await tap(older().querySelector("button"));
+  await until(() => taskOf("task_named_1").completed, "the older task to finish from the card");
+  check("and the card can still tick it", !alerts.length, alerts);
+}
+
 export const SCENARIOS = {
+  pins, board,
   look: async () => {},
   viewer: async () => {
     await photosReady();

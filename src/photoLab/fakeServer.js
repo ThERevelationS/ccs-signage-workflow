@@ -1,6 +1,7 @@
 // TEMPORARY test aid, removed once the photo screens are checked.
 // Answers photo requests from made-up records held in this tab. The real server
 // rules are tested on their own; this only has to answer in the same shape.
+import { makeTasks } from "./fakeTasks";
 import { makeDb } from "./memoryDb";
 
 const id = (letter, number) => `${letter.repeat(12)}${String(number).padStart(12, "0")}`;
@@ -14,13 +15,23 @@ export const user = {
   id: id("e", 1), email: "alex.rivera@example.com", full_name: "Alex Rivera", role: "admin", company_role: "owner", is_full_admin: true,
   company_id: id("c", 1), company_name: "Lab Signs", status: "active", active: true,
 };
+const lab = (n, text, more) => ({ id: `task_lab_${n}`, text, timestamp: `2026-12-1${n}T14:00:00Z`, created_by: "Jordan Lee", completed: false, sub_tasks: [], ...more });
+const LAB_TASKS = [
+  [
+    lab(1, "Seal the raceway where it meets the brick", { assigned_to: "Sam Patel", due_date: "2026-12-18" }),
+    lab(2, "Replace the cracked face on the letter D", { assigned_to: "Alex Rivera", due_date: "2026-12-29" }),
+    { text: "Take down the old banner", timestamp: "2026-12-14T09:00:00Z", created_by: "Jordan Lee", completed: false, sub_tasks: [] },
+    lab(4, "Confirm the timer is set for dusk", { completed: true }),
+  ],
+  [lab(5, "Order the hanging bracket", { depends_on: ["task_lab_6"] }), lab(6, "Measure the bracket holes")],
+];
 const PEOPLE = [["Alex Rivera", user.email], ["Jordan Lee", "jordan.lee@example.com"], ["Sam Patel", "sam.patel@example.com"]];
 export const JOBS = [
   { client_name: "Riverside Dental", title: "Channel letters and monument", est_inv_at: "EST-2041", current_stage: "installation", install_location: "410 Harbor Way, Covington, KY", customer_id: id("d", 1) },
   { client_name: "Oak & Iron BBQ", title: "Blade sign", est_inv_at: "INV-1187", current_stage: "fabrication", install_location: "88 Mill St, Cincinnati, OH", customer_id: id("d", 2) },
   { client_name: "Northgate Auto Group", title: "Pylon reface", est_inv_at: "INV-1203", current_stage: "production", install_location: "2200 Northgate Blvd, Florence, KY", customer_id: id("d", 3) },
   { client_name: "Fairview Elementary", title: "Digital message center", est_inv_at: "EST-2058", current_stage: "permitting", install_location: "15 School Ln, Loveland, OH", customer_id: "" },
-].map((job, index) => ({ id: id("b", index + 1), company_id: user.company_id, products: [], completed: false, ...job, updated_date: `2026-12-2${index}T12:00:00Z`, created_date: "2026-11-02T12:00:00Z" }));
+].map((job, index) => ({ id: id("b", index + 1), company_id: user.company_id, products: [], completed: false, ...job, notes: LAB_TASKS[index] || [], updated_date: `2026-12-2${index}T12:00:00Z`, created_date: "2026-11-02T12:00:00Z" }));
 
 const TAGS = ["Before", "After", "Measurements", "Damage", "Electrical", "Site Survey"];
 const two = (value) => String(value).padStart(2, "0");
@@ -42,7 +53,7 @@ const makePhotos = (count) => Array.from({ length: count }, (_, index) => {
 });
 
 export const files = new Map();
-export const db = makeDb({ MediaAsset: makePhotos(76), WorkOrder: JOBS });
+export const db = makeDb({ MediaAsset: makePhotos(76), WorkOrder: JOBS, GeneralTask: [{ id: id("f", 1), text: "Photograph the shop's new router", company_id: user.company_id, assigned_to: ["Alex Rivera"], stage: "installation", completed: false, sub_tasks: [] }] });
 export const calls = [];
 const refusal = (message, status, code) => Object.assign(new Error(message), { status, code });
 
@@ -52,7 +63,7 @@ const shownPart = (asset, base) => (asset.annotated && asset.objects[`edited_${b
 function open({ objects, operation_id: _operation, checksum: _checksum, ...asset }) {
   const parts = Object.fromEntries(Object.entries(objects).filter(([, object]) => object.status === "stored").map(([part, { provider, size }]) => [part, { provider, size }]));
   const thumb = objects[shownPart({ ...asset, objects }, "thumb")];
-  return { ...asset, parts, links: thumb ? { thumb: link(thumb) } : {}, has_tile: Boolean(thumb) };
+  return { ...asset, parts, links: thumb ? { thumb: link(thumb) } : {}, has_tile: Boolean(thumb), task_links: db.MediaTaskLink.rows.filter((row) => row.media_id === asset.id).length };
 }
 const describe = (job) => ({ id: job.id, client_name: job.client_name, job_title: job.title, job_ref: job.est_inv_at, stage: job.current_stage, address: job.install_location });
 const jobOf = (workOrderId) => JOBS.find((job) => job.id === workOrderId);
@@ -80,7 +91,32 @@ const PROVIDERS = [["app", "App storage (private)", true, false], ["google_drive
 const appTargets = (parts) => Object.fromEntries(parts.map((part) => [part, { method: "app" }]));
 const kept = (sent) => Object.fromEntries(Object.entries(sent).map(([part, { key, size }]) => [part, { provider: "app", key, size, status: "stored" }]));
 
+const tasks = makeTasks({ db, open, describe, refusal, user });
+const attachSent = async (sent) => {
+  for (const { media_id, task } of sent) if (media_id && task) await tasks.attach({ task, ids: [media_id], role: task.role });
+};
+
+// The two saves boards use, with the check for missing proof in front.
+export const GATEWAYS = {
+  fieldHistoryAction: async ({ entity_type, entity_id, next_fields }) => {
+    tasks.check(entity_type, await db[entity_type].get(entity_id), next_fields);
+    return { success: true, record: await db[entity_type].update(entity_id, next_fields) };
+  },
+  staffEntityWrite: async ({ entity, op, data, id: target, query, update }) => {
+    if (op === "create") return { success: true, record: await db[entity].create(data) };
+    tasks.check(entity, await db[entity].get(target), update.$set);
+    return { success: true, result: await db[entity].updateMany(query, update) };
+  },
+  staffDataRead: async ({ entity, id: target, query, sort, limit, skip, entities }) => {
+    if (entities) return { entities: Object.fromEntries(await Promise.all(entities.map(async (ask) => [ask.entity, await db[ask.entity].filter(ask.query, ask.sort, ask.limit || 100, ask.skip || 0)]))) };
+    if (target) return { item: await db[entity].get(target) };
+    return { items: await db[entity].filter(query, sort, limit || 100, skip || 0) };
+  },
+  listAuthorizedUserDirectory: async () => ({ success: true, viewer: user, users: PEOPLE.map(([full_name, email], index) => ({ id: `u${index}`, full_name, email })) }),
+};
+
 const ANSWERS = {
+  ...tasks.answers,
   bootstrap: () => ({ can: CAN, company: { name: "Lab Signs", logo_url: "" }, tags: settings.tags.filter((tag) => !tag.archived).map((tag) => tag.name), tag_library: settings.tags, capture: settings.capture, storage: { photos: "Google Drive" } }),
   list: async ({ filters, oldest_first, limit, cursor }) => {
     const query = queryFor(filters);
@@ -108,9 +144,12 @@ const ANSWERS = {
     return { job: describe(jobOf(work_order_id)), total: await db.MediaAsset.count(query), items: (await db.MediaAsset.filter(query, "-captured_at", 8)).map(open) };
   },
   begin_uploads: async ({ items }) => ({
-    items: await Promise.all(items.map(async ({ operation_id, work_order_id, parts, name, mime, size, gps, duration, ...fields }) => {
+    items: await Promise.all(items.map(async ({ operation_id, work_order_id, parts, name, mime, size, gps, duration, task, ...fields }) => {
       const same = db.MediaAsset.rows.find((row) => row.checksum === fields.checksum && row.work_order_id === work_order_id && row.status === "ready");
-      if (same) return { operation_id, media_id: same.id, state: "duplicate", asset: open(same) };
+      if (same) {
+        await attachSent([{ media_id: same.id, task }]);
+        return { operation_id, media_id: same.id, state: "duplicate", asset: open(same) };
+      }
       const job = jobOf(work_order_id);
       const asset = await db.MediaAsset.create({
         ...fields, operation_id, work_order_id, client_name: job.client_name, job_title: job.title, job_ref: job.est_inv_at, stage: job.current_stage, status: "uploading", file_name: name, mime_type: mime,
@@ -120,14 +159,11 @@ const ANSWERS = {
       return { operation_id, media_id: asset.id, state: "upload", targets: appTargets(parts) };
     })),
   }),
-  complete_uploads: ({ items }) => ({
-    items: items.map(({ operation_id, media_id, parts }) => {
-      const asset = photo(media_id);
-      asset.objects = kept(parts);
-      asset.status = "ready";
-      return { operation_id, media_id, asset: open(asset), missing: [] };
-    }),
-  }),
+  complete_uploads: async ({ items }) => {
+    for (const { media_id, parts } of items) Object.assign(photo(media_id), { objects: kept(parts), status: "ready" });
+    await attachSent(items);
+    return { items: items.map(({ operation_id, media_id }) => ({ operation_id, media_id, asset: open(photo(media_id)), missing: [] })) };
+  },
   cancel_uploads: () => ({ ok: true }),
   update: async ({ media_id, description, tags }) => ({ asset: open(await db.MediaAsset.update(media_id, { ...(description !== undefined && { description }), ...(tags && { tags }) })) }),
   tag: async ({ ids, add = [], remove = [] }) => {
@@ -140,7 +176,7 @@ const ANSWERS = {
     const { updated } = await db.MediaAsset.updateMany({ id: { $in: ids } }, { $set: { work_order_id, client_name: job.client_name, job_title: job.title, job_ref: job.est_inv_at, stage: job.current_stage } });
     return { moved: updated, skipped: 0 };
   },
-  delete: async ({ ids }) => ({ deleted: (await db.MediaAsset.updateMany({ id: { $in: ids } }, { $set: { status: "deleted", deleted_at: new Date().toISOString(), deleted_by: user.full_name } })).updated, skipped: 0 }),
+  delete: async ({ ids, confirmed }) => (!confirmed && db.MediaTaskLink.rows.some((row) => ids.includes(row.media_id)) ? Promise.reject(refusal('This photo is attached to "a task". Deleting it takes it off.', 422, "attached")) : { deleted: (await db.MediaAsset.updateMany({ id: { $in: ids } }, { $set: { status: "deleted", deleted_at: new Date().toISOString(), deleted_by: user.full_name } })).updated, skipped: 0 }),
   restore: async ({ ids }) => ({ restored: (await db.MediaAsset.updateMany({ id: { $in: ids } }, { $set: { status: "ready" } })).updated }),
   annotation_open: ({ media_id, version }) => {
     const asset = photo(media_id);

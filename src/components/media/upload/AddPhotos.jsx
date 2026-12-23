@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { Camera, FolderOpen, ImageUp } from "lucide-react";
+import { Camera, FolderOpen, Images, ImageUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
@@ -7,18 +7,20 @@ import { cn } from "@/lib/utils";
 import CameraCapture from "../capture/CameraCapture";
 import { jobDetail, rememberJob } from "../jobs";
 import JobPicker from "../JobPicker";
+import { roleOf } from "../tasks/taskModel";
+import { ABOVE, SHEET } from "../ui";
 import { useMediaSetup } from "../useMediaSetup";
 import { PHOTO_TYPES, VIDEO_TYPES } from "./prepareFile";
 import { addUploads } from "./uploadManager";
 import { useFileDrop } from "./useFileDrop";
 
-const SHEET = "max-h-[92vh] overflow-y-auto max-sm:bottom-0 max-sm:top-auto max-sm:translate-y-0 max-sm:rounded-t-2xl";
-
-// `files` are already chosen when someone dropped or pasted them.
-export default function AddPhotos({ job: given, files = [], onClose }) {
+// `files` are already chosen when someone dropped or pasted them. With a
+// `task`, the photos go on it as well, and onExisting offers the ones the job
+// already has.
+export default function AddPhotos({ job: given, files = [], task, tags: start = [], note, onExisting, onClose }) {
   const { tags } = useMediaSetup();
   const [job, setJob] = useState(given);
-  const [chosen, setChosen] = useState([]);
+  const [chosen, setChosen] = useState(start);
   const [description, setDescription] = useState("");
   const [camera, setCamera] = useState(false);
   const picker = useRef(null);
@@ -26,19 +28,19 @@ export default function AddPhotos({ job: given, files = [], onClose }) {
   const send = (list) => {
     if (!list.length) return;
     rememberJob(job.id);
-    addUploads(list, { job, tags: chosen, description: description.trim() });
+    addUploads(list, { job, task, tags: chosen, description: description.trim() });
     onClose();
   };
   const drop = useFileDrop(send, Boolean(job) && !camera);
   const flip = (tag) => setChosen(chosen.includes(tag) ? chosen.filter((known) => known !== tag) : [...chosen, tag]);
 
-  if (camera) return <CameraCapture job={job} tags={chosen} description={description.trim()} onClose={onClose} />;
+  if (camera) return <CameraCapture job={job} task={task} tags={chosen} description={description.trim()} onClose={onClose} />;
   return (
     <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
-      <DialogContent className={SHEET}>
+      <DialogContent className={cn(SHEET, ABOVE)}>
         <DialogHeader className="text-left">
-          <DialogTitle>{files.length ? `Add ${files.length} ${files.length === 1 ? "file" : "files"}` : "Add photos"}</DialogTitle>
-          <DialogDescription>{job ? "Tags and the description go on every photo you add now." : "Which job are they for?"}</DialogDescription>
+          <DialogTitle>{task ? roleOf(task.role).add : files.length ? `Add ${files.length} ${files.length === 1 ? "file" : "files"}` : "Add photos"}</DialogTitle>
+          <DialogDescription>{job ? note || "Tags and the description go on every photo you add now." : "Which job are they for?"}</DialogDescription>
         </DialogHeader>
         {!job ? <JobPicker onPick={setJob} /> : (
           <div {...drop.bind} className={cn("space-y-4 rounded-lg", drop.over && "outline-dashed outline-2 outline-offset-4 outline-violet-500")}>
@@ -71,6 +73,7 @@ export default function AddPhotos({ job: given, files = [], onClose }) {
               <div className="grid grid-cols-2 gap-2">
                 <Button className="h-14 bg-violet-600 text-base text-white hover:bg-violet-700" onClick={() => setCamera(true)}><Camera />Camera</Button>
                 <Button className="h-14 text-base" variant="outline" onClick={() => picker.current.click()}><FolderOpen />Choose files</Button>
+                {onExisting && <Button className="col-span-2 h-12" variant="outline" onClick={() => onExisting(job)}><Images />Use photos this job already has</Button>}
                 <p className="col-span-2 text-center text-xs text-muted-foreground max-md:hidden">You can also drop files here or paste a picture.</p>
               </div>
             )}

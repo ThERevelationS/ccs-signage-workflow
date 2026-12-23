@@ -36,6 +36,10 @@ import { stageForTaskDescription } from "@/components/workflow/taskStageMap";
 import LoadErrorBanner from "@/components/LoadErrorBanner";
 import { CcsDateField } from "@/components/ui/ccs-date-field";
 import TrainingSection from "@/components/training/TrainingSection";
+import TaskPhotosButton from "@/components/media/tasks/TaskPhotosButton";
+import { useJobChanges } from "@/components/media/tasks/jobChanges";
+import { jobTask, officeTask } from "@/components/media/tasks/taskModel";
+import { showMissingProof } from "@/components/media/tasks/openTask";
 
 const GeneralTask = staffEntities.GeneralTask;
 
@@ -323,8 +327,8 @@ export default function MyWorkflow() {
   // Reload path (mutation conflicts, dialog closes, banner retry): the task
   // rows and board snapshot refresh; the roster/settings extras mount once
   // with the bundle and are not re-pulled, same as before.
-  const loadMyWorkOrders = async () => {
-    setIsLoading(true);
+  const loadMyWorkOrders = async ({ quiet = false } = {}) => {
+    if (!quiet) setIsLoading(true);
     try {
       const [allOrders, taskRows] = await Promise.all([
         fetchAllWorkOrders({ preferSnapshot: true }).then((rows) =>
@@ -340,6 +344,15 @@ export default function MyWorkflow() {
     }
     setIsLoading(false);
   };
+
+  // A task finished or added from the photo screens shows here right away.
+  useJobChanges((id, job) => {
+    if (!job || !workOrders.some((row) => row.id === id)) {
+      loadMyWorkOrders({ quiet: true });
+      return;
+    }
+    setWorkOrders((current) => current.map((row) => (row.id === id ? { ...row, notes: job.notes || [], updated_date: job.updated_date } : row)));
+  });
 
   // Persist a targeted task change back to the right entity. Work Order tasks use
   // identity-safe optimistic concurrency; GeneralTask keeps its one-task record model.
@@ -363,6 +376,7 @@ export default function MyWorkflow() {
         setWorkOrders(prev => prev.map(w => w.id === wo.id ? { ...w, notes: updatedNotes, _generalRecord: saved } : w));
         return updatedNotes;
       } catch (error) {
+        if (showMissingProof(error, officeTask(wo._generalRecord))) return null;
         console.error("General task update blocked:", error);
         await loadMyWorkOrders();
         alert(error?.message || "This general task changed in another session. The latest task was reloaded.");
@@ -384,6 +398,7 @@ export default function MyWorkflow() {
         : w));
       return savedNotes;
     } catch (error) {
+      if (showMissingProof(error, jobTask(wo.id, task))) return null;
       console.error("Work order task update blocked:", error);
       await loadMyWorkOrders();
       alert(error?.message || "This task changed in another session. The latest work orders were reloaded.");
@@ -983,6 +998,7 @@ export default function MyWorkflow() {
                                         </div>
                                       )}
                                     </div>
+                                    {!isEditingThisTask && <TaskPhotosButton task={wo._isGeneral ? officeTask(wo._generalRecord) : jobTask(wo.id, item.task)} />}
                                     {!isEditingThisTask && (
                                       <Button 
                                         variant="ghost" 

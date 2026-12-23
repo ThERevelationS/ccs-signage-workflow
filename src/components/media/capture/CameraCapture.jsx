@@ -6,7 +6,7 @@ const MarkupEditor = lazyPage(() => import("../editor/MarkupEditor"));
 
 // Taking photos, with a stop at the markup editor after each one when that's
 // switched on. The camera is released while a photo is being marked up.
-export default function CameraCapture({ job, tags, description, onClose }) {
+export default function CameraCapture({ job, task, tags, description, onClose }) {
   const [taken, setTaken] = useState([]);
   const [last, setLast] = useState("");
   const [editing, setEditing] = useState(null);
@@ -16,6 +16,7 @@ export default function CameraCapture({ job, tags, description, onClose }) {
   return (
     <CameraScreen
       job={job}
+      task={task}
       tags={tags}
       description={description}
       taken={taken}

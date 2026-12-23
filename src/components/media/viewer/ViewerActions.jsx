@@ -7,8 +7,9 @@ import { jobPhotosPath } from "../jobs";
 import { errorText } from "../mediaClient";
 import { DARK_ITEM, DARK_MENU, ToolButton } from "../ui";
 import { restoreWithNotice } from "../useDeletePhotos";
+import TaskMenu from "./TaskMenu";
 
-export default function ViewerActions({ asset, can, logoUrl, plain, onPlain, details, onDetails, strip, onStrip, onMarkUp, onMove, onFullScreen, onDelete, onRestored, busy }) {
+export default function ViewerActions({ asset, can, logoUrl, plain, onPlain, details, onDetails, strip, onStrip, onMarkUp, photoTasks, onAttach, onMove, onFullScreen, onDelete, onRestored, busy }) {
   const download = useDownload();
   const saving = Boolean(download.progress);
   const deleted = asset.status === "deleted";
@@ -20,7 +21,8 @@ export default function ViewerActions({ asset, can, logoUrl, plain, onPlain, det
   return (
     <>
       {deleted && <ToolButton icon={RotateCcw} label="Restore" onClick={async () => { if (await restoreWithNotice([asset.id])) onRestored(); }}>Restore</ToolButton>}
-      {!deleted && asset.kind === "photo" && can.annotate && <ToolButton icon={PenLine} label="Mark up" onClick={onMarkUp} className="bg-violet-600 text-white hover:bg-violet-700">Mark up</ToolButton>}
+      {!deleted && asset.kind === "photo" && can.annotate && <ToolButton icon={PenLine} label="Mark up" onClick={onMarkUp} className="bg-violet-600 text-white hover:bg-violet-700"><span className="max-[359px]:hidden">Mark up</span></ToolButton>}
+      {!deleted && <TaskMenu asset={asset} photoTasks={photoTasks} onAttach={onAttach} />}
       {asset.annotated && <ToolButton icon={ImageIcon} label={plain ? "Show markup" : "Show original"} active={plain} onClick={onPlain}><span className="max-md:hidden">{plain ? "Original" : "Marked up"}</span></ToolButton>}
       {asset.annotated ? (
         <DropdownMenu>

@@ -68,6 +68,10 @@ import {
 } from "@/components/estimator/productStageSync";
 import { loadAuthorizedUserDirectory } from "@/components/user/authorizedUserDirectoryPersistence";
 import { staffEntities } from "@/components/staff/staffEntities";
+import TaskPhotosButton from "@/components/media/tasks/TaskPhotosButton";
+import { useJobChanges } from "@/components/media/tasks/jobChanges";
+import { jobTask } from "@/components/media/tasks/taskModel";
+import { showMissingProof } from "@/components/media/tasks/openTask";
 
 const WorkOrder = staffEntities.WorkOrder;
 
@@ -182,6 +186,14 @@ export default function WorkOrderCard({
 
   const activeNotes = notes.filter((note) => !note.completed);
   const completedNotes = notes.filter((note) => note.completed);
+
+  // A task finished or added from the photo screens shows here right away. While
+  // the details window is open, that window takes care of it.
+  useJobChanges((id, job) => {
+    if (id !== workOrder.id || showDetailsDialog) return;
+    if (job) Object.assign(workOrder, { notes: job.notes || [], updated_date: job.updated_date });
+    onUpdate?.();
+  });
 
   // Per-product operational status rollup — one quiet line on the card so
   // boards can see product progress without opening the workspace.
@@ -357,6 +369,7 @@ export default function WorkOrderCard({
         await ActivityActions.taskCompleted(workOrder, taskText);
       }
     } catch (error) {
+      if (showMissingProof(error, jobTask(workOrder.id, task))) return;
       console.error('Failed to toggle task:', error);
       alert('Failed to toggle task: ' + (error?.message || error));
     }
@@ -383,6 +396,11 @@ export default function WorkOrderCard({
       setIncompleteSubtasksData(null);
       if (onUpdate) onUpdate();
     } catch (error) {
+      if (showMissingProof(error, jobTask(workOrder.id, task))) {
+        setShowIncompleteSubtasksDialog(false);
+        setIncompleteSubtasksData(null);
+        return;
+      }
       console.error('Failed to complete all subtasks:', error);
       alert('Failed to complete all subtasks: ' + (error?.message || error));
     }
@@ -1174,6 +1192,7 @@ export default function WorkOrderCard({
                                         className="cursor-pointer hover:bg-white/70 rounded px-1 transition-colors flex-1">
                                         <p className="text-gray-700 text-xs leading-snug">{note.text}</p>
                                       </div>
+                                      {Array.isArray(workOrder.notes) && <TaskPhotosButton task={jobTask(workOrder.id, note)} />}
                                       <div onClick={(e) => e.stopPropagation()}>
                                         <MultiUserSelectInline
                                           users={allUsers}
@@ -1374,6 +1393,7 @@ export default function WorkOrderCard({
 
                                   <p className="text-gray-600 text-xs leading-snug line-through">{note.text}</p>
                                 </div>
+                                <TaskPhotosButton task={jobTask(workOrder.id, note)} />
                               </>
                           }
                           </div>);

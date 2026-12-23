@@ -2,9 +2,10 @@
 // Swaps the server for the made-up one, in this browser tab only. Nothing is
 // read from or written to the app's own data.
 import { base44 } from "@/api/base44Client";
-import { answer, db, files, user } from "./fakeServer";
+import { answer, db, files, GATEWAYS, user } from "./fakeServer";
 
 const FUNCTIONS = {
+  ...GATEWAYS,
   verifySession: async () => ({ valid: true, token: "lab", user }),
   boardFeed: async ({ entity }) => ({ rows: structuredClone(entity === "WorkOrder" ? db.WorkOrder.rows : []), cursor: "", truncated: false }),
   mediaAction: answer,
@@ -24,7 +25,7 @@ export function install() {
   base44.functions.invoke = async (name, payload = {}) => {
     const run = FUNCTIONS[name];
     if (!run) throw refuse(Object.assign(new Error(`${name} is not part of this test.`), { status: 404 }));
-    return { data: await run(payload).catch((error) => { throw refuse(error); }) };
+    return { status: 200, data: await run(payload).catch((error) => { throw refuse(error); }) };
   };
   const Real = window.XMLHttpRequest;
   window.XMLHttpRequest = class extends Real {

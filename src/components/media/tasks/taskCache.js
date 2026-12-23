@@ -1,6 +1,7 @@
-// Keeps every open screen in step after a task, or the photos on it, change.
+// Where each answer about a task is kept, and how open screens stay in step
+// after a task, or the photos on it, change.
 import { queryClientInstance as client } from "@/lib/query-client";
-import { patchPhotos } from "../mediaCache";
+import { patchPhotos, recheckTasks } from "../mediaCache";
 import { OFFICE, taskKey } from "./taskModel";
 
 export const taskStateKey = ({ work_order_id, task_id, text, timestamp }) => ["media", "task", work_order_id, task_id || `${timestamp} ${text}`];
@@ -13,10 +14,7 @@ export const marksKey = (scope) => ["media", "taskMarks", scope];
 
 // `state` is the task as the server just returned it, which saves asking again.
 export function taskChanged(task, { photos = [], state } = {}) {
-  if (photos.length) patchPhotos(photos, ({ task_links }) => ({ task_links: Math.max(1, task_links || 0) }));
   if (state) client.setQueryData(taskStateKey(task), state);
-  else client.invalidateQueries({ queryKey: ["media", "task"] });
-  client.invalidateQueries({ queryKey: ["media", "photoTasks"] });
-  client.invalidateQueries({ queryKey: ["media", "punchList"] });
-  client.invalidateQueries({ queryKey: marksKey(markScope(task)) });
+  if (photos.length) patchPhotos(photos, ({ task_links }) => ({ task_links: Math.max(1, task_links || 0) }));
+  else recheckTasks(state ? ["photoTasks", "punchList", "taskMarks"] : undefined);
 }

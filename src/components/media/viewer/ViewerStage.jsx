@@ -16,7 +16,7 @@ function Problem({ text }) {
 
 // One photo or video. The small picture the gallery already has stands in until
 // the full one arrives, so there is never an empty screen.
-export default function ViewerStage({ asset, part, neighbors, onStep }) {
+export default function ViewerStage({ asset, part, neighbors, photoTasks, onPin, onStep }) {
   const { url, error } = usePhotoLink(asset, part, neighbors);
   const [picture, setPicture] = useState(null);
   const [broken, setBroken] = useState(false);
@@ -36,7 +36,7 @@ export default function ViewerStage({ asset, part, neighbors, onStep }) {
   if (error) return <Problem text={error} />;
   if (broken) return <Problem text={video ? "This browser can't play this video. Download it to watch it." : "This browser can't open this photo's format. Download the original to view it."} />;
   if (video && url) return <video src={url} poster={tile || undefined} controls playsInline preload="metadata" onError={() => setBroken(true)} className="absolute inset-0 h-full w-full object-contain" />;
-  if (picture) return <ZoomPhoto asset={asset} picture={picture} marked={part === "shown" && asset.annotated} onStep={onStep} />;
+  if (picture) return <ZoomPhoto asset={asset} picture={picture} marked={part === "shown" && asset.annotated} photoTasks={photoTasks} onPin={onPin} onStep={onStep} />;
   return (
     <>
       {tile && <img src={tile} alt="" className="absolute inset-0 h-full w-full object-contain" />}

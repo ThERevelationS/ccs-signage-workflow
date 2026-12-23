@@ -1,6 +1,6 @@
 import { memo, useRef } from "react";
 import { Link } from "react-router-dom";
-import { Check, PenLine, Play } from "lucide-react";
+import { Check, ListTodo, PenLine, Play } from "lucide-react";
 import { cn } from "@/lib/utils";
 import MediaThumb from "../MediaThumb";
 import { jobPhotosPath } from "../jobs";
@@ -62,6 +62,7 @@ function PhotoTile({ asset, height, selected, selecting, display, showJob, onOpe
           </span>
         )}
         <span className="absolute right-1.5 top-1.5 flex gap-1 text-white">
+          {asset.task_links > 0 && <span title="On a task" className="grid h-6 w-6 place-items-center rounded-md bg-black/60"><ListTodo className="h-3.5 w-3.5" aria-label="On a task" /></span>}
           {asset.annotated && <span title="Marked up" className="grid h-6 w-6 place-items-center rounded-md bg-black/60"><PenLine className="h-3.5 w-3.5" aria-label="Marked up" /></span>}
           {asset.kind === "video" && (
             <span className="flex h-6 items-center gap-1 rounded-md bg-black/60 px-1.5 text-[11px] font-medium tabular-nums">

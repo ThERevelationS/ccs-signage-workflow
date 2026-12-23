@@ -6,6 +6,9 @@ import { photoLink } from "../links";
 import { ToolButton } from "../ui";
 import { usePointers } from "../usePointers";
 import { useViewport } from "../viewport";
+import PinHint from "./PinHint";
+import PinLayer from "./PinLayer";
+import { toOriginal } from "./pinFrame";
 
 const SWIPE = 60;
 
@@ -23,7 +26,7 @@ function useSharper(asset, picture, view, marked) {
   return sharp || picture.url;
 }
 
-export default function ZoomPhoto({ asset, picture, marked, onStep }) {
+export default function ZoomPhoto({ asset, picture, marked, photoTasks, onPin, onStep }) {
   const box = useMemo(() => ({ x: 0, y: 0, w: picture.w, h: picture.h }), [picture]);
   const viewport = useViewport(box);
   const { frame, view, fit, move, zoomBy, zoomed, limits } = viewport;
@@ -32,6 +35,13 @@ export default function ZoomPhoto({ asset, picture, marked, onStep }) {
   const lastTap = useRef({ at: 0, point: [0, 0] });
   const source = useSharper(asset, picture, view, marked);
 
+  const { placing } = photoTasks;
+  const pinAt = (point) => {
+    const spot = { x: (point[0] - view.x) / (picture.w * view.scale), y: (point[1] - view.y) / (picture.h * view.scale) };
+    const onPhoto = spot.x >= 0 && spot.x <= 1 && spot.y >= 0 && spot.y <= 1;
+    if (onPhoto && photoTasks.ready) onPin(toOriginal(spot, photoTasks.frame));
+  };
+
   const zoomTo = (point) => (zoomed ? fit() : zoomBy(3, point));
   const pointers = usePointers(viewport, {
     start: (point) => { press.current = { point, moved: 0 }; },
@@ -39,12 +49,16 @@ export default function ZoomPhoto({ asset, picture, marked, onStep }) {
       const [dx, dy] = [point[0] - press.current.point[0], point[1] - press.current.point[1]];
       press.current.moved = Math.max(press.current.moved, Math.hypot(dx, dy));
       if (zoomed) move((current) => ({ ...current, x: current.x + point[0] - last[0], y: current.y + point[1] - last[1] }));
-      else if (event.pointerType !== "mouse" && Math.abs(dx) > Math.abs(dy)) setSlide(dx);
+      else if (!placing && event.pointerType !== "mouse" && Math.abs(dx) > Math.abs(dy)) setSlide(dx);
     },
     end: (point) => {
       if (!zoomed && Math.abs(slide) > SWIPE) onStep(slide < 0 ? 1 : -1);
       setSlide(0);
       if (press.current.moved > 8) return;
+      if (placing) {
+        pinAt(point);
+        return;
+      }
       const { at, point: tapped } = lastTap.current;
       const again = Date.now() - at < 320 && Math.hypot(point[0] - tapped[0], point[1] - tapped[1]) < 30;
       lastTap.current = { at: again ? 0 : Date.now(), point };
@@ -55,7 +69,7 @@ export default function ZoomPhoto({ asset, picture, marked, onStep }) {
 
   return (
     <>
-      <div ref={frame} {...pointers} className={cn("absolute inset-0 touch-none overflow-hidden", zoomed && "cursor-grab active:cursor-grabbing")}>
+      <div ref={frame} {...pointers} className={cn("absolute inset-0 touch-none overflow-hidden", placing ? "cursor-crosshair" : zoomed && "cursor-grab active:cursor-grabbing")}>
         {view && (
           <div className={cn("absolute inset-0", !slide && "transition-transform duration-200")} style={{ transform: `translateX(${slide}px)` }}>
             <img
@@ -69,6 +83,8 @@ export default function ZoomPhoto({ asset, picture, marked, onStep }) {
           </div>
         )}
       </div>
+      {view && photoTasks.visible && <PinLayer tasks={photoTasks.tasks} frame={photoTasks.frame} view={view} picture={picture} slide={slide} inert={Boolean(placing)} />}
+      {placing && <PinHint ready={photoTasks.ready} onCancel={photoTasks.stopPlacing} />}
       <div className="absolute bottom-3 right-3 flex items-center rounded-lg bg-black/60 max-md:hidden">
         <ToolButton icon={Minus} label="Zoom out" disabled={!zoomed} onClick={() => zoomBy(1 / 1.5)} />
         <span className="w-12 text-center text-xs text-neutral-300 tabular-nums">{view ? Math.round((view.scale / limits.min) * 100) : 100}%</span>

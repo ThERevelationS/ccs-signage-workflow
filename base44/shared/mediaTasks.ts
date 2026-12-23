@@ -351,7 +351,7 @@ export async function punchList(ctx: MediaContext, body: any) {
 // ---------- photos that move or go away ----------
 
 // Runs before photos are deleted or moved, so tasks don't quietly lose them.
-export async function checkTaskPhotos(ctx: MediaContext, links: any[], act: 'delete' | 'move', confirmed: boolean) {
+export async function checkTaskPhotos(ctx: MediaContext, links: any[], act: 'delete' | 'move', confirmed: boolean, total: number) {
   if (!links.length) return;
   const tasks = await tasksBehind(ctx, links);
   const live = links.filter((link) => tasks.has(taskKey(link)));
@@ -363,7 +363,8 @@ export async function checkTaskPhotos(ctx: MediaContext, links: any[], act: 'del
   const photos = new Set(live.map((link) => link.media_id)).size;
   const names = unique(live.map((link) => short(tasks.get(taskKey(link)).text)));
   const where = names.length > 3 ? `${names.slice(0, 2).join(', ')} and ${names.length - 2} other tasks` : new Intl.ListFormat('en').format(names);
-  const message = `${photos === 1 ? 'One of these photos is' : `${photos} of these photos are`} attached to ${where}. ${act === 'delete' ? 'Deleting' : 'Moving'} ${photos === 1 ? 'it' : 'them'} takes ${photos === 1 ? 'it' : 'them'} off.`;
+  const which = total === 1 ? 'This photo is' : photos === 1 ? 'One of these photos is' : `${photos} of these photos are`;
+  const message = `${which} attached to ${where}. ${act === 'delete' ? 'Deleting' : 'Moving'} ${photos === 1 ? 'it' : 'them'} takes ${photos === 1 ? 'it' : 'them'} off.`;
   throw Object.assign(mediaError(message, 422), { code: 'attached' });
 }
 

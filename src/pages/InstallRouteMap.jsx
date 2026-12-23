@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { base44 } from "@/api/base44Client";
+import { staffEntities } from "@/components/staff/staffEntities";
 import { useAllWorkOrders } from "@/lib/workOrderCache";
 import { createPageUrl } from "@/utils";
 import { CcsDateField } from "@/components/ui/ccs-date-field";
@@ -12,6 +12,17 @@ const dayKey = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2,
 const parseDay = (s) => { const d = s ? new Date(`${s}T00:00:00`) : null; return d && !Number.isNaN(d.getTime()) ? d : null; };
 const fmtDay = (d) => d.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
 const ORIGIN_KEY = "installRouteMap.origin";
+
+// Goes through the same checked save as every other change to a job.
+async function saveStopOrder(id, install_route_order) {
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const job = await staffEntities.WorkOrder.get(id);
+    if (!job) break;
+    const { updated } = await staffEntities.WorkOrder.updateMany({ id, updated_date: job.updated_date }, { $set: { install_route_order } });
+    if (updated === 1) return;
+  }
+  throw new Error("Could not save the stop order. Reload and try again.");
+}
 
 const urlParam = (name) => {
   try { return new URLSearchParams(window.location.search).get(name); } catch { return null; }
@@ -68,7 +79,7 @@ export default function InstallRouteMap() {
       next.forEach((s, i) => {
         const want = i + 1;
         if (Number(s.wo.install_route_order) !== want) {
-          writes.push(base44.entities.WorkOrder.update(s.wo.id, { install_route_order: want }));
+          writes.push(saveStopOrder(s.wo.id, want));
         }
       });
       if (writes.length) await Promise.all(writes);

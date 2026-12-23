@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Download, FolderInput, Loader2, RotateCcw, Trash2, X } from "lucide-react";
+import { ClipboardPlus, Download, FolderInput, Loader2, RotateCcw, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { toast } from "@/components/ui/use-toast";
@@ -7,6 +7,7 @@ import { tagPhotos } from "../bulk";
 import { useDownload } from "../downloads";
 import { errorText, mediaCall } from "../mediaClient";
 import MoveDialog from "../MoveDialog";
+import AttachDialog from "../tasks/AttachDialog";
 import { restoreWithNotice, useDeletePhotos } from "../useDeletePhotos";
 import TagMenu from "./TagMenu";
 
@@ -16,8 +17,13 @@ export default function SelectionBar({ items, total, request, selection, tags, l
   const photos = useMemo(() => items.filter((item) => selection.selected.has(item.id)), [items, selection.selected]);
   const [busy, setBusy] = useState(false);
   const [moving, setMoving] = useState(false);
+  const [attaching, setAttaching] = useState(false);
   const download = useDownload();
   const trash = useDeletePhotos();
+  // A task belongs to one job. Photos that aren't loaded yet could be from any.
+  const [first] = photos;
+  const oneJob = Boolean(first) && (jobId || (photos.length === ids.length && photos.every((photo) => photo.work_order_id === first.work_order_id)));
+  const attach = () => (oneJob ? setAttaching(true) : toast({ title: "Select photos from one job", description: "A task belongs to one job, and so do the photos on it." }));
 
   const run = async (work) => {
     setBusy(true);
@@ -51,11 +57,12 @@ export default function SelectionBar({ items, total, request, selection, tags, l
           <Button variant="outline" size="sm" onClick={download.cancel}>Cancel</Button>
         </span>
       ) : ids.length > 0 && (
-        <span className="ml-auto flex items-center gap-0.5">
+        <span className="ml-auto flex flex-wrap items-center gap-0.5">
           {deleted ? (
             <Button variant="ghost" size="sm" className="h-9" disabled={working} onClick={() => run(async () => { if (await restoreWithNotice(ids)) selection.clear(); })}><RotateCcw />Restore</Button>
           ) : (
             <>
+              <Button variant="ghost" size="sm" className="h-9" disabled={working} onClick={attach}><ClipboardPlus />Task</Button>
               <TagMenu tags={tags} photos={photos} busy={working} onChange={(change) => run(() => tagPhotos(ids, change))} />
               <Button variant="ghost" size="sm" className="h-9" disabled={working} onClick={() => setMoving(true)}><FolderInput />Move</Button>
               <DropdownMenu>
@@ -71,6 +78,8 @@ export default function SelectionBar({ items, total, request, selection, tags, l
         </span>
       )}
       {moving && <MoveDialog ids={ids} from={jobId} onClose={() => setMoving(false)} onMoved={() => { setMoving(false); selection.clear(); }} />}
+      {attaching && <AttachDialog ids={ids} job={{ id: first.work_order_id, client_name: first.client_name }} onClose={() => setAttaching(false)} onAttached={selection.clear} />}
+      {trash.dialog}
     </div>
   );
 }

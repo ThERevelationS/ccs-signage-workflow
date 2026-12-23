@@ -9,6 +9,16 @@ export const summaryKey = (jobId) => ["media", "summary", jobId];
 export const itemKey = (id) => ["media", "item", id];
 export const reloadLists = () => client.invalidateQueries({ queryKey: LISTS });
 
+// Tags, markup, moves and deletions can all change what a task still needs, so
+// open task screens are read again after any of them.
+const TASK_DATA = ["task", "photoTasks", "punchList", "taskMarks"];
+export const recheckTasks = (kinds = TASK_DATA) => client.invalidateQueries({ queryKey: ["media"], predicate: ({ queryKey }) => kinds.includes(queryKey[1]) });
+let recheckTimer = null;
+const recheckSoon = () => {
+  clearTimeout(recheckTimer);
+  recheckTimer = setTimeout(() => recheckTasks(), 300);
+};
+
 const eachList = (edit) => {
   for (const [key, data] of client.getQueriesData({ queryKey: LISTS })) {
     if (data) client.setQueryData(key, { ...data, pages: edit(data.pages, key) });
@@ -30,6 +40,7 @@ export function photoAdded(asset) {
     const belongs = (scope === "all" || scope === asset.work_order_id) && !hasFilters(filters) && !filters.deleted;
     return belongs ? insertPhoto(pages, asset, oldestFirst) : pages;
   });
+  if (asset.task_links) recheckSoon();
   refreshSoon();
 }
 
@@ -38,6 +49,7 @@ export function patchPhotos(ids, change) {
   eachList((pages) => pages.map((page) => ({ ...page, items: page.items.map((item) => (chosen.has(item.id) ? { ...item, ...change(item) } : item)) })));
   for (const id of ids) client.setQueryData(itemKey(id), (known) => known && { ...known, asset: { ...known.asset, ...change(known.asset) } });
   client.invalidateQueries({ queryKey: ["media", "summary"] });
+  recheckTasks();
 }
 
 // `stays` keeps a photo in some lists, such as the company feed after it moves
@@ -54,5 +66,6 @@ export function dropPhotos(ids, stays = () => false) {
     });
     return next.map((page) => (typeof page.total === "number" ? { ...page, total: Math.max(0, page.total - dropped) } : page));
   });
+  recheckTasks();
   refreshSoon();
 }

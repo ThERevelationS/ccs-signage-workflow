@@ -1,11 +1,13 @@
 import { CloudOff, Film, Image as ImageIcon, Loader2, TriangleAlert } from "lucide-react";
+import { sameTask } from "../tasks/taskModel";
 import { isFinished, uploadStatus, useUploads } from "./useUploads";
 
 const ICONS = { failed: TriangleAlert, offline: CloudOff, storage: CloudOff };
 
-// Photos on their way in, shown in the gallery they're headed for.
-export default function PendingUploads({ jobId }) {
-  const waiting = useUploads().filter((item) => !isFinished(item) && (!jobId || item.jobId === jobId));
+// Photos on their way in, shown in the gallery or on the task they're headed for.
+export default function PendingUploads({ jobId, task }) {
+  const headedHere = (item) => (task ? Boolean(item.task) && sameTask(item.task, task) : !jobId || item.jobId === jobId);
+  const waiting = useUploads().filter((item) => !isFinished(item) && headedHere(item));
   if (!waiting.length) return null;
   return (
     <ul aria-label="Photos being added" className="flex gap-2 overflow-x-auto rounded-xl border bg-background p-2">

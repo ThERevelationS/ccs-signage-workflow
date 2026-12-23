@@ -3,7 +3,10 @@ import { Link } from "react-router-dom";
 import { CheckCircle2, ChevronDown, ChevronUp, CloudOff, Loader2, RotateCcw, TriangleAlert, X } from "lucide-react";
 import { useAuth } from "@/components/auth/EmailGate";
 import { Button } from "@/components/ui/button";
+import { toast } from "@/components/ui/use-toast";
 import { photoAdded } from "../mediaCache";
+import { jobChanged } from "../tasks/jobChanges";
+import { taskChanged } from "../tasks/taskCache";
 import { useMediaSetup } from "../useMediaSetup";
 import { clearFinished, onPhotoAdded, removeUpload, restoreUploads, retryUploads } from "./uploadManager";
 import { isFinished, uploadStatus, useUploads } from "./useUploads";
@@ -22,6 +25,17 @@ function summarize(items) {
   return { icon: CheckCircle2, text: `${count(finished)} added`, finished: true };
 }
 
+function arrived({ asset, duplicate, task, problem }) {
+  if (!duplicate) photoAdded(asset);
+  if (problem) {
+    toast({ variant: "destructive", title: "The photo is saved, but it isn't on the task", description: problem });
+  } else if (task) {
+    if (duplicate) taskChanged(task, { photos: [asset.id] });
+    // The task was given an id for its first photo, so its job changed too.
+    if (!task.task_id) jobChanged(task.work_order_id);
+  }
+}
+
 // The one place that shows every upload, on whatever page someone is on.
 export default function UploadTray() {
   const { currentUser } = useAuth();
@@ -31,7 +45,7 @@ export default function UploadTray() {
   const state = summarize(items);
   const share = items.reduce((sum, item) => sum + (isFinished(item) ? 100 : item.progress || 0), 0) / (items.length || 1);
 
-  useEffect(() => onPhotoAdded(photoAdded), []);
+  useEffect(() => onPhotoAdded(arrived), []);
   useEffect(() => { restoreUploads(currentUser?.email); }, [currentUser?.email]);
   useEffect(() => {
     if (!state.finished || !items.length) return undefined;

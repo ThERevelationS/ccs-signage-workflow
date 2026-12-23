@@ -103,6 +103,7 @@ import {
 } from "@/components/layout/navPreferences";
 import { useWorkspacePreferences, WorkspacePreferencesProvider } from "@/components/layout/WorkspacePreferencesProvider";
 import { lazyPage } from "@/lib/lazyPage";
+import TaskWindow from "@/components/media/tasks/TaskWindow";
 
 // Photo uploads keep going on every page, so their progress shows on every page.
 const UploadTray = lazyPage(() => import("@/components/media/upload/UploadTray"));
@@ -2129,6 +2130,7 @@ function LayoutContent({ children }) {
         </motion.main>
 
         {currentUser && <Suspense fallback={null}><UploadTray /></Suspense>}
+        {currentUser && <TaskWindow />}
         <SyncConflictAlert currentUser={currentUser} sessionToken={sessionToken}/>
         {/* Smartsheet Sync Status Widget — persistent on every page */}
         <SmartsheetSyncWidget

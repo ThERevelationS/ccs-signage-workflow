@@ -57,7 +57,7 @@ export async function moveMedia(ctx: MediaContext, body: any) {
   if (!ids.length) throw mediaError('You can only move photos you added.', 403);
   // Office tasks belong to no job, so a move doesn't affect them.
   const elsewhere = { work_order_id: { $nin: [job.id, OFFICE] } };
-  await checkTaskPhotos(ctx, await linksOfPhotos(ctx, ids, elsewhere), 'move', body?.confirmed === true);
+  await checkTaskPhotos(ctx, await linksOfPhotos(ctx, ids, elsewhere), 'move', body?.confirmed === true, ids.length);
   const result = await ctx.db.MediaAsset.updateMany({ id: { $in: ids }, company_id: ctx.companyId, status: 'ready' }, { $set: jobStamp(job) });
   await ctx.db.MediaTaskLink.deleteMany({ company_id: ctx.companyId, media_id: { $in: ids }, ...elsewhere });
   const moved = Number(result?.updated) || 0;
@@ -69,7 +69,7 @@ export async function deleteMedia(ctx: MediaContext, body: any) {
   const asked = idList(body?.ids);
   const ids = await reachable(ctx, asked, 'ready', ctx.can.delete_any);
   if (!ids.length) throw mediaError('You can only delete photos you added.', 403);
-  await checkTaskPhotos(ctx, await linksOfPhotos(ctx, ids), 'delete', body?.confirmed === true);
+  await checkTaskPhotos(ctx, await linksOfPhotos(ctx, ids), 'delete', body?.confirmed === true, ids.length);
   const result = await ctx.db.MediaAsset.updateMany({ id: { $in: ids }, company_id: ctx.companyId, status: 'ready' }, {
     $set: { status: 'deleted', deleted_at: new Date().toISOString(), deleted_by: String(ctx.user.full_name || ctx.user.email) },
   });

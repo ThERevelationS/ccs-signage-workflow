@@ -39,7 +39,7 @@ export default function TaskNeedsForm({ task, rules, onClose }) {
     event.preventDefault();
     setState({ busy: true, error: "" });
     try {
-      await saveNeeds(task, draft);
+      await saveNeeds(task, { rules: draft });
       onClose();
     } catch (error) {
       setState({ busy: false, error: errorText(error) });

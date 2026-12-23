@@ -10,7 +10,7 @@ export const ABOVE = "z-[80]";
 // And menus inside those windows above them in turn.
 export const TOP = "z-[85]";
 // A window that rises from the bottom edge on a phone.
-export const SHEET = "max-h-[92vh] overflow-y-auto max-sm:bottom-0 max-sm:top-auto max-sm:translate-y-0 max-sm:rounded-t-2xl";
+export const SHEET = "max-h-[92vh] overflow-y-auto outline-none max-sm:bottom-0 max-sm:top-auto max-sm:translate-y-0 max-sm:rounded-t-2xl";
 export const DARK_MENU = `${ABOVE} border-neutral-700 bg-neutral-900 text-neutral-100`;
 export const DARK_ITEM = "min-h-10 focus:bg-neutral-800 focus:text-neutral-50";
 export const DARK_FIELD = "select-text border-neutral-600 bg-neutral-800 text-neutral-100 placeholder:text-neutral-400 focus-visible:ring-violet-400";

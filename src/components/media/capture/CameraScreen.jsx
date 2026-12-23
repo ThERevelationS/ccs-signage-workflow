@@ -19,7 +19,7 @@ import { useDevicePlace } from "./useDevicePlace";
 const REVIEW = "ccsPhotoReview";
 const STUCK = ["failed", "storage", "offline"];
 
-export default function CameraScreen({ job, tags, description, taken, last, onTaken, onReview, onClose }) {
+export default function CameraScreen({ job, task, tags, description, taken, last, onTaken, onReview, onClose }) {
   const { capture } = useMediaSetup();
   const [facing, setFacing] = useState("environment");
   const [mode, setMode] = useState("photo");
@@ -35,7 +35,7 @@ export default function CameraScreen({ job, tags, description, taken, last, onTa
   const keep = (blob, takenAt, video) => {
     const name = `${video ? "Video" : "Photo"} ${format(takenAt, "yyyy-MM-dd HHmmss")}.${video ? "mp4" : "jpg"}`;
     const file = new File([blob], name, { type: blob.type || "image/jpeg" });
-    const [id] = addUploads([file], { job, tags, description, capture: { takenAt, gps: place.read() } });
+    const [id] = addUploads([file], { job, task, tags, description, capture: { takenAt, gps: place.read() } });
     rememberJob(job.id);
     onTaken(id, video ? null : blob);
     return id;
@@ -78,7 +78,7 @@ export default function CameraScreen({ job, tags, description, taken, last, onTa
     <FullScreen title={`Camera for ${job.client_name}`} onClose={onClose} onKey={(event) => { if (event.key === " ") { event.preventDefault(); shoot(); } }}>
       <div className="flex items-center gap-1 px-2 pb-1 pt-[max(6px,env(safe-area-inset-top))]">
         <ToolButton icon={X} label="Close camera" onClick={onClose} />
-        <span className="min-w-0 flex-1 truncate text-center text-sm font-medium">{job.client_name}</span>
+        <span className="min-w-0 flex-1 truncate text-center text-sm font-medium">{task?.text || job.client_name}</span>
         {place.found && <MapPin className="h-4 w-4 text-emerald-400" aria-label="Location is recorded with each photo" />}
         {camera.torch && <ToolButton icon={torch ? Zap : ZapOff} label={torch ? "Turn light off" : "Turn light on"} active={torch} onClick={() => { camera.setTorch(!torch); setTorch(!torch); }} />}
         <ToolButton icon={PenLine} label="Mark up after each photo" active={review} onClick={() => { localStorage.setItem(REVIEW, review ? "0" : "1"); setReview(!review); }} />

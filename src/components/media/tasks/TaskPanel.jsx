@@ -10,6 +10,7 @@ import { errorText, mediaCall } from "../mediaClient";
 import { ABOVE, SHEET } from "../ui";
 import AddPhotos from "../upload/AddPhotos";
 import PendingUploads from "../upload/PendingUploads";
+import PickPhotos from "./PickPhotos";
 import TaskFooter from "./TaskFooter";
 import TaskHeading from "./TaskHeading";
 import TaskNeeds from "./TaskNeeds";
@@ -21,10 +22,11 @@ import { ROLES } from "./taskModel";
 
 const PhotoViewer = lazyPage(() => import("../viewer/PhotoViewer"));
 const NO_MORE = { available: false, loading: false, failed: false, load: () => {} };
+const ONLY_NEW = "Use the camera here. Photos taken earlier don't count as proof for this task.";
 
 // One task and its photos. Adding a photo or opening one takes this window's
 // place, so a phone only ever shows one thing at a time.
-export default function TaskPanel({ task: asked, notice, onChange, onClose }) {
+export default function TaskPanel({ task: asked, notice, onClose }) {
   const client = useQueryClient();
   const [task, setTask] = useState(asked);
   const [screen, setScreen] = useState({});
@@ -32,15 +34,13 @@ export default function TaskPanel({ task: asked, notice, onChange, onClose }) {
   const [busy, setBusy] = useState(false);
   const { data: state, error, refetch } = useQuery({ queryKey: taskStateKey(task), queryFn: () => mediaCall("task_open", { task }), staleTime: 0 });
 
-  // An older task is given an id the first time a photo goes on it. That is a
-  // change to the job, so the screen behind reloads.
+  // Carries on under the task's new id once it has been given one.
   useEffect(() => {
     if (!state || state.task.task_id === task.task_id) return;
     const known = { ...task, task_id: state.task.task_id };
     client.setQueryData(taskStateKey(known), state);
     setTask(known);
-    onChange?.();
-  }, [client, state, task, onChange]);
+  }, [client, state, task]);
 
   const back = () => setScreen({});
   const finish = async () => {
@@ -48,12 +48,10 @@ export default function TaskPanel({ task: asked, notice, onChange, onClose }) {
     setBusy(true);
     setProblem("");
     try {
-      const job = await finishTask(task, finishing);
-      onChange?.(job);
-      if (finishing) {
-        toast({ title: "Task done", description: state.task.text });
-        onClose();
-      }
+      await finishTask({ ...task, text: state.task.text }, finishing);
+      if (!finishing) return;
+      toast({ title: "Task done", description: state.task.text });
+      onClose();
     } catch (failure) {
       setProblem(errorText(failure));
     } finally {
@@ -62,12 +60,21 @@ export default function TaskPanel({ task: asked, notice, onChange, onClose }) {
   };
 
   if (state && screen.photo) return <Suspense fallback={null}><PhotoViewer id={screen.photo} items={state.photos} total={state.photos.length} more={NO_MORE} onShow={(photo) => setScreen({ photo })} onClose={back} /></Suspense>;
-  if (state && screen.add) return <AddPhotos job={state.job} task={{ ...task, role: screen.add }} tags={screen.add === "reference" ? [] : state.rules?.tags} onClose={back} />;
+  if (state && screen.pick) return <PickPhotos task={task} role={screen.pick} job={screen.job} taken={state.photos} onClose={back} />;
+  if (state && screen.add) {
+    return (
+      <AddPhotos
+        job={state.job} task={{ ...task, role: screen.add }} tags={screen.add === "reference" ? [] : state.rules?.tags} note={state.rules?.fresh && screen.add === "done" ? ONLY_NEW : ""}
+        onExisting={(job) => setScreen({ pick: screen.add, job })} onClose={back}
+      />
+    );
+  }
 
+  const locked = Boolean(state?.task.completed && state.lines.length && !state.can.override);
   const group = (role) => (
     <TaskPhotoGroup
-      key={role.value} task={task} role={role} photos={state.photos.filter((photo) => photo.role === role.value)} prompt={role.value === "done" && !state.task.completed}
-      locked={role.value !== "reference" && state.task.completed && state.lines.length > 0 && !state.can.override} onAdd={() => setScreen({ add: role.value })} onOpen={(photo) => setScreen({ photo })}
+      key={role.value} task={task} role={role} photos={state.photos.filter((photo) => photo.role === role.value)} locked={locked}
+      prompt={role.value === "done" && !state.task.completed} onAdd={() => setScreen({ add: role.value })} onOpen={(photo) => setScreen({ photo })}
     />
   );
 

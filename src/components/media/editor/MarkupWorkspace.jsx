@@ -2,7 +2,10 @@ import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/use-toast";
 import { errorCode, errorText, mediaCall } from "../mediaClient";
+import AttachDialog from "../tasks/AttachDialog";
+import { openTask } from "../tasks/openTask";
 import { Confirm, FullScreen } from "../ui";
+import { fromMarkup } from "../viewer/pinFrame";
 import { useViewport } from "../viewport";
 import AdjustMenu from "./AdjustMenu";
 import EditorCanvas from "./EditorCanvas";
@@ -100,7 +103,7 @@ export default function MarkupWorkspace({ asset, source, logo, onClose }) {
       </div>
     );
   } else if (hasPanel(only) && !draft) {
-    panel = <MarkPanel key={only.id} object={only} doc={doc} focus={marks.focus.id === only.id ? marks.focus.at : 0} onEdit={marks.edit} onRemove={marks.remove} onDone={() => marks.select([])} />;
+    panel = <MarkPanel key={only.id} object={only} doc={doc} focus={marks.focus.id === only.id ? marks.focus.at : 0} onEdit={marks.edit} onRemove={marks.remove} onDone={() => marks.select([])} onTask={() => (only.task ? openTask(only.task) : setAsking({ kind: "task" }))} />;
   }
 
   return (
@@ -129,6 +132,12 @@ export default function MarkupWorkspace({ asset, source, logo, onClose }) {
           </div>
         </div>
       </div>
+      {asking?.kind === "task" && only && (
+        <AttachDialog
+          ids={[asset.id]} job={{ id: asset.work_order_id, client_name: asset.client_name }} pin={fromMarkup([only.cx, only.cy], doc)} text={only.note} onClose={() => setAsking(null)}
+          onAttached={({ work_order_id, task_id }) => marks.edit({ task: { work_order_id, task_id } }, "task")}
+        />
+      )}
       {asking?.kind === "discard" && <Confirm title="Discard your changes?" text="The markup you added since you opened this photo will be lost." action="Discard" onConfirm={leave} onCancel={() => setAsking(null)} />}
       {asking?.kind === "newer" && <Confirm title="This markup changed" text={`${asking.text} Saving yours makes it the current version. Theirs stays in the list of earlier versions.`} action="Save mine" danger={false} onConfirm={saveOnTop} onCancel={() => setAsking(null)} />}
     </FullScreen>

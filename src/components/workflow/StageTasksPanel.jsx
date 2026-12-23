@@ -5,6 +5,10 @@ import { Trash2, ClipboardList, Loader2 } from "lucide-react";
 import { deleteGeneralTaskIfUnchanged, updateGeneralTaskIfUnchanged } from "@/components/workflow/generalTaskPersistence";
 import { loadAllEntityRows } from "@/lib/loadAllEntityRows";
 import { isFleetCoolingDown } from "@/components/fleet/fleetInvoke";
+import TaskPhotosButton from "@/components/media/tasks/TaskPhotosButton";
+import { useJobChanges } from "@/components/media/tasks/jobChanges";
+import { OFFICE, officeTask } from "@/components/media/tasks/taskModel";
+import { showMissingProof } from "@/components/media/tasks/openTask";
 
 const GeneralTask = staffEntities.GeneralTask;
 
@@ -39,6 +43,8 @@ export default function StageTasksPanel({ stage }) {
     return () => clearInterval(interval);
   }, [stage]);
 
+  useJobChanges((id) => { if (id === OFFICE) load(); });
+
   const toggleComplete = async (task) => {
     setPersistenceError("");
     try {
@@ -49,6 +55,7 @@ export default function StageTasksPanel({ stage }) {
         label: `General task ${task.text || task.id}`,
       });
     } catch (error) {
+      if (showMissingProof(error, officeTask(task))) return;
       console.error("General task completion update blocked:", error);
       setPersistenceError(error?.message || "This task changed in another session. Reload before updating it.");
     }
@@ -121,6 +128,7 @@ export default function StageTasksPanel({ stage }) {
                   </div>
                 )}
               </div>
+              <TaskPhotosButton task={officeTask(task)} />
               <button type="button"
                 onClick={() => handleDelete(task)}
                 className="text-red-400 hover:text-red-600 p-1"
