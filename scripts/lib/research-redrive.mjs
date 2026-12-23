@@ -25,7 +25,16 @@ import {
 } from './research-claims.mjs';
 import { pendingBoosts } from './research-boost.mjs';
 
-export const REDRIVE_CAMPAIGN = 'fixed-pipeline-2026-12-02';
+// Campaign history:
+//   fixed-pipeline-2026-12-02 — evidence-shape extraction rewrite. Completed
+//     2026-12-22: 2,055 admitted, 213 cleared (10.4%), 1,842 re-exhausted.
+//   extract-scoring-fix-2026-12-22 — extraction guard normalization (URL
+//     protocol/host-case/trailing-slash + unicode punctuation folding) lifted
+//     accept rates 29%→37%. Every re-exhaustion before this date was scored by
+//     the buggy guard, so twice-exhausted localities may hold evidence the
+//     pipeline found but falsely rejected. Memory is finally abundant (64GB)
+//     — the re-walk converts idle capacity into recovered completions.
+export const REDRIVE_CAMPAIGN = 'extract-scoring-fix-2026-12-22';
 export const REDRIVE_FILE = `${AUDIT_DIR}/research-redrive.json`;
 export const REDRIVE_STATUS_FILE = `${AUDIT_DIR}/research-redrive-status.json`;
 export const REDRIVE_PASS_LOCK = 'research-redrive-pass';
