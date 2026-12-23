@@ -77,3 +77,8 @@ test('type-specific rule wins over general; missing inputs are skipped', () => {
   assert.equal(gen.verdicts.find((x) => x.check === 'maximum area').limit, 100);
   assert.equal(gen.verdict, 'review');
 });
+
+test('table-of-contents dotted leaders never produce rules', () => {
+  const toc = '12.06: Prohibited Signs ....................................................................... 45';
+  assert.equal(scanSignRules([{ url: 'https://x.gov/zoning.pdf', title: 'Zoning', text: toc }]).length, 0);
+});

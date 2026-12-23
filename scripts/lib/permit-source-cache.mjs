@@ -100,7 +100,7 @@ export function sourceCache(site, { root = coverageDir, request = fetch, pace = 
       let text = '';
       if (existsSync(txt)) text = readFileSync(txt, 'utf8');
       else {
-        text = data.pdf ? (await pdfText(pathToFileURL(resolve(file)).href, { maxPages: 12, preserveLines: true }).catch(() => null))?.text || '' : stripHtml(data.html);
+        text = data.pdf ? (await pdfText(pathToFileURL(resolve(file)).href, { maxPages: doc.kind === 'Ordinance' ? 40 : 12, preserveLines: true }).catch(() => null))?.text || '' : stripHtml(data.html);
         if (text) saveAtomic(txt, text);
       }
       if (text && sourcePageIdentityVerdict(data.html || text, { name: row.jurisdiction, state: row.state, county: row.county }, { brandingOnly: true }) === 'mismatch') {

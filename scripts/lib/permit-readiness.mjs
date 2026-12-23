@@ -35,8 +35,10 @@ export function classifyDocument(link, role, pageTitle = '') {
   const explicit = topics(label);
   const duties = explicit.length ? explicit : topics(pageTitle);
   if (!explicit.length && duties.length !== 1) return null;
-  if (!duties.includes(role) && !(role === 'zoning' && duties.includes('variance'))) return null;
-  const kind = /fee schedule|schedule of fees|permit fees/i.test(label) ? 'Fee schedule'
+  const zoningForSign = role === 'sign_permit' && duties.includes('zoning');
+  if (!duties.includes(role) && !zoningForSign && !(role === 'zoning' && duties.includes('variance'))) return null;
+  const kind = ['sign_permit','zoning'].includes(role) && /zoning resolution|zoning ordinance|sign ordinance|sign regulation|codified ordinance|zoning code|land use (?:code|regulation)/i.test(label) ? 'Ordinance'
+    : /fee schedule|schedule of fees|permit fees/i.test(label) ? 'Fee schedule'
     : /portal|apply online|online (?:permit|application)|epermit/i.test(label) ? 'Portal'
     : /application|permit form|apply for/i.test(label) ? 'Application'
     : /checklist|requirements|instructions/i.test(label) ? 'Instructions' : null;

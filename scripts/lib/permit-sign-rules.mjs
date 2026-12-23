@@ -63,7 +63,7 @@ export function scanSignRules(pages) {
     const zoningPage = /sign|zon/i.test(page.title || '') || /sign/i.test(page.url || '');
     for (const raw of String(page.text || '').split(/\n|(?<=[.!?])\s+(?=[A-Z])/)) {
       const line = clean(raw);
-      if (line.length < 20 || line.length > 500) continue;
+      if (line.length < 20 || line.length > 500 || /\.{4,}/.test(raw)) continue;
       const rule = parseSignRule(line);
       if (!rule || (!zoningPage && !/\bsign\b/i.test(line))) continue;
       const key = `${rule.rule}|${rule.type}|${rule.value}|${line.slice(0, 120)}`;
