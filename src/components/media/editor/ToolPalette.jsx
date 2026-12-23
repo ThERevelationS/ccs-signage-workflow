@@ -5,7 +5,8 @@ import { TOOLS } from "./tools";
 // Down the left side on a computer, along the bottom on a phone.
 export default function ToolPalette({ tool, onTool, children }) {
   const current = useRef(null);
-  useEffect(() => current.current?.scrollIntoView({ block: "nearest", inline: "center" }), [tool]);
+  // Braces matter: newer browsers return a promise here, which React would run as cleanup.
+  useEffect(() => { current.current?.scrollIntoView({ block: "nearest", inline: "center" }); }, [tool]);
   return (
     <div role="toolbar" aria-label="Markup tools" className="flex shrink-0 gap-1 border-neutral-800 bg-neutral-900 p-1.5 [scrollbar-width:none] max-md:order-last max-md:overflow-x-auto max-md:border-t max-md:pb-[max(6px,env(safe-area-inset-bottom))] md:flex-col md:overflow-y-auto md:border-r">
       {TOOLS.map(({ value, label, key, icon }) => (

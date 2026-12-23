@@ -9,7 +9,8 @@ const REACH = 14;
 export default function Filmstrip({ items, index, onShow }) {
   const current = useRef(null);
   const first = Math.max(0, index - REACH);
-  useEffect(() => current.current?.scrollIntoView({ block: "nearest", inline: "center" }), [index]);
+  // Braces matter: newer browsers return a promise here, which React would run as cleanup.
+  useEffect(() => { current.current?.scrollIntoView({ block: "nearest", inline: "center" }); }, [index]);
   return (
     <div className="flex h-[72px] shrink-0 items-center gap-1.5 overflow-x-auto px-3 [scrollbar-width:none] max-md:hidden" role="group" aria-label="Nearby photos">
       {items.slice(first, index + REACH + 1).map((item, offset) => {
