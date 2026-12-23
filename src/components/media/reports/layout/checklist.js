@@ -30,9 +30,9 @@ function resultOf(item, { na, have, want, done, required, removed }, answer) {
 function linesOf(list, view, part, { look, cells }) {
   const besideOf = (item) => {
     const task = list.tasks[item.id];
-    if (item.kind === "task") return [look.names && task?.assigned_to?.join(", "), look.dates && task?.due_date && !task.completed && `Due ${day(task.due_date)}`].filter(Boolean).join(", ");
+    if (item.kind === "task") return [look.names && task?.assigned_to?.join(", "), look.dates && task?.due_date && !task.completed && `Due ${day(task.due_date)}`].filter(Boolean).join(" · ");
     const { by_name, at } = list.answers[item.id] || {};
-    return [look.names && by_name, look.dates && moment(at)].filter(Boolean).join(", ");
+    return [look.names && by_name, look.dates && moment(at)].filter(Boolean).join(" · ");
   };
   return list.definition.sections.filter(({ id }) => view.sections[id].active && !part.skip.includes(id)).map(({ id, title, items }) => ({
     ...view.sections[id],

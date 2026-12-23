@@ -237,10 +237,11 @@ export function cleanStorageRules(values: unknown) {
   return [...byTarget.values()];
 }
 
+type StorageRoute = { provider: string; copy_to: string; policy: string };
+
 // Most specific match wins: job, then customer, then company — and within each,
-// a rule for this kind of file beats a rule for everything. Reports go where the
-// photos go until someone chooses a place for them.
-export function resolveStorageRoute(rules: any[], target: { work_order_id?: string; customer_id?: string; category: string }) {
+// a rule for this kind of file beats a rule for everything.
+export function resolveStorageRoute(rules: any[], target: { work_order_id?: string; customer_id?: string; category: string }): StorageRoute {
   const levels: Array<[string, string, string]> = [
     ['job', target.work_order_id || '', 'Job'],
     ['customer', target.customer_id || '', 'Customer'],
@@ -248,13 +249,15 @@ export function resolveStorageRoute(rules: any[], target: { work_order_id?: stri
   ];
   for (const [scope, id, label] of levels) {
     if (scope !== 'company' && !id) continue;
-    for (const category of [target.category, '*', ...(target.category === 'report' ? ['photo_original'] : [])]) {
+    for (const category of [target.category, '*']) {
       const rule = rules.find((item) => item.scope === scope && item.scope_id === id && item.category === category);
       if (!rule) continue;
       const what = category === '*' ? 'everything' : STORAGE_CATEGORIES[category].toLowerCase();
       return { provider: rule.provider, copy_to: rule.copy_to, policy: `${label} rule for ${what}` };
     }
   }
+  // Reports go where the photos go until someone chooses a place for them.
+  if (target.category === 'report') return resolveStorageRoute(rules, { ...target, category: 'photo_original' });
   return { provider: 'app', copy_to: '', policy: 'Built-in default' };
 }
 

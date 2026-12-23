@@ -14,11 +14,11 @@ const require = createRequire(import.meta.url);
 const { jsPDF } = require('jspdf/dist/jspdf.node.js');
 const bundle = path.join(await mkdtemp(path.join(os.tmpdir(), 'report-pages-')), 'pages.mjs');
 const { outputFiles } = await build({
-  stdin: { resolveDir: path.resolve('src/components/media/reports'), contents: 'export * from "./layout"; export * from "./drawPdf"; export { COLORS } from "./layout/flow";' },
+  stdin: { resolveDir: path.resolve('src/components/media/reports'), contents: 'export * from "./layout"; export * from "./drawPdf"; export * from "./fontFile"; export { COLORS } from "./layout/flow";' },
   alias: { '@': path.resolve('src') }, bundle: true, write: false, format: 'esm', platform: 'node',
 });
 await writeFile(bundle, outputFiles[0].text);
-const { COLORS, drawPages, fontsOf, layOut, openPdf } = await import(pathToFileURL(bundle).href);
+const { COLORS, drawPages, fontsOf, layOut, openPdf, withoutHints } = await import(pathToFileURL(bundle).href);
 const fontFile = (weight) => new Uint8Array(readFileSync(`node_modules/pdfjs-dist/standard_fonts/LiberationSans-${weight}.ttf`));
 const files = { normal: fontFile('Regular'), bold: fontFile('Bold') };
 const fonts = fontsOf(openPdf(jsPDF, 'portrait', files));
@@ -120,7 +120,15 @@ test('what is switched off is not printed, and location never is', () => {
   for (const word of ['Queen City Signs', 'Riverside Dental', '4051', 'Dec 3, 2026, 2:05 PM', 'Sam Installer', 'Raceway 2', 'Video, 0:32', 'Prepared by', 'Pat Manager', `4'-6"`, '4.5 A', 'Dec 4, 2026']) assert.ok(all.includes(word), `${word} should be there`);
   assert.doesNotMatch(all, /39\.1|84\.5|Only for the crew/);
   const bare = said(lay(everything, { branding: false, job_info: false, descriptions: false, dates: false, names: false }).pages);
-  assert.doesNotMatch(bare, /Queen City|Riverside|4051|Dec 3|Sam Installer|Raceway 2|Lee/);
+  assert.doesNotMatch(bare, /Queen City|Riverside|4051|Dec 3|Sam Installer|Raceway 2|Lee|Pat Manager/);
+});
+
+test('text is measured the way it is printed', () => {
+  const doc = openPdf(jsPDF, 'portrait', files);
+  for (const [style, bold] of [['normal', false], ['bold', true]]) {
+    doc.setFont('Report', style).setFontSize(11);
+    assert.ok(Math.abs(doc.getTextWidth(`Raceway 4'-6" × 2½`) - fonts.measure(`Raceway 4'-6" × 2½`, 11, bold)) < 0.5, style);
+  }
 });
 
 test('a checklist export shows only the chosen items and sections', () => {
@@ -149,6 +157,34 @@ test('letters the font lacks lose their accent, and emoji are left out', () => {
   const text = said(pages);
   assert.ok(text.includes('Nguyên’s café ½" → Łódź') || text.includes('Nguyen’s café ½" → Łódź'), text);
   assert.ok(text.includes('end'));
+});
+
+test('taking the hints out of the font leaves every letter its shape', () => {
+  const lettersOf = (bytes) => {
+    const view = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.length);
+    const tables = Object.fromEntries(Array.from({ length: view.readUInt16BE(4) }, (_, place) => [view.toString('latin1', 12 + place * 16, 16 + place * 16), view.readUInt32BE(20 + place * 16)]));
+    const long = view.readInt16BE(tables.head + 50) === 1;
+    const start = (letter) => tables.glyf + (long ? view.readUInt32BE(tables.loca + letter * 4) : view.readUInt16BE(tables.loca + letter * 2) * 2);
+    return Array.from({ length: view.readUInt16BE(tables.maxp + 4) }, (_, letter) => {
+      const glyph = view.subarray(start(letter), start(letter + 1));
+      if (!glyph.length) return null;
+      const outlines = glyph.readInt16BE(0);
+      if (outlines < 0) return { head: glyph.toString('hex', 0, 10), parts: glyph.toString('hex', 12, 14) };
+      const at = 10 + outlines * 2;
+      const hints = glyph.readUInt16BE(at);
+      return { head: glyph.toString('hex', 0, at), hints, points: glyph.toString('hex', at + 2 + hints) };
+    });
+  };
+  for (const file of Object.values(files)) {
+    const [before, after] = [lettersOf(file), lettersOf(withoutHints(file))];
+    assert.ok(before.some((letter) => letter?.hints > 0) && before.some((letter) => letter?.parts), 'the font has hints, and letters made of others');
+    before.forEach((letter, place) => {
+      const now = after[place];
+      if (!letter || letter.parts) return assert.deepEqual(now, letter);
+      assert.deepEqual([now.head, now.hints], [letter.head, 0]);
+      return assert.ok(now.points.startsWith(letter.points), `letter ${place} changed`);
+    });
+  }
 });
 
 test('the PDF opens, keeps its text, and holds each photo once', async () => {

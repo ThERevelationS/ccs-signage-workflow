@@ -21,7 +21,8 @@ export default function ReportLook({ look, company, onChange }) {
         <div className="divide-y">{SHOWN.map(([key, label]) => <Toggle key={key} label={label} checked={look[key]} onChange={(on) => onChange({ [key]: on })} />)}</div>
         {look.branding && (
           <p className="border-t pt-3 text-muted-foreground">
-            Prints as {company.name}{company.logo_url ? ", with your logo" : ", without a logo"}. These come from <a href="/QuoteSettings" target="_blank" rel="noreferrer" className="font-medium text-violet-700 underline underline-offset-2 dark:text-violet-300">Quote Defaults</a>.
+            Prints as {company.name}{company.logo_url ? ", with your logo" : ", without a logo"}.
+            {company.from_quotes && <> These come from <a href="/QuoteSettings" target="_blank" rel="noreferrer" className="font-medium text-violet-700 underline underline-offset-2 dark:text-violet-300">Quote Defaults</a>.</>}
           </p>
         )}
       </div>

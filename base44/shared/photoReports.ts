@@ -72,9 +72,11 @@ const readPictures = (ctx: MediaContext, jobId: string, ids: string[]) =>
 
 // Quote settings belong to the company this app was first set up for.
 async function letterhead(ctx: MediaContext) {
-  const [row] = ctx.companyId === ctx.defaultCompanyId ? await ctx.db.QuoteDefaults.list('-created_date', 1) : [];
+  const from_quotes = ctx.companyId === ctx.defaultCompanyId;
+  const [row] = from_quotes ? await ctx.db.QuoteDefaults.list('-created_date', 1) : [];
   const detail = (key: string) => line(row?.[key], 300);
   return {
+    from_quotes,
     name: detail('company_name') || ctx.companyName, logo_url: detail('company_logo_url'), accent: detail('quote_accent_color'), address: detail('company_address'),
     phone: detail('company_phone'), email: detail('company_email'), website: detail('company_website'), license: detail('company_license'),
   };

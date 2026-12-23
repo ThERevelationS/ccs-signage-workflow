@@ -6,6 +6,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { pathToFileURL } from 'node:url';
 import { build } from 'esbuild';
+import { companyRoute, setCompanyRoute } from '../src/components/media/settings/storageRules.js';
 import { makeDb } from './media-memory-db.mjs';
 
 process.env.SESSION_SIGNING_SECRET = 'test';
@@ -179,6 +180,14 @@ test('PDFs follow the storage rules, and the photo rules until they have their o
   assert.deepEqual(route(rule('company', 'photo_original', 'google_drive', 'shop_server')), ['google_drive', 'shop_server']);
   assert.deepEqual(route(rule('company', 'photo_original', 'google_drive'), rule('company', 'report', 'app')), ['app', '']);
   assert.deepEqual(route(rule('company', 'report', 'app'), rule('job', '*', 'google_drive', '', 'job1')), ['google_drive', '']);
+  assert.deepEqual(route(rule('company', 'report', 'app'), rule('job', 'photo_original', 'google_drive', '', 'job1')), ['app', ''], 'an exception for photos is not one for reports');
+
+  // The settings screen has to agree, and keep reports following the photos.
+  const moved = setCompanyRoute([], 'photo_original', { provider: 'google_drive' });
+  assert.deepEqual([companyRoute(moved, 'report').provider, moved.some((one) => one.category === 'report')], ['google_drive', false]);
+  const apart = setCompanyRoute(setCompanyRoute(moved, 'report', { provider: 'app' }), 'photo_original', { copy_to: 'shop_server' });
+  assert.deepEqual([companyRoute(apart, 'report'), companyRoute(apart, 'photo_original')], [{ provider: 'app', copy_to: '' }, { provider: 'google_drive', copy_to: 'shop_server' }]);
+  assert.deepEqual(route(...apart), ['app', '']);
   const values = server.namingValues({ company: 'Shop', job: { client_name: 'Riverside Dental', est_inv_at: '4051' }, asset: server.reportAsFile({ title: 'Completion: north/south', made_day: '2026-12-23' }), category: 'report' });
   assert.equal(server.renderFolder(server.DEFAULT_FOLDER_TEMPLATE, values), 'Customers/Riverside Dental/4051/Reports');
   assert.match(server.renderFileName(server.REPORT_FILE_TEMPLATE, values, 'abcd1234', 'pdf'), /^2026-12-23 Completion.*north.*south abcd1234\.pdf$/);

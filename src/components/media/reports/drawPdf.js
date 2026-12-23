@@ -1,5 +1,6 @@
 // Draws laid-out pages into a PDF. The font travels inside the file, so accents,
 // fractions and degree signs look the same on every device.
+import { withoutHints } from "./fontFile";
 import { COLORS } from "./layout/flow";
 import { fit } from "./layout/pictures";
 
@@ -8,7 +9,8 @@ const FONT = "Report";
 // `files` holds the two weights of the font: { normal, bold }.
 export function openPdf(jsPDF, orientation, files) {
   const doc = new jsPDF({ orientation, unit: "pt", format: "letter", putOnlyUsedFonts: true });
-  for (const [style, bytes] of Object.entries(files)) {
+  for (const [style, file] of Object.entries(files)) {
+    const bytes = withoutHints(file);
     let text = "";
     for (let at = 0; at < bytes.length; at += 0x8000) text += String.fromCharCode(...bytes.subarray(at, at + 0x8000));
     doc.addFileToVFS(`${style}.ttf`, text);

@@ -98,11 +98,14 @@ export default function ReportForm({ start, title, onClose }) {
 
   return (
     <Dialog open onOpenChange={(open) => { if (!open) leave(); }}>
-      <DialogContent className={cn(SHEET, ABOVE, "flex h-[94vh] max-w-5xl flex-col gap-0 overflow-hidden p-0")} onInteractOutside={(event) => event.preventDefault()}>
+      <DialogContent
+        className={cn(SHEET, ABOVE, "flex h-[94vh] max-w-5xl flex-col gap-0 overflow-hidden p-0")} onInteractOutside={(event) => event.preventDefault()}
+        onOpenAutoFocus={(event) => { event.preventDefault(); event.currentTarget.focus(); }}
+      >
         <DialogHeader className="shrink-0 space-y-1 border-b px-5 pb-3 pr-12 pt-5 text-left">
           <DialogTitle>{report.id ? report.title : "New report"}</DialogTitle>
           <DialogDescription>{[job.client_name, jobDetail(job)].filter(Boolean).join(" · ")}</DialogDescription>
-          <Choice className="!mt-3 max-w-md" label="Show" value={view} onChange={setView} options={[{ value: "contents", label: "Contents" }, { value: "preview", label: "Preview" }, { value: "saved", label: "Saved PDFs", count: files.length }]} />
+          <Choice className="!mt-3 max-w-md" label="Show" value={view} onChange={setView} options={[{ value: "contents", label: "Contents" }, { value: "preview", label: "Preview" }, { value: "saved", label: "PDFs", count: files.length }]} />
         </DialogHeader>
         <div data-scroller className="min-h-0 flex-1 overflow-y-auto bg-muted/40">
           {view === "contents" && <ReportContents draft={draft} setDraft={setDraft} state={state} assets={assets} onEdit={edit} onPick={setPicking} />}

@@ -22,7 +22,8 @@ export const withRoute = (rule, change) => {
 };
 
 export function setCompanyRoute(rules, category, change) {
-  const company = FILE_KINDS.map(({ value }) => {
+  const reportsHaveOwn = category === "report" || rules.some((rule) => rule.scope === "company" && ["report", "*"].includes(rule.category));
+  const company = FILE_KINDS.filter(({ value }) => value !== "report" || reportsHaveOwn).map(({ value }) => {
     const rule = { scope: "company", scope_id: "", scope_label: "", category: value, ...companyRoute(rules, value) };
     return value === category ? withRoute(rule, change) : rule;
   });

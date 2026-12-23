@@ -40,7 +40,7 @@ function tasksPart(flow, part, { look, parts, cells }) {
     task,
     state: task.completed ? "done" : "open",
     title: task.text,
-    beside: [task.completed ? "Done" : "Not done yet", look.names && task.assigned_to.join(", ")].filter(Boolean).join(", "),
+    beside: [task.completed ? "Done" : "Not done yet", look.names && task.assigned_to.join(", ")].filter(Boolean).join(" · "),
     text: [task.note, task.reading].filter(Boolean).join("\n"),
   }));
   if (!lines.length) return;

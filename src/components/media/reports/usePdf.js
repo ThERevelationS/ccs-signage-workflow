@@ -15,7 +15,7 @@ export function usePdf(report, jobId) {
 
   const make = () => {
     if (latest.current?.key === key) return latest.current.file;
-    latest.current?.stop.abort();
+    latest.current?.stop.abort(new Error("The report changed while its PDF was being made. Save it again."));
     const stop = new AbortController();
     const show = (values) => { if (!stop.signal.aborted) setState({ key, ...values }); };
     const work = async () => {

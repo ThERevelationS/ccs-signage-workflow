@@ -49,7 +49,7 @@ export function cover(flow, { report: { title, look }, parts: { job, company, by
   flow.y += 6;
   facts(flow, [
     ...(look.job_info ? [["Customer", job.client_name], ["Job", job.job_title], ["Job number", job.job_ref], ["Address", job.address]] : []),
-    ["Date", format(made, "MMMM d, yyyy")], ["Prepared by", by],
+    ["Date", format(made, "MMMM d, yyyy")], ["Prepared by", look.names && by],
   ].filter(([, value]) => value));
 }
 
