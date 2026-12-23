@@ -114,8 +114,10 @@ export async function deployResearchData({ force = false } = {}) {
   });
   log({ step: 'deploy', detail: 'site deploy accepted' });
 
-  // 8. End-to-end: the live site must serve the data we just built.
-  const expected = JSON.parse(readFileSync(join(FLEET_ROOT, 'public/permitting-data/index.json'), 'utf8'));
+  // 8. End-to-end: the live site must serve the data we just built. Compare
+  // against the export WE deployed — the coverage worker re-exports every
+  // cycle, so re-reading the file here would race it and never match.
+  const expected = { generated: stats.generated };
   let live = null;
   for (let attempt = 0; attempt < 12 && !live; attempt++) {
     await new Promise((r) => setTimeout(r, 10000));
