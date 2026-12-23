@@ -1147,6 +1147,20 @@ function writeVerificationLedger(localities, officeState, passStart, dirtyOffice
     const ledgerTmp = `${LEDGER_FILE}.tmp`;
     writeFileSync(ledgerTmp, JSON.stringify(ledger, null, 1));
     try { renameSync(ledgerTmp, LEDGER_FILE); } catch { writeFileSync(LEDGER_FILE, JSON.stringify(ledger, null, 1)); }
+    // Trend history — one line per pass so count movements (e.g. audit-revocation
+    // waves vs genuine verification gains) are attributable after the fact.
+    try {
+      appendFileSync('.audit-work/verification-trend.jsonl', JSON.stringify({
+        at: ledger.at,
+        all_verified: ledger.jurisdictions?.all_verified ?? null,
+        some_verified: ledger.jurisdictions?.some_verified ?? null,
+        staff_verified: ledger.offices?.staff_verified ?? null,
+        needs_recheck: ledger.offices?.needs_recheck ?? null,
+        needs_verification: ledger.offices?.needs_verification ?? null,
+        hopeless_capped: ledger.eta?.hopeless_capped ?? null,
+        promotions_24h: ledger.promotions?.last_24h ?? null,
+      }) + '\n');
+    } catch {}
     // Machine-readable full needs-review population. The ledger's needs_review
     // list is display-capped at 200 rows for the dashboard, which hid 85%+ of
     // the review population from the adjudication feed — 1,355 offices had
