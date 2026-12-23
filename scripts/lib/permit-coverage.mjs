@@ -81,7 +81,8 @@ export function buildCoverage(rows, lines, state, now = Date.now()) {
       r.jurisdiction_site, r.permit_site, r.broken_contact, r.layer, r.historical_url]);
     const changed = check.signal && check.signal !== signal;
     const broken = check.broken || r.broken_contact;
-    const next = changed || project > (check.at || 0) || time(r.evidence_at) > (check.at || 0) ? now
+    const needsScan = check.readiness_version !== 2 && r.role && (r.permit_site || r.jurisdiction_site) && (missing.includes('fees') || missing.includes('application'));
+    const next = needsScan || changed || project > (check.at || 0) || time(r.evidence_at) > (check.at || 0) ? now
       : broken ? (check.at || 0) + DAY : base ? base + days * DAY : now;
     Object.assign(r, {
       coverage_id: id, completeness: Math.round(100 * fields.filter((f) => !missing.includes(f)).length / fields.length),
@@ -94,6 +95,7 @@ export function buildCoverage(rows, lines, state, now = Date.now()) {
       ccs_project_type: last?.project_type || '', ccs_jurisdictions: jobAreas.get(last?.job)?.size ?? '',
       last_check: check.at ? new Date(check.at).toISOString() : '', check_result: check.result || '',
       field_leads: Object.entries(check.leads || {}).map(([field, v]) => `${field}: ${v.value} (${v.url})`).join(' | '),
+      readiness: check.readiness, active_project: Boolean(project),
     });
     if (r.layer === 'archived_review') continue;
     if (!jurisdictions.has(r.locality_id)) jurisdictions.set(r.locality_id, new Set());
@@ -102,7 +104,7 @@ export function buildCoverage(rows, lines, state, now = Date.now()) {
     if (!archived && (recent || ['role_lead', 'enforcement'].includes(r.layer))) flags.add('probable');
     if (!archived && (r.phone || r.email || r.website || r.address)) flags.add('direct');
     if (r.referral_phone || r.referral_email || r.referral_website || r.referral_address || r.jurisdiction_site) flags.add('fallback');
-    if (next <= now) due.push({ row: r, signal, missing, priority: project > (check.at || 0) ? 4 : broken ? 3 : changed ? 2 : archived || r.historical_url ? 1 : 0 });
+    if (next <= now) due.push({ row: r, signal, missing, priority: project ? 4 : broken ? 3 : changed ? 2 : archived || r.historical_url ? 1 : 0 });
   }
   for (const flags of jurisdictions.values()) {
     for (const flag of flags) totals[flag]++;

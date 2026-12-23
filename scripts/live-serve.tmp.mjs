@@ -1333,13 +1333,25 @@ process.on('uncaughtException',(e)=>{try{console.error('uncaught:',e?.message||e
 process.on('unhandledRejection',(e)=>{try{console.error('unhandled:',e?.message||e)}catch{}});
 http.createServer((req,res)=>{
   try{
-    if (['/coverage', '/coverage/data', '/coverage/export', '/coverage/progress'].includes(req.url)) {
+    const savedPdf = req.url.match(/^\/coverage\/documents\/([a-f0-9]{64})\.pdf$/);
+    if (savedPdf || ['/coverage', '/coverage/data', '/coverage/export', '/coverage/progress', '/coverage/readiness.mjs'].includes(req.url)) {
       if (!['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress)
         || !/^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i.test(req.headers.host || '')) {
         res.writeHead(403); res.end('Local access only'); return;
       }
       res.setHeader('cache-control', 'no-store');
       res.setHeader('x-content-type-options', 'nosniff');
+      if (savedPdf) {
+        const path = `.audit-work/permit-coverage/documents/${savedPdf[1]}.pdf`;
+        if (!existsSync(path)) { res.writeHead(404); res.end(); return; }
+        res.setHeader('content-type', 'application/pdf');
+        res.setHeader('content-disposition', `attachment; filename="permit-${savedPdf[1].slice(0,12)}.pdf"`);
+        pipeline(createReadStream(path), res, err => { if (err) res.destroy(); }); return;
+      }
+      if (req.url === '/coverage/readiness.mjs') {
+        res.setHeader('content-type', 'text/javascript');
+        res.end(readFileSync(new URL('./lib/permit-readiness.mjs', import.meta.url))); return;
+      }
       if (req.url === '/coverage/progress') {
         res.setHeader('content-type', 'application/json');
         res.end(rd('.audit-work/permit-coverage/progress.json') || '{}'); return;

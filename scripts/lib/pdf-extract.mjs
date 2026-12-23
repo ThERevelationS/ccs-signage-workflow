@@ -80,7 +80,7 @@ export async function fetchPdfBytes(url, { timeout = 20000, maxBytes = PDF_MAX_B
 // Consume the text stream incrementally. This produces byte-for-byte the same
 // joined string as `(await page.getTextContent()).items.map(i => i.str).join(' ')`
 // after the caller's whitespace collapse, without retaining every rich text item.
-async function streamedPageText(page) {
+async function streamedPageText(page, preserveLines) {
   const reader = page.streamTextContent().getReader();
   let firstItem = true;
   let text = '';
@@ -90,6 +90,7 @@ async function streamedPageText(page) {
     for (const item of value.items) {
       if (!firstItem) text += ' ';
       if (typeof item.str === 'string') text += item.str;
+      if (preserveLines && item.hasEOL) text += '\n';
       firstItem = false;
     }
   }
@@ -99,7 +100,7 @@ async function streamedPageText(page) {
 // bytes → joined text of the first `maxPages` pages. Returns { text, pages } or
 // null on parse failure. The loading task is destroyed on every outcome; page
 // cleanup releases page-level object caches as soon as each page is consumed.
-export async function pdfTextInProcess(input, { maxPages = 4 } = {}) {
+export async function pdfTextInProcess(input, { maxPages = 4, preserveLines = false } = {}) {
   const data = typeof Buffer !== 'undefined' && Buffer.isBuffer(input)
     ? new Uint8Array(input) // pdfjs rejects Buffer even though it is a Uint8Array subclass
     : input instanceof Uint8Array ? input : new Uint8Array(input);
@@ -130,10 +131,10 @@ export async function pdfTextInProcess(input, { maxPages = 4 } = {}) {
     let text = '';
     for (let pageNumber = 1; pageNumber <= n; pageNumber++) {
       const page = await doc.getPage(pageNumber);
-      text += await streamedPageText(page);
+      text += await streamedPageText(page, preserveLines);
       page.cleanup();
     }
-    return { text: text.replace(/\s+/g, ' ').trim(), pages };
+    return { text: text.replace(preserveLines ? /[^\S\n]+/g : /\s+/g, ' ').trim(), pages };
   } catch {
     return null;
   } finally {
@@ -143,11 +144,11 @@ export async function pdfTextInProcess(input, { maxPages = 4 } = {}) {
 
 // Direct in-process url fetch+parse. Exported for the child process and tests;
 // long-lived fleet workers should call pdfText/pdfPages instead.
-export async function pdfTextInProcessFromUrl(url, { maxPages = 4, timeout = 20000 } = {}) {
+export async function pdfTextInProcessFromUrl(url, { maxPages = 4, timeout = 20000, preserveLines = false } = {}) {
   try {
     const bytes = await fetchPdfBytes(url, { timeout });
     if (!bytes) return null;
-    return await pdfTextInProcess(bytes, { maxPages });
+    return await pdfTextInProcess(bytes, { maxPages, preserveLines });
   } catch {
     return null;
   }
@@ -165,7 +166,7 @@ function parseChildResults(stdout, count) {
   }
 }
 
-async function pdfTextBatchChild(urls, { maxPages = 4, timeout = 20000, sleepMs = 0 } = {}) {
+async function pdfTextBatchChild(urls, { maxPages = 4, timeout = 20000, sleepMs = 0, preserveLines = false } = {}) {
   if (!urls.length) return [];
   return await new Promise((resolve) => {
     let stdout = '';
@@ -207,7 +208,7 @@ async function pdfTextBatchChild(urls, { maxPages = 4, timeout = 20000, sleepMs 
       finish(null);
     }, budgetMs);
     try {
-      child.stdin.end(JSON.stringify({ jobs: urls.map((url, index) => ({ index, url })), maxPages, timeout, sleepMs }));
+      child.stdin.end(JSON.stringify({ jobs: urls.map((url, index) => ({ index, url })), maxPages, timeout, sleepMs, preserveLines }));
     } catch {
       try { child.kill(); } catch {}
       finish(null);

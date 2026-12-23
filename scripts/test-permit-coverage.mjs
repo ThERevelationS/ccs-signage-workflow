@@ -44,7 +44,7 @@ test('missing fields and authority are independent; projects, broken contacts an
   assert.equal(first.totals.direct, 1);
   for (const job of first.due) {
     assert(!job.missing.includes('phone'));
-    state.checks[job.row.coverage_id] = { at: now, signal: job.signal };
+    state.checks[job.row.coverage_id] = { at: now, signal: job.signal, readiness_version: 2 };
   }
   assert.equal(buildCoverage(data, [], state, now + day).due.length, 0);
   assert.equal(buildCoverage(data, [], state, now + 60 * day).due.length, 2);
@@ -61,12 +61,17 @@ test('missing fields and authority are independent; projects, broken contacts an
 
 test('field queries keep same-site suggestions separate from existing data', async () => {
   const job = buildCoverage(rows(), [], fresh(), now).due[0];
+  job.row.permit_site = 'https://town.gov/broken';
+  const visited = [];
   const result = await researchFields(job, async (site, opts) => {
+    visited.push(site);
+    if (site === job.row.permit_site) return null;
     assert(opts.roleKey.test('/fees'));
     return { site, pages: [{ url: site, text: 'Building Department 555-111-1111 hello@town.gov' },
       { url: 'https://wrong.gov', text: 'Building Department fee schedule' }] };
   });
   assert.equal(result.leads.email.value, 'hello@town.gov');
+  assert.deepEqual(visited, [job.row.permit_site, job.row.jurisdiction_site]);
   assert.equal(result.leads.phone, undefined);
   assert.equal(result.leads.fees, undefined);
   assert.equal(job.row.phone, '555-0123');

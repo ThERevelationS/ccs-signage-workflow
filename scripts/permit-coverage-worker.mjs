@@ -7,6 +7,7 @@ import { coverageDir, saveAtomic } from './lib/permit-evidence-history.mjs';
 import { researchDirectory, writeResearchDirectory } from './lib/permit-research-layers.mjs';
 import { buildCoverage } from './lib/permit-coverage.mjs';
 import { researchFields } from './lib/permit-field-research.mjs';
+import { replayBatch, trackWork } from './lib/permit-productivity.mjs';
 
 const read = (file) => JSON.parse(readFileSync(file, 'utf8'));
 const stateFile = `${coverageDir}/state.json`;
@@ -31,6 +32,8 @@ async function cycle(once) {
   attachLegacy(directory.rows, legacy);
   const { due, ...summary } = buildCoverage(directory.rows, mirror('permit-lines'), state);
   summary.historical = directory.rows.filter((r) => r.historical_url).length;
+  summary.replay = replayBatch(state, directory.rows);
+  summary.productivity = state.productivity;
   const at = new Date().toISOString();
   saveAtomic(stateFile, JSON.stringify(state));
   saveAtomic(`${coverageDir}/snapshot.json.gz`, gzipSync(JSON.stringify({
@@ -51,15 +54,18 @@ async function cycle(once) {
     seen.add(r.locality_id);
     saveAtomic(`${coverageDir}/progress.json`, JSON.stringify({ at: Date.now(), jurisdiction: r.jurisdiction,
       state: r.state, role: r.role, missing: job.missing, checked: seen.size - 1 }));
+    const start = Date.now();
     let result;
     try { result = await researchFields(job); }
     catch (err) { result = { result: 'Retry: site check failed', broken: true, leads: {} }; console.warn(err.message); }
     const checked = Date.now();
-    const record = { at: checked, id: r.coverage_id, locality_id: r.locality_id, office_id: r.office_id,
+    const record = { at: checked, elapsed_ms: checked - start, id: r.coverage_id, locality_id: r.locality_id, office_id: r.office_id,
       role: r.role, missing: job.missing, signal: job.signal, ...result };
     appendFileSync(`${coverageDir}/field-history.jsonl`, JSON.stringify(record) + '\n');
     const previous = state.checks[r.coverage_id];
+    trackWork(state, result, previous, checked - start);
     state.checks[r.coverage_id] = { at: checked, signal: job.signal, result: result.result,
+      readiness_version: 2, readiness: result.readiness || previous?.readiness,
       broken: Boolean(result.broken), leads: { ...previous?.leads, ...result.leads } };
     saveAtomic(stateFile, JSON.stringify(state));
     await sleep(1000);

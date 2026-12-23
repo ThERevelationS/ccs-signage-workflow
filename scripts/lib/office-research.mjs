@@ -146,10 +146,10 @@ export const DIR_KEY = /department|directory|staff|government|officials|contact|
 // and fee schedules, none of which hit PAGE_KEY. Only joined to the frontier on
 // deep passes; calendar/news stay GENERIC_SKIP'd.
 export const DEEP_KEY = /minutes|agenda|trustee|ordinance|resolution|fee.?schedule|schedule.?of.?fees|legislation|clerk/i;
-export async function sitemapUrls(host) {
+export async function sitemapUrls(host, load = fetchText) {
   const out = [];
   for (const path of ['/sitemap.xml', '/sitemap_index.xml']) {
-    const sm = await fetchText(host + path, 10000);
+    const sm = await load(host + path, 10000);
     if (!sm) continue;
     for (const m of sm.html.matchAll(/<loc>\s*([^<]+)\s*<\/loc>/gi)) {
       const u = m[1].trim();
@@ -366,8 +366,8 @@ export function extract(pages, wanted = null, opts = {}) {
 // `deep` = metro/high-demand mode: wider generic fallback + breadth-first
 // second-level harvest — department links on metros hide behind /government
 // index pages, one link-layer deeper than village sites.
-export async function crawlSite(site, { maxPages = 9, pageSleep = 300, roleKey = null, deep = false, proofTarget = null, identity = null } = {}) {
-  const home = await fetchText(site);
+export async function crawlSite(site, { maxPages = 9, pageSleep = 300, roleKey = null, deep = false, proofTarget = null, identity = null, load = fetchText, collectLinks = false } = {}) {
+  const home = await load(site);
   if (!home) return null;
   const mismatched = (html, brandingOnly = false) => identity
     && sourcePageIdentityVerdict(html, identity, { brandingOnly }) === 'mismatch';
@@ -377,7 +377,7 @@ export async function crawlSite(site, { maxPages = 9, pageSleep = 300, roleKey =
   const allLinks = linkPairs.map((l) => l.url);
   const internal = (u) => sameSite(u, host);
   const pdf = pdfEvidence(linkPairs, { proofTarget });
-  const sm = (await sitemapUrls(`https://${host}`).catch(() => [])).filter((url) => !identity || internal(url));
+  const sm = (await sitemapUrls(`https://${host}`, load).catch(() => [])).filter((url) => !identity || internal(url));
   // Keyword match against URL *and* anchor text — "Zoning" → /page?id=12.
   const kwHit = (l) => PAGE_KEY.test(l.url) || (l.text && PAGE_KEY.test(l.text)) || (l.text && DIR_KEY.test(l.text));
   const deepHit = (l) => DEEP_KEY.test(l.url) || (l.text && DEEP_KEY.test(l.text));
@@ -403,16 +403,18 @@ export async function crawlSite(site, { maxPages = 9, pageSleep = 300, roleKey =
   }
   if (roleKey) urls.sort((a, b) => Number(roleKey.test(b)) - Number(roleKey.test(a))); // role-matching pages first
   urls = urls.slice(0, maxPages);
-  const pages = [{ url: home.url, text: stripHtml(home.html), mailto: mailtoLinks(home.html), tel: telLinks(home.html) }];
+  const page = (p) => ({ url: p.url, text: stripHtml(p.html), mailto: mailtoLinks(p.html), tel: telLinks(p.html),
+    ...(collectLinks ? { links: pageLinkPairs(p.html, p.url), title: clean(sBetween(p.html, /<title[^>]*>([^<]+)</i)), at: p.at } : {}) });
+  const pages = [page(home)];
   const seen = new Set(urls.map((u) => u.toLowerCase()));
   // Bounded parallel fetch (3-way) — the 300ms politeness sleep applies per
   // batch, not per page, so throughput ~3×'s while host pressure stays sane.
   for (let cursor = 0; cursor < urls.length && pages.length <= maxPages; cursor += 3) {
     const batch = urls.slice(cursor, cursor + 3);
-    const got = (await Promise.all(batch.map((u) => fetchText(u, 12000).catch(() => null))))
+    const got = (await Promise.all(batch.map((u) => load(u, 12000).catch(() => null))))
       .filter((p) => p && (!identity || (internal(p.url) && !mismatched(p.html, true))));
     for (const p of got) {
-      if (p) pages.push({ url: p.url, text: stripHtml(p.html), mailto: mailtoLinks(p.html), tel: telLinks(p.html) });
+      if (p) pages.push(page(p));
     }
     if (deep && urls.length < maxPages + 4) {
       // Second-level harvest: department listings found on index pages join

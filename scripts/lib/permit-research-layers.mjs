@@ -102,7 +102,7 @@ export function researchDirectory(localities, profiles) {
 export function writeResearchDirectory(directory, file = '.audit-work/permit-research-layers.csv') {
   const columns = [...new Set(directory.rows.flatMap(Object.keys))];
   const cell = (value) => {
-    const s = String(value ?? '').replace(/[\r\n]+/g, ' ');
+    const s = (value && typeof value === 'object' ? JSON.stringify(value) : String(value ?? '')).replace(/[\r\n]+/g, ' ');
     return `"${/^\s*[=+@-]/.test(s) ? "'" : ''}${s.replace(/"/g, '""')}"`;
   };
   const lines = directory.rows.map((r) => columns.map((k) => cell(r[k])).join(','));

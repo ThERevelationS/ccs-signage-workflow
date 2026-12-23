@@ -30,6 +30,9 @@ meter{width:95%;accent-color:var(--green);display:block}
 dl{border-top:1px solid var(--line);padding:14px 16px;margin:0;display:grid;grid-template-columns:175px 1fr;gap:6px;background:#fafbf8}
 dt{color:var(--muted)}dd{margin:0;white-space:pre-wrap}
 footer{margin-top:18px}
+fieldset{border:1px solid var(--line);border-radius:8px;display:flex;flex-wrap:wrap;gap:10px;padding:12px;margin:16px 0;background:#fff}
+fieldset input{display:block;width:100%;min-width:0}fieldset label{flex:1 1 140px}
+legend{font-weight:600}output{display:block;font-weight:700;color:var(--green)}
 @media(max-width:720px){summary{grid-template-columns:1fr 1fr;gap:10px}dl{grid-template-columns:1fr}dd{margin-bottom:8px}.toolbar>*{width:100%}}
 </style>
 </head>
@@ -41,6 +44,13 @@ footer{margin-top:18px}
 <p id="progress"></p>
 <section id="metrics" aria-label="Jurisdiction totals"></section>
 <p>Jurisdictions can appear in multiple counts. A referral or past permit does not confirm current issuing authority.</p>
+<details><summary>Research productivity</summary><p id="productivity"></p></details>
+<fieldset><legend>Estimate individual fee lines</legend>
+<label>Sign area (sq ft)<input id="area" type="number" min="0" step="any"></label>
+<label>Project value ($)<input id="valuation" type="number" min="0" step="any"></label>
+<label>Number of signs<input id="signs" type="number" min="1" step="1"></label>
+<small>Estimates only. Confirm the published schedule and applicability before quoting. Lines are not added together.</small>
+</fieldset>
 <div class="toolbar">
 <input type="search" aria-label="Search directory" placeholder="Township, county, office or role" id="search">
 <select id="layer" aria-label="Research layer"><option value="">All layers</option></select>
@@ -50,6 +60,9 @@ footer{margin-top:18px}
 <option value="contact">No direct contact</option><option value="confirm">Confirm authority</option>
 <option value="leads">Field leads</option><option value="experience">CCS successes</option>
 <option value="history">Historical leads</option>
+<option value="documents">Applications and documents</option><option value="portal">Submission portals</option>
+<option value="rates">Fee evidence</option><option value="calculator">Calculable rates</option>
+<option value="requirements">Submission checklists</option><option value="projects">Active CCS projects</option>
 </select>
 <button id="refresh">Refresh</button>
 </div>
@@ -58,7 +71,8 @@ footer{margin-top:18px}
 <footer><button id="prev">Previous</button><span id="page"></span><button id="next">Next</button></footer>
 <p>Completeness counts nine fields: office name, phone, email, address, website, application, fees, submission and review time. Authority scores are evidence ranks out of 100, not probabilities. Select a record to see its sources and next step.</p>
 </main>
-<script>
+<script type="module">
+import { estimateFee } from '/coverage/readiness.mjs';
 const el = id => document.getElementById(id);
 const labels = { verified:'Verified authority', enforcement:'Enforcement only', role_lead:'Role lead', office_contact:'Office contact',
   office_name:'Office identified', jurisdiction_contact:'Jurisdiction contact', jurisdiction_only:'Jurisdiction only',
@@ -67,6 +81,15 @@ const node = (tag, text) => { const n = document.createElement(tag); n.textConte
 const fmt = n => Number(n).toLocaleString();
 let data, page = 0;
 const size = 25;
+const findings = (r,k) => [...(r.readiness?.[k] || []), ...(r.replayed?.[k] || [])];
+const money = new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'});
+function calculate(output) {
+  const inputs = Object.fromEntries(['area','valuation','signs'].map(k => [k,el(k).valueAsNumber]));
+  const amount = estimateFee(output.rule,inputs);
+  output.textContent = amount === null ? `Enter ${output.rule.unit === 'area' ? 'area' : output.rule.unit === 'sign' ? 'sign count' : 'project value'}`
+    : `Estimate: ${money.format(amount)}`;
+}
+for (const k of ['area','valuation','signs']) el(k).oninput=()=>document.querySelectorAll('output').forEach(calculate);
 function card(r) {
   const article = node('article',''), details = node('details',''), summary = node('summary','');
   const item = (a,b) => {
@@ -100,6 +123,31 @@ function card(r) {
   field('Unconfirmed leads',r.field_leads); field('Retirement reason',r.retirement_reason);
   field('Historical source',r.historical_url); field('Captured',r.historical_at);
   field('Unverified excerpt',r.historical_excerpt); field('Unverified contact',r.historical_contact);
+  for (const doc of r.readiness?.documents || []) {
+    field(`${doc.kind} / ${doc.role}`,doc.title);
+    field(doc.status,doc.url); field('Listed on',doc.source);
+    field('Retrieved or listed',new Date(doc.at || doc.discovered).toLocaleDateString());
+    field('Revision / modified',doc.revision);
+    if (doc.format === 'pdf' && /^[a-f0-9]{64}$/.test(doc.hash)) field('Saved copy',`${location.origin}/coverage/documents/${doc.hash}.pdf`);
+  }
+  for (const [group, archived] of [[r.readiness,false],[r.replayed,true]]) {
+    if (!group) continue;
+    const evidence = e => {
+      field('Context',[e.title,e.revision].filter(Boolean).join(' / '));
+      field(`${archived ? 'Archive' : 'Source'} / ${new Date(e.at || group.at).toLocaleDateString()}`,e.url);
+    };
+    for (const e of group.passages || []) { field('Replayed lead',e.quote); evidence(e); }
+    for (const rule of group.fees || []) {
+      field(`${rule.category} / ${rule.unit === 'manual' ? 'Review manually' : 'Fee lead'}`,rule.quote);
+      if (rule.unit !== 'manual' && !archived) {
+        const out=node('output','');out.rule=rule;calculate(out);dl.lastChild.append(out);
+      }
+      evidence(rule);
+    }
+    for (const e of group.checklist || []) {
+      field(e.name,`${archived ? 'Reconfirm' : e.status}: ${e.quote}`); evidence(e);
+    }
+  }
   if (r.ccs_successes) {
     field('CCS permits',`${r.ccs_successes} successful; latest ${r.ccs_last}`);
     field('Last paid fee',r.ccs_paid === '' ? '' : `$${r.ccs_paid}`); field('Days to decision',r.ccs_days);
@@ -122,6 +170,12 @@ function render() {
     if (f === 'experience') return r.ccs_successes;
     if (f === 'leads') return r.field_leads;
     if (f === 'history') return r.historical_url;
+    if (f === 'projects') return r.active_project;
+    if (f === 'documents') return r.readiness?.documents?.length;
+    if (f === 'portal') return r.readiness?.documents?.some(d=>d.kind==='Portal');
+    if (f === 'rates') return findings(r,'fees').length;
+    if (f === 'calculator') return r.readiness?.fees?.some(v=>v.unit!=='manual');
+    if (f === 'requirements') return findings(r,'checklist').length;
     return !f || !r[f];
   });
   const pages = Math.max(1,Math.ceil(rows.length / size));
@@ -136,6 +190,10 @@ async function load() {
     const response = await fetch('/coverage/data');
     if (!response.ok) throw new Error();
     data = await response.json();
+    const s = data.productivity;
+    const replay = data.replay;
+    el('productivity').textContent = (s ? `${fmt(s.checks)} checks, ${fmt(s.failures)} failed site checks. ${fmt(s.requests)} requests, ${fmt(s.reused)} reuses, ${(s.bytes/1048576).toFixed(1)} MB downloaded. ${s.documents} document links, ${s.fees} fee lines, ${s.requirements} checklist items, ${s.leads} field leads. ${Math.round((s.documents+s.fees+s.requirements+s.leads)*3600000/Math.max(1,s.ms))} discoveries per active scanner-hour. ` : 'Collecting scanner statistics. ')
+      + (replay ? `${replay.processed}/${replay.files} archived extractions replayed; ${replay.changed} changed acceptance results. No AI calls for this scan or replay.` : '');
     el('stamp').textContent = `Local snapshot ${new Date(data.at).toLocaleString()} / ${fmt(data.due)} due records / ${fmt(data.successes)} CCS permits received or approved`;
     const t = data.totals;
     el('metrics').replaceChildren(...Object.entries({Jurisdictions:data.jurisdictions,Confirmed:t.confirmed,Probable:t.probable,

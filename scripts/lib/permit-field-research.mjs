@@ -1,5 +1,7 @@
 import { crawlSite, EMAIL_RE, PHONE_RE, sameSite } from './office-research.mjs';
 import { proofTargetFor, ROLE_PHRASES } from './proof-target.mjs';
+import { sourceCache } from './permit-source-cache.mjs';
+import { analyzeReadiness } from './permit-readiness.mjs';
 
 const patterns = {
   phone: PHONE_RE, email: EMAIL_RE, address: /\b\d{1,6} [A-Za-z .]{2,60} (?:Street|St|Ave|Avenue|Rd|Road|Drive|Dr|Lane|Blvd|Way|Pike)\b/i,
@@ -44,15 +46,24 @@ export function findFieldLeads(job, crawl) {
 }
 
 export async function researchFields(job, crawl = crawlSite) {
+  const stats = { requests: 0, reused: 0, bytes: 0 };
+  let result;
+  for (const site of new Set([job.row.permit_site, job.row.jurisdiction_site].filter(Boolean))) {
+    result = await scanSite(job, crawl, site);
+    if (!result) continue;
+    for (const k of Object.keys(stats)) stats[k] += result.stats?.[k] || 0;
+    if (!result.broken) return { ...result, stats };
+  }
+  return { result: stats.requests || result?.broken ? 'Site unavailable or identity mismatch' : 'Manual follow-up: no jurisdiction site',
+    broken: Boolean(stats.requests || result?.broken), leads: {}, stats };
+}
+
+async function scanSite(job, crawl, site) {
   const { row, missing } = job;
-  const site = [row.permit_site, row.jurisdiction_site].find((s) => {
-    try {
-      const u = new URL(s);
-      return /^https?:$/.test(u.protocol) && !u.port && !u.username && !u.password
-        && /\.[a-z]{2,}$/i.test(u.hostname) && !/\.(local|localhost|internal|lan)$/i.test(u.hostname);
-    } catch { return false; }
-  });
-  if (!site) return { result: 'Manual follow-up: no jurisdiction site', leads: {} };
+  if (!URL.canParse(site)) return null;
+  const u = new URL(site);
+  if (!/^https?:$/.test(u.protocol) || u.port || u.username || u.password
+    || !/\.[a-z]{2,}$/i.test(u.hostname) || /\.(local|localhost|internal|lan)$/i.test(u.hostname)) return null;
   const target = missing.length ? missing : ['authority'];
   const proofTarget = proofTargetFor({ missing_roles: [row.role], finding: {
     missing_proof: `${row.office || row.jurisdiction} ${target.join(' ')} ${target.includes('fees') ? 'fee schedule' : ''} ${target.includes('application') ? 'application form' : ''}`,
@@ -65,9 +76,13 @@ export async function researchFields(job, crawl = crawlSite) {
     const path = new URL(row.historical_url).pathname;
     if (path.length > 1) terms.push(path.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
   }
+  const cache = crawl === crawlSite ? sourceCache(site) : null;
   const result = await crawl(site, { maxPages: 5, proofTarget, roleKey: new RegExp(terms.join('|'), 'i'),
+    load: cache?.load, collectLinks: true,
     identity: { name: row.jurisdiction, state: row.state, county: row.county } });
-  if (!result || !sameSite(result.site, new URL(site).host)) return { result: 'Site unavailable or identity mismatch', broken: true, leads: {} };
+  if (!result || !sameSite(result.site, new URL(site).host)) return { result: 'Site unavailable or identity mismatch', broken: true, leads: {}, stats: cache?.stats };
   const leads = findFieldLeads({ ...job, missing: target }, result);
-  return { result: `${result.pages.length} pages checked; ${Object.keys(leads).length} field leads`, leads };
+  const { documents, extra } = cache ? await cache.collect(row, result.pages) : { documents: [], extra: [] };
+  const readiness = analyzeReadiness(row, [...result.pages, ...extra], documents);
+  return { result: `${result.pages.length} pages checked; ${Object.keys(leads).length} field leads`, leads, readiness, stats: cache?.stats };
 }

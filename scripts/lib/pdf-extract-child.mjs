@@ -23,7 +23,7 @@ const results = [];
 for (const job of jobs) {
   let got = null;
   try {
-    got = await pdfTextInProcessFromUrl(job.url, { maxPages, timeout });
+    got = await pdfTextInProcessFromUrl(job.url, { maxPages, timeout, preserveLines: payload.preserveLines === true });
   } catch {
     got = null;
   }
