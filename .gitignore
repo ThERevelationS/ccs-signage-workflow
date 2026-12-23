@@ -63,3 +63,4 @@ imports/
 .live-events*.jsonl
 .cp-list*.json
 %TEMP%*
+public/permitting-data/

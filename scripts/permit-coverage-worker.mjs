@@ -8,6 +8,7 @@ import { researchDirectory, writeResearchDirectory } from './lib/permit-research
 import { buildCoverage } from './lib/permit-coverage.mjs';
 import { researchFields } from './lib/permit-field-research.mjs';
 import { replayBatch, trackWork } from './lib/permit-productivity.mjs';
+import { exportResearchData } from './export-permit-research-data.mjs';
 
 const read = (file) => JSON.parse(readFileSync(file, 'utf8'));
 const stateFile = `${coverageDir}/state.json`;
@@ -40,6 +41,9 @@ async function cycle(once) {
     at, ...summary, due: due.length, counts: directory.counts, rows: directory.rows,
   })));
   writeResearchDirectory(directory, `${coverageDir}/coverage.csv`);
+  // Keep the app's bundled data fresh — the deploy pipeline picks up whatever
+  // is current in public/permitting-data/ at build time. Cheap local write.
+  try { exportResearchData(); } catch (err) { console.warn('export:', err.message); }
   if (once) {
     console.log({ at, ...summary, due: due.length, counts: directory.counts });
     return;
