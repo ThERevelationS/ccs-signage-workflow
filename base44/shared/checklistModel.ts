@@ -1,6 +1,7 @@
 // Checklist rules: what a template may hold, which of its questions are in play
-// for the answers given so far, and what is still missing. No I/O. The screens
-// and the server both run on this, so they can never disagree.
+// for the answers given so far, and what is still missing. No I/O.
+// The screens' copy is src/lib/checklistModel.js. The two must say the same:
+// scripts/test-checklist-model.mjs fails when they don't.
 
 export const LIMITS = { sections: 40, items: 200, rules: 80, options: 30, examples: 4, steps: 30 };
 export const KINDS = [
