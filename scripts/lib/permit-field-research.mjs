@@ -70,6 +70,9 @@ async function scanSite(job, crawl, site) {
   } });
   const terms = target.map((f) => ({ phone: 'contact', email: 'directory', address: 'contact', website: 'department',
     fees: 'fee', submission: 'apply', issuer: 'permit', authority: 'permit' })[f] || f).filter((v) => /^[a-z_]+$/.test(v));
+  // Sign/zoning rows: ordinance and regulation pages are evidence too — the
+  // whole point of phase 13 is mining dimensional rules out of them.
+  if (['sign_permit', 'zoning'].includes(row.role)) terms.push('sign', 'regulation', 'ordinance', 'resolution');
   // Never request a model-supplied URL. Prefer it only if the jurisdiction
   // links that same path during a fresh crawl of its own site.
   if (row.historical_url && sameSite(row.historical_url, new URL(site).host)) {
