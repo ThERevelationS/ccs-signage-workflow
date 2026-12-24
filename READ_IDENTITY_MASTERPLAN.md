@@ -254,6 +254,28 @@ Four production patterns, zero entities without rules, zero parse failures excep
   (`data.created_by_staff_id` vs `{{user.data.staff_id}}` templating) is unprobed.
   OPEN design item before the WorkOrder/SalesFilter group migrates.
 
+### Invite/role provisioning probes (2026-12-24 UTC)
+
+- **Invite endpoint**: `POST /api/apps/<app>/users/invite-user` via `base44 api fetch`
+  (owner-level CLI credentials) accepts `{user_email, role:'staff'}` with HTTP 200 —
+  no role validation error. Either roles are freeform or custom roles validate
+  against app-defined roles loosely; unresolved which. Response body is the app
+  object, not an invite record.
+- **The SDK path (`base44.auth.inviteUser` inside exec, user-scoped) 401s** —
+  user sessions cannot invite; invites need owner/editor credentials. Sync design
+  note: automated inviting from a function would need the same privileged path,
+  unprobed — keep invites manual for now.
+- Invited-but-unregistered users do NOT appear in `entities.User` (verified:
+  fred56@gmail.com absent post-invite) — no API listing of pending invitations
+  found (probed 5 candidate endpoints, all 404). Verification of invite delivery
+  is the email itself.
+- **User inventory discovery**: the app has THREE admin users — Brett plus
+  `pilarb@base44.com` and `yevheniih@base44.com` (created 2026-01-08). Platform-side
+  builder/support accounts, presumably — flagged to Brett for awareness; untouched.
+- fred56@gmail.com invited as role `staff` 2026-12-24T13:10Z. Awaiting registration;
+  once registered, inspect whether role 'staff' actually materialized on the user
+  record — that settles custom-role assignability end to end.
+
 ### Still open (test-account probes, P2 entry criteria)
 
 - Can a service-role function assign roles / write User custom fields? (google-token
