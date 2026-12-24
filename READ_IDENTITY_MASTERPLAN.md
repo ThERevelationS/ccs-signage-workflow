@@ -225,6 +225,35 @@ Four production patterns, zero entities without rules, zero parse failures excep
   for review whether `user` should tighten to `staff` once roles exist — markup/catalog
   data is pricing-adjacent. Brett decision, low urgency (no non-staff users exist).
 
+### Sync-mechanism probes (2026-12-23, exec-privileged, Brett's own user — additive scratch fields only)
+
+- **Custom User data fields ARE writable** from a privileged/service context via
+  `entities.User.update(id, {data: {...}})` — write accepted, readback confirmed,
+  cleanup accepted. The identity-sync stamping mechanism is viable.
+- **`data` writes REPLACE the whole object, not merge** — after writing field A then
+  field B, only B survives. Sync MUST read-modify-write the full data object or it
+  would wipe google_oauth tokens and anything else. Probe scripts:
+  `.audit-work/readidentity/probe-userwrite.ts`, `probe-merge.ts`.
+- **Parity harness built and validated** (`.audit-work/readidentity/parity-direct.ts`
+  + `parity-compare.mjs`): direct capture inside `base44 exec` (no --privileged),
+  gateway comparison with the same person's staff session. Pre-migration baseline
+  (admin, 7 entities): PASS wherever rules already allow (Announcement, TimeEntry,
+  MarkupCategory, SalesFilter, EmailGroup), FAIL exactly where sentinel-locked
+  (AllInOneEstimate: gateway 20 rows vs direct 0 — confirming denied list reads
+  return EMPTY silently, never an error).
+- **created_by systematic diff discovered**: the gateway strips `created_by` on every
+  row (it is the creator's email — shared/privateFields.ts "never goes to a browser");
+  direct reads include it. In practice nearly all rows in this app are service-role
+  created, so exposure is the service account address, but this is a deliberate
+  privacy boundary and a Brett-decision item: accept, or probe whether FLS can lock
+  the system field `created_by`. Harness treats it as a documented expected diff.
+- **PRIVATE_FIELDS row-conditional visibility** (WorkOrder contact/billing fields,
+  owner_email on SalesFilter/QuickProductCategory, research_dispatch_token): visible
+  only to admin / row creator (`created_by_staff_id`) / owner_email match. Matrix
+  does NOT yet encode these — the staff-id-vs-base44-user-id mapping
+  (`data.created_by_staff_id` vs `{{user.data.staff_id}}` templating) is unprobed.
+  OPEN design item before the WorkOrder/SalesFilter group migrates.
+
 ### Still open (test-account probes, P2 entry criteria)
 
 - Can a service-role function assign roles / write User custom fields? (google-token
