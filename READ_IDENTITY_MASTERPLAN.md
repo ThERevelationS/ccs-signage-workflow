@@ -147,6 +147,95 @@ Measure before/after with the q-func harness pattern. Invite staff before each s
 ### P4 — cleanup
 Remove dead service-role read paths only after every group is migrated and verified.
 
+## Probe closure findings (2026-12-23, read-only + doc evidence)
+
+### Role mechanics — both pivotal questions RESOLVED (SDK type docs + Base44 docs)
+
+1. **Role is not self-grantable.** `auth.updateMe` type docs: "Updating `role` requires
+   editor access on the app." Regular users hold no editor access, so role-based gating is
+   safe against self-grant. Also excluded from updateMe entirely: id/email/full_name/
+   created_date/updated_date/created_by/collaborator_role.
+2. **Custom User fields can be write-locked.** Same docs: "Field-level security `write`
+   rules on custom User fields also apply to this method. If `data` includes a field the
+   user isn't allowed to write, the call throws a permission error and no fields are
+   updated." So even `data.is_staff` can be made unforgeable via FLS write rules — the
+   fallback design does not depend on custom roles at all.
+3. **Custom roles are a first-class platform feature.** Base44 docs ("Choosing your users'
+   roles", quick-start guide): apps include Admin/User by default and you can "add custom
+   user roles and specify exactly what each role can do" from the dashboard Settings.
+   SDK `auth.inviteUser(email, role)` posts to `/apps/{appId}/users/invite-user` with NO
+   client-side enum validation (the `users.inviteUser` runtime variant hard-codes
+   user/admin — use the auth one). Role assignment per user: Dashboard -> App Users ->
+   row -> Edit User. Whether a service-role FUNCTION can assign roles is still unprobed
+   (needs the test account); if it cannot, worst case is a one-time manual dashboard step
+   per staff member (~15 people) plus manual onboarding of new hires.
+4. **auth_config of this app** (verified via API): username/password ON, Google login ON,
+   Microsoft ON, Apple ON — Brett's Google-sign-in requirement needs no platform change.
+
+### Entity posture inventory (all 276 entity files, scripts in .audit-work/rls-inventory2.mjs)
+
+Four production patterns, zero entities without rules, zero parse failures except User
+(platform-owned shape):
+- **~150 per-entity sentinel** (`__<entity>_backend_only__` on all 4 ops): deny-everything
+  to users; service role only. Evaluator accepts arbitrary role strings in conditions.
+- **68x read `role:admin`** — already direct-readable by admin Base44 users today.
+- **11x `$or[role:admin, data.user_email={{user.email}}]`** — time-clock owner pattern,
+  already live. (FleetDashboardPreference is the same shape with a different owner field.)
+- **6x read `role:admin+user`** — MarkupCategory, ProjectTemplate, QuickProductCategory,
+  SalesFilter + 2 more: ALREADY open to any signed-in user. No rule change needed for the
+  migration, but note the meaning of 'user' changes once staff are users (see design).
+- Shared-module sentinels exist too (`timeclock_backend_only` across 10 entities,
+  `filebridge` across 11, `fleet_server_only`, `training`) — proof a single role string
+  can front many entities, exactly the shape a `staff` role takes.
+
+### Gateway classification extraction (staffDataRead/entry.ts -> .audit-work/gateway-inventory.json)
+
+- **Migration scope is 129 entities, NOT 276** — entities absent from the gateway are
+  function-internal and stay service-role forever.
+- 114 STAFF_READABLE (includes the 8 OWNER_SCOPED and 3 LIBRARY as subsets), 15
+  ADMIN_READABLE, zero overlap staff/admin.
+- OWNER_SCOPED (8, owner field `user_email` on all): TimeEntry, TimeClockAudit,
+  TimeClockBreak, TimeClockCorrectionRequest, TimeClockLaborSegment, TimeClockWorkPause,
+  TimeOffRequest, UserPTOBalance.
+- LIBRARY (3): PartTemplate, QuickProduct, QuickProductCategory — product_group/owner rules.
+- FIELD_DENYLIST: AuthorizedEmail secret fields (server-only); OWNER_FIELD_DENYLIST:
+  AuthorizedEmail.hr_data (owner or admin); STAFF_FIELD_DENYLIST: TimeClockPayPeriod
+  payroll-finalization fields (admin only).
+- Posture cross-reference: 27 migration-scope entities already read `role:admin` in RLS
+  (15 genuinely admin-only + ~12 that the gateway serves to all staff — these must WIDEN),
+  9 already owner-shaped, 6 already open.
+
+### Settled design decisions (probe-informed)
+
+- **Staff marker = custom role `staff`.** Admins keep `admin`. Read rules use the proven
+  `$or` template: staff-wide read = `$or[{user_condition:{role:'staff'}},
+  {user_condition:{role:'admin'}}]`; admin-only = the existing `role:admin` (no change);
+  owner-scoped = `$or[owner-match, role admin]` exactly as time-clock entities do today.
+- **`data.is_staff` (+ `data.staff_id`, `data.access_ok`) as write-locked mirror fields** —
+  defense in depth and sync metadata; FLS write sentinel-locked so updateMe cannot forge.
+  Rules key on ROLE (not data) because role is the stronger guarantee.
+- **Target rule per entity derives from GATEWAY posture, not current RLS** — current RLS
+  is irrelevant except as a regression check. Matrix: gateway STAFF_READABLE -> staff+admin
+  `$or`; ADMIN_READABLE -> admin (already correct on all 15); OWNER_SCOPED -> time-clock
+  template; LIBRARY -> `$or[admin, owner_email=user, (product_group='global' AND staff)]`;
+  FIELD/STAFF/OWNER denylists -> per-field FLS read rules with explicit admin condition
+  (admins are NOT FLS-exempt — must be named).
+- Writes stay on the service-role gateways (unchanged from the draft design).
+- The 6 already-`admin+user` entities: leave read as-is in phase 1 (staff ARE users); note
+  for review whether `user` should tighten to `staff` once roles exist — markup/catalog
+  data is pricing-adjacent. Brett decision, low urgency (no non-staff users exist).
+
+### Still open (test-account probes, P2 entry criteria)
+
+- Can a service-role function assign roles / write User custom fields? (google-token
+  precedent says custom fields yes; role uncertain — "editor access" wording)
+- Does a role change apply to an existing session token immediately or next login?
+- Does `loginViaEmailPassword` + direct `entities.X` read honor a custom role in RLS?
+  (end-to-end proof on one sentinel-flipped entity)
+- Test account state 2026-12-23: `C:/Users/BrettHeinlein/.ccs-test-user.json` does not
+  exist yet — Brett action. Also needs the custom `staff` role created (dashboard
+  Settings -> roles) — either Brett clicks it or a session probes the API path first.
+
 ## Open questions
 - Does `{{user.data.*}}` support everything the owner-scoped/time-clock rules need?
 - Do function invocations themselves have a shared limit separate from entity_list?
