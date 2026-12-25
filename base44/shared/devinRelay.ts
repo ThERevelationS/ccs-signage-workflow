@@ -29,7 +29,7 @@ export async function invokeDevin(feature: string, input: any): Promise<any> {
         files: input?.file_urls ?? [],
         jurisdiction: input?.jurisdiction,
       }),
-      redirect: 'error',
+      redirect: 'manual',
       signal: AbortSignal.timeout(45_000),
     });
   } catch {
