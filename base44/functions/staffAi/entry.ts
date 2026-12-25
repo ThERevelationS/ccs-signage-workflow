@@ -1,3 +1,4 @@
+import { invokeDevin } from '../../shared/devinRelay.ts';
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 import { withEntityRateLimitRetry } from '../../shared/entityRateLimitRetry.ts';
 import { requireStaff } from '../../shared/staffAccess.ts';
@@ -6,7 +7,7 @@ import { requireStaff } from '../../shared/staffAccess.ts';
 // app, and each of these calls spends the workspace's credits, so the screens
 // ask here and only staff get an answer.
 const TOOLS: Record<string, { run: string; needs: string[]; accepts: string[] }> = {
-  ask: { run: 'InvokeLLM', needs: ['prompt'], accepts: ['prompt', 'response_json_schema', 'file_urls', 'add_context_from_internet', 'model'] },
+  ask: { run: 'devin', needs: ['prompt'], accepts: ['prompt', 'response_json_schema', 'file_urls', 'add_context_from_internet', 'model'] },
   read_file: { run: 'ExtractDataFromUploadedFile', needs: ['file_url', 'json_schema'], accepts: ['file_url', 'json_schema'] },
   transcribe: { run: 'TranscribeAudio', needs: ['file_url'], accepts: ['file_url'] },
   draw: { run: 'GenerateImage', needs: ['prompt'], accepts: ['prompt', 'existing_image_urls', 'aspect_ratio'] },
@@ -23,7 +24,7 @@ export default async function(req: Request): Promise<Response> {
     const params = Object.fromEntries(tool.accepts.filter((name) => body?.params?.[name] !== undefined).map((name) => [name, body.params[name]]));
     if (tool.needs.some((name) => !params[name])) return Response.json({ error: 'There is nothing to work with.' }, { status: 400 });
     if (JSON.stringify(params).length > MOST_CHARACTERS) return Response.json({ error: 'That is too long to send at once.' }, { status: 413 });
-    return Response.json({ result: await base44.asServiceRole.integrations.Core[tool.run](params) });
+    return Response.json({ result: tool.run==='devin'?await invokeDevin('staffAi',params):await base44.asServiceRole.integrations.Core[tool.run](params) });
   } catch (error: any) {
     const status = Number(error?.status ?? error?.response?.status) || 500;
     if (status === 401) return Response.json({ error: error.message }, { status });
