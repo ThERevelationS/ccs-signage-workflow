@@ -1,3 +1,4 @@
+import { invokeDevin } from './devinRelay.ts';
 import {assertResearchSourceIdentity} from './permittingSourceIdentity.mjs';
 import {attachScanReporter} from './permittingScanReporter.mjs';
 import { normalizePermittingResearchInput } from './permittingResearchInput.ts';
@@ -152,7 +153,8 @@ Before returning:
     const row=await base44.asServiceRole.entities.PermittingScanRun.get(body.scan_run_id);
     if(row?.owner_id===user.id && row.target_name===jurisdictionName && row.status==='running')await attachScanReporter(base44.asServiceRole.entities.PermittingScanRun,row.id).emit({kind:'search_instructions',detail:researchPrompt},{stage:'AI research — instructions submitted',indeterminate:true});
   }
-  const result = await base44.asServiceRole.integrations.Core.InvokeLLM({
+  const result = await invokeDevin('runJurisdictionResearch', {
+      jurisdiction: { name: jurisdictionName, state: jurisdictionState, type: jurisdictionType, ...(county ? { county } : {}) },
     prompt: researchPrompt,
     add_context_from_internet: true,
     response_json_schema: {
