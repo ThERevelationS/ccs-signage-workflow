@@ -1,3 +1,4 @@
+import { invokeDevin } from '../../shared/devinRelay.ts';
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.52';
 import { withEntityRateLimitRetry } from '../../shared/entityRateLimitRetry.ts';
 import { normalizeSignType } from '../../shared/permittingRuleExtraction.ts';
@@ -42,7 +43,7 @@ Deno.serve(async req => {
     if (!sourceDocumentId || !Number.isInteger(startPage) || startPage<1 || !Number.isInteger(pageCount) || pageCount<1 || pageCount>5)
       return Response.json({error:'Select one source document and one to five retained physical PDF pages.'},{status:400});
     const result=await extractEvidenceUnit({sourceEntity:entities.PermittingSourceDocument,segmentEntity:entities.PermittingSourceTextSegment,
-      runEntity:entities.PermittingRuleExtractionRun,invokeLlm:data=>base44.asServiceRole.integrations.Core.InvokeLLM(data),
+      runEntity:entities.PermittingRuleExtractionRun,invokeLlm:data=>invokeDevin('permittingRuleExtraction', data),
       sourceDocumentId,startPage,pageCount,requestId:String(body.request_id || ''),dryRun:action==='preview',
       requestedBy:user.email,normalizeSignType,providerControl:action==='provider_schema_control'?'schema':action==='provider_control'});
     return Response.json(result);
