@@ -1,3 +1,4 @@
+import { invokeDevin } from './devinRelay.ts';
 import { expectedWorkOrderFields, replaceWorkOrderFieldsIfUnchanged } from './workOrderFieldPersistence.mjs';
 import { loadAllEntityRows } from './pagedEntityRows.ts';
 import { matchesRecordFilters, supportsRecordDestination } from './automationRecordPolicy.mjs';
@@ -512,7 +513,7 @@ async function sendEmailAction(base44: any, config: any, context: any, changedBy
       : record
       ? `Record Details:\n- Employee: ${esc(record.user_name || record.user_email || 'Unknown')}\n- Type: ${esc(recordEntity || 'Record')}\n- Status: ${esc(record.status || 'Unknown')}\n- Detail: ${esc(record.title || record.request_type || record.activity_type || '')}`
       : `Work Order Details:\n- Title: ${esc(workOrder.title)}\n- Client: ${esc(workOrder.client_name)}\n- Stage: ${esc(formatStage(workOrder.current_stage))}\n- Due Date: ${esc(workOrder.due_date || 'Not set')}\n- Assigned To: ${esc(workOrder.assigned_to || 'Unassigned')}\n- ASAP: ${workOrder.asap ? 'Yes' : 'No'}\n- Description: ${esc(workOrder.description || 'None')}`;
-    const aiResult = await base44.asServiceRole.integrations.Core.InvokeLLM({
+    const aiResult = await invokeDevin('workflowTriggerEngine', {
       prompt: `Generate a professional email notification about a ${order ? 'order' : record ? 'sales opportunity' : 'work order'} update.\n\n${recordContext}\n\nContext from user: ${esc(body || 'Standard notification')}\n\nGenerate a concise, professional email body (HTML format). Keep it brief but informative.`,
       response_json_schema: {
         type: 'object',
