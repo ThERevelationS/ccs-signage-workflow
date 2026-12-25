@@ -1,3 +1,4 @@
+import { invokeDevin } from '../../shared/devinRelay.ts';
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 import { authenticateSignShopSession } from '../../shared/signShopSession.ts';
 const boundedFetch=(input:any,init:any={})=>fetch(input,{signal:AbortSignal.timeout(30_000),...init});
@@ -75,7 +76,7 @@ Deno.serve(async (req) => {
       }
     }
 
-    const result = await base44.asServiceRole.integrations.Core.InvokeLLM({
+    const result = await invokeDevin('calculateTravelMiles', {
       prompt: `Estimate the typical one-way DRIVING distance in miles between these two US addresses, using Google Maps or similar routing knowledge. Return ONLY a numeric value (miles), no units in the number.
 Origin (shop): ${shop_address}
 Destination (site): ${site_address}
