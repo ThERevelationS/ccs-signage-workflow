@@ -30,7 +30,7 @@ export async function invokeDevin(feature: string, input: any): Promise<any> {
         jurisdiction: input?.jurisdiction,
       }),
       redirect: 'manual',
-      signal: AbortSignal.timeout(45_000),
+      signal: AbortSignal.timeout(105_000),
     });
   } catch {
     throw new Error('Devin relay request failed.');
