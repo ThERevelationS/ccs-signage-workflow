@@ -1,3 +1,4 @@
+import { invokeDevin } from '../../shared/devinRelay.ts';
 import {createScanReporter,silentScanReporter} from '../../shared/permittingScanReporter.mjs';
 import { withEntityRateLimitRetry } from '../../shared/entityRateLimitRetry.ts';
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
@@ -41,7 +42,7 @@ Return ONLY valid data. If you cannot find something, leave the field empty ("")
       reporter=await createScanReporter({entity:base44.asServiceRole.entities.PermittingScanRun,token:body.action_token,user:actor,targetId:'office-search',targetName:query,kind:'office_research',label:`Office research: ${query}`});
       await reporter.emit({kind:'search_instructions',detail:prompt},{stage:'AI office research — instructions submitted',indeterminate:true});
     }
-    const result = await base44.asServiceRole.integrations.Core.InvokeLLM({
+    const result = await invokeDevin('aiResearchOffice', {
       prompt,
       add_context_from_internet: true,
       model: 'gemini_3_flash',
