@@ -17,7 +17,7 @@ export default async function(req: Request): Promise<Response> {
         method: name === 'relayAsk' ? 'POST' : 'GET',
         headers: name === 'relayAsk' ? { 'content-type': 'application/json' } : undefined,
         body: name === 'relayAsk' ? JSON.stringify({ feature: 'analyzeDocument', prompt: 'connectivity probe' }) : undefined,
-        redirect: 'error',
+        redirect: 'manual',
         signal: AbortSignal.timeout(10_000),
       });
       results[name] = { ok: true, status: response.status, ms: Date.now() - started };
