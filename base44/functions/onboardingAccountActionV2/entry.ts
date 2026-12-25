@@ -1,3 +1,4 @@
+import { invokeDevin } from '../../shared/devinRelay.ts';
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 import bcrypt from 'npm:bcryptjs@2.4.3';
 import { replaceAuthorizedEmailCredentialFieldsIfUnchanged } from '../../shared/authorizedEmailCredentialPersistence.mjs';
@@ -122,7 +123,7 @@ Deno.serve(async (req) => {
       let subject = 'Complete Your Sign Shop Workflow Registration';
       let html = `<div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;padding:20px;color:#1F2937;"><div style="background:#FFFFFF;padding:30px;border-radius:16px;border:1px solid #E5E7EB;"><h2>Welcome to Sign Shop Workflow</h2><p>Hi ${firstName.replace(/[<>&"']/g, '')},</p><p>Complete your registration using the button below.</p><p style="text-align:center;margin:30px 0;"><a href="${registrationLink}" style="background-color:#7C3AED;color:#FFFFFF;padding:16px 32px;border-radius:8px;text-decoration:none;display:inline-block;font-weight:bold;">Complete Registration</a></p><p style="color:#6B7280;font-size:14px;">This link expires in 7 days.</p></div></div>`;
       try {
-        const aiEmail = await base44.asServiceRole.integrations.Core.InvokeLLM({
+        const aiEmail = await invokeDevin('onboardingAccountActionV2', {
           prompt: `Create a brief, professional HTML invitation email for Sign Shop Workflow. Recipient first name: ${firstName}. Role: ${target.role === 'admin' ? 'Admin' : 'Team Member'}. The registration link MUST be used exactly as provided: ${registrationLink}. Use a white background, dark text, a solid #7C3AED CTA button with white text, inline CSS, no emojis, and mention the link expires in 7 days. Return subject and body.`,
           response_json_schema: {
             type: 'object',
