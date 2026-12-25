@@ -1,3 +1,4 @@
+import { invokeDevin } from '../../shared/devinRelay.ts';
 // estimatorDesignAction — W-020 (AI-09) + WS-X X2-02/X2-03a: the single
 // authoritative estimator AI gateway. Session-authenticated dispatch over the
 // estimatorAiGatewayWire action registry: the four legacy design actions keep
@@ -147,7 +148,7 @@ function makeLlmMeter(base44: any) {
     meter.model = model;
     const start = Date.now();
     try {
-      return await base44.asServiceRole.integrations.Core.InvokeLLM({
+      return await invokeDevin('estimatorDesignAction', {
         model,
         prompt,
         ...(files.length ? { file_urls: files } : {}),
