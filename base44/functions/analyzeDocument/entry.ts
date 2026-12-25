@@ -1,3 +1,4 @@
+import { invokeDevin } from '../../shared/devinRelay.ts';
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.23';
 import { requireStaff } from '../../shared/staffAccess.ts';
 
@@ -61,7 +62,7 @@ Extract the following fields from the document (use null if not found):
 
 Return ONLY valid JSON, no other text.`;
 
-    const response = await base44.asServiceRole.integrations.Core.InvokeLLM({
+    const response = await invokeDevin('analyzeDocument', {
       prompt: prompt,
       add_context_from_internet: false,
       response_json_schema: {
