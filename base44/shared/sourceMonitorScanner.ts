@@ -1,3 +1,4 @@
+import { invokeDevin } from './devinRelay.ts';
 // Shared source-monitor scanner logic — used by the scheduled scan function.
 // CHEAP FIRST: HTTP fetch + hash/headers comparison. AI only on meaningful changes.
 // Never erases archives, never auto-promotes drafts, never rewrites approved rules.
@@ -144,7 +145,7 @@ Changed links:
 
 Respond with JSON: { "may_affect_regulatory_data": boolean, "reasoning": "one sentence" }`;
 
-    const result = await base44.asServiceRole.integrations.Core.InvokeLLM({
+    const result = await invokeDevin('sourceMonitorScanner', {
       prompt,
       response_json_schema: {
         type: "object",
