@@ -1,3 +1,4 @@
+import { invokeDevin } from '../../shared/devinRelay.ts';
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.23';
 import { withEntityRateLimitRetry } from '../../shared/entityRateLimitRetry.ts';
 import { normalizePermittingResearchInput } from '../../shared/permittingResearchInput.ts';
@@ -63,7 +64,8 @@ Return ONLY valid JSON with these fields (use null for unfound data):
   "parent_county": { "name": null, "website_url": null, "permitting_url": null, "contact_info": {}, "documents": [] }` : ''}
 }`;
 
-    const result = await base44.asServiceRole.integrations.Core.InvokeLLM({
+    const result = await invokeDevin('callJurisdictionAgent', {
+      jurisdiction: { name: jurisdictionName, state: jurisdictionState, type: jurisdictionType },
       prompt: researchPrompt,
       add_context_from_internet: true,
       response_json_schema: {
