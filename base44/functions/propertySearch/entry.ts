@@ -1,3 +1,4 @@
+import { invokeDevin } from '../../shared/devinRelay.ts';
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.23';
 import { requireStaff } from '../../shared/staffAccess.ts';
 
@@ -33,7 +34,7 @@ Format the response as structured data with clear sections for each category.
 If information is not available for any category, indicate that clearly.
 Focus on accuracy - only include information you can verify from official sources.`;
 
-    const propertyData = await base44.asServiceRole.integrations.Core.InvokeLLM({
+    const propertyData = await invokeDevin('propertySearch', {
       prompt,
       add_context_from_internet: true,
       response_json_schema: {
