@@ -1,3 +1,4 @@
+import { invokeDevin } from '../../shared/devinRelay.ts';
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.46';
 import { withEntityRateLimitRetry } from '../../shared/entityRateLimitRetry.ts';
 import { authenticateSignShopSession } from '../../shared/signShopSession.ts';
@@ -130,7 +131,7 @@ RULES:
 SMARTSHEET NOTES:
 ${source}`;
 
-  const result = await base44.asServiceRole.integrations.Core.InvokeLLM({
+  const result = await invokeDevin('translateSmartsheetNotes', {
     prompt,
     add_context_from_internet: false,
     response_json_schema: {
