@@ -1,4 +1,4 @@
-import OfficeDirectory, { useOfficeDirectory } from "./OfficeDirectory";
+import OfficeDirectory, { useOfficeDirectory } from "./OfficeDirectory.jsx";
 import AddressSearchSummary from './AddressSearchSummary';
 import {runPickerDraftAction,requireReviewedRepositoryProfile} from './pickerDraftAction.mjs';
 import SavedAddressResearch from './SavedAddressResearch';
