@@ -48,6 +48,13 @@ export async function officeAction(db, user, body) {
   const company_id = user.company_id;
   // Session resolution assigns legacy staff to the active default company.
   check(company_id && actor && user.role !== "kiosk", 403);
+  if (body.action === "corrections") {
+    const offset = body.offset ?? 0;
+    check(Number.isSafeInteger(offset) && offset >= 0 && offset < 100000);
+    const page = await db.PermitOfficeEvent.filter({company_id, kind:{$in:["correct","undo_correct"]}}, "created_date", 100, offset);
+    return {events:page.filter(e => e.company_id === company_id && ["correct","undo_correct"].includes(e.kind)),
+      next:page.length === 100 ? offset + 100 : null};
+  }
   const locality_id = required(body.locality_id);
   const project_id = text(body.project_id);
   const events = db.PermitOfficeEvent;
