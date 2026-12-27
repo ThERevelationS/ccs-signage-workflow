@@ -43,7 +43,7 @@ export function useOfficeDirectory(loc, projectId, token, request = invoke) {
     try {
       const {event} = await request({...input,...context});
       if (!event?.id) throw Error("No receipt");
-      setSnapshot(prev => prev?.context === context ? {...prev,events:[...prev.events,event]} : prev);
+      setSnapshot(prev => prev?.context === context ? {...prev,events:[...prev.events.filter(e => e.id !== event.id),event]} : prev);
     } finally {
       busy.current = false;
       setSaving(false);
@@ -58,7 +58,10 @@ const FLEET_STATUS = {
   partial_evidence:["Fleet found partial evidence","text-amber-800"],
   no_website_manual_followup:["Needs manual verification","text-amber-800"],
   site_unreachable:["Fleet could not reach the site","text-amber-800"],
-  invalid_input:["Lead details need correction","text-red-800"],
+  invalid_input:["Details need correction","text-red-800"],
+  correction_found:["Possible correction found","text-teal-800"],
+  conflicting_evidence:["Conflicting evidence","text-amber-800"],
+  unable_to_confirm:["Unable to confirm","text-amber-800"],
 };
 function FleetLine({fleet}) {
   const [label,tone] = FLEET_STATUS[fleet?.status] || ["Queued for fleet research","text-slate-500"];
@@ -69,7 +72,19 @@ function FleetLine({fleet}) {
   </div>;
 }
 
-function Contact({item:o}) {
+const categories = {phone:"Phone",email:"Email",address:"Address",website:"Website",name:"Office name",responsibility:"Responsibility",location:"Location or coverage",closed:"Office closed or moved",duplicate:"Duplicate office",other:"Something else"};
+const researchable = d => ["phone","email"].includes(d.category) && (d.source_url || d.website);
+function Report({event}) {
+  const d = event.details;
+  return <div className="mt-1 break-words rounded bg-amber-50 p-2 text-xs text-amber-900">
+    <strong>{categories[d.category]} reported as incorrect{d.blocking && " / Blocking work"}</strong>
+    <div>{[d.previous && `Recorded: ${d.previous}`,d.correction && `Reported: ${d.correction}`].filter(Boolean).join(" / ")}</div>
+    <div>{d.explanation}</div>
+    {d.fleet || researchable(d) ? <FleetLine fleet={d.fleet}/> : <div>Submitted. Needs staff review.</div>}
+  </div>;
+}
+
+function Contact({item:o, reports}) {
   return <div className="min-w-0 break-words">
     <div className="font-semibold text-slate-900">{o.parent && `${o.parent} / `}{o.name}</div>
     <div className="text-xs text-slate-600">{[o.locality,o.county,o.state].filter(Boolean).join(", ")} &middot; {o.identity}</div>
@@ -81,6 +96,7 @@ function Contact({item:o}) {
       {a.notes && <p className="text-slate-600">{a.notes}</p>}
       {a.fleet !== undefined && <FleetLine fleet={a.fleet} />}
     </div>)}
+    {reports?.map(e=><Report key={e.id} event={e}/>)}
   </div>;
 }
 
@@ -110,6 +126,9 @@ export default function OfficeDirectory({loc, localities, projectId, store}) {
   const officeList = [...new Map(local.filter(o => !o.placeholder).map(o => [o.subject,o])).values()];
   const hiddenCount = officeList.filter(o => hidden.has(o.subject)).length;
   const ready = !!events && !saving;
+  const reports = (events || []).filter(e => e.kind === "report");
+  const reportsFor = o => reports.filter(e => e.subject === o.subject);
+  const mine = reports.filter(e => e.mine);
   function identify(r) {
     setMessage(""); setRole(r); setMode("search"); setLimit(12); setQuery(""); setAllStates(false);
   }
@@ -123,6 +142,12 @@ export default function OfficeDirectory({loc, localities, projectId, store}) {
   const hide = o => {
     setTarget(o); setScope("locality"); setAudience("personal"); setReason(""); setMessage(""); setMode("hide");
   };
+  const report = o => {
+    setTarget(o); setScope("locality"); setDraft({category:"phone"}); setMessage(""); setMode("report");
+  };
+  const sendReport = () => submit({action:"report",subject:target.subject,scope,details:{name:target.name,website:target.website || "",
+    category:draft.category,previous:target[draft.category] || "",correction:draft.correction || "",explanation:draft.explanation,
+    source_url:draft.source_url || "",blocking:!!draft.blocking}},"Report submitted. The office record is unchanged. Check My reports for the outcome.");
   const edit = o => {
     setTarget(o); setDraft({name:o?.name || "",source:"Possible lead"}); setScope("locality"); setMode("lead"); setMessage("");
   };
@@ -161,9 +186,15 @@ export default function OfficeDirectory({loc, localities, projectId, store}) {
         </div>
         <div className="flex flex-wrap justify-between gap-2">{hiddenToggle}<button type="button" className="text-xs underline" disabled={saving} onClick={reload}>Refresh directory</button></div>
         {officeList.filter(o => showHidden || !hidden.has(o.subject)).map((o,i)=><div key={i} className="flex flex-wrap justify-between gap-2 border-t pt-2">
-          <Contact item={o}/>
-          {hidden.has(o.subject) ? <span>Hidden</span> : <button type="button" disabled={!ready} className={button+" self-start"} onClick={()=>hide(o)}><EyeOff size={14} className="mr-1 inline"/>Hide</button>}
+          <Contact item={o} reports={reportsFor(o)}/>
+          <div className="flex gap-2 self-start">
+            <button type="button" disabled={!ready} className={button} onClick={()=>report(o)}>Report</button>
+            {hidden.has(o.subject) ? <span>Hidden</span> : <button type="button" disabled={!ready} className={button} onClick={()=>hide(o)}><EyeOff size={14} className="mr-1 inline"/>Hide</button>}
+          </div>
         </div>)}
+        {mine.length > 0 && <details><summary className="cursor-pointer font-semibold">My reports ({mine.length})</summary>
+          {mine.map(e=><div key={e.id} className="mt-2"><div className="font-semibold">{e.details.name}</div><Report event={e}/></div>)}
+        </details>}
         <details><summary className="cursor-pointer font-semibold">Hidden offices ({hiddenCount})</summary>
           {officeList.filter(o=>hidden.has(o.subject)).map((o,i)=><div key={i} className="mt-2 rounded bg-slate-50 p-2"><Contact item={o}/>
             {hidden.get(o.subject).map(e=><div key={e.id} className="mt-2 break-words text-xs">
@@ -183,6 +214,22 @@ export default function OfficeDirectory({loc, localities, projectId, store}) {
         </select>
         <label className="block">Reason (required)<textarea className={control} required maxLength={500} value={reason} onChange={e=>setReason(e.target.value)}/></label>
         <button type="button" className={primary} disabled={!ready || !reason.trim()} onClick={()=>submit({action:"hide",subject:target.subject,scope,audience,reason},"Office hidden. Restore from Hidden offices.")}>Confirm hide</button>
+      </>}
+      {mode === "report" && <>
+        <Contact item={target}/>
+        <label className="block text-xs">What is incorrect?
+          <select className={control} value={draft.category} onChange={e=>setDraft({...draft,category:e.target.value})}>
+            {Object.entries(categories).map(([k,label])=><option key={k} value={k}>{label}</option>)}
+          </select>
+        </label>
+        {target[draft.category] && <p className="break-words text-xs">Recorded now: {target[draft.category]}</p>}
+        <label className="block text-xs">Correct information, if known<input className={control} maxLength={500} value={draft.correction || ""} onChange={e=>setDraft({...draft,correction:e.target.value})}/></label>
+        <label className="block text-xs">Explanation (required)<textarea className={control} required maxLength={800} value={draft.explanation || ""} onChange={e=>setDraft({...draft,explanation:e.target.value})}/></label>
+        <label className="block text-xs">Source web page, if any<input className={control} type="url" placeholder="https://" maxLength={500} value={draft.source_url || ""} onChange={e=>setDraft({...draft,source_url:e.target.value})}/></label>
+        <label className="block text-xs"><input type="checkbox" checked={!!draft.blocking} onChange={e=>setDraft({...draft,blocking:e.target.checked})}/> This is blocking work</label>
+        {projectId && <label className="block text-xs"><input type="checkbox" checked={scope==="project"} onChange={e=>setScope(e.target.checked?"project":"locality")}/> Only show this report on the current project</label>}
+        <p className="text-xs">Visible to company staff. Reporting does not hide or change the office.</p>
+        <button type="button" className={primary} disabled={!ready || !draft.explanation?.trim() || !!draft.source_url && !/^https?:\/\/\S+$/i.test(draft.source_url.trim())} onClick={sendReport}>Submit report</button>
       </>}
       {mode === "search" && <>
         <h4 className="font-semibold">{dutyLabel(role)} / {loc.state}</h4>
