@@ -83,7 +83,9 @@ export function directory(localities, selected, events, projectId) {
         parent:o.parent_organization || meta.parent_name || "", name:o.name || "Unnamed office",
         person:o.contact_person, phone:o.contact_phone, email:o.contact_email, address:o.contact_address,
         website:o.contact_website, shared, roles, aliases:[o.aliases,meta.aliases,o.office_type,o.office_types,o.service_area].flat().join(" "),
-        placeholder:placeholder(o) && !identityReviewed, general:general(o),
+        placeholder:placeholder(o) && !identityReviewed,
+        // A generic name still needs reporting when staff rely on its contacts or approval.
+        usable:o.authority_verification_status === "staff_verified" || [o.contact_phone,o.contact_email,o.contact_address].some(v => clean(v)), general:general(o),
         matchedRoles:o.authority_verification_status === "staff_verified"
           ? (o.authority_roles || []).filter(r => !o.enforcement_only_roles?.includes(r) && !o.not_applicable_roles?.[r]) : [],
         evidence:identityReviewed ? [meta.source_url,meta.verified_at].filter(Boolean).join(" / ") : "",
