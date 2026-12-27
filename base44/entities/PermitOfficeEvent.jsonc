@@ -24,7 +24,9 @@
         "lead",
         "report",
         "resolve",
-        "reopen"
+        "reopen",
+        "correct",
+        "undo_correct"
       ]
     },
     "scope": {
