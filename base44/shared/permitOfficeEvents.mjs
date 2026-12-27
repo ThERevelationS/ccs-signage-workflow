@@ -17,6 +17,25 @@ const required = (value, limit) => {
 
 const reportCategories = ["name","phone","email","address","website","responsibility","location","closed","duplicate","other"];
 
+const resolutions = ["Report was correct","Record was right","Unable to confirm","Duplicate report"];
+
+// Only the reporting employee hears about a resolution. The key is tied to the
+// resolution event, so a retry repairs a missed notice without sending another.
+async function notifyReporter(db, report, resolution) {
+  if (report.actor === resolution.actor) return;
+  const dedupe_key = `${report.actor}:permit-report:${resolution.id}`;
+  const sent = await db.Notification.filter({dedupe_key}, "-created_date", 1);
+  if (sent.some(n => n.dedupe_key === dedupe_key)) return;
+  const d = report.details;
+  const evidence = resolution.details.source_url || d.fleet?.evidence?.find(e => e?.url)?.url || "";
+  await db.Notification.create({recipient_email:report.actor, category:"permit_report", severity:"info",
+    title:`Office report resolved: ${d.name}`.slice(0, 300),
+    body:[resolution.details.outcome, resolution.reason, evidence && `Source: ${evidence}`].filter(Boolean).join(" / ").slice(0, 1000),
+    deep_link:report.project_id ? `/Permitting?wo=${encodeURIComponent(report.project_id)}` : `/Permitting?jurisdiction=${encodeURIComponent(d.locality || "")}`, source_event:"permit_office_report", source_id:report.id,
+    meta:{resolution_id:resolution.id, locality_id:report.locality_id, project_id:report.project_id || ""},
+    dedupe_key, creation_request_key:`notif:${dedupe_key}`.slice(0, 256), created_by:resolution.actor});
+}
+
 export async function officeAction(db, user, body) {
   const actor = user.email?.trim().toLowerCase();
   const company_id = user.company_id;
@@ -44,6 +63,33 @@ export async function officeAction(db, user, body) {
     check(allowed(hide) && hide.kind === "hide", 403);
     return {event:await events.create({company_id, actor, kind:"restore", audience:hide.audience,
       scope:hide.scope, subject:hide.subject, locality_id:hide.locality_id, project_id:hide.project_id || "", target_id:hide.id})};
+  }
+  if (body.action === "resolve" || body.action === "reopen") {
+    const report = await events.get(required(body.target_id));
+    check(allowed(report) && report.kind === "report", 403);
+    const reason = required(body.reason, 500);
+    const history = (await events.filter({company_id, target_id:report.id}, "-created_date", 100))
+      .filter(e => e.target_id === report.id && ["resolve","reopen"].includes(e.kind));
+    const latest = history[0];
+    const resolved = latest?.kind === "resolve";
+    let event;
+    if (body.action === "resolve") {
+      const details = {outcome:required(body.outcome, 40), source_url:text(body.source_url, 500)};
+      check(resolutions.includes(details.outcome));
+      check(!details.source_url || /^https?:\/\/[^\s]+$/i.test(details.source_url));
+      const retry = resolved && latest.actor === actor && latest.reason === reason && latest.details?.outcome === details.outcome;
+      check(!resolved || retry, 409);
+      event = retry ? latest : await events.create({company_id, actor, kind:"resolve", audience:"shared", scope:report.scope,
+        subject:report.subject, locality_id:report.locality_id, project_id:report.project_id || "", target_id:report.id, reason, details});
+      // The resolution is already saved; a failed notice must not report it as lost.
+      const notified = await notifyReporter(db, report, event).then(() => true, () => false);
+      return {event, notified};
+    }
+    const retry = latest?.kind === "reopen" && latest.actor === actor && latest.reason === reason;
+    check(resolved || retry, 409);
+    event = retry ? latest : await events.create({company_id, actor, kind:"reopen", audience:"shared", scope:report.scope,
+      subject:report.subject, locality_id:report.locality_id, project_id:report.project_id || "", target_id:report.id, reason});
+    return {event};
   }
   const kind = body.action;
   check(["lead","hide","report"].includes(kind));
