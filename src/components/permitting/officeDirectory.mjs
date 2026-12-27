@@ -68,6 +68,18 @@ export function directory(localities, selected, events, projectId) {
         assignments:[assignment], identity:d.source === "Direct confirmation" ? "Staff confirmed" : "Staff lead"});
     }
   }
+  const undone = new Set(events.filter(e => e.kind === "undo_correct").map(e => e.target_id));
+  for (const e of events) {
+    if (e.kind !== "correct" || undone.has(e.id)) continue;
+    if (e.scope === "project" && e.project_id !== projectId) continue;
+    const {field,value} = e.details;
+    for (const o of items.filter(o => o.subject === e.subject && o.locality_id === e.locality_id)) {
+      o.corrections = [...(o.corrections || []).filter(c => c.field !== field),
+        {id:e.id,field,value,recorded:o.corrections?.find(c => c.field === field)?.recorded ?? o[field] ?? "",reason:e.reason,actor:e.actor,scope:e.scope}];
+      o[field] = value;
+      if (field === "phone" || field === "email") o.shared = false;
+    }
+  }
   return items;
 }
 
