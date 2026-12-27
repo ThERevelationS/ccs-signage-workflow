@@ -1,13 +1,18 @@
 import assert from 'node:assert/strict';
 import { officeAction } from '../base44/shared/permitOfficeEvents.mjs';
+import { fleetAction, inputHash } from '../base44/shared/permitOfficeFleet.mjs';
 import { directory, visibility, search, officeKey } from '../src/components/permitting/officeDirectory.mjs';
 const user={email:"staff@example.org",company_id:"one"};
 const loc={id:"l",state:"OH",name:"Village",offices:[{name:"Electrical inspection office",id:"p"},{id:"j",name:"Village Hall"}]};
 const project_id="job";
 const entries=[];
 const db={PermitLocality:{get:async()=>loc},WorkOrder:{get:async id=>({id})},
-  PermitOfficeEvent:{create:async e=>{const event={...e,id:String(entries.length)};entries.push(event);return event;},
-    get:async id=>entries.at(Number(id)),filter:async(q,s,n,i)=>entries.slice(i,i+n)}};
+  PermitOfficeEvent:{create:async e=>{const event={...e,id:String(entries.length),updated_date:"u0",created_date:new Date().toISOString()};entries.push(event);return event;},
+    get:async id=>entries.at(Number(id)),filter:async(q,s,n,i)=>entries.slice(i,i+n),
+    updateMany:async(query,patch)=>{let updated=0;for(const row of entries){
+      if(!Object.entries(query).every(([k,v])=>row[k]===v))continue;
+      Object.assign(row,JSON.parse(JSON.stringify(patch.$set)));row.updated_date="u"+Math.random();updated++;}
+      return{updated};}}};
 const action=(input,who=user)=>officeAction(db,who,{locality_id:loc.id,project_id,...input});
 const list=async(who,ctx)=> (await action({action:"list",...ctx},who)).events;
 const hide={action:"hide",subject:"test",scope:"project",audience:"personal",reason:"Unneeded",actor:"imposter",company_id:"two"};
@@ -38,6 +43,32 @@ const records=directory(catalogs,loc,await list(user),project_id);
 assert.equal(records.at(-1).name,"Alex");
 assert.deepEqual(records.at(-1).matchedRoles,[]);
 assert.equal(search(records,loc,"electrical_inspection","ibi",false,new Map(),false).length,1);
+
+// Fleet handoff display contract: outcomes are written by the fleet function
+// (admin-only), never injectable through the staff lead path — staff-submitted
+// fleet keys must be stripped at write time.
+const fleetOutcome={status:"confirmed_listing",summary:"Name found on lake.gov; claimed phone confirmed.",evidence:[{kind:"phone_near_name",value:"(513) 555-1212",url:"https://lake.gov/zoning"}]};
+const fleetLead={action:"lead",scope:"locality",subject:"lead:fleet",details:{role:"zoning",name:"Fleet Dept",source:"Referral",phone:"513-555-1212",fleet:fleetOutcome}};
+const {event:fleetEvent}=await action(fleetLead);
+assert.equal(fleetEvent.details.fleet,undefined,"staff cannot inject fleet outcomes");
+// The fleet claims and reports through its own endpoint, as the worker does.
+const hash=inputHash(fleetEvent.details);
+const claim=await fleetAction(db,{role:"admin",email:"svc@example.org"},{action:"claim",event_id:fleetEvent.id,input_hash:hash,claim_id:"t1"});
+await fleetAction(db,{role:"admin",email:"svc@example.org"},{action:"report",event_id:fleetEvent.id,input_hash:hash,claim_id:claim.claim_id,outcome:fleetOutcome});
+const withFleet=directory(catalogs,loc,await list(user),project_id);
+const fleetItem=withFleet.find(o=>o.name==="Fleet Dept");
+assert(fleetItem,"fleet lead appears in directory");
+assert.equal(fleetItem.fleet.status,"confirmed_listing");
+assert.equal(fleetItem.assignments[0].fleet.summary,fleetOutcome.summary);
+assert.equal(fleetItem.assignments[0].fleet.evidence[0].url,"https://lake.gov/zoning");
+// A lead still queued for research carries no fleet object — the UI shows
+// "queued", never a false confirmation.
+const queuedItem=withFleet.find(o=>o.name==="Alex");
+assert.equal(queuedItem.assignments[0].fleet,null);
+// Fleet evidence never upgrades identity or authority.
+assert.equal(fleetItem.matchedRoles.length,0);
+assert.notEqual(fleetItem.identity,"Office verified");
+
 assert.equal(search(records,loc,"electrical_inspection","ibi",true,new Map(),false).length,2);
 assert(!search(records,loc,"electrical_inspection","",true,new Map(),false).some(o=>o.placeholder));
 assert.notEqual(officeKey(loc,{id:"scan-3",name:"A"}),officeKey(loc,{id:"scan-3",name:"B"}));
