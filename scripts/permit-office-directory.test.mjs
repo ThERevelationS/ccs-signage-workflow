@@ -8,7 +8,7 @@ const project_id="job";
 const entries=[];
 const db={PermitLocality:{get:async()=>loc},WorkOrder:{get:async id=>({id})},
   PermitOfficeEvent:{create:async e=>{const event={...e,id:String(entries.length),updated_date:"u0",created_date:new Date().toISOString()};entries.push(event);return event;},
-    get:async id=>entries.at(Number(id)),filter:async(q,s,n,i)=>entries.slice(i,i+n),
+    get:async id=>entries.at(Number(id)),filter:async(q,s,n,i=0)=>entries.slice(i,i+n),
     updateMany:async(query,patch)=>{let updated=0;for(const row of entries){
       if(!Object.entries(query).every(([k,v])=>row[k]===v))continue;
       Object.assign(row,JSON.parse(JSON.stringify(patch.$set)));row.updated_date="u"+Math.random();updated++;}
@@ -73,4 +73,20 @@ assert.equal(search(records,loc,"electrical_inspection","ibi",true,new Map(),fal
 assert(!search(records,loc,"electrical_inspection","",true,new Map(),false).some(o=>o.placeholder));
 assert.notEqual(officeKey(loc,{id:"scan-3",name:"A"}),officeKey(loc,{id:"scan-3",name:"B"}));
 assert.equal(officeKey(loc,{id:"x",government_office_id:"1"}),officeKey(catalogs[0],{id:"b",government_office_id:"1"}));
+const report={action:"report",scope:"locality",subject:"office",details:{name:"Village Hall",category:"phone",previous:"1",correction:"2",explanation:"Disconnected",fleet:{status:"correction_found"}}};
+const first=(await action(report)).event;
+assert.equal(first.mine,true);
+assert.equal(first.details.fleet,undefined,"staff cannot inject report outcomes");
+const count=entries.length;
+assert.equal((await action(report)).event.id,first.id,"retry returns the original report");
+assert.equal(entries.length,count);
+assert.equal((await list(other)).find(e=>e.id===first.id).mine,false);
+assert.equal((await list({...user,company_id:"two"})).some(e=>e.id===first.id),false);
+const scoped=(await action({...report,scope:"project"})).event;
+assert.notEqual(scoped.id,first.id);
+assert.equal((await list(user,{project_id:"other"})).some(e=>e.id===scoped.id),false);
+await assert.rejects(action({...report,scope:"global"}));
+await assert.rejects(action({...report,details:{...report.details,explanation:" "}}));
+await assert.rejects(action({...report,details:{...report.details,category:"authority"}}));
+await assert.rejects(action({...report,details:{...report.details,source_url:"javascript:alert(1)"}}));
 console.log("PASS synthetic authorization, overlapping hides, restoration, lead isolation, identity and search");
