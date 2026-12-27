@@ -71,10 +71,14 @@ export async function fleetAction(db, user, body) {
   if (action === "list_pending") {
     const limit = Math.min(10, Math.max(1, Number(body?.limit) || 5));
     const rows = [];
+    const latest = new Map();
     for (let skip = 0; skip < 2000; skip += 100) {
-      const page = await events.filter({ kind: { $in: ["lead", "report"] } }, "-created_date", 100, skip);
+      const page = await events.filter({ kind: { $in: ["lead", "report", "resolve", "reopen"] } }, "-created_date", 100, skip);
       if (!Array.isArray(page) || !page.length) break;
       for (const event of page) {
+        // Newest first: the first resolve/reopen seen decides a report's state.
+        if (event.target_id && !latest.has(event.target_id)) latest.set(event.target_id, event.kind);
+        if (latest.get(event.id) === "resolve") continue;
         if (leadNeedsResearch(event)) rows.push(leadPayload(event));
       }
       if (page.length < 100) break;
