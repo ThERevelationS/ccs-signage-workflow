@@ -15,6 +15,8 @@ const required = (value, limit) => {
   return result;
 };
 
+const reportCategories = ["name","phone","email","address","website","responsibility","location","closed","duplicate","other"];
+
 export async function officeAction(db, user, body) {
   const actor = user.email?.trim().toLowerCase();
   const company_id = user.company_id;
@@ -34,7 +36,7 @@ export async function officeAction(db, user, body) {
     check(Number.isSafeInteger(offset) && offset >= 0 && offset < 100000);
     const query = {company_id, $or: [{audience:"shared"}, {actor}]};
     const page = await events.filter(query, "created_date", 100, offset);
-    for (const event of page) if (allowed(event)) result.push(event);
+    for (const event of page) if (allowed(event)) result.push(event.kind === "report" ? {...event, mine:event.actor === actor} : event);
     return {events:result, next:page.length === 100 ? offset + 100 : null};
   }
   if (body.action === "restore") {
@@ -44,7 +46,7 @@ export async function officeAction(db, user, body) {
       scope:hide.scope, subject:hide.subject, locality_id:hide.locality_id, project_id:hide.project_id || "", target_id:hide.id})};
   }
   const kind = body.action;
-  check(kind === "lead" || kind === "hide");
+  check(["lead","hide","report"].includes(kind));
   const scope = body.scope;
   check(["locality","project","global"].includes(scope) && (scope !== "project" || project_id));
   const loc = await db.PermitLocality.get(locality_id);
@@ -61,6 +63,20 @@ export async function officeAction(db, user, body) {
   }
   check(scope !== "global");
   const input = body.details || {};
+  if (kind === "report") {
+    const details = {name:required(input.name), state:required(loc.state, 40), locality:text(loc.name), county:text(loc.county_name),
+      category:required(input.category, 40), previous:text(input.previous, 500), correction:text(input.correction, 500),
+      explanation:required(input.explanation, 800), source_url:text(input.source_url, 500), website:text(input.website, 500),
+      blocking:input.blocking === true};
+    check(reportCategories.includes(details.category));
+    check(!details.source_url || /^https?:\/\/[^\s]+$/i.test(details.source_url));
+    // A retried save returns the original report instead of a second request.
+    const earlier = await events.filter({company_id, actor, kind, subject, locality_id}, "-created_date", 100);
+    const same = earlier.find(e => e.kind === kind && e.company_id === company_id && e.actor === actor && e.subject === subject &&
+      e.locality_id === locality_id && e.scope === scope && (e.project_id || "") === project_id &&
+      ["category","previous","correction","explanation","source_url"].every(k => (e.details?.[k] || "") === details[k]));
+    return {event:{...(same || await events.create({...base, audience:"shared", details})), mine:true}};
+  }
   const details = {name:required(input.name), role:required(input.role, 80), state:required(loc.state, 40),
     locality:text(loc.name), county:text(loc.county_name), person:text(input.person), phone:text(input.phone, 60),
     email:text(input.email, 254), address:text(input.address, 300), website:text(input.website, 500),
