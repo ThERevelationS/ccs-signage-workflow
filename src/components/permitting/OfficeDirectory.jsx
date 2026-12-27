@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, EyeOff, Search } from "lucide-react";
 import { base44 } from "@/api/base44Client";
+import { CORRECTIONS_CHANGED } from "./officeCorrections.js";
 import { commonRoles, directory, dutyLabel, search, visibility } from "./officeDirectory.mjs";
 
 const invoke = async body => (await base44.functions.invoke("permitOfficeAction", body)).data;
@@ -44,6 +45,7 @@ export function useOfficeDirectory(loc, projectId, token, request = invoke) {
       const {event,also = []} = await request({...input,...context});
       const saved = [event,...also];
       if (!event?.id) throw Error("No receipt");
+      if (event.kind === "correct" || event.kind === "undo_correct") window.dispatchEvent(new Event(CORRECTIONS_CHANGED));
       setSnapshot(prev => prev?.context === context ? {...prev,events:[...prev.events.filter(e => !saved.some(s => s.id === e.id)),...saved]} : prev);
     } finally {
       busy.current = false;
@@ -243,7 +245,7 @@ export default function OfficeDirectory({loc, localities, projectId, store}) {
         {draft.action === "correct" && <>
           <div className="break-words rounded bg-slate-50 p-2 text-xs"><div>Before: {current || "Nothing recorded"}</div><div className="font-semibold">After: {draft.value || "Enter the correct value"}</div></div>
           <label className="block text-xs">Correct {categories[target.details.category].toLowerCase()}<input className={control} maxLength={500} value={draft.value} onChange={e=>setDraft({...draft,value:e.target.value})}/></label>
-          <p className="text-xs">Shows in this directory for {target.scope === "project" ? "this project" : "this jurisdiction"} and closes the report. The original record and existing permits are kept, and you can undo this.</p>
+          <p className="text-xs">Shows on permit work for {target.scope === "project" ? "this project" : "this jurisdiction"} and closes the report. The original record and existing permits are kept, and you can undo this.</p>
         </>}
         {draft.action === "resolve" && <>
           <label className="block text-xs">Outcome
