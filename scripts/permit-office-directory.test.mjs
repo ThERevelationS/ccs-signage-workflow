@@ -14,7 +14,9 @@ const hide={action:"hide",subject:"test",scope:"project",audience:"personal",rea
 await assert.rejects(action({...hide,reason:"  "}));
 await assert.rejects(action({...hide,project_id:""}));
 await assert.rejects(action({...hide,scope:"team"}));
-await assert.rejects(action(hide,{...user,company_unassigned:true}));
+await assert.rejects(action(hide,{...user,company_id:null}));
+await assert.rejects(action(hide,{...user,role:"kiosk"}));
+assert.deepEqual(await list({...user,company_unassigned:true}),[]);
 const {event}=await action(hide);
 assert.equal(event.actor,user.email);
 const other={...user,email:"other@example.org"};
