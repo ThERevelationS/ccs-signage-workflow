@@ -1,3 +1,4 @@
+import OfficeDirectory, { useOfficeDirectory } from "./OfficeDirectory";
 import AddressSearchSummary from './AddressSearchSummary';
 import {runPickerDraftAction,requireReviewedRepositoryProfile} from './pickerDraftAction.mjs';
 import SavedAddressResearch from './SavedAddressResearch';
@@ -110,6 +111,7 @@ export default function LocalityPickerDialog(props) {
   return <LocalityPickerSession key={scope} {...props} />;
 }
 function LocalityPickerSession({
+  projectId,
   isOpen,
   onClose,
   localities,
@@ -389,6 +391,7 @@ function LocalityPickerSession({
 
   const selectedLocality = localities.find(locality => locality.id === selectedLocalityId);
   const selectedAuthority = verifiedAuthoritySummary(selectedLocality);
+  const directoryStore = useOfficeDirectory(selectedLocality, projectId, sessionToken);
   const addressAuthority = result?.authority_review;
   const addressAuthorityLabels = (addressAuthority?.verified_roles || []).map(role => AUTHORITY_ROLE_LABELS[role] || role);
   const addressRolesNeedingReview = (addressAuthority?.roles_needing_review || []).map(role => AUTHORITY_ROLE_LABELS[role] || role);
@@ -1036,6 +1039,7 @@ function LocalityPickerSession({
                   </div>
                 )}
 
+            {selectedLocality?.id && <OfficeDirectory key={selectedLocality.id} loc={selectedLocality} localities={localities} projectId={projectId} store={directoryStore} />}
             {selectedLocalityId && !address.trim() && currentUser?.role!=='admin' && <p role="status" className="rounded border bg-blue-50 p-3 text-sm">Enter the job address above to verify its location before using this office.</p>}
             {advanced&&currentUser?.role==='admin'&&!address.trim()&&<section aria-label="Manual repository draft" className="rounded border bg-violet-50 p-3 space-y-2">
               <h4 className="font-semibold text-sm">Create an office record from the repository</h4>
