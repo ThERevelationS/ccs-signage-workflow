@@ -58,12 +58,13 @@ export function directory(localities, selected, events, projectId) {
     if (event.kind !== "lead" || (event.scope === "project" && (event.project_id !== projectId || event.locality_id !== selected.id))) continue;
     const d = event.details;
     const existing = items.find(o => o.subject === event.subject && o.locality_id === event.locality_id && !o.placeholder);
-    const assignment = {role:d.role, source:d.source, scope:event.scope, notes:d.notes, actor:event.actor};
+    const fleet = d.fleet && typeof d.fleet === "object" ? {status:d.fleet.status || "", summary:d.fleet.summary || "", evidence:d.fleet.evidence || []} : null;
+    const assignment = {role:d.role, source:d.source, scope:event.scope, notes:d.notes, actor:event.actor, fleet};
     if (existing) {
       existing.roles = [...new Set([...existing.roles,d.role])];
       existing.assignments = [...(existing.assignments || []),assignment];
     } else {
-      items.push({...d, subject:event.subject, locality_id:event.locality_id, roles:[d.role], matchedRoles:[],
+      items.push({...d, fleet, subject:event.subject, locality_id:event.locality_id, roles:[d.role], matchedRoles:[],
         assignments:[assignment], identity:d.source === "Direct confirmation" ? "Staff confirmed" : "Staff lead"});
     }
   }
