@@ -18,7 +18,8 @@ const required = (value, limit) => {
 export async function officeAction(db, user, body) {
   const actor = user.email?.trim().toLowerCase();
   const company_id = user.company_id;
-  check(company_id && actor && !user.company_unassigned, 403);
+  // Session resolution assigns legacy staff to the active default company.
+  check(company_id && actor && user.role !== "kiosk", 403);
   const locality_id = required(body.locality_id);
   const project_id = text(body.project_id);
   const events = db.PermitOfficeEvent;
