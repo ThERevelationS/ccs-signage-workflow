@@ -14,6 +14,8 @@ import {
 import SiteMapWindows from "./SiteMapWindows";
 import PermitScanOverlay from "./PermitScanOverlay";
 import ExcludeElectricalToggle from "./ExcludeElectricalToggle";
+import OfficeDirectory, { useOfficeDirectory } from "./OfficeDirectory";
+import { officeKey, placeholder } from "./officeDirectory.mjs";
 import PermitSetupReview from "./PermitSetupReview";
 import ManualLocalityResearch from "./ManualLocalityResearch";
 import ScanProductsList from "./ScanProductsList";
@@ -656,8 +658,12 @@ export default function PermitSetupWizard({
   // apply queues). Verified offices keep the full selection UI; unverified
   // ones collapse into a single disclosure row so a wall of same-looking
   // auto-built rows never masquerades as a confirmed office list.
-  const verifiedVisible = visibleOffices.filter(o => o.verified);
-  const unverifiedVisible = visibleOffices.filter(o => !o.verified);
+  const directoryStore = useOfficeDirectory(step === 1 ? locality : null, wo.id, sessionToken);
+  // Visibility never removes an existing or selected line from a permit.
+  const listed = visibleOffices.filter(o => !o.contact || !directoryStore.hidden.has(officeKey(locality, o.contact))
+    || (o.verified && (!deselectedOffices.has(o.key) || existingLines.some(line => line.locality_id === locality.id && line.locality_office_id === o.officeId))));
+  const verifiedVisible = listed.filter(o => o.verified);
+  const unverifiedVisible = listed.filter(o => !o.verified && (!o.contact || !placeholder(o.contact)));
   const hasVerifiedOffices = officePreview.some(o => o.verified);
 
   const authority = useMemo(() => (locality ? summarizeMatchedLocalityAuthority(locality) : null), [locality]);
@@ -1446,6 +1452,7 @@ export default function PermitSetupWizard({
                 onChange={value => { electricalManualRef.current = true; setElectricalAuto(false); setExcludeElectrical(value); }}
               />
             )}
+            {locality?.id && sessionToken && <OfficeDirectory key={locality.id} loc={locality} localities={localities} projectId={wo.id} store={directoryStore} />}
             {locality && officePreview.length > 0 && (
               <div className="divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
                 <div className="flex items-center justify-between bg-slate-50 px-3 py-1.5 text-[11px] font-bold uppercase tracking-wide text-slate-600">
