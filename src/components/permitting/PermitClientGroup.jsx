@@ -1,4 +1,5 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
+import { withCorrections } from "./officeDirectory.mjs";
 import { ChevronDown, ChevronRight, ExternalLink, Briefcase, User, Clipboard, MapPin, Clock, AlertTriangle, Trash2, Loader2, Check } from "lucide-react";
 import { staffEntities } from "@/components/staff/staffEntities";
 import { registerPoll } from "@/lib/pollRegistry";
@@ -71,7 +72,8 @@ export default function PermitClientGroup({
   onFixPermittingStage,
   currentUser,
   isRegistered,
-  localities,
+  localities: recordedLocalities,
+  corrections,
   users,
   taskDescriptions,
   today,
@@ -129,6 +131,7 @@ export default function PermitClientGroup({
     else { setInternalExpanded(nextExpanded); try { localStorage.setItem(expandKey, nextExpanded ? "1" : "0"); } catch {} }
   };
   const wo = group.work_order;
+  const localities = useMemo(() => withCorrections(recordedLocalities, corrections, group.work_order_id), [recordedLocalities, corrections, group.work_order_id]);
   // The picker reads its address once on open, so mount it after the job site resolves.
   const pickerSite = useJobSiteAddress(wo, showLocalityPicker);
   const hasLines = group.lines.length > 0;
