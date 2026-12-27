@@ -32,6 +32,8 @@ import { documentSearchSnippet, splitDocumentSearchMatches, documentSearchConten
 import { buildJurisdictionQuestionContext } from "./jurisdictionQuestionContext";
 import { documentHeaderTargetIndex } from "./documentHeaderNavigation";
 import { downloadPermitPack } from "./permitPack";
+import { loadOfficeCorrections } from "./officeCorrections.js";
+import { withCorrections } from "./officeDirectory.mjs";
 import OfficeChangeLog from "./OfficeChangeLog";
 import DocumentAnalysisPanel from "./DocumentAnalysisPanel";
 import ExtractedContentDisplay from "./ExtractedContentDisplay";
@@ -56,7 +58,7 @@ const DOC_TYPE_LABELS = {
 };
 
 export default function JurisdictionDetailPanel({ jurisdiction, permitLines = [], onOpenJob, duplicateCount = 1, onSetVerification, onClose, onUpdate, onSaveOfficeResearch }) {
-  const { currentUser } = useAuth();
+  const { currentUser, sessionToken } = useAuth();
   const [question, setQuestion] = useState("");
   const [answer, setAnswer] = useState(null);
   const [asking, setAsking] = useState(false);
@@ -694,8 +696,9 @@ Answer only from the provided excerpts and cite the document title and official 
                   // back empty for staff and the bundle loses its office data.
                   const locsResult = await staffEntities.PermitLocality.filter({ jurisdiction_profile_id: jurisdiction.id }).catch(() => []);
                   const locs = Array.isArray(locsResult) ? locsResult : locsResult?.items || [];
-                  const locality = locs[0] || null;
-                  downloadPermitPack({ jurisdiction, locality });
+                  const corrections = await loadOfficeCorrections(sessionToken).catch(() => null);
+                  const locality = withCorrections(locs, corrections)[0] || null;
+                  downloadPermitPack({ jurisdiction, locality, correctionsMissing: !corrections });
                 } catch { downloadPermitPack({ jurisdiction, locality: null }); }
               }}
               title="Download the filing bundle — contacts, forms, fees, documents, sign code"
