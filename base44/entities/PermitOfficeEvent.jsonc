@@ -22,7 +22,9 @@
         "hide",
         "restore",
         "lead",
-        "report"
+        "report",
+        "resolve",
+        "reopen"
       ]
     },
     "scope": {
