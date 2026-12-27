@@ -28,9 +28,45 @@ export function visibility(events, locId, projectId) {
   return hidden;
 }
 
+// Project corrections come last so they win over jurisdiction-wide ones.
+export function activeCorrections(events, projectId) {
+  const undone = new Set(events.filter(e => e.kind === "undo_correct").map(e => e.target_id));
+  const active = events.filter(e => e.kind === "correct" && !undone.has(e.id));
+  return [...active.filter(e => e.scope !== "project"), ...active.filter(e => e.scope === "project" && projectId && e.project_id === projectId)];
+}
+
+// Display copies remember their source record, so nothing that saves or
+// re-reads a locality can mistake a correction for the recorded value.
+const recorded = new WeakMap();
+export const recordedLocality = loc => recorded.get(loc) || loc;
+export function withCorrections(localities, events, projectId) {
+  const byLocality = new Map();
+  for (const e of activeCorrections(events || [], projectId)) {
+    if (!byLocality.has(e.locality_id)) byLocality.set(e.locality_id, []);
+    byLocality.get(e.locality_id).push(e);
+  }
+  if (!byLocality.size || !localities) return localities;
+  return localities.map(source => {
+    const loc = recordedLocality(source);
+    const edits = byLocality.get(loc.id);
+    if (!edits) return source;
+    let changed = false;
+    const offices = (loc.offices || []).map(o => {
+      const mine = edits.filter(e => e.subject === officeKey(loc, o));
+      if (!mine.length) return o;
+      changed = true;
+      return {...o, ...Object.fromEntries(mine.map(e => [`contact_${e.details.field}`, e.details.value]))};
+    });
+    if (!changed) return source;
+    const copy = {...loc, offices};
+    recorded.set(copy, loc);
+    return copy;
+  });
+}
+
 export function directory(localities, selected, events, projectId) {
   const items = [];
-  for (const loc of [selected, ...localities.filter(l => l.id !== selected.id)]) {
+  for (const loc of [selected, ...localities.filter(l => l.id !== selected.id)].map(recordedLocality)) {
     if (!loc.id || loc.duplicate_of) continue;
     const offices = loc.offices || [];
     const used = new Map();
@@ -68,10 +104,7 @@ export function directory(localities, selected, events, projectId) {
         assignments:[assignment], identity:d.source === "Direct confirmation" ? "Staff confirmed" : "Staff lead"});
     }
   }
-  const undone = new Set(events.filter(e => e.kind === "undo_correct").map(e => e.target_id));
-  for (const e of events) {
-    if (e.kind !== "correct" || undone.has(e.id)) continue;
-    if (e.scope === "project" && e.project_id !== projectId) continue;
+  for (const e of activeCorrections(events, projectId)) {
     const {field,value} = e.details;
     for (const o of items.filter(o => o.subject === e.subject && o.locality_id === e.locality_id)) {
       o.corrections = [...(o.corrections || []).filter(c => c.field !== field),
