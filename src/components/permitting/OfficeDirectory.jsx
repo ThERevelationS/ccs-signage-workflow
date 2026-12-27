@@ -1,0 +1,199 @@
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { ChevronDown, EyeOff, Search } from "lucide-react";
+import { base44 } from "@/api/base44Client";
+import { commonRoles, directory, dutyLabel, search, visibility } from "./officeDirectory.mjs";
+
+const invoke = async body => (await base44.functions.invoke("permitOfficeAction", body)).data;
+const control = "w-full min-w-0 rounded-md border border-slate-300 bg-white p-2 text-sm text-slate-900";
+const button = "rounded-md border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50";
+const primary = "rounded-md bg-teal-800 px-3 py-2 text-xs font-semibold text-white hover:bg-teal-900 disabled:opacity-50";
+const roleTitle = role => role === "electrical_inspection" ? "Identify inspector" : "Identify provider";
+const fields = {name:"Office or inspector name",person:"Contact person",phone:"Phone",email:"Email",address:"Address",website:"Website",notes:"Notes"};
+
+export function useOfficeDirectory(loc, projectId, token, request = invoke) {
+  const context = useMemo(() => ({locality_id:loc?.id, project_id:projectId || "", session_token:token}), [loc?.id,projectId,token]);
+  const [snapshot, setSnapshot] = useState(null);
+  const [refresh, setRefresh] = useState(0);
+  const [saving, setSaving] = useState(false);
+  const busy = useRef(false);
+  useEffect(() => {
+    if (!context.locality_id || !context.session_token) return;
+    let active = true;
+    (async () => {
+      const events = new Map();
+      let offset = 0;
+      do {
+        const page = await request({...context, action:"list", offset});
+        if (!active) return;
+        for (const e of page.events) events.set(e.id, e);
+        if (page.next != null && page.next <= offset) throw Error("Invalid cursor");
+        offset = page.next;
+      } while (offset != null);
+      setSnapshot({context, events:[...events.values()]});
+    })().catch(() => { if (active) setSnapshot({context, failed:true}); });
+    return () => { active = false; };
+  }, [context, request, refresh]);
+  const current = snapshot?.context === context ? snapshot : null;
+  const events = current?.events;
+  const hidden = useMemo(() => visibility(events || [],loc?.id,projectId), [events,loc?.id,projectId]);
+  async function save(input) {
+    if (busy.current || !events) throw Error("Not ready");
+    busy.current = true;
+    setSaving(true);
+    try {
+      const {event} = await request({...input,...context});
+      if (!event?.id) throw Error("No receipt");
+      setSnapshot(prev => prev?.context === context ? {...prev,events:[...prev.events,event]} : prev);
+    } finally {
+      busy.current = false;
+      setSaving(false);
+    }
+  }
+  return {events,hidden,save,saving,failed:current?.failed,reload:() => setRefresh(n => n+1)};
+}
+
+function Contact({item:o}) {
+  return <div className="min-w-0 break-words">
+    <div className="font-semibold text-slate-900">{o.parent && `${o.parent} / `}{o.name}</div>
+    <div className="text-xs text-slate-600">{[o.locality,o.county,o.state].filter(Boolean).join(", ")} &middot; {o.identity}</div>
+    <div className="text-xs text-slate-700">{[o.person,o.phone,o.email,o.website].filter(Boolean).join(" / ")}</div>
+    <div className="text-xs text-slate-500">{o.address || "Physical address not located"}{/\bp\.?\s*o\.?\s+box\b/i.test(o.address) && " / Mailing only"}{o.shared && " / Shared contact"}</div>
+    {o.evidence && <div className="text-xs text-slate-600">Identity source: {o.evidence}</div>}
+    {o.matchedRoles.length > 0 && <div className="text-xs text-teal-800">Recorded authority here: {o.matchedRoles.map(dutyLabel).join(", ")}</div>}
+    {o.assignments?.map((a,i)=><div className="text-xs text-teal-800" key={i}>{dutyLabel(a.role)} / {a.source} / {a.scope === "project" ? "This project" : "Jurisdiction"}
+      {a.notes && <p className="text-slate-600">{a.notes}</p>}
+    </div>)}
+  </div>;
+}
+
+export default function OfficeDirectory({loc, localities, projectId, store}) {
+  const [open,setOpen] = useState(false);
+  const [mode,setMode] = useState("list");
+  const [role,setRole] = useState("electrical_inspection");
+  const [query,setQuery] = useState("");
+  const [allStates,setAllStates] = useState(false);
+  const [showHidden,setShowHidden] = useState(false);
+  const [limit,setLimit] = useState(12);
+  const [target,setTarget] = useState(null);
+  const [scope,setScope] = useState("locality");
+  const [audience,setAudience] = useState("personal");
+  const [reason,setReason] = useState("");
+  const [draft,setDraft] = useState({});
+  const [message,setMessage] = useState("");
+  const {events,hidden,save,saving,failed,reload} = store;
+  const items = useMemo(() => open ? directory(localities,loc,events || [],projectId) : [], [open,localities,loc,events,projectId]);
+  const local = items.filter(o => o.locality_id === loc.id);
+  const duties = [...new Set([...commonRoles,...local.flatMap(o => o.roles)])];
+  const missing = duties.filter(r => !local.some(o => o.matchedRoles.includes(r)) &&
+    (["electrical_inspection","sign_permit","zoning"].includes(r) || local.some(o => o.roles.includes(r))) &&
+    !(loc.offices || []).some(o => o.not_applicable_roles?.[r]));
+  const results = useMemo(() => mode === "search" ? search(items,loc,role,query,allStates,hidden,showHidden) : [],
+    [mode,items,loc,role,query,allStates,hidden,showHidden]);
+  const officeList = [...new Map(local.filter(o => !o.placeholder).map(o => [o.subject,o])).values()];
+  const hiddenCount = officeList.filter(o => hidden.has(o.subject)).length;
+  const ready = !!events && !saving;
+  function identify(r) {
+    setMessage(""); setRole(r); setMode("search"); setLimit(12); setQuery(""); setAllStates(false);
+  }
+  async function submit(input, notice) {
+    try {
+      await save(input);
+      setMessage(notice); setMode("list"); setDraft({}); setReason(""); setTarget(null);
+    } catch { setMessage("Could not confirm the save. Refresh the directory before retrying."); }
+  }
+  const restore = e => submit({action:"restore",target_id:e.id},"Visibility rule removed. Other rules may still apply.");
+  const hide = o => {
+    setTarget(o); setScope("locality"); setAudience("personal"); setReason(""); setMessage(""); setMode("hide");
+  };
+  const edit = o => {
+    setTarget(o); setDraft({name:o?.name || "",source:"Possible lead"}); setScope("locality"); setMode("lead"); setMessage("");
+  };
+  const record = () => {
+    const details = Object.fromEntries(Object.keys(fields).map(k => [k,draft[k] ?? target?.[k] ?? ""]));
+    details.source = draft.source;
+    details.role = role;
+    const subject = target?.subject || `lead:${crypto.getRandomValues(new Uint32Array(4)).join("-")}`;
+    return submit({action:"lead",subject,scope,details},"Provider recorded for review. Permit authority and existing lines are unchanged.");
+  };
+  const hiddenToggle = <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={showHidden} onChange={e=>setShowHidden(e.target.checked)}/> Include hidden offices</label>;
+  return <section className="min-w-0 rounded-xl border border-teal-200 bg-white text-sm text-slate-800">
+    <button type="button" className="flex w-full items-center gap-2 rounded-xl bg-teal-50 p-3 text-left font-semibold text-teal-900" aria-expanded={open} onClick={()=>setOpen(!open)}>
+      <Search size={16}/> Office directory &amp; inspectors <ChevronDown className="ml-auto" size={16}/>
+    </button>
+    {failed && <div role="alert" className="p-2 text-xs text-amber-900">Visibility unavailable. Showing original offices. <button type="button" className={button} onClick={reload}>Retry</button></div>}
+    {open && <div className="space-y-3 p-3">
+      <p className="text-xs text-slate-600">Directory identity is separate from permit authority. Hiding does not change selected lines, existing permits or research.</p>
+      {!events && !failed && <p role="status">Loading saved choices...</p>}
+      {message && <p role="status" className="rounded bg-slate-100 p-2">{message}</p>}
+      {mode !== "list" && <button type="button" className={button} disabled={saving} onClick={()=>{setMode("list");setMessage("");}}>Back to directory</button>}
+      {mode === "list" && <>
+        <div className="space-y-2 rounded-lg bg-amber-50 p-3">
+          <h4 className="font-semibold">Unresolved responsibilities</h4>
+          {missing.length === 0 && <p className="text-xs">No open duties listed. Confirm project requirements separately.</p>}
+          {missing.map(r=><div key={r} className="flex flex-wrap items-center justify-between gap-2">
+            <span>{dutyLabel(r)} &middot; {local.some(o=>o.assignments?.some(a=>a.role === r)) ? "Lead recorded" : "Provider unconfirmed"}</span>
+            <button type="button" className={button} onClick={()=>identify(r)}>{roleTitle(r)}</button>
+          </div>)}
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <select aria-label="Responsibility" className={control+" flex-1"} value={role} onChange={e=>setRole(e.target.value)}>
+            {duties.map(r=><option key={r} value={r}>{dutyLabel(r)}</option>)}
+          </select>
+          <button type="button" className={primary} onClick={()=>identify(role)}>Search or add provider</button>
+        </div>
+        <div className="flex flex-wrap justify-between gap-2">{hiddenToggle}<button type="button" className="text-xs underline" disabled={saving} onClick={reload}>Refresh directory</button></div>
+        {officeList.filter(o => showHidden || !hidden.has(o.subject)).map((o,i)=><div key={i} className="flex flex-wrap justify-between gap-2 border-t pt-2">
+          <Contact item={o}/>
+          {hidden.has(o.subject) ? <span>Hidden</span> : <button type="button" disabled={!ready} className={button+" self-start"} onClick={()=>hide(o)}><EyeOff size={14} className="mr-1 inline"/>Hide</button>}
+        </div>)}
+        <details><summary className="cursor-pointer font-semibold">Hidden offices ({hiddenCount})</summary>
+          {officeList.filter(o=>hidden.has(o.subject)).map((o,i)=><div key={i} className="mt-2 rounded bg-slate-50 p-2"><Contact item={o}/>
+            {hidden.get(o.subject).map(e=><div key={e.id} className="mt-2 break-words text-xs">
+              {e.audience} / {e.scope} &middot; {e.reason} &middot; {e.actor} {e.created_date?.slice(0,10)}{" "}
+              <button type="button" className={button} disabled={!ready} onClick={()=>restore(e)}>Restore</button>
+            </div>)}
+          </div>)}
+        </details>
+      </>}
+      {mode === "hide" && <>
+        <Contact item={target}/>
+        <select className={control} aria-label="Who to hide for" value={audience} onChange={e=>setAudience(e.target.value)}>
+          <option value="personal">Only me</option><option value="shared">Everyone at this company</option>
+        </select>
+        <select className={control} aria-label="Hide scope" value={scope} onChange={e=>setScope(e.target.value)}>
+          {projectId && <option value="project">This project</option>}<option value="locality">This jurisdiction</option><option value="global">Everywhere this exact office is linked</option>
+        </select>
+        <label className="block">Reason (required)<textarea className={control} required maxLength={500} value={reason} onChange={e=>setReason(e.target.value)}/></label>
+        <button type="button" className={primary} disabled={!ready || !reason.trim()} onClick={()=>submit({action:"hide",subject:target.subject,scope,audience,reason},"Office hidden. Restore from Hidden offices.")}>Confirm hide</button>
+      </>}
+      {mode === "search" && <>
+        <h4 className="font-semibold">{dutyLabel(role)} / {loc.state}</h4>
+        <input aria-label="Search providers" className={control} placeholder="Name, agency, county, phone, email or role" value={query} onChange={e=>{setQuery(e.target.value);setLimit(12);}}/>
+        <div className="flex flex-wrap gap-3">{hiddenToggle}<label className="text-xs"><input type="checkbox" checked={allStates} onChange={e=>setAllStates(e.target.checked)}/> Include other states</label></div>
+        <button type="button" className={primary} onClick={()=>edit(null)}>Add new provider</button>
+        <p className="text-xs">{results.length} results. Check coverage before linking.</p>
+        {results.slice(0,limit).map(o=><div key={o.subject} className="flex flex-wrap justify-between gap-2 border-t pt-2">
+          <Contact item={o}/><button type="button" className={button+" self-start"} onClick={()=>edit(o)}>Use existing</button>
+        </div>)}
+        {results.length > limit && <button type="button" className={button} onClick={()=>setLimit(n=>n+12)}>More results</button>}
+      </>}
+      {mode === "lead" && <>
+        <h4 className="font-semibold">{dutyLabel(role)} for {loc.name}, {loc.state}</h4>
+        {target && <Contact item={target}/>}
+        <div className="grid gap-2 sm:grid-cols-2">
+          {Object.entries(fields).filter(([k])=>!target || k==="notes").map(([k,label])=><label key={k} className="text-xs">{label}{k==="name"?" *":""}
+            <input className={control} type={k==="email"?"email":"text"} maxLength={k==="notes"?800:k==="phone"?60:160} value={draft[k] || ""} onChange={e=>setDraft({...draft,[k]:e.target.value})}/>
+          </label>)}
+        </div>
+        <label className="block text-xs">How do you know?
+          <select className={control} value={draft.source} onChange={e=>setDraft({...draft,source:e.target.value})}>
+            {["Possible lead","Referral","Official source","Successful project","Direct confirmation"].map(v=><option key={v}>{v}</option>)}
+          </select>
+        </label>
+        {projectId && <label className="block text-xs"><input type="checkbox" checked={scope==="locality"} onChange={e=>setScope(e.target.checked?"locality":"project")}/> Also share with future projects in this jurisdiction</label>}
+        <p className="text-xs">Visible to company staff. This records a connection only, not permission to file.</p>
+        <button type="button" className={primary} disabled={!ready || !draft.name.trim()} onClick={record}>Save provider</button>
+      </>}
+    </div>}
+  </section>;
+}
