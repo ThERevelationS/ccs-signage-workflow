@@ -14,7 +14,7 @@ import {
 import SiteMapWindows from "./SiteMapWindows";
 import PermitScanOverlay from "./PermitScanOverlay";
 import ExcludeElectricalToggle from "./ExcludeElectricalToggle";
-import OfficeDirectory, { useOfficeDirectory } from "./OfficeDirectory";
+import OfficeDirectory, { useOfficeDirectory } from "./OfficeDirectory.jsx";
 import { officeKey, placeholder } from "./officeDirectory.mjs";
 import PermitSetupReview from "./PermitSetupReview";
 import ManualLocalityResearch from "./ManualLocalityResearch";
