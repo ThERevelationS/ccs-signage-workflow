@@ -12,7 +12,7 @@ Deno.serve(async (req) => {
     return Response.json(result, {headers:{"Cache-Control":"no-store"}});
   } catch (err) {
     const code = (err as {status?:number})?.status;
-    const status = code && [400,401,403,404,429].includes(code) ? code : 500;
-    return Response.json({error:status === 400 ? "Check the office details." : "Office directory unavailable."}, {status});
+    const status = code && [400,401,403,404,409,429].includes(code) ? code : 500;
+    return Response.json({error:status === 400 ? "Check the office details." : status === 409 ? "This report changed. Refresh and try again." : "Office directory unavailable."}, {status});
   }
 });
