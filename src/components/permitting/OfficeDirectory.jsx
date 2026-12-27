@@ -41,9 +41,10 @@ export function useOfficeDirectory(loc, projectId, token, request = invoke) {
     busy.current = true;
     setSaving(true);
     try {
-      const {event} = await request({...input,...context});
+      const {event,also = []} = await request({...input,...context});
+      const saved = [event,...also];
       if (!event?.id) throw Error("No receipt");
-      setSnapshot(prev => prev?.context === context ? {...prev,events:[...prev.events.filter(e => e.id !== event.id),event]} : prev);
+      setSnapshot(prev => prev?.context === context ? {...prev,events:[...prev.events.filter(e => !saved.some(s => s.id === e.id)),...saved]} : prev);
     } finally {
       busy.current = false;
       setSaving(false);
@@ -73,6 +74,7 @@ function FleetLine({fleet}) {
 }
 
 const categories = {phone:"Phone",email:"Email",address:"Address",website:"Website",name:"Office name",responsibility:"Responsibility",location:"Location or coverage",closed:"Office closed or moved",duplicate:"Duplicate office",other:"Something else"};
+const correctable = ["phone","email","address","website"];
 const researchable = d => ["phone","email"].includes(d.category) && (d.source_url || d.website);
 function Report({event, state, disabled, onChange}) {
   const d = event.details;
@@ -84,11 +86,12 @@ function Report({event, state, disabled, onChange}) {
     {d.fleet || researchable(d) ? <FleetLine fleet={d.fleet}/> : <div>Submitted. Needs staff review.</div>}
     {state && <div><strong>{resolved ? `Resolved: ${state.details?.outcome}` : "Reopened"}</strong> / {state.reason} / {state.actor}
       {state.details?.source_url && <a className="ml-1 underline" href={state.details.source_url} target="_blank" rel="noreferrer">source</a>}</div>}
+    {!resolved && correctable.includes(d.category) && <button type="button" className={button+" mr-2 mt-1"} disabled={disabled} onClick={()=>onChange(event,"correct")}>Apply correction</button>}
     <button type="button" className={button+" mt-1"} disabled={disabled} onClick={()=>onChange(event,resolved ? "reopen" : "resolve")}>{resolved ? "Reopen report" : "Resolve report"}</button>
   </div>;
 }
 
-function Contact({item:o, reports, reportProps}) {
+function Contact({item:o, reports, reportProps, onUndo}) {
   return <div className="min-w-0 break-words">
     <div className="font-semibold text-slate-900">{o.parent && `${o.parent} / `}{o.name}</div>
     <div className="text-xs text-slate-600">{[o.locality,o.county,o.state].filter(Boolean).join(", ")} &middot; {o.identity}</div>
@@ -99,6 +102,10 @@ function Contact({item:o, reports, reportProps}) {
     {o.assignments?.map((a,i)=><div className="text-xs text-teal-800" key={i}>{dutyLabel(a.role)} / {a.source} / {a.scope === "project" ? "This project" : "Jurisdiction"}
       {a.notes && <p className="text-slate-600">{a.notes}</p>}
       {a.fleet !== undefined && <FleetLine fleet={a.fleet} />}
+    </div>)}
+    {o.corrections?.map(c=><div key={c.id} className="mt-1 break-words text-xs text-teal-900">
+      {categories[c.field]} corrected by {c.actor}{c.scope === "project" && " for this project"}: {c.reason}. {c.recorded && c.recorded !== c.value ? `Office record says ${c.recorded}.` : ""}
+      {onUndo && <button type="button" className="ml-1 underline" onClick={()=>onUndo(c)}>Undo correction</button>}
     </div>)}
     {reports?.map(e=><Report key={e.id} event={e} {...reportProps(e)}/>)}
   </div>;
@@ -135,7 +142,8 @@ export default function OfficeDirectory({loc, localities, projectId, store}) {
   const reportsFor = o => reports.filter(e => e.subject === o.subject && states.get(e.id)?.kind !== "resolve");
   const resolvedReports = reports.filter(e => !e.mine && states.get(e.id)?.kind === "resolve");
   const reportProps = e => ({state:states.get(e.id),disabled:!ready,onChange:(event,action) => {
-    setTarget(event); setDraft({action,outcome:"Report was correct"}); setReason(""); setMessage(""); setMode("resolve");
+    const found = event.details.fleet?.status === "correction_found" ? event.details.fleet.evidence?.find(e => e.kind === `${event.details.category}_near_name`)?.value : "";
+    setTarget(event); setDraft({action,outcome:"Report was correct",value:event.details.correction || found || ""}); setReason(""); setMessage(""); setMode("resolve");
   }});
   const mine = reports.filter(e => e.mine);
   function identify(r) {
@@ -148,6 +156,8 @@ export default function OfficeDirectory({loc, localities, projectId, store}) {
     } catch { setMessage("Could not confirm the save. Refresh the directory before retrying."); }
   }
   const restore = e => submit({action:"restore",target_id:e.id},"Visibility rule removed. Other rules may still apply.");
+  const undo = c => { if (ready) submit({action:"undo_correct",target_id:c.id},"Correction removed. The earlier value is showing again."); };
+  const current = mode === "resolve" ? local.find(o => o.subject === target.subject)?.[target.details.category] ?? target.details.previous : "";
   const hide = o => {
     setTarget(o); setScope("locality"); setAudience("personal"); setReason(""); setMessage(""); setMode("hide");
   };
@@ -195,7 +205,7 @@ export default function OfficeDirectory({loc, localities, projectId, store}) {
         </div>
         <div className="flex flex-wrap justify-between gap-2">{hiddenToggle}<button type="button" className="text-xs underline" disabled={saving} onClick={reload}>Refresh directory</button></div>
         {officeList.filter(o => showHidden || !hidden.has(o.subject)).map((o,i)=><div key={i} className="flex flex-wrap justify-between gap-2 border-t pt-2">
-          <Contact item={o} reports={reportsFor(o)} reportProps={reportProps}/>
+          <Contact item={o} reports={reportsFor(o)} reportProps={reportProps} onUndo={undo}/>
           <div className="flex gap-2 self-start">
             <button type="button" disabled={!ready} className={button} onClick={()=>report(o)}>Report</button>
             {hidden.has(o.subject) ? <span>Hidden</span> : <button type="button" disabled={!ready} className={button} onClick={()=>hide(o)}><EyeOff size={14} className="mr-1 inline"/>Hide</button>}
@@ -228,8 +238,13 @@ export default function OfficeDirectory({loc, localities, projectId, store}) {
         <button type="button" className={primary} disabled={!ready || !reason.trim()} onClick={()=>submit({action:"hide",subject:target.subject,scope,audience,reason},"Office hidden. Restore from Hidden offices.")}>Confirm hide</button>
       </>}
       {mode === "resolve" && <>
-        <h4 className="font-semibold">{draft.action === "reopen" ? "Reopen report" : "Resolve report"}: {target.details.name}</h4>
+        <h4 className="font-semibold">{{reopen:"Reopen report",resolve:"Resolve report",correct:"Apply correction"}[draft.action]}: {target.details.name}</h4>
         <p className="break-words text-xs">{categories[target.details.category]} / {target.details.explanation}</p>
+        {draft.action === "correct" && <>
+          <div className="break-words rounded bg-slate-50 p-2 text-xs"><div>Before: {current || "Nothing recorded"}</div><div className="font-semibold">After: {draft.value || "Enter the correct value"}</div></div>
+          <label className="block text-xs">Correct {categories[target.details.category].toLowerCase()}<input className={control} maxLength={500} value={draft.value} onChange={e=>setDraft({...draft,value:e.target.value})}/></label>
+          <p className="text-xs">Shows in this directory for {target.scope === "project" ? "this project" : "this jurisdiction"} and closes the report. The original record and existing permits are kept, and you can undo this.</p>
+        </>}
         {draft.action === "resolve" && <>
           <label className="block text-xs">Outcome
             <select className={control} value={draft.outcome} onChange={e=>setDraft({...draft,outcome:e.target.value})}>
@@ -240,8 +255,8 @@ export default function OfficeDirectory({loc, localities, projectId, store}) {
           <p className="text-xs">This closes the report only. Update the office record separately if it is wrong.</p>
         </>}
         <label className="block text-xs">{draft.action === "reopen" ? "Why reopen? (required)" : "What did you find? (required)"}<textarea className={control} required maxLength={500} value={reason} onChange={e=>setReason(e.target.value)}/></label>
-        <button type="button" className={primary} disabled={!ready || !reason.trim() || !!draft.source_url && !/^https?:\/\/\S+$/i.test(draft.source_url.trim())}
-          onClick={()=>submit({action:draft.action,target_id:target.id,reason,outcome:draft.outcome,source_url:draft.source_url || ""},draft.action === "reopen" ? "Report reopened." : "Report resolved. The office record is unchanged.")}>Confirm</button>
+        <button type="button" className={primary} disabled={!ready || !reason.trim() || draft.action === "correct" && (!draft.value.trim() || draft.value.trim() === current) || !!draft.source_url && !/^https?:\/\/\S+$/i.test(draft.source_url.trim())}
+          onClick={()=>submit({action:draft.action,target_id:target.id,reason,outcome:draft.outcome,value:draft.value,previous:current || "",source_url:draft.source_url || ""},draft.action === "reopen" ? "Report reopened." : draft.action === "correct" ? "Correction applied." : "Report resolved. The office record is unchanged.")}>Confirm</button>
       </>}
       {mode === "report" && <>
         <Contact item={target}/>
