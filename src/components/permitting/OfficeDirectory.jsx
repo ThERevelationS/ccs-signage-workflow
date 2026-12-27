@@ -136,7 +136,7 @@ export default function OfficeDirectory({loc, localities, projectId, store}) {
     !(loc.offices || []).some(o => o.not_applicable_roles?.[r]));
   const results = useMemo(() => mode === "search" ? search(items,loc,role,query,allStates,hidden,showHidden) : [],
     [mode,items,loc,role,query,allStates,hidden,showHidden]);
-  const officeList = [...new Map(local.filter(o => !o.placeholder).map(o => [o.subject,o])).values()];
+  const officeList = [...new Map(local.filter(o => !o.placeholder || o.usable).map(o => [o.subject,o])).values()];
   const hiddenCount = officeList.filter(o => hidden.has(o.subject)).length;
   const ready = !!events && !saving;
   const reports = (events || []).filter(e => e.kind === "report");
