@@ -13,7 +13,7 @@ const ROLE_LABEL = {
   transportation: "Transportation", other: "Permitting",
 };
 
-export function buildPermitPack({ jurisdiction, locality }) {
+export function buildPermitPack({ jurisdiction, locality, correctionsMissing = false }) {
   const doc = new jsPDF({ unit: "pt", format: "letter" });
   const W = doc.internal.pageSize.getWidth();
   const M = 48; let y = M;
@@ -35,6 +35,7 @@ export function buildPermitPack({ jurisdiction, locality }) {
   // Header
   line(`PERMIT PACK — ${name}${state ? `, ${state}` : ""}`, 16, true, 22);
   line(`Generated ${new Date().toLocaleString()} · CCS Signage Workflow`, 9, false, 18);
+  if (correctionsMissing) line("Staff corrections could not be checked. Confirm office contacts before use.", 10, true);
   rule();
 
   const offices = Array.isArray(locality?.offices) ? locality.offices : [];
