@@ -1,0 +1,85 @@
+{
+  "name": "PermitOfficeEvent",
+  "description": "Private append-only directory suggestions and visibility choices. Never a permit or authority decision.",
+  "type": "object",
+  "properties": {
+    "company_id": {
+      "type": "string"
+    },
+    "actor": {
+      "type": "string"
+    },
+    "audience": {
+      "type": "string",
+      "enum": [
+        "personal",
+        "shared"
+      ]
+    },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "hide",
+        "restore",
+        "lead"
+      ]
+    },
+    "scope": {
+      "type": "string",
+      "enum": [
+        "global",
+        "locality",
+        "project"
+      ]
+    },
+    "locality_id": {
+      "type": "string"
+    },
+    "project_id": {
+      "type": "string"
+    },
+    "subject": {
+      "type": "string"
+    },
+    "reason": {
+      "type": "string"
+    },
+    "target_id": {
+      "type": "string"
+    },
+    "details": {
+      "type": "object"
+    }
+  },
+  "required": [
+    "company_id",
+    "actor",
+    "audience",
+    "kind",
+    "scope",
+    "locality_id",
+    "subject"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "__permitofficeevent_backend_only__"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "__permitofficeevent_backend_only__"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "__permitofficeevent_backend_only__"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "__permitofficeevent_backend_only__"
+      }
+    }
+  }
+}
