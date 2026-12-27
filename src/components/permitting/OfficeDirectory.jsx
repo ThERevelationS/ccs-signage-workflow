@@ -74,17 +74,21 @@ function FleetLine({fleet}) {
 
 const categories = {phone:"Phone",email:"Email",address:"Address",website:"Website",name:"Office name",responsibility:"Responsibility",location:"Location or coverage",closed:"Office closed or moved",duplicate:"Duplicate office",other:"Something else"};
 const researchable = d => ["phone","email"].includes(d.category) && (d.source_url || d.website);
-function Report({event}) {
+function Report({event, state, disabled, onChange}) {
   const d = event.details;
+  const resolved = state?.kind === "resolve";
   return <div className="mt-1 break-words rounded bg-amber-50 p-2 text-xs text-amber-900">
     <strong>{categories[d.category]} reported as incorrect{d.blocking && " / Blocking work"}</strong>
     <div>{[d.previous && `Recorded: ${d.previous}`,d.correction && `Reported: ${d.correction}`].filter(Boolean).join(" / ")}</div>
     <div>{d.explanation}</div>
     {d.fleet || researchable(d) ? <FleetLine fleet={d.fleet}/> : <div>Submitted. Needs staff review.</div>}
+    {state && <div><strong>{resolved ? `Resolved: ${state.details?.outcome}` : "Reopened"}</strong> / {state.reason} / {state.actor}
+      {state.details?.source_url && <a className="ml-1 underline" href={state.details.source_url} target="_blank" rel="noreferrer">source</a>}</div>}
+    <button type="button" className={button+" mt-1"} disabled={disabled} onClick={()=>onChange(event,resolved ? "reopen" : "resolve")}>{resolved ? "Reopen report" : "Resolve report"}</button>
   </div>;
 }
 
-function Contact({item:o, reports}) {
+function Contact({item:o, reports, reportProps}) {
   return <div className="min-w-0 break-words">
     <div className="font-semibold text-slate-900">{o.parent && `${o.parent} / `}{o.name}</div>
     <div className="text-xs text-slate-600">{[o.locality,o.county,o.state].filter(Boolean).join(", ")} &middot; {o.identity}</div>
@@ -96,7 +100,7 @@ function Contact({item:o, reports}) {
       {a.notes && <p className="text-slate-600">{a.notes}</p>}
       {a.fleet !== undefined && <FleetLine fleet={a.fleet} />}
     </div>)}
-    {reports?.map(e=><Report key={e.id} event={e}/>)}
+    {reports?.map(e=><Report key={e.id} event={e} {...reportProps(e)}/>)}
   </div>;
 }
 
@@ -127,7 +131,12 @@ export default function OfficeDirectory({loc, localities, projectId, store}) {
   const hiddenCount = officeList.filter(o => hidden.has(o.subject)).length;
   const ready = !!events && !saving;
   const reports = (events || []).filter(e => e.kind === "report");
-  const reportsFor = o => reports.filter(e => e.subject === o.subject);
+  const states = new Map((events || []).filter(e => e.kind === "resolve" || e.kind === "reopen").map(e => [e.target_id,e]));
+  const reportsFor = o => reports.filter(e => e.subject === o.subject && states.get(e.id)?.kind !== "resolve");
+  const resolvedReports = reports.filter(e => !e.mine && states.get(e.id)?.kind === "resolve");
+  const reportProps = e => ({state:states.get(e.id),disabled:!ready,onChange:(event,action) => {
+    setTarget(event); setDraft({action,outcome:"Report was correct"}); setReason(""); setMessage(""); setMode("resolve");
+  }});
   const mine = reports.filter(e => e.mine);
   function identify(r) {
     setMessage(""); setRole(r); setMode("search"); setLimit(12); setQuery(""); setAllStates(false);
@@ -186,14 +195,17 @@ export default function OfficeDirectory({loc, localities, projectId, store}) {
         </div>
         <div className="flex flex-wrap justify-between gap-2">{hiddenToggle}<button type="button" className="text-xs underline" disabled={saving} onClick={reload}>Refresh directory</button></div>
         {officeList.filter(o => showHidden || !hidden.has(o.subject)).map((o,i)=><div key={i} className="flex flex-wrap justify-between gap-2 border-t pt-2">
-          <Contact item={o} reports={reportsFor(o)}/>
+          <Contact item={o} reports={reportsFor(o)} reportProps={reportProps}/>
           <div className="flex gap-2 self-start">
             <button type="button" disabled={!ready} className={button} onClick={()=>report(o)}>Report</button>
             {hidden.has(o.subject) ? <span>Hidden</span> : <button type="button" disabled={!ready} className={button} onClick={()=>hide(o)}><EyeOff size={14} className="mr-1 inline"/>Hide</button>}
           </div>
         </div>)}
         {mine.length > 0 && <details><summary className="cursor-pointer font-semibold">My reports ({mine.length})</summary>
-          {mine.map(e=><div key={e.id} className="mt-2"><div className="font-semibold">{e.details.name}</div><Report event={e}/></div>)}
+          {mine.map(e=><div key={e.id} className="mt-2"><div className="font-semibold">{e.details.name}</div><Report event={e} {...reportProps(e)}/></div>)}
+        </details>}
+        {resolvedReports.length > 0 && <details><summary className="cursor-pointer font-semibold">Resolved reports from others ({resolvedReports.length})</summary>
+          {resolvedReports.map(e=><div key={e.id} className="mt-2"><div className="font-semibold">{e.details.name}</div><Report event={e} {...reportProps(e)}/></div>)}
         </details>}
         <details><summary className="cursor-pointer font-semibold">Hidden offices ({hiddenCount})</summary>
           {officeList.filter(o=>hidden.has(o.subject)).map((o,i)=><div key={i} className="mt-2 rounded bg-slate-50 p-2"><Contact item={o}/>
@@ -214,6 +226,22 @@ export default function OfficeDirectory({loc, localities, projectId, store}) {
         </select>
         <label className="block">Reason (required)<textarea className={control} required maxLength={500} value={reason} onChange={e=>setReason(e.target.value)}/></label>
         <button type="button" className={primary} disabled={!ready || !reason.trim()} onClick={()=>submit({action:"hide",subject:target.subject,scope,audience,reason},"Office hidden. Restore from Hidden offices.")}>Confirm hide</button>
+      </>}
+      {mode === "resolve" && <>
+        <h4 className="font-semibold">{draft.action === "reopen" ? "Reopen report" : "Resolve report"}: {target.details.name}</h4>
+        <p className="break-words text-xs">{categories[target.details.category]} / {target.details.explanation}</p>
+        {draft.action === "resolve" && <>
+          <label className="block text-xs">Outcome
+            <select className={control} value={draft.outcome} onChange={e=>setDraft({...draft,outcome:e.target.value})}>
+              {["Report was correct","Record was right","Unable to confirm","Duplicate report"].map(v=><option key={v}>{v}</option>)}
+            </select>
+          </label>
+          <label className="block text-xs">Source web page, if any<input className={control} type="url" placeholder="https://" maxLength={500} value={draft.source_url || ""} onChange={e=>setDraft({...draft,source_url:e.target.value})}/></label>
+          <p className="text-xs">This closes the report only. Update the office record separately if it is wrong.</p>
+        </>}
+        <label className="block text-xs">{draft.action === "reopen" ? "Why reopen? (required)" : "What did you find? (required)"}<textarea className={control} required maxLength={500} value={reason} onChange={e=>setReason(e.target.value)}/></label>
+        <button type="button" className={primary} disabled={!ready || !reason.trim() || !!draft.source_url && !/^https?:\/\/\S+$/i.test(draft.source_url.trim())}
+          onClick={()=>submit({action:draft.action,target_id:target.id,reason,outcome:draft.outcome,source_url:draft.source_url || ""},draft.action === "reopen" ? "Report reopened." : "Report resolved. The office record is unchanged.")}>Confirm</button>
       </>}
       {mode === "report" && <>
         <Contact item={target}/>
