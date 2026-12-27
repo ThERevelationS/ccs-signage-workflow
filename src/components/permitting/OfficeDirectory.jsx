@@ -52,6 +52,23 @@ export function useOfficeDirectory(loc, projectId, token, request = invoke) {
   return {events,hidden,save,saving,failed:current?.failed,reload:() => setRefresh(n => n+1)};
 }
 
+const FLEET_STATUS = {
+  claimed:["Research in progress","text-sky-800"],
+  confirmed_listing:["Fleet confirmed this listing","text-teal-800"],
+  partial_evidence:["Fleet found partial evidence","text-amber-800"],
+  no_website_manual_followup:["Needs manual verification","text-amber-800"],
+  site_unreachable:["Fleet could not reach the site","text-amber-800"],
+  invalid_input:["Lead details need correction","text-red-800"],
+};
+function FleetLine({fleet}) {
+  const [label,tone] = FLEET_STATUS[fleet?.status] || ["Queued for fleet research","text-slate-500"];
+  const links = (fleet?.evidence || []).filter(e => e?.url).slice(0,3);
+  return <div className={`text-xs ${tone}`}>
+    Fleet: {label}{fleet?.summary ? ` — ${fleet.summary}` : ""}
+    {links.map((e,i) => <a key={i} className="ml-1 underline" href={e.url} target="_blank" rel="noreferrer">source{links.length > 1 ? ` ${i+1}` : ""}</a>)}
+  </div>;
+}
+
 function Contact({item:o}) {
   return <div className="min-w-0 break-words">
     <div className="font-semibold text-slate-900">{o.parent && `${o.parent} / `}{o.name}</div>
@@ -62,6 +79,7 @@ function Contact({item:o}) {
     {o.matchedRoles.length > 0 && <div className="text-xs text-teal-800">Recorded authority here: {o.matchedRoles.map(dutyLabel).join(", ")}</div>}
     {o.assignments?.map((a,i)=><div className="text-xs text-teal-800" key={i}>{dutyLabel(a.role)} / {a.source} / {a.scope === "project" ? "This project" : "Jurisdiction"}
       {a.notes && <p className="text-slate-600">{a.notes}</p>}
+      {a.fleet !== undefined && <FleetLine fleet={a.fleet} />}
     </div>)}
   </div>;
 }
