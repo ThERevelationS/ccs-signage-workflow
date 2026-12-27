@@ -5,10 +5,13 @@
 
 const INPUT_KEYS = ["name", "role", "state", "locality", "county", "person", "phone", "email", "address", "website"];
 
+const REPORT_KEYS = ["category", "previous", "correction", "source_url"];
+const keysFor = (d) => d?.category ? [...INPUT_KEYS, ...REPORT_KEYS] : INPUT_KEYS;
+
 // Deterministic non-cryptographic digest — consistency token only, never a
 // security boundary. The server computes it; the fleet only echoes it back.
 export function inputHash(details) {
-  const src = INPUT_KEYS.map((k) => `${k}=${String(details?.[k] || "").trim().toLowerCase().replace(/\s+/g, " ")}`).join("|");
+  const src = keysFor(details).map((k) => `${k}=${String(details?.[k] || "").trim().toLowerCase().replace(/\s+/g, " ")}`).join("|");
   let h = 5381;
   for (let i = 0; i < src.length; i++) h = ((h << 5) + h + src.charCodeAt(i)) >>> 0;
   return `ih${h.toString(36)}`;
@@ -18,7 +21,11 @@ const text = (v, n) => String(v ?? "").trim().slice(0, n);
 const idem = (v) => text(v, 80).replace(/[^\w-]/g, "");
 
 export function leadNeedsResearch(event) {
-  if (event?.kind !== "lead" || !event.details?.name || !event.details?.role) return false;
+  const d = event?.details;
+  if (!d?.name) return false;
+  // Only contact disputes with a page to check are researchable today; other
+  // reports stay submitted for a person instead of implying a queue position.
+  if (event.kind === "report" ? !(["phone", "email"].includes(d.category) && (d.source_url || d.website)) : event.kind !== "lead" || !d.role) return false;
   const fleet = event.details.fleet;
   if (!fleet?.status) return true;
   const hash = inputHash(event.details);
@@ -27,6 +34,7 @@ export function leadNeedsResearch(event) {
     const lease = Date.parse(fleet.lease_until || "");
     return !Number.isFinite(lease) || lease <= Date.now();
   }
+  if (fleet.status === "site_unreachable") return (fleet.attempts || 0) < 3 && Date.parse(fleet.finished_at) <= Date.now() - 86400000;
   return false;
 }
 
@@ -34,20 +42,19 @@ export function leadPayload(event) {
   const d = event.details;
   return {
     event_id: event.id,
+    kind: event.kind,
     updated_date: event.updated_date,
     input_hash: inputHash(d),
     priority: event.scope === "project" ? 2 : 1,
     scope: event.scope,
     locality_id: event.locality_id,
     project_id: event.project_id || "",
-    lead: Object.fromEntries(INPUT_KEYS.map((k) => [k, text(d[k], k === "notes" ? 800 : 300)])),
-    notes: text(d.notes, 800),
-    source: text(d.source, 80),
-    actor: text(event.actor, 120),
+    lead: Object.fromEntries(keysFor(d).map((k) => [k, text(d[k], 500)])),
   };
 }
 
 const TERMINAL = new Set(["confirmed_listing", "partial_evidence", "no_website_manual_followup", "site_unreachable", "invalid_input"]);
+const REPORT_TERMINAL = new Set(["correction_found", "conflicting_evidence", "unable_to_confirm", "site_unreachable", "invalid_input"]);
 const CLAIM_MS = 10 * 60 * 1000;
 
 function bad(status, error) {
@@ -64,12 +71,11 @@ export async function fleetAction(db, user, body) {
   if (action === "list_pending") {
     const limit = Math.min(10, Math.max(1, Number(body?.limit) || 5));
     const rows = [];
-    for (let skip = 0; rows.length < limit && skip < 2000; skip += 100) {
-      const page = await events.filter({ kind: "lead" }, "-created_date", 100, skip);
+    for (let skip = 0; skip < 2000; skip += 100) {
+      const page = await events.filter({ kind: { $in: ["lead", "report"] } }, "-created_date", 100, skip);
       if (!Array.isArray(page) || !page.length) break;
       for (const event of page) {
         if (leadNeedsResearch(event)) rows.push(leadPayload(event));
-        if (rows.length >= limit) break;
       }
       if (page.length < 100) break;
     }
@@ -80,7 +86,7 @@ export async function fleetAction(db, user, body) {
   const id = text(body?.event_id, 80);
   if (!id) bad(400, "event_id required");
   const current = await events.get(id);
-  if (!current?.id || current.kind !== "lead") bad(404, "Lead not found");
+  if (!current?.id || !["lead", "report"].includes(current.kind)) bad(404, "Lead not found");
   const hash = inputHash(current.details);
   if (text(body?.input_hash, 20) !== hash) bad(409, "Lead changed since it was read");
 
@@ -109,7 +115,7 @@ export async function fleetAction(db, user, body) {
     if (!fleet || fleet.status !== "claimed" || fleet.claim_id !== text(body?.claim_id, 80)) bad(409, "Claim mismatch");
     const outcome = body?.outcome && typeof body.outcome === "object" ? body.outcome : bad(400, "outcome required");
     const status = text(outcome.status, 60);
-    if (!TERMINAL.has(status)) bad(400, "Unknown outcome status");
+    if (!(current.kind === "report" ? REPORT_TERMINAL : TERMINAL).has(status)) bad(400, "Unknown outcome status");
     const evidence = Array.isArray(outcome.evidence) ? outcome.evidence.slice(0, 8).map((e) => ({
       kind: text(e?.kind, 40), value: text(e?.value, 300), url: text(e?.url, 500),
     })).filter((e) => e.kind && e.value) : [];
