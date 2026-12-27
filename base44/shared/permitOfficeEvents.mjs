@@ -19,6 +19,13 @@ const reportCategories = ["name","phone","email","address","website","responsibi
 
 const resolutions = ["Report was correct","Record was right","Unable to confirm","Duplicate report"];
 
+const correctable = {
+  phone:v => /^1?\d{10}$/.test(v.replace(/(?:ext\.?|x)\s*\d+$/i, "").replace(/\D/g, "")),
+  email:v => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v),
+  address:v => v.length > 4,
+  website:v => /^https?:\/\/[^\s]+$/i.test(v),
+};
+
 // Only the reporting employee hears about a resolution. The key is tied to the
 // resolution event, so a retry repairs a missed notice without sending another.
 async function notifyReporter(db, report, resolution) {
@@ -63,6 +70,37 @@ export async function officeAction(db, user, body) {
     check(allowed(hide) && hide.kind === "hide", 403);
     return {event:await events.create({company_id, actor, kind:"restore", audience:hide.audience,
       scope:hide.scope, subject:hide.subject, locality_id:hide.locality_id, project_id:hide.project_id || "", target_id:hide.id})};
+  }
+  // Corrections are layered over the office record, never written into it: the
+  // fleet replaces whole office lists and would silently erase a direct edit.
+  if (body.action === "correct") {
+    const report = await events.get(required(body.target_id));
+    check(allowed(report) && report.kind === "report", 403);
+    const field = report.details.category;
+    check(Object.hasOwn(correctable, field));
+    const value = required(body.value, 500);
+    check(correctable[field](value));
+    const reason = required(body.reason, 500);
+    const linked = (await events.filter({company_id, target_id:report.id}, "-created_date", 100)).filter(e => e.target_id === report.id);
+    const last = linked.find(e => e.kind === "correct");
+    const undone = last && (await events.filter({company_id, target_id:last.id}, "-created_date", 1)).some(e => e.target_id === last.id);
+    const retry = last && !undone && last.actor === actor && last.reason === reason && last.details.value === value;
+    const state = linked.find(e => e.kind === "resolve" || e.kind === "reopen");
+    check(retry || state?.kind !== "resolve", 409);
+    const event = retry ? last : await events.create({company_id, actor, kind:"correct", audience:"shared", scope:report.scope,
+      subject:report.subject, locality_id:report.locality_id, project_id:report.project_id || "", target_id:report.id, reason,
+      details:{field, value, previous:text(body.previous, 500)}});
+    // The correction is saved even if closing the report fails; it can be resolved by hand.
+    const closed = await officeAction(db, user, {action:"resolve", target_id:report.id, locality_id, project_id,
+      outcome:"Report was correct", reason, source_url:body.source_url}).catch(() => null);
+    return {event, also:closed?.event ? [closed.event] : [], notified:!!closed?.notified};
+  }
+  if (body.action === "undo_correct") {
+    const target = await events.get(required(body.target_id));
+    check(allowed(target) && target.kind === "correct", 403);
+    const earlier = (await events.filter({company_id, target_id:target.id}, "-created_date", 1)).find(e => e.target_id === target.id);
+    return {event:earlier || await events.create({company_id, actor, kind:"undo_correct", audience:"shared", scope:target.scope,
+      subject:target.subject, locality_id:target.locality_id, project_id:target.project_id || "", target_id:target.id})};
   }
   if (body.action === "resolve" || body.action === "reopen") {
     const report = await events.get(required(body.target_id));
