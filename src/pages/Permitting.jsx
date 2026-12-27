@@ -8,6 +8,8 @@ import { Input } from "@/components/ui/input";
 import { AlertTriangle, ArrowLeft, ChevronsDown, ChevronsUp, FileDown, Loader2, MapPin, MoreHorizontal, Settings, Search, Sparkles, UserRoundCheck, X } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import PermitClientGroup from "@/components/permitting/PermitClientGroup";
+import { useOfficeCorrections } from "@/components/permitting/officeCorrections.js";
+import { recordedLocality } from "@/components/permitting/officeDirectory.mjs";
 import LocalityInfoPopup from "@/components/permitting/LocalityInfoPopup";
 import PermitSettingsDialog from "@/components/permitting/PermitSettingsDialog";
 import JurisdictionsView from "@/components/permitting/JurisdictionsView";
@@ -72,6 +74,7 @@ const PERMIT_HISTORY_FIELDS = new Set([
 
 export default function Permitting() {
   const { currentUser, sessionToken, isRegistered } = useAuth();
+  const officeCorrections = useOfficeCorrections(sessionToken);
   const { trackChange: trackPermitLineChange } = useCellHistoryTracker("PermitLineItem", currentUser);
   const [lineItems, setLineItems] = useState([]);
   const [localities, setLocalities] = useState([]);
@@ -519,7 +522,8 @@ export default function Permitting() {
   // create one line item per OFFICE configured in that locality's settings.
   // Each office has its own workflow_steps.
   const selectLocalityForWorkOrder = useCallback(async (workOrderId, localityId, opts = {}) => {
-    const { excludeElectrical = false, locality: localityOverride = null } = opts;
+    const { excludeElectrical = false } = opts;
+    const localityOverride = opts.locality ? recordedLocality(opts.locality) : null;
     const locality = localityOverride?.id === localityId
       ? localityOverride
       : localities.find(l => l.id === localityId);
@@ -1233,6 +1237,7 @@ export default function Permitting() {
                   currentUser={currentUser}
                   isRegistered={isRegistered}
                   localities={localities}
+                  corrections={officeCorrections.events}
                   users={users}
                   taskDescriptions={taskDescriptions}
                   today={today}
@@ -1283,6 +1288,7 @@ export default function Permitting() {
   return (
     <div ref={workScrollRef} className="h-full overflow-auto p-3 sm:p-6">
       <div className="w-full">
+        {officeCorrections.failed && <div role="status" className="mb-3 rounded border border-amber-200 bg-amber-50 p-2 text-xs text-amber-900">Staff corrections to office contacts could not be refreshed. Some contact details may be out of date.</div>}
         {/* Header */}
         <div className="clay-card p-4 mb-3">
           <div className="flex items-center justify-between flex-wrap gap-3">
