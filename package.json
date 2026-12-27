@@ -15,8 +15,8 @@
     "deploy:site": "npm run build && node scripts/strip-site-deploy-assets.mjs && npx base44 site deploy --no-build --publish --yes"
   },
   "dependencies": {
-    "@base44/sdk": "^0.8.71",
-    "@base44/vite-plugin": "^1.0.56",
+    "@base44/sdk": "^0.8.72",
+    "@base44/vite-plugin": "^1.0.57",
     "@e965/xlsx": "^0.20.3",
     "@hello-pangea/dnd": "^17.0.0",
     "@hookform/resolvers": "^4.1.2",
