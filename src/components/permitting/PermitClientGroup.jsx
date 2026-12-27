@@ -733,6 +733,7 @@ export default function PermitClientGroup({
           isOpen={showLocalityPicker}
           onClose={() => setShowLocalityPicker(false)}
           localities={localities}
+          projectId={group.work_order_id}
           initialAddress={pickerSite.address}
           onApply={(localityId, opts) => {
             onSelectLocalityForWorkOrder(group.work_order_id, localityId, opts);
