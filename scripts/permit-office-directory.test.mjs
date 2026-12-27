@@ -177,4 +177,8 @@ const viaCopy=directory([],shown[0],await list(user),project_id).find(o=>o.subje
 assert.equal(viaCopy.corrections[0].recorded,"513-555-0100","directory still knows the recorded value");
 const make=(id,scope,value)=>({id,kind:"correct",scope,project_id:"job",locality_id:"l",subject:hallKey,details:{field:"phone",value}});
 assert.equal(hallOf(withCorrections([loc],[make("p","project","P"),make("s","locality","S")],"job")[0]).contact_phone,"P","project correction wins");
+// Generic names stay unconfirmed, but usable ones must be listed so they can be reported.
+const generic=directory([],{id:"g",offices:[{id:"1",name:"Circleville Building office",authority_verification_status:"staff_verified"},
+  {id:"2",name:"Village Zoning office",contact_phone:"1"},{id:"3",name:"Sign permit issuer"}]},[],"");
+assert.deepEqual(generic.map(o=>[o.placeholder,o.usable]),[[true,true],[true,true],[true,false]]);
 console.log("PASS synthetic authorization, overlapping hides, restoration, lead isolation, identity and search");
