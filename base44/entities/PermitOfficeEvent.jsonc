@@ -26,7 +26,11 @@
         "resolve",
         "reopen",
         "correct",
-        "undo_correct"
+        "undo_correct",
+        "coverage",
+        "undo_coverage",
+        "prefer",
+        "undo_prefer"
       ]
     },
     "scope": {
