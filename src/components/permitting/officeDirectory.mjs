@@ -64,6 +64,32 @@ export function withCorrections(localities, events, projectId) {
   });
 }
 
+// One current choice per audience, scope and responsibility. The server only
+// returns personal choices to their owner, so "personal" always means mine.
+export function activePreferences(events, locId, projectId) {
+  const undone = new Set(events.filter(e => e.kind === "undo_prefer").map(e => e.target_id));
+  const current = new Map();
+  for (const e of events) {
+    if (e.kind !== "prefer" || e.locality_id !== locId || (e.scope === "project" && (!projectId || e.project_id !== projectId))) continue;
+    current.set(`${e.audience}|${e.scope}|${e.details.role}`, e);
+  }
+  return [...current.values()].filter(e => !undone.has(e.id));
+}
+const rank = e => (e.audience === "personal" ? 2 : 0) + (e.scope === "project" ? 1 : 0);
+// Mine beats the company's; a project choice beats the jurisdiction's.
+export function preferredFor(preferences, role) {
+  return preferences.filter(e => e.details.role === role).sort((a, b) => rank(b) - rank(a))[0] || null;
+}
+
+// Connections that apply today. Ended and future ones stay in history.
+export function activeCoverage(events, today = new Date().toLocaleDateString("en-CA")) {
+  const undone = new Map();
+  for (const e of events) if (e.kind === "undo_coverage") undone.set(e.target_id, [...(undone.get(e.target_id) || []), e.details?.only || ""]);
+  return events.filter(e => e.kind === "coverage" && !(undone.get(e.id) || []).includes("") &&
+    (!e.details.from || e.details.from <= today) && (!e.details.to || e.details.to >= today))
+    .map(e => ({...e, ids:e.details.locality_ids.filter(id => !(undone.get(e.id) || []).includes(id))})).filter(e => e.ids.length);
+}
+
 export function directory(localities, selected, events, projectId) {
   const items = [];
   for (const loc of [selected, ...localities.filter(l => l.id !== selected.id)].map(recordedLocality)) {
@@ -105,6 +131,17 @@ export function directory(localities, selected, events, projectId) {
       items.push({...d, fleet, subject:event.subject, locality_id:event.locality_id, roles:[d.role], matchedRoles:[],
         assignments:[assignment], identity:d.source === "Direct confirmation" ? "Staff confirmed" : "Staff lead"});
     }
+  }
+  for (const e of activeCoverage(events)) {
+    const d = e.details;
+    const coverage = {id:e.id, role:d.role, source:d.source, source_url:d.source_url, count:e.ids.length, unincorporated:d.unincorporated, to:d.to, actor:e.actor, notes:d.notes};
+    for (const o of items) if (o.subject === e.subject) o.coverage = [...(o.coverage || []), {...coverage, here:o.locality_id === selected.id && e.ids.includes(selected.id)}];
+    if (!e.ids.includes(selected.id)) continue;
+    const existing = items.find(o => o.subject === e.subject && o.locality_id === selected.id);
+    if (existing) { existing.roles = [...new Set([...existing.roles, d.role])]; continue; }
+    items.push({name:d.name, person:d.person, phone:d.phone, email:d.email, address:d.address, website:d.website, subject:e.subject,
+      locality_id:selected.id, locality:selected.name, state:selected.state, county:selected.county_name, roles:[d.role], matchedRoles:[],
+      coverage:[{...coverage, here:true}], identity:"Connected by staff"});
   }
   for (const e of activeCorrections(events, projectId)) {
     const {field,value} = e.details;
