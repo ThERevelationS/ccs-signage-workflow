@@ -1,8 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, EyeOff, Search } from "lucide-react";
 import { base44 } from "@/api/base44Client";
+import { chooseTerritory, matchTerritory, territoryIds } from "./officeTerritory.mjs";
 import { CORRECTIONS_CHANGED } from "./officeCorrections.js";
-import { commonRoles, directory, dutyLabel, search, visibility } from "./officeDirectory.mjs";
+import { activeCoverage, activePreferences, preferredFor, commonRoles, directory, dutyLabel, search, visibility } from "./officeDirectory.mjs";
 
 const invoke = async body => (await base44.functions.invoke("permitOfficeAction", body)).data;
 const control = "w-full min-w-0 rounded-md border border-slate-300 bg-white p-2 text-sm text-slate-900";
@@ -93,7 +94,12 @@ function Report({event, state, disabled, onChange}) {
   </div>;
 }
 
-function Contact({item:o, reports, reportProps, onUndo}) {
+const lineStatus = {matched:["Will connect","text-teal-800"],ambiguous:["Choose one","text-amber-900"],unmatched:["Not found","text-amber-900"],
+  conflict:["Not allowed","text-red-800"],excluded:["Excluded","text-slate-600"],duplicate:["Already listed","text-slate-600"]};
+const placeLabel = l => `${l.name} (${[l.jurisdiction_type,l.county_name || "county not recorded"].filter(Boolean).join(", ")})`;
+const shortDate = v => new Date(`${v}T12:00:00`).toLocaleDateString();
+
+function Contact({item:o, reports, reportProps, onUndo, onUncover, preferences, onUnprefer}) {
   return <div className="min-w-0 break-words">
     <div className="font-semibold text-slate-900">{o.parent && `${o.parent} / `}{o.name}</div>
     <div className="text-xs text-slate-600">{[o.locality,o.county,o.state].filter(Boolean).join(", ")} &middot; {o.identity}</div>
@@ -108,6 +114,18 @@ function Contact({item:o, reports, reportProps, onUndo}) {
     {o.corrections?.map(c=><div key={c.id} className="mt-1 break-words text-xs text-teal-900">
       {categories[c.field]} corrected by {c.actor}{c.scope === "project" && " for this project"}: {c.reason}. {c.recorded && c.recorded !== c.value ? `Office record says ${c.recorded}.` : ""}
       {onUndo && <button type="button" className="ml-1 underline" onClick={()=>onUndo(c)}>Undo correction</button>}
+    </div>)}
+    {preferences?.map(e=><div key={e.id} className="mt-1 break-words text-xs font-semibold text-teal-900">
+      {e.audience === "personal" ? "Your" : "Company"} preferred contact for {dutyLabel(e.details.role).toLowerCase()}{e.scope === "project" && " on this project"}
+      {e.audience === "shared" && <span className="font-normal"> / {e.actor}</span>}{e.details.note && <span className="font-normal"> / {e.details.note}</span>}
+      <button type="button" className="ml-2 font-normal underline" onClick={()=>onUnprefer(e)}>Remove preference</button>
+    </div>)}
+    {o.coverage?.map(c=><div key={c.id} className="mt-1 break-words text-xs text-teal-900">
+      {dutyLabel(c.role)}: {c.here ? "covers this jurisdiction" : "doesn't cover this jurisdiction"}{c.count > 1 && `, ${c.count} in total`}{c.unincorporated && ", unincorporated areas only"}{c.to && `, until ${shortDate(c.to)}`}. {c.source}, added by {c.actor}.
+      {c.source_url && <a className="ml-1 underline" href={c.source_url} target="_blank" rel="noreferrer">source</a>}
+      {c.notes && <p className="text-slate-600">{c.notes}</p>}
+      {onUncover && c.here && <button type="button" className="mr-3 underline" onClick={()=>onUncover(c,true)}>Remove from this jurisdiction</button>}
+      {onUncover && c.count > 1 && <button type="button" className="underline" onClick={()=>onUncover(c,false)}>Remove all {c.count}</button>}
     </div>)}
     {reports?.map(e=><Report key={e.id} event={e} {...reportProps(e)}/>)}
   </div>;
@@ -148,6 +166,30 @@ export default function OfficeDirectory({loc, localities, projectId, store}) {
     setTarget(event); setDraft({action,outcome:"Report was correct",value:event.details.correction || found || ""}); setReason(""); setMessage(""); setMode("resolve");
   }});
   const mine = reports.filter(e => e.mine);
+  const preferences = useMemo(() => activePreferences(events || [],loc?.id,projectId), [events,loc?.id,projectId]);
+  const top = new Set(preferences.map(e => preferredFor(preferences,e.details.role).subject));
+  const ordered = [...officeList].sort((a,b) => top.has(b.subject) - top.has(a.subject));
+  const prefer = o => {
+    setTarget(o); setRole(o.roles[0] || role); setScope("locality"); setAudience("personal"); setDraft({}); setMessage(""); setMode("prefer");
+  };
+  const unprefer = e => { if (ready) submit({action:"undo_prefer",target_id:e.id},"Preference removed."); };
+  const [territory,setTerritory] = useState(null);
+  const cover = o => {
+    setTarget(o); setRole(o.roles[0] || role); setDraft({source:"Official source"}); setTerritory(null); setMessage(""); setMode("coverage");
+  };
+  const checkList = () => {
+    const connected = new Map();
+    for (const e of activeCoverage(events)) if (e.details.role === role) for (const id of e.ids)
+      if (connected.get(id) !== "same") connected.set(id, e.subject === target.subject ? "same" : "other");
+    setTerritory(matchTerritory(draft.list,localities,{state:loc.state,unincorporated:!!draft.unincorporated,connected}));
+  };
+  const chosenIds = territory ? territoryIds(territory) : [];
+  const saveCoverage = () => submit({action:"coverage",subject:target.subject,locality_ids:chosenIds,details:{
+    ...Object.fromEntries(["name","person","phone","email","address","website"].map(k => [k,target[k] || ""])),role,source:draft.source,
+    source_url:draft.source_url || "",notes:draft.notes || "",from:draft.from || "",to:draft.to || "",unincorporated:territory.some(r => r.limited)}},
+    `Connected to ${chosenIds.length} ${chosenIds.length === 1 ? "jurisdiction" : "jurisdictions"}. Permit authority and existing lines are unchanged.`);
+  const uncover = (c,only) => { if (ready && (only || window.confirm(`Remove this connection from all ${c.count} jurisdictions?`)))
+    submit({action:"undo_coverage",target_id:c.id,only:only ? loc.id : ""},only ? "Removed from this jurisdiction." : "Connection removed everywhere."); };
   function identify(r) {
     setMessage(""); setRole(r); setMode("search"); setLimit(12); setQuery(""); setAllStates(false);
   }
@@ -206,9 +248,11 @@ export default function OfficeDirectory({loc, localities, projectId, store}) {
           <button type="button" className={primary} onClick={()=>identify(role)}>Search or add provider</button>
         </div>
         <div className="flex flex-wrap justify-between gap-2">{hiddenToggle}<button type="button" className="text-xs underline" disabled={saving} onClick={reload}>Refresh directory</button></div>
-        {officeList.filter(o => showHidden || !hidden.has(o.subject)).map((o,i)=><div key={i} className="flex flex-wrap justify-between gap-2 border-t pt-2">
-          <Contact item={o} reports={reportsFor(o)} reportProps={reportProps} onUndo={undo}/>
-          <div className="flex gap-2 self-start">
+        {ordered.filter(o => showHidden || !hidden.has(o.subject)).map((o,i)=><div key={i} className="flex flex-wrap justify-between gap-2 border-t pt-2">
+          <Contact item={o} reports={reportsFor(o)} reportProps={reportProps} onUndo={undo} onUncover={uncover} preferences={preferences.filter(e => e.subject === o.subject)} onUnprefer={unprefer}/>
+          <div className="flex flex-wrap gap-2 self-start">
+            <button type="button" disabled={!ready} className={button} onClick={()=>prefer(o)}>Prefer</button>
+            <button type="button" disabled={!ready} className={button} onClick={()=>cover(o)}>Areas covered</button>
             <button type="button" disabled={!ready} className={button} onClick={()=>report(o)}>Report</button>
             {hidden.has(o.subject) ? <span>Hidden</span> : <button type="button" disabled={!ready} className={button} onClick={()=>hide(o)}><EyeOff size={14} className="mr-1 inline"/>Hide</button>}
           </div>
@@ -259,6 +303,45 @@ export default function OfficeDirectory({loc, localities, projectId, store}) {
         <label className="block text-xs">{draft.action === "reopen" ? "Why reopen? (required)" : "What did you find? (required)"}<textarea className={control} required maxLength={500} value={reason} onChange={e=>setReason(e.target.value)}/></label>
         <button type="button" className={primary} disabled={!ready || !reason.trim() || draft.action === "correct" && (!draft.value.trim() || draft.value.trim() === current) || !!draft.source_url && !/^https?:\/\/\S+$/i.test(draft.source_url.trim())}
           onClick={()=>submit({action:draft.action,target_id:target.id,reason,outcome:draft.outcome,value:draft.value,previous:current || "",source_url:draft.source_url || ""},draft.action === "reopen" ? "Report reopened." : draft.action === "correct" ? "Correction applied." : "Report resolved. The office record is unchanged.")}>Confirm</button>
+      </>}
+      {mode === "prefer" && <>
+        <Contact item={target}/>
+        <label className="block text-xs">Preferred contact for<select className={control} value={role} onChange={e=>setRole(e.target.value)}>{duties.map(r=><option key={r} value={r}>{dutyLabel(r)}</option>)}</select></label>
+        <label className="block text-xs">Who is this for?<select className={control} value={audience} onChange={e=>setAudience(e.target.value)}>
+          <option value="personal">Only me</option><option value="shared">Everyone at this company</option></select></label>
+        <label className="block text-xs">Where?<select className={control} value={scope} onChange={e=>setScope(e.target.value)}>
+          <option value="locality">This jurisdiction</option>{projectId && <option value="project">This project</option>}</select></label>
+        <label className="block text-xs">Note, if helpful<input className={control} maxLength={300} placeholder="For example: ask for Sam, mornings are best" value={draft.note || ""} onChange={e=>setDraft({...draft,note:e.target.value})}/></label>
+        <p className="text-xs">Lists this office first. It doesn't choose the permitting authority or change permit lines.{audience === "shared" && " Replaces the company's current choice for this responsibility."}</p>
+        <button type="button" className={primary} disabled={!ready} onClick={()=>submit({action:"prefer",subject:target.subject,scope,audience,details:{role,note:draft.note || ""}},"Preference saved.")}>Save preference</button>
+      </>}
+      {mode === "coverage" && <>
+        <Contact item={target}/>
+        <label className="block text-xs">Responsibility
+          <select className={control} value={role} onChange={e=>{setRole(e.target.value);setTerritory(null);}}>{duties.map(r=><option key={r} value={r}>{dutyLabel(r)}</option>)}</select>
+        </label>
+        <label className="block text-xs">Places in {loc.state} this provider covers<textarea className={control} rows={6} maxLength={20000} placeholder={"One per line, for example:\nLake Township, Stark County\nVillage of Hartville"} value={draft.list || ""} onChange={e=>{setDraft({...draft,list:e.target.value});setTerritory(null);}}/></label>
+        <label className="block text-xs"><input type="checkbox" checked={!!draft.unincorporated} onChange={e=>{setDraft({...draft,unincorporated:e.target.checked});setTerritory(null);}}/> Unincorporated areas only</label>
+        <button type="button" className={button} disabled={!ready || !draft.list?.trim()} onClick={checkList}>Check list</button>
+        {territory && <>
+          <p role="status" className="text-xs font-semibold">{chosenIds.length} of {territory.length} lines will connect.{chosenIds.length > 150 && " Save at most 150 at a time."}</p>
+          <ul className="max-h-72 space-y-1 overflow-y-auto rounded border border-slate-200 p-2 text-xs">{territory.map(r=><li key={r.index} className="break-words border-b border-slate-100 pb-1">
+            <span className={`font-semibold ${lineStatus[r.status][1]}`}>{lineStatus[r.status][0]}</span> {r.text}
+            {r.status === "matched" && `: ${placeLabel(r.chosen || r.candidates[0])}`}{r.note && <span className="text-slate-600"> / {r.note}</span>}
+            {r.candidates.length > 0 && (r.status === "ambiguous" || r.chosen) && <select aria-label={`Choose ${r.text}`} className={control} value={r.chosen?.id || ""} onChange={e=>setTerritory(chooseTerritory(territory,r.index,e.target.value))}>
+              {!r.chosen && <option value="">Leave out</option>}{r.candidates.map(l=><option key={l.id} value={l.id}>{placeLabel(l)}</option>)}
+            </select>}
+          </li>)}</ul>
+          <div className="grid gap-2 sm:grid-cols-2">
+            <label className="text-xs">How do you know?<select className={control} value={draft.source} onChange={e=>setDraft({...draft,source:e.target.value})}>{["Official source","Direct confirmation","Successful project","Referral","Possible lead"].map(v=><option key={v}>{v}</option>)}</select></label>
+            <label className="text-xs">Source web page, if any<input className={control} type="url" placeholder="https://" maxLength={500} value={draft.source_url || ""} onChange={e=>setDraft({...draft,source_url:e.target.value})}/></label>
+            <label className="text-xs">Starts, if known<input className={control} type="date" value={draft.from || ""} onChange={e=>setDraft({...draft,from:e.target.value})}/></label>
+            <label className="text-xs">Ends, if known<input className={control} type="date" value={draft.to || ""} onChange={e=>setDraft({...draft,to:e.target.value})}/></label>
+          </div>
+          <label className="block text-xs">Notes or limits<input className={control} maxLength={800} value={draft.notes || ""} onChange={e=>setDraft({...draft,notes:e.target.value})}/></label>
+          <p className="text-xs">Visible to company staff. This records who covers each place. It isn't permission to file.</p>
+          <button type="button" className={primary} disabled={!ready || !chosenIds.length || chosenIds.length > 150 || !!draft.from && !!draft.to && draft.from > draft.to || !!draft.source_url && !/^https?:\/\/\S+$/i.test(draft.source_url.trim())} onClick={saveCoverage}>Connect {chosenIds.length} {chosenIds.length === 1 ? "jurisdiction" : "jurisdictions"}</button>
+        </>}
       </>}
       {mode === "report" && <>
         <Contact item={target}/>
