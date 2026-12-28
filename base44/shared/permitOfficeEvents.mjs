@@ -60,7 +60,7 @@ export async function officeAction(db, user, body) {
   const events = db.PermitOfficeEvent;
   const allowed = (e) => e?.company_id === company_id &&
     (e.audience === "shared" || e.actor === actor) &&
-    (e.scope === "global" || (e.scope === "locality" && (e.locality_id === locality_id || e.kind === "lead"))
+    (e.scope === "global" || (e.scope === "locality" && (e.locality_id === locality_id || ["lead","coverage","undo_coverage"].includes(e.kind)))
       || (e.scope === "project" && e.project_id === project_id && e.locality_id === locality_id));
 
   if (body.action === "list") {
@@ -102,6 +102,55 @@ export async function officeAction(db, user, body) {
       outcome:"Report was correct", reason, source_url:body.source_url}).catch(() => null);
     return {event, also:closed?.event ? [closed.event] : [], notified:!!closed?.notified};
   }
+  // One provider, many reviewed jurisdictions. Names were matched and confirmed
+  // on screen; the server re-checks that every id is a real, active place here.
+  if (body.action === "coverage") {
+    const input = body.details || {};
+    const ids = body.locality_ids;
+    check(Array.isArray(ids) && ids.length > 0 && ids.length <= 150 && ids.every(id => typeof id === "string" && id && id.length <= 80));
+    const locality_ids = [...new Set(ids)].sort();
+    const home = await db.PermitLocality.get(locality_id);
+    check(home?.id === locality_id && !home.duplicate_of && (!home.company_id || home.company_id === company_id), 403);
+    const day = value => { const v = text(value, 10); check(!v || /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v))); return v; };
+    const details = {name:required(input.name), role:required(input.role, 80), person:text(input.person), phone:text(input.phone, 60),
+      email:text(input.email, 254), address:text(input.address, 300), website:text(input.website, 500), state:required(home.state, 40),
+      source:required(input.source, 80), source_url:text(input.source_url, 500), notes:text(input.notes, 800),
+      unincorporated:input.unincorporated === true, from:day(input.from), to:day(input.to), locality_ids};
+    check(["Possible lead","Referral","Official source","Successful project","Direct confirmation"].includes(details.source));
+    check([details.source_url, details.website].every(v => !v || /^https?:\/\/[^\s]+$/i.test(v)));
+    check(!details.from || !details.to || details.from <= details.to);
+    const subject = required(body.subject, 650);
+    for (let i = 0; i < locality_ids.length; i += 25) {
+      const part = locality_ids.slice(i, i + 25);
+      const rows = await db.PermitLocality.filter({id:{$in:part}}, "name", 25, 0, ["id","state","jurisdiction_type","duplicate_of","company_id"]);
+      const valid = new Set(rows.filter(l => !l.duplicate_of && l.state === home.state && (!l.company_id || l.company_id === company_id) &&
+        !(details.unincorporated && ["city","village"].includes(l.jurisdiction_type))).map(l => l.id));
+      check(part.every(id => valid.has(id)));
+    }
+    const earlier = (await events.filter({company_id, actor, kind:"coverage", subject}, "-created_date", 20))
+      .find(e => e.kind === "coverage" && e.actor === actor && e.subject === subject && JSON.stringify(e.details) === JSON.stringify(details));
+    const removed = earlier && (await events.filter({company_id, target_id:earlier.id}, "-created_date", 1)).some(e => e.target_id === earlier.id);
+    return {event:earlier && !removed ? earlier : await events.create({company_id, actor, kind:"coverage", audience:"shared", scope:"locality",
+      subject, locality_id, project_id:"", details})};
+  }
+  // Removes one jurisdiction, or the whole list when no jurisdiction is named.
+  if (body.action === "undo_coverage") {
+    const target = await events.get(required(body.target_id));
+    check(allowed(target) && target.kind === "coverage", 403);
+    const only = text(body.only, 80);
+    check(!only || target.details.locality_ids.includes(only));
+    const earlier = (await events.filter({company_id, target_id:target.id}, "-created_date", 200))
+      .find(e => e.target_id === target.id && (!e.details?.only || e.details.only === only));
+    return {event:earlier || await events.create({company_id, actor, kind:"undo_coverage", audience:"shared", scope:"locality",
+      subject:target.subject, locality_id:target.locality_id, project_id:"", target_id:target.id, details:{only}})};
+  }
+  if (body.action === "undo_prefer") {
+    const target = await events.get(required(body.target_id));
+    check(allowed(target) && target.kind === "prefer", 403);
+    const earlier = (await events.filter({company_id, target_id:target.id}, "-created_date", 1)).find(e => e.target_id === target.id);
+    return {event:earlier || await events.create({company_id, actor, kind:"undo_prefer", audience:target.audience, scope:target.scope,
+      subject:target.subject, locality_id:target.locality_id, project_id:target.project_id || "", target_id:target.id})};
+  }
   if (body.action === "undo_correct") {
     const target = await events.get(required(body.target_id));
     check(allowed(target) && target.kind === "correct", 403);
@@ -137,7 +186,7 @@ export async function officeAction(db, user, body) {
     return {event};
   }
   const kind = body.action;
-  check(["lead","hide","report"].includes(kind));
+  check(["lead","hide","report","prefer"].includes(kind));
   const scope = body.scope;
   check(["locality","project","global"].includes(scope) && (scope !== "project" || project_id));
   const loc = await db.PermitLocality.get(locality_id);
@@ -153,6 +202,18 @@ export async function officeAction(db, user, body) {
     return {event:await events.create({...base, audience:body.audience, reason:required(body.reason, 500)})};
   }
   check(scope !== "global");
+  if (kind === "prefer") {
+    check(["personal","shared"].includes(body.audience));
+    const details = {role:required(body.details?.role, 80), note:text(body.details?.note, 300)};
+    const place = scope === "project" ? project_id : "";
+    // The newest choice for the same person, place and responsibility wins.
+    const last = (await events.filter({company_id, kind, locality_id, scope, audience:body.audience}, "-created_date", 200))
+      .find(e => e.kind === kind && e.locality_id === locality_id && e.scope === scope && e.audience === body.audience && e.details?.role === details.role &&
+        (e.project_id || "") === place && (body.audience === "shared" || e.actor === actor));
+    const undone = last && (await events.filter({company_id, target_id:last.id}, "-created_date", 1)).some(e => e.target_id === last.id);
+    const same = last && !undone && last.subject === subject && last.details.note === details.note;
+    return {event:same ? last : await events.create({...base, project_id:place, audience:body.audience, details})};
+  }
   const input = body.details || {};
   if (kind === "report") {
     const details = {name:required(input.name), state:required(loc.state, 40), locality:text(loc.name), county:text(loc.county_name),
