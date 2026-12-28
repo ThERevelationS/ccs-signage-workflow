@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { officeAction } from '../base44/shared/permitOfficeEvents.mjs';
 import { fleetAction, inputHash } from '../base44/shared/permitOfficeFleet.mjs';
-import { withCorrections, recordedLocality, directory, visibility, search, officeKey } from '../src/components/permitting/officeDirectory.mjs';
+import { activePreferences, preferredFor, activeCoverage, withCorrections, recordedLocality, directory, visibility, search, officeKey } from '../src/components/permitting/officeDirectory.mjs';
 const user={email:"staff@example.org",company_id:"one"};
 const loc={id:"l",state:"OH",name:"Village",offices:[{name:"Electrical inspection office",id:"p"},{id:"j",name:"Village Hall"}]};
 const project_id="job";
@@ -181,4 +181,59 @@ assert.equal(hallOf(withCorrections([loc],[make("p","project","P"),make("s","loc
 const generic=directory([],{id:"g",offices:[{id:"1",name:"Circleville Building office",authority_verification_status:"staff_verified"},
   {id:"2",name:"Village Zoning office",contact_phone:"1"},{id:"3",name:"Sign permit issuer"}]},[],"");
 assert.deepEqual(generic.map(o=>[o.placeholder,o.usable]),[[true,true],[true,true],[true,false]]);
+// Provider coverage: confirmed places only, removable one at a time, never authority.
+const places=[{id:"l",state:"OH",name:"Village"},{id:"t1",state:"OH",name:"A Township",jurisdiction_type:"township"},{id:"c1",state:"OH",name:"B",jurisdiction_type:"city"},
+  {id:"k1",state:"KY",name:"C"},{id:"d1",state:"OH",name:"D",duplicate_of:"t1"},{id:"x1",state:"OH",name:"E",company_id:"two"}];
+db.PermitLocality.filter=async q=>places.filter(p=>q.id.$in.includes(p.id));
+const cov={action:"coverage",subject:"prov",locality_ids:["t1","l","t1"],details:{name:"Regional Inspections",role:"electrical_inspection",source:"Official source"}};
+for(const bad of ["k1","d1","x1","missing"]) await assert.rejects(action({...cov,locality_ids:["t1",bad]}),bad);
+await assert.rejects(action({...cov,locality_ids:[]}));
+await assert.rejects(action({...cov,locality_ids:Array.from({length:151},(_,n)=>"q"+n)}));
+await assert.rejects(action({...cov,locality_ids:["c1"],details:{...cov.details,unincorporated:true}}),"unincorporated list can't assign a city");
+await assert.rejects(action({...cov,details:{...cov.details,from:"2027-01-01",to:"2026-01-01"}}));
+await assert.rejects(action({...cov,details:{...cov.details,to:"2026-13-45"}}));
+const c1=(await action(cov)).event;
+assert.deepEqual(c1.details.locality_ids,["l","t1"]);
+assert.equal((await action(cov)).event.id,c1.id,"retry adds nothing");
+const at=async(sel,who=other)=>directory([],sel,await list(who,{locality_id:sel.id}),"").find(o=>o.subject==="prov");
+assert.equal((await at(places[1])).coverage[0].here,true);
+assert.deepEqual((await at(places[1])).matchedRoles,[],"coverage is not authority");
+assert.equal(await at(places[2]),undefined);
+assert.equal((await list({...user,company_id:"two"},{locality_id:"t1"})).some(e=>e.id===c1.id),false);
+const o1=(await action({action:"undo_coverage",target_id:c1.id,only:"t1"},other)).event;
+assert.equal((await action({action:"undo_coverage",target_id:c1.id,only:"t1"})).event.id,o1.id);
+assert.equal(await at(places[1]),undefined);
+assert.equal((await at(loc)).coverage[0].count,1);
+await assert.rejects(action({action:"undo_coverage",target_id:c1.id,only:"c1"}));
+await action({action:"undo_coverage",target_id:c1.id});
+assert.equal(await at(loc),undefined);
+assert.notEqual((await action(cov)).event.id,c1.id,"can be connected again after removal");
+const dated=d=>activeCoverage([{id:"z",kind:"coverage",details:{locality_ids:["l"],...d}}],"2026-12-28").length;
+assert.deepEqual([dated({}),dated({to:"2026-12-27"}),dated({to:"2026-12-28"}),dated({from:"2026-12-29"})],[1,0,1,0]);
+// Preferences: mine beats the company's, project beats jurisdiction, newest wins.
+const pref=(over={},who=user)=>action({action:"prefer",subject:"A",scope:"locality",audience:"shared",details:{role:"zoning"},...over},who);
+const best=async(who,ctx={},role="zoning")=>preferredFor(activePreferences(await list(who,ctx),"l",ctx.project_id ?? project_id),role)?.subject;
+await assert.rejects(pref({scope:"global"}));
+await assert.rejects(pref({audience:"team"}));
+await assert.rejects(pref({details:{role:""}}));
+await assert.rejects(pref({scope:"project",project_id:""}));
+const p1=(await pref()).event;
+assert.equal((await pref()).event.id,p1.id,"retry adds nothing");
+assert.equal(await best(other),"A");
+const p2=(await pref({subject:"B"},other)).event;
+assert.equal(await best(user),"B","newest company choice wins");
+await pref({subject:"C",audience:"personal"});
+assert.equal(await best(user),"C");
+assert.equal(await best(other),"B","personal choices stay private");
+await pref({subject:"D",scope:"project"});
+assert.equal(await best(other),"D");
+assert.equal(await best(other,{project_id:"other"}),"B","project choice stays on the project");
+assert.equal(await best(user),"C","mine still beats a company project choice");
+assert.equal(await best(other,{},"building"),undefined);
+await action({action:"undo_prefer",target_id:p2.id});
+assert.equal(await best(other,{project_id:"other"}),undefined,"removing a choice doesn't revive the one it replaced");
+const own=(await list(user)).find(e=>e.kind==="prefer"&&e.audience==="personal");
+await assert.rejects(action({action:"undo_prefer",target_id:own.id},other));
+await assert.rejects(action({action:"undo_prefer",target_id:own.id},{...user,company_id:"two"}));
+assert.notEqual((await pref({subject:"B"},other)).event.id,p2.id);
 console.log("PASS synthetic authorization, overlapping hides, restoration, lead isolation, identity and search");
