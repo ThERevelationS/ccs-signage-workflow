@@ -13,6 +13,33 @@ import { cleanEmail, cleanText, companyFail as fail, defaultOnboardingPackages }
 const SOURCES = ['new_company', 'corebridge', 'signagent', 'smartsheet', 'cyrious', 'other'];
 const OPEN_STATUSES = ['requested', 'reviewing', 'approved', 'data_collection', 'importing', 'live'];
 
+// Abuse guards. The per-email limit below is not enough on its own — the email
+// comes from the caller, so a script can rotate it. A connection-keyed limit
+// bounds one source, and a durable hourly ceiling on the whole endpoint bounds
+// how many registrations can ever be written, whatever the caller sends.
+const SUBMIT_WINDOW_MS = 60 * 60 * 1000;
+const SUBMIT_PER_CONNECTION = 5;
+const SUBMIT_PER_HOUR = 30;
+const submitHits = new Map<string, number[]>();
+function connectionAllowed(key: string): boolean {
+  const at = Date.now();
+  const hits = (submitHits.get(key) || []).filter((t) => at - t < SUBMIT_WINDOW_MS);
+  if (hits.length >= SUBMIT_PER_CONNECTION) {
+    submitHits.set(key, hits);
+    return false;
+  }
+  hits.push(at);
+  submitHits.set(key, hits);
+  if (submitHits.size > 500) {
+    for (const [k, v] of submitHits) if (!v.some((t) => at - t < SUBMIT_WINDOW_MS)) submitHits.delete(k);
+  }
+  return true;
+}
+const callerKey = (req: Request) =>
+  String(req.headers.get('x-forwarded-for') || '').split(',')[0].trim()
+  || String(req.headers.get('x-real-ip') || '').trim()
+  || 'unknown';
+
 Deno.serve(async (req) => {
   try {
     const base44 = withEntityRateLimitRetry(createClientFromRequest(req), { maxRetries: 2 });
@@ -49,6 +76,18 @@ Deno.serve(async (req) => {
     if (!companyName) return fail('Please enter your company name.');
     if (!ownerEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(ownerEmail)) return fail('Please enter a valid email address.');
     if (!ownerName) return fail('Please enter your full name.');
+
+    // Cheap guards first: one connection, then the whole endpoint per hour.
+    if (!connectionAllowed(callerKey(req))) {
+      return fail('Too many registration attempts from this connection. Please try again later.', 429);
+    }
+    const lastHour = await Onboarding.filter(
+      { created_date: { $gte: new Date(Date.now() - SUBMIT_WINDOW_MS).toISOString() } },
+      '-created_date', SUBMIT_PER_HOUR + 1,
+    ).catch(() => []);
+    if ((Array.isArray(lastHour) ? lastHour : []).length >= SUBMIT_PER_HOUR) {
+      return fail('We are receiving a lot of registrations right now. Please try again in a little while.', 429);
+    }
 
     // Already in the pipeline? Point them at the existing request instead of
     // creating a duplicate.

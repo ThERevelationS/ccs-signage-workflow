@@ -398,7 +398,7 @@ export const INTEGRATION_CATALOG: readonly IntegrationCatalogEntry[] = [
     source: 'credential',
     description:
       'Browser Maps key for Fleet tracking, plus Places autocomplete, Street View previews and travel-miles routing.',
-    settings_hint: 'Base44 app secret GOOGLE_MAPS_API_KEY · getGoogleMapsKey function',
+    settings_hint: 'Base44 app secret GOOGLE_MAPS_BROWSER_KEY (browser, referrer-restricted) + GOOGLE_MAPS_API_KEY (server) · getGoogleMapsKey function',
     resolver: {
       mode: 'probe',
       probe: {
@@ -407,8 +407,8 @@ export const INTEGRATION_CATALOG: readonly IntegrationCatalogEntry[] = [
         not_configured_match: 'not configured',
       },
       details: {
-        connected: 'A Maps API key is stored and served to the app.',
-        not_configured: 'GOOGLE_MAPS_API_KEY is not set — map, places and Street View calls return 503.',
+        connected: 'A referrer-restricted browser Maps key is stored and served to the app.',
+        not_configured: 'GOOGLE_MAPS_BROWSER_KEY is not set — browser map, places and Street View calls return 503.',
       },
     },
   },

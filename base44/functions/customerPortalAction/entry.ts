@@ -9,6 +9,7 @@ import {
 import { loadAllEntityRows } from "../../shared/pagedEntityRows.ts";
 import { buildDeliveryPlan } from "../../shared/delivery.ts";
 import { portalGalleries, portalGallery } from "../../shared/portalGalleries.ts";
+import { contactMailable, resolveBillingContact } from "../../shared/contactRolesModel.ts";
 import { hasPermitFeeQuoteNotice, mergePermitFeeSectionActuals, summarizePermitFeeActuals } from "../../shared/permitFeeModel.mjs";
 
 // Resolve a stored "salesperson"/"assigned_to" display name to a staff email —
@@ -1785,7 +1786,23 @@ Deno.serve(async (req) => {
       if (!customerId) throw bad("customer_id is required.");
       const customer = await Customer.get(customerId).catch(() => null);
       if (!customer?.id) throw bad("Customer not found.", 404);
-      const to = clean(body?.email) || clean(customer.email) || clean(customer.contact_email) || clean(customer.billing_contact_email) || clean(customer.billing_email);
+      // The emailed link is a bearer credential for the whole customer
+      // workspace, so it only ever goes to an address already on file for this
+      // customer — a caller-supplied mailbox can never receive it. Mirrors the
+      // on-file allowlist email_invoice uses.
+      const contacts = await base44.asServiceRole.entities.CustomerContact
+        .filter({ customer_id: customerId }, "-created_date", 500).catch(() => []);
+      const onFile = Array.from(new Set([
+        resolveBillingContact({ contacts, customer })?.email,
+        ...(Array.isArray(contacts) ? contacts.filter((ct: any) => contactMailable(ct)).map((ct: any) => ct?.email) : []),
+        customer?.billing_email, customer?.billing_contact_email,
+        customer?.email, customer?.contact_email, customer?.contact_office_email,
+      ].map((value: any) => clean(value).toLowerCase()).filter((value: string) => value.includes("@"))));
+      const requested = clean(body?.email).toLowerCase();
+      if (requested && !onFile.includes(requested)) {
+        throw bad("That address is not on file for this customer. Add it to the customer record before emailing the portal link.", 400);
+      }
+      const to = requested || onFile[0] || "";
       if (!to.includes("@")) throw bad("This customer has no email address on file — add one to the customer record first.");
       const portalBase = clean(body?.portal_base).replace(/\/+$/, "");
       if (!/^https?:\/\//.test(portalBase)) throw bad("portal_base is required.");

@@ -1012,7 +1012,18 @@ Deno.serve(async (req) => {
       // billing columns here. The contact read degrades to [] so an entity
       // hiccup never blocks a send.
       const contacts = await CustomerContact.filter({ customer_id: cid }, '-created_date', 500).catch(() => []);
-      const to = clean(body?.email).toLowerCase() || resolveBillingContact({ contacts, customer }).email;
+      // Same on-file allowlist as email_invoice: a statement carries balances
+      // and a portal access link, so a caller-supplied mailbox can never
+      // receive it — only an address already stored for this customer.
+      const billing = resolveBillingContact({ contacts, customer });
+      const onFile = [
+        billing?.email,
+        ...(Array.isArray(contacts) ? contacts.filter((ct: any) => contactMailable(ct)).map((ct: any) => ct?.email) : []),
+        customer?.billing_email, customer?.billing_contact_email,
+        customer?.email, customer?.contact_email, customer?.contact_office_email,
+      ].map((v: any) => clean(v).toLowerCase()).filter((v: string) => v.includes("@"));
+      const requested = clean(body?.email).toLowerCase();
+      const to = (requested && onFile.includes(requested)) ? requested : (onFile[0] || '');
       if (!to.includes("@")) throw bad("This customer has no email address on file — add one to the customer record first.");
       // Full paged invoice history for this customer — a statement built from
       // a truncated first page would silently understate the open balance.

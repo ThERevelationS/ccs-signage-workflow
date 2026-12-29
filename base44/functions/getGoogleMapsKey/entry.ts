@@ -6,31 +6,25 @@ Deno.serve(async (req) => {
   try {
     const base44 = withEntityRateLimitRetry(createClientFromRequest(req), { maxRetries: 1 });
     const body = await req.json().catch(() => ({}));
-    const actor = await authenticateSignShopSession(base44, body?.session_token);
+    await authenticateSignShopSession(base44, body?.session_token);
 
     // Maps JS runs in the browser, so its key is visible in page source by
-    // design — it must be a referrer-restricted BROWSER key, never the server
-    // credential used for Geocoding/Places (findLocalityByAddress keeps that
-    // one server-side only).
+    // design — it must be a referrer-restricted BROWSER key. The server
+    // credential (GOOGLE_MAPS_API_KEY) stays server-side only: it is what
+    // findLocalityByAddress and calculateTravelMiles use for Geocoding,
+    // Places and Routes, and it is never handed to a browser, admin session
+    // or not. Once it left the server it could be called from anywhere and
+    // billed to the company's Google project.
     const browserKey = Deno.env.get('GOOGLE_MAPS_BROWSER_KEY');
-    if (browserKey) return Response.json({ apiKey: browserKey });
-
-    // No browser key configured: the server credential is admin-only.
-    const isAdmin = String(actor?.role || '').toLowerCase() === 'admin' || actor?.is_full_admin === true;
-    if (!isAdmin) {
+    if (!browserKey) {
+      console.error('getGoogleMapsKey: GOOGLE_MAPS_BROWSER_KEY is not configured');
       return Response.json(
         { error: 'Google Maps is not configured for browser use. An admin must add a referrer-restricted Maps browser key.' },
-        { status: 403 },
+        { status: 503 },
       );
     }
 
-    const apiKey = Deno.env.get('GOOGLE_MAPS_API_KEY');
-    if (!apiKey) {
-      console.error('getGoogleMapsKey is not configured');
-      return Response.json({ error: 'Google Maps is not configured' }, { status: 503 });
-    }
-
-    return Response.json({ apiKey });
+    return Response.json({ apiKey: browserKey });
   } catch (error) {
     console.error('getGoogleMapsKey error:', error?.message || error);
     const status = Number(error?.status || error?.response?.status || 500);

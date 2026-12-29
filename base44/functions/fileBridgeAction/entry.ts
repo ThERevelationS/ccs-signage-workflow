@@ -58,6 +58,42 @@ async function rateOk(sr: any, actorKey: string, type: string): Promise<boolean>
   return (rows || []).length < lim.max;
 }
 
+// Email sends are audited as FileBridgeEvent rows, so the same ledger doubles
+// as the per-person send throttle (no queue command is written for an email).
+const EMAIL_SEND_LIMIT = { max: 20, window_ms: 60 * 60 * 1000 };
+async function emailRateOk(sr: any, actor: string): Promise<boolean> {
+  const rows = await sr.entities.FileBridgeEvent.filter(
+    { event_type: 'file_emailed', actor, ts: { $gte: now() - EMAIL_SEND_LIMIT.window_ms } },
+    '-ts', EMAIL_SEND_LIMIT.max + 1,
+  ).catch(() => []);
+  return (Array.isArray(rows) ? rows : []).length < EMAIL_SEND_LIMIT.max;
+}
+
+// Addresses already on file for the customer a file belongs to, resolved
+// through the confirmed CustomerFolderLink whose folder holds that file.
+async function customerOnFileEmails(sr: any, root_key: string, path: string): Promise<string[]> {
+  const links = await sr.entities.CustomerFolderLink
+    .filter({ root_key, status: 'confirmed' }, 'folder_path', 20)
+    .catch(() => []);
+  const out = new Set<string>();
+  const add = (value: any) => {
+    const email = String(value || '').trim().toLowerCase();
+    if (email.includes('@')) out.add(email);
+  };
+  for (const link of Array.isArray(links) ? links : []) {
+    const base = normPath(String(link?.folder_path || ''));
+    if (!base) continue;
+    if (!(path === base || path.startsWith(`${base}/`))) continue;
+    const customerId = String(link.customer_id || '');
+    if (!customerId) continue;
+    const customer = await sr.entities.Customer.get(customerId).catch(() => null);
+    for (const field of ['email', 'contact_email', 'contact_office_email', 'billing_email', 'billing_contact_email']) add(customer?.[field]);
+    const contacts = await sr.entities.CustomerContact.filter({ customer_id: customerId }, '-created_date', 200).catch(() => []);
+    for (const contact of Array.isArray(contacts) ? contacts : []) add(contact?.email);
+  }
+  return [...out];
+}
+
 // Restricted roots: per-root flag OR settings lists — their deliveries route
 // through secure_download instead of exposing permanent storage URLs.
 // mergeServerCopies prefers role==='primary' — FileIndex rows carry agent_id;
@@ -483,6 +519,21 @@ Deno.serve(async (req) => {
     const root_key = String(body.root_key || '');
     if (!to || !p.ok || !root_key || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to)) {
       return Response.json({ error: 'to, root_key and path are required' }, { status: 400 });
+    }
+    // A file email goes out under the company's own mail identity, so it is
+    // both rate limited per person and, for non-admins, limited to addresses
+    // on file for the customer the file belongs to. Only an admin can send a
+    // file to an arbitrary outside address.
+    if (!(await emailRateOk(sr, user.email))) {
+      return Response.json({ error: 'Rate limit — too many emails sent. Try again later.' }, { status: 429 });
+    }
+    if (!isAdmin) {
+      const onFile = await customerOnFileEmails(sr, root_key, p.path);
+      if (!onFile.includes(to.toLowerCase())) {
+        return Response.json({
+          error: 'Staff can only email a file to an address on file for the customer it belongs to. Ask an admin to send it elsewhere.',
+        }, { status: 403 });
+      }
     }
     // restricted roots: a permanent emailed link would bypass secure_download
     if (await isRestrictedRoot(sr, settings, root_key)) {
