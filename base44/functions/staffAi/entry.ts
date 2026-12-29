@@ -2,6 +2,7 @@ import { invokeDevin } from '../../shared/devinRelay.ts';
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 import { withEntityRateLimitRetry } from '../../shared/entityRateLimitRetry.ts';
 import { requireStaff } from '../../shared/staffAccess.ts';
+import { aiSpendingEnabled, AI_DISABLED_MESSAGE } from '../../shared/aiAvailability.ts';
 
 // Runs AI and document reading for the app's own screens. Anyone can open this
 // app, and each of these calls spends the workspace's credits, so the screens
@@ -21,6 +22,11 @@ export default async function(req: Request): Promise<Response> {
     await requireStaff(base44, body?.session_token);
     const tool = TOOLS[String(body?.tool || '')];
     if (!tool) return Response.json({ error: 'That AI tool is not available.' }, { status: 400 });
+    // The owner's master AI switch (estimator AI settings) also stops these
+    // tools, so one toggle halts every credit-spending call in the app.
+    if (!(await aiSpendingEnabled(base44))) {
+      return Response.json({ error: AI_DISABLED_MESSAGE, code: 'ai_disabled' }, { status: 503 });
+    }
     const params = Object.fromEntries(tool.accepts.filter((name) => body?.params?.[name] !== undefined).map((name) => [name, body.params[name]]));
     if (tool.needs.some((name) => !params[name])) return Response.json({ error: 'There is nothing to work with.' }, { status: 400 });
     if (JSON.stringify(params).length > MOST_CHARACTERS) return Response.json({ error: 'That is too long to send at once.' }, { status: 413 });

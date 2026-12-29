@@ -1,6 +1,7 @@
 import { invokeDevin } from '../../shared/devinRelay.ts';
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.23';
 import { withEntityRateLimitRetry } from '../../shared/entityRateLimitRetry.ts';
+import { requireStaff } from '../../shared/staffAccess.ts';
 import { normalizePermittingResearchInput } from '../../shared/permittingResearchInput.ts';
 import { sanitizeJurisdictionResearch } from '../../shared/jurisdictionResearchSanitizer.ts';
 
@@ -12,10 +13,19 @@ import { sanitizeJurisdictionResearch } from '../../shared/jurisdictionResearchS
 Deno.serve(async (req) => {
   try {
     const base44 = withEntityRateLimitRetry(createClientFromRequest(req));
-    const user = await base44.auth.me();
-    if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
-
     const body = await req.json().catch(() => null);
+
+    // This call runs a grounded web research pass, which spends the workspace's
+    // AI credits. Anyone can create an account in this app, so being signed in
+    // is not enough: only staff invited to the business (or an app admin) may
+    // start one.
+    try {
+      await requireStaff(base44, body?.session_token);
+    } catch (authError: any) {
+      const status = Number(authError?.status) || 401;
+      return Response.json({ error: authError?.message || 'Sign in with your staff account to run jurisdiction research.' }, { status });
+    }
+
     let researchInput;
     try {
       researchInput = normalizePermittingResearchInput(body);

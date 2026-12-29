@@ -6,6 +6,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { Loader2, Plus, Trash2, Wand2, Upload, X, AlertTriangle } from "lucide-react";
 import { base44 } from "@/api/base44Client";
+import { getSessionToken } from "@/components/auth/EmailGate";
 import { readUploadedFile } from "@/lib/staffAi";
 
 const US_STATES = ["OH","KY","IN"]; // Restricted to Ohio, Kentucky, Indiana
@@ -140,6 +141,7 @@ export default function JurisdictionFormDialog({ open, onClose, jurisdiction, on
     try {
       // Call the jurisdiction research agent
       const result = await base44.functions.invoke('callJurisdictionAgent', {
+        session_token: getSessionToken(),
         jurisdictionName: form.name,
         jurisdictionState: form.state,
         jurisdictionType: form.type,

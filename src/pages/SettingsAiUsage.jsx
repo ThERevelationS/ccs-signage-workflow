@@ -316,7 +316,7 @@ export default function SettingsAiUsage() {
                 <span className="ml-auto text-[10px] text-gray-400">Flips engage within ~30 seconds per isolate.</span>
               </div>
               <p className="mt-1 text-[11px] text-gray-500">
-                Checked means allowed. Unchecking the master switch blocks every estimator AI action; per-action switches block only that action. A missing settings row means enabled by default and is created on the first toggle.
+                Checked means allowed. Unchecking the master switch stops every credit-spending AI call in the app, including the estimator actions and the photo, document and voice tools; per-action switches block only that estimator action. A missing settings row means enabled by default and is created on the first toggle.
               </p>
 
               {settingsError && <div role="alert" className="mt-2 border border-red-200 bg-red-50 px-3 py-2 text-[10px] text-red-700">{settingsError}</div>}
@@ -327,7 +327,7 @@ export default function SettingsAiUsage() {
                   <span>
                     <span className="block text-[11px] font-bold text-gray-800">Master switch</span>
                     <span className="block text-[10px] text-gray-500">
-                      {aiSettings.enabled === false ? "Estimator AI is disabled for all actions." : "Estimator AI is enabled unless an action below is disabled."}
+                      {aiSettings.enabled === false ? "AI is disabled across the app, so no credits are spent." : "AI is enabled app-wide unless an estimator action below is disabled."}
                     </span>
                   </span>
                   <span className="flex items-center gap-2">
