@@ -825,12 +825,13 @@ Deno.serve(async (req) => {
         if (recipient) {
           const label = clean(scope.relatedLabel) || "a portal thread";
           const author = clean(result?.record?.author_name) || "Customer";
+          const messageText = (text || `[Attachment] ${attachmentName || "file"}`).slice(0, 500);
           const plan = buildDeliveryPlan({
             settings,
             notification: {
               to: recipient,
               subject: `Portal reply from ${author} — ${label}`,
-              body: (text || `[Attachment] ${attachmentName || "file"}`).slice(0, 500),
+              body: messageText,
               kind: "portal_reply",
               deep_link: `/CommsFollowups`,
               dedupe_key: `portal-reply:${clean(result?.record?.id) || key}`,
@@ -847,6 +848,11 @@ Deno.serve(async (req) => {
             });
           }
           if (plan?.channel === "email" && plan?.email) {
+            // The email lane renders HTML: customer-written text must never
+            // reach it unescaped. The in-app notification row keeps the plain
+            // text above, so staff still read the message as written.
+            plan.email.subject = `Portal reply from ${escapeHtml(author)} — ${escapeHtml(label)}`;
+            plan.email.body = escapeHtml(messageText);
             await base44.asServiceRole.integrations.Core.SendEmail(plan.email).catch((e: any) => {
               notify_warning = `email:${clean(e?.message) || "send failed"}`;
             });

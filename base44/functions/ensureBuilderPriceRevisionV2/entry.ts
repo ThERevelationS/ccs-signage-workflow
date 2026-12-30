@@ -1,6 +1,7 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 import { withEntityRateLimitRetry } from '../../shared/entityRateLimitRetry.ts';
 import { authenticateSignShopSession } from '../../shared/signShopSession.ts';
+import { buildRevisionPayload } from '../../shared/builderRevisionAudit.ts';
 
 const num = (value: unknown, fallback = 0) => Number.isFinite(Number(value)) ? Number(value) : fallback;
 
@@ -115,50 +116,49 @@ Deno.serve(async (req) => {
 
     const RevisionService = base44.asServiceRole.entities.BuilderPriceRevision;
 
+    // Read the stored records before anything is compared or written, so the
+    // 'before' half of the immutable row comes from them and never from the
+    // caller (see shared/builderRevisionAudit.ts).
+    const [builder, estimate] = await Promise.all([
+      base44.asServiceRole.entities.BuilderProduct.get(builderProductId).catch(() => null),
+      base44.asServiceRole.entities.AllInOneEstimate.get(estimateId).catch(() => null),
+    ]);
+    const estimateLine = (estimate?.line_items || []).find((line: any) => String(line?.builder_product_id || '') === builderProductId) || null;
+    const revisionToRecord = builder?.id ? buildRevisionPayload(revision, builder, estimateLine) : revision;
+
     let matches = await RevisionService.filter({
       builder_product_id: builderProductId,
       idempotency_key: idempotencyKey,
     });
     const existing = canonicalRevision(matches || []);
     if (existing) {
-      assertSameOperation(existing, revision);
+      assertSameOperation(existing, revisionToRecord);
       return Response.json({ revision: existing, reused: true });
     }
 
     // Before creating immutable pricing history, verify the caller-supplied IDs
     // still describe a real Product attached to this Estimate. Existing audit
     // retries above remain reusable even if the Product is removed later.
-    const [builder, estimate] = await Promise.all([
-      base44.asServiceRole.entities.BuilderProduct.get(builderProductId).catch(() => null),
-      base44.asServiceRole.entities.AllInOneEstimate.get(estimateId).catch(() => null),
-    ]);
     if (!builder?.id) return Response.json({ error: 'Builder Product could not be verified for this pricing revision.' }, { status: 404 });
     if (!estimate?.id) return Response.json({ error: 'Estimate could not be verified for this pricing revision.' }, { status: 404 });
     if (String(builder.estimate_id || '') !== estimateId) {
       return Response.json({ error: 'Builder Product does not belong to the supplied Estimate.' }, { status: 409 });
     }
-    const estimateLine = (estimate.line_items || []).find((line: any) => String(line?.builder_product_id || '') === builderProductId);
     if (!estimateLine) {
       return Response.json({ error: 'Builder Product is no longer attached to the supplied Estimate.' }, { status: 409 });
     }
 
     const allRows = await RevisionService.filter({ builder_product_id: builderProductId });
     const revisionNumber = Math.max(0, ...(allRows || []).map((row) => num(row?.revision_number))) + 1;
-    // Only schema-declared revision fields may persist — and any previous_*
-    // snapshot fields are derived from the live Product, never caller input,
-    // so the immutable audit row reflects server-verified state.
-    const ALLOWED_REVISION_FIELDS = ['builder_snapshot_after','builder_snapshot_before','changed_parts','new_customer_price','new_total_cost','notes','previous_customer_price','previous_total_cost','price_snapshot_after','price_snapshot_before','reason','actor','accepted_by','created_by_user'];
-    const cleanRevision: Record<string, unknown> = {};
-    for (const key of ALLOWED_REVISION_FIELDS) {
-      if (Object.prototype.hasOwnProperty.call(revision, key)) cleanRevision[key] = revision[key];
-    }
+    // Only schema-declared revision fields may persist — and the previous_*
+    // prices and before-snapshots are derived from the stored records read
+    // above, so the immutable audit row reflects server-verified state.
     const created = await RevisionService.create({
-      ...cleanRevision,
+      ...revisionToRecord,
       builder_product_id: builderProductId,
       estimate_id: estimateId,
       idempotency_key: idempotencyKey,
       revision_number: revisionNumber,
-      reason: revision.reason,
     });
 
     // Base44 does not expose a unique database constraint here. Re-read after
@@ -169,7 +169,7 @@ Deno.serve(async (req) => {
       idempotency_key: idempotencyKey,
     });
     const canonical = canonicalRevision(matches || []) || created;
-    assertSameOperation(canonical, revision);
+    assertSameOperation(canonical, revisionToRecord);
 
     if (canonical?.id && created?.id && canonical.id !== created.id) {
       const createdVersion = String(created.updated_date || '').trim();
