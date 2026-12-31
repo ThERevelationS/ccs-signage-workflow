@@ -3,6 +3,7 @@ import { withEntityRateLimitRetry } from '../../shared/entityRateLimitRetry.ts';
 import { ensureConvergentRegulationAlertCreate } from '../../shared/regulationAlertPersistence.mjs';
 import { loadAllEntityRows } from '../../shared/pagedEntityRows.ts';
 import { hasWorkflowInvocationCapability } from '../../shared/workflowInvocationCapability.ts';
+import { INTERNAL_FUNCTION_CAPABILITY } from '../../shared/internalFunctionCapability.ts';
 
 Deno.serve(async (req) => {
   try {
@@ -101,6 +102,7 @@ async function auditSingleJurisdiction(base44, jurisdiction, options) {
 
     // Fetch fresh data from the research agent, then compare against stored data
     const agentResult = await base44.asServiceRole.functions.invoke('jurisdiction_research', {
+      _internal_capability: INTERNAL_FUNCTION_CAPABILITY,
       jurisdictionName: jurisdiction.name,
       jurisdictionState: jurisdiction.state,
       jurisdictionType: jurisdiction.type,

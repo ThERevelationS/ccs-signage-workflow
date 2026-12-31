@@ -1,6 +1,6 @@
 import { invokeDevin } from '../../shared/devinRelay.ts';
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
-import { authenticateSignShopSession } from '../../shared/signShopSession.ts';
+import { requireStaff } from '../../shared/staffAccess.ts';
 const boundedFetch=(input:any,init:any={})=>fetch(input,{signal:AbortSignal.timeout(30_000),...init});
 
 /**
@@ -8,7 +8,8 @@ const boundedFetch=(input:any,init:any={})=>fetch(input,{signal:AbortSignal.time
  * Primary: Google Routes API (real driving distance + duration).
  * Fallback: LLM estimate when Routes is unavailable/not enabled.
  *
- * Auth: staff session_token OR platform auth.
+ * Auth: staff session_token, or an app admin. The LLM fallback below spends the
+ * workspace's AI credits, so a self-registered account is not enough.
  * Body: { session_token?, shop_address: string, site_address: string }
  * Returns: { one_way_miles, round_trip_miles, one_way_minutes?, source }
  */
@@ -49,8 +50,7 @@ Deno.serve(async (req) => {
     const base44 = createClientFromRequest(req);
     const body = await req.json().catch(() => ({}));
 
-    let user = await authenticateSignShopSession(base44, body?.session_token).catch(() => null);
-    if (!user) user = await base44.auth.me().catch(() => null);
+    const user = await requireStaff(base44, body?.session_token).catch(() => null);
     if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
 
     const shop_address = cleanAddress(body?.shop_address);

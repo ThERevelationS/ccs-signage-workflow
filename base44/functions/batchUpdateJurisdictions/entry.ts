@@ -4,6 +4,7 @@ import { jurisdictionProtectionGuards, replaceJurisdictionFieldsIfUnchanged } fr
 import { invalidateVerifiedJurisdictionAfterResearch } from '../../shared/jurisdictionVerification.ts';
 import { mergeJurisdictionResearchDocuments } from '../../shared/jurisdictionResearchDocumentMerge.mjs';
 import { gateResearchRegulatoryPromotion } from '../../shared/jurisdictionResearchAuthorityGate.mjs';
+import { INTERNAL_FUNCTION_CAPABILITY } from '../../shared/internalFunctionCapability.ts';
 
 Deno.serve(async (req) => {
   try {
@@ -34,6 +35,7 @@ Deno.serve(async (req) => {
 
         // Use the jurisdiction research agent for all searches
         const agentResult = await base44.asServiceRole.functions.invoke('jurisdiction_research', {
+          _internal_capability: INTERNAL_FUNCTION_CAPABILITY,
           jurisdictionName: jurisdiction.name,
           jurisdictionState: jurisdiction.state,
           jurisdictionType: jurisdiction.type,

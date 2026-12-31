@@ -9,6 +9,7 @@ import { withEntityRateLimitRetry } from '../../shared/entityRateLimitRetry.ts';
 import { jurisdictionProtectionGuards, replaceJurisdictionFieldsIfUnchanged } from '../../shared/jurisdictionPersistence.mjs';
 import { loadAllEntityRows } from '../../shared/pagedEntityRows.ts';
 import { hasWorkflowInvocationCapability } from '../../shared/workflowInvocationCapability.ts';
+import { INTERNAL_FUNCTION_CAPABILITY } from '../../shared/internalFunctionCapability.ts';
 import { safeExternalFetch, assertSafeExternalUrl } from '../../shared/safeExternalFetch.ts';
 import { sanitizeJurisdictionResearch } from '../../shared/jurisdictionResearchSanitizer.ts';
 import {normalizeOfficeResearch} from '../../shared/permittingOfficeResearch.mjs';
@@ -157,6 +158,7 @@ async function refreshJurisdictionRecord(base44: any, id: string, settings?: any
     } else {
       await reporter.emit({kind:'search',detail:`Researching ${jurisdiction.name}, ${jurisdiction.state}: official permitting/zoning pages, sign rules, applications, fees, portals and contacts. Internal AI web queries are not exposed.`},{stage:'AI research',indeterminate:true});
       const agentResult = await base44.asServiceRole.functions.invoke('jurisdiction_research', {
+        _internal_capability: INTERNAL_FUNCTION_CAPABILITY,
         jurisdictionName: jurisdiction.name,
         jurisdictionState: jurisdiction.state,
         jurisdictionType: jurisdiction.type,

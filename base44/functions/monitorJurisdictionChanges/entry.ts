@@ -5,6 +5,7 @@ import { claimRegulationAlertNotification, ensureConvergentRegulationAlertCreate
 import { loadAllEntityRows } from '../../shared/pagedEntityRows.ts';
 import { hasWorkflowInvocationCapability } from '../../shared/workflowInvocationCapability.ts';
 import { constantTimeEqual } from '../../shared/constantTime.ts';
+import { INTERNAL_FUNCTION_CAPABILITY } from '../../shared/internalFunctionCapability.ts';
 import { processWorkflowTriggerEvent } from '../../shared/workflowTriggerEngine.ts';
 
 // Fire-and-forget automation emit — a failure must never break the monitor
@@ -120,6 +121,7 @@ Deno.serve(async (req) => {
       try {
         // Use the research agent to get fresh data, then compare against stored data
         const agentResult = await base44.asServiceRole.functions.invoke('jurisdiction_research', {
+          _internal_capability: INTERNAL_FUNCTION_CAPABILITY,
           jurisdictionName: jurisdiction.name,
           jurisdictionState: jurisdiction.state,
           jurisdictionType: jurisdiction.type,

@@ -1,15 +1,33 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.23';
 import { withEntityRateLimitRetry } from '../../shared/entityRateLimitRetry.ts';
+import { requireStaff } from '../../shared/staffAccess.ts';
+import { hasInternalFunctionCapability } from '../../shared/internalFunctionCapability.ts';
 import { normalizePermittingResearchInput } from '../../shared/permittingResearchInput.ts';
 import { runJurisdictionResearch } from '../../shared/runJurisdictionResearch.ts';
 
 Deno.serve(async (req) => {
   try {
     const base44 = withEntityRateLimitRetry(createClientFromRequest(req));
-    const user = await base44.auth.me();
-    if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
-
     const body = await req.json().catch(() => null);
+
+    // This call runs a grounded web research pass, which spends the workspace's
+    // AI credits. Being signed in is not enough: anyone can register an account
+    // in this app. Only staff invited to the business, an app admin, or an
+    // internal service-role invoke carrying the backend capability token may
+    // start one.
+    let user: any;
+    if (hasInternalFunctionCapability(body)) {
+      user = await base44.auth.me().catch(() => null) || { id: '', email: '', role: 'admin' };
+    } else {
+      try {
+        user = await requireStaff(base44, body?.session_token);
+      } catch (authError: any) {
+        return Response.json(
+          { error: authError?.message || 'Sign in with your staff account to run jurisdiction research.' },
+          { status: Number(authError?.status) || 401 },
+        );
+      }
+    }
     let researchInput;
     try {
       researchInput = normalizePermittingResearchInput(body);
