@@ -276,16 +276,62 @@ Four production patterns, zero entities without rules, zero parse failures excep
   once registered, inspect whether role 'staff' actually materialized on the user
   record — that settles custom-role assignability end to end.
 
-### Still open (test-account probes, P2 entry criteria)
+### Custom roles RESOLVED end-to-end (2026-12-24 UTC) — invite-carried roles survive registration
 
-- Can a service-role function assign roles / write User custom fields? (google-token
-  precedent says custom fields yes; role uncertain — "editor access" wording)
-- Does a role change apply to an existing session token immediately or next login?
-- Does `loginViaEmailPassword` + direct `entities.X` read honor a custom role in RLS?
-  (end-to-end proof on one sentinel-flipped entity)
-- Test account state 2026-12-23: `C:/Users/BrettHeinlein/.ccs-test-user.json` does not
-  exist yet — Brett action. Also needs the custom `staff` role created (dashboard
-  Settings -> roles) — either Brett clicks it or a session probes the API path first.
+- fred56@gmail.com registered via `auth.register` (direct API path, password-generated,
+  stored only in the local creds json). The user materialized in entities.User
+  IMMEDIATELY post-register, pre-OTP — with **role 'staff'**, inherited from the invite.
+  Custom role assignment is PROVEN: invite with a custom role string -> registration
+  honors it -> RLS conditions on that string evaluate (sentinel precedent proves the
+  evaluator side). No dashboard role-creation step needed.
+- Login REQUIRES OTP email verification ("Please verify your email before logging in",
+  HTTP 400) — register alone is insufficient. No auth-config toggle exists for
+  verification (pulled base44/auth/config.jsonc — no such key). The inbox step is
+  irreducible by design; `resendOtp` exists so the code can be fresh on demand.
+
+### TEST-ACCOUNT PROBE SUITE — ALL RESOLVED (2026-12-31, fred56@gmail.com, live evidence)
+
+Every P2 entry-criterion probe is now answered with positive live evidence. Scripts in
+`.audit-work/readidentity/probe-*.ts`; fred's working credential in
+`C:/Users/BrettHeinlein/.ccs-test-user.json` (`base44_password` — reset-flow password
+set by Brett 2026-12-31). Fred's resting posture: platform role `staff`, staff-row
+linked (bootstrap VALID, token minted — verified same day).
+
+1. **Role assignment: privileged contexts CAN assign arbitrary role strings.** Via
+   `entities.User.update(id, {role})` from `--privileged` exec: `staff`/`user`/`admin`/
+   `timeclock_backend_only` all accepted; both the `role` AND `_app_role` fields move
+   together (platform syncs them). The identity-sync function's automation path is
+   viable — no dashboard step needed for role management.
+2. **KEYSTONE — custom roles positively match `user_condition`.** Fred carrying role
+   `timeclock_backend_only` read 3 rows from `Notification` (pure-sentinel rule, no
+   other arms) while control entity `MarkupCategory` correctly stayed at 0. Rules like
+   `user_condition: {role:'staff'}` WILL work for direct reads. This validates the
+   entire role-based migration design.
+3. **`role:'user'` in rules is effectively DEAD — never matches.** A verified
+   role-`user` user (fresh login, `role`/`_app_role` both `user`) read 0 rows on the
+   six admin+user entities whose rules explicitly include `user_condition role:user`;
+   the same account read rows immediately when flipped to `admin`. Platform treats
+   plain-user as the absence of role. CONSEQUENCES: (a) the six "already-open"
+   entities are effectively admin-only for direct reads TODAY — the tighten decisions
+   are zero-regression either way; (b) migration rule shapes must NEVER rely on the
+   user arm — a real custom role (`staff`) is mandatory for non-admin staff reads,
+   exactly as designed; (c) `role:'user'` in any future rule is dead weight.
+4. **Tokens evaluate role LIVE, not frozen at login.** Continuous-read loop on one
+   token: rows appeared as `timeclock_backend_only`, vanished ~2s after the privileged
+   flip to `staff` (t+8s rows=3, flip at ~t+10s, t+12s rows=0). CONSEQUENCES:
+   deactivation-by-role-pull cuts direct access within seconds even for existing
+   tokens (combined with server-side session checks, termination response is solid);
+   onboarding role-sync needs no forced re-login.
+5. **Fresh logins reflect current role immediately** (verified across 4 flips).
+6. **Silent-empty denies confirmed repeatedly** — denied reads return `[]`, never
+   errors. The parity harness remains mandatory as designed.
+7. **NEW USER-RECORD ANATOMY** (privileged dump): rows carry `role`, `_app_role`
+   (synced), `collaborator_role` (editor/owner layer, separate), `is_service`,
+   `disabled`, `is_verified`. **Brett's `brett@cincisigns.com` platform account
+   (Microsoft login, created 2026-12-29) exists with role `user`** — direct reads as
+   that account currently match nothing; identity-sync MUST upgrade it (admin or
+   staff) before any entity group he uses flips to direct. The gmail owner account
+   stays the editor/owner layer.
 
 ## Open questions
 - Does `{{user.data.*}}` support everything the owner-scoped/time-clock rules need?

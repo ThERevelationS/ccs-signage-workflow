@@ -1,0 +1,110 @@
+{
+ "compared_at": "2026-12-24T15:14:25.889Z",
+ "label": "admin",
+ "direct_who": {
+  "id": "68dfcc5e57bbbc35387da97d",
+  "email": "brettheinlein1@gmail.com",
+  "role": "admin"
+ },
+ "entities": {
+  "Announcement": {
+   "direct_count": 0,
+   "gateway_status": 200,
+   "gateway_count": 0,
+   "only_direct": [],
+   "only_gateway": [],
+   "rows_with_diffs": 0,
+   "rows_with_expected_diffs_only": 0,
+   "sample_diffs": [],
+   "verdict": "PASS"
+  },
+  "TimeEntry": {
+   "direct_count": 20,
+   "gateway_status": 200,
+   "gateway_count": 20,
+   "only_direct": [],
+   "only_gateway": [],
+   "rows_with_diffs": 0,
+   "rows_with_expected_diffs_only": 20,
+   "sample_diffs": [],
+   "verdict": "PASS"
+  },
+  "MarkupCategory": {
+   "direct_count": 12,
+   "gateway_status": 200,
+   "gateway_count": 12,
+   "only_direct": [],
+   "only_gateway": [],
+   "rows_with_diffs": 0,
+   "rows_with_expected_diffs_only": 12,
+   "sample_diffs": [],
+   "verdict": "PASS"
+  },
+  "SalesFilter": {
+   "direct_count": 6,
+   "gateway_status": 200,
+   "gateway_count": 6,
+   "only_direct": [],
+   "only_gateway": [],
+   "rows_with_diffs": 0,
+   "rows_with_expected_diffs_only": 6,
+   "sample_diffs": [],
+   "verdict": "PASS"
+  },
+  "EmailGroup": {
+   "direct_count": 1,
+   "gateway_status": 200,
+   "gateway_count": 1,
+   "only_direct": [],
+   "only_gateway": [],
+   "rows_with_diffs": 0,
+   "rows_with_expected_diffs_only": 1,
+   "sample_diffs": [],
+   "verdict": "PASS"
+  },
+  "AllInOneEstimate": {
+   "direct_count": 0,
+   "gateway_status": 200,
+   "gateway_count": 20,
+   "only_direct": [],
+   "only_gateway": [
+    "6b2b9a62eadb7c3c0eb43743",
+    "6b2b986652fa0a64d5ec2840",
+    "6b2b97407c27fdd841168c65",
+    "6b2b95726515cb9f3ec719ab",
+    "6b2b94211c2b593917bed9e8",
+    "6b2a677ea45ad26b5a3c9211",
+    "6b2a42b72b54c7c56dd313ba",
+    "6b000e908208c67161e040af",
+    "6afebdf576d8e9da2bbb79ef",
+    "6afe1ac95c1ca3f21bb1f1a9",
+    "6afe1a803f1db94c90b55d4f",
+    "6afe1a4585b0ead0c66ead4b",
+    "6afe19fbb22253ab58b8ee9e",
+    "6afe1805a4cbf0e45e1a3599",
+    "6afe17bb307fed81c29c753f",
+    "6afe1768b38655412f762ed2",
+    "6afe171bd5d2d14fe0c3f397",
+    "6afe15364b661fc36a1e54f1",
+    "6afe14f30479678cebd0f3c4",
+    "6afc2ea5aaba402728de4baf"
+   ],
+   "rows_with_diffs": 0,
+   "rows_with_expected_diffs_only": 0,
+   "sample_diffs": [],
+   "verdict": "FAIL"
+  },
+  "PartTemplate": {
+   "direct_count": 0,
+   "gateway_status": 200,
+   "gateway_count": 0,
+   "only_direct": [],
+   "only_gateway": [],
+   "rows_with_diffs": 0,
+   "rows_with_expected_diffs_only": 0,
+   "sample_diffs": [],
+   "verdict": "PASS"
+  }
+ },
+ "verdict": "FAIL"
+}
