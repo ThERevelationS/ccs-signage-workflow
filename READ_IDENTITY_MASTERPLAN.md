@@ -333,6 +333,51 @@ linked (bootstrap VALID, token minted — verified same day).
    staff) before any entity group he uses flips to direct. The gmail owner account
    stays the editor/owner layer.
 
+## Reconciliation vs the parallel auth rework (2026-12-31)
+
+The 5-day parallel build (Dec 24-29) shipped platform-only sign-in + company
+infrastructure. Verified against the live tree after rebase; the migration design
+survives almost intact, and several pieces of P2 were effectively built FOR us:
+
+**What the parallel build already shipped (reuse, don't rebuild):**
+- LoginGate walls all pages into platform sign-in — the masterplan's "transition
+  login" concept is already live. Kiosk/time-clock exempt as designed.
+- `verifySession` bootstrap: platform email -> AuthorizedEmail exact-match lookup ->
+  deactivation/expiry check -> 30-day staff session token. Runs at every sign-in
+  with service access — **the ideal lazy identity-sync hook**: a role-sync block
+  here self-heals all drift, and because tokens evaluate role live, upgrades apply
+  within seconds even mid-session.
+- `companyAdminAction invite_staff`: creates staff row + CompanyMembership +
+  platform invite. `UserCapacity` now uses `{{user.email}}` owner-templating —
+  further proof the templating pattern works in production rules.
+
+**What MUST change in it (the reconciliation delta):**
+1. `invite_staff` calls `users.inviteUser(email, 'user')` — invites staff into the
+   DEAD role. One-line fix: `'staff'`. Zero regression risk (direct reads aren't
+   live yet; the user-arm never matched anyway). Validated end-to-end by fred's
+   invite carrying `staff` through registration.
+2. Platform-role mapping for identitySync: staff-row role `admin` -> platform
+   `admin`; active non-admin staff -> platform `staff`; deactivated/no staff row ->
+   platform `user` — the dead role is a FEATURE here: it is the zero-access resting
+   state, no special null-role needed. (Caveat: `{{user.email}}`-templated
+   owner-scoped rows don't depend on role — a deactivated user keeps reading their
+   OWN time entries until token expiry. Low risk; tighten composite owner rules in
+   P2 if Brett wants hard cutoff.)
+3. CompanyMembership/company_role layer is ORTHOGONAL — governs company-admin
+   actions, not data reads. Migration leaves it alone; single-company deployment
+   means no tenant scoping in RLS rules.
+4. `brett@cincisigns.com` (platform role user) must upgrade to `admin` before any
+   entity group he uses goes direct — he is the bootstrap-anchored owner.
+
+**Matrix regenerated against current rules (same script, fresh scan):**
+- tighten-decision: 5 -> 0 — the parallel builders ALREADY removed the dead
+  user-arm from MarkupCategory/ProjectTemplate/QuickProductCategory/SalesFilter/
+  SourceCollectionQueue/UserCapacity. Brett's pending decision is moot; those
+  entities joined the standard widening path.
+- New totals: 82 rewrite-read, 24 widen, 15 no-change, 8 widen-to-admin-direct,
+  20 FLS additions. 129/129 in-scope entities still present.
+- New entity PermitOfficeEvent: sentinel-locked, function-internal, out of scope.
+
 ## Open questions
 - Does `{{user.data.*}}` support everything the owner-scoped/time-clock rules need?
 - Do function invocations themselves have a shared limit separate from entity_list?

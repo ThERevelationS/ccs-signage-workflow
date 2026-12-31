@@ -1,0 +1,3084 @@
+[
+ {
+  "entity": "AccessRequest",
+  "ops": {
+   "create": "role:admin",
+   "read": "role:admin",
+   "update": "role:admin",
+   "delete": "role:admin"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "AccountDeletionRequest",
+  "ops": {
+   "create": "sentinel:__account_deletion_backend_only__",
+   "read": "sentinel:__account_deletion_backend_only__",
+   "update": "sentinel:__account_deletion_backend_only__",
+   "delete": "sentinel:__account_deletion_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "ActivityLog",
+  "ops": {
+   "create": "sentinel:__activitylog_backend_only__",
+   "read": "sentinel:__activitylog_backend_only__",
+   "update": "sentinel:__activitylog_backend_only__",
+   "delete": "sentinel:__activitylog_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "AdminAuditLog",
+  "ops": {
+   "create": "role:admin",
+   "read": "role:admin",
+   "update": "role:admin",
+   "delete": "role:admin"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "AllInOneEstimate",
+  "ops": {
+   "create": "sentinel:__allinoneestimate_backend_only__",
+   "read": "sentinel:__allinoneestimate_backend_only__",
+   "update": "sentinel:__allinoneestimate_backend_only__",
+   "delete": "sentinel:__allinoneestimate_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "Announcement",
+  "ops": {
+   "create": "sentinel:__announcement_backend_only__",
+   "read": "role:admin",
+   "update": "sentinel:__announcement_backend_only__",
+   "delete": "sentinel:__announcement_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "AuthorizedEmail",
+  "ops": {
+   "create": "role:admin",
+   "read": "role:admin | user.email | rowdata:data.email",
+   "update": "role:admin",
+   "delete": "role:admin"
+  },
+  "fieldRls": [
+   "password_hash:sentinel:__authorizedemail_backend_only__",
+   "password_reset_token:role:admin",
+   "password_reset_token_hash:role:admin",
+   "password_reset_expires:role:admin",
+   "failed_login_count:role:admin",
+   "login_locked_until:role:admin",
+   "onboarding_token:role:admin",
+   "onboarding_token_hash:role:admin",
+   "onboarding_expires:role:admin"
+  ],
+  "parseError": null
+ },
+ {
+  "entity": "AutomationRule",
+  "ops": {
+   "create": "sentinel:__admin_settings_backend_only__",
+   "read": "role:admin",
+   "update": "sentinel:__admin_settings_backend_only__",
+   "delete": "sentinel:__admin_settings_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "BackupLog",
+  "ops": {
+   "create": "sentinel:__backup_log_backend_only__",
+   "read": "role:admin",
+   "update": "sentinel:__backup_log_backend_only__",
+   "delete": "sentinel:__backup_log_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "BouncieConnection",
+  "ops": {
+   "create": "sentinel:__bouncie_connection_service_only__",
+   "read": "role:admin",
+   "update": "sentinel:__bouncie_connection_service_only__",
+   "delete": "sentinel:__bouncie_connection_service_only__"
+  },
+  "fieldRls": [
+   "access_token:sentinel:__bouncie_connection_service_only__",
+   "refresh_token:sentinel:__bouncie_connection_service_only__"
+  ],
+  "parseError": null
+ },
+ {
+  "entity": "BouncieNotification",
+  "ops": {
+   "create": "sentinel:__bouncie_notification_service_only__",
+   "read": "role:admin",
+   "update": "sentinel:__bouncie_notification_service_only__",
+   "delete": "role:admin"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "BouncieOAuthState",
+  "ops": {
+   "create": "sentinel:__bouncieoauthstate_backend_only__",
+   "read": "sentinel:__bouncieoauthstate_backend_only__",
+   "update": "sentinel:__bouncieoauthstate_backend_only__",
+   "delete": "sentinel:__bouncieoauthstate_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "BouncieVehicleLiveState",
+  "ops": {
+   "create": "sentinel:__bouncievehiclelivestate_backend_only__",
+   "read": "sentinel:__bouncievehiclelivestate_backend_only__",
+   "update": "sentinel:__bouncievehiclelivestate_backend_only__",
+   "delete": "sentinel:__bouncievehiclelivestate_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "BrickStoneInventory",
+  "ops": {
+   "create": "sentinel:__brickstoneinventory_backend_only__",
+   "read": "sentinel:__brickstoneinventory_backend_only__",
+   "update": "sentinel:__brickstoneinventory_backend_only__",
+   "delete": "sentinel:__brickstoneinventory_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "BrickStoneProject",
+  "ops": {
+   "create": "sentinel:__brickstoneproject_backend_only__",
+   "read": "sentinel:__brickstoneproject_backend_only__",
+   "update": "sentinel:__brickstoneproject_backend_only__",
+   "delete": "sentinel:__brickstoneproject_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "BroadcastMessage",
+  "ops": {
+   "create": "sentinel:__broadcast_message_backend_only__",
+   "read": "sentinel:__broadcast_message_backend_only__",
+   "update": "sentinel:__broadcast_message_backend_only__",
+   "delete": "sentinel:__broadcast_message_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "BuilderPart",
+  "ops": {
+   "create": "sentinel:__builderpart_backend_only__",
+   "read": "sentinel:__builderpart_backend_only__",
+   "update": "sentinel:__builderpart_backend_only__",
+   "delete": "sentinel:__builderpart_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "BuilderPartGroup",
+  "ops": {
+   "create": "sentinel:__builderpartgroup_backend_only__",
+   "read": "sentinel:__builderpartgroup_backend_only__",
+   "update": "sentinel:__builderpartgroup_backend_only__",
+   "delete": "sentinel:__builderpartgroup_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "BuilderPriceRevision",
+  "ops": {
+   "create": "sentinel:__builder_price_revision_backend_only__",
+   "read": "role:admin",
+   "update": "sentinel:__builder_price_revision_backend_only__",
+   "delete": "role:admin"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "BuilderProduct",
+  "ops": {
+   "create": "sentinel:__builderproduct_backend_only__",
+   "read": "sentinel:__builderproduct_backend_only__",
+   "update": "sentinel:__builderproduct_backend_only__",
+   "delete": "sentinel:__builderproduct_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "CNCProject",
+  "ops": {
+   "create": "sentinel:__cncproject_backend_only__",
+   "read": "sentinel:__cncproject_backend_only__",
+   "update": "sentinel:__cncproject_backend_only__",
+   "delete": "sentinel:__cncproject_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "COGSAccount",
+  "ops": {
+   "create": "sentinel:__cogsaccount_backend_only__",
+   "read": "sentinel:__cogsaccount_backend_only__",
+   "update": "sentinel:__cogsaccount_backend_only__",
+   "delete": "sentinel:__cogsaccount_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "CalendarEvent",
+  "ops": {
+   "create": "sentinel:__calendar_event_backend_only__",
+   "read": "role:admin",
+   "update": "sentinel:__calendar_event_backend_only__",
+   "delete": "sentinel:__calendar_event_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "CatalogPartGroup",
+  "ops": {
+   "create": "sentinel:__catalogpartgroup_backend_only__",
+   "read": "sentinel:__catalogpartgroup_backend_only__",
+   "update": "sentinel:__catalogpartgroup_backend_only__",
+   "delete": "sentinel:__catalogpartgroup_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "CellHistory",
+  "ops": {
+   "create": "sentinel:__cellhistory_backend_only__",
+   "read": "sentinel:__cellhistory_backend_only__",
+   "update": "sentinel:__cellhistory_backend_only__",
+   "delete": "sentinel:__cellhistory_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "ChangeOrder",
+  "ops": {
+   "create": "sentinel:__change_order_backend_only__",
+   "read": "sentinel:__change_order_backend_only__",
+   "update": "sentinel:__change_order_backend_only__",
+   "delete": "sentinel:__change_order_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "ChannelLetterInstallEquipment",
+  "ops": {
+   "create": "sentinel:__channelletterinstallequipment_backend_only__",
+   "read": "sentinel:__channelletterinstallequipment_backend_only__",
+   "update": "sentinel:__channelletterinstallequipment_backend_only__",
+   "delete": "sentinel:__channelletterinstallequipment_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "ChannelLetterInstallInventory",
+  "ops": {
+   "create": "sentinel:__channelletterinstallinventory_backend_only__",
+   "read": "sentinel:__channelletterinstallinventory_backend_only__",
+   "update": "sentinel:__channelletterinstallinventory_backend_only__",
+   "delete": "sentinel:__channelletterinstallinventory_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "ChannelLetterInstallation",
+  "ops": {
+   "create": "sentinel:__channelletterinstallation_backend_only__",
+   "read": "sentinel:__channelletterinstallation_backend_only__",
+   "update": "sentinel:__channelletterinstallation_backend_only__",
+   "delete": "sentinel:__channelletterinstallation_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "ChecklistSubItem",
+  "ops": {
+   "create": "sentinel:__checklistsubitem_backend_only__",
+   "read": "sentinel:__checklistsubitem_backend_only__",
+   "update": "sentinel:__checklistsubitem_backend_only__",
+   "delete": "sentinel:__checklistsubitem_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "ChecklistTemplate",
+  "ops": {
+   "create": "sentinel:__checklisttemplate_backend_only__",
+   "read": "sentinel:__checklisttemplate_backend_only__",
+   "update": "sentinel:__checklisttemplate_backend_only__",
+   "delete": "sentinel:__checklisttemplate_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "ChecklistTemplateVersion",
+  "ops": {
+   "create": "sentinel:__checklisttemplateversion_backend_only__",
+   "read": "sentinel:__checklisttemplateversion_backend_only__",
+   "update": "sentinel:__checklisttemplateversion_backend_only__",
+   "delete": "sentinel:__checklisttemplateversion_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "Company",
+  "ops": {
+   "create": "sentinel:__company_backend_only__",
+   "read": "sentinel:__company_backend_only__",
+   "update": "sentinel:__company_backend_only__",
+   "delete": "sentinel:__company_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "CompanyMembership",
+  "ops": {
+   "create": "sentinel:__companymembership_backend_only__",
+   "read": "sentinel:__companymembership_backend_only__",
+   "update": "sentinel:__companymembership_backend_only__",
+   "delete": "sentinel:__companymembership_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "CompanyOnboarding",
+  "ops": {
+   "create": "sentinel:__companyonboarding_backend_only__",
+   "read": "sentinel:__companyonboarding_backend_only__",
+   "update": "sentinel:__companyonboarding_backend_only__",
+   "delete": "sentinel:__companyonboarding_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "CorebridgeApiAudit",
+  "ops": {
+   "create": "sentinel:__corebridge_api_backend_only__",
+   "read": "role:admin",
+   "update": "sentinel:__corebridge_api_backend_only__",
+   "delete": "sentinel:__corebridge_api_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "CorebridgeLog",
+  "ops": {
+   "create": "sentinel:__corebridge_log_backend_only__",
+   "read": "role:admin",
+   "update": "sentinel:__corebridge_log_backend_only__",
+   "delete": "sentinel:__corebridge_log_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "CostPlusConfig",
+  "ops": {
+   "create": "sentinel:__costplusconfig_backend_only__",
+   "read": "sentinel:__costplusconfig_backend_only__",
+   "update": "sentinel:__costplusconfig_backend_only__",
+   "delete": "sentinel:__costplusconfig_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "CrmEventType",
+  "ops": {
+   "create": "sentinel:__crmeventtype_backend_only__",
+   "read": "sentinel:__crmeventtype_backend_only__",
+   "update": "sentinel:__crmeventtype_backend_only__",
+   "delete": "sentinel:__crmeventtype_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "CrmSuggestion",
+  "ops": {
+   "create": "sentinel:__crm_suggestion_backend_only__",
+   "read": "sentinel:__crm_suggestion_backend_only__",
+   "update": "sentinel:__crm_suggestion_backend_only__",
+   "delete": "sentinel:__crm_suggestion_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "CustomItemsProject",
+  "ops": {
+   "create": "sentinel:__customitemsproject_backend_only__",
+   "read": "sentinel:__customitemsproject_backend_only__",
+   "update": "sentinel:__customitemsproject_backend_only__",
+   "delete": "sentinel:__customitemsproject_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "Customer",
+  "ops": {
+   "create": "sentinel:__customer_backend_only__",
+   "read": "sentinel:__customer_backend_only__",
+   "update": "sentinel:__customer_backend_only__",
+   "delete": "sentinel:__customer_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "CustomerContact",
+  "ops": {
+   "create": "sentinel:__admin_settings_backend_only__",
+   "read": "role:admin",
+   "update": "sentinel:__admin_settings_backend_only__",
+   "delete": "role:admin"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "CustomerFolderLink",
+  "ops": {
+   "create": "sentinel:__filebridge_backend_only__",
+   "read": "sentinel:__filebridge_backend_only__",
+   "update": "sentinel:__filebridge_backend_only__",
+   "delete": "sentinel:__filebridge_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "CustomerGallery",
+  "ops": {
+   "create": "sentinel:__customergallery_backend_only__",
+   "read": "sentinel:__customergallery_backend_only__",
+   "update": "sentinel:__customergallery_backend_only__",
+   "delete": "sentinel:__customergallery_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "CustomerInfo",
+  "ops": {
+   "create": "sentinel:__customerinfo_backend_only__",
+   "read": "sentinel:__customerinfo_backend_only__",
+   "update": "sentinel:__customerinfo_backend_only__",
+   "delete": "sentinel:__customerinfo_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "CustomerLocation",
+  "ops": {
+   "create": "sentinel:__customerlocation_backend_only__",
+   "read": "sentinel:__customerlocation_backend_only__",
+   "update": "sentinel:__customerlocation_backend_only__",
+   "delete": "sentinel:__customerlocation_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "CustomerNote",
+  "ops": {
+   "create": "sentinel:__customer_note_backend_only__",
+   "read": "sentinel:__customer_note_backend_only__",
+   "update": "sentinel:__customer_note_backend_only__",
+   "delete": "sentinel:__customer_note_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "CustomerPortalLink",
+  "ops": {
+   "create": "sentinel:__portal_link_backend_only__",
+   "read": "sentinel:__portal_link_backend_only__",
+   "update": "sentinel:__portal_link_backend_only__",
+   "delete": "sentinel:__portal_link_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "CustomerSummary",
+  "ops": {
+   "create": "sentinel:__admin_settings_backend_only__",
+   "read": "role:admin | user.id",
+   "update": "role:admin | user.id",
+   "delete": "role:admin | user.id"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "DO_NOT_USE",
+  "ops": {
+   "create": "sentinel:__do_not_use_backend_only__",
+   "read": "sentinel:__do_not_use_backend_only__",
+   "update": "sentinel:__do_not_use_backend_only__",
+   "delete": "sentinel:__do_not_use_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "DefaultModuleSettings",
+  "ops": {
+   "create": "sentinel:__defaultmodulesettings_backend_only__",
+   "read": "sentinel:__defaultmodulesettings_backend_only__",
+   "update": "sentinel:__defaultmodulesettings_backend_only__",
+   "delete": "sentinel:__defaultmodulesettings_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "DimensionalLetterMaterial",
+  "ops": {
+   "create": "role:admin",
+   "read": "role:admin",
+   "update": "role:admin",
+   "delete": "role:admin"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "DocNumberCounter",
+  "ops": {
+   "create": "sentinel:__doc_number_backend_only__",
+   "read": "sentinel:__doc_number_backend_only__",
+   "update": "sentinel:__doc_number_backend_only__",
+   "delete": "sentinel:__doc_number_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "EmailGroup",
+  "ops": {
+   "create": "sentinel:__admin_settings_backend_only__",
+   "read": "role:admin",
+   "update": "sentinel:__admin_settings_backend_only__",
+   "delete": "sentinel:__admin_settings_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "EmailNotificationSettings",
+  "ops": {
+   "create": "sentinel:__admin_settings_backend_only__",
+   "read": "role:admin",
+   "update": "sentinel:__admin_settings_backend_only__",
+   "delete": "sentinel:__admin_settings_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "EstimateAcceptance",
+  "ops": {
+   "create": "sentinel:__estimate_audit_backend_only__",
+   "read": "role:admin",
+   "update": "sentinel:__estimate_audit_backend_only__",
+   "delete": "sentinel:__estimate_audit_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "EstimateClipboardItem",
+  "ops": {
+   "create": "sentinel:__admin_settings_backend_only__",
+   "read": "role:admin | user.id",
+   "update": "sentinel:__admin_settings_backend_only__",
+   "delete": "sentinel:__admin_settings_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "EstimateOption",
+  "ops": {
+   "create": "sentinel:__estimateoption_backend_only__",
+   "read": "sentinel:__estimateoption_backend_only__",
+   "update": "sentinel:__estimateoption_backend_only__",
+   "delete": "sentinel:__estimateoption_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "EstimateQuoteDelivery",
+  "ops": {
+   "create": "sentinel:__estimate_audit_backend_only__",
+   "read": "role:admin",
+   "update": "sentinel:__estimate_audit_backend_only__",
+   "delete": "sentinel:__estimate_audit_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "EstimateRevision",
+  "ops": {
+   "create": "sentinel:__estimate_audit_backend_only__",
+   "read": "role:admin",
+   "update": "sentinel:__estimate_audit_backend_only__",
+   "delete": "sentinel:__estimate_audit_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "EstimateSectionAcceptance",
+  "ops": {
+   "create": "sentinel:__estimatesectionacceptance_backend_only__",
+   "read": "sentinel:__estimatesectionacceptance_backend_only__",
+   "update": "sentinel:__estimatesectionacceptance_backend_only__",
+   "delete": "sentinel:__estimatesectionacceptance_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "EstimatingRequest",
+  "ops": {
+   "create": "sentinel:__estimating_request_backend_only__",
+   "read": "sentinel:__estimating_request_backend_only__",
+   "update": "sentinel:__estimating_request_backend_only__",
+   "delete": "sentinel:__estimating_request_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "EstimatorAiRun",
+  "ops": {
+   "create": "sentinel:__estimatorairun_backend_only__",
+   "read": "sentinel:__estimatorairun_backend_only__",
+   "update": "sentinel:__estimatorairun_backend_only__",
+   "delete": "sentinel:__estimatorairun_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "EstimatorPriceEvidence",
+  "ops": {
+   "create": "sentinel:__estimatorpriceevidence_backend_only__",
+   "read": "sentinel:__estimatorpriceevidence_backend_only__",
+   "update": "sentinel:__estimatorpriceevidence_backend_only__",
+   "delete": "sentinel:__estimatorpriceevidence_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "FailedAdminAttempt",
+  "ops": {
+   "create": "role:admin",
+   "read": "role:admin",
+   "update": "role:admin",
+   "delete": "role:admin"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "FeatureReport",
+  "ops": {
+   "create": "sentinel:__feature_report_backend_only__",
+   "read": "sentinel:__feature_report_backend_only__",
+   "update": "sentinel:__feature_report_backend_only__",
+   "delete": "sentinel:__feature_report_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "FieldAudit",
+  "ops": {
+   "create": "sentinel:__fieldaudit_backend_only__",
+   "read": "sentinel:__fieldaudit_backend_only__",
+   "update": "sentinel:__fieldaudit_backend_only__",
+   "delete": "sentinel:__fieldaudit_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "FileBridgeChunk",
+  "ops": {
+   "create": "sentinel:__filebridge_backend_only__",
+   "read": "sentinel:__filebridge_backend_only__",
+   "update": "sentinel:__filebridge_backend_only__",
+   "delete": "sentinel:__filebridge_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "FileBridgeCommand",
+  "ops": {
+   "create": "sentinel:__filebridge_backend_only__",
+   "read": "sentinel:__filebridge_backend_only__",
+   "update": "sentinel:__filebridge_backend_only__",
+   "delete": "sentinel:__filebridge_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "FileBridgeEvent",
+  "ops": {
+   "create": "sentinel:__filebridge_backend_only__",
+   "read": "sentinel:__filebridge_backend_only__",
+   "update": "sentinel:__filebridge_backend_only__",
+   "delete": "sentinel:__filebridge_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "FileBridgeHealth",
+  "ops": {
+   "create": "sentinel:__filebridge_backend_only__",
+   "read": "sentinel:__filebridge_backend_only__",
+   "update": "sentinel:__filebridge_backend_only__",
+   "delete": "sentinel:__filebridge_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "FileBridgeInventory",
+  "ops": {
+   "create": "sentinel:__filebridge_backend_only__",
+   "read": "sentinel:__filebridge_backend_only__",
+   "update": "sentinel:__filebridge_backend_only__",
+   "delete": "sentinel:__filebridge_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "FileBridgeRecent",
+  "ops": {
+   "create": "sentinel:__filebridge_backend_only__",
+   "read": "sentinel:__filebridge_backend_only__",
+   "update": "sentinel:__filebridge_backend_only__",
+   "delete": "sentinel:__filebridge_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "FileBridgeSpikeRow",
+  "ops": {
+   "create": "sentinel:__filebridge_spike_backend_only__",
+   "read": "sentinel:__filebridge_spike_backend_only__",
+   "update": "sentinel:__filebridge_spike_backend_only__",
+   "delete": "sentinel:__filebridge_spike_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "FileBridgeUpload",
+  "ops": {
+   "create": "sentinel:__filebridge_backend_only__",
+   "read": "sentinel:__filebridge_backend_only__",
+   "update": "sentinel:__filebridge_backend_only__",
+   "delete": "sentinel:__filebridge_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "FileIndex",
+  "ops": {
+   "create": "sentinel:__filebridge_backend_only__",
+   "read": "sentinel:__filebridge_backend_only__",
+   "update": "sentinel:__filebridge_backend_only__",
+   "delete": "sentinel:__filebridge_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "FileShareRoot",
+  "ops": {
+   "create": "sentinel:__filebridge_backend_only__",
+   "read": "sentinel:__filebridge_backend_only__",
+   "update": "sentinel:__filebridge_backend_only__",
+   "delete": "sentinel:__filebridge_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "FleetAlertRuntimeState",
+  "ops": {
+   "create": "sentinel:__fleet_alert_runtime_service_only__",
+   "read": "role:admin",
+   "update": "sentinel:__fleet_alert_runtime_service_only__",
+   "delete": "sentinel:__fleet_alert_runtime_service_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "FleetAlertSetting",
+  "ops": {
+   "create": "sentinel:__fleet_server_only__",
+   "read": "role:admin",
+   "update": "sentinel:__fleet_server_only__",
+   "delete": "sentinel:__fleet_server_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "FleetCutoverState",
+  "ops": {
+   "create": "sentinel:__fleet_cutover_service_only__",
+   "read": "role:admin",
+   "update": "sentinel:__fleet_cutover_service_only__",
+   "delete": "sentinel:__fleet_cutover_service_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "FleetDashboardPreference",
+  "ops": {
+   "create": "sentinel:__fleet_server_only__",
+   "read": "role:admin | user.email | rowdata:data.user_email",
+   "update": "sentinel:__fleet_server_only__",
+   "delete": "sentinel:__fleet_server_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "FleetEquipment",
+  "ops": {
+   "create": "sentinel:__fleet_server_only__",
+   "read": "role:admin",
+   "update": "sentinel:__fleet_server_only__",
+   "delete": "sentinel:__fleet_server_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "FleetEquipmentDocument",
+  "ops": {
+   "create": "sentinel:__fleet_server_only__",
+   "read": "role:admin",
+   "update": "sentinel:__fleet_server_only__",
+   "delete": "sentinel:__fleet_server_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "FleetEquipmentLog",
+  "ops": {
+   "create": "sentinel:__fleet_server_only__",
+   "read": "role:admin",
+   "update": "sentinel:__fleet_server_only__",
+   "delete": "sentinel:__fleet_server_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "FleetFluid",
+  "ops": {
+   "create": "sentinel:__fleet_server_only__",
+   "read": "role:admin",
+   "update": "sentinel:__fleet_server_only__",
+   "delete": "sentinel:__fleet_server_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "FleetFuelEntry",
+  "ops": {
+   "create": "sentinel:__fleet_server_only__",
+   "read": "role:admin",
+   "update": "sentinel:__fleet_server_only__",
+   "delete": "sentinel:__fleet_server_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "FleetInspection",
+  "ops": {
+   "create": "sentinel:__fleet_server_only__",
+   "read": "role:admin",
+   "update": "sentinel:__fleet_server_only__",
+   "delete": "sentinel:__fleet_server_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "FleetInspectionTemplate",
+  "ops": {
+   "create": "sentinel:__fleet_server_only__",
+   "read": "role:admin",
+   "update": "sentinel:__fleet_server_only__",
+   "delete": "sentinel:__fleet_server_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "FleetLifecycleProfile",
+  "ops": {
+   "create": "sentinel:__fleet_server_only__",
+   "read": "role:admin",
+   "update": "sentinel:__fleet_server_only__",
+   "delete": "sentinel:__fleet_server_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "FleetMaintenanceMeterRule",
+  "ops": {
+   "create": "sentinel:__fleet_server_only__",
+   "read": "role:admin",
+   "update": "sentinel:__fleet_server_only__",
+   "delete": "sentinel:__fleet_server_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "FleetMaintenanceTask",
+  "ops": {
+   "create": "sentinel:__fleet_server_only__",
+   "read": "role:admin",
+   "update": "sentinel:__fleet_server_only__",
+   "delete": "sentinel:__fleet_server_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "FleetMaintenanceWorkOrder",
+  "ops": {
+   "create": "sentinel:__fleet_server_only__",
+   "read": "role:admin",
+   "update": "sentinel:__fleet_server_only__",
+   "delete": "sentinel:__fleet_server_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "FleetMechanicAccess",
+  "ops": {
+   "create": "sentinel:__fleet_mechanic_service_only__",
+   "read": "role:admin",
+   "update": "sentinel:__fleet_mechanic_service_only__",
+   "delete": "sentinel:__fleet_mechanic_service_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "FleetMigrationAudit",
+  "ops": {
+   "create": "sentinel:__fleet_migration_service_only__",
+   "read": "role:admin",
+   "update": "sentinel:__fleet_migration_service_only__",
+   "delete": "sentinel:__fleet_migration_service_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "FleetMigrationMap",
+  "ops": {
+   "create": "sentinel:__fleet_migration_service_only__",
+   "read": "role:admin",
+   "update": "sentinel:__fleet_migration_service_only__",
+   "delete": "sentinel:__fleet_migration_service_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "FleetNotificationQueue",
+  "ops": {
+   "create": "sentinel:__fleet_server_only__",
+   "read": "role:admin",
+   "update": "sentinel:__fleet_server_only__",
+   "delete": "sentinel:__fleet_server_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "FleetOperationReceipt",
+  "ops": {
+   "create": "sentinel:__fleet_server_only__",
+   "read": "role:admin",
+   "update": "sentinel:__fleet_server_only__",
+   "delete": "sentinel:__fleet_server_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "FleetPart",
+  "ops": {
+   "create": "sentinel:__fleet_server_only__",
+   "read": "role:admin",
+   "update": "sentinel:__fleet_server_only__",
+   "delete": "sentinel:__fleet_server_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "FleetPartFluidRequest",
+  "ops": {
+   "create": "sentinel:__fleet_server_only__",
+   "read": "role:admin",
+   "update": "sentinel:__fleet_server_only__",
+   "delete": "sentinel:__fleet_server_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "FleetPartIdentification",
+  "ops": {
+   "create": "sentinel:__fleet_server_only__",
+   "read": "role:admin",
+   "update": "sentinel:__fleet_server_only__",
+   "delete": "sentinel:__fleet_server_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "FleetPublicReportThrottle",
+  "ops": {
+   "create": "sentinel:__fleet_public_report_service_only__",
+   "read": "role:admin",
+   "update": "sentinel:__fleet_public_report_service_only__",
+   "delete": "sentinel:__fleet_public_report_service_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "FleetRepairApprovalPolicy",
+  "ops": {
+   "create": "sentinel:__fleet_server_only__",
+   "read": "role:admin",
+   "update": "sentinel:__fleet_server_only__",
+   "delete": "sentinel:__fleet_server_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "FleetRepairApprovalPolicyCreateGate",
+  "ops": {
+   "create": "sentinel:__fleet_server_only__",
+   "read": "sentinel:__fleet_server_only__",
+   "update": "sentinel:__fleet_server_only__",
+   "delete": "sentinel:__fleet_server_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "FleetRepairEstimate",
+  "ops": {
+   "create": "sentinel:__fleet_server_only__",
+   "read": "role:admin",
+   "update": "sentinel:__fleet_server_only__",
+   "delete": "sentinel:__fleet_server_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "FleetRepairEstimateCreateGate",
+  "ops": {
+   "create": "sentinel:__fleet_server_only__",
+   "read": "sentinel:__fleet_server_only__",
+   "update": "sentinel:__fleet_server_only__",
+   "delete": "sentinel:__fleet_server_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "FleetReservation",
+  "ops": {
+   "create": "sentinel:__fleet_server_only__",
+   "read": "role:admin",
+   "update": "sentinel:__fleet_server_only__",
+   "delete": "sentinel:__fleet_server_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "FleetSettings",
+  "ops": {
+   "create": "sentinel:__fleet_server_only__",
+   "read": "role:admin",
+   "update": "sentinel:__fleet_server_only__",
+   "delete": "sentinel:__fleet_server_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "FleetSystemLog",
+  "ops": {
+   "create": "sentinel:__fleet_server_only__",
+   "read": "role:admin",
+   "update": "sentinel:__fleet_server_only__",
+   "delete": "sentinel:__fleet_server_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "FleetSystemReport",
+  "ops": {
+   "create": "sentinel:__fleet_server_only__",
+   "read": "role:admin",
+   "update": "sentinel:__fleet_server_only__",
+   "delete": "sentinel:__fleet_server_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "FleetVehicleMetadata",
+  "ops": {
+   "create": "sentinel:__fleet_server_only__",
+   "read": "role:admin",
+   "update": "sentinel:__fleet_server_only__",
+   "delete": "sentinel:__fleet_server_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "FleetWarranty",
+  "ops": {
+   "create": "sentinel:__fleet_server_only__",
+   "read": "role:admin",
+   "update": "sentinel:__fleet_server_only__",
+   "delete": "sentinel:__fleet_server_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "FoundationInventory",
+  "ops": {
+   "create": "role:admin",
+   "read": "role:admin",
+   "update": "role:admin",
+   "delete": "role:admin"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "FoundationProject",
+  "ops": {
+   "create": "sentinel:__foundationproject_backend_only__",
+   "read": "sentinel:__foundationproject_backend_only__",
+   "update": "sentinel:__foundationproject_backend_only__",
+   "delete": "sentinel:__foundationproject_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "GeneralTask",
+  "ops": {
+   "create": "sentinel:__generaltask_backend_only__",
+   "read": "sentinel:__generaltask_backend_only__",
+   "update": "sentinel:__generaltask_backend_only__",
+   "delete": "sentinel:__generaltask_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "GlobalPricingTier",
+  "ops": {
+   "create": "sentinel:__globalpricingtier_backend_only__",
+   "read": "sentinel:__globalpricingtier_backend_only__",
+   "update": "sentinel:__globalpricingtier_backend_only__",
+   "delete": "sentinel:__globalpricingtier_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "GlobalSettings",
+  "ops": {
+   "create": "sentinel:__globalsettings_backend_only__",
+   "read": "sentinel:__globalsettings_backend_only__",
+   "update": "sentinel:__globalsettings_backend_only__",
+   "delete": "sentinel:__globalsettings_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "ImportJob",
+  "ops": {
+   "create": "sentinel:__importjob_backend_only__",
+   "read": "sentinel:__importjob_backend_only__",
+   "update": "sentinel:__importjob_backend_only__",
+   "delete": "sentinel:__importjob_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "IncomeAccount",
+  "ops": {
+   "create": "sentinel:__incomeaccount_backend_only__",
+   "read": "sentinel:__incomeaccount_backend_only__",
+   "update": "sentinel:__incomeaccount_backend_only__",
+   "delete": "sentinel:__incomeaccount_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "Inventory",
+  "ops": {
+   "create": "role:admin",
+   "read": "role:admin",
+   "update": "role:admin",
+   "delete": "role:admin"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "InventoryCostHistory",
+  "ops": {
+   "create": "role:admin",
+   "read": "role:admin",
+   "update": "role:admin",
+   "delete": "role:admin"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "InventoryMovement",
+  "ops": {
+   "create": "sentinel:__inventory_backend_only__",
+   "read": "sentinel:__inventory_backend_only__",
+   "update": "sentinel:__inventory_backend_only__",
+   "delete": "sentinel:__inventory_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "InventoryPartRequest",
+  "ops": {
+   "create": "sentinel:__inventorypartrequest_backend_only__",
+   "read": "sentinel:__inventorypartrequest_backend_only__",
+   "update": "sentinel:__inventorypartrequest_backend_only__",
+   "delete": "sentinel:__inventorypartrequest_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "Invoice",
+  "ops": {
+   "create": "sentinel:__invoice_backend_only__",
+   "read": "sentinel:__invoice_backend_only__",
+   "update": "sentinel:__invoice_backend_only__",
+   "delete": "sentinel:__invoice_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "JobChecklist",
+  "ops": {
+   "create": "sentinel:__jobchecklist_backend_only__",
+   "read": "sentinel:__jobchecklist_backend_only__",
+   "update": "sentinel:__jobchecklist_backend_only__",
+   "delete": "sentinel:__jobchecklist_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "JurisdictionProfile",
+  "ops": {
+   "create": "sentinel:__jurisdictionprofile_backend_only__",
+   "read": "sentinel:__jurisdictionprofile_backend_only__",
+   "update": "sentinel:__jurisdictionprofile_backend_only__",
+   "delete": "sentinel:__jurisdictionprofile_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "KioskDevice",
+  "ops": {
+   "create": "sentinel:__kioskdevice_backend_only__",
+   "read": "sentinel:__kioskdevice_backend_only__",
+   "update": "sentinel:__kioskdevice_backend_only__",
+   "delete": "sentinel:__kioskdevice_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "KioskPolicy",
+  "ops": {
+   "create": "sentinel:__kioskpolicy_backend_only__",
+   "read": "sentinel:__kioskpolicy_backend_only__",
+   "update": "sentinel:__kioskpolicy_backend_only__",
+   "delete": "sentinel:__kioskpolicy_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "LaborLevel",
+  "ops": {
+   "create": "sentinel:__laborlevel_backend_only__",
+   "read": "sentinel:__laborlevel_backend_only__",
+   "update": "sentinel:__laborlevel_backend_only__",
+   "delete": "sentinel:__laborlevel_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "LaborServiceInventory",
+  "ops": {
+   "create": "sentinel:__laborserviceinventory_backend_only__",
+   "read": "sentinel:__laborserviceinventory_backend_only__",
+   "update": "sentinel:__laborserviceinventory_backend_only__",
+   "delete": "sentinel:__laborserviceinventory_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "LaserProject",
+  "ops": {
+   "create": "sentinel:__laserproject_backend_only__",
+   "read": "sentinel:__laserproject_backend_only__",
+   "update": "sentinel:__laserproject_backend_only__",
+   "delete": "sentinel:__laserproject_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "LegacyMigrationMap",
+  "ops": {
+   "create": "role:admin",
+   "read": "role:admin",
+   "update": "role:admin",
+   "delete": "role:admin"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "Machine",
+  "ops": {
+   "create": "sentinel:__machine_backend_only__",
+   "read": "sentinel:__machine_backend_only__",
+   "update": "sentinel:__machine_backend_only__",
+   "delete": "sentinel:__machine_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "MachineRate",
+  "ops": {
+   "create": "sentinel:__machinerate_backend_only__",
+   "read": "sentinel:__machinerate_backend_only__",
+   "update": "sentinel:__machinerate_backend_only__",
+   "delete": "sentinel:__machinerate_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "MaintenanceActionRate",
+  "ops": {
+   "create": "sentinel:__maintenanceactionrate_backend_only__",
+   "read": "sentinel:__maintenanceactionrate_backend_only__",
+   "update": "sentinel:__maintenanceactionrate_backend_only__",
+   "delete": "sentinel:__maintenanceactionrate_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "MaintenanceEquipment",
+  "ops": {
+   "create": "sentinel:__maintenanceequipment_backend_only__",
+   "read": "sentinel:__maintenanceequipment_backend_only__",
+   "update": "sentinel:__maintenanceequipment_backend_only__",
+   "delete": "sentinel:__maintenanceequipment_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "MaintenanceInventory",
+  "ops": {
+   "create": "sentinel:__maintenanceinventory_backend_only__",
+   "read": "sentinel:__maintenanceinventory_backend_only__",
+   "update": "sentinel:__maintenanceinventory_backend_only__",
+   "delete": "sentinel:__maintenanceinventory_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "MaintenanceProject",
+  "ops": {
+   "create": "role:admin",
+   "read": "role:admin",
+   "update": "role:admin",
+   "delete": "role:admin | user.id"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "MarkupCategory",
+  "ops": {
+   "create": "role:admin",
+   "read": "role:admin",
+   "update": "role:admin",
+   "delete": "role:admin"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "MarkupTier",
+  "ops": {
+   "create": "sentinel:__markuptier_backend_only__",
+   "read": "sentinel:__markuptier_backend_only__",
+   "update": "sentinel:__markuptier_backend_only__",
+   "delete": "sentinel:__markuptier_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "MediaAnnotation",
+  "ops": {
+   "create": "sentinel:__mediaannotation_backend_only__",
+   "read": "sentinel:__mediaannotation_backend_only__",
+   "update": "sentinel:__mediaannotation_backend_only__",
+   "delete": "sentinel:__mediaannotation_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "MediaAsset",
+  "ops": {
+   "create": "sentinel:__mediaasset_backend_only__",
+   "read": "sentinel:__mediaasset_backend_only__",
+   "update": "sentinel:__mediaasset_backend_only__",
+   "delete": "sentinel:__mediaasset_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "MediaChecklistLink",
+  "ops": {
+   "create": "sentinel:__mediachecklistlink_backend_only__",
+   "read": "sentinel:__mediachecklistlink_backend_only__",
+   "update": "sentinel:__mediachecklistlink_backend_only__",
+   "delete": "sentinel:__mediachecklistlink_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "MediaSavedView",
+  "ops": {
+   "create": "sentinel:__mediasavedview_backend_only__",
+   "read": "sentinel:__mediasavedview_backend_only__",
+   "update": "sentinel:__mediasavedview_backend_only__",
+   "delete": "sentinel:__mediasavedview_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "MediaSettings",
+  "ops": {
+   "create": "sentinel:__mediasettings_backend_only__",
+   "read": "sentinel:__mediasettings_backend_only__",
+   "update": "sentinel:__mediasettings_backend_only__",
+   "delete": "sentinel:__mediasettings_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "MediaTaskLink",
+  "ops": {
+   "create": "sentinel:__mediatasklink_backend_only__",
+   "read": "sentinel:__mediatasklink_backend_only__",
+   "update": "sentinel:__mediatasklink_backend_only__",
+   "delete": "sentinel:__mediatasklink_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "MediaTransfer",
+  "ops": {
+   "create": "sentinel:__mediatransfer_backend_only__",
+   "read": "sentinel:__mediatransfer_backend_only__",
+   "update": "sentinel:__mediatransfer_backend_only__",
+   "delete": "sentinel:__mediatransfer_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "MetalProject",
+  "ops": {
+   "create": "sentinel:__metalproject_backend_only__",
+   "read": "sentinel:__metalproject_backend_only__",
+   "update": "sentinel:__metalproject_backend_only__",
+   "delete": "sentinel:__metalproject_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "ModifierOption",
+  "ops": {
+   "create": "sentinel:__modifieroption_backend_only__",
+   "read": "sentinel:__modifieroption_backend_only__",
+   "update": "sentinel:__modifieroption_backend_only__",
+   "delete": "sentinel:__modifieroption_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "ModuleStatus",
+  "ops": {
+   "create": "sentinel:__modulestatus_backend_only__",
+   "read": "sentinel:__modulestatus_backend_only__",
+   "update": "sentinel:__modulestatus_backend_only__",
+   "delete": "sentinel:__modulestatus_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "Nope",
+  "ops": {
+   "create": "sentinel:__nope_backend_only__",
+   "read": "sentinel:__nope_backend_only__",
+   "update": "sentinel:__nope_backend_only__",
+   "delete": "sentinel:__nope_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "Nope2",
+  "ops": {
+   "create": "sentinel:__nope2_backend_only__",
+   "read": "sentinel:__nope2_backend_only__",
+   "update": "sentinel:__nope2_backend_only__",
+   "delete": "sentinel:__nope2_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "Notification",
+  "ops": {
+   "create": "role:timeclock_backend_only",
+   "read": "role:timeclock_backend_only",
+   "update": "role:timeclock_backend_only",
+   "delete": "role:timeclock_backend_only"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "NotificationPreference",
+  "ops": {
+   "create": "role:timeclock_backend_only",
+   "read": "role:timeclock_backend_only",
+   "update": "role:timeclock_backend_only",
+   "delete": "role:timeclock_backend_only"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "NotificationTemplate",
+  "ops": {
+   "create": "sentinel:__notification_template_backend_only__",
+   "read": "sentinel:__notification_template_backend_only__",
+   "update": "sentinel:__notification_template_backend_only__",
+   "delete": "sentinel:__notification_template_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "OopsShouldNotCreate",
+  "ops": {
+   "create": "sentinel:__oopsshouldnotcreate_backend_only__",
+   "read": "sentinel:__oopsshouldnotcreate_backend_only__",
+   "update": "sentinel:__oopsshouldnotcreate_backend_only__",
+   "delete": "sentinel:__oopsshouldnotcreate_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "Opportunity",
+  "ops": {
+   "create": "sentinel:__opportunity_backend_only__",
+   "read": "sentinel:__opportunity_backend_only__",
+   "update": "sentinel:__opportunity_backend_only__",
+   "delete": "sentinel:__opportunity_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "OpportunityActivity",
+  "ops": {
+   "create": "sentinel:__opportunity_activity_backend_only__",
+   "read": "sentinel:__opportunity_activity_backend_only__",
+   "update": "sentinel:__opportunity_activity_backend_only__",
+   "delete": "sentinel:__opportunity_activity_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "OpportunityBridgeOperationReceipt",
+  "ops": {
+   "create": "sentinel:__opportunity_bridge_server_only__",
+   "read": "role:admin",
+   "update": "sentinel:__opportunity_bridge_server_only__",
+   "delete": "sentinel:__opportunity_bridge_server_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "OpportunityIntake",
+  "ops": {
+   "create": "sentinel:__opportunity_intake_backend_only__",
+   "read": "sentinel:__opportunity_intake_backend_only__",
+   "update": "sentinel:__opportunity_intake_backend_only__",
+   "delete": "sentinel:__opportunity_intake_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "Order",
+  "ops": {
+   "create": "sentinel:__order_backend_only__",
+   "read": "sentinel:__order_backend_only__",
+   "update": "sentinel:__order_backend_only__",
+   "delete": "sentinel:__order_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "OriginationNode",
+  "ops": {
+   "create": "sentinel:__originationnode_backend_only__",
+   "read": "sentinel:__originationnode_backend_only__",
+   "update": "sentinel:__originationnode_backend_only__",
+   "delete": "sentinel:__originationnode_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "PTOPolicy",
+  "ops": {
+   "create": "sentinel:__pto_policy_backend_only__",
+   "read": "role:admin",
+   "update": "sentinel:__pto_policy_backend_only__",
+   "delete": "sentinel:__pto_policy_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "PartTemplate",
+  "ops": {
+   "create": "sentinel:__admin_settings_backend_only__",
+   "read": "role:admin | user.id | rowdata:data.product_group",
+   "update": "role:admin | user.id",
+   "delete": "role:admin | user.id"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "Payment",
+  "ops": {
+   "create": "sentinel:__payment_backend_only__",
+   "read": "sentinel:__payment_backend_only__",
+   "update": "sentinel:__payment_backend_only__",
+   "delete": "sentinel:__payment_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "PendingImport",
+  "ops": {
+   "create": "role:admin",
+   "read": "role:admin",
+   "update": "sentinel:__admin_settings_backend_only__",
+   "delete": "role:admin"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "PermitArchiveBlob",
+  "ops": {
+   "create": "sentinel:__filebridge_backend_only__",
+   "read": "sentinel:__filebridge_backend_only__",
+   "update": "sentinel:__filebridge_backend_only__",
+   "delete": "sentinel:__filebridge_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "PermitFeeProject",
+  "ops": {
+   "create": "sentinel:__permitfeeproject_backend_only__",
+   "read": "sentinel:__permitfeeproject_backend_only__",
+   "update": "sentinel:__permitfeeproject_backend_only__",
+   "delete": "sentinel:__permitfeeproject_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "PermitLineItem",
+  "ops": {
+   "create": "sentinel:__permitlineitem_backend_only__",
+   "read": "sentinel:__permitlineitem_backend_only__",
+   "update": "sentinel:__permitlineitem_backend_only__",
+   "delete": "sentinel:__permitlineitem_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "PermitLocality",
+  "ops": {
+   "create": "sentinel:__permitlocality_backend_only__",
+   "read": "sentinel:__permitlocality_backend_only__",
+   "update": "sentinel:__permitlocality_backend_only__",
+   "delete": "sentinel:__permitlocality_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "PermitLookupIndex",
+  "ops": {
+   "create": "sentinel:__permitlookupindex_backend_only__",
+   "read": "sentinel:__permitlookupindex_backend_only__",
+   "update": "sentinel:__permitlookupindex_backend_only__",
+   "delete": "sentinel:__permitlookupindex_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "PermitOfficeEvent",
+  "ops": {
+   "create": "sentinel:__permitofficeevent_backend_only__",
+   "read": "sentinel:__permitofficeevent_backend_only__",
+   "update": "sentinel:__permitofficeevent_backend_only__",
+   "delete": "sentinel:__permitofficeevent_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "PermitResolutionRule",
+  "ops": {
+   "create": "role:admin",
+   "read": "role:admin",
+   "update": "role:admin",
+   "delete": "role:admin"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "PermittingAddressArchive",
+  "ops": {
+   "create": "sentinel:__permittingaddressarchive_backend_only__",
+   "read": "sentinel:__permittingaddressarchive_backend_only__",
+   "update": "sentinel:__permittingaddressarchive_backend_only__",
+   "delete": "sentinel:__permittingaddressarchive_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "PermittingHtmlEvidence",
+  "ops": {
+   "create": "sentinel:__permittinghtmlevidence_backend_only__",
+   "read": "sentinel:__permittinghtmlevidence_backend_only__",
+   "update": "sentinel:__permittinghtmlevidence_backend_only__",
+   "delete": "sentinel:__permittinghtmlevidence_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "PermittingOfficeAuthorityReview",
+  "ops": {
+   "create": "role:admin",
+   "read": "role:admin",
+   "update": "role:admin",
+   "delete": "role:admin"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "PermittingRule",
+  "ops": {
+   "create": "sentinel:__permittingrule_backend_only__",
+   "read": "sentinel:__permittingrule_backend_only__",
+   "update": "sentinel:__permittingrule_backend_only__",
+   "delete": "sentinel:__permittingrule_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "PermittingRuleExtractionRun",
+  "ops": {
+   "create": "sentinel:__permittingruleextractionrun_backend_only__",
+   "read": "sentinel:__permittingruleextractionrun_backend_only__",
+   "update": "sentinel:__permittingruleextractionrun_backend_only__",
+   "delete": "sentinel:__permittingruleextractionrun_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "PermittingScanRun",
+  "ops": {
+   "create": "sentinel:__permittingscanrun_backend_only__",
+   "read": "sentinel:__permittingscanrun_backend_only__",
+   "update": "sentinel:__permittingscanrun_backend_only__",
+   "delete": "sentinel:__permittingscanrun_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "PermittingSourceAuthorityReview",
+  "ops": {
+   "create": "sentinel:__permittingsourceauthorityreview_backend_only__",
+   "read": "sentinel:__permittingsourceauthorityreview_backend_only__",
+   "update": "sentinel:__permittingsourceauthorityreview_backend_only__",
+   "delete": "sentinel:__permittingsourceauthorityreview_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "PermittingSourceDocument",
+  "ops": {
+   "create": "sentinel:__permittingsourcedocument_backend_only__",
+   "read": "sentinel:__permittingsourcedocument_backend_only__",
+   "update": "sentinel:__permittingsourcedocument_backend_only__",
+   "delete": "sentinel:__permittingsourcedocument_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "PermittingSourceTextSegment",
+  "ops": {
+   "create": "sentinel:__permittingsourcetextsegment_backend_only__",
+   "read": "sentinel:__permittingsourcetextsegment_backend_only__",
+   "update": "sentinel:__permittingsourcetextsegment_backend_only__",
+   "delete": "sentinel:__permittingsourcetextsegment_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "PermittingWorkflowDraft",
+  "ops": {
+   "create": "sentinel:__permittingworkflowdraft_backend_only__",
+   "read": "sentinel:__permittingworkflowdraft_backend_only__",
+   "update": "sentinel:__permittingworkflowdraft_backend_only__",
+   "delete": "sentinel:__permittingworkflowdraft_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "PhotoReport",
+  "ops": {
+   "create": "sentinel:__photoreport_backend_only__",
+   "read": "sentinel:__photoreport_backend_only__",
+   "update": "sentinel:__photoreport_backend_only__",
+   "delete": "sentinel:__photoreport_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "PhotoReportFile",
+  "ops": {
+   "create": "sentinel:__photoreportfile_backend_only__",
+   "read": "sentinel:__photoreportfile_backend_only__",
+   "update": "sentinel:__photoreportfile_backend_only__",
+   "delete": "sentinel:__photoreportfile_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "PortalMessage",
+  "ops": {
+   "create": "sentinel:__portal_message_backend_only__",
+   "read": "sentinel:__portal_message_backend_only__",
+   "update": "sentinel:__portal_message_backend_only__",
+   "delete": "sentinel:__portal_message_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "PricingMode",
+  "ops": {
+   "create": "sentinel:__pricingmode_backend_only__",
+   "read": "sentinel:__pricingmode_backend_only__",
+   "update": "sentinel:__pricingmode_backend_only__",
+   "delete": "sentinel:__pricingmode_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "PricingModifier",
+  "ops": {
+   "create": "sentinel:__pricingmodifier_backend_only__",
+   "read": "sentinel:__pricingmodifier_backend_only__",
+   "update": "sentinel:__pricingmodifier_backend_only__",
+   "delete": "sentinel:__pricingmodifier_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "PricingTemplate",
+  "ops": {
+   "create": "sentinel:__pricingtemplate_backend_only__",
+   "read": "sentinel:__pricingtemplate_backend_only__",
+   "update": "sentinel:__pricingtemplate_backend_only__",
+   "delete": "sentinel:__pricingtemplate_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "PricingTierMatrix",
+  "ops": {
+   "create": "sentinel:__pricingtiermatrix_backend_only__",
+   "read": "sentinel:__pricingtiermatrix_backend_only__",
+   "update": "sentinel:__pricingtiermatrix_backend_only__",
+   "delete": "sentinel:__pricingtiermatrix_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "ProductActivity",
+  "ops": {
+   "create": "sentinel:__product_activity_backend_only__",
+   "read": "sentinel:__product_activity_backend_only__",
+   "update": "sentinel:__product_activity_backend_only__",
+   "delete": "sentinel:__product_activity_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "ProductSubstatus",
+  "ops": {
+   "create": "sentinel:__productsubstatus_backend_only__",
+   "read": "sentinel:__productsubstatus_backend_only__",
+   "update": "sentinel:__productsubstatus_backend_only__",
+   "delete": "sentinel:__productsubstatus_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "Project",
+  "ops": {
+   "create": "sentinel:__project_backend_only__",
+   "read": "sentinel:__project_backend_only__",
+   "update": "sentinel:__project_backend_only__",
+   "delete": "sentinel:__project_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "ProjectTemplate",
+  "ops": {
+   "create": "sentinel:__admin_settings_backend_only__",
+   "read": "role:admin",
+   "update": "sentinel:__admin_settings_backend_only__",
+   "delete": "sentinel:__admin_settings_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "ProofShareLink",
+  "ops": {
+   "create": "role:admin",
+   "read": "role:admin",
+   "update": "role:admin",
+   "delete": "role:admin"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "PurchaseOrder",
+  "ops": {
+   "create": "sentinel:__purchase_order_backend_only__",
+   "read": "sentinel:__purchase_order_backend_only__",
+   "update": "sentinel:__purchase_order_backend_only__",
+   "delete": "sentinel:__purchase_order_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "QuickProduct",
+  "ops": {
+   "create": "sentinel:__quickproduct_backend_only__",
+   "read": "sentinel:__quickproduct_backend_only__",
+   "update": "sentinel:__quickproduct_backend_only__",
+   "delete": "sentinel:__quickproduct_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "QuickProductCategory",
+  "ops": {
+   "create": "sentinel:__quick_product_category_backend_only__",
+   "read": "role:admin",
+   "update": "sentinel:__quick_product_category_backend_only__",
+   "delete": "sentinel:__quick_product_category_backend_only__"
+  },
+  "fieldRls": [
+   "owner_email:role:admin | user.id"
+  ],
+  "parseError": null
+ },
+ {
+  "entity": "QuoteDefaults",
+  "ops": {
+   "create": "sentinel:__quotedefaults_backend_only__",
+   "read": "sentinel:__quotedefaults_backend_only__",
+   "update": "sentinel:__quotedefaults_backend_only__",
+   "delete": "sentinel:__quotedefaults_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "QuoteScopeLine",
+  "ops": {
+   "create": "sentinel:__quotescopeline_backend_only__",
+   "read": "sentinel:__quotescopeline_backend_only__",
+   "update": "sentinel:__quotescopeline_backend_only__",
+   "delete": "sentinel:__quotescopeline_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "ReconciliationBatch",
+  "ops": {
+   "create": "sentinel:__reconciliationbatch_backend_only__",
+   "read": "sentinel:__reconciliationbatch_backend_only__",
+   "update": "sentinel:__reconciliationbatch_backend_only__",
+   "delete": "sentinel:__reconciliationbatch_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "RegulationAlert",
+  "ops": {
+   "create": "sentinel:__regulationalert_backend_only__",
+   "read": "sentinel:__regulationalert_backend_only__",
+   "update": "sentinel:__regulationalert_backend_only__",
+   "delete": "sentinel:__regulationalert_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "Report",
+  "ops": {
+   "create": "sentinel:__report_backend_only__",
+   "read": "sentinel:__report_backend_only__",
+   "update": "sentinel:__report_backend_only__",
+   "delete": "sentinel:__report_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "ReportRun",
+  "ops": {
+   "create": "sentinel:__report_run_backend_only__",
+   "read": "sentinel:__report_run_backend_only__",
+   "update": "sentinel:__report_run_backend_only__",
+   "delete": "sentinel:__report_run_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "Responsibility",
+  "ops": {
+   "create": "sentinel:__responsibility_backend_only__",
+   "read": "sentinel:__responsibility_backend_only__",
+   "update": "sentinel:__responsibility_backend_only__",
+   "delete": "sentinel:__responsibility_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "SalesFilter",
+  "ops": {
+   "create": "sentinel:__sales_filter_backend_only__",
+   "read": "role:admin",
+   "update": "sentinel:__sales_filter_backend_only__",
+   "delete": "sentinel:__sales_filter_backend_only__"
+  },
+  "fieldRls": [
+   "owner_email:role:admin | user.id"
+  ],
+  "parseError": null
+ },
+ {
+  "entity": "SalesLocation",
+  "ops": {
+   "create": "sentinel:__saleslocation_backend_only__",
+   "read": "sentinel:__saleslocation_backend_only__",
+   "update": "sentinel:__saleslocation_backend_only__",
+   "delete": "sentinel:__saleslocation_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "SaveColor",
+  "ops": {
+   "create": "sentinel:__admin_settings_backend_only__",
+   "read": "role:admin | user.id",
+   "update": "role:admin | user.id",
+   "delete": "role:admin | user.id"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "SavedQueueView",
+  "ops": {
+   "create": "sentinel:__savedqueueview_backend_only__",
+   "read": "sentinel:__savedqueueview_backend_only__",
+   "update": "sentinel:__savedqueueview_backend_only__",
+   "delete": "sentinel:__savedqueueview_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "ScheduledReport",
+  "ops": {
+   "create": "sentinel:__scheduled_report_backend_only__",
+   "read": "sentinel:__scheduled_report_backend_only__",
+   "update": "sentinel:__scheduled_report_backend_only__",
+   "delete": "sentinel:__scheduled_report_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "Settings",
+  "ops": {
+   "create": "sentinel:__settings_backend_only__",
+   "read": "sentinel:__settings_backend_only__",
+   "update": "sentinel:__settings_backend_only__",
+   "delete": "sentinel:__settings_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "ShiftSwapRequest",
+  "ops": {
+   "create": "role:admin",
+   "read": "role:admin",
+   "update": "role:admin",
+   "delete": "role:admin"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "SignHardwareInventory",
+  "ops": {
+   "create": "sentinel:__signhardwareinventory_backend_only__",
+   "read": "sentinel:__signhardwareinventory_backend_only__",
+   "update": "sentinel:__signhardwareinventory_backend_only__",
+   "delete": "sentinel:__signhardwareinventory_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "SignLightingInventory",
+  "ops": {
+   "create": "sentinel:__signlightinginventory_backend_only__",
+   "read": "sentinel:__signlightinginventory_backend_only__",
+   "update": "sentinel:__signlightinginventory_backend_only__",
+   "delete": "sentinel:__signlightinginventory_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "SignPartsSuppliesInventory",
+  "ops": {
+   "create": "sentinel:__signpartssuppliesinventory_backend_only__",
+   "read": "sentinel:__signpartssuppliesinventory_backend_only__",
+   "update": "sentinel:__signpartssuppliesinventory_backend_only__",
+   "delete": "sentinel:__signpartssuppliesinventory_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "SignageFact",
+  "ops": {
+   "create": "role:admin",
+   "read": "role:admin",
+   "update": "role:admin",
+   "delete": "role:admin"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "SignageFactIndex",
+  "ops": {
+   "create": "role:admin",
+   "read": "role:admin",
+   "update": "role:admin",
+   "delete": "role:admin"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "SipChecklistTemplate",
+  "ops": {
+   "create": "sentinel:__sipchecklisttemplate_backend_only__",
+   "read": "sentinel:__sipchecklisttemplate_backend_only__",
+   "update": "sentinel:__sipchecklisttemplate_backend_only__",
+   "delete": "sentinel:__sipchecklisttemplate_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "SmartsheetSyncTrace",
+  "ops": {
+   "create": "sentinel:__smartsheetsynctrace_backend_only__",
+   "read": "sentinel:__smartsheetsynctrace_backend_only__",
+   "update": "sentinel:__smartsheetsynctrace_backend_only__",
+   "delete": "sentinel:__smartsheetsynctrace_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "Sop",
+  "ops": {
+   "create": "sentinel:__sop_backend_only__",
+   "read": "sentinel:__sop_backend_only__",
+   "update": "sentinel:__sop_backend_only__",
+   "delete": "sentinel:__sop_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "SourceCollectionQueue",
+  "ops": {
+   "create": "role:admin",
+   "read": "role:admin",
+   "update": "role:admin",
+   "delete": "role:admin"
+  },
+  "fieldRls": [
+   "research_dispatch_token:role:admin | user.id"
+  ],
+  "parseError": null
+ },
+ {
+  "entity": "SourceMonitorState",
+  "ops": {
+   "create": "sentinel:__sourcemonitorstate_backend_only__",
+   "read": "sentinel:__sourcemonitorstate_backend_only__",
+   "update": "sentinel:__sourcemonitorstate_backend_only__",
+   "delete": "sentinel:__sourcemonitorstate_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "StoreCreditLedger",
+  "ops": {
+   "create": "sentinel:__store_credit_ledger_backend_only__",
+   "read": "sentinel:__store_credit_ledger_backend_only__",
+   "update": "sentinel:__store_credit_ledger_backend_only__",
+   "delete": "sentinel:__store_credit_ledger_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "SupportAccessGrant",
+  "ops": {
+   "create": "sentinel:__supportaccessgrant_backend_only__",
+   "read": "sentinel:__supportaccessgrant_backend_only__",
+   "update": "sentinel:__supportaccessgrant_backend_only__",
+   "delete": "sentinel:__supportaccessgrant_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "SupportTicket",
+  "ops": {
+   "create": "sentinel:__supportticket_backend_only__",
+   "read": "sentinel:__supportticket_backend_only__",
+   "update": "sentinel:__supportticket_backend_only__",
+   "delete": "sentinel:__supportticket_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "SyncConflict",
+  "ops": {
+   "create": "sentinel:__syncconflict_backend_only__",
+   "read": "sentinel:__syncconflict_backend_only__",
+   "update": "sentinel:__syncconflict_backend_only__",
+   "delete": "sentinel:__syncconflict_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "TaskRequirement",
+  "ops": {
+   "create": "sentinel:__taskrequirement_backend_only__",
+   "read": "sentinel:__taskrequirement_backend_only__",
+   "update": "sentinel:__taskrequirement_backend_only__",
+   "delete": "sentinel:__taskrequirement_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "TaskTemplate",
+  "ops": {
+   "create": "sentinel:__tasktemplate_backend_only__",
+   "read": "sentinel:__tasktemplate_backend_only__",
+   "update": "sentinel:__tasktemplate_backend_only__",
+   "delete": "sentinel:__tasktemplate_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "TaxAgency",
+  "ops": {
+   "create": "sentinel:__taxagency_backend_only__",
+   "read": "sentinel:__taxagency_backend_only__",
+   "update": "sentinel:__taxagency_backend_only__",
+   "delete": "sentinel:__taxagency_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "TaxGroup",
+  "ops": {
+   "create": "sentinel:__taxgroup_backend_only__",
+   "read": "sentinel:__taxgroup_backend_only__",
+   "update": "sentinel:__taxgroup_backend_only__",
+   "delete": "sentinel:__taxgroup_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "Temp3",
+  "ops": {
+   "create": "sentinel:__temp3_backend_only__",
+   "read": "sentinel:__temp3_backend_only__",
+   "update": "sentinel:__temp3_backend_only__",
+   "delete": "sentinel:__temp3_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "Temp5",
+  "ops": {
+   "create": "sentinel:__temp5_backend_only__",
+   "read": "sentinel:__temp5_backend_only__",
+   "update": "sentinel:__temp5_backend_only__",
+   "delete": "sentinel:__temp5_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "Temp6",
+  "ops": {
+   "create": "sentinel:__temp6_backend_only__",
+   "read": "sentinel:__temp6_backend_only__",
+   "update": "sentinel:__temp6_backend_only__",
+   "delete": "sentinel:__temp6_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "TempIgnore",
+  "ops": {
+   "create": "sentinel:__tempignore_backend_only__",
+   "read": "sentinel:__tempignore_backend_only__",
+   "update": "sentinel:__tempignore_backend_only__",
+   "delete": "sentinel:__tempignore_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "TimeClockAdminCorrectionGate",
+  "ops": {
+   "create": "role:timeclock_backend_only",
+   "read": "role:timeclock_backend_only",
+   "update": "role:timeclock_backend_only",
+   "delete": "role:timeclock_backend_only"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "TimeClockAdminNote",
+  "ops": {
+   "create": "role:timeclock_backend_only",
+   "read": "role:timeclock_backend_only",
+   "update": "role:timeclock_backend_only",
+   "delete": "role:timeclock_backend_only"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "TimeClockAudit",
+  "ops": {
+   "create": "role:timeclock_backend_only",
+   "read": "role:admin | user.email | rowdata:data.user_email",
+   "update": "role:timeclock_backend_only",
+   "delete": "role:timeclock_backend_only"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "TimeClockBadge",
+  "ops": {
+   "create": "role:timeclock_backend_only",
+   "read": "role:admin",
+   "update": "role:timeclock_backend_only",
+   "delete": "role:timeclock_backend_only"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "TimeClockBreak",
+  "ops": {
+   "create": "role:timeclock_backend_only",
+   "read": "role:admin | user.email | rowdata:data.user_email",
+   "update": "role:timeclock_backend_only",
+   "delete": "role:timeclock_backend_only"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "TimeClockCorrectionRequest",
+  "ops": {
+   "create": "role:timeclock_backend_only",
+   "read": "role:admin | user.email | rowdata:data.user_email",
+   "update": "role:timeclock_backend_only",
+   "delete": "role:timeclock_backend_only"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "TimeClockDevice",
+  "ops": {
+   "create": "role:timeclock_backend_only",
+   "read": "role:timeclock_backend_only",
+   "update": "role:timeclock_backend_only",
+   "delete": "role:timeclock_backend_only"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "TimeClockEmployeePreference",
+  "ops": {
+   "create": "role:timeclock_backend_only",
+   "read": "role:timeclock_backend_only",
+   "update": "role:timeclock_backend_only",
+   "delete": "role:timeclock_backend_only"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "TimeClockEmployeeState",
+  "ops": {
+   "create": "role:timeclock_backend_only",
+   "read": "role:admin | user.email | rowdata:data.user_email",
+   "update": "role:timeclock_backend_only",
+   "delete": "role:timeclock_backend_only"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "TimeClockLaborSegment",
+  "ops": {
+   "create": "role:timeclock_backend_only",
+   "read": "role:admin | user.email | rowdata:data.user_email",
+   "update": "role:timeclock_backend_only",
+   "delete": "role:timeclock_backend_only"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "TimeClockPayPeriod",
+  "ops": {
+   "create": "role:timeclock_backend_only",
+   "read": "role:admin",
+   "update": "role:timeclock_backend_only",
+   "delete": "role:timeclock_backend_only"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "TimeClockPayPeriodCreateGate",
+  "ops": {
+   "create": "role:timeclock_backend_only",
+   "read": "role:timeclock_backend_only",
+   "update": "role:timeclock_backend_only",
+   "delete": "role:timeclock_backend_only"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "TimeClockPunchException",
+  "ops": {
+   "create": "role:timeclock_backend_only",
+   "read": "role:admin | user.email | rowdata:data.user_email",
+   "update": "role:timeclock_backend_only",
+   "delete": "role:timeclock_backend_only"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "TimeClockShiftTemplate",
+  "ops": {
+   "create": "role:timeclock_backend_only",
+   "read": "role:timeclock_backend_only",
+   "update": "role:timeclock_backend_only",
+   "delete": "role:timeclock_backend_only"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "TimeClockWorkPause",
+  "ops": {
+   "create": "role:timeclock_backend_only",
+   "read": "role:admin | user.email | rowdata:data.user_email",
+   "update": "role:timeclock_backend_only",
+   "delete": "role:timeclock_backend_only"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "TimeEntry",
+  "ops": {
+   "create": "role:timeclock_backend_only",
+   "read": "role:admin | user.email | rowdata:data.user_email",
+   "update": "role:timeclock_backend_only",
+   "delete": "role:timeclock_backend_only"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "TimeOffRequest",
+  "ops": {
+   "create": "role:timeclock_backend_only",
+   "read": "role:admin | user.email | rowdata:data.user_email",
+   "update": "role:timeclock_backend_only",
+   "delete": "role:admin"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "TrainingAssignment",
+  "ops": {
+   "create": "sentinel:__training_backend_only__",
+   "read": "sentinel:__training_backend_only__",
+   "update": "sentinel:__training_backend_only__",
+   "delete": "sentinel:__training_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "TrainingItem",
+  "ops": {
+   "create": "sentinel:__training_backend_only__",
+   "read": "sentinel:__training_backend_only__",
+   "update": "sentinel:__training_backend_only__",
+   "delete": "sentinel:__training_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "User",
+  "ops": {
+   "create": "ABSENT",
+   "read": "ABSENT",
+   "update": "ABSENT",
+   "delete": "ABSENT"
+  },
+  "fieldRls": [
+   "google_drive_token:sentinel:__google_oauth_service_only__",
+   "google_drive_access_token:sentinel:__google_oauth_service_only__",
+   "google_drive_refresh_token:sentinel:__google_oauth_service_only__",
+   "gmail_refresh_token:sentinel:__google_oauth_service_only__"
+  ],
+  "parseError": null
+ },
+ {
+  "entity": "UserCalendarSettings",
+  "ops": {
+   "create": "sentinel:__user_calendar_backend_only__",
+   "read": "sentinel:__user_calendar_backend_only__",
+   "update": "sentinel:__user_calendar_backend_only__",
+   "delete": "sentinel:__user_calendar_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "UserCapacity",
+  "ops": {
+   "create": "sentinel:__resource_capacity_backend_only__",
+   "read": "role:admin | user.email | rowdata:data.user_email",
+   "update": "sentinel:__resource_capacity_backend_only__",
+   "delete": "sentinel:__resource_capacity_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "UserCredential",
+  "ops": {
+   "create": "sentinel:__usercredential_backend_only__",
+   "read": "sentinel:__usercredential_backend_only__",
+   "update": "sentinel:__usercredential_backend_only__",
+   "delete": "sentinel:__usercredential_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "UserPTOBalance",
+  "ops": {
+   "create": "sentinel:__pto_balance_backend_only__",
+   "read": "role:admin | user.email | rowdata:data.user_email",
+   "update": "sentinel:__pto_balance_backend_only__",
+   "delete": "role:admin"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "UserSession",
+  "ops": {
+   "create": "role:admin",
+   "read": "role:admin",
+   "update": "role:admin",
+   "delete": "role:admin"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "UserWorkspacePreferences",
+  "ops": {
+   "create": "role:timeclock_backend_only",
+   "read": "role:timeclock_backend_only",
+   "update": "role:timeclock_backend_only",
+   "delete": "role:timeclock_backend_only"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "Vendor",
+  "ops": {
+   "create": "sentinel:__vendor_backend_only__",
+   "read": "sentinel:__vendor_backend_only__",
+   "update": "sentinel:__vendor_backend_only__",
+   "delete": "sentinel:__vendor_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "VinylInventory",
+  "ops": {
+   "create": "sentinel:__vinylinventory_backend_only__",
+   "read": "sentinel:__vinylinventory_backend_only__",
+   "update": "sentinel:__vinylinventory_backend_only__",
+   "delete": "sentinel:__vinylinventory_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "VinylMachine",
+  "ops": {
+   "create": "sentinel:__vinylmachine_backend_only__",
+   "read": "sentinel:__vinylmachine_backend_only__",
+   "update": "sentinel:__vinylmachine_backend_only__",
+   "delete": "sentinel:__vinylmachine_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "VinylPartTemplate",
+  "ops": {
+   "create": "sentinel:__vinylparttemplate_backend_only__",
+   "read": "sentinel:__vinylparttemplate_backend_only__",
+   "update": "sentinel:__vinylparttemplate_backend_only__",
+   "delete": "sentinel:__vinylparttemplate_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "VinylProject",
+  "ops": {
+   "create": "sentinel:__vinylproject_backend_only__",
+   "read": "sentinel:__vinylproject_backend_only__",
+   "update": "sentinel:__vinylproject_backend_only__",
+   "delete": "sentinel:__vinylproject_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "VinylWorkflowTemplate",
+  "ops": {
+   "create": "sentinel:__vinylworkflowtemplate_backend_only__",
+   "read": "sentinel:__vinylworkflowtemplate_backend_only__",
+   "update": "sentinel:__vinylworkflowtemplate_backend_only__",
+   "delete": "sentinel:__vinylworkflowtemplate_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "WorkOrder",
+  "ops": {
+   "create": "role:admin",
+   "read": "role:admin",
+   "update": "sentinel:__workorder_backend_only__",
+   "delete": "role:admin"
+  },
+  "fieldRls": [
+   "health_override:role:admin | user.id",
+   "health_notes:role:admin | user.id",
+   "contact_email:role:admin | user.id",
+   "contact_phone:role:admin | user.id",
+   "address_line_2:role:admin | user.id",
+   "billing_address:role:admin | user.id",
+   "billing_address_line_2:role:admin | user.id",
+   "billing_schedule:role:admin | user.id",
+   "created_by_name:EMPTY_CONDITION",
+   "created_by_staff_id:EMPTY_CONDITION"
+  ],
+  "parseError": null
+ },
+ {
+  "entity": "WorkOrderTimeEntry",
+  "ops": {
+   "create": "sentinel:__work_order_time_entry_backend_only__",
+   "read": "sentinel:__work_order_time_entry_backend_only__",
+   "update": "sentinel:__work_order_time_entry_backend_only__",
+   "delete": "sentinel:__work_order_time_entry_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "WorkflowScheduleChange",
+  "ops": {
+   "create": "role:timeclock_backend_only",
+   "read": "role:timeclock_backend_only",
+   "update": "role:timeclock_backend_only",
+   "delete": "role:timeclock_backend_only"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "_CheckpointMistake",
+  "ops": {
+   "create": "sentinel:___checkpointmistake_backend_only__",
+   "read": "sentinel:___checkpointmistake_backend_only__",
+   "update": "sentinel:___checkpointmistake_backend_only__",
+   "delete": "sentinel:___checkpointmistake_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "_noop",
+  "ops": {
+   "create": "sentinel:___noop_backend_only__",
+   "read": "sentinel:___noop_backend_only__",
+   "update": "sentinel:___noop_backend_only__",
+   "delete": "sentinel:___noop_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "__do_not_create__",
+  "ops": {
+   "create": "sentinel:____do_not_create___backend_only__",
+   "read": "sentinel:____do_not_create___backend_only__",
+   "update": "sentinel:____do_not_create___backend_only__",
+   "delete": "sentinel:____do_not_create___backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "__invalid_placeholder",
+  "ops": {
+   "create": "sentinel:____invalid_placeholder_backend_only__",
+   "read": "sentinel:____invalid_placeholder_backend_only__",
+   "update": "sentinel:____invalid_placeholder_backend_only__",
+   "delete": "sentinel:____invalid_placeholder_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "__noop",
+  "ops": {
+   "create": "sentinel:____noop_backend_only__",
+   "read": "sentinel:____noop_backend_only__",
+   "update": "sentinel:____noop_backend_only__",
+   "delete": "sentinel:____noop_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "__noop__",
+  "ops": {
+   "create": "sentinel:____noop___backend_only__",
+   "read": "sentinel:____noop___backend_only__",
+   "update": "sentinel:____noop___backend_only__",
+   "delete": "sentinel:____noop___backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "_never_use_checkpoint_probe",
+  "ops": {
+   "create": "sentinel:___never_use_checkpoint_probe_backend_only__",
+   "read": "sentinel:___never_use_checkpoint_probe_backend_only__",
+   "update": "sentinel:___never_use_checkpoint_probe_backend_only__",
+   "delete": "sentinel:___never_use_checkpoint_probe_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ },
+ {
+  "entity": "_noop_should_not_create",
+  "ops": {
+   "create": "sentinel:___noop_should_not_create_backend_only__",
+   "read": "sentinel:___noop_should_not_create_backend_only__",
+   "update": "sentinel:___noop_should_not_create_backend_only__",
+   "delete": "sentinel:___noop_should_not_create_backend_only__"
+  },
+  "fieldRls": [],
+  "parseError": null
+ }
+]

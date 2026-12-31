@@ -1,0 +1,2933 @@
+{
+ "summary": {
+  "generated": "2026-12-23",
+  "totalEntities": 129,
+  "actionCounts": {
+   "widen-to-admin-direct": 8,
+   "rewrite-read": 82,
+   "no-change": 15,
+   "widen": 24
+  },
+  "flsAdditions": 20,
+  "warnings": [
+   "tighten-decision entries carry targetRead null until Brett decides — apply script must skip or use tightenTarget",
+   "library rule unowned-row branch NEEDS_PROBE before apply"
+  ]
+ },
+ "entries": [
+  {
+   "entity": "AccountDeletionRequest",
+   "gatewayPosture": "admin",
+   "currentRead": "sentinel:__account_deletion_backend_only__",
+   "action": "widen-to-admin-direct",
+   "targetRead": {
+    "user_condition": {
+     "role": "admin"
+    }
+   },
+   "notes": []
+  },
+  {
+   "entity": "ActivityLog",
+   "gatewayPosture": "staff",
+   "currentRead": "sentinel:__activitylog_backend_only__",
+   "action": "rewrite-read",
+   "targetRead": {
+    "$or": [
+     {
+      "user_condition": {
+       "role": "staff"
+      }
+     },
+     {
+      "user_condition": {
+       "role": "admin"
+      }
+     }
+    ]
+   },
+   "notes": []
+  },
+  {
+   "entity": "AdminAuditLog",
+   "gatewayPosture": "admin",
+   "currentRead": "role:admin",
+   "action": "no-change",
+   "targetRead": {
+    "user_condition": {
+     "role": "admin"
+    }
+   },
+   "notes": []
+  },
+  {
+   "entity": "AllInOneEstimate",
+   "gatewayPosture": "staff",
+   "currentRead": "sentinel:__allinoneestimate_backend_only__",
+   "action": "rewrite-read",
+   "targetRead": {
+    "$or": [
+     {
+      "user_condition": {
+       "role": "staff"
+      }
+     },
+     {
+      "user_condition": {
+       "role": "admin"
+      }
+     }
+    ]
+   },
+   "notes": []
+  },
+  {
+   "entity": "Announcement",
+   "gatewayPosture": "staff",
+   "currentRead": "role:admin",
+   "action": "widen",
+   "targetRead": {
+    "$or": [
+     {
+      "user_condition": {
+       "role": "staff"
+      }
+     },
+     {
+      "user_condition": {
+       "role": "admin"
+      }
+     }
+    ]
+   },
+   "notes": [
+    "gateway serves this to all staff but RLS is admin-only — read must widen"
+   ]
+  },
+  {
+   "entity": "AuthorizedEmail",
+   "gatewayPosture": "staff",
+   "currentRead": "role:admin | user.email | rowdata:data.email",
+   "action": "rewrite-read",
+   "targetRead": {
+    "$or": [
+     {
+      "user_condition": {
+       "role": "staff"
+      }
+     },
+     {
+      "user_condition": {
+       "role": "admin"
+      }
+     }
+    ]
+   },
+   "notes": []
+  },
+  {
+   "entity": "AutomationRule",
+   "gatewayPosture": "admin",
+   "currentRead": "role:admin",
+   "action": "no-change",
+   "targetRead": {
+    "user_condition": {
+     "role": "admin"
+    }
+   },
+   "notes": []
+  },
+  {
+   "entity": "BrickStoneInventory",
+   "gatewayPosture": "staff",
+   "currentRead": "sentinel:__brickstoneinventory_backend_only__",
+   "action": "rewrite-read",
+   "targetRead": {
+    "$or": [
+     {
+      "user_condition": {
+       "role": "staff"
+      }
+     },
+     {
+      "user_condition": {
+       "role": "admin"
+      }
+     }
+    ]
+   },
+   "notes": []
+  },
+  {
+   "entity": "BrickStoneProject",
+   "gatewayPosture": "staff",
+   "currentRead": "sentinel:__brickstoneproject_backend_only__",
+   "action": "rewrite-read",
+   "targetRead": {
+    "$or": [
+     {
+      "user_condition": {
+       "role": "staff"
+      }
+     },
+     {
+      "user_condition": {
+       "role": "admin"
+      }
+     }
+    ]
+   },
+   "notes": []
+  },
+  {
+   "entity": "BuilderPart",
+   "gatewayPosture": "staff",
+   "currentRead": "sentinel:__builderpart_backend_only__",
+   "action": "rewrite-read",
+   "targetRead": {
+    "$or": [
+     {
+      "user_condition": {
+       "role": "staff"
+      }
+     },
+     {
+      "user_condition": {
+       "role": "admin"
+      }
+     }
+    ]
+   },
+   "notes": []
+  },
+  {
+   "entity": "BuilderPartGroup",
+   "gatewayPosture": "staff",
+   "currentRead": "sentinel:__builderpartgroup_backend_only__",
+   "action": "rewrite-read",
+   "targetRead": {
+    "$or": [
+     {
+      "user_condition": {
+       "role": "staff"
+      }
+     },
+     {
+      "user_condition": {
+       "role": "admin"
+      }
+     }
+    ]
+   },
+   "notes": []
+  },
+  {
+   "entity": "BuilderPriceRevision",
+   "gatewayPosture": "staff",
+   "currentRead": "role:admin",
+   "action": "widen",
+   "targetRead": {
+    "$or": [
+     {
+      "user_condition": {
+       "role": "staff"
+      }
+     },
+     {
+      "user_condition": {
+       "role": "admin"
+      }
+     }
+    ]
+   },
+   "notes": [
+    "gateway serves this to all staff but RLS is admin-only — read must widen"
+   ]
+  },
+  {
+   "entity": "BuilderProduct",
+   "gatewayPosture": "staff",
+   "currentRead": "sentinel:__builderproduct_backend_only__",
+   "action": "rewrite-read",
+   "targetRead": {
+    "$or": [
+     {
+      "user_condition": {
+       "role": "staff"
+      }
+     },
+     {
+      "user_condition": {
+       "role": "admin"
+      }
+     }
+    ]
+   },
+   "notes": []
+  },
+  {
+   "entity": "CNCProject",
+   "gatewayPosture": "staff",
+   "currentRead": "sentinel:__cncproject_backend_only__",
+   "action": "rewrite-read",
+   "targetRead": {
+    "$or": [
+     {
+      "user_condition": {
+       "role": "staff"
+      }
+     },
+     {
+      "user_condition": {
+       "role": "admin"
+      }
+     }
+    ]
+   },
+   "notes": []
+  },
+  {
+   "entity": "COGSAccount",
+   "gatewayPosture": "admin",
+   "currentRead": "sentinel:__cogsaccount_backend_only__",
+   "action": "widen-to-admin-direct",
+   "targetRead": {
+    "user_condition": {
+     "role": "admin"
+    }
+   },
+   "notes": []
+  },
+  {
+   "entity": "CalendarEvent",
+   "gatewayPosture": "staff",
+   "currentRead": "role:admin",
+   "action": "widen",
+   "targetRead": {
+    "$or": [
+     {
+      "user_condition": {
+       "role": "staff"
+      }
+     },
+     {
+      "user_condition": {
+       "role": "admin"
+      }
+     }
+    ]
+   },
+   "notes": [
+    "gateway serves this to all staff but RLS is admin-only — read must widen"
+   ]
+  },
+  {
+   "entity": "CatalogPartGroup",
+   "gatewayPosture": "staff",
+   "currentRead": "sentinel:__catalogpartgroup_backend_only__",
+   "action": "rewrite-read",
+   "targetRead": {
+    "$or": [
+     {
+      "user_condition": {
+       "role": "staff"
+      }
+     },
+     {
+      "user_condition": {
+       "role": "admin"
+      }
+     }
+    ]
+   },
+   "notes": []
+  },
+  {
+   "entity": "CellHistory",
+   "gatewayPosture": "staff",
+   "currentRead": "sentinel:__cellhistory_backend_only__",
+   "action": "rewrite-read",
+   "targetRead": {
+    "$or": [
+     {
+      "user_condition": {
+       "role": "staff"
+      }
+     },
+     {
+      "user_condition": {
+       "role": "admin"
+      }
+     }
+    ]
+   },
+   "notes": []
+  },
+  {
+   "entity": "ChannelLetterInstallEquipment",
+   "gatewayPosture": "staff",
+   "currentRead": "sentinel:__channelletterinstallequipment_backend_only__",
+   "action": "rewrite-read",
+   "targetRead": {
+    "$or": [
+     {
+      "user_condition": {
+       "role": "staff"
+      }
+     },
+     {
+      "user_condition": {
+       "role": "admin"
+      }
+     }
+    ]
+   },
+   "notes": []
+  },
+  {
+   "entity": "ChannelLetterInstallInventory",
+   "gatewayPosture": "staff",
+   "currentRead": "sentinel:__channelletterinstallinventory_backend_only__",
+   "action": "rewrite-read",
+   "targetRead": {
+    "$or": [
+     {
+      "user_condition": {
+       "role": "staff"
+      }
+     },
+     {
+      "user_condition": {
+       "role": "admin"
+      }
+     }
+    ]
+   },
+   "notes": []
+  },
+  {
+   "entity": "ChannelLetterInstallation",
+   "gatewayPosture": "staff",
+   "currentRead": "sentinel:__channelletterinstallation_backend_only__",
+   "action": "rewrite-read",
+   "targetRead": {
+    "$or": [
+     {
+      "user_condition": {
+       "role": "staff"
+      }
+     },
+     {
+      "user_condition": {
+       "role": "admin"
+      }
+     }
+    ]
+   },
+   "notes": []
+  },
+  {
+   "entity": "ChecklistSubItem",
+   "gatewayPosture": "staff",
+   "currentRead": "sentinel:__checklistsubitem_backend_only__",
+   "action": "rewrite-read",
+   "targetRead": {
+    "$or": [
+     {
+      "user_condition": {
+       "role": "staff"
+      }
+     },
+     {
+      "user_condition": {
+       "role": "admin"
+      }
+     }
+    ]
+   },
+   "notes": []
+  },
+  {
+   "entity": "CorebridgeLog",
+   "gatewayPosture": "admin",
+   "currentRead": "role:admin",
+   "action": "no-change",
+   "targetRead": {
+    "user_condition": {
+     "role": "admin"
+    }
+   },
+   "notes": []
+  },
+  {
+   "entity": "CrmEventType",
+   "gatewayPosture": "staff",
+   "currentRead": "sentinel:__crmeventtype_backend_only__",
+   "action": "rewrite-read",
+   "targetRead": {
+    "$or": [
+     {
+      "user_condition": {
+       "role": "staff"
+      }
+     },
+     {
+      "user_condition": {
+       "role": "admin"
+      }
+     }
+    ]
+   },
+   "notes": []
+  },
+  {
+   "entity": "CustomItemsProject",
+   "gatewayPosture": "staff",
+   "currentRead": "sentinel:__customitemsproject_backend_only__",
+   "action": "rewrite-read",
+   "targetRead": {
+    "$or": [
+     {
+      "user_condition": {
+       "role": "staff"
+      }
+     },
+     {
+      "user_condition": {
+       "role": "admin"
+      }
+     }
+    ]
+   },
+   "notes": []
+  },
+  {
+   "entity": "Customer",
+   "gatewayPosture": "staff",
+   "currentRead": "sentinel:__customer_backend_only__",
+   "action": "rewrite-read",
+   "targetRead": {
+    "$or": [
+     {
+      "user_condition": {
+       "role": "staff"
+      }
+     },
+     {
+      "user_condition": {
+       "role": "admin"
+      }
+     }
+    ]
+   },
+   "notes": []
+  },
+  {
+   "entity": "CustomerContact",
+   "gatewayPosture": "staff",
+   "currentRead": "role:admin",
+   "action": "widen",
+   "targetRead": {
+    "$or": [
+     {
+      "user_condition": {
+       "role": "staff"
+      }
+     },
+     {
+      "user_condition": {
+       "role": "admin"
+      }
+     }
+    ]
+   },
+   "notes": [
+    "gateway serves this to all staff but RLS is admin-only — read must widen"
+   ]
+  },
+  {
+   "entity": "CustomerLocation",
+   "gatewayPosture": "staff",
+   "currentRead": "sentinel:__customerlocation_backend_only__",
+   "action": "rewrite-read",
+   "targetRead": {
+    "$or": [
+     {
+      "user_condition": {
+       "role": "staff"
+      }
+     },
+     {
+      "user_condition": {
+       "role": "admin"
+      }
+     }
+    ]
+   },
+   "notes": []
+  },
+  {
+   "entity": "CustomerNote",
+   "gatewayPosture": "staff",
+   "currentRead": "sentinel:__customer_note_backend_only__",
+   "action": "rewrite-read",
+   "targetRead": {
+    "$or": [
+     {
+      "user_condition": {
+       "role": "staff"
+      }
+     },
+     {
+      "user_condition": {
+       "role": "admin"
+      }
+     }
+    ]
+   },
+   "notes": []
+  },
+  {
+   "entity": "DimensionalLetterMaterial",
+   "gatewayPosture": "staff",
+   "currentRead": "role:admin",
+   "action": "widen",
+   "targetRead": {
+    "$or": [
+     {
+      "user_condition": {
+       "role": "staff"
+      }
+     },
+     {
+      "user_condition": {
+       "role": "admin"
+      }
+     }
+    ]
+   },
+   "notes": [
+    "gateway serves this to all staff but RLS is admin-only — read must widen"
+   ]
+  },
+  {
+   "entity": "EmailGroup",
+   "gatewayPosture": "admin",
+   "currentRead": "role:admin",
+   "action": "no-change",
+   "targetRead": {
+    "user_condition": {
+     "role": "admin"
+    }
+   },
+   "notes": []
+  },
+  {
+   "entity": "EmailNotificationSettings",
+   "gatewayPosture": "admin",
+   "currentRead": "role:admin",
+   "action": "no-change",
+   "targetRead": {
+    "user_condition": {
+     "role": "admin"
+    }
+   },
+   "notes": []
+  },
+  {
+   "entity": "EstimateAcceptance",
+   "gatewayPosture": "staff",
+   "currentRead": "role:admin",
+   "action": "widen",
+   "targetRead": {
+    "$or": [
+     {
+      "user_condition": {
+       "role": "staff"
+      }
+     },
+     {
+      "user_condition": {
+       "role": "admin"
+      }
+     }
+    ]
+   },
+   "notes": [
+    "gateway serves this to all staff but RLS is admin-only — read must widen"
+   ]
+  },
+  {
+   "entity": "EstimateClipboardItem",
+   "gatewayPosture": "staff",
+   "currentRead": "role:admin | user.id",
+   "action": "rewrite-read",
+   "targetRead": {
+    "$or": [
+     {
+      "user_condition": {
+       "role": "staff"
+      }
+     },
+     {
+      "user_condition": {
+       "role": "admin"
+      }
+     }
+    ]
+   },
+   "notes": []
+  },
+  {
+   "entity": "EstimateOption",
+   "gatewayPosture": "staff",
+   "currentRead": "sentinel:__estimateoption_backend_only__",
+   "action": "rewrite-read",
+   "targetRead": {
+    "$or": [
+     {
+      "user_condition": {
+       "role": "staff"
+      }
+     },
+     {
+      "user_condition": {
+       "role": "admin"
+      }
+     }
+    ]
+   },
+   "notes": []
+  },
+  {
+   "entity": "EstimateQuoteDelivery",
+   "gatewayPosture": "staff",
+   "currentRead": "role:admin",
+   "action": "widen",
+   "targetRead": {
+    "$or": [
+     {
+      "user_condition": {
+       "role": "staff"
+      }
+     },
+     {
+      "user_condition": {
+       "role": "admin"
+      }
+     }
+    ]
+   },
+   "notes": [
+    "gateway serves this to all staff but RLS is admin-only — read must widen"
+   ]
+  },
+  {
+   "entity": "EstimateRevision",
+   "gatewayPosture": "staff",
+   "currentRead": "role:admin",
+   "action": "widen",
+   "targetRead": {
+    "$or": [
+     {
+      "user_condition": {
+       "role": "staff"
+      }
+     },
+     {
+      "user_condition": {
+       "role": "admin"
+      }
+     }
+    ]
+   },
+   "notes": [
+    "gateway serves this to all staff but RLS is admin-only — read must widen"
+   ]
+  },
+  {
+   "entity": "EstimateSectionAcceptance",
+   "gatewayPosture": "staff",
+   "currentRead": "sentinel:__estimatesectionacceptance_backend_only__",
+   "action": "rewrite-read",
+   "targetRead": {
+    "$or": [
+     {
+      "user_condition": {
+       "role": "staff"
+      }
+     },
+     {
+      "user_condition": {
+       "role": "admin"
+      }
+     }
+    ]
+   },
+   "notes": []
+  },
+  {
+   "entity": "EstimatorAiRun",
+   "gatewayPosture": "admin",
+   "currentRead": "sentinel:__estimatorairun_backend_only__",
+   "action": "widen-to-admin-direct",
+   "targetRead": {
+    "user_condition": {
+     "role": "admin"
+    }
+   },
+   "notes": []
+  },
+  {
+   "entity": "FailedAdminAttempt",
+   "gatewayPosture": "admin",
+   "currentRead": "role:admin",
+   "action": "no-change",
+   "targetRead": {
+    "user_condition": {
+     "role": "admin"
+    }
+   },
+   "notes": []
+  },
+  {
+   "entity": "FeatureReport",
+   "gatewayPosture": "admin",
+   "currentRead": "sentinel:__feature_report_backend_only__",
+   "action": "widen-to-admin-direct",
+   "targetRead": {
+    "user_condition": {
+     "role": "admin"
+    }
+   },
+   "notes": []
+  },
+  {
+   "entity": "FoundationInventory",
+   "gatewayPosture": "staff",
+   "currentRead": "role:admin",
+   "action": "widen",
+   "targetRead": {
+    "$or": [
+     {
+      "user_condition": {
+       "role": "staff"
+      }
+     },
+     {
+      "user_condition": {
+       "role": "admin"
+      }
+     }
+    ]
+   },
+   "notes": [
+    "gateway serves this to all staff but RLS is admin-only — read must widen"
+   ]
+  },
+  {
+   "entity": "FoundationProject",
+   "gatewayPosture": "staff",
+   "currentRead": "sentinel:__foundationproject_backend_only__",
+   "action": "rewrite-read",
+   "targetRead": {
+    "$or": [
+     {
+      "user_condition": {
+       "role": "staff"
+      }
+     },
+     {
+      "user_condition": {
+       "role": "admin"
+      }
+     }
+    ]
+   },
+   "notes": []
+  },
+  {
+   "entity": "GeneralTask",
+   "gatewayPosture": "staff",
+   "currentRead": "sentinel:__generaltask_backend_only__",
+   "action": "rewrite-read",
+   "targetRead": {
+    "$or": [
+     {
+      "user_condition": {
+       "role": "staff"
+      }
+     },
+     {
+      "user_condition": {
+       "role": "admin"
+      }
+     }
+    ]
+   },
+   "notes": []
+  },
+  {
+   "entity": "GlobalPricingTier",
+   "gatewayPosture": "staff",
+   "currentRead": "sentinel:__globalpricingtier_backend_only__",
+   "action": "rewrite-read",
+   "targetRead": {
+    "$or": [
+     {
+      "user_condition": {
+       "role": "staff"
+      }
+     },
+     {
+      "user_condition": {
+       "role": "admin"
+      }
+     }
+    ]
+   },
+   "notes": []
+  },
+  {
+   "entity": "GlobalSettings",
+   "gatewayPosture": "staff",
+   "currentRead": "sentinel:__globalsettings_backend_only__",
+   "action": "rewrite-read",
+   "targetRead": {
+    "$or": [
+     {
+      "user_condition": {
+       "role": "staff"
+      }
+     },
+     {
+      "user_condition": {
+       "role": "admin"
+      }
+     }
+    ]
+   },
+   "notes": []
+  },
+  {
+   "entity": "ImportJob",
+   "gatewayPosture": "staff",
+   "currentRead": "sentinel:__importjob_backend_only__",
+   "action": "rewrite-read",
+   "targetRead": {
+    "$or": [
+     {
+      "user_condition": {
+       "role": "staff"
+      }
+     },
+     {
+      "user_condition": {
+       "role": "admin"
+      }
+     }
+    ]
+   },
+   "notes": []
+  },
+  {
+   "entity": "IncomeAccount",
+   "gatewayPosture": "admin",
+   "currentRead": "sentinel:__incomeaccount_backend_only__",
+   "action": "widen-to-admin-direct",
+   "targetRead": {
+    "user_condition": {
+     "role": "admin"
+    }
+   },
+   "notes": []
+  },
+  {
+   "entity": "Inventory",
+   "gatewayPosture": "staff",
+   "currentRead": "role:admin",
+   "action": "widen",
+   "targetRead": {
+    "$or": [
+     {
+      "user_condition": {
+       "role": "staff"
+      }
+     },
+     {
+      "user_condition": {
+       "role": "admin"
+      }
+     }
+    ]
+   },
+   "notes": [
+    "gateway serves this to all staff but RLS is admin-only — read must widen"
+   ]
+  },
+  {
+   "entity": "InventoryCostHistory",
+   "gatewayPosture": "staff",
+   "currentRead": "role:admin",
+   "action": "widen",
+   "targetRead": {
+    "$or": [
+     {
+      "user_condition": {
+       "role": "staff"
+      }
+     },
+     {
+      "user_condition": {
+       "role": "admin"
+      }
+     }
+    ]
+   },
+   "notes": [
+    "gateway serves this to all staff but RLS is admin-only — read must widen"
+   ]
+  },
+  {
+   "entity": "InventoryMovement",
+   "gatewayPosture": "staff",
+   "currentRead": "sentinel:__inventory_backend_only__",
+   "action": "rewrite-read",
+   "targetRead": {
+    "$or": [
+     {
+      "user_condition": {
+       "role": "staff"
+      }
+     },
+     {
+      "user_condition": {
+       "role": "admin"
+      }
+     }
+    ]
+   },
+   "notes": []
+  },
+  {
+   "entity": "JurisdictionProfile",
+   "gatewayPosture": "staff",
+   "currentRead": "sentinel:__jurisdictionprofile_backend_only__",
+   "action": "rewrite-read",
+   "targetRead": {
+    "$or": [
+     {
+      "user_condition": {
+       "role": "staff"
+      }
+     },
+     {
+      "user_condition": {
+       "role": "admin"
+      }
+     }
+    ]
+   },
+   "notes": []
+  },
+  {
+   "entity": "LaborLevel",
+   "gatewayPosture": "staff",
+   "currentRead": "sentinel:__laborlevel_backend_only__",
+   "action": "rewrite-read",
+   "targetRead": {
+    "$or": [
+     {
+      "user_condition": {
+       "role": "staff"
+      }
+     },
+     {
+      "user_condition": {
+       "role": "admin"
+      }
+     }
+    ]
+   },
+   "notes": []
+  },
+  {
+   "entity": "LaborServiceInventory",
+   "gatewayPosture": "staff",
+   "currentRead": "sentinel:__laborserviceinventory_backend_only__",
+   "action": "rewrite-read",
+   "targetRead": {
+    "$or": [
+     {
+      "user_condition": {
+       "role": "staff"
+      }
+     },
+     {
+      "user_condition": {
+       "role": "admin"
+      }
+     }
+    ]
+   },
+   "notes": []
+  },
+  {
+   "entity": "LaserProject",
+   "gatewayPosture": "staff",
+   "currentRead": "sentinel:__laserproject_backend_only__",
+   "action": "rewrite-read",
+   "targetRead": {
+    "$or": [
+     {
+      "user_condition": {
+       "role": "staff"
+      }
+     },
+     {
+      "user_condition": {
+       "role": "admin"
+      }
+     }
+    ]
+   },
+   "notes": []
+  },
+  {
+   "entity": "LegacyMigrationMap",
+   "gatewayPosture": "staff",
+   "currentRead": "role:admin",
+   "action": "widen",
+   "targetRead": {
+    "$or": [
+     {
+      "user_condition": {
+       "role": "staff"
+      }
+     },
+     {
+      "user_condition": {
+       "role": "admin"
+      }
+     }
+    ]
+   },
+   "notes": [
+    "gateway serves this to all staff but RLS is admin-only — read must widen"
+   ]
+  },
+  {
+   "entity": "Machine",
+   "gatewayPosture": "staff",
+   "currentRead": "sentinel:__machine_backend_only__",
+   "action": "rewrite-read",
+   "targetRead": {
+    "$or": [
+     {
+      "user_condition": {
+       "role": "staff"
+      }
+     },
+     {
+      "user_condition": {
+       "role": "admin"
+      }
+     }
+    ]
+   },
+   "notes": []
+  },
+  {
+   "entity": "MachineRate",
+   "gatewayPosture": "staff",
+   "currentRead": "sentinel:__machinerate_backend_only__",
+   "action": "rewrite-read",
+   "targetRead": {
+    "$or": [
+     {
+      "user_condition": {
+       "role": "staff"
+      }
+     },
+     {
+      "user_condition": {
+       "role": "admin"
+      }
+     }
+    ]
+   },
+   "notes": []
+  },
+  {
+   "entity": "MaintenanceActionRate",
+   "gatewayPosture": "staff",
+   "currentRead": "sentinel:__maintenanceactionrate_backend_only__",
+   "action": "rewrite-read",
+   "targetRead": {
+    "$or": [
+     {
+      "user_condition": {
+       "role": "staff"
+      }
+     },
+     {
+      "user_condition": {
+       "role": "admin"
+      }
+     }
+    ]
+   },
+   "notes": []
+  },
+  {
+   "entity": "MaintenanceInventory",
+   "gatewayPosture": "staff",
+   "currentRead": "sentinel:__maintenanceinventory_backend_only__",
+   "action": "rewrite-read",
+   "targetRead": {
+    "$or": [
+     {
+      "user_condition": {
+       "role": "staff"
+      }
+     },
+     {
+      "user_condition": {
+       "role": "admin"
+      }
+     }
+    ]
+   },
+   "notes": []
+  },
+  {
+   "entity": "MaintenanceProject",
+   "gatewayPosture": "staff",
+   "currentRead": "role:admin",
+   "action": "widen",
+   "targetRead": {
+    "$or": [
+     {
+      "user_condition": {
+       "role": "staff"
+      }
+     },
+     {
+      "user_condition": {
+       "role": "admin"
+      }
+     }
+    ]
+   },
+   "notes": [
+    "gateway serves this to all staff but RLS is admin-only — read must widen"
+   ]
+  },
+  {
+   "entity": "MarkupCategory",
+   "gatewayPosture": "staff",
+   "currentRead": "role:admin",
+   "action": "widen",
+   "targetRead": {
+    "$or": [
+     {
+      "user_condition": {
+       "role": "staff"
+      }
+     },
+     {
+      "user_condition": {
+       "role": "admin"
+      }
+     }
+    ]
+   },
+   "notes": [
+    "gateway serves this to all staff but RLS is admin-only — read must widen"
+   ]
+  },
+  {
+   "entity": "MarkupTier",
+   "gatewayPosture": "staff",
+   "currentRead": "sentinel:__markuptier_backend_only__",
+   "action": "rewrite-read",
+   "targetRead": {
+    "$or": [
+     {
+      "user_condition": {
+       "role": "staff"
+      }
+     },
+     {
+      "user_condition": {
+       "role": "admin"
+      }
+     }
+    ]
+   },
+   "notes": []
+  },
+  {
+   "entity": "MetalProject",
+   "gatewayPosture": "staff",
+   "currentRead": "sentinel:__metalproject_backend_only__",
+   "action": "rewrite-read",
+   "targetRead": {
+    "$or": [
+     {
+      "user_condition": {
+       "role": "staff"
+      }
+     },
+     {
+      "user_condition": {
+       "role": "admin"
+      }
+     }
+    ]
+   },
+   "notes": []
+  },
+  {
+   "entity": "ModifierOption",
+   "gatewayPosture": "staff",
+   "currentRead": "sentinel:__modifieroption_backend_only__",
+   "action": "rewrite-read",
+   "targetRead": {
+    "$or": [
+     {
+      "user_condition": {
+       "role": "staff"
+      }
+     },
+     {
+      "user_condition": {
+       "role": "admin"
+      }
+     }
+    ]
+   },
+   "notes": []
+  },
+  {
+   "entity": "OpportunityActivity",
+   "gatewayPosture": "staff",
+   "currentRead": "sentinel:__opportunity_activity_backend_only__",
+   "action": "rewrite-read",
+   "targetRead": {
+    "$or": [
+     {
+      "user_condition": {
+       "role": "staff"
+      }
+     },
+     {
+      "user_condition": {
+       "role": "admin"
+      }
+     }
+    ]
+   },
+   "notes": []
+  },
+  {
+   "entity": "Order",
+   "gatewayPosture": "staff",
+   "currentRead": "sentinel:__order_backend_only__",
+   "action": "rewrite-read",
+   "targetRead": {
+    "$or": [
+     {
+      "user_condition": {
+       "role": "staff"
+      }
+     },
+     {
+      "user_condition": {
+       "role": "admin"
+      }
+     }
+    ]
+   },
+   "notes": []
+  },
+  {
+   "entity": "OriginationNode",
+   "gatewayPosture": "staff",
+   "currentRead": "sentinel:__originationnode_backend_only__",
+   "action": "rewrite-read",
+   "targetRead": {
+    "$or": [
+     {
+      "user_condition": {
+       "role": "staff"
+      }
+     },
+     {
+      "user_condition": {
+       "role": "admin"
+      }
+     }
+    ]
+   },
+   "notes": []
+  },
+  {
+   "entity": "PTOPolicy",
+   "gatewayPosture": "staff",
+   "currentRead": "role:admin",
+   "action": "widen",
+   "targetRead": {
+    "$or": [
+     {
+      "user_condition": {
+       "role": "staff"
+      }
+     },
+     {
+      "user_condition": {
+       "role": "admin"
+      }
+     }
+    ]
+   },
+   "notes": [
+    "gateway serves this to all staff but RLS is admin-only — read must widen"
+   ]
+  },
+  {
+   "entity": "PartTemplate",
+   "gatewayPosture": "library",
+   "currentRead": "role:admin | user.id | rowdata:data.product_group",
+   "action": "rewrite-read",
+   "targetRead": {
+    "$or": [
+     {
+      "user_condition": {
+       "role": "admin"
+      }
+     },
+     {
+      "$and": [
+       {
+        "user_condition": {
+         "role": "staff"
+        }
+       },
+       {
+        "data.product_group": "global"
+       }
+      ]
+     },
+     {
+      "$and": [
+       {
+        "user_condition": {
+         "role": "staff"
+        }
+       },
+       {
+        "data.owner_email": "{{user.email}}"
+       }
+      ]
+     },
+     {
+      "$and": [
+       {
+        "user_condition": {
+         "role": "staff"
+        }
+       },
+       {
+        "data.owner_email": null
+       }
+      ]
+     }
+    ]
+   },
+   "notes": [
+    "NEEDS_PROBE: unowned-row branch (owner_email null) must be verified by parity harness — missing vs empty-string semantics unknown"
+   ]
+  },
+  {
+   "entity": "PermitLineItem",
+   "gatewayPosture": "staff",
+   "currentRead": "sentinel:__permitlineitem_backend_only__",
+   "action": "rewrite-read",
+   "targetRead": {
+    "$or": [
+     {
+      "user_condition": {
+       "role": "staff"
+      }
+     },
+     {
+      "user_condition": {
+       "role": "admin"
+      }
+     }
+    ]
+   },
+   "notes": []
+  },
+  {
+   "entity": "PermitLocality",
+   "gatewayPosture": "staff",
+   "currentRead": "sentinel:__permitlocality_backend_only__",
+   "action": "rewrite-read",
+   "targetRead": {
+    "$or": [
+     {
+      "user_condition": {
+       "role": "staff"
+      }
+     },
+     {
+      "user_condition": {
+       "role": "admin"
+      }
+     }
+    ]
+   },
+   "notes": []
+  },
+  {
+   "entity": "PermitLookupIndex",
+   "gatewayPosture": "staff",
+   "currentRead": "sentinel:__permitlookupindex_backend_only__",
+   "action": "rewrite-read",
+   "targetRead": {
+    "$or": [
+     {
+      "user_condition": {
+       "role": "staff"
+      }
+     },
+     {
+      "user_condition": {
+       "role": "admin"
+      }
+     }
+    ]
+   },
+   "notes": []
+  },
+  {
+   "entity": "PermitResolutionRule",
+   "gatewayPosture": "staff",
+   "currentRead": "role:admin",
+   "action": "widen",
+   "targetRead": {
+    "$or": [
+     {
+      "user_condition": {
+       "role": "staff"
+      }
+     },
+     {
+      "user_condition": {
+       "role": "admin"
+      }
+     }
+    ]
+   },
+   "notes": [
+    "gateway serves this to all staff but RLS is admin-only — read must widen"
+   ]
+  },
+  {
+   "entity": "PermittingAddressArchive",
+   "gatewayPosture": "staff",
+   "currentRead": "sentinel:__permittingaddressarchive_backend_only__",
+   "action": "rewrite-read",
+   "targetRead": {
+    "$or": [
+     {
+      "user_condition": {
+       "role": "staff"
+      }
+     },
+     {
+      "user_condition": {
+       "role": "admin"
+      }
+     }
+    ]
+   },
+   "notes": []
+  },
+  {
+   "entity": "PermittingOfficeAuthorityReview",
+   "gatewayPosture": "staff",
+   "currentRead": "role:admin",
+   "action": "widen",
+   "targetRead": {
+    "$or": [
+     {
+      "user_condition": {
+       "role": "staff"
+      }
+     },
+     {
+      "user_condition": {
+       "role": "admin"
+      }
+     }
+    ]
+   },
+   "notes": [
+    "gateway serves this to all staff but RLS is admin-only — read must widen"
+   ]
+  },
+  {
+   "entity": "PermittingRule",
+   "gatewayPosture": "staff",
+   "currentRead": "sentinel:__permittingrule_backend_only__",
+   "action": "rewrite-read",
+   "targetRead": {
+    "$or": [
+     {
+      "user_condition": {
+       "role": "staff"
+      }
+     },
+     {
+      "user_condition": {
+       "role": "admin"
+      }
+     }
+    ]
+   },
+   "notes": []
+  },
+  {
+   "entity": "PermittingSourceDocument",
+   "gatewayPosture": "staff",
+   "currentRead": "sentinel:__permittingsourcedocument_backend_only__",
+   "action": "rewrite-read",
+   "targetRead": {
+    "$or": [
+     {
+      "user_condition": {
+       "role": "staff"
+      }
+     },
+     {
+      "user_condition": {
+       "role": "admin"
+      }
+     }
+    ]
+   },
+   "notes": []
+  },
+  {
+   "entity": "PermittingSourceTextSegment",
+   "gatewayPosture": "staff",
+   "currentRead": "sentinel:__permittingsourcetextsegment_backend_only__",
+   "action": "rewrite-read",
+   "targetRead": {
+    "$or": [
+     {
+      "user_condition": {
+       "role": "staff"
+      }
+     },
+     {
+      "user_condition": {
+       "role": "admin"
+      }
+     }
+    ]
+   },
+   "notes": []
+  },
+  {
+   "entity": "PermittingWorkflowDraft",
+   "gatewayPosture": "staff",
+   "currentRead": "sentinel:__permittingworkflowdraft_backend_only__",
+   "action": "rewrite-read",
+   "targetRead": {
+    "$or": [
+     {
+      "user_condition": {
+       "role": "staff"
+      }
+     },
+     {
+      "user_condition": {
+       "role": "admin"
+      }
+     }
+    ]
+   },
+   "notes": []
+  },
+  {
+   "entity": "PortalMessage",
+   "gatewayPosture": "staff",
+   "currentRead": "sentinel:__portal_message_backend_only__",
+   "action": "rewrite-read",
+   "targetRead": {
+    "$or": [
+     {
+      "user_condition": {
+       "role": "staff"
+      }
+     },
+     {
+      "user_condition": {
+       "role": "admin"
+      }
+     }
+    ]
+   },
+   "notes": []
+  },
+  {
+   "entity": "PricingModifier",
+   "gatewayPosture": "staff",
+   "currentRead": "sentinel:__pricingmodifier_backend_only__",
+   "action": "rewrite-read",
+   "targetRead": {
+    "$or": [
+     {
+      "user_condition": {
+       "role": "staff"
+      }
+     },
+     {
+      "user_condition": {
+       "role": "admin"
+      }
+     }
+    ]
+   },
+   "notes": []
+  },
+  {
+   "entity": "PricingTemplate",
+   "gatewayPosture": "staff",
+   "currentRead": "sentinel:__pricingtemplate_backend_only__",
+   "action": "rewrite-read",
+   "targetRead": {
+    "$or": [
+     {
+      "user_condition": {
+       "role": "staff"
+      }
+     },
+     {
+      "user_condition": {
+       "role": "admin"
+      }
+     }
+    ]
+   },
+   "notes": []
+  },
+  {
+   "entity": "PricingTierMatrix",
+   "gatewayPosture": "staff",
+   "currentRead": "sentinel:__pricingtiermatrix_backend_only__",
+   "action": "rewrite-read",
+   "targetRead": {
+    "$or": [
+     {
+      "user_condition": {
+       "role": "staff"
+      }
+     },
+     {
+      "user_condition": {
+       "role": "admin"
+      }
+     }
+    ]
+   },
+   "notes": []
+  },
+  {
+   "entity": "ProductActivity",
+   "gatewayPosture": "staff",
+   "currentRead": "sentinel:__product_activity_backend_only__",
+   "action": "rewrite-read",
+   "targetRead": {
+    "$or": [
+     {
+      "user_condition": {
+       "role": "staff"
+      }
+     },
+     {
+      "user_condition": {
+       "role": "admin"
+      }
+     }
+    ]
+   },
+   "notes": []
+  },
+  {
+   "entity": "ProductSubstatus",
+   "gatewayPosture": "staff",
+   "currentRead": "sentinel:__productsubstatus_backend_only__",
+   "action": "rewrite-read",
+   "targetRead": {
+    "$or": [
+     {
+      "user_condition": {
+       "role": "staff"
+      }
+     },
+     {
+      "user_condition": {
+       "role": "admin"
+      }
+     }
+    ]
+   },
+   "notes": []
+  },
+  {
+   "entity": "Project",
+   "gatewayPosture": "staff",
+   "currentRead": "sentinel:__project_backend_only__",
+   "action": "rewrite-read",
+   "targetRead": {
+    "$or": [
+     {
+      "user_condition": {
+       "role": "staff"
+      }
+     },
+     {
+      "user_condition": {
+       "role": "admin"
+      }
+     }
+    ]
+   },
+   "notes": []
+  },
+  {
+   "entity": "ProjectTemplate",
+   "gatewayPosture": "staff",
+   "currentRead": "role:admin",
+   "action": "widen",
+   "targetRead": {
+    "$or": [
+     {
+      "user_condition": {
+       "role": "staff"
+      }
+     },
+     {
+      "user_condition": {
+       "role": "admin"
+      }
+     }
+    ]
+   },
+   "notes": [
+    "gateway serves this to all staff but RLS is admin-only — read must widen"
+   ]
+  },
+  {
+   "entity": "QuickProduct",
+   "gatewayPosture": "library",
+   "currentRead": "sentinel:__quickproduct_backend_only__",
+   "action": "rewrite-read",
+   "targetRead": {
+    "$or": [
+     {
+      "user_condition": {
+       "role": "admin"
+      }
+     },
+     {
+      "$and": [
+       {
+        "user_condition": {
+         "role": "staff"
+        }
+       },
+       {
+        "data.product_group": "global"
+       }
+      ]
+     },
+     {
+      "$and": [
+       {
+        "user_condition": {
+         "role": "staff"
+        }
+       },
+       {
+        "data.owner_email": "{{user.email}}"
+       }
+      ]
+     },
+     {
+      "$and": [
+       {
+        "user_condition": {
+         "role": "staff"
+        }
+       },
+       {
+        "data.owner_email": null
+       }
+      ]
+     }
+    ]
+   },
+   "notes": [
+    "NEEDS_PROBE: unowned-row branch (owner_email null) must be verified by parity harness — missing vs empty-string semantics unknown"
+   ]
+  },
+  {
+   "entity": "QuickProductCategory",
+   "gatewayPosture": "library",
+   "currentRead": "role:admin",
+   "action": "rewrite-read",
+   "targetRead": {
+    "$or": [
+     {
+      "user_condition": {
+       "role": "admin"
+      }
+     },
+     {
+      "$and": [
+       {
+        "user_condition": {
+         "role": "staff"
+        }
+       },
+       {
+        "data.product_group": "global"
+       }
+      ]
+     },
+     {
+      "$and": [
+       {
+        "user_condition": {
+         "role": "staff"
+        }
+       },
+       {
+        "data.owner_email": "{{user.email}}"
+       }
+      ]
+     },
+     {
+      "$and": [
+       {
+        "user_condition": {
+         "role": "staff"
+        }
+       },
+       {
+        "data.owner_email": null
+       }
+      ]
+     }
+    ]
+   },
+   "notes": [
+    "NEEDS_PROBE: unowned-row branch (owner_email null) must be verified by parity harness — missing vs empty-string semantics unknown"
+   ]
+  },
+  {
+   "entity": "QuoteDefaults",
+   "gatewayPosture": "staff",
+   "currentRead": "sentinel:__quotedefaults_backend_only__",
+   "action": "rewrite-read",
+   "targetRead": {
+    "$or": [
+     {
+      "user_condition": {
+       "role": "staff"
+      }
+     },
+     {
+      "user_condition": {
+       "role": "admin"
+      }
+     }
+    ]
+   },
+   "notes": []
+  },
+  {
+   "entity": "RegulationAlert",
+   "gatewayPosture": "staff",
+   "currentRead": "sentinel:__regulationalert_backend_only__",
+   "action": "rewrite-read",
+   "targetRead": {
+    "$or": [
+     {
+      "user_condition": {
+       "role": "staff"
+      }
+     },
+     {
+      "user_condition": {
+       "role": "admin"
+      }
+     }
+    ]
+   },
+   "notes": []
+  },
+  {
+   "entity": "Responsibility",
+   "gatewayPosture": "staff",
+   "currentRead": "sentinel:__responsibility_backend_only__",
+   "action": "rewrite-read",
+   "targetRead": {
+    "$or": [
+     {
+      "user_condition": {
+       "role": "staff"
+      }
+     },
+     {
+      "user_condition": {
+       "role": "admin"
+      }
+     }
+    ]
+   },
+   "notes": []
+  },
+  {
+   "entity": "SalesFilter",
+   "gatewayPosture": "staff",
+   "currentRead": "role:admin",
+   "action": "widen",
+   "targetRead": {
+    "$or": [
+     {
+      "user_condition": {
+       "role": "staff"
+      }
+     },
+     {
+      "user_condition": {
+       "role": "admin"
+      }
+     }
+    ]
+   },
+   "notes": [
+    "gateway serves this to all staff but RLS is admin-only — read must widen"
+   ]
+  },
+  {
+   "entity": "SalesLocation",
+   "gatewayPosture": "staff",
+   "currentRead": "sentinel:__saleslocation_backend_only__",
+   "action": "rewrite-read",
+   "targetRead": {
+    "$or": [
+     {
+      "user_condition": {
+       "role": "staff"
+      }
+     },
+     {
+      "user_condition": {
+       "role": "admin"
+      }
+     }
+    ]
+   },
+   "notes": []
+  },
+  {
+   "entity": "SavedQueueView",
+   "gatewayPosture": "staff",
+   "currentRead": "sentinel:__savedqueueview_backend_only__",
+   "action": "rewrite-read",
+   "targetRead": {
+    "$or": [
+     {
+      "user_condition": {
+       "role": "staff"
+      }
+     },
+     {
+      "user_condition": {
+       "role": "admin"
+      }
+     }
+    ]
+   },
+   "notes": []
+  },
+  {
+   "entity": "Settings",
+   "gatewayPosture": "staff",
+   "currentRead": "sentinel:__settings_backend_only__",
+   "action": "rewrite-read",
+   "targetRead": {
+    "$or": [
+     {
+      "user_condition": {
+       "role": "staff"
+      }
+     },
+     {
+      "user_condition": {
+       "role": "admin"
+      }
+     }
+    ]
+   },
+   "notes": []
+  },
+  {
+   "entity": "SignHardwareInventory",
+   "gatewayPosture": "staff",
+   "currentRead": "sentinel:__signhardwareinventory_backend_only__",
+   "action": "rewrite-read",
+   "targetRead": {
+    "$or": [
+     {
+      "user_condition": {
+       "role": "staff"
+      }
+     },
+     {
+      "user_condition": {
+       "role": "admin"
+      }
+     }
+    ]
+   },
+   "notes": []
+  },
+  {
+   "entity": "SignLightingInventory",
+   "gatewayPosture": "staff",
+   "currentRead": "sentinel:__signlightinginventory_backend_only__",
+   "action": "rewrite-read",
+   "targetRead": {
+    "$or": [
+     {
+      "user_condition": {
+       "role": "staff"
+      }
+     },
+     {
+      "user_condition": {
+       "role": "admin"
+      }
+     }
+    ]
+   },
+   "notes": []
+  },
+  {
+   "entity": "SignPartsSuppliesInventory",
+   "gatewayPosture": "staff",
+   "currentRead": "sentinel:__signpartssuppliesinventory_backend_only__",
+   "action": "rewrite-read",
+   "targetRead": {
+    "$or": [
+     {
+      "user_condition": {
+       "role": "staff"
+      }
+     },
+     {
+      "user_condition": {
+       "role": "admin"
+      }
+     }
+    ]
+   },
+   "notes": []
+  },
+  {
+   "entity": "SignageFact",
+   "gatewayPosture": "staff",
+   "currentRead": "role:admin",
+   "action": "widen",
+   "targetRead": {
+    "$or": [
+     {
+      "user_condition": {
+       "role": "staff"
+      }
+     },
+     {
+      "user_condition": {
+       "role": "admin"
+      }
+     }
+    ]
+   },
+   "notes": [
+    "gateway serves this to all staff but RLS is admin-only — read must widen"
+   ]
+  },
+  {
+   "entity": "SignageFactIndex",
+   "gatewayPosture": "staff",
+   "currentRead": "role:admin",
+   "action": "widen",
+   "targetRead": {
+    "$or": [
+     {
+      "user_condition": {
+       "role": "staff"
+      }
+     },
+     {
+      "user_condition": {
+       "role": "admin"
+      }
+     }
+    ]
+   },
+   "notes": [
+    "gateway serves this to all staff but RLS is admin-only — read must widen"
+   ]
+  },
+  {
+   "entity": "SipChecklistTemplate",
+   "gatewayPosture": "staff",
+   "currentRead": "sentinel:__sipchecklisttemplate_backend_only__",
+   "action": "rewrite-read",
+   "targetRead": {
+    "$or": [
+     {
+      "user_condition": {
+       "role": "staff"
+      }
+     },
+     {
+      "user_condition": {
+       "role": "admin"
+      }
+     }
+    ]
+   },
+   "notes": []
+  },
+  {
+   "entity": "SourceCollectionQueue",
+   "gatewayPosture": "staff",
+   "currentRead": "role:admin",
+   "action": "widen",
+   "targetRead": {
+    "$or": [
+     {
+      "user_condition": {
+       "role": "staff"
+      }
+     },
+     {
+      "user_condition": {
+       "role": "admin"
+      }
+     }
+    ]
+   },
+   "notes": [
+    "gateway serves this to all staff but RLS is admin-only — read must widen"
+   ]
+  },
+  {
+   "entity": "SourceMonitorState",
+   "gatewayPosture": "staff",
+   "currentRead": "sentinel:__sourcemonitorstate_backend_only__",
+   "action": "rewrite-read",
+   "targetRead": {
+    "$or": [
+     {
+      "user_condition": {
+       "role": "staff"
+      }
+     },
+     {
+      "user_condition": {
+       "role": "admin"
+      }
+     }
+    ]
+   },
+   "notes": []
+  },
+  {
+   "entity": "StoreCreditLedger",
+   "gatewayPosture": "staff",
+   "currentRead": "sentinel:__store_credit_ledger_backend_only__",
+   "action": "rewrite-read",
+   "targetRead": {
+    "$or": [
+     {
+      "user_condition": {
+       "role": "staff"
+      }
+     },
+     {
+      "user_condition": {
+       "role": "admin"
+      }
+     }
+    ]
+   },
+   "notes": []
+  },
+  {
+   "entity": "SyncConflict",
+   "gatewayPosture": "admin",
+   "currentRead": "sentinel:__syncconflict_backend_only__",
+   "action": "widen-to-admin-direct",
+   "targetRead": {
+    "user_condition": {
+     "role": "admin"
+    }
+   },
+   "notes": []
+  },
+  {
+   "entity": "TaskTemplate",
+   "gatewayPosture": "staff",
+   "currentRead": "sentinel:__tasktemplate_backend_only__",
+   "action": "rewrite-read",
+   "targetRead": {
+    "$or": [
+     {
+      "user_condition": {
+       "role": "staff"
+      }
+     },
+     {
+      "user_condition": {
+       "role": "admin"
+      }
+     }
+    ]
+   },
+   "notes": []
+  },
+  {
+   "entity": "TaxAgency",
+   "gatewayPosture": "admin",
+   "currentRead": "sentinel:__taxagency_backend_only__",
+   "action": "widen-to-admin-direct",
+   "targetRead": {
+    "user_condition": {
+     "role": "admin"
+    }
+   },
+   "notes": []
+  },
+  {
+   "entity": "TaxGroup",
+   "gatewayPosture": "staff",
+   "currentRead": "sentinel:__taxgroup_backend_only__",
+   "action": "rewrite-read",
+   "targetRead": {
+    "$or": [
+     {
+      "user_condition": {
+       "role": "staff"
+      }
+     },
+     {
+      "user_condition": {
+       "role": "admin"
+      }
+     }
+    ]
+   },
+   "notes": []
+  },
+  {
+   "entity": "TimeClockAudit",
+   "gatewayPosture": "owner",
+   "currentRead": "role:admin | user.email | rowdata:data.user_email",
+   "action": "no-change",
+   "targetRead": {
+    "$or": [
+     {
+      "data.user_email": "{{user.email}}"
+     },
+     {
+      "user_condition": {
+       "role": "admin"
+      }
+     }
+    ]
+   },
+   "notes": []
+  },
+  {
+   "entity": "TimeClockBreak",
+   "gatewayPosture": "owner",
+   "currentRead": "role:admin | user.email | rowdata:data.user_email",
+   "action": "no-change",
+   "targetRead": {
+    "$or": [
+     {
+      "data.user_email": "{{user.email}}"
+     },
+     {
+      "user_condition": {
+       "role": "admin"
+      }
+     }
+    ]
+   },
+   "notes": []
+  },
+  {
+   "entity": "TimeClockCorrectionRequest",
+   "gatewayPosture": "owner",
+   "currentRead": "role:admin | user.email | rowdata:data.user_email",
+   "action": "no-change",
+   "targetRead": {
+    "$or": [
+     {
+      "data.user_email": "{{user.email}}"
+     },
+     {
+      "user_condition": {
+       "role": "admin"
+      }
+     }
+    ]
+   },
+   "notes": []
+  },
+  {
+   "entity": "TimeClockLaborSegment",
+   "gatewayPosture": "owner",
+   "currentRead": "role:admin | user.email | rowdata:data.user_email",
+   "action": "no-change",
+   "targetRead": {
+    "$or": [
+     {
+      "data.user_email": "{{user.email}}"
+     },
+     {
+      "user_condition": {
+       "role": "admin"
+      }
+     }
+    ]
+   },
+   "notes": []
+  },
+  {
+   "entity": "TimeClockPayPeriod",
+   "gatewayPosture": "staff",
+   "currentRead": "role:admin",
+   "action": "widen",
+   "targetRead": {
+    "$or": [
+     {
+      "user_condition": {
+       "role": "staff"
+      }
+     },
+     {
+      "user_condition": {
+       "role": "admin"
+      }
+     }
+    ]
+   },
+   "notes": [
+    "gateway serves this to all staff but RLS is admin-only — read must widen"
+   ]
+  },
+  {
+   "entity": "TimeClockPunchException",
+   "gatewayPosture": "admin",
+   "currentRead": "role:admin | user.email | rowdata:data.user_email",
+   "action": "widen-to-admin-direct",
+   "targetRead": {
+    "user_condition": {
+     "role": "admin"
+    }
+   },
+   "notes": []
+  },
+  {
+   "entity": "TimeClockWorkPause",
+   "gatewayPosture": "owner",
+   "currentRead": "role:admin | user.email | rowdata:data.user_email",
+   "action": "no-change",
+   "targetRead": {
+    "$or": [
+     {
+      "data.user_email": "{{user.email}}"
+     },
+     {
+      "user_condition": {
+       "role": "admin"
+      }
+     }
+    ]
+   },
+   "notes": []
+  },
+  {
+   "entity": "TimeEntry",
+   "gatewayPosture": "owner",
+   "currentRead": "role:admin | user.email | rowdata:data.user_email",
+   "action": "no-change",
+   "targetRead": {
+    "$or": [
+     {
+      "data.user_email": "{{user.email}}"
+     },
+     {
+      "user_condition": {
+       "role": "admin"
+      }
+     }
+    ]
+   },
+   "notes": []
+  },
+  {
+   "entity": "TimeOffRequest",
+   "gatewayPosture": "owner",
+   "currentRead": "role:admin | user.email | rowdata:data.user_email",
+   "action": "no-change",
+   "targetRead": {
+    "$or": [
+     {
+      "data.user_email": "{{user.email}}"
+     },
+     {
+      "user_condition": {
+       "role": "admin"
+      }
+     }
+    ]
+   },
+   "notes": []
+  },
+  {
+   "entity": "UserCapacity",
+   "gatewayPosture": "staff",
+   "currentRead": "role:admin | user.email | rowdata:data.user_email",
+   "action": "rewrite-read",
+   "targetRead": {
+    "$or": [
+     {
+      "user_condition": {
+       "role": "staff"
+      }
+     },
+     {
+      "user_condition": {
+       "role": "admin"
+      }
+     }
+    ]
+   },
+   "notes": []
+  },
+  {
+   "entity": "UserPTOBalance",
+   "gatewayPosture": "owner",
+   "currentRead": "role:admin | user.email | rowdata:data.user_email",
+   "action": "no-change",
+   "targetRead": {
+    "$or": [
+     {
+      "data.user_email": "{{user.email}}"
+     },
+     {
+      "user_condition": {
+       "role": "admin"
+      }
+     }
+    ]
+   },
+   "notes": []
+  },
+  {
+   "entity": "UserSession",
+   "gatewayPosture": "admin",
+   "currentRead": "role:admin",
+   "action": "no-change",
+   "targetRead": {
+    "user_condition": {
+     "role": "admin"
+    }
+   },
+   "notes": []
+  },
+  {
+   "entity": "VinylInventory",
+   "gatewayPosture": "staff",
+   "currentRead": "sentinel:__vinylinventory_backend_only__",
+   "action": "rewrite-read",
+   "targetRead": {
+    "$or": [
+     {
+      "user_condition": {
+       "role": "staff"
+      }
+     },
+     {
+      "user_condition": {
+       "role": "admin"
+      }
+     }
+    ]
+   },
+   "notes": []
+  },
+  {
+   "entity": "VinylMachine",
+   "gatewayPosture": "staff",
+   "currentRead": "sentinel:__vinylmachine_backend_only__",
+   "action": "rewrite-read",
+   "targetRead": {
+    "$or": [
+     {
+      "user_condition": {
+       "role": "staff"
+      }
+     },
+     {
+      "user_condition": {
+       "role": "admin"
+      }
+     }
+    ]
+   },
+   "notes": []
+  },
+  {
+   "entity": "VinylPartTemplate",
+   "gatewayPosture": "staff",
+   "currentRead": "sentinel:__vinylparttemplate_backend_only__",
+   "action": "rewrite-read",
+   "targetRead": {
+    "$or": [
+     {
+      "user_condition": {
+       "role": "staff"
+      }
+     },
+     {
+      "user_condition": {
+       "role": "admin"
+      }
+     }
+    ]
+   },
+   "notes": []
+  },
+  {
+   "entity": "VinylProject",
+   "gatewayPosture": "staff",
+   "currentRead": "sentinel:__vinylproject_backend_only__",
+   "action": "rewrite-read",
+   "targetRead": {
+    "$or": [
+     {
+      "user_condition": {
+       "role": "staff"
+      }
+     },
+     {
+      "user_condition": {
+       "role": "admin"
+      }
+     }
+    ]
+   },
+   "notes": []
+  },
+  {
+   "entity": "VinylWorkflowTemplate",
+   "gatewayPosture": "staff",
+   "currentRead": "sentinel:__vinylworkflowtemplate_backend_only__",
+   "action": "rewrite-read",
+   "targetRead": {
+    "$or": [
+     {
+      "user_condition": {
+       "role": "staff"
+      }
+     },
+     {
+      "user_condition": {
+       "role": "admin"
+      }
+     }
+    ]
+   },
+   "notes": []
+  },
+  {
+   "entity": "WorkOrder",
+   "gatewayPosture": "staff",
+   "currentRead": "role:admin",
+   "action": "widen",
+   "targetRead": {
+    "$or": [
+     {
+      "user_condition": {
+       "role": "staff"
+      }
+     },
+     {
+      "user_condition": {
+       "role": "admin"
+      }
+     }
+    ]
+   },
+   "notes": [
+    "gateway serves this to all staff but RLS is admin-only — read must widen"
+   ]
+  },
+  {
+   "entity": "WorkOrderTimeEntry",
+   "gatewayPosture": "staff",
+   "currentRead": "sentinel:__work_order_time_entry_backend_only__",
+   "action": "rewrite-read",
+   "targetRead": {
+    "$or": [
+     {
+      "user_condition": {
+       "role": "staff"
+      }
+     },
+     {
+      "user_condition": {
+       "role": "admin"
+      }
+     }
+    ]
+   },
+   "notes": []
+  }
+ ],
+ "fls": [
+  {
+   "entity": "AuthorizedEmail",
+   "field": "password_hash",
+   "read": {
+    "user_condition": {
+     "role": "__authorizedemail_password_hash_server_only__"
+    }
+   },
+   "rationale": "FIELD_DENYLIST strips this for EVERYONE incl. admins today — sentinel lock replicates exactly (admins are not FLS-exempt)"
+  },
+  {
+   "entity": "AuthorizedEmail",
+   "field": "password_reset_token",
+   "read": {
+    "user_condition": {
+     "role": "__authorizedemail_password_reset_token_server_only__"
+    }
+   },
+   "rationale": "FIELD_DENYLIST strips this for EVERYONE incl. admins today — sentinel lock replicates exactly (admins are not FLS-exempt)"
+  },
+  {
+   "entity": "AuthorizedEmail",
+   "field": "password_reset_token_hash",
+   "read": {
+    "user_condition": {
+     "role": "__authorizedemail_password_reset_token_hash_server_only__"
+    }
+   },
+   "rationale": "FIELD_DENYLIST strips this for EVERYONE incl. admins today — sentinel lock replicates exactly (admins are not FLS-exempt)"
+  },
+  {
+   "entity": "AuthorizedEmail",
+   "field": "password_reset_expires",
+   "read": {
+    "user_condition": {
+     "role": "__authorizedemail_password_reset_expires_server_only__"
+    }
+   },
+   "rationale": "FIELD_DENYLIST strips this for EVERYONE incl. admins today — sentinel lock replicates exactly (admins are not FLS-exempt)"
+  },
+  {
+   "entity": "AuthorizedEmail",
+   "field": "onboarding_token",
+   "read": {
+    "user_condition": {
+     "role": "__authorizedemail_onboarding_token_server_only__"
+    }
+   },
+   "rationale": "FIELD_DENYLIST strips this for EVERYONE incl. admins today — sentinel lock replicates exactly (admins are not FLS-exempt)"
+  },
+  {
+   "entity": "AuthorizedEmail",
+   "field": "onboarding_token_hash",
+   "read": {
+    "user_condition": {
+     "role": "__authorizedemail_onboarding_token_hash_server_only__"
+    }
+   },
+   "rationale": "FIELD_DENYLIST strips this for EVERYONE incl. admins today — sentinel lock replicates exactly (admins are not FLS-exempt)"
+  },
+  {
+   "entity": "AuthorizedEmail",
+   "field": "onboarding_expires",
+   "read": {
+    "user_condition": {
+     "role": "__authorizedemail_onboarding_expires_server_only__"
+    }
+   },
+   "rationale": "FIELD_DENYLIST strips this for EVERYONE incl. admins today — sentinel lock replicates exactly (admins are not FLS-exempt)"
+  },
+  {
+   "entity": "AuthorizedEmail",
+   "field": "session_not_before",
+   "read": {
+    "user_condition": {
+     "role": "__authorizedemail_session_not_before_server_only__"
+    }
+   },
+   "rationale": "FIELD_DENYLIST strips this for EVERYONE incl. admins today — sentinel lock replicates exactly (admins are not FLS-exempt)"
+  },
+  {
+   "entity": "AuthorizedEmail",
+   "field": "failed_login_count",
+   "read": {
+    "user_condition": {
+     "role": "__authorizedemail_failed_login_count_server_only__"
+    }
+   },
+   "rationale": "FIELD_DENYLIST strips this for EVERYONE incl. admins today — sentinel lock replicates exactly (admins are not FLS-exempt)"
+  },
+  {
+   "entity": "AuthorizedEmail",
+   "field": "login_locked_until",
+   "read": {
+    "user_condition": {
+     "role": "__authorizedemail_login_locked_until_server_only__"
+    }
+   },
+   "rationale": "FIELD_DENYLIST strips this for EVERYONE incl. admins today — sentinel lock replicates exactly (admins are not FLS-exempt)"
+  },
+  {
+   "entity": "AuthorizedEmail",
+   "field": "face_descriptors",
+   "read": {
+    "user_condition": {
+     "role": "__authorizedemail_face_descriptors_server_only__"
+    }
+   },
+   "rationale": "FIELD_DENYLIST strips this for EVERYONE incl. admins today — sentinel lock replicates exactly (admins are not FLS-exempt)"
+  },
+  {
+   "entity": "AuthorizedEmail",
+   "field": "hr_data",
+   "read": {
+    "$or": [
+     {
+      "data.email": "{{user.email}}"
+     },
+     {
+      "user_condition": {
+       "role": "admin"
+      }
+     }
+    ]
+   },
+   "rationale": "OWNER_FIELD_DENYLIST: owner row or admin only — mirrors entity owner read shape"
+  },
+  {
+   "entity": "TimeClockPayPeriod",
+   "field": "finalized_summary",
+   "read": {
+    "user_condition": {
+     "role": "admin"
+    }
+   },
+   "rationale": "STAFF_FIELD_DENYLIST: admin-only field — FLS read admin (non-exempt means staff role excluded automatically)"
+  },
+  {
+   "entity": "TimeClockPayPeriod",
+   "field": "finalized_summary_history",
+   "read": {
+    "user_condition": {
+     "role": "admin"
+    }
+   },
+   "rationale": "STAFF_FIELD_DENYLIST: admin-only field — FLS read admin (non-exempt means staff role excluded automatically)"
+  },
+  {
+   "entity": "TimeClockPayPeriod",
+   "field": "finalization_note",
+   "read": {
+    "user_condition": {
+     "role": "admin"
+    }
+   },
+   "rationale": "STAFF_FIELD_DENYLIST: admin-only field — FLS read admin (non-exempt means staff role excluded automatically)"
+  },
+  {
+   "entity": "TimeClockPayPeriod",
+   "field": "reopen_reason",
+   "read": {
+    "user_condition": {
+     "role": "admin"
+    }
+   },
+   "rationale": "STAFF_FIELD_DENYLIST: admin-only field — FLS read admin (non-exempt means staff role excluded automatically)"
+  },
+  {
+   "entity": "TimeClockPayPeriod",
+   "field": "finalized_by",
+   "read": {
+    "user_condition": {
+     "role": "admin"
+    }
+   },
+   "rationale": "STAFF_FIELD_DENYLIST: admin-only field — FLS read admin (non-exempt means staff role excluded automatically)"
+  },
+  {
+   "entity": "TimeClockPayPeriod",
+   "field": "reopened_by",
+   "read": {
+    "user_condition": {
+     "role": "admin"
+    }
+   },
+   "rationale": "STAFF_FIELD_DENYLIST: admin-only field — FLS read admin (non-exempt means staff role excluded automatically)"
+  },
+  {
+   "entity": "TimeClockPayPeriod",
+   "field": "review_started_by",
+   "read": {
+    "user_condition": {
+     "role": "admin"
+    }
+   },
+   "rationale": "STAFF_FIELD_DENYLIST: admin-only field — FLS read admin (non-exempt means staff role excluded automatically)"
+  },
+  {
+   "entity": "TimeClockPayPeriod",
+   "field": "last_request_id",
+   "read": {
+    "user_condition": {
+     "role": "admin"
+    }
+   },
+   "rationale": "STAFF_FIELD_DENYLIST: admin-only field — FLS read admin (non-exempt means staff role excluded automatically)"
+  }
+ ]
+}
